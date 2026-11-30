@@ -282,6 +282,117 @@ export const samScriptR = (c: CbCall) => rScript('ps_cb_sam', cbCallRequest(c, {
 /** With latent interactions the card also runs modsem (LMS, QML). */
 const samPackage = (c: CbCall) => (c.spec.moderations?.length ? 'modsem' : 'lavaan');
 
+/** One composite specification's estimates (R/lavaan.R ps_cb_composites): the paths and the exogenous composites' covariances (est and SE, null where it gives none), the fit and the outcomes' R². */
+export interface CompositeSpecFit {
+  paths: SamEstimate[];
+  covariances: SamEstimate[];
+  fit: {
+    chisq: number | null;
+    df: number | null;
+    rmsea: number | null;
+    srmr: number | null;
+    aic: number | null;
+    bic: number | null;
+  };
+  /** By outcome (absent for the one-step approach, whose composites are not modelled as variables). */
+  r2: Record<string, number | null> | null;
+}
+export interface CompositeWeight extends SamEstimate {
+  composite: string;
+  component: string;
+}
+/** Composite specifications (Henseler, Yu, Schamberger, Hancock & Schuberth, arXiv 2509.01292). */
+export interface CompositesResult {
+  n: number;
+  paths: { from: string; to: string }[];
+  /** Pairs of exogenous composites, in the order of each spec's covariances. */
+  covariances: { a: string; b: string }[];
+  outcomes: string[];
+  /** The components standardised (z-scores) before the composites are formed. */
+  standardized: boolean;
+  /** Why the one-step approach is missing (a composite both predicted and predicting), or null. */
+  onestep: string | null;
+  /** Equal weights: unstandardised paths and covariances. */
+  equal: {
+    twostep: CompositeSpecFit;
+    onestep?: CompositeSpecFit;
+    pseudo: CompositeSpecFit;
+    refined: CompositeSpecFit;
+    phantom: CompositeSpecFit;
+    blended: CompositeSpecFit;
+  };
+  /** Free weights: standardised paths and correlations, and the weights. */
+  free: Record<
+    'refined' | 'phantom' | 'blended',
+    CompositeSpecFit & { weights: CompositeWeight[] }
+  >;
+  warnings: string[];
+  engine: REngineInfo;
+}
+const compositeSpec = (v: unknown): CompositeSpecFit => {
+  const o = (v ?? {}) as Record<string, any>;
+  const f = (o.fit ?? {}) as Record<string, unknown>;
+  return {
+    paths: rList<unknown>(o.paths).map(samEstimate),
+    covariances: rList<unknown>(o.covariances).map(samEstimate),
+    fit: {
+      chisq: rNum(f.chisq),
+      df: rNum(f.df),
+      rmsea: rNum(f.rmsea),
+      srmr: rNum(f.srmr),
+      aic: rNum(f.aic),
+      bic: rNum(f.bic),
+    },
+    r2: o.r2 ? Object.fromEntries(Object.entries(o.r2).map(([k, x]) => [k, rNum(x)])) : null,
+  };
+};
+const compositeFree = (v: unknown) => ({
+  ...compositeSpec(v),
+  weights: rList<Record<string, unknown>>((v as Record<string, unknown>)?.weights).map((w) => ({
+    composite: String(w.composite),
+    component: String(w.component),
+    ...samEstimate(w),
+  })),
+});
+export async function compositesR(c: CbCall, standardize: boolean): Promise<CompositesResult> {
+  const r = await rCall<Record<string, any>>(
+    'ps_cb_composites',
+    cbCallRequest(c, { standardizeComponents: standardize }),
+    'lavaan',
+  );
+  return {
+    n: r.n,
+    paths: rList<Record<string, unknown>>(r.paths).map((p) => ({
+      from: String(p.from),
+      to: String(p.to),
+    })),
+    covariances: rList<Record<string, unknown>>(r.covariances).map((p) => ({
+      a: String(p.a),
+      b: String(p.b),
+    })),
+    outcomes: rStrings(r.outcomes),
+    standardized: !!r.standardized,
+    onestep: r.onestep ? String(r.onestep) : null,
+    equal: {
+      twostep: compositeSpec(r.equal.twostep),
+      ...(r.equal.onestep ? { onestep: compositeSpec(r.equal.onestep) } : {}),
+      pseudo: compositeSpec(r.equal.pseudo),
+      refined: compositeSpec(r.equal.refined),
+      phantom: compositeSpec(r.equal.phantom),
+      blended: compositeSpec(r.equal.blended),
+    },
+    free: {
+      refined: compositeFree(r.free.refined),
+      phantom: compositeFree(r.free.phantom),
+      blended: compositeFree(r.free.blended),
+    },
+    warnings: rStrings(r.warnings),
+    engine: r.engine,
+  };
+}
+export const compositesScriptR = (c: CbCall, standardize: boolean) =>
+  rScript('ps_cb_composites', cbCallRequest(c, { standardizeComponents: standardize }), 'lavaan');
+
 /** lavaan's equation-by-equation estimators (R/lavaan.R ps_cb_iv): model-implied IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA), next to ML. */
 export interface IvResult {
   n: number;

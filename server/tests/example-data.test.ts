@@ -2,6 +2,7 @@
 // statmodel.com only, never following a redirect, capped in size and time, rate limited, not stored or cached.
 // statmodel.com is replaced by a fake fetch that records what the server asks for.
 
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { statmodelUrl } from '../src/routes/exampleData.ts';
@@ -31,6 +32,7 @@ const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {})
   });
 }) as typeof fetch;
 
+const OSF_BODY = 'the pinned bytes';
 let env: TestEnv;
 beforeAll(async () => {
   env = await startEnv(undefined, {
@@ -40,6 +42,13 @@ beforeAll(async () => {
       timeoutMs: 200,
       perMinute: 1000,
       maxConcurrent: 2,
+      osfFiles: {
+        pinned: {
+          url: 'https://osf.io/download/abcde/?version=1',
+          bytes: OSF_BODY.length,
+          sha256: createHash('sha256').update(OSF_BODY).digest('hex'),
+        },
+      },
     },
   });
 });
@@ -184,5 +193,50 @@ describe('rate limit', () => {
     } finally {
       await limited.close();
     }
+  });
+});
+
+describe('example data from OSF', () => {
+  const osf = (key: string) => request(env.app).get(`/api/example-data/osf/${key}`);
+
+  it('passes the pinned file through when its size and SHA-256 are the pinned ones, following OSF’s redirects', async () => {
+    reply = { body: OSF_BODY, headers: { 'content-type': 'text/html' } };
+    const res = await osf('pinned').buffer(true);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/octet-stream');
+    expect(res.headers['content-disposition']).toBe('attachment');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.from(res.body).toString()).toBe(OSF_BODY);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('https://osf.io/download/abcde/?version=1');
+    expect(calls[0].init.redirect).toBe('follow');
+    expect(calls[0].init.credentials).toBeUndefined();
+  });
+
+  it('sends nothing but the pinned file: another file of the same or another size is refused', async () => {
+    for (const body of ['the pinned byteZ', 'other', OSF_BODY + OSF_BODY]) {
+      reply = { body };
+      const res = await osf('pinned');
+      expect(res.status, body).toBe(502);
+      expect(res.body.error).toMatch(/not the pinned one/);
+    }
+  });
+
+  it('only the pinned keys: anything else is 404 without a request upstream', async () => {
+    for (const key of ['burgoyne2019x', '__proto__', 'constructor', 'pinned..', '..%2Fpinned']) {
+      const res = await osf(key);
+      expect(res.status, key).toBe(404);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('an upstream error or timeout is an error, not a file', async () => {
+    reply = { status: 404, body: OSF_BODY };
+    expect((await osf('pinned')).status).toBe(502);
+    reply = 'fail';
+    expect((await osf('pinned')).body.error).toMatch(/Could not reach osf.io/);
+    reply = 'hang';
+    expect((await osf('pinned')).status).toBe(504);
   });
 });

@@ -1,8 +1,14 @@
 // Example data passed through from their source, for the browser app: the Mplus User's Guide examples at
 // statmodel.com, which sends no CORS header (so the browser cannot fetch them itself) and states no licence (so PLS
-// Studio does not distribute them). Each request downloads the one file it names; nothing is stored or logged.
+// Studio does not distribute them), and pinned files of OSF projects that state no licence (OSF's download redirects
+// send no CORS header either). Each request downloads the one file it names; nothing is stored or logged.
 //
 // GET /api/example-data/statmodel/:chap/:file
+// GET /api/example-data/osf/:key
+//
+// OSF: the key must be one of OSF_FILES, whose download URL is a constant; OSF answers it with redirects to its
+// storage, which are followed (https only), and the file is passed on only when its size and SHA-256 are the pinned
+// ones, so whatever the redirects lead to, nothing but that exact file is ever sent.
 //
 // Against server-side request forgery: the upstream origin is a constant; the path must be one of the guide's
 // example files (chapN/exN.M….inp|.dat, the chapter its own, nothing else: no "..", no encoded slashes, no query);
@@ -10,6 +16,7 @@
 // redirects are not followed (a 3xx answer is an error); the answer must be 200 and is capped in size and time;
 // a limiter and a cap on concurrent downloads keep the server from being used to flood statmodel.com.
 
+import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { h } from '../app.ts';
@@ -17,6 +24,16 @@ import { h } from '../app.ts';
 export const STATMODEL_ORIGIN = 'https://www.statmodel.com';
 /** The guide's example files, the only paths passed through (the same pattern as the client and the helper). */
 export const STATMODEL_PATH = /^chap(\d{1,2})\/ex(\d{1,2})\.\d{1,2}[a-z0-9]*\.(dat|inp)$/;
+
+/** The OSF files passed through: one version of one file each, pinned (the same as src/examples/remote/source.ts). */
+export const OSF_FILES: Record<string, { url: string; bytes: number; sha256: string }> = {
+  // Burgoyne, Hambrick & Altmann (2019), OSF project ndquz, version 1 of its one file
+  burgoyne2019: {
+    url: 'https://osf.io/download/65gw9/?version=1',
+    bytes: 39296,
+    sha256: '1bdc4caead73c5f13d854365aed17ecd41c1cbb9ae60677b889a83b7481bd541',
+  },
+};
 
 export interface ExampleDataOptions {
   /** (tests) the fetch to use */
@@ -29,6 +46,8 @@ export interface ExampleDataOptions {
   perMinute?: number;
   /** Downloads in progress at once, across clients. */
   maxConcurrent?: number;
+  /** (tests) the pinned OSF files */
+  osfFiles?: typeof OSF_FILES;
 }
 
 /** The upstream URL of a requested file, or null when the path is not one of the guide's example files. */
@@ -61,6 +80,7 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
   const maxBytes = opts.maxBytes ?? 10 * 1024 * 1024;
   const timeoutMs = opts.timeoutMs ?? 20_000;
   const maxConcurrent = opts.maxConcurrent ?? 8;
+  const osfFiles = opts.osfFiles ?? OSF_FILES;
   let inFlight = 0;
   const router = Router();
   // On top of the /api limiter: opening an example takes two files.
@@ -133,6 +153,64 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
         if (signal.aborted)
           return res.status(504).json({ error: 'statmodel.com did not answer in time.' });
         return res.status(502).json({ error: 'Could not reach statmodel.com.' });
+      } finally {
+        inFlight--;
+      }
+    }),
+  );
+  router.get(
+    '/osf/:key',
+    h(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const key = String(req.params.key);
+      const pinned = Object.hasOwn(osfFiles, key) ? osfFiles[key] : undefined;
+      if (!pinned) return res.status(404).json({ error: 'Not one of the example files on OSF.' });
+      if (inFlight >= maxConcurrent)
+        return res
+          .status(503)
+          .set('Retry-After', '5')
+          .json({ error: 'Busy; try again in a few seconds.' });
+      inFlight++;
+      const signal = AbortSignal.timeout(timeoutMs);
+      try {
+        const up = await doFetch(pinned.url, {
+          redirect: 'follow',
+          signal,
+          headers: { 'User-Agent': 'PLS Studio example data (no storage)' },
+        });
+        // (the redirects' end must be https too; a fake fetch in the tests has no url)
+        if (up.status !== 200 || (up.url && !up.url.startsWith('https://'))) {
+          await up.body?.cancel().catch(() => {});
+          throw new Upstream(502, `osf.io answered ${up.status}.`);
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        if (up.body) {
+          for await (const chunk of up.body as unknown as AsyncIterable<Uint8Array>) {
+            size += chunk.byteLength;
+            if (size > pinned.bytes) throw new Upstream(502, 'The file is not the pinned one.');
+            chunks.push(Buffer.from(chunk));
+          }
+        }
+        const body = Buffer.concat(chunks, size);
+        if (
+          size !== pinned.bytes ||
+          createHash('sha256').update(body).digest('hex') !== pinned.sha256
+        )
+          throw new Upstream(502, 'The file is not the pinned one.');
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'application/octet-stream',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Disposition': 'attachment',
+          })
+          .send(body);
+      } catch (e) {
+        if (e instanceof Upstream) return res.status(e.status).json({ error: e.message });
+        if (signal.aborted)
+          return res.status(504).json({ error: 'osf.io did not answer in time.' });
+        return res.status(502).json({ error: 'Could not reach osf.io.' });
       } finally {
         inFlight--;
       }

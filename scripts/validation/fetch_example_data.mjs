@@ -7,6 +7,9 @@
 //                                scripts/validation/mplus_data.py on them)
 //   .cache/riclpm/RICLPM.csv     and every other source in src/examples/remote/source.ts (URL_SOURCES), its download in
 //                                .cache/<dir>/src/
+//   .cache/osf/<key>.json        each pinned OSF file (OSF_SOURCES), checked against its SHA-256 and read by the app's
+//                                own R reader (src/rengine/R/common.R ps_read_data) in desktop R; the download in
+//                                .cache/osf/src/. R needs haven: R_LIBS defaults to the helper's library.
 //
 // The conversion is the app's own (src/examples/remote/convert.ts), so this script is the single source of the cache.
 // Reshapes (ex6.19's person-period data, ex9.16's DATA WIDETOLONG) are applied in code after loading, by the app and
@@ -16,12 +19,16 @@
 //   node scripts/validation/fetch_example_data.mjs --force      download everything again too
 //   node scripts/validation/fetch_example_data.mjs 6.19 ex9.16  these Mplus examples too (or only, with --only)
 
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freeFormatCsv, latin1, mplusInput } from '../../src/examples/remote/convert.ts';
 import {
   mplusInputPath,
+  OSF_SOURCES,
   STATMODEL_BASE,
   statmodelPath,
   URL_SOURCES,
@@ -52,11 +59,11 @@ function mplusKeys() {
   return keys;
 }
 
-async function download(url) {
+async function download(url, redirect = 'error') {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url, {
-        redirect: 'error',
+        redirect,
         signal: AbortSignal.timeout(60_000),
         headers: {
           'User-Agent': 'PLS Studio test-data cache (scripts/validation/fetch_example_data.mjs)',
@@ -72,10 +79,10 @@ async function download(url) {
 }
 
 /** A downloaded file, kept in dir (downloaded once unless --force). */
-async function raw(dir, name, url) {
+async function raw(dir, name, url, redirect) {
   const file = join(dir, name);
   if (!force && existsSync(file)) return readFileSync(file);
-  const bytes = await download(url);
+  const bytes = await download(url, redirect);
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, bytes);
   return bytes;
@@ -114,12 +121,44 @@ async function urlSource(r) {
   return write(out, csv, `${r.file}: ${rows} rows, ${r.names.length} columns (${r.url})`);
 }
 
+/** A pinned OSF file: OSF redirects its downloads to its storage; the file must be the pinned one (SHA-256). */
+async function osfSource(r) {
+  const out = join(CACHE, r.file);
+  const src = join(dirname(out), 'src');
+  const bytes = await raw(src, r.fileName, r.download, 'follow');
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (hash !== r.sha256)
+    throw new Error(`${r.fileName}: SHA-256 ${hash}, not the pinned ${r.sha256}`);
+  const lib = join(homedir(), '.pls-studio-helper', 'library');
+  const json = execFileSync(
+    'Rscript',
+    [
+      '-e',
+      [
+        'source(file.path("src", "rengine", "R", "common.R"))',
+        'bytes <- readBin(commandArgs(TRUE)[1], "raw", file.size(commandArgs(TRUE)[1]))',
+        'req <- jsonlite::toJSON(list(format = "sav", data = jsonlite::base64_enc(bytes)), auto_unbox = TRUE)',
+        'cat(ps_read_data(req))',
+      ].join('; '),
+      join(src, r.fileName),
+    ],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, R_LIBS: process.env.R_LIBS ?? (existsSync(lib) ? lib : '') },
+    },
+  );
+  return write(out, json, `${r.file}: ${r.fileName} (${r.download})`);
+}
+
 const keys = [...new Set([...(only ? [] : mplusKeys()), ...named])].sort((a, b) =>
   a.localeCompare(b, 'en', { numeric: true }),
 );
 const jobs = [
   ...keys.map((k) => () => mplusExample(k)),
   ...(only ? [] : URL_SOURCES.map((r) => () => urlSource(r))),
+  ...(only ? [] : OSF_SOURCES.map((r) => () => osfSource(r))),
 ];
 let failed = 0;
 // A few at a time: statmodel.com is one small server.
@@ -137,6 +176,6 @@ await Promise.all(
   }),
 );
 console.log(
-  `Example data: ${keys.length} Mplus examples and ${only ? 0 : URL_SOURCES.length} other sources in ${CACHE}${failed ? `; ${failed} failed` : ''}.`,
+  `Example data: ${keys.length} Mplus examples and ${only ? 0 : URL_SOURCES.length + OSF_SOURCES.length} other sources in ${CACHE}${failed ? `; ${failed} failed` : ''}.`,
 );
 if (failed) process.exit(1);

@@ -34,6 +34,7 @@ import {
   compareParamsAnalysis,
   ivAnalysis,
   samAnalysis,
+  compositesAnalysis,
   scoreWeightsAnalysis,
 } from './cbModel';
 import { specSearchAnalysis } from './specSearch';
@@ -118,6 +119,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   bollenStineAnalysis,
   compareParamsAnalysis,
   samAnalysis,
+  compositesAnalysis,
   ivAnalysis,
   scoreWeightsAnalysis,
   localFitAnalysis,

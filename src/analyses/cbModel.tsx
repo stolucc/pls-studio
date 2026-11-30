@@ -10,6 +10,8 @@ import type {
   BollenStineResult,
   CbCall,
   CompareParamsResult,
+  CompositeSpecFit,
+  CompositesResult,
   IvResult,
   ParamKind,
   SamResult,
@@ -341,6 +343,143 @@ export const samAnalysis: AnalysisType<Record<string, never>, SamResult> = {
   script: async (_o, ctx) => (await import('../rengine/cbExtras')).samScriptR(cbCall(ctx)),
   summary: () => 'full SEM, SAM, factor-score regression',
 };
+
+// ---------- composite specifications (Henseler, Yu, Schamberger, Hancock & Schuberth) ----------
+
+const COMPOSITE_EQUAL: [keyof CompositesResult['equal'], string][] = [
+  ['twostep', 'Two-step'],
+  ['onestep', 'Modified one-step'],
+  ['pseudo', 'Pseudo-indicator'],
+  ['refined', 'Refined H–O'],
+  ['phantom', 'Phantom-variable H–O'],
+  ['blended', 'Blended H–O'],
+];
+const COMPOSITE_FREE: [keyof CompositesResult['free'], string][] = [
+  ['refined', 'Refined H–O'],
+  ['phantom', 'Phantom-variable H–O'],
+  ['blended', 'Blended H–O'],
+];
+
+export function CompositesView({ r }: { r: CompositesResult }) {
+  const est = (e: { est: number | null; se: number | null } | undefined) =>
+    c(!e || e.est === null ? null : `${fmt(e.est, 3)}${e.se === null ? '' : ` (${fmt(e.se, 3)})`}`);
+  const num = (v: number | null | undefined, d = 3) =>
+    c(v === null || v === undefined ? null : fmt(v, d));
+  const fitRows = (specs: (CompositeSpecFit | undefined)[]): Row[] => [
+    [
+      c('χ² (df)'),
+      ...specs.map((f) => c(f ? `${fmt(f.fit.chisq, 3)} (${fmt(f.fit.df, 0)})` : null)),
+    ],
+    [c('RMSEA'), ...specs.map((f) => num(f?.fit.rmsea))],
+    [c('SRMR'), ...specs.map((f) => num(f?.fit.srmr))],
+    [c('AIC'), ...specs.map((f) => num(f?.fit.aic))],
+    [c('BIC'), ...specs.map((f) => num(f?.fit.bic))],
+    ...r.outcomes.map((o): Row => [c(`R² ${o}`), ...specs.map((f) => num(f?.r2?.[o]))]),
+  ];
+  const equal = COMPOSITE_EQUAL.map(([k]) => r.equal[k]);
+  const free = COMPOSITE_FREE.map(([k]) => r.free[k]);
+  const weights = r.free.refined.weights;
+  return (
+    <div className="tables">
+      <Table
+        title="Equal weights"
+        file="composites-equal"
+        columns={['', ...COMPOSITE_EQUAL.map(([, label]) => label)]}
+        rows={[
+          ...r.paths.map(
+            (p, i): Row => [c(`${p.from} → ${p.to}`), ...equal.map((f) => est(f?.paths[i]))],
+          ),
+          ...r.covariances.map(
+            (p, i): Row => [c(`${p.a} ↔ ${p.b}`), ...equal.map((f) => est(f?.covariances[i]))],
+          ),
+          ...fitRows(equal),
+        ]}
+        note={`Each composite the average of its components${r.standardized ? ' (standardised: z-scores)' : ''}; unstandardised estimates (standard errors), N = ${r.n} complete cases. The two-step approach forms the composites’ scores and fits the paths among them. The pseudo-indicator approach (Rose, Wagner, Mayer & Nagengast 2019), the refined Henseler–Ogasawara (H–O) specification (Yu, Schuberth & Henseler 2023, refining Schuberth 2023) and Henseler, Yu, Schamberger, Hancock & Schuberth’s (2025) phantom-variable and blended H–O specifications model the components and are saturated here, so they give the two-step estimates; their χ², AIC and BIC are on the components, not the scores. Their modified one-step approach (after Grace & Bollen 2008) regresses the outcomes’ components on the predictor composites, its paths the averages of those effects (:=), and so tests the composite model.${r.onestep ? ` ${r.onestep}` : ''}`}
+      />
+      <Table
+        title="Free weights"
+        file="composites-free"
+        columns={['', ...COMPOSITE_FREE.map(([, label]) => label)]}
+        rows={[
+          ...weights.map(
+            (w, i): Row => [
+              c(`w ${w.component} (${w.composite})`),
+              ...free.map((f) => est(f.weights[i])),
+            ],
+          ),
+          ...r.paths.map(
+            (p, i): Row => [c(`${p.from} → ${p.to}`), ...free.map((f) => est(f.paths[i]))],
+          ),
+          ...r.covariances.map(
+            (p, i): Row => [c(`${p.a} ↔ ${p.b}`), ...free.map((f) => est(f.covariances[i]))],
+          ),
+          ...fitRows(free),
+        ]}
+        note="The weights estimated: standardised paths and correlations (standard errors). The composites carry every covariance of their components with the rest of the model, so the χ² tests that. The refined H–O’s weights are the composite’s row of the inverse of its loadings, its last loading fixed at 1 (delta-method standard errors); the phantom-variable and blended H–O’s are scaled so the last component’s weight is 1 (no standard error), so only the ratios within a composite compare across the three."
+      />
+    </div>
+  );
+}
+
+interface CompositesOptions {
+  standardize: boolean;
+}
+
+export const compositesAnalysis: AnalysisType<CompositesOptions, CompositesResult> = {
+  id: 'cbcomposites',
+  title: 'Composite specifications',
+  sub: 'two-step, one-step, pseudo-indicator and Henseler–Ogasawara specifications side by side (lavaan)',
+  group: CB_GROUP,
+  fitsModel: false,
+  defaults: () => ({ standardize: true }),
+  parseOptions: (raw) => (isObj(raw) ? { standardize: raw.standardize !== false } : null),
+  Options: ({ options: o, set, disabled }) => (
+    <fieldset className="card-options" disabled={disabled}>
+      <Hint>
+        A model of composites estimated the ways Henseler, Yu, Schamberger, Hancock & Schuberth
+        (2025) compare: with equal weights (each composite the average of its components) and with
+        free weights. Each specification’s lavaan syntax is written into the R script.
+      </Hint>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={o.standardize}
+          onChange={(e) => set({ standardize: e.target.checked })}
+        />
+        <span>Standardise the components (z-scores) first</span>
+      </label>
+    </fieldset>
+  ),
+  View: ({ result }) => <CompositesView r={result} />,
+  blocked: (_o, ctx) => compositesBlocked(ctx),
+  fingerprint: (o, ctx) => cbFingerprint(ctx, [o.standardize ? 1 : 0]),
+  run: async (o, ctx) =>
+    (await import('../rengine/cbExtras')).compositesR(cbCall(ctx), o.standardize),
+  script: async (o, ctx) =>
+    (await import('../rengine/cbExtras')).compositesScriptR(cbCall(ctx), o.standardize),
+  summary: (o) => `equal and free weights${o.standardize ? ', standardised components' : ''}`,
+};
+
+export function compositesBlocked(ctx: AnalysisCtx): string | null {
+  const base = cbModelBlocked(ctx, 'Composite specifications');
+  if (base) return base;
+  // (groups and levels: the model check already says composites are not available there)
+  const m = ctx.model!;
+  if (ctx.settings.missing === 'mi')
+    return 'Composite specifications are not available with multiple imputation; use casewise deletion.';
+  if (m.esem?.blocks.length || m.moderations.length)
+    return 'Composite specifications need a model of composites and the paths among them only (no interactions or ESEM blocks).';
+  if (m.ordered?.length) return 'Composite specifications are shown for continuous components.';
+  if (m.constructs.some((k) => k.type !== 'composite' || k.covariate || k.components?.length))
+    return 'Composite specifications need every construct to be a composite (an emergent variable) of observed components.';
+  if (m.constructs.some((k) => k.indicators.length < 2))
+    return 'Every composite needs at least two components.';
+  if (!m.paths.length) return 'Draw at least one path between composites.';
+  const onPath = new Set(m.paths.flatMap((p) => [p.from, p.to]));
+  return m.constructs.every((k) => onPath.has(k.id))
+    ? null
+    : 'Every composite must be on a path: a composite with free weights cannot be isolated.';
+}
 
 // ---------- lavaan's equation-by-equation estimators: model-implied IV and James-Stein ----------
 

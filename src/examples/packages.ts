@@ -43,7 +43,7 @@ import { MPLUS_EXAMPLES } from './mplus';
 import { CARD_EXAMPLES } from './cards';
 import { parseLavaanSyntax } from '../model/syntax';
 import { namesIn, parseExpr } from '../model/expr';
-import type { RemoteData } from './remote/source';
+import { BURGOYNE_DATA, type RemoteData } from './remote/source';
 
 export type ExamplePackage =
   | 'lavaan'
@@ -277,6 +277,7 @@ export type CardPanelKind =
   | 'bollenstine'
   | 'cbcompare'
   | 'cbsam'
+  | 'cbcomposites'
   | 'cbiv'
   | 'scoreweights'
   | 'plspredict'
@@ -1841,6 +1842,58 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     ],
     moderations: [['X', 'Z', 'Y']],
     panel: { kind: 'cbsam' },
+    settings: CB('ML'),
+  },
+  {
+    id: 'burgoyne-composites',
+    package: 'lavaan',
+    title: 'Composites nine ways: placekeeping and fluid intelligence',
+    source:
+      'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), arXiv 2509.01292, Tables 1 and 2; data of Burgoyne, Hambrick & Altmann (2019), OSF',
+    links: [
+      {
+        label: 'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), arXiv 2509.01292',
+        url: 'https://arxiv.org/abs/2509.01292',
+      },
+      {
+        label: 'Burgoyne, Hambrick & Altmann (2019), American Journal of Psychology 132(4)',
+        url: 'https://doi.org/10.5406/amerjpsyc.132.4.0439',
+      },
+      { label: 'The data (OSF)', url: 'https://osf.io/ndquz/' },
+      {
+        label: 'Yu, Schuberth & Henseler (2023), Statistical Analysis and Data Mining 16(4)',
+        url: 'https://doi.org/10.1002/sam.11608',
+      },
+      {
+        label: 'Schuberth (2023), Psychological Methods 28(4)',
+        url: 'https://doi.org/10.1037/met0000432',
+      },
+      {
+        label: 'Rose, Wagner, Mayer & Nagengast (2019), Collabra: Psychology 5(1)',
+        url: 'https://doi.org/10.1525/collabra.143',
+      },
+      {
+        label: 'Grace & Bollen (2008), Environmental and Ecological Statistics 15(2)',
+        url: 'https://doi.org/10.1007/s10651-007-0047-7',
+      },
+    ],
+    description:
+      'Fluid intelligence (Gf: letter sets, Raven) predicted by working memory capacity (WMC: operation and symmetry span), placekeeping errors (PE: UNRAVEL and LetterWheel sequence errors) and placekeeping response times (PR: their response times), each a composite of two components (N = 244 complete cases, standardised). Henseler, Yu, Schamberger, Hancock & Schuberth estimate it six ways with equal weights and three with free weights. The data are not distributed with the app (no licence stated): they are downloaded from OSF when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'Equal weights: every saturated specification gives the two-step paths, .157, −.261 and −.236; the one-step approach’s χ² = 29.14 on 7 df tests the equal weights. Free weights: the three H–O specifications agree, χ² = 24.44 on 14 df, paths .236, −.209 and −.292. The paper prints a phantom-variable SE of .000 for the UNRAVEL response-time weight; lavaan gives .176.',
+    data: { package: 'lavaan', name: 'Burgoyne, Hambrick & Altmann (2019)', remote: BURGOYNE_DATA },
+    constructs: [
+      c('Gf', ['LetterSetTotal', 'RavenTotal']),
+      c('WMC', ['OspanTotal', 'SspanTotal']),
+      c('PE', ['uSErr_UNRAVELSequenceErrors', 'lSErr_LetterWheelSequenceErrors']),
+      c('PR', ['uRT_UNRAVELResponseTime', 'lRT_LetterWheelResponseTime']),
+    ],
+    paths: [
+      ['WMC', 'Gf'],
+      ['PE', 'Gf'],
+      ['PR', 'Gf'],
+    ],
+    panel: { kind: 'cbcomposites' },
     settings: CB('ML'),
   },
   {

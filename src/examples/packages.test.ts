@@ -133,6 +133,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
         'bollenstine',
         'cbcompare',
         'cbsam',
+        'cbcomposites',
         'cbiv',
         'scoreweights',
         'dynamicfit',

@@ -2,14 +2,32 @@
 // server's pass-through; the input read for the file name; a clear message with the source's page when neither
 // answers. fetch and the helper are stand-ins.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { remoteDataset } from './load';
-import { RICLPM_DATA } from './source';
+import { downloadLinks, remoteDataset, sha256Hex } from './load';
+import { BURGOYNE_DATA, RICLPM_DATA, type RemoteData } from './source';
 
 const helper = vi.hoisted(() => ({
   connected: false,
   files: {} as Record<string, string>,
   asked: [] as string[],
+}));
+const bridge = vi.hoisted(() => ({ calls: [] as { fn: string; req: Record<string, unknown> }[] }));
+vi.mock('../../rengine/bridge', () => ({
+  rCall: async (fn: string, req: Record<string, unknown>) => {
+    bridge.calls.push({ fn, req });
+    return {
+      names: ['a', 'b'],
+      cols: [
+        { kind: 'number', values: [1, 2], labels: null, missing: null },
+        { kind: 'number', values: [3, null], labels: null, missing: null },
+      ],
+      n: 2,
+      sheets: [],
+      excluded: [],
+    };
+  },
 }));
 vi.mock('../../rengine/helper', () => ({
   helperConnected: () => helper.connected,
@@ -31,6 +49,7 @@ beforeEach(() => {
   helper.asked = [];
   served = {};
   asked = [];
+  bridge.calls = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -135,5 +154,56 @@ describe('downloaded example data', () => {
     await expect(remoteDataset(RICLPM_DATA)).rejects.toThrow(
       /raw\.githubusercontent\.com.*https:\/\/github\.com\/JeroenDMulder\/RI-CLPM/,
     );
+  });
+
+  it('reads an OSF file through the server, checks its SHA-256, and has R read it as an opened .sav is', async () => {
+    const bytes = new TextEncoder().encode('a pinned file');
+    const osf: RemoteData = { ...BURGOYNE_DATA, sha256: await sha256Hex(bytes) } as RemoteData;
+    const url = '/api/example-data/osf/burgoyne2019';
+    served = {
+      [url]: () => new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    const { data, fileName } = await remoteDataset(osf);
+    expect(fileName).toBe(BURGOYNE_DATA.kind === 'osf' ? BURGOYNE_DATA.fileName : '');
+    expect(data.names).toEqual(['a', 'b']);
+    expect(Number.isNaN(data.cols[1][1])).toBe(true);
+    expect(asked).toEqual([url]);
+    expect(bridge.calls).toHaveLength(1);
+    expect(bridge.calls[0].fn).toBe('ps_read_data');
+    expect(bridge.calls[0].req).toEqual({ format: 'sav', data: btoa('a pinned file') });
+
+    // another file under the same key: refused before R reads it
+    bridge.calls = [];
+    served = {
+      [url]: () =>
+        new Response(new TextEncoder().encode('another file'), {
+          headers: { 'content-type': 'application/octet-stream' },
+        }),
+    };
+    await expect(remoteDataset(osf)).rejects.toThrow(/SHA-256 differs.*https:\/\/osf\.io\/ndquz\//);
+    expect(bridge.calls).toEqual([]);
+
+    // the server's own error, and no server at all: where to download the file instead
+    served = {
+      [url]: text(JSON.stringify({ error: 'upstream 404' }), 502, 'application/json'),
+    };
+    await expect(remoteDataset(osf)).rejects.toThrow(/could not download it \(upstream 404\)/);
+    served = {};
+    await expect(remoteDataset(osf)).rejects.toThrow(/osf\.io.*https:\/\/osf\.io\/ndquz\//);
+    expect(downloadLinks(osf).map((l) => l.url)).toEqual([
+      'https://osf.io/download/65gw9/?version=1',
+      'https://osf.io/ndquz/',
+    ]);
+  });
+
+  it('pins the same OSF file in the app and in the server’s allowlist', () => {
+    if (BURGOYNE_DATA.kind !== 'osf') throw new Error('BURGOYNE_DATA is an OSF file');
+    const server = readFileSync(
+      join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
+      'utf8',
+    );
+    const entry = server.slice(server.indexOf(`${BURGOYNE_DATA.key}:`));
+    expect(entry).toContain(`'${BURGOYNE_DATA.download}'`);
+    expect(entry.slice(0, 400)).toContain(`'${BURGOYNE_DATA.sha256}'`);
   });
 });

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { parseCsv } from '../engine/dataset';
 import type { Dataset } from '../engine/types';
 import type { PackageExample } from './packages';
-import { remoteFromCsv } from './remote/load';
+import { remoteFromCsv, remoteFromRaw } from './remote/load';
 import { remoteCacheFile, type RemoteData } from './remote/source';
 
 export const ROOT = join(__dirname, '..', '..');
@@ -21,7 +21,9 @@ export function remoteTestData(r: RemoteData): Dataset {
     throw new Error(
       `${file} is missing: run npm run data:fetch (these data are downloaded from their source, not kept in the repository).`,
     );
-  return remoteFromCsv(readFileSync(file, 'utf8'), r);
+  const text = readFileSync(file, 'utf8');
+  // (an OSF file: R's reader's output, converted as the app converts it)
+  return r.kind === 'osf' ? remoteFromRaw(JSON.parse(text), r) : remoteFromCsv(text, r);
 }
 
 /** The example's data when it comes from a file (shipped or downloaded); null when it comes from an R package. */

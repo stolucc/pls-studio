@@ -6,6 +6,7 @@ import {
   cbFingerprint,
   cbModelBlocked,
   compareParamsAnalysis as cmp,
+  compositesAnalysis as comp,
   ivAnalysis as iv,
   samAnalysis as sam,
   scoreWeightsAnalysis as sw,
@@ -309,6 +310,141 @@ describe('CB-SEM model cards', () => {
     expect(text).toContain('Bollen 1996');
     expect(text).toContain('0.790 (0.100)');
     expect(text).toContain('Burghgraeve, De Neve &amp; Rosseel 2021');
+  });
+
+  it('composite specifications: every construct a composite on a path; the equal- and free-weight tables', () => {
+    const C = (id: string, inds: string[]) => ({
+      ...K(id, inds),
+      type: 'composite' as const,
+      mode: 'B' as const,
+    });
+    const composites: ModelState = {
+      constructs: [C('X', ['a1', 'a2']), C('Y', ['a3', 'b1']), C('Z', ['b2', 'b3'])],
+      paths: [
+        { id: 'p', from: 'X', to: 'Z' },
+        { id: 'q', from: 'Y', to: 'Z' },
+      ],
+      moderations: [],
+    };
+    const o = comp.defaults(ctx());
+    expect(o).toEqual({ standardize: true });
+    expect(comp.blocked(o, ctx({ model: composites }))).toBeNull();
+    expect(comp.blocked(o, ctx())).toMatch(/every construct to be a composite/);
+    expect(
+      comp.blocked(o, ctx({ model: { ...composites, paths: composites.paths.slice(0, 1) } })),
+    ).toMatch(/must be on a path/);
+    expect(comp.blocked(o, ctx({ model: { ...composites, paths: [] } }))).toMatch(
+      /at least one path/,
+    );
+    expect(
+      comp.blocked(
+        o,
+        ctx({
+          model: {
+            ...composites,
+            multigroup: { column: 'other', invariance: 'configural', free: [] },
+          },
+        }),
+      ),
+    ).toMatch(/not available in multiple-group/);
+    expect(
+      comp.blocked(
+        o,
+        ctx({
+          model: {
+            ...composites,
+            constructs: [...composites.constructs.slice(0, 2), C('Z', ['b2'])],
+          },
+        }),
+      ),
+    ).toMatch(/at least two components|Fix the model first/);
+    // (the option is part of the fingerprint: changing it makes a result stale)
+    expect(comp.fingerprint(o, ctx({ model: composites }))).not.toBe(
+      comp.fingerprint({ standardize: false }, ctx({ model: composites })),
+    );
+    expect(comp.parseOptions({ standardize: false })).toEqual({ standardize: false });
+    expect(comp.parseOptions({})).toEqual({ standardize: true });
+    expect(comp.parseOptions(3)).toBeNull();
+
+    const spec = (b: number) => ({
+      paths: [
+        { est: b, se: 0.06 },
+        { est: -0.2, se: 0.05 },
+      ],
+      covariances: [{ est: -0.22, se: 0.04 }],
+      fit: { chisq: 0, df: 0, rmsea: 0, srmr: 0, aic: 5367.72, bic: 5493.618 },
+      r2: { Z: 0.193 },
+    });
+    const weights = [
+      { composite: 'X', component: 'a1', est: 1.084, se: 0.336 },
+      { composite: 'X', component: 'a2', est: 1, se: null },
+    ];
+    const r = {
+      n: 244,
+      paths: [
+        { from: 'X', to: 'Z' },
+        { from: 'Y', to: 'Z' },
+      ],
+      covariances: [{ a: 'X', b: 'Y' }],
+      outcomes: ['Z'],
+      standardized: true,
+      onestep: null,
+      equal: {
+        twostep: spec(0.157),
+        onestep: { ...spec(0.157), covariances: [{ est: null, se: null }], r2: null },
+        pseudo: spec(0.157),
+        refined: spec(0.157),
+        phantom: spec(0.157),
+        blended: spec(0.157),
+      },
+      free: {
+        refined: { ...spec(0.236), weights },
+        phantom: { ...spec(0.236), weights },
+        blended: { ...spec(0.236), weights },
+      },
+      warnings: [],
+      engine: null as never,
+    };
+    const text = renderToStaticMarkup(<comp.View result={r} options={o} current />).replace(
+      /<[^>]+>/g,
+      ' ',
+    );
+    for (const h of [
+      'Equal weights',
+      'Free weights',
+      'Two-step',
+      'Modified one-step',
+      'Pseudo-indicator',
+      'Refined H–O',
+      'Phantom-variable H–O',
+      'Blended H–O',
+    ])
+      expect(text).toContain(h);
+    expect(text).toContain('X → Z');
+    expect(text).toContain('X ↔ Y');
+    expect(text).toContain('0.157 (0.060)');
+    expect(text).toContain('w a1 (X)');
+    expect(text).toContain('1.084 (0.336)');
+    expect(text).toContain('5367.720');
+    expect(text).toContain('R² Z');
+    expect(text).toContain('N = 244');
+    expect(text).toContain('Rose, Wagner, Mayer &amp; Nagengast 2019');
+    expect(text).toContain('Grace &amp; Bollen 2008');
+    // (a fixed weight: the estimate alone)
+    expect(text).toMatch(/1\.000 (?!\()/);
+    // (a mediating composite: the one-step approach says why it is missing)
+    const mediated = renderToStaticMarkup(
+      <comp.View
+        result={{
+          ...r,
+          onestep: 'A composite is both predicted and predicting.',
+          equal: { ...r.equal, onestep: undefined },
+        }}
+        options={o}
+        current
+      />,
+    );
+    expect(mediated).toContain('A composite is both predicted and predicting.');
   });
 
   it('validate options from files', () => {

@@ -2,7 +2,10 @@
 // every time, converted in the browser (convert.ts) and reshaped where the example says so (reshape.ts). Nothing is
 // stored. statmodel.com sends no CORS header, so the browser cannot read it: the desktop helper fetches the Mplus
 // files when it is connected, otherwise the PLS Studio server passes them through (server/src/routes/exampleData.ts).
+// OSF sends no CORS header on its download redirects either: the server passes its pinned files through, and the
+// browser checks each file's SHA-256 before reading it as an opened SPSS file is read (R's haven, ps_read_data).
 
+import { toDataset as toDatasetRaw, type RawDataFile } from '../../data/readFile';
 import { parseCsv } from '../../engine/dataset';
 import type { Dataset } from '../../engine/types';
 import { freeFormatCsv, latin1, mplusInput } from './convert';
@@ -62,6 +65,62 @@ export async function fetchStatmodel(path: string, r: RemoteData): Promise<Uint8
   );
 }
 
+/** The SHA-256 of bytes, as hex. */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A pinned OSF file through the PLS Studio server (OSF's download redirects send no CORS header). */
+export async function fetchOsf(r: Extract<RemoteData, { kind: 'osf' }>): Promise<Uint8Array> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/example-data/osf/${encodeURIComponent(r.key)}`, {
+      cache: 'no-store',
+      credentials: 'omit',
+    });
+  } catch {
+    throw unreachable(r, 'through the PLS Studio server, which could not be reached');
+  }
+  const type = res.headers.get('content-type') ?? '';
+  if (res.ok && type.startsWith('application/octet-stream'))
+    return new Uint8Array(await res.arrayBuffer());
+  if (type.startsWith('application/json')) {
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+    if (error) throw unreachable(r, `but the server could not download it (${error})`);
+  }
+  throw unreachable(r, 'through the PLS Studio server, which could not be reached');
+}
+
+/** The pinned OSF file's bytes as the example's dataset: checked against its SHA-256, read by R as an opened .sav is. */
+export async function osfDataset(
+  bytes: Uint8Array,
+  r: Extract<RemoteData, { kind: 'osf' }>,
+): Promise<Dataset> {
+  if ((await sha256Hex(bytes)) !== r.sha256)
+    throw new Error(
+      `${r.fileName} is not the file this example was made with (its SHA-256 differs): download version 1 from ${r.page}.`,
+    );
+  const { rCall } = await import('../../rengine/bridge');
+  let b64 = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const raw = await rCall<RawDataFile>(
+    'ps_read_data',
+    { format: 'sav', data: btoa(b64) },
+    'readData',
+  );
+  return remoteFromRaw(raw, r);
+}
+
+const toDatasetSync = (raw: RawDataFile, name: string) => toDatasetRaw(raw, name).data;
+
+/** What R's reader returned for an OSF file (ps_read_data) as the example's dataset, reshaped. */
+export function remoteFromRaw(raw: RawDataFile, r: RemoteData): Dataset {
+  const data = toDatasetSync(raw, r.kind === 'osf' ? r.fileName : 'data');
+  return r.reshape ? reshape(data, r.reshape) : data;
+}
+
 /** The converted CSV of a downloaded file as the example's dataset: parsed as a shipped CSV is, then reshaped. */
 export function remoteFromCsv(csv: string, r: RemoteData): Dataset {
   const data = parseCsv(csv).dataset;
@@ -86,6 +145,8 @@ export async function remoteDataset(r: RemoteData): Promise<{ data: Dataset; fil
     );
     return { data: remoteFromCsv(csv, r), fileName: info.file };
   }
+  if (r.kind === 'osf')
+    return { data: await osfDataset(await fetchOsf(r), r), fileName: r.fileName };
   const fileName = r.url.split('/').pop()!;
   let res: Response;
   try {
@@ -116,6 +177,11 @@ export interface ChosenFile {
 
 /** Where a person can download an example's files themselves: its page and, for Mplus, its chapter's zip archive. */
 export function downloadLinks(r: RemoteData): { label: string; url: string }[] {
+  if (r.kind === 'osf')
+    return [
+      { label: `${r.fileName} (version 1)`, url: r.download },
+      { label: 'Its OSF project', url: r.page },
+    ];
   if (r.kind === 'url')
     return [
       { label: r.url.split('/').pop()!, url: r.url },
@@ -153,6 +219,11 @@ export async function importedDataset(
     }
     return null;
   };
+  if (r.kind === 'osf') {
+    const bytes = await find(r.fileName);
+    if (!bytes) throw new Error(`Choose ${r.fileName}, the file downloaded from ${remoteHost(r)}.`);
+    return { data: await osfDataset(bytes, r), fileName: r.fileName };
+  }
   if (r.kind === 'url') {
     const fileName = r.url.split('/').pop()!;
     const bytes = await find(fileName);

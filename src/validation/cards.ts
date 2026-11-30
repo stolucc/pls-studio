@@ -780,6 +780,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   bollenstine: { examples: ['lavaan-hs-bollenstine'], features: ['rengine/cbExtras::Bollen'] },
   cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
   cbsam: { examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'] },
+  cbcomposites: {
+    examples: ['burgoyne-composites'],
+    note: 'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), Tables 1 and 2: every estimate, standard error and fit measure against the same specifications in desktop lavaan (scripts/validation/composites.R), and the paper’s printed values.',
+  },
   cbiv: {
     examples: ['lavaan-poldem-iv'],
     note: 'lavaan’s IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA) estimators, the instruments and Sargan tests, and Browne’s residual test against the same fits in desktop lavaan; the 2SLS estimates against MIIVsem (scripts/validation/lavaanIv.R).',
