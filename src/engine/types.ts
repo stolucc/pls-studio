@@ -213,6 +213,10 @@ export interface ModelSpec {
   startValues?: 'simple';
   /** CB-SEM (lavaan): optim.method = "BFGS" (ModelState.optimizer). */
   optimizer?: 'BFGS';
+  /** CB-SEM (lavaan): bounds = "standard" / "wide" (ModelState.bounds). */
+  bounds?: 'standard' | 'wide';
+  /** CB-SEM (lavaan), MLR: information.meat.hc (ModelState.meatHc). */
+  meatHc?: 'HC1' | 'HC2' | 'HC3';
   /**
    * CB-SEM (lavaan), WLSMV with ordinal indicators: 'lavaan': lavaan 0.7's standard errors (the observed information in
    * the sandwich). Absent: Mplus's (classic WLSMV): the expected information in the sandwich, the covariance matrix of

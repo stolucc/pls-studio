@@ -1,8 +1,11 @@
 // The Troubleshoot tab's lavaan remedies (model/troubleshoot.ts): simple starting values and the BFGS optimiser
 // reach lavaan (start = "simple", optim.method = "BFGS"), are in the R script, and on a model that converges either
 // way leave the solution as it is; rescaling a variable of a covariance matrix (and its NACOV) changes no fit
-// measure or standardised estimate. Run with npm run test:webr.
+// measure or standardised estimate; bounded estimation and the HC2 / HC3 corrections of MLR's standard errors equal
+// lavaan run directly (scripts/validation/smallSample.R). Run with npm run test:webr.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { makeEmseExample } from '../examples/emse';
@@ -95,4 +98,66 @@ it('rescaling a covariance-matrix dataset (Stol et al. 2022, MLM with NACOV): th
     expect(a.std, `${b.lhs} ${b.op} ${b.rhs}`).toBeCloseTo(b.std, 3);
     expect(a.z ?? 0, `z of ${b.lhs} ${b.op} ${b.rhs}`).toBeCloseTo(b.z ?? 0, 2);
   }
+}, 600_000);
+
+it('small samples: bounded estimation and the HC2 / HC3 standard errors equal lavaan run directly (60 children, MLR)', async () => {
+  const ref = JSON.parse(
+    readFileSync(
+      join(__dirname, '..', 'engine', '__fixtures__', 'smallsample', 'reference.json'),
+      'utf8',
+    ),
+  );
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'lavaan', name: 'HolzingerSwineford1939', na: [] },
+    'lavaan',
+  );
+  const data: Dataset = {
+    names: raw.names,
+    cols: raw.cols.map((c) =>
+      Float64Array.from(c.slice(0, ref.n), (v) => (typeof v === 'number' ? v : NaN)),
+    ),
+  };
+  const model: ModelState = {
+    ...HS,
+    correlations: HS.correlations!.filter((k) => k.id === 'k1'),
+    paths: [
+      { id: 'p1', from: 'visual', to: 'speed' },
+      { id: 'p2', from: 'textual', to: 'speed' },
+    ],
+  };
+  const variants: [string, Partial<ModelState>][] = [
+    ['plain', {}],
+    ['bounded', { bounds: 'standard' }],
+    ['hc2', { meatHc: 'HC2' }],
+    ['hc3', { meatHc: 'HC3' }],
+  ];
+  for (const [k, extra] of variants) {
+    const r = await estimateCbLavaan(data, toSpec({ ...model, ...extra }), 'casewise', 'MLR');
+    expect(r.fit.chisq, `${k}: χ²`).toBeCloseTo(ref.chisq[k], 6);
+    for (const w of ref.estimates[k] as {
+      lhs: string;
+      op: string;
+      rhs: string;
+      est: number;
+      se: number;
+    }[]) {
+      const e = r.estimates.find((x) => x.lhs === w.lhs && x.op === w.op && x.rhs === w.rhs);
+      expect(e, `${k}: ${w.lhs} ${w.op} ${w.rhs}`).toBeTruthy();
+      expect(e!.est, `${k}: ${w.lhs} ${w.op} ${w.rhs}`).toBeCloseTo(w.est, 6);
+      expect(e!.se!, `${k}: SE of ${w.lhs} ${w.op} ${w.rhs}`).toBeCloseTo(w.se, 6);
+    }
+  }
+  const script = await cbScriptLavaan(
+    data,
+    toSpec({ ...model, bounds: 'standard', meatHc: 'HC3' }),
+    'casewise',
+    'MLR',
+  );
+  expect(script).toContain('bounds = "standard"');
+  expect(script).toContain('information.meat.hc = "HC3"');
+  // (the correction is MLR's: with ML it is refused, not silently ignored)
+  await expect(
+    estimateCbLavaan(data, toSpec({ ...model, meatHc: 'HC3' }), 'casewise', 'ML'),
+  ).rejects.toThrow(/MLR/);
 }, 600_000);

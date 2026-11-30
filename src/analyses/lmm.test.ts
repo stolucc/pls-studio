@@ -320,4 +320,52 @@ describe('multilevel regression card', () => {
     expect(old).toContain('<th>SD / correlation</th></tr>');
     expect(old).toContain('ICC (empty model)');
   });
+
+  it('reads the tolerable design effect (1.1 when absent, so older requests are unchanged) and shows the ICC’s negligible-effect test', () => {
+    expect(t.parseOptions({ outcome: 'y', cluster: 'g' })!.deff).toBeUndefined();
+    expect(t.parseOptions({ outcome: 'y', cluster: 'g', deff: 1.1 })!.deff).toBeUndefined();
+    expect(t.parseOptions({ outcome: 'y', cluster: 'g', deff: 1.25 })!.deff).toBe(1.25);
+    expect(t.parseOptions({ outcome: 'y', cluster: 'g', deff: 0.5 })!.deff).toBe(1.0001);
+    const base = {
+      n: 2500,
+      clusters: 200,
+      reml: true,
+      icc: 0,
+      fixed: [],
+      random: [],
+      r2: null,
+      logLik: 0,
+      aic: 0,
+      bic: 0,
+      singular: true,
+      slopeTest: null,
+      lines: null,
+      warnings: [],
+      engine: { package: 'lme4', version: '2' },
+    } as LmmResult;
+    const iccTest = {
+      msb: 0.9102,
+      msw: 0.989,
+      f: 0.9203,
+      df1: 199,
+      df2: 2300,
+      n0: 12.487,
+      fLower: 0.8357,
+      upper: 0.00804,
+      deff: 1.1,
+      bound: 0.008705,
+    };
+    const yes = renderToStaticMarkup(createElement(LmmView, { r: { ...base, iccTest } }));
+    expect(yes).toContain('Is a multilevel model needed? No: the clustering is negligible');
+    expect(yes).toContain('Lee &amp; Hancock 2026');
+    expect(yes).toContain('199, 2300');
+    const no = renderToStaticMarkup(
+      createElement(LmmView, { r: { ...base, iccTest: { ...iccTest, upper: 0.207 } } }),
+    );
+    expect(no).toContain('Yes: negligible clustering is not shown');
+    expect(no).toContain('Keep the multilevel model.');
+    expect(renderToStaticMarkup(createElement(LmmView, { r: base }))).not.toContain(
+      'Is a multilevel model needed?',
+    );
+  });
 });

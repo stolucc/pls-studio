@@ -200,7 +200,7 @@ export const CARD_DFI: PackageExample[] = [
         label: '?Example (dynamic)',
         url: 'https://github.com/melissagwolf/dynamic/blob/master/man/Example.Rd',
       },
-      { label: 'McNeish (2023), categorical DFI', url: 'https://doi.org/10.1037/met0000471' },
+      { label: 'McNeish (2023), categorical DFI', url: 'https://doi.org/10.1037/amp0001213' },
       ...DYNAMIC,
     ],
     description:
@@ -233,7 +233,7 @@ export const CARD_DFI: PackageExample[] = [
         label: '?Example (dynamic)',
         url: 'https://github.com/melissagwolf/dynamic/blob/master/man/Example.Rd',
       },
-      { label: 'McNeish (2023), categorical DFI', url: 'https://doi.org/10.1037/met0000471' },
+      { label: 'McNeish (2023), categorical DFI', url: 'https://doi.org/10.1037/amp0001213' },
       ...DYNAMIC,
     ],
     description:

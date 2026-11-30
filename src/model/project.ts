@@ -344,6 +344,10 @@ export interface ModelState {
   startValues?: 'simple';
   /** CB-SEM (lavaan): the BFGS optimiser instead of lavaan's default (nlminb) (Troubleshoot tab). */
   optimizer?: 'BFGS';
+  /** CB-SEM (lavaan): bounded estimation of variances and loadings (bounds = "standard" / "wide"; De Jonckere & Rosseel 2022) (Troubleshoot tab). */
+  bounds?: 'standard' | 'wide';
+  /** CB-SEM (lavaan), MLR: the small-sample correction of the sandwich standard errors (information.meat.hc, lavaan 0.7-3) (Troubleshoot tab). */
+  meatHc?: 'HC1' | 'HC2' | 'HC3';
   /** CB-SEM (lavaan): standard errors from the observed information (Mplus's ML default); absent = lavaan's expected information. */
   information?: 'observed';
   /** CB-SEM (lavaan), WLSMV with ordinal indicators: 'lavaan': lavaan 0.7's standard errors (the observed information in the sandwich); absent: Mplus's (classic WLSMV, the expected information; the default, also for projects saved before the option). */
@@ -1109,6 +1113,8 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.information ? { information: model.information } : {}),
     ...(model.startValues ? { startValues: model.startValues } : {}),
     ...(model.optimizer ? { optimizer: model.optimizer } : {}),
+    ...(model.bounds ? { bounds: model.bounds } : {}),
+    ...(model.meatHc ? { meatHc: model.meatHc } : {}),
     ...(model.wlsmvSe ? { wlsmvSe: model.wlsmvSe } : {}),
     ...(model.mimic ? { mimic: model.mimic } : {}),
     ...(model.baseline ? { baseline: model.baseline } : {}),
@@ -2221,6 +2227,8 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.information === 'observed' ? { information: 'observed' as const } : {}),
     ...(m.startValues === 'simple' ? { startValues: 'simple' as const } : {}),
     ...(m.optimizer === 'BFGS' ? { optimizer: 'BFGS' as const } : {}),
+    ...(m.bounds === 'standard' || m.bounds === 'wide' ? { bounds: m.bounds } : {}),
+    ...(m.meatHc === 'HC1' || m.meatHc === 'HC2' || m.meatHc === 'HC3' ? { meatHc: m.meatHc } : {}),
     ...(m.wlsmvSe === 'lavaan' ? { wlsmvSe: 'lavaan' as const } : {}),
     ...(m.mimic === 'Mplus' ? { mimic: 'Mplus' as const } : {}),
     ...(m.baseline === 'independence' ? { baseline: 'independence' as const } : {}),

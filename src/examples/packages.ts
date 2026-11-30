@@ -277,6 +277,7 @@ export type CardPanelKind =
   | 'bollenstine'
   | 'cbcompare'
   | 'cbsam'
+  | 'cbiv'
   | 'scoreweights'
   | 'plspredict'
   | 'compare'
@@ -478,7 +479,7 @@ const PLS = (
 /**
  * A cSEM help-page example: csem()'s defaults are consistent PLS, the path
  * scheme, .tolerance = 1e-05, .iter_max = 100 and .R = 499 resamples; the
- * Henseler (2020, 2021) examples set the factorial scheme and 1e-06.
+ * Henseler (2021) examples set the factorial scheme and 1e-06.
  */
 const CSEM = (
   consistent = true,
@@ -577,20 +578,24 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     package: 'lavaan',
     title: 'Structural after measurement and factor-score regression (Bollen’s democracy model)',
     source:
-      'lavaan, ?sam; Rosseel & Loh (2022); Skrondal & Laake (2001); the model of ?sem (Bollen 1989)',
+      'lavaan, ?sam; Rosseel & Loh (2024); Skrondal & Laake (2001); Bogaert, Loh & Rosseel (2026); the model of ?sem (Bollen 1989)',
     links: [
       { label: '?sam', url: 'https://rdrr.io/cran/lavaan/man/sam.html' },
-      { label: 'Rosseel & Loh (2022)', url: 'https://doi.org/10.1037/met0000503' },
+      { label: 'Rosseel & Loh (2024)', url: 'https://doi.org/10.1037/met0000503' },
       { label: 'Skrondal & Laake (2001)', url: 'https://doi.org/10.1007/BF02296196' },
+      {
+        label: 'Bogaert, Loh & Rosseel (2026), Educational and Psychological Measurement 86(4)',
+        url: 'https://doi.org/10.1177/00131644251399588',
+      },
       {
         label: 'Quantitude S6E07: Structural after measurement',
         url: 'https://quantitude.org/episodes/',
       },
     ],
     description:
-      'The model of the democracy example (industrialisation 1960 → democracy 1960 and 1965, democracy 1960 → 1965, correlated measurement errors, democracy loadings equal over time), its three paths estimated six ways: the full SEM; structural after measurement, local and global (lavaan’s sam: the measurement blocks first, then the paths); and regressions on factor scores of the measurement model alone, with regression scores, Bartlett scores, or Skrondal & Laake’s pairing (regression scores for the predictors, Bartlett for the outcome). Opens its card on the Analyses tab.',
+      'The model of the democracy example (industrialisation 1960 → democracy 1960 and 1965, democracy 1960 → 1965, correlated measurement errors, democracy loadings equal over time), its three paths estimated seven ways: the full SEM; structural after measurement, local and global (lavaan’s sam: the measurement blocks first, then the paths); regressions on factor scores of the measurement model alone, with regression scores, Bartlett scores, or Skrondal & Laake’s pairing (regression scores for the predictors, Bartlett for the outcome); and consistent factor score regression on correlation-preserving scores (lavaan’s sam.method = "cfsr"; Bogaert, Loh & Rosseel 2026). Opens its card on the Analyses tab.',
     shows:
-      'SAM stays close to the full SEM (democracy 1960 → 1965: 0.865 full, 0.847 local, 0.871 global). Regressions on scores do not: 0.882 with regression scores, 0.762 with Bartlett scores (attenuated), and 0.979 with Skrondal & Laake’s pairing, whose consistency needs the predictor’s and the outcome’s measurement errors to be uncorrelated, and here the 1960 and 1965 items share correlated errors. The score regressions’ standard errors are too small: they treat the scores as data.',
+      'SAM stays close to the full SEM (democracy 1960 → 1965: 0.865 full, 0.847 local, 0.871 global). Regressions on scores do not: 0.882 with regression scores, 0.762 with Bartlett scores, and 0.979 with Skrondal & Laake’s pairing, which needs uncorrelated measurement errors, while the 1960 and 1965 items share some. Their standard errors are too small: they treat the scores as data. Consistent factor score regression, on scores that keep the factors’ correlations, comes back to SAM: 0.853 (SE 0.078).',
     data: { package: 'lavaan', name: 'PoliticalDemocracy' },
     ...BOLLEN,
     constructs: [
@@ -599,6 +604,31 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       f('dem65', items('y', 4, 5), { y6: 'a', y7: 'b', y8: 'c' }),
     ],
     panel: { kind: 'cbsam' },
+    settings: CB('ML'),
+  },
+  {
+    id: 'lavaan-poldem-iv',
+    package: 'lavaan',
+    title:
+      'Equation by equation: model-implied instruments and James-Stein next to ML (Bollen’s democracy model)',
+    source:
+      'lavaan’s IV and James-Stein estimators (?estimator_iv, ?estimator_js); Bollen (1996); Burghgraeve, De Neve & Rosseel (2021); the model of ?sem without its equality constraints (Bollen 1989)',
+    links: [
+      { label: '?estimator_iv', url: 'https://rdrr.io/cran/lavaan/man/estimator_iv.html' },
+      { label: '?estimator_js', url: 'https://rdrr.io/cran/lavaan/man/estimator_js.html' },
+      { label: 'Bollen (1996), Psychometrika 61(1)', url: 'https://doi.org/10.1007/BF02296961' },
+      {
+        label: 'Burghgraeve, De Neve & Rosseel (2021), Psychometrika 86(1)',
+        url: 'https://doi.org/10.1007/s11336-021-09749-2',
+      },
+    ],
+    description:
+      'The democracy model (industrialisation 1960 → democracy 1960 and 1965, democracy 1960 → 1965, six correlated measurement errors), estimated equation by equation, without iteration, by lavaan’s own estimators: with every factor replaced by its scaling indicator and the model-implied instruments (Bollen 1996), by two-stage least squares, LIML and Fuller’s modified LIML; and by the James-Stein estimators, which replace each factor by its conditional expectation given its scaling indicator (JS) or a weighted aggregate of its indicators (JSA). Next to ML. Checked against the same fits in desktop lavaan, and the 2SLS estimates against MIIVsem. Opens its card on the Analyses tab.',
+    shows:
+      'The three IV estimators agree closely (democracy 1960 → 1965: 0.724, 0.726, 0.724); ML gives 0.837, JS 0.655 and JSA 0.697. On industrialisation → democracy 1965 they part ways: 1.123 by 2SLS, 1.253 by JS, 1.033 by JSA, 0.572 by ML, whose estimate leans on the rest of the model. No equation’s Sargan test rejects its instruments.',
+    data: { package: 'lavaan', name: 'PoliticalDemocracy' },
+    ...BOLLEN,
+    panel: { kind: 'cbiv' },
     settings: CB('ML'),
   },
   {
@@ -718,6 +748,13 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     ].join('\n'),
     multilevel: { column: 'cluster', between: 'model' },
     settings: CB('ML'),
+    expectedMessages: [
+      {
+        pattern: 'level-specific fit measures are not available',
+        level: 'warning',
+        why: 'The loadings are held equal across the within and between levels, so lavaan cannot split the fit into a part for each level; the overall fit is unaffected.',
+      },
+    ],
   },
   {
     id: 'lavaan-twolevel-cfa-partial',
@@ -755,6 +792,13 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     ].join('\n'),
     multilevel: { column: 'cluster', between: 'model' },
     settings: CB('ML'),
+    expectedMessages: [
+      {
+        pattern: 'level-specific fit measures are not available',
+        level: 'warning',
+        why: 'The loadings other than y6’s are held equal across the within and between levels, so lavaan cannot split the fit into a part for each level; the overall fit is unaffected.',
+      },
+    ],
   },
   {
     id: 'lavaan-hs-scale-x1',
@@ -920,6 +964,85 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       covariates: ['x1', 'x2'],
       timeVarying: items('c', 4),
     },
+    settings: CB('ML'),
+  },
+  {
+    id: 'hancock-buehl-second-order-growth',
+    package: 'lavaan',
+    title:
+      'Second-order latent growth: girls’ self-concept from grade 8 to 12 (Hancock & Buehl 2008)',
+    source:
+      'Hancock & Buehl (2008), Journal of Modern Applied Statistical Methods 7(1), Example 2 and Appendix B (NELS:88)',
+    links: [
+      {
+        label: 'Hancock & Buehl (2008)',
+        url: 'https://doi.org/10.22237/jmasm/1209614640',
+      },
+      {
+        label: 'Hancock, Kuo & Lawrence (2001)',
+        url: 'https://doi.org/10.1207/s15328007sem0803_7',
+      },
+      { label: '?growth (lavaan)', url: 'https://rdrr.io/cran/lavaan/man/growth.html' },
+    ],
+    description:
+      'Self-concept of 228 girls in the NELS:88 study at grades 8, 10 and 12, four rating items a grade (A, D, H, J), modelled as a factor a grade with an intercept and a linear slope over the three factors: growth in the construct, not in its items. The article’s full model (Appendix B, EQS): J sets each factor’s scale (loading 1, intercept 0), the other loadings, intercepts and error variances are held equal over time, the factors’ disturbance variances are equal, and each item’s errors correlate over time. The data are 228 cases drawn so that their means and covariance matrix are those the article prints (scripts/validation/hancockBuehl.R); the article’s own data are not public.',
+    shows:
+      'The article’s Table 1 to the printed digit: CFI .969 and RMSEA .039 (χ² = 83.6 on 62 df); mean self-concept 2.746 at grade 8 with a slope of 0.011 a grade that is not significant, the intercept’s variance .044 (significant), the slope’s .006 and their covariance .002: girls differ in their level of self-concept but not detectably in its change.',
+    data: {
+      package: 'lavaan',
+      name: 'Hancock & Buehl (2008), NELS:88 self-concept of 228 girls (the article’s moments)',
+      file: 'examples/hancockbuehl/nels-self-concept.csv',
+    },
+    constructs: [],
+    paths: [],
+    syntax: [
+      'SC8 =~ 1*j8 + la*a8 + ld*d8 + lh*h8',
+      'SC10 =~ 1*j10 + la*a10 + ld*d10 + lh*h10',
+      'SC12 =~ 1*j12 + la*a12 + ld*d12 + lh*h12',
+      'a8 ~ ta*1',
+      'a10 ~ ta*1',
+      'a12 ~ ta*1',
+      'd8 ~ td*1',
+      'd10 ~ td*1',
+      'd12 ~ td*1',
+      'h8 ~ th*1',
+      'h10 ~ th*1',
+      'h12 ~ th*1',
+      'j8 ~ 0*1',
+      'j10 ~ 0*1',
+      'j12 ~ 0*1',
+      'a8 ~~ ea*a8',
+      'a10 ~~ ea*a10',
+      'a12 ~~ ea*a12',
+      'd8 ~~ ed*d8',
+      'd10 ~~ ed*d10',
+      'd12 ~~ ed*d12',
+      'h8 ~~ eh*h8',
+      'h10 ~~ eh*h10',
+      'h12 ~~ eh*h12',
+      'j8 ~~ ej*j8',
+      'j10 ~~ ej*j10',
+      'j12 ~~ ej*j12',
+      'a8 ~~ a10 + a12',
+      'a10 ~~ a12',
+      'd8 ~~ d10 + d12',
+      'd10 ~~ d12',
+      'h8 ~~ h10 + h12',
+      'h10 ~~ h12',
+      'j8 ~~ j10 + j12',
+      'j10 ~~ j12',
+      'SC8 ~~ dz*SC8',
+      'SC10 ~~ dz*SC10',
+      'SC12 ~~ dz*SC12',
+      'SC8 ~ 0*1',
+      'SC10 ~ 0*1',
+      'SC12 ~ 0*1',
+      'Intercept =~ 1*SC8 + 1*SC10 + 1*SC12',
+      'Slope =~ 0*SC8 + 1*SC10 + 2*SC12',
+      'Intercept ~ 1',
+      'Slope ~ 1',
+      'Intercept ~~ Slope',
+    ].join('\n'),
     settings: CB('ML'),
   },
   {
@@ -1692,6 +1815,35 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: { ...CB('ML'), interaction: 'lms' },
   },
   {
+    id: 'modsem-oneint-sam',
+    package: 'lavaan',
+    title: 'Latent interaction by local structural after measurement',
+    source:
+      'lavaan, ?sam; Rosseel, Burghgraeve, Loh & Schermelleh-Engel (2025); modsem’s oneInt data',
+    links: [
+      { label: '?sam', url: 'https://rdrr.io/cran/lavaan/man/sam.html' },
+      {
+        label:
+          'Rosseel, Burghgraeve, Loh & Schermelleh-Engel (2025), Behavior Research Methods 57(4)',
+        url: 'https://doi.org/10.3758/s13428-024-02532-y',
+      },
+      { label: '?oneInt', url: 'https://rdrr.io/cran/modsem/man/oneInt.html' },
+    ],
+    description:
+      'The oneInt model (Y on X, Z and X × Z, N = 2000) by local structural after measurement: the measurement blocks first, then the paths, with the interaction term’s mean and variance worked out from the factors’ (Rosseel, Burghgraeve, Loh & Schermelleh-Engel 2025), as sam(m, oneInt, sam.method = "local") runs it in lavaan. The card sets it beside LMS and QML in modsem, which fit the whole model at once. Opens its card on the Analyses tab.',
+    shows:
+      'The three methods agree: Y on X:Z is 0.715 by local SAM, 0.718 by LMS and 0.719 by QML; X 0.674, 0.673 and 0.673; Z 0.560, 0.569 and 0.569. Local SAM needs no numerical integration over the latent product, so it is quick, and the standard errors are close too (X:Z 0.029 against 0.028).',
+    data: { package: 'modsem', name: 'oneInt' },
+    constructs: [f('X', items('x', 3)), f('Z', items('z', 3)), f('Y', items('y', 3))],
+    paths: [
+      ['X', 'Y'],
+      ['Z', 'Y'],
+    ],
+    moderations: [['X', 'Z', 'Y']],
+    panel: { kind: 'cbsam' },
+    settings: CB('ML'),
+  },
+  {
     id: 'manymome-med',
     package: 'manymome',
     title: 'Simple mediation with covariates',
@@ -2129,7 +2281,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     links: [
       { label: '?simdata', url: 'https://rdrr.io/cran/plspm/man/simdata.html' },
       { label: 'flexmix', url: 'https://rdrr.io/cran/flexmix/man/flexmix.html' },
-      { label: 'Sarstedt et al. (2011)', url: 'https://doi.org/10.1007/BF03396856' },
+      { label: 'Sarstedt et al. (2011)', url: 'https://doi.org/10.1007/BF03396886' },
     ],
     description:
       'The two simulated customer segments again, found by a finite mixture of the structural model (FIMIX-PLS; Sarstedt et al. 2011): no package documents this analysis on simdata, so it is the app’s FIMIX-PLS (flexmix’s mixture of regressions on the cSEM construct scores, ten starts per number of segments), checked against flexmix run directly on the same scores. BIC points to two segments with price-driven and quality-driven satisfaction. Opens its card on the Analyses tab.',
@@ -2271,7 +2423,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     description:
       'Mathematics achievement of 7,185 students in 160 US high schools (High School and Beyond, as in Raudenbush & Bryk 2002; nlme’s MathAchieve): MathAch by students’ socio-economic status SES, students clustered in schools. The empty model, MathAch ~ 1 + (1 | School) by REML: the first step of a multilevel analysis. Opens its card on the Analyses tab.',
     shows:
-      'The grand mean is 12.637, the variance between schools 8.614 and within them 39.148, as Raudenbush & Bryk print: an intraclass correlation of .18, so 18% of the differences in achievement lie between schools. Whether that calls for a multilevel model depends on the question, the next examples show (McNeish, Stapleton & Silverman 2017).',
+      'The grand mean is 12.637, the variance between schools 8.614 and within them 39.148, as Raudenbush & Bryk print: an intraclass correlation of .18, so 18% of the differences in achievement lie between schools. Lee & Hancock’s (2026) test agrees: the ICC’s upper 90% limit, .207, is far above the negligible bound of .002. How to model it depends on the question, the next examples show (McNeish, Stapleton & Silverman 2017).',
     data: { package: 'nlme', name: 'MathAchieve' },
     constructs: [],
     paths: [],
@@ -2280,6 +2432,40 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       outcome: 'MathAch',
       predictors: [],
       cluster: 'School',
+      slopes: [],
+      center: 'none',
+      estimation: 'REML',
+    },
+    tags: ['Clustered data'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'lee-hancock-icc-negligible',
+    package: 'lavaan',
+    title:
+      'Do I even need a multilevel model? The ICC’s negligible-effect test (Lee & Hancock 2026)',
+    source:
+      'Lee & Hancock (2026), negligible effect significance testing for the ICC, on lavaan’s Demo.twolevel',
+    links: [
+      {
+        label: 'Lee & Hancock (2026), Journal of Educational and Behavioral Statistics',
+        url: 'https://doi.org/10.3102/10769986261478956',
+      },
+      { label: 'Preprint, arXiv 2608.02535', url: 'https://arxiv.org/abs/2608.02535' },
+      { label: '?Demo.twolevel', url: 'https://rdrr.io/cran/lavaan/man/Demo.twolevel.html' },
+    ],
+    description:
+      'lavaan’s simulated two-level data: 2,500 cases in 200 clusters. x1 is one of its within-level covariates, so its clusters should hardly differ. The empty model, x1 ~ 1 + (1 | cluster), by REML, with Lee & Hancock’s test that the ICC is negligible: the upper limit of its 90% interval from the one-way ANOVA’s F against the ICC at which ignoring the clusters would raise sampling variances by 10% (a design effect of 1.1). Checked against the paper’s own R code (Appendix C) run in desktop R. Opens its card on the Analyses tab.',
+    shows:
+      'The ICC is 0 (a singular fit), but a point estimate decides nothing. The test does: F = 0.920 on 199 and 2,300 df, the ICC’s upper 90% limit .0080, below the bound (1.1 − 1) / (12.5 − 1) = .0087, so the clustering is shown to be negligible and single-level analyses of x1 lose little. Compare the High School and Beyond example, whose ICC of .18 needs the multilevel model.',
+    data: { package: 'lavaan', name: 'Demo.twolevel' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'lmm',
+      outcome: 'x1',
+      predictors: [],
+      cluster: 'cluster',
       slopes: [],
       center: 'none',
       estimation: 'REML',
@@ -2528,7 +2714,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     source: 'lavaan, ?Demo.growth; McNeish & Matta (2018)',
     links: [
       { label: '?Demo.growth', url: 'https://rdrr.io/cran/lavaan/man/Demo.growth.html' },
-      { label: 'McNeish & Matta (2018)', url: 'https://doi.org/10.3758/s13428-017-0916-8' },
+      { label: 'McNeish & Matta (2018)', url: 'https://doi.org/10.3758/s13428-017-0976-5' },
     ],
     description:
       'The four repeated measures t1–t4 of lavaan’s growth tutorial (N = 400) as a mixed model: occasions in rows, time 0–3, a random intercept and slope per person by ML, one residual variance for all occasions, a multilevel model’s default. Compare it with the latent growth curve of the same data. Opens its card on the Analyses tab.',
@@ -2557,7 +2743,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     source: 'lavaan, ?Demo.growth; McNeish & Matta (2018)',
     links: [
       { label: '?Demo.growth', url: 'https://rdrr.io/cran/lavaan/man/Demo.growth.html' },
-      { label: 'McNeish & Matta (2018)', url: 'https://doi.org/10.3758/s13428-017-0916-8' },
+      { label: 'McNeish & Matta (2018)', url: 'https://doi.org/10.3758/s13428-017-0976-5' },
     ],
     description:
       'The same growth data as a mixed model with a residual variance for each occasion (nlme’s varIdent), the latent growth curve model’s default. Opens its card on the Analyses tab.',
@@ -2980,6 +3166,56 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
         param: { lhs: 'visual', op: '~~', rhs: 'textual' },
         value: 0,
         paramType: 'apriori',
+        alpha: 0.05,
+        power: 0.8,
+      },
+    ],
+    settings: CB('ML'),
+  },
+  {
+    id: 'hancock-power-planning',
+    package: 'stats',
+    title: 'Planning N: power to show close fit, and n_max for a slope (Hancock)',
+    source:
+      'MacCallum, Browne & Sugawara (1996); Hancock & Freeman (2001); Hancock & Feng (2026), Table 2',
+    links: [
+      {
+        label: 'MacCallum, Browne & Sugawara (1996), Psychological Methods 1(2)',
+        url: 'https://doi.org/10.1037/1082-989X.1.2.130',
+      },
+      {
+        label: 'Hancock & Freeman (2001), Educational and Psychological Measurement 61(5)',
+        url: 'https://doi.org/10.1177/00131640121971491',
+      },
+      {
+        label: 'Hancock & Feng (2026), Psychological Methods 31(1)',
+        url: 'https://doi.org/10.1037/met0000776',
+      },
+    ],
+    description:
+      'Two cards of the power analysis card, both computed from the papers’ formulas. The first takes the 24 df of the Holzinger & Swineford CFA on the canvas and finds the N at which the test of not-close fit (H0: RMSEA ≥ .05) has 80% power when the model’s RMSEA is .01: rejecting that H0 is the evidence for close fit that a study claims. The second is n_max: the N whose test of a standardized slope of .30 keeps 80% power whatever the covariates, as long as the predictor’s correlation with them stays within .70. Checked against semTools’ findRMSEApower and the paper’s Table 2. Opens its cards on the Analyses tab.',
+    shows:
+      'Showing close fit on 24 df takes N = 422; the data’s 301 children give a power of only .59 (switch the card to the power at N). n_max is 169, as in the paper’s text; its row of Table 2 shows how fast the N grows as the collinearity bound rises (457 at |ρ| ≤ .9, 85 at ρ = 0).',
+    data: { package: 'lavaan', name: 'HolzingerSwineford1939' },
+    constructs: HS,
+    paths: [],
+    panel: {
+      kind: 'sempower',
+      analysis: 'rmseafit',
+      test: 'notclose',
+      e0: 0.05,
+      ea: 0.01,
+      fitType: 'apriori',
+      dfSource: 'model',
+      alpha: 0.05,
+      power: 0.8,
+    },
+    morePanels: [
+      {
+        kind: 'sempower',
+        analysis: 'nmax',
+        gamma: 0.3,
+        rho: 0.7,
         alpha: 0.05,
         power: 0.8,
       },
@@ -3601,7 +3837,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     id: 'csem-russett',
     package: 'cSEM',
     title: 'Agricultural inequality and political instability',
-    source: 'cSEM, ?Russett (Henseler 2020)',
+    source: 'cSEM, ?Russett (Henseler 2021)',
     links: [{ label: '?Russett', url: 'https://rdrr.io/cran/cSEM/man/Russett.html' }],
     description:
       'Russett’s (1964) data on 47 countries: composites of agricultural inequality and industrial development predicting political instability.',
@@ -3623,7 +3859,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     id: 'csem-lancelot',
     package: 'cSEM',
     title: 'Privacy, trust and risk: mediation',
-    source: 'cSEM, ?LancelotMiltgenetal2016 (Henseler 2020)',
+    source: 'cSEM, ?LancelotMiltgenetal2016 (Henseler 2021)',
     links: [
       {
         label: '?LancelotMiltgenetal2016',
@@ -3818,9 +4054,9 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     id: 'sample-retention',
     package: 'cSEM',
     title: 'Employee retention: workload and leaving',
-    source: 'Inegbedion et al. (2020), Heliyon; Zenodo 10.5281/zenodo.4602319 (CC0)',
+    source: 'Inegbedion et al. (2020), Heliyon; data on Dryad, 10.5061/dryad.612jm6434 (CC0)',
     links: [
-      { label: 'Data on Zenodo', url: 'https://doi.org/10.5281/zenodo.4602319' },
+      { label: 'Data on Dryad', url: 'https://doi.org/10.5061/dryad.612jm6434' },
       { label: 'Paper', url: 'https://doi.org/10.1016/j.heliyon.2020.e03160' },
     ],
     description:
@@ -4454,7 +4690,9 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
         return [];
       };
       // (kappa of an agreement table: the raters' and the counts' columns)
-      const o = panelPreset(p);
+      const o = { ...panelPreset(p) };
+      // (the panel model's between part is a choice, random intercepts or growth, not a column)
+      if (p.kind === 'riclpm') delete o.between;
       const kt = o.kappaTable as Record<string, unknown> | undefined;
       return [
         ...new Set([

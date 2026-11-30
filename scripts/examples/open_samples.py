@@ -4,7 +4,7 @@
 Only the numeric item columns are kept (no timestamps, names, ages or free text).
   TAM     10.5281/zenodo.22206708 (CC BY 4.0), Verisya: AI-based UI design tools, 272 designers
   UTAUT   10.5281/zenodo.21942087 (CC BY 4.0), Purba: SeaBank in Medan; the 194 eligible of 200 respondents
-  Retention 10.5281/zenodo.4602319 (CC0), Inegbedion et al. 2020: workload balance and job satisfaction, 783 employees
+  Retention: Zenodo record 4602319, DOI 10.5061/dryad.612jm6434 (CC0), Inegbedion et al. 2020: workload balance and job satisfaction, 783 employees
   Bifactor 10.5281/zenodo.23301690 (CC BY 4.0), Canizares-Cedeno: Customer Participation Behavior scale, 429 students
 Run from the repository root: python3 -I scripts/examples/open_samples.py
 """

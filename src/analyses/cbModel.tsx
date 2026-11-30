@@ -10,6 +10,7 @@ import type {
   BollenStineResult,
   CbCall,
   CompareParamsResult,
+  IvResult,
   ParamKind,
   SamResult,
   ScoreMethod,
@@ -260,11 +261,33 @@ const SAM_METHODS: [keyof Omit<SamResult['paths'][number], 'from' | 'to'>, strin
   ['regression', 'FSR, regression scores'],
   ['bartlett', 'FSR, Bartlett scores'],
   ['skrondalLaake', 'FSR, Skrondal–Laake'],
+  ['cfsr', 'Consistent FSR'],
+];
+
+const SAM_INTERACTION: ['local' | 'lms' | 'qml', string][] = [
+  ['local', 'SAM, local'],
+  ['lms', 'LMS (modsem)'],
+  ['qml', 'QML (modsem)'],
 ];
 
 function SamView({ r }: { r: SamResult }) {
-  const cell = (e: { est: number | null; se: number | null }) =>
-    c(e.est === null ? null : `${fmt(e.est, 3)}${e.se === null ? '' : ` (${fmt(e.se, 3)})`}`);
+  const cell = (e: { est: number | null; se: number | null } | undefined) =>
+    c(!e || e.est === null ? null : `${fmt(e.est, 3)}${e.se === null ? '' : ` (${fmt(e.se, 3)})`}`);
+  if (r.interaction)
+    return (
+      <div className="tables">
+        <Table
+          title="Structural paths with latent interactions"
+          file="sam-interaction"
+          columns={['Path', ...SAM_INTERACTION.map(([, label]) => label)]}
+          rows={r.paths.map((p) => [
+            c(`${p.from} → ${p.to}`),
+            ...SAM_INTERACTION.map(([k]) => cell(p[k])),
+          ])}
+          note={`Unstandardised estimates (standard errors), N = ${r.n}. Local structural after measurement (lavaan’s sam with X:Z terms; Rosseel, Burghgraeve, Loh & Schermelleh-Engel 2025) fits the measurement blocks first, then the structural model, interaction included, from the factors’ first- and second-order moments: no product indicators, no integration over the latent distribution. LMS (Klein & Moosbrugger 2000) and QML (Klein & Muthén 2007) estimate everything in one step, under normal latent predictors.`}
+        />
+      </div>
+    );
   return (
     <div className="tables">
       <Table
@@ -275,7 +298,7 @@ function SamView({ r }: { r: SamResult }) {
           c(`${p.from} → ${p.to}`),
           ...SAM_METHODS.map(([k]) => cell(p[k])),
         ])}
-        note="Unstandardised estimates (standard errors). Full SEM fits measurement and structure together; SAM (Rosseel & Loh 2022) fits the measurement blocks first and the structure from them, so a misspecified part of the structure cannot distort the measurement. Factor-score regression (FSR) regresses scores from the measurement model: regression scores for the outcome bias the slopes, Bartlett scores for the predictors attenuate them, and Skrondal & Laake’s (2001) pairing, regression scores for predictors and Bartlett scores for the outcome, is consistent. FSR standard errors are lm’s: they ignore that the scores are estimated."
+        note="Unstandardised estimates (standard errors). Full SEM fits measurement and structure together; SAM (Rosseel & Loh 2024) fits the measurement blocks first and the structure from them, so a misspecified part of the structure cannot distort the measurement. Factor-score regression (FSR) regresses scores from the measurement model: regression scores for the outcome bias the slopes, Bartlett scores for the predictors attenuate them, and Skrondal & Laake’s (2001) pairing, regression scores for predictors and Bartlett scores for the outcome, is consistent. FSR standard errors are lm’s: they ignore that the scores are estimated. Consistent FSR (lavaan’s sam.method = “cfsr”; Bogaert, Loh & Rosseel 2026) regresses on correlation-preserving factor scores, whose (co)variances are the factors’ own, with SAM’s standard errors."
       />
     </div>
   );
@@ -291,7 +314,7 @@ export const samAnalysis: AnalysisType<Record<string, never>, SamResult> = {
   parseOptions: (raw) => (isObj(raw) ? {} : null),
   Options: ({ ctx }) => (
     <fieldset className="card-options">
-      <Hint>{`The paths between factors estimated five more ways: structural after measurement (local and global) and regressions on factor scores (regression, Bartlett, and Skrondal & Laake’s pairing). ${fitNote(ctx)}`}</Hint>
+      <Hint>{`The paths between factors estimated six more ways: structural after measurement (local and global), regressions on factor scores (regression, Bartlett, and Skrondal & Laake’s pairing) and consistent factor score regression. ${fitNote(ctx)}`}</Hint>
     </fieldset>
   ),
   View: ({ result }) => <SamView r={result} />,
@@ -304,8 +327,6 @@ export const samAnalysis: AnalysisType<Record<string, never>, SamResult> = {
     if (m.multilevel) return 'Structural after measurement is not available for two-level models.';
     if (m.esem?.blocks.length)
       return 'Structural after measurement is not available with ESEM blocks.';
-    if (m.moderations.length)
-      return 'Structural after measurement is not available with latent interactions.';
     if (ctx.settings.missing === 'mi')
       return 'Structural after measurement is not available with multiple imputation; use FIML or casewise deletion.';
     const factor = new Set(
@@ -319,6 +340,97 @@ export const samAnalysis: AnalysisType<Record<string, never>, SamResult> = {
   run: async (_o, ctx) => (await import('../rengine/cbExtras')).samR(cbCall(ctx)),
   script: async (_o, ctx) => (await import('../rengine/cbExtras')).samScriptR(cbCall(ctx)),
   summary: () => 'full SEM, SAM, factor-score regression',
+};
+
+// ---------- lavaan's equation-by-equation estimators: model-implied IV and James-Stein ----------
+
+const IV_METHODS: ['ml' | 'tsls' | 'liml' | 'fuller' | 'js' | 'jsa', string][] = [
+  ['ml', 'ML'],
+  ['tsls', '2SLS'],
+  ['liml', 'LIML'],
+  ['fuller', 'Fuller'],
+  ['js', 'JS'],
+  ['jsa', 'JSA'],
+];
+const IV_TESTS = ['tsls', 'liml', 'fuller', 'js', 'jsa'] as const;
+
+function IvView({ r }: { r: IvResult }) {
+  const cell = (e: { est: number | null; se: number | null }) =>
+    c(e.est === null ? null : `${fmt(e.est, 3)}${e.se === null ? '' : ` (${fmt(e.se, 3)})`}`);
+  const arrow = (p: IvResult['parameters'][number]) =>
+    p.op === '=~' ? `${p.lhs} → ${p.rhs}` : `${p.rhs} → ${p.lhs}`;
+  const tests = IV_TESTS.map((k) => r.tests[k]);
+  return (
+    <div className="tables">
+      <Table
+        title="Loadings and paths by estimator"
+        file="iv-estimates"
+        columns={['Parameter', ...IV_METHODS.map(([, label]) => label)]}
+        rows={r.parameters.map((p) => [c(arrow(p)), ...IV_METHODS.map(([k]) => cell(p[k]))])}
+        note={`Unstandardised estimates (standard errors), N = ${r.n}. ML fits the whole model at once; lavaan’s IV estimator (Bollen 1996) estimates each equation on its own with the model-implied instruments, so a misspecified part of the model stays in its equations. 2SLS: two-stage least squares; LIML and Fuller’s modified LIML (c = 1) are k-class estimators that are less biased than 2SLS when the instruments are weak; lavaan warns when an equation’s first-stage F is below 10. The James-Stein estimators (Burghgraeve, De Neve & Rosseel 2021) replace each factor by its conditional expectation given its scaling indicator (JS) or a reliability-weighted aggregate of its indicators (JSA), with Spearman-type reliabilities, then use least squares; also equation by equation and non-iterative.`}
+      />
+      <Table
+        title="Equations and their instruments"
+        file="iv-equations"
+        columns={['Equation', 'Estimated as', 'Instruments', 'Sargan χ²', 'df', 'p']}
+        rows={r.equations.map((e) => [
+          c(`${e.lhs} ← ${e.rhs.join(' + ')}`),
+          c(`${e.dv} ← ${e.regressors.join(' + ')}`),
+          c(e.instruments.join(', ')),
+          c(e.sargan),
+          c(e.sarganDf, undefined, 0),
+          e.sarganP === null ? c(null) : pCell(e.sarganP),
+        ])}
+        note="Each factor stands in for its scaling indicator, whose error moves into the equation’s disturbance; the instruments are the observed variables the model implies are uncorrelated with that disturbance. Sargan’s test (from the 2SLS fit) asks whether they are: a small p says some instrument is not, so the model is misspecified around that equation. A just-identified equation has no test."
+      />
+      <Table
+        title="Browne’s residual-based test of the model"
+        file="iv-tests"
+        columns={['', ...IV_TESTS.map((k) => IV_METHODS.find(([m]) => m === k)![1])]}
+        rows={[
+          [c('χ²'), ...tests.map((t) => c(t.chisq))],
+          [c('df'), ...tests.map((t) => c(t.df, undefined, 0))],
+          [c('p'), ...tests.map((t) => pCell(t.p))],
+        ]}
+        note="lavaan’s test of the whole model for each estimator’s estimates (normal theory): the residuals of the implied covariance matrix, weighted as Browne (1984)."
+      />
+    </div>
+  );
+}
+
+export const ivAnalysis: AnalysisType<Record<string, never>, IvResult> = {
+  id: 'cbiv',
+  title: 'Equation-by-equation estimators',
+  sub: 'model-implied instruments (2SLS, LIML, Fuller, with Sargan tests) and James-Stein (JS, JSA) next to ML (lavaan)',
+  group: CB_GROUP,
+  fitsModel: true,
+  defaults: () => ({}),
+  parseOptions: (raw) => (isObj(raw) ? {} : null),
+  Options: ({ ctx }) => (
+    <fieldset className="card-options">
+      <Hint>{`The model estimated equation by equation, without iteration, by lavaan’s own estimators: model-implied instrumental variables by two-stage least squares, LIML and Fuller’s estimator, and the James-Stein estimators JS and JSA, next to ML. (The Model settings’ MIIV-2SLS estimator uses MIIVsem.) ${fitNote(ctx)}`}</Hint>
+    </fieldset>
+  ),
+  View: ({ result }) => <IvView r={result} />,
+  blocked: (_o, ctx) => {
+    const base = cbModelBlocked(ctx, 'Equation-by-equation estimation');
+    if (base) return base;
+    const m = ctx.model!;
+    if (m.multigroup) return 'Equation-by-equation estimation is shown for a model without groups.';
+    if (m.multilevel)
+      return 'Equation-by-equation estimation is not available for two-level models.';
+    if (m.esem?.blocks.length)
+      return 'Equation-by-equation estimation is not available with ESEM blocks.';
+    if (m.moderations.length)
+      return 'Equation-by-equation estimation is not available with latent interactions.';
+    if (ctx.settings.missing === 'mi')
+      return 'Equation-by-equation estimation is not available with multiple imputation; it uses complete cases.';
+    return null;
+  },
+  fingerprint: (_o, ctx) => cbFingerprint(ctx),
+  run: async (_o, ctx) => (await import('../rengine/cbExtras')).ivR(cbCall(ctx)),
+  script: async (_o, ctx) => (await import('../rengine/cbExtras')).ivScriptR(cbCall(ctx)),
+  summary: () => 'ML, 2SLS, LIML, Fuller, JS, JSA',
 };
 
 // ---------- factor scores (id 'scoreweights', its id from when the card showed the weights only) ----------

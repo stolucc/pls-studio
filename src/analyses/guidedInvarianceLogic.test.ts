@@ -1,6 +1,8 @@
 // The guided invariance card's verdicts (guidedInvarianceLogic.ts): Chen's (2007) cut-offs, the ordinal rule led by
 // the scaled Δχ² test (Sass, Schmitt & Marsh 2014), the overall guidance and the notes on fit indices.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { GuidedMean, GuidedStep } from '../rengine/invariance';
 import {
@@ -11,6 +13,7 @@ import {
   fitNotes,
   guidance,
   latentMeanEffect,
+  rmseaD,
   passes,
   stepTitle,
   stepVerdict,
@@ -244,5 +247,54 @@ describe('latent mean differences as effect sizes (Hancock 2001)', () => {
     expect(latentMeanEffect(m(), r).nFor80).toBe(754);
     expect(latentMeanEffect(m({ z: -2.5 }), r).nFor80).toBe(754);
     expect(latentMeanEffect(m({ z: 0 }), r).nFor80).toBe(Infinity);
+  });
+});
+
+describe('RMSEA_D (Savalei, Brace & Fouladi 2024; Beribisky & Hancock 2024)', () => {
+  const ref = JSON.parse(
+    readFileSync(
+      join(__dirname, '..', 'engine', '__fixtures__', 'rmsead', 'reference.json'),
+      'utf8',
+    ),
+  ) as {
+    printed: { p: number; last: number; rmseaD: number; dRmsea: number }[];
+    population: { p: number; last: number; rmseaD: number; dRmsea: number }[];
+    example: {
+      n: { reference: number; focal: number };
+      chisqDiff: number;
+      dfDiff: number;
+      rmseaD: number;
+    };
+  };
+
+  it('is √(G(Δχ² − Δdf) / (Δdf(N − G))), floored at 0, and absent where there is no test', () => {
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 3 }, [200, 200])).toBeCloseTo(
+      Math.sqrt((2 * 20) / (3 * 398)),
+      12,
+    );
+    expect(rmseaD({ chisqDiff: 2, dfDiff: 3 }, [200, 200])).toBe(0);
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 3, equivalent: true }, [200, 200])).toBeUndefined();
+    expect(rmseaD({ dfDiff: 3 }, [200, 200])).toBeUndefined();
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 0 }, [200, 200])).toBeUndefined();
+  });
+
+  it('matches desktop lavaan on the example’s data: ΔRMSEA within Chen’s cut-off, RMSEA_D not', () => {
+    const e = ref.example;
+    expect(rmseaD(e, [e.n.reference, e.n.focal])).toBeCloseTo(e.rmseaD, 12);
+    expect(e.rmseaD).toBeGreaterThan(0.06);
+  });
+
+  it('the reference reproduces the paper’s population analysis (Table 2, pattern 1) to its rounding', () => {
+    for (const printed of ref.printed) {
+      const ours = ref.population.find((r) => r.p === printed.p && r.last === printed.last)!;
+      expect(
+        Math.abs(ours.rmseaD - printed.rmseaD),
+        `p ${printed.p}, last ${printed.last}`,
+      ).toBeLessThan(0.0006);
+      expect(
+        Math.abs(ours.dRmsea - printed.dRmsea),
+        `p ${printed.p}, last ${printed.last}`,
+      ).toBeLessThan(0.0011);
+    }
   });
 });

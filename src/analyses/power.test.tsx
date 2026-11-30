@@ -270,4 +270,90 @@ describe('power analysis card', () => {
     expect(eh).toContain('RMSEA equivalence test: mediocre fit');
     expect(eh).toContain('0.103 – 0.122');
   });
+
+  it('builds the RMSEA fit-test and n_max inputs, blocks εa on the wrong side, and reads them from files', () => {
+    expect(powerInput(o({ analysis: 'rmseafit', df: 10 }), ctx())).toEqual({
+      analysis: 'rmseafit',
+      alpha: 0.05,
+      test: 'notclose',
+      e0: 0.05,
+      ea: 0.01,
+      df: 10,
+      type: 'apriori',
+      power: 0.8,
+    });
+    expect(
+      powerInput(o({ analysis: 'rmseafit', dfSource: 'model', fitType: 'posthoc', n: 400 }), ctx()),
+    ).toMatchObject({ df: 8, type: 'posthoc', n: 400 });
+    expect(powerInput(o({ analysis: 'nmax' }), ctx())).toEqual({
+      analysis: 'nmax',
+      alpha: 0.05,
+      power: 0.8,
+      gamma: 0.3,
+      rho: 0.7,
+    });
+    expect(t.blocked(o({ analysis: 'rmseafit', test: 'close', ea: 0.03 }), ctx())).toMatch(
+      /εa above ε0/,
+    );
+    expect(t.blocked(o({ analysis: 'rmseafit', test: 'notclose', ea: 0.08 }), ctx())).toMatch(
+      /εa below ε0/,
+    );
+    expect(t.blocked(o({ analysis: 'nmax' }), ctx({ cb: null }))).toBeNull();
+    expect((t.fitsModel as (o: PowerOptions) => boolean)(o({ analysis: 'nmax' }))).toBe(false);
+    const p = t.parseOptions({ analysis: 'rmseafit', test: 'close', e0: 2, gamma: -1, rho: 0.5 })!;
+    expect(p.analysis).toBe('rmseafit');
+    expect(p.test).toBe('close');
+    expect(p.ea).toBe(0.08);
+    expect(p.e0).toBe(0.999);
+    expect(p.gamma).toBe(0.0001);
+    expect(p.rho).toBe(0.5);
+    expect(t.summary!(o({ analysis: 'nmax' }))).toBe('n_max · γ 0.3 · |ρ| ≤ 0.7 · power 0.8');
+  });
+
+  it('shows the test of not-close fit with its curve, and n_max with its Table 2 row', () => {
+    const stats = { package: 'stats', version: '4.6.2' } as PowerResult['engine'];
+    const f: PowerResult = {
+      analysis: 'rmseafit',
+      test: 'notclose',
+      type: 'apriori',
+      alpha: 0.05,
+      power: 0.80008,
+      n: 750,
+      df: 10,
+      chiCrit: 14.4457,
+      e0: 0.05,
+      ea: 0.01,
+      ncp0: 18.725,
+      ncpa: 0.749,
+      curve: { n: [10, 750, 2000], power: [0.05, 0.8, 0.99] },
+      warnings: [],
+      engine: stats,
+    };
+    const h = renderToStaticMarkup(
+      <t.View result={f} options={o({ analysis: 'rmseafit' })} current />,
+    );
+    expect(h).toContain('N needed for the test of not-close fit: 750 (power 0.800)');
+    expect(h).toContain('RMSEA ≥ 0.050');
+    expect(h).toContain('Hancock &amp; Freeman (2001)');
+    expect(h).toContain('aria-label="Power curve"');
+    const n: PowerResult = {
+      analysis: 'nmax',
+      alpha: 0.05,
+      power: 0.8,
+      gamma: 0.3,
+      rho: 0.7,
+      lambda: 7.8488605,
+      nExact: 168.044,
+      n: 169,
+      grid: { rho: [0.9, 0.7, 0], n: [457, 169, 85] },
+      warnings: [],
+      engine: stats,
+    };
+    const nh = renderToStaticMarkup(
+      <t.View result={n} options={o({ analysis: 'nmax' })} current />,
+    );
+    expect(nh).toContain('n_max: 169');
+    expect(nh).toContain('Hancock &amp; Feng (2026');
+    for (const k of ['|ρ| ≤ 0.9', 'ρ = 0', '>457<', '>85<']) expect(nh).toContain(k);
+  });
 });

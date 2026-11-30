@@ -21,7 +21,7 @@ export const CARD_HYPOTHESES: PackageExample[] = [
       { label: '?goric', url: 'https://rdrr.io/cran/restriktor/man/goric.html' },
       {
         label: 'Altinisik et al. (2021), Psychological Methods',
-        url: 'https://doi.org/10.1037/met0000400',
+        url: 'https://doi.org/10.1037/met0000406',
       },
       {
         label: '?PoliticalDemocracy',

@@ -619,7 +619,7 @@ export function CongruenceTables({ r, unit }: { r: EfaResult; unit: string }) {
 const SCHMID_SOURCES =
   'Schmid, J., & Leiman, J. M. (1957). The development of hierarchical factor solutions. ' +
   'Psychometrika, 22(1), 53–61; Revelle, W., & Zinbarg, R. E. (2009). Coefficients alpha, beta, omega, ' +
-  'and the glb. Psychometrika, 74(1), 145–154.';
+  'and the glb: Comments on Sijtsma. Psychometrika, 74(1), 145–154.';
 
 /** The Schmid–Leiman solution: second-order loadings, orthogonalised loadings, ECV and the omegas. */
 export function SchmidTables({ r }: { r: EfaResult }) {

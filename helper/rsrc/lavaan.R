@@ -1582,10 +1582,12 @@ ps_cb_build <- function(req) {
   )
 }
 
-#' The remedies for nonconvergence the user chose on the Troubleshoot tab (model$startValues, model$optimizer), added
-#' to the fit calls of a built model: lavaan's simple starting values (start = "simple") and the BFGS optimiser
-#' (optim.method = "BFGS"). Kept out of ps_cb_build so that the Bayesian card, which shares the build but not these
-#' options, is unchanged (its recorded runs hash the R code it reaches).
+#' The remedies the user chose on the Troubleshoot tab (model$startValues, model$optimizer, model$bounds,
+#' model$meatHc), added to the fit calls of a built model: lavaan's simple starting values (start = "simple"), the BFGS
+#' optimiser (optim.method = "BFGS"), bounded estimation (bounds = "standard" / "wide"; De Jonckere & Rosseel 2022) and,
+#' with MLR, the small-sample correction of the sandwich standard errors (information.meat.hc, lavaan 0.7-3). Kept out
+#' of ps_cb_build so that the Bayesian card, which shares the build but not these options, is unchanged (its recorded
+#' runs hash the R code it reaches).
 ps_cb_remedies <- function(b, req) {
   args <- character(0)
   if (!is.null(req$model$startValues)) {
@@ -1596,6 +1598,24 @@ ps_cb_remedies <- function(b, req) {
   if (!is.null(req$model$optimizer)) {
     if (!identical(req$model$optimizer, "BFGS")) stop("Invalid optimizer in the request.")
     args <- c(args, "optim.method = \"BFGS\"")
+  }
+  if (!is.null(req$model$bounds)) {
+    if (!isTRUE(req$model$bounds %in% c("standard", "wide"))) stop("Invalid bounds in the request.")
+    if (!is.null(req$model$optimizer)) stop("Bounded estimation needs lavaan's default optimiser (nlminb): turn off BFGS.")
+    if (isTRUE(req$model$positiveVariances)) {
+      stop("Bounded estimation already bounds the variances: turn off keeping variances >= 0.")
+    }
+    args <- c(args, sprintf("bounds = \"%s\"", req$model$bounds))
+  }
+  if (!is.null(req$model$meatHc)) {
+    if (!isTRUE(req$model$meatHc %in% c("HC1", "HC2", "HC3"))) stop("Invalid standard-error correction in the request.")
+    if (!identical(req$estimator, "MLR")) {
+      stop("The small-sample correction is for MLR's sandwich standard errors: choose MLR, or turn the correction off.")
+    }
+    if (!is.null(b$cluster_var) || !is.null(req$model$cluster)) {
+      stop("The small-sample corrections are for independent observations (lavaan): not with clusters.")
+    }
+    args <- c(args, sprintf("information.meat.hc = \"%s\"", req$model$meatHc))
   }
   if (!length(args)) {
     return(b)
@@ -3007,15 +3027,19 @@ ps_cb_compare_params <- function(req_json, export = FALSE) {
   ))
 }
 
-#' Structural after measurement (Rosseel & Loh 2022) against the full SEM and factor-score regression, for the paths
+#' Structural after measurement (Rosseel & Loh 2024) against the full SEM and factor-score regression, for the paths
 #' among the model's factors: the full SEM (the model as fitted), local and global SAM (lavaan::sam, the measurement
 #' part fitted first, then the structural part from it), and regressions on factor scores of the measurement model
 #' alone (the model without its structural regressions, every factor covarying): regression scores, Bartlett scores,
 #' and Skrondal & Laake's (2001) rule, regression scores for the predictors and Bartlett scores for the outcome, which
 #' gives consistent estimates. The score regressions' standard errors are lm's, which ignore that the scores are
-#' estimated.
+#' estimated. And consistent factor score regression (lavaan::sam, sam.method = "cfsr"; Bogaert, Loh & Rosseel 2026),
+#' the structural regressions on correlation-preserving factor scores, with SAM's standard errors.
 ps_cb_sam <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
+  if (length(req$model$moderations)) {
+    return(ps_cb_sam_interaction(req, export))
+  }
   b <- ps_cb_build_fit(req)
   ps_cb_plain(b, "Structural after measurement")
   if (!is.null(b$group_var)) stop("Structural after measurement is available for a model without groups.")
@@ -3035,6 +3059,8 @@ ps_cb_sam <- function(req_json, export = FALSE) {
     "# Structural after measurement: the measurement blocks first, then the structural part (local: from their moments).",
     sub("^fit <- sem\\(model, ", "fit_local <- sam(model, sam.method = \"local\", ", b$call),
     sub("^fit <- sem\\(model, ", "fit_global <- sam(model, sam.method = \"global\", ", b$call),
+    "# Consistent factor score regression: the structural part from the corrected factor-score (co)variances.",
+    sub("^fit <- sem\\(model, ", "fit_cfsr <- sam(model, sam.method = \"cfsr\", ", b$call),
     "# Factor scores from the measurement model alone, and the structural regressions on them.",
     "model_m <- '", paste0("  ", sub("^\\s+", "", measurement)), "'",
     sub("^fit <- sem\\(model, ", "fit_m <- sem(model_m, ", b$call),
@@ -3054,7 +3080,7 @@ ps_cb_sam <- function(req_json, export = FALSE) {
   if (export) {
     return(ps_script(
       "Structural after measurement and factor-score regression (lavaan)", "lavaan", b$inputs, body,
-      c("paths", "summary(fit_local)", "summary(fit_global)", "fsr_reg", "fsr_bart", "fsr_sl")
+      c("paths", "summary(fit_local)", "summary(fit_global)", "summary(fit_cfsr)", "fsr_reg", "fsr_bart", "fsr_sl")
     ))
   }
   env <- ps_run(body, b$inputs)
@@ -3071,6 +3097,7 @@ ps_cb_sam <- function(req_json, export = FALSE) {
   }
   local <- sam_paths(env$fit_local)
   global <- sam_paths(env$fit_global)
+  cfsr <- sam_paths(env$fit_cfsr)
   pa <- env$paths
   ps_json(list(
     paths = lapply(seq_len(nrow(pa)), function(i) {
@@ -3081,10 +3108,161 @@ ps_cb_sam <- function(req_json, export = FALSE) {
         sem = list(est = pa$est[i], se = pa$se[i]),
         local = pick(local, l, r), global = pick(global, l, r),
         regression = pick(env$fsr_reg, l, r), bartlett = pick(env$fsr_bart, l, r),
-        skrondalLaake = pick(env$fsr_sl, l, r)
+        skrondalLaake = pick(env$fsr_sl, l, r), cfsr = pick(cfsr, l, r)
       )
     }),
     n = lavaan::lavInspect(env$fit, "nobs"),
+    warnings = env$.warnings,
+    engine = ps_engine("lavaan")
+  ))
+}
+
+#' Latent interactions by local SAM (lavaan's sam with X:Z terms; Rosseel, Burghgraeve, Loh & Schermelleh-Engel 2025):
+#' the measurement blocks first, then the structural model with the interaction from the factors' first- and
+#' second-order moments, next to LMS and QML (modsem), which estimate the interaction in one step.
+ps_cb_sam_interaction <- function(req, export) {
+  req$interaction <- "lms"
+  b <- ps_cb_build_fit(req)
+  if (is.null(b$modsem)) stop("Structural after measurement with latent interactions needs raw data and one group.")
+  # (the other checks; this card fits the LMS model itself)
+  ps_cb_plain(modifyList(b, list(modsem = NULL)), "Structural after measurement")
+  body <- c(
+    b$body,
+    "fit_qml <- modsem(model, data = data, method = \"qml\")",
+    "# Local structural after measurement: the measurement blocks first, then the structural model, interaction included,",
+    "# from the factors' moments (Rosseel, Burghgraeve, Loh & Schermelleh-Engel 2025).",
+    "fit_local <- sam(model, data = data, sam.method = \"local\")"
+  )
+  if (export) {
+    return(ps_script(
+      "Latent interactions: local structural after measurement, LMS and QML", c("lavaan", "modsem"), b$inputs, body,
+      c("summary(fit_local)", "summary(fit)", "summary(fit_qml)")
+    ))
+  }
+  env <- ps_run(body, b$inputs)
+  back <- ps_cb_back(b)
+  nm <- function(x) ps_back(x, back)
+  lvs <- unname(c(b$lname[b$n$cname], b$lname[b$int_names]))
+  # (modsem names the standard error std.error, lavaan se)
+  paths_of <- function(p) {
+    if (!is.null(p$std.error)) p$se <- p$std.error
+    p[p$op == "~" & p$lhs %in% lvs & p$rhs %in% lvs, ]
+  }
+  lms <- paths_of(modsem::parameter_estimates(env$fit))
+  qml <- paths_of(modsem::parameter_estimates(env$fit_qml))
+  local <- paths_of(parameterEstimates(env$fit_local))
+  pick <- function(tab, lhs, rhs) {
+    hit <- tab$lhs == lhs & tab$rhs == rhs
+    if (!any(hit)) return(list(est = NULL, se = NULL))
+    list(est = tab$est[hit][1], se = if (is.finite(tab$se[hit][1])) tab$se[hit][1] else NULL)
+  }
+  if (!nrow(local)) stop("The model has no paths among factors: draw regressions between factors measured by indicators.")
+  ps_json(list(
+    interaction = TRUE,
+    paths = lapply(seq_len(nrow(local)), function(i) {
+      l <- local$lhs[i]
+      r <- local$rhs[i]
+      list(from = nm(r), to = nm(l), local = pick(local, l, r), lms = pick(lms, l, r), qml = pick(qml, l, r))
+    }),
+    n = nrow(env$data),
+    warnings = env$.warnings,
+    engine = ps_engine("lavaan", "modsem")
+  ))
+}
+
+#' lavaan's equation-by-equation, non-iterative estimators next to the ML fit of the same model: model-implied
+#' instrumental variables (estimator = "IV"; Bollen 1996) by two-stage least squares, LIML and Fuller's modified LIML
+#' (c = 1), and the James-Stein estimators (estimator = "JS" / "JSA"; Burghgraeve, De Neve & Rosseel 2021); each IV
+#' equation's instruments with Sargan's test (2SLS), and Browne's residual-based test of the model for each.
+ps_cb_iv <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  b <- ps_cb_build_fit(req)
+  ps_cb_plain(b, "Equation-by-equation estimation")
+  if (!is.null(b$group_var)) stop("Equation-by-equation estimation is shown for a model without groups.")
+  if (length(b$esem_blocks)) stop("Equation-by-equation estimation is not available with ESEM blocks.")
+  if (length(unlist(req$model$ordered))) {
+    stop("Equation-by-equation estimation is shown for continuous indicators; this model has ordinal ones.")
+  }
+  if (length(b$composites)) stop("Equation-by-equation estimation is for common-factor models; the model has composites (<~).")
+  if (!grepl("^fit <- sem\\(model, data = data, ", b$call)) {
+    stop("Equation-by-equation estimation needs a model lavaan fits with sem() on raw data.")
+  }
+  iv_call <- function(name, method) {
+    sprintf("%s <- sem(model, data = data, estimator = \"IV\", estimator.args = list(iv_method = \"%s\"))", name, method)
+  }
+  body <- c(
+    b$body,
+    "# Model-implied instrumental variables (Bollen 1996) by lavaan's IV estimator: each equation of the model with its",
+    "# scaling indicators substituted for the factors, estimated by two-stage least squares, by LIML and by Fuller's",
+    "# modified LIML (c = 1), which are less biased with weak instruments; complete cases.",
+    iv_call("fit_2sls", "2SLS"),
+    iv_call("fit_liml", "LIML"),
+    iv_call("fit_fuller", "FULLER"),
+    "# James-Stein estimators: each factor replaced by its conditional expectation given its scaling indicator (JS) or",
+    "# a reliability-weighted aggregate of its indicators (JSA), then least squares; also non-iterative.",
+    "fit_js <- sem(model, data = data, estimator = \"JS\")",
+    "fit_jsa <- sem(model, data = data, estimator = \"JSA\")",
+    "# Each equation's instruments, and Sargan's test of them (2SLS).",
+    "eqs <- lavInspect(fit_2sls, \"iv\")",
+    "sargan <- lavInspect(fit_2sls, \"sargan\")"
+  )
+  if (export) {
+    return(ps_script(
+      "Equation-by-equation estimators (lavaan: 2SLS, LIML, Fuller, JS, JSA)", "lavaan", b$inputs, body,
+      c("summary(fit_2sls)", "summary(fit_liml)", "summary(fit_fuller)", "summary(fit_js)", "summary(fit_jsa)", "eqs", "sargan")
+    ))
+  }
+  env <- ps_run(body, b$inputs)
+  back <- ps_cb_back(b)
+  nm <- function(x) ps_back(x, back)
+  est_of <- function(f) {
+    p <- parameterEstimates(f)
+    p[p$op %in% c("=~", "~"), c("lhs", "op", "rhs", "est", "se")]
+  }
+  ml <- est_of(env$fit)
+  ml <- ml[is.finite(ml$se) & ml$se > 0, ]
+  fits <- list(tsls = env$fit_2sls, liml = env$fit_liml, fuller = env$fit_fuller, js = env$fit_js, jsa = env$fit_jsa)
+  tabs <- lapply(fits, est_of)
+  pick <- function(tab, l, o, r) {
+    hit <- tab$lhs == l & tab$op == o & tab$rhs == r
+    if (!any(hit)) return(list(est = NULL, se = NULL))
+    list(est = tab$est[hit][1], se = if (is.finite(tab$se[hit][1])) tab$se[hit][1] else NULL)
+  }
+  eqs <- env$eqs
+  sg <- env$sargan
+  test_of <- function(f) {
+    fm <- fitMeasures(f, c("chisq", "df", "pvalue"))
+    list(chisq = unname(fm[["chisq"]]), df = unname(fm[["df"]]), p = unname(fm[["pvalue"]]))
+  }
+  ps_json(list(
+    n = lavaan::lavInspect(env$fit_2sls, "nobs"),
+    parameters = lapply(seq_len(nrow(ml)), function(i) {
+      l <- ml$lhs[i]
+      o <- ml$op[i]
+      r <- ml$rhs[i]
+      list(
+        lhs = nm(l), op = o, rhs = nm(r),
+        ml = list(est = ml$est[i], se = ml$se[i]),
+        tsls = pick(tabs$tsls, l, o, r), liml = pick(tabs$liml, l, o, r), fuller = pick(tabs$fuller, l, o, r),
+        js = pick(tabs$js, l, o, r), jsa = pick(tabs$jsa, l, o, r)
+      )
+    }),
+    equations = lapply(seq_len(nrow(eqs)), function(i) {
+      split <- function(x, by) I(nm(trimws(strsplit(x, by, fixed = TRUE)[[1]])))
+      # (Sargan's test exists for an overidentified equation only)
+      k <- which(sg$lhs == eqs$lhs[i] & sg$rhs == eqs$rhs[i])[1]
+      list(
+        lhs = nm(eqs$lhs[i]),
+        rhs = split(eqs$rhs[i], "+"),
+        dv = nm(eqs$lhs.new[i]),
+        regressors = split(eqs$rhs.new[i], "+"),
+        instruments = split(eqs$instruments[i], ","),
+        sargan = if (is.na(k)) NULL else sg$sargan.stat[k],
+        sarganDf = if (is.na(k)) NULL else as.integer(sg$df[k]),
+        sarganP = if (is.na(k)) NULL else sg$sargan.pval[k]
+      )
+    }),
+    tests = lapply(fits, test_of),
     warnings = env$.warnings,
     engine = ps_engine("lavaan")
   ))

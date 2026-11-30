@@ -12,6 +12,7 @@ import {
   ordinalThresholds,
   replicationSeed,
   threeFormBlocks,
+  waveBlocks,
   type McDesign,
   type McPart,
 } from '../engine/montecarlo';
@@ -107,6 +108,15 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
                   mechanism: 'MCAR',
                   design: 'three-form',
                   blocks: threeFormBlocks(design.population),
+                }
+              : {}),
+            // The wave-missing design, likewise: each indicator's wave (waveBlocks) and the waves a case misses
+            ...(design.missing.mechanism === 'wave-missing'
+              ? {
+                  mechanism: 'MCAR',
+                  design: 'wave-missing',
+                  blocks: waveBlocks(design.population),
+                  skip: design.missing.skip ?? 1,
                 }
               : {}),
           },

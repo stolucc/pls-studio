@@ -1,12 +1,17 @@
 // The power analysis card equals semPower called directly in desktop R (scripts/validation/sempower.R): the help pages'
 // a priori, post hoc and compromise examples, the power to detect a parameter of the canvas model against
-// semPower.powerLav, and the RMSEA equivalence test against dynamic::equivTest and lavaan's RMSEA interval.
+// semPower.powerLav, and the RMSEA equivalence test against dynamic::equivTest and lavaan's RMSEA interval. The power
+// for the RMSEA tests of close and not-close fit equals semTools::findRMSEApower, and n_max the printed Table 2 of
+// Hancock & Feng (2026) (scripts/validation/rmseaFitNmax.R).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { toSpec, type ModelState } from '../model/project';
+import { powerAnalysis, powerInput } from '../analyses/power';
+import { examplePanels, PACKAGE_EXAMPLES, panelPreset } from '../examples/packages';
+import { against, example, near, same } from '../validation/record';
 import { rCall } from './bridge';
 import { powerR, powerScriptR, type PowerModel } from './power';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -16,6 +21,9 @@ afterAll(stopTestRuntime);
 
 const ref = JSON.parse(
   readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'power', 'reference.json'), 'utf8'),
+);
+const fitNmax = JSON.parse(
+  readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'power', 'fit-nmax.json'), 'utf8'),
 );
 const F = (name: string, indicators: string[]) => ({
   id: name,
@@ -188,4 +196,115 @@ describe('power analysis (semPower)', () => {
       ).rmseaT,
     ).toBe(0);
   }, 600_000);
+
+  it('power for the RMSEA tests of close and not-close fit equals semTools::findRMSEApower', async () => {
+    const f = fitNmax.rmseaFit;
+    for (const test of ['close', 'notclose'] as const) {
+      const x = f[test];
+      const r = await powerR(
+        {
+          analysis: 'rmseafit',
+          alpha: 0.05,
+          test,
+          e0: x.e0,
+          ea: x.ea,
+          df: x.df,
+          type: 'apriori',
+          power: 0.8,
+        },
+        null,
+      );
+      // The smallest N with the target power: semTools' power at it reaches .80, at one fewer it does not.
+      expect(r.n).toBe(x.n);
+      expect(r.power).toBeCloseTo(x.power, 10);
+      expect(x.powerBelow).toBeLessThan(0.8);
+      expect(r.ncp0).toBeCloseTo((x.n - 1) * x.df * x.e0 ** 2, 10);
+      expect(r.engine.package).toBe('stats');
+    }
+    const ph = f.posthoc;
+    const r = await powerR(
+      {
+        analysis: 'rmseafit',
+        alpha: 0.05,
+        test: 'notclose',
+        e0: ph.e0,
+        ea: ph.ea,
+        df: ph.df,
+        type: 'posthoc',
+        n: ph.n,
+      },
+      null,
+    );
+    expect(r.power).toBeCloseTo(ph.power, 10);
+    expect(r.curve!.n.length).toBeGreaterThan(10);
+    // εa on the wrong side of ε0 is refused.
+    await expect(
+      powerR(
+        {
+          analysis: 'rmseafit',
+          alpha: 0.05,
+          test: 'close',
+          e0: 0.05,
+          ea: 0.01,
+          df: 10,
+          type: 'posthoc',
+          n: 200,
+        },
+        null,
+      ),
+    ).rejects.toThrow(/close fit needs the alternative RMSEA above/);
+  }, 600_000);
+
+  it('n_max reproduces Hancock & Feng’s (2026) Table 2 and their covariate example', async () => {
+    const t2 = fitNmax.nmax;
+    const gammas = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+    for (const [i, gamma] of gammas.entries()) {
+      const r = await powerR({ analysis: 'nmax', alpha: 0.05, power: 0.8, gamma, rho: 0.7 }, null);
+      expect(r.lambda).toBeCloseTo(t2.lambda, 6);
+      expect(r.grid!.rho).toEqual(t2.rho);
+      const printed = [...t2.printed[i]];
+      // The paper prints 783 for γ = .1, ρ = 0; its eq. 6 gives 781.96, so 782.
+      if (gamma === 0.1) printed[9] = 782;
+      expect(r.grid!.n).toEqual(printed);
+      expect(r.n).toBe(printed[2]);
+    }
+    const ex = t2.covariateExample;
+    const c = await powerR(
+      { analysis: 'nmax', alpha: 0.05, power: 0.8, gamma: ex.gamma, rho: ex.rho },
+      null,
+    );
+    expect(c.nExact).toBeCloseTo(ex.nExact, 2);
+    expect(c.n).toBe(ex.n);
+    const script = await powerScriptR(
+      { analysis: 'nmax', alpha: 0.05, power: 0.8, gamma: 0.3, rho: 0.7 },
+      null,
+    );
+    expect(script).toContain('n_max_at <- function(r) lambda / -log(1 - gamma^2 * (1 - r^2)) + 1');
+  }, 600_000);
 });
+
+// The home-screen example: each card as the example opens it, the df from the Holzinger & Swineford CFA (24).
+it('the power-planning example’s cards equal semTools and Hancock & Feng’s Table 2', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'hancock-power-planning')!;
+  example(ex.id, { title: ex.title, method: 'Analyses', packages: ['stats'], definition: ex });
+  against({
+    label:
+      'semTools::findRMSEApower and Hancock & Feng (2026), Table 2, scripts/validation/rmseaFitNmax.R',
+    script: 'scripts/validation/rmseaFitNmax.R',
+    level: 'native',
+  });
+  const [fit, nmax] = examplePanels(ex).map(
+    (panel) => powerAnalysis.parseOptions(panelPreset(panel))!,
+  );
+  const ctx = { cb: { fit: { df: 24 } } } as unknown as Parameters<typeof powerInput>[1];
+  const f = await powerR(powerInput(fit, ctx), null);
+  same('df of the Holzinger & Swineford CFA', f.df!, 24);
+  // semTools: the power at N reaches .80 and at N − 1 does not (desktop: N = 422).
+  same('N for the test of not-close fit', f.n!, 422);
+  near('its power (semTools: 0.8007516578; at 421, 0.7993636817)', f.power!, 0.8007516578, 1e-8);
+  const at301 = await powerR(powerInput({ ...fit, fitType: 'posthoc', n: 301 }, ctx), null);
+  near('power at the data’s N = 301 (semTools: 0.5852045)', at301.power!, 0.5852045, 1e-6);
+  const n = await powerR(powerInput(nmax, ctx), null);
+  same('n_max for γ = .30, |ρ| ≤ .70 (the paper: 169)', n.n!, 169);
+  same('Table 2 row for γ = .30', n.grid!.n.join(' '), fitNmax.nmax.printed[2].join(' '));
+}, 600_000);

@@ -18,6 +18,11 @@ import {
   type McDesign,
   threeFormBlocks,
   threeFormShare,
+  waveBlocks,
+  waveMaxSkip,
+  wavePatterns,
+  waveShare,
+  missingBlocks,
   type McMissing,
   type McOrdinal,
 } from './montecarlo';
@@ -752,6 +757,80 @@ describe('the three-form design (planned missing)', () => {
       row(run(base, 1), 'ML', 'path:X:M').sd;
     expect(ratio).toBeGreaterThan(1.4);
     expect(ratio).toBeLessThan(2.2);
+  });
+});
+
+describe('the wave-missing design (planned missing)', () => {
+  // Five waves of one construct each (W0 … W4), measured by three indicators.
+  const panel: PopulationSpec = {
+    constructs: ['W0', 'W1', 'W2', 'W3', 'W4'].map((name, w) => ({
+      name,
+      type: 'factor' as const,
+      indicators: [1, 2, 3].map((k) => `w${w}_${k}`),
+      loadings: [0.8, 0.75, 0.7],
+    })),
+    paths: [
+      { from: 'W0', to: 'W1', value: 0.5 },
+      { from: 'W1', to: 'W2', value: 0.5 },
+      { from: 'W2', to: 'W3', value: 0.5 },
+      { from: 'W3', to: 'W4', value: 0.5 },
+    ],
+    exoCor: [],
+  };
+  const waves = waveBlocks(panel);
+  const complete = generateData(buildPopulation(panel), 6000, 3);
+  const m = (skip: number): McMissing => ({
+    rate: waveShare(waves, skip),
+    mechanism: 'wave-missing',
+    skip,
+    pls: 'mean',
+    cb: 'fiml',
+  });
+
+  it('makes each construct a wave; a case can miss at most W − 3 waves (every pair measured together); the share is skip / (W − 1) of the later waves', () => {
+    expect(waves).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+    expect(missingBlocks(panel, m(1))).toEqual(waves);
+    expect(missingBlocks(panel, { ...m(1), mechanism: 'three-form' })).toEqual(
+      threeFormBlocks(panel),
+    );
+    expect(waveMaxSkip(waves)).toBe(2);
+    // (three waves, one missed: the two later waves would never be measured together)
+    expect(waveMaxSkip([0, 1, 2])).toBe(0);
+    expect(waveMaxSkip([0, 1, 2, 3])).toBe(1);
+    // (12 of the 15 values are on later waves; each is missing on 1 / 4 or 2 / 4 of the cases)
+    expect(waveShare(waves, 1)).toBeCloseTo(12 / 60, 12);
+    expect(waveShare(waves, 2)).toBeCloseTo(24 / 60, 12);
+    expect(waveShare(waves, 3)).toBe(0);
+    expect(wavePatterns(4, 1)).toEqual([[1], [2], [3]]);
+    expect(wavePatterns(4, 2)).toEqual([
+      [1, 2],
+      [1, 3],
+      [2, 3],
+    ]);
+  });
+
+  it('each case keeps the first wave and misses exactly skip later waves, whole; every set equally often', () => {
+    for (const skip of [1, 2]) {
+      const d = withMissing(complete, m(skip), 11, waves);
+      const counts = new Map<string, number>();
+      for (let i = 0; i < 6000; i++) {
+        const missed: number[] = [];
+        for (let w = 0; w < 5; w++) {
+          const na = [0, 1, 2].map((k) => Number.isNaN(d.cols[3 * w + k][i]));
+          // (a wave's indicators are all missing or all present)
+          expect(new Set(na).size).toBe(1);
+          if (na[0]) missed.push(w);
+        }
+        expect(missed).not.toContain(0);
+        expect(missed).toHaveLength(skip);
+        counts.set(missed.join(','), (counts.get(missed.join(',')) ?? 0) + 1);
+      }
+      // (4 sets of one later wave, 6 of two)
+      expect(counts.size).toBe(skip === 1 ? 4 : 6);
+      for (const c of counts.values()) expect(c / 6000).toBeCloseTo(1 / counts.size, 1);
+    }
+    expect(() => withMissing(complete, m(1), 11)).toThrow(/wave for every indicator/);
+    expect(() => withMissing(complete, m(3), 11, waves)).toThrow(/at least two later waves/);
   });
 });
 

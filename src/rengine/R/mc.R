@@ -13,13 +13,37 @@ ps_mc_body <- function(req) {
   miss <- list(
     rate = if (is.null(nr)) 0 else ps_number(nr$rate, "missing-value rate"),
     mar = identical(nr$mechanism, "MAR"),
-    # The three-form design (missing completely at random by design, so mechanism MCAR): each indicator's block,
-    # 0 (X, on every form) or 1 to 3 (A, B, C)
-    blocks = if (!is.null(nr$design)) {
-      if (!identical(nr$design, "three-form")) stop("Unknown planned missing design.")
+    # The planned designs (missing completely at random by design, so mechanism MCAR). Three-form: each indicator's
+    # block, 0 (X, on every form) or 1 to 3 (A, B, C). Wave-missing: each indicator's wave, 0 (the first, measured
+    # on every case) to W - 1, and skip, the waves each case misses.
+    design = if (is.null(nr$design)) {
+      "none"
+    } else if (identical(nr$design, "three-form") || identical(nr$design, "wave-missing")) {
+      nr$design
+    } else {
+      stop("Unknown planned missing design.")
+    },
+    blocks = if (identical(nr$design, "three-form")) {
       b <- vapply(unlist(nr$blocks), function(x) ps_number(x, "three-form block"), 0)
       if (!length(b) || any(!b %in% 0:3)) stop("Each three-form block must be 0, 1, 2 or 3.")
       b
+    } else if (identical(nr$design, "wave-missing")) {
+      b <- vapply(unlist(nr$blocks), function(x) ps_number(x, "wave"), 0)
+      if (!length(b) || any(b != round(b)) || any(b < 0) || !all(seq(0, max(b)) %in% b)) {
+        stop("Each indicator's wave must be 0, 1, 2, ... with every wave present.")
+      }
+      b
+    } else {
+      NULL
+    },
+    skip = if (identical(nr$design, "wave-missing")) {
+      k <- ps_number(nr$skip %||% 1, "number of waves missed")
+      waves <- max(vapply(unlist(nr$blocks), function(x) ps_number(x, "wave"), 0)) + 1
+      # (every pair of waves measured together on some cases: two later waves left on each case)
+      if (k != round(k) || k < 1 || k > waves - 3) {
+        stop("Every pair of waves must be measured together on some cases: each case keeps the first wave and at least two later waves.")
+      }
+      as.integer(k)
     } else {
       NULL
     },
@@ -738,16 +762,25 @@ ps_mc_body <- function(req) {
       format(miss$rate), if (miss$mar) "TRUE" else "FALSE", ps_q(miss$pls), ps_q(miss$cb)
     ),
     sprintf("miss_blocks <- %s", if (is.null(miss$blocks)) "NULL" else paste(deparse(as.integer(miss$blocks)), collapse = "")),
+    sprintf("miss_design <- %s; miss_skip <- %s", ps_q(miss$design), if (is.null(miss$skip)) "NULL" else miss$skip),
     sprintf("cuts <- %s", paste(deparse(unname(cuts)), collapse = "")),
     sprintf("interval <- %s", ps_q(interval)),
     sprintf("individual <- %s", if (individual) "TRUE" else "FALSE"),
     sprintf("keep_inadmissible <- %s", if (keep_inadmissible) "TRUE" else "FALSE"),
     sprintf("sign_change <- %s", ps_q(sign_change)),
     "# Missing values: MCAR, or MAR on the first indicator (kept complete): chance 2 * rate * rank / n;",
-    "# or the three-form design: each case gets one of three forms at random, form f leaves out block f.",
+    "# or the three-form design: each case gets one of three forms at random, form f leaves out block f;",
+    "# or the wave-missing design: each case misses one set of miss_skip later waves, drawn at random among all of them.",
     "add_missing <- function(data, seed) {",
     "  set.seed(seed)",
     "  n <- nrow(data)",
+    "  if (miss_design == 'wave-missing') {",
+    "    if (length(miss_blocks) != ncol(data)) stop('The wave-missing design needs a wave for every indicator.')",
+    "    patterns <- utils::combn(seq_len(max(miss_blocks)), miss_skip)",
+    "    pattern <- sample.int(ncol(patterns), n, replace = TRUE)",
+    "    for (j in seq_along(data)) if (miss_blocks[j] > 0) data[[j]][colSums(patterns == miss_blocks[j])[pattern] > 0] <- NA",
+    "    return(data)",
+    "  }",
     "  if (!is.null(miss_blocks)) {",
     "    if (length(miss_blocks) != ncol(data)) stop('The three-form design needs a block for every indicator.')",
     "    form <- sample.int(3, n, replace = TRUE)",

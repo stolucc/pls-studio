@@ -5,6 +5,8 @@
 // the point: the fixed-effects slope is the within slope, the latent growth curve is the mixed model with a residual
 // variance per occasion. Run with npm run test:webr.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { categoriesOf } from '../io';
@@ -60,6 +62,28 @@ const RB = {
   level: 'published' as const,
 };
 const DESKTOP = (what: string) => ({ label: `${what} in desktop R`, level: 'native' as const });
+// Lee & Hancock's (2026) Appendix C code run in desktop R (scripts/validation/iccNest.R).
+const NEST = JSON.parse(
+  readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'mixed', 'icc-nest.json'), 'utf8'),
+);
+const LEE_HANCOCK = {
+  label: 'Lee & Hancock (2026), Appendix C’s R code in desktop R, scripts/validation/iccNest.R',
+  script: 'scripts/validation/iccNest.R',
+  level: 'native' as const,
+};
+/** The ICC's negligible-effect test against the paper's own code. */
+function sameNest(r: LmmResult, want: Record<string, number | boolean>) {
+  const t = r.iccTest!;
+  against(LEE_HANCOCK);
+  near('MS between', t.msb, want.msb as number, 1e-8);
+  near('MS within', t.msw, want.msw as number, 1e-8);
+  near('F', t.f, want.f as number, 1e-8);
+  near('n0', t.n0, want.n0 as number, 1e-8);
+  near('lower 5% point of F', t.fLower, want.fLower as number, 1e-8);
+  near('upper limit of the ICC’s 90% interval', t.upper, want.upper as number, 1e-8);
+  near('bound for DEFF 1.1', t.bound, want.bound as number, 1e-10);
+  same('negligible', String(t.upper < t.bound), String(want.negligible));
+}
 
 it('HSB, the empty model: the ICC of .18 (Raudenbush & Bryk)', async () => {
   const r = await lmm('nlme-hsb-null');
@@ -70,6 +94,17 @@ it('HSB, the empty model: the ICC of .18 (Raudenbush & Bryk)', async () => {
   near('variance between schools', variance(r, 'School', 'Intercept'), 8.614, 0.0005);
   near('variance within schools', variance(r, 'Residual'), 39.148, 0.0005);
   near('ICC', r.icc!, 0.18, 0.0005);
+  sameNest(r, NEST.hsb);
+}, 600_000);
+
+it('Demo.twolevel, x1 by cluster: the ICC’s negligible-effect test shows the clustering negligible (Lee & Hancock 2026)', async () => {
+  const r = await lmm('lee-hancock-icc-negligible');
+  same('clusters', r.clusters, NEST.twolevel.J);
+  same('cases', r.n, NEST.twolevel.N);
+  near('ICC (empty model)', r.icc!, NEST.twolevel.icc, 1e-6);
+  sameNest(r, NEST.twolevel);
+  expect(r.iccTest!.df1).toBe(199);
+  expect(r.iccTest!.df2).toBe(2300);
 }, 600_000);
 
 it('HSB, a random intercept: the slope of SES blends within and between (lme4/lmerTest)', async () => {
@@ -141,7 +176,11 @@ it('NLS Young Women, within and between persons: time-varying hours and age spli
   }
   near('variance between women', variance(r, 'idcode', 'Intercept'), 0.12375122, 1e-6);
   near('residual variance', variance(r, 'Residual'), 0.09248757, 1e-6);
-  against(DESKTOP('fixest 0.14, feols(ln_wage ~ hours + age | idcode): the within (fixed-effects) slopes'));
+  against(
+    DESKTOP(
+      'fixest 0.14, feols(ln_wage ~ hours + age | idcode): the within (fixed-effects) slopes',
+    ),
+  );
   near('within slope of hours', fixed(r, 'hours').est, 0.0007343915, 1e-9);
   near('within slope of age', fixed(r, 'age').est, 0.0181932138, 1e-9);
 }, 600_000);

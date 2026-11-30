@@ -313,6 +313,8 @@ const kitchenSink: Required<ModelState> = {
   positiveVariances: true,
   startValues: 'simple',
   optimizer: 'BFGS',
+  bounds: 'standard',
+  meatHc: 'HC3',
   information: 'observed',
   wlsmvSe: 'lavaan',
   mimic: 'Mplus',

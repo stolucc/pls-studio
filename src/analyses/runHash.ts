@@ -173,6 +173,8 @@ const MODEL_FIELD_NAMES = [
   ['waldTests', 'Wald tests'],
   ['inequalities', 'inequalities'],
   ['positiveVariances', 'variance bounds'],
+  ['bounds', 'bounded estimation'],
+  ['meatHc', 'small-sample standard errors'],
   ['information', 'standard errors (information)'],
   ['wlsmvSe', 'WLSMV standard errors'],
   ['mimic', 'test statistic (Mplus)'],

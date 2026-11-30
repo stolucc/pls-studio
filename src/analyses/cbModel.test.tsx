@@ -6,6 +6,7 @@ import {
   cbFingerprint,
   cbModelBlocked,
   compareParamsAnalysis as cmp,
+  ivAnalysis as iv,
   samAnalysis as sam,
   scoreWeightsAnalysis as sw,
 } from './cbModel';
@@ -146,6 +147,7 @@ describe('CB-SEM model cards', () => {
           regression: { est: 0.45, se: 0.05 },
           bartlett: { est: 0.4, se: 0.06 },
           skrondalLaake: { est: 0.5, se: null },
+          cfsr: { est: 0.48, se: 0.12 },
         },
       ],
       warnings: [],
@@ -162,12 +164,151 @@ describe('CB-SEM model cards', () => {
       'FSR, regression scores',
       'FSR, Bartlett scores',
       'FSR, Skrondal–Laake',
+      'Consistent FSR',
     ])
       expect(text).toContain(h);
     expect(text).toContain('A → B');
     expect(text).toContain('0.490 (0.110)');
+    expect(text).toContain('0.480 (0.120)');
+    expect(text).toContain('Bogaert, Loh &amp; Rosseel 2026');
     // (no standard error: the estimate alone)
     expect(text).toMatch(/0\.500 (?!\()/);
+  });
+
+  it('structural after measurement with a latent interaction: not blocked; local SAM, LMS and QML side by side', () => {
+    const moderated: ModelState = {
+      ...model,
+      constructs: [...model.constructs, K('C', ['c1', 'c2', 'c3'])],
+      paths: [...model.paths, { id: 'q', from: 'C', to: 'B' }],
+      moderations: [{ id: 'm', moderator: 'C', path: 'p' }],
+    };
+    const cols = {
+      names: [...data.names, 'c1', 'c2', 'c3'],
+      cols: [...data.cols, ...data.cols.slice(0, 3)],
+    };
+    expect(sam.blocked({}, ctx({ model: moderated, data: cols as never }))).toBeNull();
+    const r = {
+      n: 2000,
+      interaction: true,
+      paths: [
+        {
+          from: 'X × Z',
+          to: 'Y',
+          local: { est: 0.715, se: 0.029 },
+          lms: { est: 0.718, se: 0.028 },
+          qml: { est: 0.719, se: 0.028 },
+        },
+      ],
+      warnings: [],
+      engine: null as never,
+    };
+    const text = renderToStaticMarkup(
+      <sam.View result={r as never} options={{}} current />,
+    ).replace(/<[^>]+>/g, ' ');
+    for (const h of ['SAM, local', 'LMS (modsem)', 'QML (modsem)']) expect(text).toContain(h);
+    expect(text).not.toContain('Full SEM');
+    expect(text).toContain('X × Z → Y');
+    expect(text).toContain('0.715 (0.029)');
+    expect(text).toContain('0.719 (0.028)');
+    expect(text).toContain('Rosseel, Burghgraeve, Loh &amp; Schermelleh-Engel 2025');
+  });
+
+  it('equation-by-equation estimators: one group and level; ML, 2SLS, LIML, Fuller, JS and JSA, the equations’ instruments and Sargan tests', () => {
+    expect(iv.blocked({}, ctx())).toBeNull();
+    expect(
+      iv.blocked(
+        {},
+        ctx({
+          model: { ...model, multigroup: { column: 'other', invariance: 'configural', free: [] } },
+        }),
+      ),
+    ).toMatch(/without groups/);
+    expect(iv.blocked({}, ctx({ settings: { ...settings, missing: 'mi' } }))).toMatch(
+      /multiple imputation|Fix the model first/,
+    );
+    const e = (est: number, se: number) => ({ est, se });
+    const r = {
+      n: 75,
+      parameters: [
+        {
+          lhs: 'B',
+          op: '~' as const,
+          rhs: 'A',
+          ml: e(0.837, 0.098),
+          tsls: e(0.724, 0.104),
+          liml: e(0.727, 0.104),
+          fuller: e(0.724, 0.103),
+          js: e(0.81, 0.11),
+          jsa: e(0.79, 0.1),
+        },
+        {
+          lhs: 'A',
+          op: '=~' as const,
+          rhs: 'a2',
+          ml: e(2.18, 0.14),
+          tsls: e(2.2, 0.15),
+          liml: e(2.21, 0.15),
+          fuller: e(2.2, 0.15),
+          js: e(2.3, 0.2),
+          jsa: e(2.25, 0.19),
+        },
+      ],
+      equations: [
+        {
+          lhs: 'a2',
+          rhs: ['A'],
+          dv: 'a2',
+          regressors: ['a1'],
+          instruments: ['a3', 'b1'],
+          sargan: 8.08,
+          sarganDf: 1,
+          sarganP: 0.0045,
+        },
+        {
+          lhs: 'B',
+          rhs: ['A'],
+          dv: 'b1',
+          regressors: ['a1'],
+          instruments: ['a2'],
+          sargan: null,
+          sarganDf: null,
+          sarganP: null,
+        },
+      ],
+      tests: {
+        tsls: { chisq: 35.46, df: 35, p: 0.446 },
+        liml: { chisq: 35.53, df: 35, p: 0.443 },
+        fuller: { chisq: 35.54, df: 35, p: 0.443 },
+        js: { chisq: 36.1, df: 35, p: 0.42 },
+        jsa: { chisq: 36.2, df: 35, p: 0.41 },
+      },
+      warnings: [],
+      engine: null as never,
+    };
+    const text = renderToStaticMarkup(<iv.View result={r} options={{}} current />).replace(
+      /<[^>]+>/g,
+      ' ',
+    );
+    for (const h of [
+      'ML',
+      '2SLS',
+      'LIML',
+      'Fuller',
+      'JS',
+      'JSA',
+      'Sargan χ²',
+      'Browne’s residual-based test',
+    ])
+      expect(text).toContain(h);
+    expect(text).toContain('A → B');
+    expect(text).toContain('A → a2');
+    expect(text).toContain('0.727 (0.104)');
+    expect(text).toContain('B ← A');
+    expect(text).toContain('b1 ← a1');
+    expect(text).toContain('a3, b1');
+    expect(text).toContain('Bollen 1996');
+    expect(text).toContain('0.790 (0.100)');
+    expect(text).toContain('Burghgraeve, De Neve &amp; Rosseel 2021');
   });
 
   it('validate options from files', () => {

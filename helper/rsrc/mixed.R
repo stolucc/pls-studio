@@ -47,6 +47,9 @@ ps_lmm <- function(req_json, export = FALSE) {
   center <- req$center %||% "none"
   if (!center %in% c("none", "grand", "cluster")) stop("Invalid centring in the request.")
   reml <- !identical(req$estimation, "ML")
+  deff <- ps_number(req$deff %||% 1.1, "design effect")
+  if (deff <= 1 || deff > 100) stop("The tolerable design effect must be above 1.")
+  deff <- format(deff, digits = 15)
   fr <- ps_long_frame(req, c(y, xs, cl))
   v <- fr$v
   Y <- v[[y]]
@@ -95,6 +98,19 @@ ps_lmm <- function(req_json, export = FALSE) {
     "# Intraclass correlation from the model without predictors.",
     sprintf("null <- lmer(%s ~ 1 + (1 | %s), data = data, REML = %s)", Y, C, reml),
     "vc0 <- as.data.frame(VarCorr(null)); icc <- vc0$vcov[1] / sum(vc0$vcov)",
+    "# Is a multilevel model needed? The negligible-effect (equivalence) test of the ICC (Lee & Hancock 2026): the one-way",
+    "# ANOVA of the outcome by cluster, n0 (the cluster size adjusted for unequal sizes), and the upper bound of the ICC's",
+    "# 90% interval from the F pivot, against the bound a tolerable design effect allows, (DEFF - 1) / (n0 - 1); alpha = .05.",
+    sprintf("y0 <- data$%s; g0 <- factor(data$%s)", Y, C),
+    "nj <- tabulate(g0); N0 <- length(y0); J0 <- length(nj)",
+    "if (J0 >= 2 && N0 > J0 && N0 - sum(nj^2) / N0 > J0 - 1) {",
+    "  ms_w <- sum((y0 - ave(y0, g0))^2) / (N0 - J0)",
+    "  ms_b <- sum(nj * (tapply(y0, g0, mean) - mean(y0))^2) / (J0 - 1)",
+    "  f_obs <- ms_b / ms_w; n0 <- (N0 - sum(nj^2) / N0) / (J0 - 1)",
+    "  f_lower <- qf(0.05, J0 - 1, N0 - J0)",
+    "  icc_upper <- (f_obs - f_lower) / (f_obs + (n0 - 1) * f_lower)",
+    sprintf("  deff <- %s; icc_bound <- (deff - 1) / (n0 - 1)", deff),
+    "}",
     sprintf("fit <- lmer(%s, data = data, REML = %s)", f_full, reml),
     "coefs <- summary(fit)$coefficients  # estimate, SE, df (Satterthwaite), t, p",
     "ci <- confint(fit, parm = \"beta_\", method = \"Wald\")",
@@ -128,7 +144,7 @@ ps_lmm <- function(req_json, export = FALSE) {
       packages,
       inputs,
       body,
-      c("summary(fit)", "icc", "r2", if (length(S)) "slope_test", ps_emm_report(emm))
+      c("summary(fit)", "icc", "c(F = f_obs, n0 = n0, ICC_upper_90 = icc_upper, bound = icc_bound)", "r2", if (length(S)) "slope_test", ps_emm_report(emm))
     ))
   }
   env <- ps_run(body, inputs)
@@ -160,6 +176,12 @@ ps_lmm <- function(req_json, export = FALSE) {
   st <- env$slope_test
   ps_json(list(
     n = nrow(env$data), clusters = length(unique(env$data[[C]])), reml = reml, icc = env$icc,
+    iccTest = if (!is.null(env$icc_upper)) {
+      list(
+        msb = env$ms_b, msw = env$ms_w, f = env$f_obs, df1 = env$J0 - 1, df2 = env$N0 - env$J0, n0 = env$n0,
+        fLower = env$f_lower, upper = env$icc_upper, deff = as.numeric(deff), bound = env$icc_bound
+      )
+    },
     fixed = lapply(seq_len(nrow(co)), function(i) {
       list(
         term = nm(rownames(co)[i]), est = co[i, 1], se = co[i, 2], df = co[i, 3], t = co[i, 4], p = co[i, 5],

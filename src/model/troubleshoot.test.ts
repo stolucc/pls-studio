@@ -143,6 +143,46 @@ describe('troubleshoot', () => {
     expect(byId(troubleshoot(TWO, twoFactors(300), CB), 'sample-size').status).toBe('clear');
   });
 
+  it('a small sample offers bounded estimation, and with MLR the HC3 / HC2 standard errors; each until chosen', () => {
+    const kinds = (c: TroubleCheck) => (c.remedies ?? []).map((r) => r.remedy);
+    const small = byId(troubleshoot(TWO, twoFactors(30), CB), 'sample-size');
+    expect(kinds(small)).toEqual([{ kind: 'bounds', bounds: 'standard' }]);
+    expect(small.sources).toContain('De Jonckere & Rosseel (2022)');
+    const mlr = byId(troubleshoot(TWO, twoFactors(30), { ...CB, estimator: 'MLR' }), 'sample-size');
+    expect(kinds(mlr)).toEqual([
+      { kind: 'bounds', bounds: 'standard' },
+      { kind: 'meat-hc', hc: 'HC3' },
+      { kind: 'meat-hc', hc: 'HC2' },
+    ]);
+    // (not again once chosen; not with BFGS or variances kept ≥ 0; nothing for the built-in engine or a clear check)
+    const chosen = applyRemedy({ kind: 'bounds', bounds: 'standard' }, TWO).model;
+    expect(chosen.bounds).toBe('standard');
+    expect(kinds(byId(troubleshoot(chosen, twoFactors(30), CB), 'sample-size'))).toEqual([]);
+    expect(
+      kinds(byId(troubleshoot({ ...TWO, optimizer: 'BFGS' }, twoFactors(30), CB), 'sample-size')),
+    ).toEqual([]);
+    expect(
+      kinds(byId(troubleshoot(TWO, twoFactors(30), { ...CB, engine: 'builtin' }), 'sample-size')),
+    ).toEqual([]);
+    expect(byId(troubleshoot(TWO, twoFactors(300), CB), 'sample-size').remedies).toBeUndefined();
+    const hc = applyRemedy({ kind: 'meat-hc', hc: 'HC3' }, TWO).model;
+    expect(hc.meatHc).toBe('HC3');
+    expect(triedOptions({ ...chosen, meatHc: 'HC3' }).map((t) => t.label)).toEqual([
+      'Bounded estimation (standard)',
+      'Small-sample standard errors (HC3)',
+    ]);
+    // (the options that do not go together are errors before calculating)
+    const msgs = (m: ModelState, s: Settings) =>
+      validateModel(m, twoFactors(300), s).map((i) => i.message);
+    expect(
+      msgs({ ...chosen, optimizer: 'BFGS' }, CB).some((x) => /default optimiser/.test(x)),
+    ).toBe(true);
+    expect(msgs(hc, CB).some((x) => /for MLR’s sandwich/.test(x))).toBe(true);
+    expect(msgs(hc, { ...CB, estimator: 'MLR' }).some((x) => /for MLR’s sandwich/.test(x))).toBe(
+      false,
+    );
+  });
+
   it('missing data: a pair observed together in under 10% of cases under FIML; listwise keeping under half is a check', () => {
     const d = twoFactors(300);
     // (a1 asked of the first half, b1 of the second, but for 10 cases)
@@ -344,7 +384,7 @@ describe('remedies: changes the user can choose, applied only when they do', () 
     expect(triedOptions(m).map((t) => t.key)).toEqual(['startValues', 'optimizer']);
     expect(triedOptions(TWO)).toEqual([]);
     const issues = validateModel(m, twoFactors(300), { ...CB, engine: 'builtin' });
-    expect(issues.some((i) => /Troubleshoot tab are lavaan’s/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /Troubleshoot tab .* are lavaan’s/.test(i.message))).toBe(true);
     expect(
       validateModel(m, twoFactors(300), CB).some((i) => /Troubleshoot tab/.test(i.message)),
     ).toBe(false);

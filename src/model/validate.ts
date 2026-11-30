@@ -1664,9 +1664,23 @@ function checkConstraints(v: Ctx): Issue[] {
         `${effects.join(', ')}: MIIV-2SLS scales each factor by its first indicator (MIIVsem); effects coding needs a likelihood estimator such as ML.`,
       );
   }
-  if (method.method === 'cbsem' && engine === 'builtin' && (model.startValues || model.optimizer))
+  if (
+    method.method === 'cbsem' &&
+    engine === 'builtin' &&
+    (model.startValues || model.optimizer || model.bounds || model.meatHc)
+  )
     warn(
-      'The starting values and optimiser chosen on the Troubleshoot tab are lavaan’s: the built-in engine ignores them. Choose “R packages” under Calculated by to use them.',
+      'The options chosen on the Troubleshoot tab (starting values, optimiser, bounded estimation, small-sample standard errors) are lavaan’s: the built-in engine ignores them. Choose “R packages” under Calculated by to use them.',
+    );
+  if (method.method === 'cbsem' && model.bounds && model.optimizer)
+    err(
+      'Bounded estimation needs lavaan’s default optimiser (nlminb): turn off BFGS on the Troubleshoot tab.',
+    );
+  if (method.method === 'cbsem' && model.bounds && model.positiveVariances)
+    err('Bounded estimation already bounds the variances: turn off keeping variances ≥ 0.');
+  if (method.method === 'cbsem' && model.meatHc && method.estimator !== 'MLR')
+    err(
+      `The small-sample correction (${model.meatHc}) is for MLR’s sandwich standard errors: choose MLR, or turn the correction off on the Troubleshoot tab.`,
     );
   if (usesConstraints(model)) {
     if (method.method !== 'cbsem')

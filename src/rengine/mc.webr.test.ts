@@ -183,6 +183,49 @@ it('the three-form design: FIML keeps nearly the complete-data precision, unbias
   expect(script).toContain('form <- sample.int(3, n, replace = TRUE)');
 }, 900_000);
 
+it('the wave-missing design: FIML unbiased, between the complete data and casewise deletion, which has no complete case', async () => {
+  // Four waves of one construct each, a chain W0 → W1 → W2 → W3; W0 on every case, each case misses one later wave.
+  const panel: McDesign = {
+    ...design,
+    population: {
+      constructs: [f('W0', 'a'), f('W1', 'b'), f('W2', 'c'), f('W3', 'd')],
+      paths: [
+        { from: 'W0', to: 'W1', value: 0.5 },
+        { from: 'W1', to: 'W2', value: 0.5 },
+        { from: 'W2', to: 'W3', value: 0.5 },
+      ],
+      exoCor: [],
+    },
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    replications: 30,
+  };
+  const waveMissing = (treatment: 'fiml' | 'casewise'): McDesign => ({
+    ...panel,
+    missing: { rate: 0.25, mechanism: 'wave-missing', skip: 1, pls: 'mean', cb: treatment },
+  });
+  const rows = async (d: McDesign) => summariseMc(d, [await runMcChunkR(d, 300, 0, 30)]);
+  const at = (r: Awaited<ReturnType<typeof rows>>, key: string) =>
+    r.find((x) => x.param.key === key)!;
+  const complete = await rows(panel);
+  const fiml = await rows(waveMissing('fiml'));
+  expect(fiml.every((r) => r.failed === 0)).toBe(true);
+  for (const key of ['path:W0:W1', 'path:W1:W2', 'path:W2:W3']) {
+    const r = at(fiml, key);
+    // (missing by design is MCAR: FIML stays unbiased, within Monte Carlo error)
+    expect(Math.abs(r.mean - r.param.value)).toBeLessThan((3 * r.sd) / Math.sqrt(30));
+    // (the same data seeds: the samples differ only by the design's missing values, which cost precision)
+    expect(r.sd).toBeGreaterThan(at(complete, key).sd);
+  }
+  // Casewise deletion leaves no complete case: every replication fails.
+  const casewise = await rows(waveMissing('casewise'));
+  expect(at(casewise, 'path:W1:W2').failed).toBe(30);
+  // The exported script carries the waves (waveBlocks) and the number missed.
+  const script = await mcScriptR({ ...waveMissing('fiml'), replications: 1 });
+  expect(script).toContain('miss_blocks <- c(0L, 0L, 0L, 1L, 1L, 1L, 2L, 2L, 2L, 3L, 3L, 3L)');
+  expect(script).toContain('miss_design <- c("wave-missing"); miss_skip <- 1');
+  expect(script).toContain('patterns <- utils::combn(seq_len(max(miss_blocks)), miss_skip)');
+}, 900_000);
+
 it('ordinal indicators: WLSMV (polychoric) recovers the latent path; ML on the categories does not', async () => {
   const ord: McDesign = {
     ...design,

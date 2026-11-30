@@ -483,9 +483,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   guidedinvariance: {},
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',
-    examples: ['lavaan-hs-guided-means'],
+    examples: ['lavaan-hs-guided-means', 'beribisky-hancock-rmsead'],
     features: ['rengine/guidedInvariance::continuous items'],
-    note: 'Fit, scaled difference tests, score tests, latent means with Hancock’s d and the N for 80% power, and dMACS against plain lavaan group.equal / group.partial on Holzinger & Swineford by school (scripts/validation/guided_invariance.R).',
+    note: 'Fit, scaled difference tests, score tests, latent means with Hancock’s d and the N for 80% power, and dMACS against plain lavaan group.equal / group.partial on Holzinger & Swineford by school (scripts/validation/guided_invariance.R); RMSEA_D against lavTestLRT on the population of Beribisky & Hancock (2024) (scripts/validation/rmseaD.R).',
   },
   'guidedinvariance:delta': {
     title: 'Ordinal items, delta parameterization (WLSMV)',
@@ -779,7 +779,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   bollenstine: { examples: ['lavaan-hs-bollenstine'], features: ['rengine/cbExtras::Bollen'] },
   cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
-  cbsam: { examples: ['lavaan-poldem-sam'] },
+  cbsam: { examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'] },
+  cbiv: {
+    examples: ['lavaan-poldem-iv'],
+    note: 'lavaan’s IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA) estimators, the instruments and Sargan tests, and Browne’s residual test against the same fits in desktop lavaan; the 2SLS estimates against MIIVsem (scripts/validation/lavaanIv.R).',
+  },
   scoreweights: {
     examples: ['lavaan-hs-scoreweights'],
     features: ['rengine/cbExtras::factor score weights', 'rengine/scores'],
@@ -849,7 +853,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },
   'dynamicfit:DDDFI': { title: 'DDDFI', examples: ['dynamic-holzinger-dddfi'] },
   semsens: ex('semsens-sa-aco'),
-  sempower: ft('rengine/power'),
+  sempower: {
+    features: ['rengine/power'],
+    examples: ['sempower-apriori', 'hancock-power-planning'],
+    note: 'semPower’s help-page examples and semPower.powerLav run natively; the RMSEA equivalence test against dynamic::equivTest (scripts/validation/sempower.R); power for the tests of close and not-close fit against semTools::findRMSEApower, and n_max against Hancock & Feng’s (2026) Table 2 (scripts/validation/rmseaFitNmax.R).',
+  },
   metasem: {},
   'metasem:REM': { title: 'Random-effects TSSEM', features: ['rengine/metasem::random effects'] },
   'metasem:FEM': { title: 'Fixed-effects TSSEM', features: ['rengine/metasem::fixed effects'] },
@@ -996,8 +1004,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'mplus-ex9.5',
       'mplus-ex9.14',
       'mplus-ex9.16',
+      'nlme-hsb-null',
+      'lee-hancock-icc-negligible',
     ],
     features: ['rengine/mixed::random intercepts', 'rengine/mixed::within / between'],
+    note: 'The negligible-effect test of the ICC against Lee & Hancock’s (2026) own R code (Appendix C) in desktop R, on High School and Beyond and Demo.twolevel (scripts/validation/iccNest.R); the paper’s printed example reproduced from its summaries.',
   },
   'lmm:emmeans': {
     title: 'Categorical predictors and their estimated marginal means (emmeans on lmer)',

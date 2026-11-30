@@ -277,6 +277,10 @@ describe('view', () => {
     expect(html).toContain('Hancock 2001');
     expect(html).toContain('dMACS (Nye &amp; Drasgow 2011) is defined for continuous items');
     expect(html).toContain('no robust CFI');
+    // RMSEA_D beside ΔRMSEA (Δχ² 4 on 6 df: below its df, so 0)
+    expect(html).toContain('>RMSEA_D<');
+    expect(html).toContain('Beribisky &amp; Hancock 2024');
+    expect(html).toContain('>0.000<');
   });
   it('a failing scalar step shows its score tests, a button to free the largest, and no means', () => {
     const r = result({

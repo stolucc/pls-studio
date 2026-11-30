@@ -454,7 +454,7 @@ function Reliability({ pls }: { pls: PlsResult }) {
           file="redundancy"
           columns={['Composite (Mode B)', 'Correlation']}
           rows={ra.map(([k, v]) => [c(k), c(v, v >= 0.7 ? 'good' : 'bad')])}
-          note="cSEM: each Mode B composite correlated with a Mode A composite of the same indicators (Chin 1998; Hair et al. 2016); 0.70 or more is the usual threshold. With a global single item, draw a path from the composite to a single-item construct instead: its coefficient is the classic redundancy test. cSEM’s authors discourage its use for validity."
+          note="cSEM: each Mode B composite correlated with a Mode A composite of the same indicators (Chin 1998; Hair et al. 2017); 0.70 or more is the usual threshold. With a global single item, draw a path from the composite to a single-item construct instead: its coefficient is the classic redundancy test. cSEM’s authors discourage its use for validity."
         />
       )}
     </div>

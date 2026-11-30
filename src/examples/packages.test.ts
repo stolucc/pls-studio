@@ -55,9 +55,22 @@ describe.each(diagrams.map((e) => [e.id, e] as const))('package example %s', (_i
     );
     expect(errors.map((e) => e.message)).toEqual([]);
     expect(model.moderations.length).toBe(ex.moderations?.length ?? 0);
-    // The authored correlations, plus the exogenous ones the package example estimates (drawn).
+    // The authored correlations, plus the exogenous ones the package example estimates (drawn); with syntax, the
+    // error covariances it writes (a ~~ b, a different from b, both indicators of factors; an observed variable is a
+    // construct of its own name, and its covariances are the constructs').
+    const indicators = new Set(
+      model.constructs.flatMap((c) => c.indicators.filter((i) => i !== c.name)),
+    );
+    const written = (ex.syntax ?? '').split('\n').flatMap((line) => {
+      const [lhs, rhs] = line.split('~~').map((x) => x?.trim());
+      if (!rhs || !indicators.has(lhs)) return [];
+      return rhs
+        .split('+')
+        .map((t) => t.trim().split('*').pop()!)
+        .filter((t) => t !== lhs && indicators.has(t));
+    });
     expect((model.correlations ?? []).filter((k) => k.kind === 'indicator').length).toBe(
-      (ex.correlations ?? []).filter(([, , kind]) => kind === 'indicator').length,
+      (ex.correlations ?? []).filter(([, , kind]) => kind === 'indicator').length + written.length,
     );
     if (ex.settings.method === 'cbsem') expect(unconfirmedUncorrelated(model)).toEqual([]);
     // PLS-SEM and CPA estimate no construct correlations: none are drawn unless authored.
@@ -120,6 +133,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
         'bollenstine',
         'cbcompare',
         'cbsam',
+        'cbiv',
         'scoreweights',
         'dynamicfit',
         'plspredict',
@@ -186,6 +200,14 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
           : 2,
       ); // (a binomial test, a one-sample t-test, a chart of one variable and a nominal custom likelihood have one column)
   }
+});
+
+it('the panel model’s between part (random intercepts or growth) is not taken for a column', () => {
+  const lcmsr = PACKAGE_EXAMPLES.find((e) => e.id === 'nls-lcmsr')!;
+  const cols = panelColumns(lcmsr.panel!);
+  expect(cols).not.toContain('growth');
+  expect(cols).toContain('lnwage69');
+  expect(cols).toContain('hours10_77');
 });
 
 it('further cards (morePanels) come only after a first card, and every one is a card the Analyses tab has', async () => {
@@ -506,6 +528,9 @@ describe('the messages an example is expected to raise', () => {
       ],
       'stats-contingency-job': ['warning: approximation may be incorrect'],
       'nls-growth-exponential': ['warning: browne\\.residual\\.nt\\.model'],
+      // (loadings equal across levels: lavaan has no level-specific fit)
+      'lavaan-twolevel-cfa-invariant': ['warning: level-specific fit measures are not available'],
+      'lavaan-twolevel-cfa-partial': ['warning: level-specific fit measures are not available'],
     });
   });
 

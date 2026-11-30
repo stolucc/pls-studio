@@ -3,7 +3,7 @@
 // refitted and nothing changes the model: each check says what it found, which variables, and what to
 // try. It works without R and without a fit, so it helps most when the estimation fails outright.
 //
-// Sources: Chen, Bollen, Paxton, Curran & Kirby (2001) and Kline (2016, ch. 7 and 9) for the causes of
+// Sources: Chen, Bollen, Paxton, Curran & Kirby (2001) and Kline (2016) for the causes of
 // nonconvergence and improper solutions; Wothke (1993) for sample matrices that are not positive
 // definite; Bentler & Chou (1987) for cases per parameter; Enders (2010) for covariance coverage under
 // missing data; Flora & Curran (2004) for sparse categories of ordinal indicators.
@@ -44,6 +44,8 @@ export type Remedy =
   | { kind: 'optimizer' }
   | { kind: 'variance-scaling'; constructId: string }
   | { kind: 'positive-variances' }
+  | { kind: 'bounds'; bounds: 'standard' | 'wide' }
+  | { kind: 'meat-hc'; hc: 'HC2' | 'HC3' }
   | { kind: 'fiml' };
 
 export interface RemedyOption {
@@ -385,6 +387,7 @@ function sampleSizeCheck(model: ModelState, s: Summary, settings: TroubleSetting
       : ratio < CASES_PER_PARAMETER.check
         ? 'check'
         : 'clear';
+  const remedies = status === 'clear' ? [] : smallSampleRemedies(model, settings);
   return {
     id: 'sample-size',
     title: 'Cases per parameter',
@@ -393,9 +396,45 @@ function sampleSizeCheck(model: ModelState, s: Summary, settings: TroubleSetting
     advice:
       status === 'clear'
         ? undefined
-        : 'Small samples make nonconvergence and improper solutions much more likely, above all with few indicators per factor. Simplify the model (fewer factors, parcels, fixed or equal parameters), or collect more data.',
-    sources,
+        : 'Small samples make nonconvergence and improper solutions much more likely, above all with few indicators per factor. Simplify the model (fewer factors, parcels, fixed or equal parameters), or collect more data. Bounded estimation keeps the estimates in a plausible range so that the model converges; it changes the estimates only where they would have strayed out of it.',
+    sources: remedies.length
+      ? [...sources, 'De Jonckere & Rosseel (2022)', 'lavaan 0.7-3 (information_meat_hc)']
+      : sources,
+    ...(remedies.length ? { remedies } : {}),
   };
+}
+
+/**
+ * lavaan's options for small samples, each offered only when it applies and is not chosen yet: bounded estimation
+ * (bounds = "standard", with nlminb, so not with BFGS or variances kept ≥ 0; De Jonckere & Rosseel 2022), and with
+ * MLR the small-sample corrections of its sandwich standard errors (information.meat.hc; HC2 / HC3).
+ */
+function smallSampleRemedies(model: ModelState, settings: TroubleSettings): RemedyOption[] {
+  if (settings.engine === 'builtin') return [];
+  const out: RemedyOption[] = [];
+  if (!model.bounds && !model.positiveVariances && !model.optimizer)
+    out.push({
+      remedy: { kind: 'bounds', bounds: 'standard' },
+      label: 'Bounded estimation',
+      detail:
+        'lavaan bounds the variances and loadings to a range computed from the data (bounds = "standard"; De Jonckere & Rosseel 2022), which avoids most nonconvergence in small samples.',
+    });
+  if (settings.estimator === 'MLR' && !model.meatHc)
+    out.push(
+      {
+        remedy: { kind: 'meat-hc', hc: 'HC3' },
+        label: 'Small-sample standard errors (HC3)',
+        detail:
+          'lavaan corrects MLR’s sandwich standard errors of the regression coefficients for leverage (information.meat.hc = "HC3"), which lavaan’s documentation suggests for latent regressions in small samples; estimates and tests do not change.',
+      },
+      {
+        remedy: { kind: 'meat-hc', hc: 'HC2' },
+        label: 'Small-sample standard errors (HC2)',
+        detail:
+          'The milder correction (information.meat.hc = "HC2"), which lavaan’s documentation suggests for regressions on observed variables below N = 500.',
+      },
+    );
+  return out;
 }
 
 function coverageCheck(s: Summary, settings: TroubleSettings): TroubleCheck {
@@ -873,15 +912,20 @@ export function applyRemedy(
       return { model: { ...model, optimizer: 'BFGS' } };
     case 'positive-variances':
       return { model: { ...model, positiveVariances: true } };
+    case 'bounds':
+      return { model: { ...model, bounds: remedy.bounds } };
+    case 'meat-hc':
+      return { model: { ...model, meatHc: remedy.hc } };
     case 'fiml':
       return { model, settings: { missing: 'fiml' } };
   }
 }
 
 /** The estimation options a remedy switched on, each with how to switch it off again (the “Changes you tried” line). */
-export function triedOptions(
-  model: ModelState,
-): { key: 'startValues' | 'optimizer' | 'positiveVariances'; label: string }[] {
+export function triedOptions(model: ModelState): {
+  key: 'startValues' | 'optimizer' | 'positiveVariances' | 'bounds' | 'meatHc';
+  label: string;
+}[] {
   return [
     ...(model.startValues
       ? [{ key: 'startValues' as const, label: 'Simple starting values' }]
@@ -889,6 +933,12 @@ export function triedOptions(
     ...(model.optimizer ? [{ key: 'optimizer' as const, label: 'BFGS optimiser' }] : []),
     ...(model.positiveVariances
       ? [{ key: 'positiveVariances' as const, label: 'Variances kept ≥ 0' }]
+      : []),
+    ...(model.bounds
+      ? [{ key: 'bounds' as const, label: `Bounded estimation (${model.bounds})` }]
+      : []),
+    ...(model.meatHc
+      ? [{ key: 'meatHc' as const, label: `Small-sample standard errors (${model.meatHc})` }]
       : []),
   ];
 }

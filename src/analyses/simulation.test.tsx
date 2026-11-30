@@ -545,6 +545,55 @@ describe('Monte Carlo card', () => {
     expect(out).toContain('FIML (R engine)');
   });
 
+  it('the wave-missing design: each construct a wave, the share set by the waves each case misses', () => {
+    const base = t.defaults(ctx());
+    const d = {
+      ...base,
+      missing: {
+        rate: 0.05,
+        mechanism: 'wave-missing' as const,
+        skip: 1,
+        pls: 'mean' as const,
+        cb: 'fiml' as const,
+      },
+    };
+    // (the context's model has two constructs: too few waves)
+    expect(base.population.constructs).toHaveLength(2);
+    expect(t.blocked(d, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toMatch(
+      /at least four constructs/,
+    );
+    const second = base.population.constructs[1];
+    const later = (k: number) => ({
+      ...second,
+      name: `Later ${k}`,
+      indicators: second.indicators.map((x) => `${x}_later${k}`),
+    });
+    const three = {
+      ...d,
+      population: {
+        ...base.population,
+        constructs: [...base.population.constructs, later(1), later(2)],
+      },
+    };
+    expect(
+      t.blocked(
+        { ...three, missing: { ...three.missing, skip: 2 } },
+        ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }),
+      ),
+    ).toMatch(/at most 1 of them/);
+    const names = three.population.constructs.map((c) => c.name);
+    const out = renderToStaticMarkup(
+      <t.Options options={three} set={() => {}} ctx={ctx()} disabled={false} />,
+    );
+    expect(out).toContain('Wave-missing design (planned missing)');
+    expect(out).toContain('set by the wave-missing design');
+    expect(out).toContain('wave-missing-note');
+    expect(out).toContain('Waves each case misses');
+    expect(out).toContain(names.join(', '));
+    expect(out).toContain('Feng &amp; Hancock (2021)');
+    expect(t.blocked(three, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toBeNull();
+  });
+
   it('the three-form design: the share is the design’s, the form lists each construct’s blocks', () => {
     const base = t.defaults(ctx());
     const d = {

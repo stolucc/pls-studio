@@ -273,3 +273,22 @@ export function latentMeanEffect(
     nFor80: m.z ? Math.ceil(total * ((Z_ALPHA + Z_POWER) / m.z) ** 2) : Infinity,
   };
 }
+
+/**
+ * RMSEA_D, the RMSEA of a step's difference test (Savalei, Brace & Fouladi 2024; Beribisky & Hancock 2024):
+ * √(G (Δχ² − Δdf) / (Δdf (N − G))), with N the total sample size and G the number of groups, floored at 0. Read on
+ * the RMSEA's own scale; ΔRMSEA, the difference of the two models' RMSEAs, dilutes the misfit the step adds over all
+ * the later model's degrees of freedom and so stays small even when the added equalities are clearly wrong.
+ */
+export function rmseaD(
+  s: Pick<GuidedStep, 'chisqDiff' | 'dfDiff' | 'equivalent'>,
+  n: number[],
+): number | undefined {
+  if (s.equivalent || s.chisqDiff === undefined || !s.dfDiff || n.length < 1) return undefined;
+  const total = n.reduce((a, b) => a + b, 0);
+  const groups = n.length;
+  if (total <= groups) return undefined;
+  return Math.sqrt(
+    Math.max(0, (groups * (s.chisqDiff - s.dfDiff)) / (s.dfDiff * (total - groups))),
+  );
+}

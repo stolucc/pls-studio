@@ -6,7 +6,12 @@
 # population; H0 fixes the parameter; semPower on the two implied matrices, as
 # semPower.powerLav computes it); and the RMSEA equivalence test (Yuan, Chan,
 # Marcoulides & Bentler 2016: the T-size RMSEA and its adjusted cutoffs), which
-# neither semPower nor semTools provides: computed here from the formulas.
+# neither semPower nor semTools provides: computed here from the formulas. Also
+# from their formulas (base R): power for the RMSEA tests of close and of
+# not-close fit (MacCallum, Browne & Sugawara 1996; Hancock & Freeman 2001), as
+# semTools::findRMSEApower / findRMSEAsamplesize compute them; and n_max, the N
+# that keeps the power for a standardized slope at the target under the least
+# favourable covariates up to a collinearity bound (Hancock & Feng 2026).
 
 .ps_power_measures <- c("RMSEA", "F0", "Mc", "GFI", "AGFI")
 
@@ -29,7 +34,7 @@ ps_power <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   o <- req$power
   analysis <- o[["analysis", exact = TRUE]]
-  if (!(is.character(analysis) && length(analysis) == 1 && analysis %in% c("apriori", "posthoc", "compromise", "parameter", "equivalence"))) {
+  if (!(is.character(analysis) && length(analysis) == 1 && analysis %in% c("apriori", "posthoc", "compromise", "parameter", "equivalence", "rmseafit", "nmax"))) {
     stop("Invalid power analysis in the request.")
   }
   alpha <- ps_power_num(o$alpha %||% 0.05, "alpha", 1e-6, 0.5)
@@ -156,6 +161,83 @@ ps_power <- function(req_json, export = FALSE) {
     inputs <- b$inputs
     packages <- c("lavaan", "semPower")
     report <- c("estimate", "summary(pw)")
+  } else if (analysis == "rmseafit") {
+    test <- o[["test", exact = TRUE]] %||% "close"
+    if (!test %in% c("close", "notclose")) stop("Invalid RMSEA test in the request.")
+    type <- o[["type", exact = TRUE]] %||% "apriori"
+    if (!type %in% c("apriori", "posthoc")) stop("Invalid power analysis in the request.")
+    e0 <- ps_power_num(o$e0, "RMSEA under H0", 0, 0.999)
+    ea <- ps_power_num(o$ea, "RMSEA under the alternative", 0, 0.999)
+    if (test == "close" && !(as.numeric(ea) > as.numeric(e0))) {
+      stop("The test of close fit needs the alternative RMSEA above the RMSEA under H0.")
+    }
+    if (test == "notclose" && !(as.numeric(ea) < as.numeric(e0))) {
+      stop("The test of not-close fit needs the alternative RMSEA below the RMSEA under H0.")
+    }
+    body <- c(
+      if (test == "close") {
+        c(
+          "# The test of close fit (MacCallum, Browne & Sugawara 1996): H0 RMSEA <= e0, rejected when the chi-square exceeds",
+          "# the 1 - alpha quantile of the noncentral chi-square at e0; the power when the RMSEA is ea (> e0)"
+        )
+      } else {
+        c(
+          "# The test of not-close fit (MacCallum, Browne & Sugawara 1996; Hancock & Freeman 2001): H0 RMSEA >= e0, rejected",
+          "# (the model fits closely) when the chi-square is below the alpha quantile at e0; the power when the RMSEA is ea (< e0)"
+        )
+      },
+      sprintf("alpha <- %s; df_test <- %s; e0 <- %s; ea <- %s", alpha, ps_power_num(o$df, "degrees of freedom", 1, 1e6, TRUE), e0, ea),
+      "ncp_at <- function(n, e) (n - 1) * df_test * e^2",
+      if (test == "close") {
+        c(
+          "crit_at <- function(n) qchisq(1 - alpha, df_test, ncp = ncp_at(n, e0))",
+          "power_at <- function(n) pchisq(crit_at(n), df_test, ncp = ncp_at(n, ea), lower.tail = FALSE)"
+        )
+      } else {
+        c(
+          "crit_at <- function(n) qchisq(alpha, df_test, ncp = ncp_at(n, e0))",
+          "power_at <- function(n) pchisq(crit_at(n), df_test, ncp = ncp_at(n, ea))"
+        )
+      },
+      if (type == "apriori") {
+        c(
+          sprintf("target <- %s", ps_power_num(o$power, "power", 0.01, 0.9999)),
+          "# The smallest N with the target power (the power rises with N): doubling, then bisection on whole N",
+          "lo <- 2; hi <- 4",
+          "while (power_at(hi) < target) { lo <- hi; hi <- 2 * hi; if (hi > 1e8) stop(\"The target power needs N above 100,000,000.\") }",
+          "while (hi - lo > 1) { mid <- floor((lo + hi) / 2); if (power_at(mid) >= target) hi <- mid else lo <- mid }",
+          "n_at <- if (power_at(lo) >= target) lo else hi"
+        )
+      } else {
+        sprintf("n_at <- %s", ps_power_num(o$n, "N", 2, 1e8, TRUE))
+      },
+      "power <- power_at(n_at); crit <- crit_at(n_at)",
+      "# Power at each N of a grid",
+      "curve_n <- unique(round(seq(10, max(3 * n_at, 50), length.out = 60)))",
+      "curve_power <- vapply(curve_n, power_at, numeric(1))"
+    )
+    packages <- character(0)
+    report <- c("c(N = n_at, power = power, critical_chisq = crit)")
+  } else if (analysis == "nmax") {
+    gamma <- ps_power_num(o$gamma, "smallest effect size of interest", 1e-4, 0.9999)
+    rho <- ps_power_num(o$rho, "collinearity bound", 0, 0.9999)
+    body <- c(
+      "# n_max (Hancock & Feng 2026, eqs. 6 and 8): the N whose alpha-level test of a standardized slope gamma (the smallest",
+      "# effect size of interest) keeps the target power under the least favourable covariates, as long as the collinearity",
+      "# of the focal predictor with the covariates (with several: their composite; the multiple correlation bounds it) is",
+      "# at most rho. lambda: the 1-df noncentrality at which the test has that power.",
+      sprintf("alpha <- %s; target <- %s; gamma <- %s; rho <- %s", alpha, ps_power_num(o$power, "power", 0.01, 0.9999), gamma, rho),
+      "crit <- qchisq(1 - alpha, 1)",
+      "lambda <- uniroot(function(l) pchisq(crit, 1, ncp = l, lower.tail = FALSE) - target, c(0, 1000), tol = 1e-12)$root",
+      "n_max_at <- function(r) lambda / -log(1 - gamma^2 * (1 - r^2)) + 1",
+      "n_exact <- n_max_at(rho)",
+      "n_max <- ceiling(n_exact)",
+      "# n_max for each collinearity bound, as the paper's Table 2 (a row for this gamma)",
+      "rho_grid <- c(0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0)",
+      "n_grid <- ceiling(n_max_at(rho_grid))"
+    )
+    packages <- character(0)
+    report <- c("c(lambda = lambda, n_max_exact = n_exact, n_max = n_max)", "setNames(n_grid, paste0(\"|rho| <= \", rho_grid))")
   } else {
     src <- o[["source", exact = TRUE]] %||% "manual"
     if (!src %in% c("model", "manual")) stop("Invalid source in the request.")
@@ -213,7 +295,7 @@ ps_power <- function(req_json, export = FALSE) {
     report <- c("c(T = Tml, df = df, n = n, RMSEA = rmsea, RMSEA_t = rmsea_t)", "cutoffs", "verdict")
   }
   if (export) {
-    return(ps_script(sprintf("Power analysis (%s)", c(apriori = "a priori", posthoc = "post hoc", compromise = "compromise", parameter = "a parameter", equivalence = "RMSEA equivalence test")[[analysis]]), packages, inputs, body, report))
+    return(ps_script(sprintf("Power analysis (%s)", c(apriori = "a priori", posthoc = "post hoc", compromise = "compromise", parameter = "a parameter", equivalence = "RMSEA equivalence test", rmseafit = "RMSEA test of close or not-close fit", nmax = "n_max")[[analysis]]), packages, inputs, body, report))
   }
   env <- ps_run(body, inputs)
   val <- function(x) if (is.null(x) || !length(x) || !is.finite(x[1])) NULL else unname(as.numeric(x[1]))
@@ -230,6 +312,38 @@ ps_power <- function(req_json, export = FALSE) {
         ncpT = env$ncp_t,
         cutoffs = I(unname(env$cutoffs)),
         verdict = env$verdict
+      )
+    )
+  } else if (analysis == "rmseafit") {
+    res <- c(
+      res,
+      list(
+        test = test,
+        type = type,
+        alpha = as.numeric(alpha),
+        power = env$power,
+        n = env$n_at,
+        df = env$df_test,
+        chiCrit = env$crit,
+        e0 = env$e0,
+        ea = env$ea,
+        ncp0 = env$ncp_at(env$n_at, env$e0),
+        ncpa = env$ncp_at(env$n_at, env$ea),
+        curve = list(n = I(env$curve_n), power = I(unname(env$curve_power)))
+      )
+    )
+  } else if (analysis == "nmax") {
+    res <- c(
+      res,
+      list(
+        alpha = as.numeric(alpha),
+        power = env$target,
+        gamma = env$gamma,
+        rho = env$rho,
+        lambda = env$lambda,
+        nExact = env$n_exact,
+        n = env$n_max,
+        grid = list(rho = I(env$rho_grid), n = I(env$n_grid))
       )
     )
   } else {
@@ -265,6 +379,6 @@ ps_power <- function(req_json, export = FALSE) {
     }
   }
   res$warnings <- env$.warnings
-  res$engine <- ps_engine("semPower")
+  res$engine <- if (analysis %in% c("rmseafit", "nmax")) ps_engine("stats") else ps_engine("semPower")
   ps_json(res)
 }

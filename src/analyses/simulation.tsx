@@ -20,7 +20,14 @@ import type {
   McParam,
   McSummaryRow,
 } from '../engine/montecarlo';
-import { THIN_BOOT, threeFormBlocks, threeFormShare } from '../engine/montecarlo';
+import {
+  THIN_BOOT,
+  threeFormBlocks,
+  threeFormShare,
+  waveBlocks,
+  waveMaxSkip,
+  waveShare,
+} from '../engine/montecarlo';
 import { buildPopulation, withPathValues, type PopulationSpec } from '../engine/population';
 import { fmt } from '../format';
 import {
@@ -810,22 +817,35 @@ export function MissingFields({
   const blocks = threeFormBlocks(design.population);
   const planned = threeFormShare(blocks);
   const threeForm = m.mechanism === 'three-form';
+  // The wave-missing design: each construct a wave; its share follows from the waves each case misses.
+  const waves = waveBlocks(design.population);
+  const maxSkip = waveMaxSkip(waves);
+  const skip = Math.min(m.skip ?? 1, Math.max(1, maxSkip));
+  const waveMissing = m.mechanism === 'wave-missing';
+  const byDesign = threeForm || waveMissing;
   return (
     <>
       <div className="field">
         <label>Missing values</label>
         <div className="row2">
           <Num
-            value={Math.round((threeForm ? planned : m.rate) * 100)}
+            value={Math.round(
+              (threeForm ? planned : waveMissing ? waveShare(waves, skip) : m.rate) * 100,
+            )}
             step={5}
             min={0}
             max={50}
             width={70}
-            disabled={threeForm}
+            disabled={byDesign}
             onChange={(v) => change({ rate: v / 100 })}
           />
           <span className="muted">
-            % of the values{threeForm ? ', set by the three-form design' : ''}
+            % of the values
+            {threeForm
+              ? ', set by the three-form design'
+              : waveMissing
+                ? ', set by the wave-missing design'
+                : ''}
           </span>
         </div>
       </div>
@@ -838,13 +858,19 @@ export function MissingFields({
               value={m.mechanism}
               onChange={(e) => {
                 const mechanism = e.target.value as McMissing['mechanism'];
-                change(mechanism === 'three-form' ? { mechanism, rate: planned } : { mechanism });
+                if (mechanism === 'three-form') change({ mechanism, rate: planned });
+                else if (mechanism === 'wave-missing')
+                  change({ mechanism, skip: 1, rate: Math.min(0.5, waveShare(waves, 1)) });
+                else change({ mechanism });
               }}
             >
               <option value="MCAR">MCAR (completely at random)</option>
               <option value="MAR">MAR (on the first indicator)</option>
               <option value="three-form" disabled={planned === 0}>
                 Three-form design (planned missing)
+              </option>
+              <option value="wave-missing" disabled={maxSkip === 0}>
+                Wave-missing design (planned missing)
               </option>
             </select>
           </div>
@@ -887,6 +913,37 @@ export function MissingFields({
           . Compare power and bias with the complete-data run of the same design; with casewise
           deletion no case is complete, so use FIML.
         </p>
+      )}
+      {m.rate > 0 && waveMissing && (
+        <>
+          <div className="field">
+            <label>Waves each case misses</label>
+            <div className="row2">
+              <Num
+                value={skip}
+                step={1}
+                min={1}
+                max={maxSkip}
+                width={70}
+                onChange={(v) => {
+                  const k = Math.max(1, Math.min(maxSkip, Math.round(v)));
+                  change({ skip: k, rate: Math.min(0.5, waveShare(waves, k)) });
+                }}
+              />
+              <span className="muted">of the {waves.length ? maxSkip + 2 : 0} later waves</span>
+            </div>
+          </div>
+          <p className="muted small" data-testid="wave-missing-note">
+            Each construct is a wave of measurement, in the model’s order:{' '}
+            {design.population.constructs.map((c) => c.name).join(', ')}. The first wave is measured
+            on every case; each case misses {skip === 1 ? 'one' : skip} of the later waves, all of
+            their indicators, the waves drawn at random among every set of {skip}, so that every
+            pair of waves is still measured together on some cases (Graham, Taylor &amp; Cumsille
+            2001; Rhemtulla &amp; Hancock 2016). Feng &amp; Hancock (2021) choose such designs after
+            a funding cut, by their power: compare power and bias with the complete-data run, at the
+            cost of the measurements saved. With casewise deletion no case is complete, so use FIML.
+          </p>
+        </>
       )}
     </>
   );
@@ -2014,6 +2071,13 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
       return 'Latent interactions are estimated by cSEM: choose the R engine.';
     if (needsR(d) && ctx.settings.engine !== 'r')
       return 'GSCA is estimated by cSEM: choose the R engine.';
+    if (d.missing && d.missing.rate > 0 && d.missing.mechanism === 'wave-missing') {
+      const most = waveMaxSkip(waveBlocks(d.population));
+      if (most === 0)
+        return 'The wave-missing design needs at least four constructs, one per wave: the first measured on every case, and every pair of waves measured together on some cases.';
+      if ((d.missing.skip ?? 1) > most)
+        return `With ${most + 3} waves a case can miss at most ${most} of them, so that every pair of waves is measured together on some cases: lower the waves each case misses.`;
+    }
     if (wlsmv && d.ordinal && d.missing && d.missing.rate > 0 && d.missing.cb === 'fiml')
       return 'lavaan has no FIML for ordinal indicators (WLSMV): choose casewise deletion for CB-SEM.';
     if (

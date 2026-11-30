@@ -32,6 +32,7 @@ import { mcPlanAnalysis } from './samplePlan';
 import {
   bollenStineAnalysis,
   compareParamsAnalysis,
+  ivAnalysis,
   samAnalysis,
   scoreWeightsAnalysis,
 } from './cbModel';
@@ -117,6 +118,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   bollenStineAnalysis,
   compareParamsAnalysis,
   samAnalysis,
+  ivAnalysis,
   scoreWeightsAnalysis,
   localFitAnalysis,
   dsepAnalysis,

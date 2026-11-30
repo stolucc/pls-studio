@@ -576,6 +576,13 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
   // Means and intercepts.
   const means: MeanTerm[] = [];
   let constant = false;
+  // Factors whose mean the syntax estimates (F ~ 1, F ~ m*1): only theirs is a marker's 0 intercept the convention.
+  const meanFree = new Set(
+    rows
+      .filter((x) => x.op === '~1')
+      .filter((x) => !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(x.rhs.replace(/\*?\s*1\s*$/, '').trim()))
+      .flatMap((x) => x.lhs),
+  );
   for (const r of rows.filter((x) => x.op === '~1'))
     for (const l of r.lhs) {
       constant = true;
@@ -593,10 +600,13 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
         else if (mods !== 'NA') warn(`Modifier “${mods}” on the intercept of ${l} was ignored.`);
       }
       if (!c) {
-        // (0 on a factor's marker is the marker convention; on another indicator it is kept, e.g. a growth model's y2 ~ 0*1)
+        // (0 on the marker of a factor whose mean is estimated is the marker convention; on another indicator, or on
+        // the marker of a factor whose mean is not, it is kept: a growth model's y2 ~ 0*1, or a second-order growth
+        // model's scaling indicators, whose factors' means come from the growth factors)
         if (
           term.fixed === 0 &&
-          (!indicatorOf.has(l) || constructs.some((k) => k.indicators[0] === l))
+          (!indicatorOf.has(l) ||
+            constructs.some((k) => k.indicators[0] === l && meanFree.has(k.name)))
         )
           continue;
         // An indicator's intercept, labelled or held (equal intercepts: y1 ~ i*1; y2 ~ i*1); a free one is free anyway.
@@ -827,7 +837,12 @@ export function toMplus(
       return `${nm(i)}${value}${mplusLabel(c.loadingLabels?.[i])}`;
     });
     if (c.scaling === 'effects')
-      effects.push(`${efc[0]} = ${c.indicators.length}${efc.slice(1).map((l) => ` - ${l}`).join('')};`);
+      effects.push(
+        `${efc[0]} = ${c.indicators.length}${efc
+          .slice(1)
+          .map((l) => ` - ${l}`)
+          .join('')};`,
+      );
     lines.push(statement(`${nm(c.name)} BY`, terms));
     // (scaled by its variance: every loading free, the variance fixed at 1)
     if (c.scaling === 'variance') lines.push(`${nm(c.name)}@1;`);

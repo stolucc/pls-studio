@@ -167,7 +167,8 @@ export const CARD_INVARIANCE: PackageExample[] = [
   {
     id: 'lavaan-hs-guided-means',
     package: 'lavaan',
-    title: 'Latent mean differences between two schools: effect size and sample size (Hancock 2001)',
+    title:
+      'Latent mean differences between two schools: effect size and sample size (Hancock 2001)',
     source:
       'lavaan tutorial: multiple groups (HolzingerSwineford1939); Hancock (2001), effect size and sample size for latent means',
     links: [
@@ -208,6 +209,48 @@ export const CARD_INVARIANCE: PackageExample[] = [
           why: 'With x3 freed, the largest remaining score test (χ² = 15.0): x7 is easier in one school at the same speed.',
         },
       ],
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'beribisky-hancock-rmsead',
+    package: 'lavaan',
+    title: 'One noninvariant loading: RMSEA_D sees it, ΔRMSEA does not (Beribisky & Hancock 2024)',
+    source:
+      'Beribisky & Hancock (2024), Comparing RMSEA-based indices for assessing measurement invariance in confirmatory factor models: the population of Table 2 (pattern 1, p = 12)',
+    links: [
+      {
+        label: 'Beribisky & Hancock (2024), Educational and Psychological Measurement 84(4)',
+        url: 'https://doi.org/10.1177/00131644231202949',
+      },
+      {
+        label: 'Savalei, Brace & Fouladi (2024), Psychological Methods 29(3)',
+        url: 'https://doi.org/10.1037/met0000537',
+      },
+    ],
+    description:
+      'The paper’s population: one factor with twelve indicators, standardised loadings .5 in the reference group, the same in the focal group except the last, .2, and residual variances .75 in both. 5,000 cases per group were drawn so that each group’s covariance matrix is exactly the population’s (MASS::mvrnorm with empirical = TRUE; scripts/validation/rmseaD.R), so the sample values are the population values up to the −Δdf of the sample estimator. Through the guided invariance card. Checked in desktop lavaan, which also reproduces the paper’s Table 2. Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'At the metric step ΔCFI is −.006 and ΔRMSEA .013, both inside Chen’s (2007) cut-offs, although one loading in twelve is .2 instead of .5. RMSEA_D, the RMSEA of the Δχ² test itself (220 on 11 df), is .062: the misfit the equal loadings add, not diluted over the model’s other 108 degrees of freedom (the paper’s population value: .063).',
+    data: {
+      package: 'lavaan',
+      name: 'Beribisky & Hancock (2024) population, 5,000 cases per group',
+      file: 'examples/rmsead/beribisky-hancock.csv',
+    },
+    constructs: [
+      f(
+        'f',
+        Array.from({ length: 12 }, (_, i) => `y${i + 1}`),
+      ),
+    ],
+    paths: [],
+    panel: {
+      kind: 'guidedinvariance',
+      constructs: [],
+      group: 'group',
+      parameterization: 'delta',
+      strict: false,
+      free: [],
     },
     settings: CB('ML'),
   },

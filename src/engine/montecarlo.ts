@@ -171,13 +171,15 @@ export function categorise(data: Dataset, o: McOrdinal): Dataset {
  * Missing values: a share `rate` of the values, completely at random (MCAR) or depending on an observed
  * variable (MAR: the first indicator stays complete; the higher a case's value on it, the likelier its other
  * values are missing, with probability 2 · rate · rank / n, so `rate` on average), or missing by design: the
- * three-form design (Graham et al., 2006; threeFormBlocks), where `rate` is the design's share
- * (threeFormShare). Then each estimator's treatment: PLS mean replacement or casewise deletion, CB-SEM
- * casewise deletion or FIML (lavaan only).
+ * three-form design (Graham et al., 2006; threeFormBlocks) or the wave-missing design (Graham, Taylor &
+ * Cumsille, 2001; waveBlocks), where `rate` is the design's share (threeFormShare, waveShare). Then each
+ * estimator's treatment: PLS mean replacement or casewise deletion, CB-SEM casewise deletion or FIML (lavaan only).
  */
 export interface McMissing {
   rate: number;
-  mechanism: 'MCAR' | 'MAR' | 'three-form';
+  mechanism: 'MCAR' | 'MAR' | 'three-form' | 'wave-missing';
+  /** The wave-missing design: the waves each case misses (default 1). */
+  skip?: number;
   pls: 'mean' | 'casewise';
   cb: 'casewise' | 'fiml';
 }
@@ -197,13 +199,77 @@ export function threeFormShare(blocks: number[]): number {
 }
 
 /**
- * A replication's data with missing values (NaN) put in as `m` says; `seed` draws which. The three-form design
- * needs the blocks of the columns (threeFormBlocks): each case gets one of the three forms at random, and form f
- * leaves out block f.
+ * The wave-missing design's waves, per indicator (in the population's order): each construct is a wave of
+ * measurement, in the model's order (0 the first). The first wave is measured on every case; each case misses
+ * `skip` of the later waves, all of their indicators, the waves drawn at random among all the sets of `skip`
+ * (Graham, Taylor & Cumsille, 2001; Rhemtulla & Hancock, 2016; Feng & Hancock, 2021, for designs chosen after a
+ * study has started).
+ */
+export function waveBlocks(population: McDesign['population']): number[] {
+  return population.constructs.flatMap((c, w) => c.indicators.map(() => w));
+}
+
+/**
+ * The most waves a case can miss: every pair of waves must be measured together on some cases, or their
+ * covariance has no data (two later waves stay on each pattern's complement), so W − 3.
+ */
+export function waveMaxSkip(blocks: number[]): number {
+  const waves = blocks.length ? Math.max(...blocks) + 1 : 0;
+  return Math.max(0, waves - 3);
+}
+
+/** The share of the values the wave-missing design leaves out: each later wave is missing on skip / (W − 1) of the cases. */
+export function waveShare(blocks: number[], skip: number): number {
+  const waves = blocks.length ? Math.max(...blocks) + 1 : 0;
+  if (skip < 1 || skip > waveMaxSkip(blocks)) return 0;
+  return (blocks.filter((b) => b > 0).length * skip) / ((waves - 1) * blocks.length);
+}
+
+/** Every set of `skip` waves among the later waves 1 … waves − 1, in lexicographic order (as R's combn). */
+export function wavePatterns(waves: number, skip: number): number[][] {
+  const out: number[][] = [];
+  const pick = (start: number, chosen: number[]) => {
+    if (chosen.length === skip) {
+      out.push(chosen);
+      return;
+    }
+    for (let w = start; w < waves; w++) pick(w + 1, [...chosen, w]);
+  };
+  pick(1, []);
+  return out;
+}
+
+/** The blocks withMissing needs for a design: the three-form blocks or the waves. */
+export function missingBlocks(population: McDesign['population'], m: McMissing): number[] {
+  return m.mechanism === 'wave-missing' ? waveBlocks(population) : threeFormBlocks(population);
+}
+
+/**
+ * A replication's data with missing values (NaN) put in as `m` says; `seed` draws which. The planned designs
+ * need the blocks of the columns (missingBlocks). Three-form: each case gets one of the three forms at random,
+ * and form f leaves out block f. Wave-missing: each case gets one of the sets of `skip` later waves at random
+ * (wavePatterns) and misses those waves.
  */
 export function withMissing(data: Dataset, m: McMissing, seed: number, blocks?: number[]): Dataset {
   const u = mulberry32(seed);
   const n = data.cols[0]?.length ?? 0;
+  if (m.mechanism === 'wave-missing') {
+    if (!blocks || blocks.length !== data.cols.length)
+      throw new Error('The wave-missing design needs a wave for every indicator.');
+    const skip = m.skip ?? 1;
+    if (skip < 1 || skip > waveMaxSkip(blocks))
+      throw new Error(
+        'Every pair of waves must be measured together on some cases: each case keeps the first wave and at least two later waves.',
+      );
+    const patterns = wavePatterns(Math.max(...blocks) + 1, skip);
+    const pattern = Uint16Array.from({ length: n }, () => Math.floor(u() * patterns.length));
+    const cols = data.cols.map((c, j) =>
+      blocks[j] === 0
+        ? c
+        : Float64Array.from(c, (v, i) => (patterns[pattern[i]].includes(blocks[j]) ? NaN : v)),
+    );
+    return { ...data, cols };
+  }
   if (m.mechanism === 'three-form') {
     if (!blocks || blocks.length !== data.cols.length)
       throw new Error('The three-form design needs a block for every indicator.');
@@ -594,7 +660,7 @@ export function runMcTask(
           complete,
           miss,
           replicationSeed(design.seed + 3, n, r),
-          threeFormBlocks(design.population),
+          missingBlocks(design.population, miss),
         )
       : complete;
     design.estimators.forEach((e, ei) => {

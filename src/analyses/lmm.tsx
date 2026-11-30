@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { fmt } from '../format';
 import {
   lmmColumns,
+  type IccTest,
   type LmmInput,
   type LmmLevel,
   type LmmOutcome,
@@ -18,12 +19,14 @@ import { OrderedPicker } from '../components/OrderedPicker';
 import { c, pCell, Table } from '../components/results/Table';
 import {
   Choice,
+  clampNum,
   ColumnSelect,
   columnsFingerprint,
   isObj,
   missingColumns,
   name,
   names,
+  NumField,
   oneOf,
   rawData,
 } from './common';
@@ -323,6 +326,30 @@ export function shrinkageSpread(l: NonNullable<LmmResult['lines']>) {
   };
 }
 
+/** Lee & Hancock’s (2026) negligible-effect test of the ICC. */
+export function IccTestTable({ t, icc }: { t: IccTest; icc: number | null }) {
+  const negligible = t.upper < t.bound;
+  return (
+    <Table
+      title={`Is a multilevel model needed? ${negligible ? 'No: the clustering is negligible' : 'Yes: negligible clustering is not shown'}`}
+      file="lmm-icc-test"
+      columns={['F (MSB / MSW)', 'df', 'n0', 'F lower 5%', 'ICC upper 90%', 'Bound', 'Negligible']}
+      rows={[
+        [
+          c(t.f),
+          c(`${t.df1}, ${t.df2}`),
+          c(t.n0, undefined, 2),
+          c(t.fLower),
+          c(t.upper),
+          c(t.bound),
+          c(negligible ? 'yes' : 'no', negligible ? 'good' : 'warn'),
+        ],
+      ]}
+      note={`Negligible-effect (equivalence) testing of the ICC (Lee & Hancock 2026): H0, the ICC is at least the bound, is rejected at α = .05 when the upper limit of the ICC’s 90% interval is below it. The limit comes from the F pivot of the one-way ANOVA of the outcome by cluster, (F − F_L) / (F + (n0 − 1)·F_L), with F_L the lower 5% point of F(${t.df1}, ${t.df2}) and n0 the cluster size adjusted for unequal sizes; the bound is (DEFF − 1) / (n0 − 1), the ICC at which ignoring the clusters would multiply sampling variances by the design effect ${fmt(t.deff, 3)} (Kish’s 1 + (n0 − 1)·ICC).${icc !== null ? ` The point estimate (${fmt(icc, 3)}, empty model) alone does not decide it.` : ''} ${negligible ? 'Single-level analyses lose little here.' : 'Keep the multilevel model.'}`}
+    />
+  );
+}
+
 export function LmmView({ r }: { r: LmmResult }) {
   // A random effect: the residual (of an outcome), a variance across a level's units, or a covariance.
   const re = (x: LmmResult['random'][number]) => {
@@ -415,6 +442,7 @@ export function LmmView({ r }: { r: LmmResult }) {
         ])}
         note={`How much clusters differ in their intercepts${hasSlopes ? ' and slopes' : ''}, and the residual variance within them. ${r.reml ? 'REML estimates.' : 'Maximum likelihood estimates.'}`}
       />
+      {r.iccTest && <IccTestTable t={r.iccTest} icc={r.icc} />}
       {r.slopeTest && (
         <Table
           title="Random slopes versus random intercepts only"
@@ -1075,6 +1103,27 @@ function LmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LmmInpu
         ]}
         hint="REML gives unbiased variance components; ML is needed to compare models that differ in their fixed effects."
       />
+      {basicModel(o) && (
+        <div className="row2">
+          <NumField
+            label="Tolerable design effect"
+            value={o.deff ?? DEFF}
+            lo={1.0001}
+            hi={100}
+            step={0.05}
+            fallback={DEFF}
+            onChange={(deff) => {
+              const { deff: _d, ...rest } = o;
+              set(deff === DEFF ? rest : { ...rest, deff });
+            }}
+          />
+          <p className="hint">
+            Is a multilevel model needed? Lee &amp; Hancock’s (2026) test that the ICC is
+            negligible: below the ICC at which ignoring the clusters would inflate sampling
+            variances by this factor.
+          </p>
+        </div>
+      )}
       {o.estimation === 'ML' && (
         <Choice
           label="Standard errors"
@@ -1094,6 +1143,8 @@ function LmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LmmInpu
   );
 }
 
+/** Lee & Hancock’s (2026) example: 10% more sampling variance tolerated. */
+const DEFF = 1.1;
 /** The request: time scores 0, 1, 2, … when none are given; empty further options left out (an older card's request is unchanged). */
 export function lmmRequestOptions(o: LmmInput): LmmInput {
   const { interactions, independent, levels, outcomes, repeated, ...base } = o;
@@ -1242,6 +1293,9 @@ export const lmmAnalysis: AnalysisType<LmmInput, LmmResult> = {
       ...(outcomes.length ? { outcomes } : {}),
       ...(raw.se === 'robust' ? { se: 'robust' as const } : {}),
       ...lmmFactorsPart(raw, predictors),
+      ...(typeof raw.deff === 'number' && raw.deff !== DEFF
+        ? { deff: clampNum(raw.deff, 1.0001, 100, DEFF) }
+        : {}),
     };
   },
   Options: LmmOptionsForm,

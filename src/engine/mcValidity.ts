@@ -9,7 +9,7 @@
 // bound of its 90% normal bootstrap interval (Henseler et al. 2015), < 1 (with bootstrap samples only); per
 // construct the cross-loadings margin, the smallest own-construct correlation of its indicators less their
 // largest correlation with another construct's scores, > 0; and for the model GoF = √(mean AVE · mean R²)
-// (Tenenhaus et al. 2005), ≥ 0.36.
+// (Tenenhaus et al. 2005), ≥ 0.36 (the 'large' cutoff of Wetzels, Odekerken-Schröder & van Oppen 2009).
 // CB-SEM gets the same checks from its standardised loadings and factor correlations (AVE/SV_CFA in Rönkkö &
 // Cho 2022), and per pair of factors their tests of the factor correlation: the upper bound of its
 // (delta-method) interval at 1 − α against 1, .90 and .85 (CI_CFA(cut); α = .10 gives Franke & Sarstedt's

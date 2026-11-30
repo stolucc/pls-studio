@@ -1,8 +1,10 @@
 // Analytic power analysis (semPower, Moshagen & Bader): the N a test of model fit needs (a priori), its power at an
 // N (post hoc) and the critical χ² that balances α and β (compromise), for misfit given as an RMSEA, F0, Mc, GFI or
 // AGFI on the model's df or any df; the power to detect one parameter of the CB-SEM model on the canvas (the model as
-// fitted is the population, H0 fixes the parameter); and the RMSEA equivalence test (Yuan et al. 2016: the T-size
-// RMSEA against cutoffs adjusted for df and N).
+// fitted is the population, H0 fixes the parameter); the RMSEA equivalence test (Yuan et al. 2016: the T-size
+// RMSEA against cutoffs adjusted for df and N); power for the RMSEA tests of close and not-close fit (MacCallum,
+// Browne & Sugawara 1996; Hancock & Freeman 2001); and n_max, the N that keeps the power for a standardized slope
+// whatever the covariates up to a collinearity bound (Hancock & Feng 2026).
 
 import { ChartFrame } from '../components/ChartFrame';
 import { c, pCell, Table, type Row } from '../components/results/Table';
@@ -44,6 +46,14 @@ export interface PowerOptions {
   chisq: number;
   edf: number;
   en: number;
+  /** The RMSEA test of close or not-close fit: the RMSEAs under H0 and the alternative, and N needed or power at N. */
+  test: 'close' | 'notclose';
+  e0: number;
+  ea: number;
+  fitType: 'apriori' | 'posthoc';
+  /** n_max: the smallest standardized slope of interest and the collinearity bound. */
+  gamma: number;
+  rho: number;
 }
 
 const ANALYSES: [PowerAnalysis, string][] = [
@@ -52,7 +62,11 @@ const ANALYSES: [PowerAnalysis, string][] = [
   ['compromise', 'Compromise'],
   ['parameter', 'A parameter'],
   ['equivalence', 'RMSEA equivalence test'],
+  ['rmseafit', 'RMSEA close / not-close fit'],
+  ['nmax', 'n_max for a slope'],
 ];
+/** The usual RMSEA under the alternative for each test (MacCallum, Browne & Sugawara 1996). */
+const EA_DEFAULT = { close: 0.08, notclose: 0.01 } as const;
 const MEASURES: EffectMeasure[] = ['RMSEA', 'F0', 'Mc', 'GFI', 'AGFI'];
 const MEASURE_DEFAULT: Record<EffectMeasure, number> = {
   RMSEA: 0.05,
@@ -63,10 +77,12 @@ const MEASURE_DEFAULT: Record<EffectMeasure, number> = {
 };
 const OPS = ['=~', '~', '~~'] as const;
 const misfit = (a: PowerAnalysis) => a === 'apriori' || a === 'posthoc' || a === 'compromise';
+/** The analyses whose df can be the canvas model's. */
+const takesDf = (a: PowerAnalysis) => misfit(a) || a === 'rmseafit';
 const usesModel = (o: PowerOptions) =>
   o.analysis === 'parameter' ||
   (o.analysis === 'equivalence' && o.equivSource === 'model') ||
-  (misfit(o.analysis) && o.dfSource === 'model');
+  (takesDf(o.analysis) && o.dfSource === 'model');
 const modelVars = (ctx: AnalysisCtx) =>
   new Set((ctx.model?.constructs ?? []).flatMap((k) => k.indicators)).size;
 const paramName = (p: Omit<PowerParam, 'value'>) => `${p.lhs} ${p.op} ${p.rhs}`;
@@ -80,7 +96,9 @@ export function powerParams(ctx: AnalysisCtx): Omit<PowerParam, 'value'>[] {
 
 /** The bridge's input for these options (the df and p of the canvas model when chosen). */
 export function powerInput(o: PowerOptions, ctx: AnalysisCtx): PowerInput {
-  if (misfit(o.analysis)) {
+  if (o.analysis === 'nmax')
+    return { analysis: 'nmax', alpha: o.alpha, power: o.power, gamma: o.gamma, rho: o.rho };
+  if (takesDf(o.analysis)) {
     const df = o.dfSource === 'model' ? ctx.cb?.fit.df : o.df;
     if (!df || df < 1)
       throw new Error(
@@ -88,6 +106,17 @@ export function powerInput(o: PowerOptions, ctx: AnalysisCtx): PowerInput {
           ? 'The CB-SEM model has no degrees of freedom to test: enter the df instead.'
           : 'Enter the degrees of freedom.',
       );
+    if (o.analysis === 'rmseafit')
+      return {
+        analysis: 'rmseafit',
+        alpha: o.alpha,
+        test: o.test,
+        e0: o.e0,
+        ea: o.ea,
+        df,
+        type: o.fitType,
+        ...(o.fitType === 'apriori' ? { power: o.power } : { n: o.n }),
+      };
     return {
       analysis: o.analysis,
       alpha: o.alpha,
@@ -201,6 +230,49 @@ function PowerForm({ options: o, set, ctx, disabled }: OptionsProps<PowerOptions
               MEASURE_DEFAULT[o.measure],
             )}
           </div>
+        </>
+      )}
+      {o.analysis === 'rmseafit' && (
+        <>
+          <Choice
+            label="Test"
+            value={o.test}
+            options={[
+              ['close', 'Close fit (H0: RMSEA ≤ ε0)'],
+              ['notclose', 'Not-close fit (H0: RMSEA ≥ ε0)'],
+            ]}
+            onChange={(test) => s({ test, ea: EA_DEFAULT[test] })}
+            hint={
+              o.test === 'close'
+                ? 'MacCallum, Browne & Sugawara (1996): the power to reject close fit when the model’s RMSEA is εa. Rejecting it says the model fits badly.'
+                : 'MacCallum, Browne & Sugawara (1996); Hancock & Freeman (2001): the power to reject not-close fit when the model’s RMSEA is εa. Rejecting it is the evidence that the model fits closely, which is the claim a study makes.'
+            }
+          />
+          <div className="row2">
+            {num('RMSEA under H0 (ε0)', o.e0, 0, 0.999, (e0) => s({ e0 }), 0.01, 0.05)}
+            {num(
+              'RMSEA under the alternative (εa)',
+              o.ea,
+              0,
+              0.999,
+              (ea) => s({ ea }),
+              0.01,
+              EA_DEFAULT[o.test],
+            )}
+          </div>
+          <Choice
+            label="Find"
+            value={o.fitType}
+            options={[
+              ['apriori', 'The N needed'],
+              ['posthoc', 'The power at N'],
+            ]}
+            onChange={(fitType) => s({ fitType })}
+          />
+        </>
+      )}
+      {takesDf(o.analysis) && (
+        <>
           <Choice
             label="Degrees of freedom"
             value={o.dfSource}
@@ -214,10 +286,35 @@ function PowerForm({ options: o, set, ctx, disabled }: OptionsProps<PowerOptions
           {o.dfSource === 'manual' && (
             <div className="row2">
               {num('df', o.df, 1, 1e6, (df) => s({ df: Math.round(df) }))}
-              {(o.measure === 'GFI' || o.measure === 'AGFI') &&
+              {misfit(o.analysis) &&
+                (o.measure === 'GFI' || o.measure === 'AGFI') &&
                 num('Observed variables (p)', o.p, 1, 10000, (p) => s({ p: Math.round(p) }))}
             </div>
           )}
+        </>
+      )}
+      {o.analysis === 'nmax' && (
+        <>
+          <p className="hint">
+            Hancock &amp; Feng (2026): the N at which an α-level test of a standardized slope γ (the
+            smallest effect size of interest) keeps the power asked for under the least favourable
+            covariates, as long as the focal predictor’s correlation with them stays within |ρ|.
+            With several covariates, ρ is the correlation with their composite; the predictor’s
+            multiple correlation with the covariates bounds it. A regression or path model of
+            observed variables.
+          </p>
+          <div className="row2">
+            {num(
+              'Smallest slope of interest (γ)',
+              o.gamma,
+              0.0001,
+              0.9999,
+              (gamma) => s({ gamma }),
+              0.05,
+              0.3,
+            )}
+            {num('Collinearity bound |ρ|', o.rho, 0, 0.9999, (rho) => s({ rho }), 0.1, 0.7)}
+          </div>
         </>
       )}
       {o.analysis === 'parameter' && (
@@ -286,10 +383,13 @@ function PowerForm({ options: o, set, ctx, disabled }: OptionsProps<PowerOptions
           {o.analysis !== 'compromise' &&
             num('α', o.alpha, 0.0001, 0.5, (alpha) => s({ alpha }), 0.01, 0.05)}
           {(o.analysis === 'apriori' ||
+            o.analysis === 'nmax' ||
+            (o.analysis === 'rmseafit' && o.fitType === 'apriori') ||
             (o.analysis === 'parameter' && o.paramType === 'apriori')) &&
             num('Power', o.power, 0.01, 0.9999, (power) => s({ power }), 0.05, 0.8)}
           {(o.analysis === 'posthoc' ||
             o.analysis === 'compromise' ||
+            (o.analysis === 'rmseafit' && o.fitType === 'posthoc') ||
             (o.analysis === 'parameter' && o.paramType === 'posthoc')) &&
             num('N', o.n, 2, 1e8, (n) => s({ n: Math.round(n) }), 10, 250)}
           {o.analysis === 'compromise' &&
@@ -356,8 +456,8 @@ export function PowerCurve({ r, title }: { r: PowerResult; title: string }) {
       })}
       caption={
         <span className="hint">
-          {title}: the power of the χ² test at each N (α = {fmt(r.alpha ?? 0.05, 3)}, df = {r.df},
-          F0 = {fmt(r.fmin ?? 0, 4)}).
+          {title}: the power of the χ² test at each N (α = {fmt(r.alpha ?? 0.05, 3)}, df = {r.df}
+          {r.fmin !== undefined ? `, F0 = ${fmt(r.fmin, 4)}` : ''}).
         </span>
       }
     >
@@ -403,7 +503,88 @@ export function PowerCurve({ r, title }: { r: PowerResult; title: string }) {
 const BANDS = ['Excellent', 'Close', 'Fair', 'Mediocre', 'Poor'];
 const CONVENTIONAL = ['≤ .01', '.01 – .05', '.05 – .08', '.08 – .10', '> .10'];
 
+function RmseaFitView({ r }: { r: PowerResult }) {
+  const close = r.test === 'close';
+  const apriori = r.type === 'apriori';
+  const name = close ? 'close fit' : 'not-close fit';
+  const h0 = close ? `RMSEA ≤ ${fmt(r.e0 ?? 0, 3)}` : `RMSEA ≥ ${fmt(r.e0 ?? 0, 3)}`;
+  const rows: [string, number | string | undefined][] = [
+    ['H0', h0],
+    ['RMSEA under the alternative (εa)', r.ea],
+    ['df', r.df],
+    [apriori ? 'N needed' : 'N', r.n],
+    ['α', r.alpha],
+    ['Power', r.power],
+    ['Critical χ²', r.chiCrit],
+    ['Noncentrality under H0, (N − 1)·df·ε0²', r.ncp0],
+    ['Noncentrality under the alternative, (N − 1)·df·εa²', r.ncpa],
+  ];
+  return (
+    <div className="tables">
+      <Table
+        title={
+          apriori
+            ? `N needed for the test of ${name}: ${r.n} (power ${fmt(r.power ?? 0, 3)})`
+            : `Power of the test of ${name} at N = ${r.n}: ${fmt(r.power ?? 0, 3)}`
+        }
+        file="power-rmsea-fit"
+        columns={['', 'Value']}
+        rows={rows
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => [
+            c(k),
+            typeof v === 'number' && k === 'α'
+              ? pCell(v)
+              : c(v as number | string, undefined, k === 'df' || k.startsWith('N') ? 0 : 4),
+          ])}
+        note={`MacCallum, Browne & Sugawara (1996): the noncentrality of the model’s χ² is (N − 1)·df·ε². ${close ? 'The test of close fit rejects H0 when χ² exceeds the 1 − α quantile of the noncentral χ² at ε0; its power is the chance of that when the RMSEA is εa.' : 'The test of not-close fit rejects H0, so supports close fit, when χ² is below the α quantile of the noncentral χ² at ε0; its power is the chance of that when the RMSEA is εa. Hancock & Freeman (2001) tabulate the N it needs, which is often large.'} ${apriori ? 'N: the smallest N with at least the power asked for.' : ''} Computed from the formulas (base R), as semTools’ findRMSEApower and findRMSEAsamplesize.`}
+      />
+      {r.curve && (
+        <PowerCurve
+          r={r}
+          title={`Test of ${name}, ε0 = ${fmt(r.e0 ?? 0, 3)}, εa = ${fmt(r.ea ?? 0, 3)}`}
+        />
+      )}
+    </div>
+  );
+}
+
+function NmaxView({ r }: { r: PowerResult }) {
+  const g = r.grid ?? { rho: [], n: [] };
+  const bound = (rho: number) => (rho === 0 ? 'ρ = 0' : `|ρ| ≤ ${fmt(rho, 1)}`);
+  return (
+    <div className="tables">
+      <Table
+        title={`n_max: ${r.n}`}
+        file="power-nmax"
+        columns={['γ', '|ρ| bound', 'α', 'Power', 'λ', 'n_max (exact)', 'n_max']}
+        rows={[
+          [
+            c(r.gamma ?? null),
+            c(r.rho ?? null),
+            c(r.alpha ?? null),
+            c(r.power ?? null),
+            c(r.lambda ?? null, undefined, 4),
+            c(r.nExact ?? null, undefined, 2),
+            c(r.n ?? null, undefined, 0),
+          ],
+        ]}
+        note={`Hancock & Feng (2026, eq. 6; eq. 8 with several covariates): n_max = λ / −ln[1 − γ²(1 − ρ²)] + 1, rounded up, where λ is the noncentrality at which a 1-df χ² test at α has the power asked for (7.849 for α = .05 and power .80). The least favourable covariates for the test of γ have the largest collinearity allowed and the slope −γρ; at n_max the power is at least as asked for under any covariates within the bound, so no other parameter needs a guessed value. The model: a regression or path model of observed, multivariate normal variables.`}
+      />
+      <Table
+        title={`n_max for γ = ${fmt(r.gamma ?? 0, 3)} by collinearity bound`}
+        file="power-nmax-grid"
+        columns={g.rho.map(bound)}
+        rows={[g.n.map((n) => c(n, undefined, 0))]}
+        note="A row of the paper’s Table 2 for this γ, α and power."
+      />
+    </div>
+  );
+}
+
 function PowerView({ r, o }: { r: PowerResult; o: PowerOptions }) {
+  if (r.analysis === 'rmseafit') return <RmseaFitView r={r} />;
+  if (r.analysis === 'nmax') return <NmaxView r={r} />;
   const eng = `semPower ${r.engine.version}${r.engine.desktop ? ` in desktop ${r.engine.desktop}` : ''}.`;
   if (r.analysis === 'equivalence') {
     const cut = r.cutoffs ?? [];
@@ -567,13 +748,19 @@ const DEFAULTS: PowerOptions = {
   chisq: 0,
   edf: 1,
   en: 200,
+  test: 'notclose',
+  e0: 0.05,
+  ea: 0.01,
+  fitType: 'apriori',
+  gamma: 0.3,
+  rho: 0.7,
 };
 
 export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
   id: 'sempower',
   title: 'Power analysis (semPower)',
   group: 'CB-SEM model',
-  sub: 'a priori, post hoc and compromise power for misfit (RMSEA, F0, Mc, GFI, AGFI) or a parameter of the model; RMSEA equivalence test',
+  sub: 'a priori, post hoc and compromise power for misfit (RMSEA, F0, Mc, GFI, AGFI) or a parameter of the model; RMSEA equivalence test; power for the tests of close and not-close fit; n_max for a slope',
   fitsModel: usesModel,
   defaults: (ctx) => ({
     ...DEFAULTS,
@@ -615,11 +802,18 @@ export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
       chisq: clampNum(raw.chisq, 0, 1e9, 0),
       edf: Math.round(clampNum(raw.edf, 1, 1e6, 1)),
       en: Math.round(clampNum(raw.en, 2, 1e8, 200)),
+      ...parseFit(raw),
+      gamma: clampNum(raw.gamma, 0.0001, 0.9999, 0.3),
+      rho: clampNum(raw.rho, 0, 0.9999, 0.7),
     };
   },
   Options: PowerForm,
   View: ({ result, options }) => <PowerView r={result} o={options} />,
   blocked: (o, ctx) => {
+    if (o.analysis === 'rmseafit' && o.test === 'close' && !(o.ea > o.e0))
+      return 'The test of close fit needs εa above ε0.';
+    if (o.analysis === 'rmseafit' && o.test === 'notclose' && !(o.ea < o.e0))
+      return 'The test of not-close fit needs εa below ε0.';
     if (o.analysis === 'parameter' && !o.param)
       return 'Choose the parameter (calculate the CB-SEM model first to list them).';
     if (usesModel(o)) return cbModelBlocked(ctx, modelUse(o.analysis), false);
@@ -628,7 +822,7 @@ export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
   fingerprint: (o, ctx) =>
     usesModel(o)
       ? cbFingerprint(ctx, [
-          o.dfSource === 'model' && misfit(o.analysis) ? (ctx.cb?.fit.df ?? null) : null,
+          o.dfSource === 'model' && takesDf(o.analysis) ? (ctx.cb?.fit.df ?? null) : null,
         ])
       : fingerprint(['manual']),
   run: async (o, ctx) =>
@@ -641,6 +835,13 @@ export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
       const target = o.paramType === 'apriori' ? `power ${o.power}` : `N ${o.n}`;
       return `${param} · ${target}`;
     }
+    if (o.analysis === 'nmax') return `n_max · γ ${o.gamma} · |ρ| ≤ ${o.rho} · power ${o.power}`;
+    if (o.analysis === 'rmseafit') {
+      const test = o.test === 'close' ? 'close fit' : 'not-close fit';
+      const target = o.fitType === 'apriori' ? `power ${o.power}` : `N ${o.n}`;
+      const df = o.dfSource === 'model' ? 'of the model' : o.df;
+      return `Test of ${test} · ε0 ${o.e0}, εa ${o.ea} · df ${df} · ${target}`;
+    }
     if (o.analysis === 'equivalence') {
       const source =
         o.equivSource === 'model' ? 'the canvas model' : `χ² ${o.chisq}, df ${o.edf}, N ${o.en}`;
@@ -651,6 +852,17 @@ export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
     return `${analysisName} · ${o.measure} ${o.effect} · df ${df}`;
   },
 };
+
+/** The RMSEA fit-test options of saved settings (εa defaults by the test). */
+function parseFit(raw: Record<string, unknown>) {
+  const test = oneOf(raw.test, ['close', 'notclose'] as const, 'notclose');
+  return {
+    test,
+    e0: clampNum(raw.e0, 0, 0.999, 0.05),
+    ea: clampNum(raw.ea, 0, 0.999, EA_DEFAULT[test]),
+    fitType: oneOf(raw.fitType, ['apriori', 'posthoc'] as const, 'apriori'),
+  };
+}
 
 /** What the canvas model is needed for, for the message when it cannot be used. */
 function modelUse(analysis: PowerOptions['analysis']) {

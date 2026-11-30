@@ -188,6 +188,12 @@ describe('simulation design', () => {
       cb: 'fiml' as const,
     };
     expect(parseDesign({ ...d, missing: threeForm })!.missing).toEqual(threeForm);
+    const wave = { ...threeForm, mechanism: 'wave-missing' as const, skip: 2 };
+    expect(parseDesign({ ...d, missing: wave })!.missing).toEqual(wave);
+    // (the waves a case misses: a whole number from 1; absent on the other mechanisms)
+    expect(parseDesign({ ...d, missing: { ...wave, skip: 'x' } })!.missing!.skip).toBe(1);
+    expect(parseDesign({ ...d, missing: { ...wave, skip: 2.6 } })!.missing!.skip).toBe(3);
+    expect(parseDesign({ ...d, missing: { ...threeForm, skip: 2 } })!.missing).toEqual(threeForm);
     expect(parseDesign({ ...d, missing: { rate: 0 } })!.missing).toBeUndefined();
   });
 

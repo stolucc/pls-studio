@@ -84,10 +84,10 @@ export const EXAMPLES = [
     tags: ['CB-SEM', 'MIMIC', 'Covariates', 'Covariance input', 'Textbook example'],
     links: [
       {
-        label: 'Schumacker & Lomax, A Beginner’s Guide to SEM',
+        label: 'Whittaker & Schumacker (2022), A Beginner’s Guide to SEM, 5th ed.',
         url: 'https://www.routledge.com/A-Beginners-Guide-to-Structural-Equation-Modeling/Whittaker-Schumacker/p/book/9780367477967',
       },
-      { label: 'Hodge & Treiman (1968)', url: 'https://doi.org/10.2307/2092317' },
+      { label: 'Hodge & Treiman (1968)', url: 'https://doi.org/10.2307/2092883' },
     ],
     body: 'Multiple indicators, multiple causes: income, occupation and education cause social participation, measured by church attendance, memberships and friends seen. Jöreskog & Sörbom’s LISREL example (Hodge & Treiman 1968, N = 530), the worked MIMIC example in Schumacker & Lomax; the correlation matrix and maximum likelihood with LISREL’s N − 1 (Wishart): χ² = 12.50 on 6 df. The matrix and model are those of Schumacker & Lomax (2004, ch. 13). They let SIMPLIS give social participation variance 1 and so print standardised values (church .47, memberships .74, friends .40; income .23, occupation .097, education .33; R² .26); here church attendance is the scaling indicator, an equivalent identification whose standardised estimates are the book’s.',
     shows:

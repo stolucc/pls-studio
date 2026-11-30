@@ -114,7 +114,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         year: '2009',
         volume: '33',
         number: '4',
-        pages: '689--707',
+        pages: '689--708',
         doi: '10.2307/20650323',
       }),
   },
@@ -293,7 +293,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         author: 'Hu, Li-tze and Bentler, Peter M.',
         title:
           'Cutoff criteria for fit indexes in covariance structure analysis: Conventional criteria versus new alternatives',
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '1999',
         volume: '6',
         number: '1',
@@ -329,6 +329,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         volume: '29',
         number: '4',
         pages: '468--508',
+        doi: '10.1177/0049124101029004003',
       }),
   },
   appelbaum2018: {
@@ -445,7 +446,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
       art({
         author: 'Saris, Willem E. and Satorra, Albert and van der Veld, William M.',
         title: 'Testing structural equation models or detection of misspecifications?',
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '2009',
         volume: '16',
         number: '4',
@@ -477,7 +478,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         author: 'Enders, Craig K. and Bandalos, Deborah L.',
         title:
           'The relative performance of full information maximum likelihood estimation for missing data in structural equation models',
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '2001',
         volume: '8',
         number: '3',
@@ -492,7 +493,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         author: 'Savalei, Victoria and Bentler, Peter M.',
         title:
           'A two-stage approach to missing data: Theory and application to auxiliary variables',
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '2009',
         volume: '16',
         number: '3',
@@ -724,7 +725,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         author: 'Little, Todd D. and Slegers, David W. and Card, Noel A.',
         title:
           'A non-arbitrary method of identifying and scaling latent variables in SEM and MACS models',
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '2006',
         volume: '13',
         number: '1',
@@ -828,7 +829,7 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         author: 'Marsh, Herbert W. and Hau, Kit-Tai and Wen, Zhonglin',
         title:
           "In search of golden rules: Comment on hypothesis-testing approaches to setting cutoff values for fit indexes and dangers in overgeneralizing {H}u and {B}entler's (1999) findings",
-        journal: 'Structural Equation Modeling',
+        journal: 'Structural Equation Modeling: A Multidisciplinary Journal',
         year: '2004',
         volume: '11',
         number: '3',

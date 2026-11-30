@@ -1737,7 +1737,7 @@ const CARDS: PackageExample[] = [
         url: 'https://cran.r-project.org/web/packages/lslx/vignettes/factor-analysis.html',
       },
       ...HS_LINKS,
-      { label: 'Huang, Chen & Weng (2017)', url: 'https://doi.org/10.1007/s11336-017-9554-9' },
+      { label: 'Huang, Chen & Weng (2017)', url: 'https://doi.org/10.1007/s11336-017-9566-9' },
     ],
     description:
       'The help page’s semi-confirmatory factor analysis: the three factors of the 301 children’s mental ability tests with unit variances, correlated, and every cross-loading (each test on the two other factors, 18 in all) penalised by the minimax concave penalty (MCP) at the penalty levels .02 to .60 in steps of .02 and the convexities 1.5, 3 and ∞ (∞ is the lasso), the level chosen by BIC. The model with all cross-loadings cannot be identified by maximum likelihood; the penalty selects the few it needs. Opens its card on the Analyses tab beside the diagram.',
@@ -1883,7 +1883,7 @@ const CARDS: PackageExample[] = [
     id: 'compare-pls-cb',
     package: 'seminr',
     title: 'PLS-SEM and CB-SEM compared: mobile phone satisfaction',
-    source: 'seminr, ?mobi; the comparison of Cheah et al. (2024, Fig. 6)',
+    source: 'seminr, ?mobi',
     links: [{ label: '?mobi', url: 'https://rdrr.io/cran/seminr/man/mobi.html' }],
     description:
       'The same diagram estimated by PLS-SEM and by CB-SEM, shown side by side with their estimates in one table: expectation and quality predicting satisfaction, on seminr’s mobi data.',
@@ -1968,7 +1968,7 @@ const CARDS: PackageExample[] = [
     title: 'Confirmatory tetrad analysis: corporate reputation',
     source: 'seminr, corp_rep_data; Gudergan et al. (2008), CTA-PLS',
     links: [
-      { label: 'Gudergan et al. (2008)', url: 'https://doi.org/10.1016/j.jbusres.2008.03.012' },
+      { label: 'Gudergan et al. (2008)', url: 'https://doi.org/10.1016/j.jbusres.2008.01.012' },
       ...HAIR,
     ],
     description:
@@ -3173,7 +3173,7 @@ const CARDS: PackageExample[] = [
       { label: 'Quantitude S6E01: Growth as a predictor', url: 'https://quantitude.org/episodes/' },
     ],
     description:
-      'Log hourly wage of 3,953 young women at the five yearly interviews 1969–1973: a linear growth curve whose intercept and slope predict log wage in 1988 (missing waves by FIML). Time scores 0–4 put the intercept at 1969, so the slope’s effect is that of faster growth among women who started at the same wage. McCormick, Curran & Hancock (2024; Quantitude S6E01) show that this effect depends on where time is coded zero; the next example codes the same model from the last interview. Checked in desktop lavaan. Opens its card on the Analyses tab.',
+      'Log hourly wage of 3,953 young women at the five yearly interviews 1969–1973: a linear growth curve whose intercept and slope predict log wage in 1988 (missing waves by FIML). Time scores 0–4 put the intercept at 1969, so the slope’s effect is that of faster growth among women who started at the same wage. McCormick, Curran & Hancock (2026; Quantitude S6E01) show that this effect depends on where time is coded zero; the next example codes the same model from the last interview. Checked in desktop lavaan. Opens its card on the Analyses tab.',
     shows:
       'Faster wage growth in 1969–1973 predicts a higher wage in 1988 among women who started at the same wage: 2.09 (SE 0.25) per unit of slope, beside 0.72 (SE 0.05) for the intercept; R² = .20. χ² = 121.7 on 13 df, CFI .976.',
     data: {

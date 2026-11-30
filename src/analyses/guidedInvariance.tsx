@@ -33,6 +33,7 @@ import {
   fitNotes,
   guidance,
   latentMeanEffect,
+  rmseaD,
   stepTitle,
   stepVerdict,
   type Verdict,
@@ -263,7 +264,7 @@ const KIND_NOTE: Record<string, string> = {
   standard: '',
 };
 
-function stepRow(s: GuidedStep, ordinal: boolean): Row {
+function stepRow(s: GuidedStep, ordinal: boolean, n: number[]): Row {
   const v = stepVerdict(s, ordinal).verdict;
   const d = (x: number | undefined, digits = 3) => (x === undefined ? c(null) : c(x, '', digits));
   return [
@@ -281,6 +282,7 @@ function stepRow(s: GuidedStep, ordinal: boolean): Row {
       : { v: `${fmtP(s.p)} ${stars(s.p)}`, cls: s.p < 0.05 ? 'bad' : 'dim' },
     s.equivalent ? c(null) : d(s.cfiChange),
     s.equivalent ? c(null) : d(s.rmseaChange),
+    d(rmseaD(s, n)),
     c(VERDICT_TEXT[v][0], v === 'fails' ? 'bad' : v === 'mixed' ? 'warn' : ''),
   ];
 }
@@ -596,16 +598,21 @@ function GuidedView({ r, o }: { r: GuidedInvarianceResult; o: GuidedInvarianceOp
           'p',
           'ΔCFI',
           'ΔRMSEA',
+          'RMSEA_D',
           'Verdict',
         ]}
-        rows={r.steps.map((s) => stepRow(s, r.ordinal))}
+        rows={r.steps.map((s) => stepRow(s, r.ordinal, r.n))}
         note={
           `Each model adds equality constraints across groups to the one before. Δχ²: ${methodText(r)} ` +
           'against the previous model' +
           (r.estimator === 'ML' ? '. ' : ' (not the difference of the two scaled χ² values). ') +
           'Non-invariance: ' +
           'ΔCFI ≤ −.010 with ΔRMSEA ≥ .015 or ΔSRMR ≥ .030 (loadings) / .010 (intercepts, residuals) ' +
-          '(Chen 2007; Cheung & Rensvold 2002).' +
+          '(Chen 2007; Cheung & Rensvold 2002). ' +
+          'RMSEA_D is the RMSEA of the difference test, √(G(Δχ² − Δdf) / (Δdf(N − G))), read on the RMSEA’s own ' +
+          'scale: ΔRMSEA spreads the misfit a step adds over all of the model’s degrees of ' +
+          'freedom and often stays under .015 when the added equalities clearly fail (Savalei, Brace & Fouladi 2024; ' +
+          'Beribisky & Hancock 2024).' +
           (r.ordinal
             ? ' These cut-offs were derived for continuous data; with ordinal items and WLSMV the scaled ' +
               'Δχ² test leads, and the fit-index changes support it (Sass, Schmitt & Marsh 2014).'

@@ -37,6 +37,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/causal': 'examples',
   'examples/cards/basic': 'examples',
   'examples/eqs': 'examples',
+  'examples/hancockBuehl': 'examples',
   'examples/imputation': 'examples',
   'examples/kline': 'examples',
   'examples/manymome': 'examples',
@@ -109,6 +110,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/tvem': 'examples',
   'examples/cards/dpm': 'examples',
   'examples/cards/growthNonlinear': 'examples',
+  'examples/cards/rmseaD': 'examples',
+  'examples/cards/iv': 'examples',
   'examples/cards/roc': 'examples',
   'examples/cards/invariance': 'examples',
   'examples/cards/missing': 'examples',
@@ -354,10 +357,11 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ),
   ),
   'rengine/power': native(
-    'Power analysis (a priori, post hoc, compromise, a parameter; RMSEA equivalence test)',
+    'Power analysis (a priori, post hoc, compromise, a parameter; RMSEA equivalence test; tests of close and not-close fit; n_max)',
     'CB-SEM',
     ['semPower', 'lavaan'],
     script('sempower.R', 'desktop semPower, dynamic::equivTest and lavaan'),
+    script('rmseaFitNmax.R', 'semTools::findRMSEApower and Hancock & Feng (2026), Table 2'),
   ),
   'rengine/pwr': native(
     'Power for standard tests (t-tests, ANOVA, proportions, correlation, chi-square, regression)',
@@ -471,7 +475,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     level: 'published',
     packages: ['seminr', 'cSEM'],
     sources: [
-      { label: 'Hair, Hult, Ringle, Sarstedt et al. (2021), PLS-SEM Using R, chapters 4 and 6' },
+      { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4 and 6' },
       { label: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)' },
     ],
   },

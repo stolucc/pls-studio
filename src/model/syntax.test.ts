@@ -119,6 +119,40 @@ describe('lavaan syntax in', () => {
     expect(model.defined).toEqual([expect.objectContaining({ name: 'ind', expr: 'b1*2' })]);
     expect(warnings).toEqual([expect.stringMatching(/covariates are fixed/)]);
   });
+  it('keeps a marker’s 0 intercept when its factor’s mean is not estimated (second-order growth), drops it when it is', () => {
+    // (Hancock & Buehl 2008: the scaling indicators' intercepts at 0, the first-order factors' means at 0, the growth
+    // factors' means free)
+    const growth = parseLavaanSyntax(
+      [
+        'F1 =~ 1*j1 + l*a1',
+        'F2 =~ 1*j2 + l*a2',
+        'F3 =~ 1*j3 + l*a3',
+        'j1 ~ 0*1',
+        'j2 ~ 0*1',
+        'j3 ~ 0*1',
+        'F1 ~ 0*1',
+        'F2 ~ 0*1',
+        'F3 ~ 0*1',
+        'I =~ 1*F1 + 1*F2 + 1*F3',
+        'S =~ 0*F1 + 1*F2 + 2*F3',
+        'I ~ 1',
+        'S ~ 1',
+      ].join('\n'),
+    );
+    expect(growth.warnings).toEqual([]);
+    expect(
+      growth.model
+        .parameters!.filter((t) => t.kind === 'intercept')
+        .map((t) => [t.target, t.fixed]),
+    ).toEqual([
+      ['j1', 0],
+      ['j2', 0],
+      ['j3', 0],
+    ]);
+    // (with the factor's mean estimated, the marker's 0 is the convention the app writes itself)
+    const cfa = parseLavaanSyntax('F =~ x1 + x2 + x3\nx1 ~ 0*1\nF ~ 1');
+    expect(cfa.model.parameters ?? []).toEqual([]);
+  });
   it('adds a missing main effect for an interaction, keeps second-order factors, and reports what it drops', () => {
     const { model, warnings } = parseLavaanSyntax(
       'F1 =~ a1 + a2\nF2 =~ b1 + b2\nG =~ F1 + F2\nY =~ y1 + y2\nY ~ G + F1:M\nY ~~ 0.3*Y\na1 | t1\nF1 == 0',

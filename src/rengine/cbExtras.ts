@@ -233,15 +233,22 @@ export interface SamEstimate {
 }
 export interface SamResult {
   n: number;
+  /** A model with latent interactions: local SAM next to LMS and QML (modsem); the other methods are absent. */
+  interaction?: boolean;
   paths: {
     from: string;
     to: string;
+    /** (with latent interactions: LMS and QML by modsem) */
+    lms?: SamEstimate;
+    qml?: SamEstimate;
     sem: SamEstimate;
     local: SamEstimate;
     global: SamEstimate;
     regression: SamEstimate;
     bartlett: SamEstimate;
     skrondalLaake: SamEstimate;
+    /** Consistent factor score regression (lavaan::sam, sam.method = "cfsr"; Bogaert, Loh & Rosseel 2026). */
+    cfsr: SamEstimate;
   }[];
   warnings: string[];
   engine: REngineInfo;
@@ -251,21 +258,92 @@ const samEstimate = (v: unknown): SamEstimate => {
   return { est: rNum(o.est), se: rNum(o.se) };
 };
 export async function samR(c: CbCall): Promise<SamResult> {
-  const r = await rCall<Record<string, any>>('ps_cb_sam', cbCallRequest(c, {}), 'lavaan');
+  const r = await rCall<Record<string, any>>('ps_cb_sam', cbCallRequest(c, {}), samPackage(c));
   return {
     n: r.n,
+    ...(r.interaction ? { interaction: true } : {}),
     paths: rList<Record<string, unknown>>(r.paths).map((p) => ({
       from: String(p.from),
       to: String(p.to),
+      ...(r.interaction ? { lms: samEstimate(p.lms), qml: samEstimate(p.qml) } : {}),
       sem: samEstimate(p.sem),
       local: samEstimate(p.local),
       global: samEstimate(p.global),
       regression: samEstimate(p.regression),
       bartlett: samEstimate(p.bartlett),
       skrondalLaake: samEstimate(p.skrondalLaake),
+      cfsr: samEstimate(p.cfsr),
     })),
     warnings: rStrings(r.warnings),
     engine: r.engine,
   };
 }
-export const samScriptR = (c: CbCall) => rScript('ps_cb_sam', cbCallRequest(c, {}), 'lavaan');
+export const samScriptR = (c: CbCall) => rScript('ps_cb_sam', cbCallRequest(c, {}), samPackage(c));
+/** With latent interactions the card also runs modsem (LMS, QML). */
+const samPackage = (c: CbCall) => (c.spec.moderations?.length ? 'modsem' : 'lavaan');
+
+/** lavaan's equation-by-equation estimators (R/lavaan.R ps_cb_iv): model-implied IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA), next to ML. */
+export interface IvResult {
+  n: number;
+  /** The free loadings and regressions: ML, 2SLS, LIML, Fuller, JS and JSA (est and SE; null where absent). */
+  parameters: {
+    lhs: string;
+    op: '=~' | '~';
+    rhs: string;
+    ml: SamEstimate;
+    tsls: SamEstimate;
+    liml: SamEstimate;
+    fuller: SamEstimate;
+    js: SamEstimate;
+    jsa: SamEstimate;
+  }[];
+  /** Each equation: its latent form (lhs on rhs), the observed form after substituting scaling indicators, its instruments, Sargan's test (2SLS; null for a just-identified equation). */
+  equations: {
+    lhs: string;
+    rhs: string[];
+    dv: string;
+    regressors: string[];
+    instruments: string[];
+    sargan: number | null;
+    sarganDf: number | null;
+    sarganP: number | null;
+  }[];
+  /** Browne's residual-based test of the model for each estimator. */
+  tests: Record<
+    'tsls' | 'liml' | 'fuller' | 'js' | 'jsa',
+    { chisq: number; df: number; p: number }
+  >;
+  warnings: string[];
+  engine: REngineInfo;
+}
+export async function ivR(c: CbCall): Promise<IvResult> {
+  const r = await rCall<Record<string, any>>('ps_cb_iv', cbCallRequest(c, {}), 'lavaan');
+  return {
+    n: r.n,
+    parameters: rList<Record<string, unknown>>(r.parameters).map((p) => ({
+      lhs: String(p.lhs),
+      op: p.op as '=~' | '~',
+      rhs: String(p.rhs),
+      ml: samEstimate(p.ml),
+      tsls: samEstimate(p.tsls),
+      liml: samEstimate(p.liml),
+      fuller: samEstimate(p.fuller),
+      js: samEstimate(p.js),
+      jsa: samEstimate(p.jsa),
+    })),
+    equations: rList<Record<string, unknown>>(r.equations).map((e) => ({
+      lhs: String(e.lhs),
+      rhs: rList<string>(e.rhs).map(String),
+      dv: String(e.dv),
+      regressors: rList<string>(e.regressors).map(String),
+      instruments: rList<string>(e.instruments).map(String),
+      sargan: rNum(e.sargan),
+      sarganDf: rNum(e.sarganDf),
+      sarganP: rNum(e.sarganP),
+    })),
+    tests: r.tests,
+    warnings: rStrings(r.warnings),
+    engine: r.engine,
+  };
+}
+export const ivScriptR = (c: CbCall) => rScript('ps_cb_iv', cbCallRequest(c, {}), 'lavaan');

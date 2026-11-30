@@ -347,7 +347,7 @@ export const CARD_BASIC: PackageExample[] = [
       },
     ],
     description:
-      'Field’s (2013) viagra data shipped with WRS2: the libido of 15 people on a placebo, a low or a high dose, five each. The help page runs set.seed(123); t1way(libido ~ dose, data = viagra), the heteroscedastic one-way ANOVA of 20% trimmed means: F = 3, df = 2 and 4, p = 0.16, explanatory effect size ξ = 0.79. The card runs the classical ANOVA with the robust test beside it, seeded with 123 as the help page is. Opens its card on the Analyses tab.',
+      'Field et al.’s (2012) viagra data shipped with WRS2: the libido of 15 people on a placebo, a low or a high dose, five each. The help page runs set.seed(123); t1way(libido ~ dose, data = viagra), the heteroscedastic one-way ANOVA of 20% trimmed means: F = 3, df = 2 and 4, p = 0.16, explanatory effect size ξ = 0.79. The card runs the classical ANOVA with the robust test beside it, seeded with 123 as the help page is. Opens its card on the Analyses tab.',
     shows:
       'The robust test of the trimmed means gives F(2, 4) = 3.00, p = 0.16: with five people per dose the groups do not differ clearly, although the explanatory effect size ξ = 0.79 is large (its bootstrap interval, 0.42 to 1.33, is wide). The classical ANOVA above it, on the untrimmed means, gives F(2, 12) = 5.12, p = 0.025.',
     data: { package: 'WRS2', name: 'viagra' },

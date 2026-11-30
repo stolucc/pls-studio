@@ -58,6 +58,25 @@ export interface LmmInput {
   emm?: EmmOptions | null;
   /** The confidence level of the marginal means' intervals (default 0.95). */
   confidence?: number;
+  /** The tolerable design effect that sets the bound of the ICC's negligible-effect test (default 1.1); the basic model only. */
+  deff?: number;
+}
+/**
+ * Is a multilevel model needed? The negligible-effect (equivalence) test of the ICC (Lee & Hancock 2026): the one-way
+ * ANOVA's mean squares and F, n0, the lower 5% point of F, the upper bound of the ICC's 90% interval, and the bound
+ * (DEFF − 1) / (n0 − 1) it must fall below for the clustering to count as negligible.
+ */
+export interface IccTest {
+  msb: number;
+  msw: number;
+  f: number;
+  df1: number;
+  df2: number;
+  n0: number;
+  fLower: number;
+  upper: number;
+  deff: number;
+  bound: number;
 }
 export interface LmmResult {
   n: number;
@@ -65,6 +84,8 @@ export interface LmmResult {
   reml: boolean;
   /** (null: wide data, several outcomes or levels) */
   icc: number | null;
+  /** (absent: wide data, several outcomes or levels) */
+  iccTest?: IccTest;
   /** df null: robust standard errors (z tests). */
   fixed: {
     term: string;
@@ -221,6 +242,7 @@ export async function lmmR(data: Dataset, input: LmmInput): Promise<LmmResult> {
   return {
     ...raw,
     icc: n0(raw.icc),
+    iccTest: raw.iccTest && !Array.isArray(raw.iccTest) ? raw.iccTest : undefined,
     r2: raw.r2 && typeof raw.r2.marginal === 'number' ? raw.r2 : null,
     fixed: rList<any>(raw.fixed).map((f) => ({ ...f, df: n0(f.df) })),
     random: rList<any>(raw.random).map((r) => ({

@@ -197,7 +197,7 @@ function Pairs({ b, top }: { b: LocalFitBlock; top: number }) {
           c(b.normalized?.[i]?.[j] ?? null, undefined, 2),
         ];
       })}
-      note={`${sig} of ${k} pairs have |z| ≥ 1.96 (about ${fmt(0.05 * k, 1)} expected by chance at α = .05 if the model held exactly); p below the Bonferroni level ${bonf < 0.001 ? bonf.toExponential(1) : bonf.toFixed(4)} in red. A large residual points to what the model misses between the two variables: a cross-loading, a correlated error or a path. JARS-Quant (Appelbaum et al. 2018; Table 7) asks for this local fit, not only global indices; Kline (2024) on reading residuals in larger models. Positive: the model under-predicts the correlation.`}
+      note={`${sig} of ${k} pairs have |z| ≥ 1.96 (about ${fmt(0.05 * k, 1)} expected by chance at α = .05 if the model held exactly); p below the Bonferroni level ${bonf < 0.001 ? bonf.toExponential(1) : bonf.toFixed(4)} in red. A large residual points to what the model misses between the two variables: a cross-loading, a correlated error or a path. JARS-Quant (Appelbaum et al. 2018; Table 7) asks for this local fit, not only global indices; Kline (2023) on reading residuals in larger models. Positive: the model under-predicts the correlation.`}
     />
   );
 }
@@ -274,7 +274,7 @@ function Tests({ r }: { r: LocalFitResult }) {
           &amp; Bentler 1994; Yuan &amp; Bentler 2000; Asparouhov &amp; Muthén 2010); Hayakawa’s
           (2019) corrected trace keeps the adjusted tests accurate with many variables relative to
           N. pEBA, pOLS and pALL (Foldnes &amp; Grønneberg 2018; Foldnes, Moss &amp; Grønneberg
-          2024) approximate the statistic’s distribution from the eigenvalues of UΓ. The base
+          2025) approximate the statistic’s distribution from the eigenvalues of UΓ. The base
           statistic (ML χ² or Browne’s RLS, which Hayakawa recommends) applies to the scaled,
           adjusted and FMG tests. A test that does not apply to this model says why.
         </>

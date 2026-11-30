@@ -1,5 +1,5 @@
 // The Loadings & weights tab's loading triage for reflective (Mode A) indicators (Hair, Hult,
-// Ringle & Sarstedt 2017, 2021): each indicator's verdict, the construct's AVE, ρA and ρC with
+// Ringle & Sarstedt 2017; Hair et al. 2021): each indicator's verdict, the construct's AVE, ρA and ρC with
 // the indicator removed (re-estimated on demand, one run per candidate, cancellable), deletion
 // on the author's confirmation only, and the deleted-items log the methods text reports.
 
