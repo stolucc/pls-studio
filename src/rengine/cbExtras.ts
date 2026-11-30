@@ -321,10 +321,13 @@ export interface CompositesResult {
     phantom: CompositeSpecFit;
     blended: CompositeSpecFit;
   };
-  /** Free weights: standardised paths and correlations, and the weights. */
+  /**
+   * Free weights: standardised paths and correlations, and the weights. `failed`: lavaan did not reach the refined
+   * H-O's solution for this equivalent specification, which is then shown empty.
+   */
   free: Record<
     'refined' | 'phantom' | 'blended',
-    CompositeSpecFit & { weights: CompositeWeight[] }
+    CompositeSpecFit & { weights: CompositeWeight[]; failed?: string }
   >;
   warnings: string[];
   engine: REngineInfo;
@@ -348,6 +351,9 @@ const compositeSpec = (v: unknown): CompositeSpecFit => {
 };
 const compositeFree = (v: unknown) => ({
   ...compositeSpec(v),
+  ...((v as Record<string, unknown>)?.failed
+    ? { failed: String((v as Record<string, unknown>).failed) }
+    : {}),
   weights: rList<Record<string, unknown>>((v as Record<string, unknown>)?.weights).map((w) => ({
     composite: String(w.composite),
     component: String(w.component),

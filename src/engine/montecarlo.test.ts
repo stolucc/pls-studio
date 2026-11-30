@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCb } from './cbsem';
+import { mulberry32 } from './stats';
 import {
   DENSITY_POINTS,
   ciTruth,
@@ -20,7 +21,7 @@ import {
   threeFormShare,
   waveBlocks,
   waveMaxSkip,
-  wavePatterns,
+  drawWaves,
   waveShare,
   missingBlocks,
   type McMissing,
@@ -801,12 +802,37 @@ describe('the wave-missing design (planned missing)', () => {
     expect(waveShare(waves, 1)).toBeCloseTo(12 / 60, 12);
     expect(waveShare(waves, 2)).toBeCloseTo(24 / 60, 12);
     expect(waveShare(waves, 3)).toBe(0);
-    expect(wavePatterns(4, 1)).toEqual([[1], [2], [3]]);
-    expect(wavePatterns(4, 2)).toEqual([
-      [1, 2],
-      [1, 3],
-      [2, 3],
-    ]);
+    expect(waveShare(waves, 0)).toBe(0);
+    expect(waveShare(waves, -1)).toBe(0);
+  });
+
+  it('draws a set of skip later waves without listing every set: exact size, never the first wave, any number of waves', () => {
+    const u = mulberry32(5);
+    for (let i = 0; i < 200; i++) {
+      const set = drawWaves(4, 2, u);
+      expect(set.size).toBe(2);
+      for (const w of set) expect([1, 2, 3]).toContain(w);
+    }
+    // (35 waves, 16 missed: about 2.2e9 sets, which a list could not hold)
+    const big = drawWaves(35, 16, u);
+    expect(big.size).toBe(16);
+    expect(Math.min(...big)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...big)).toBeLessThanOrEqual(34);
+    // (every later wave can be drawn, the last included)
+    const seen = new Set<number>();
+    for (let i = 0; i < 400; i++) for (const w of drawWaves(5, 1, u)) seen.add(w);
+    expect([...seen].sort()).toEqual([1, 2, 3, 4]);
+    // (one uniform draw a wave missed, no more: the cases after it draw the same as before)
+    let calls = 0;
+    const counted = () => {
+      calls++;
+      return 0.5;
+    };
+    drawWaves(5, 2, counted);
+    expect(calls).toBe(2);
+    calls = 0;
+    drawWaves(4, 3, counted);
+    expect(calls).toBe(3);
   });
 
   it('each case keeps the first wave and misses exactly skip later waves, whole; every set equally often', () => {
@@ -831,6 +857,10 @@ describe('the wave-missing design (planned missing)', () => {
     }
     expect(() => withMissing(complete, m(1), 11)).toThrow(/wave for every indicator/);
     expect(() => withMissing(complete, m(3), 11, waves)).toThrow(/at least two later waves/);
+    expect(() => withMissing(complete, m(0), 11, waves)).toThrow(/at least two later waves/);
+    expect(() => withMissing(complete, m(1), 11, waves.slice(1))).toThrow(
+      /wave for every indicator/,
+    );
   });
 });
 

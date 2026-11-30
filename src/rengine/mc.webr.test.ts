@@ -223,7 +223,11 @@ it('the wave-missing design: FIML unbiased, between the complete data and casewi
   const script = await mcScriptR({ ...waveMissing('fiml'), replications: 1 });
   expect(script).toContain('miss_blocks <- c(0L, 0L, 0L, 1L, 1L, 1L, 2L, 2L, 2L, 3L, 3L, 3L)');
   expect(script).toContain('miss_design <- c("wave-missing"); miss_skip <- 1');
-  expect(script).toContain('patterns <- utils::combn(seq_len(max(miss_blocks)), miss_skip)');
+  // (each case's set drawn directly, never a list of every set: that grows combinatorially with the waves)
+  expect(script).toContain(
+    'missed <- t(apply(matrix(stats::runif(n * later), n, later), 1, rank)) <= miss_skip',
+  );
+  expect(script).not.toContain('combn');
 }, 900_000);
 
 it('ordinal indicators: WLSMV (polychoric) recovers the latent path; ML on the categories does not', async () => {

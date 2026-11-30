@@ -221,12 +221,15 @@ ps_power <- function(req_json, export = FALSE) {
   } else if (analysis == "nmax") {
     gamma <- ps_power_num(o$gamma, "smallest effect size of interest", 1e-4, 0.9999)
     rho <- ps_power_num(o$rho, "collinearity bound", 0, 0.9999)
+    target <- ps_power_num(o$power, "power", 0.01, 0.9999)
+    # (a test has power alpha with no effect at all: a target at or below it has no noncentrality to solve for)
+    if (as.numeric(target) <= as.numeric(alpha)) stop("The target power must be above alpha.")
     body <- c(
       "# n_max (Hancock & Feng 2026, eqs. 6 and 8): the N whose alpha-level test of a standardized slope gamma (the smallest",
       "# effect size of interest) keeps the target power under the least favourable covariates, as long as the collinearity",
       "# of the focal predictor with the covariates (with several: their composite; the multiple correlation bounds it) is",
       "# at most rho. lambda: the 1-df noncentrality at which the test has that power.",
-      sprintf("alpha <- %s; target <- %s; gamma <- %s; rho <- %s", alpha, ps_power_num(o$power, "power", 0.01, 0.9999), gamma, rho),
+      sprintf("alpha <- %s; target <- %s; gamma <- %s; rho <- %s", alpha, target, gamma, rho),
       "crit <- qchisq(1 - alpha, 1)",
       "lambda <- uniroot(function(l) pchisq(crit, 1, ncp = l, lower.tail = FALSE) - target, c(0, 1000), tol = 1e-12)$root",
       "n_max_at <- function(r) lambda / -log(1 - gamma^2 * (1 - r^2)) + 1",

@@ -4,7 +4,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
-import type { McDesign } from '../engine/montecarlo';
+import { threeFormBlocks, threeFormShare, type McDesign } from '../engine/montecarlo';
 import { DEFAULT_SETTINGS, type ModelState } from '../model/project';
 import { mcAnalysis as t } from './simulation';
 import type { AnalysisCtx } from './types';
@@ -82,5 +82,70 @@ describe('two groups: the second group’s paths', () => {
     type(secondField(again.host, 'A → C'), String(first));
     expect(saved!.groups).toEqual({ paths: [] });
     again.unmount();
+  });
+});
+
+// The planned-missing designs set the share of missing values themselves (montecarlo.ts waveShare,
+// threeFormShare): picking one, or the waves each case misses, stores that share as the rate.
+describe('missing values: the mechanism and the waves each case misses', () => {
+  /** The design with constructs added to the population: each a wave of the wave-missing design. */
+  const withWaves = (waves: number, missing: McDesign['missing']): McDesign => {
+    const d = t.defaults(ctx);
+    const extra = Array.from({ length: waves - d.population.constructs.length }, (_, k) => ({
+      ...d.population.constructs[0],
+      name: `W${k}`,
+      indicators: [1, 2, 3].map((i) => `w${k}_${i}`),
+    }));
+    return {
+      ...d,
+      population: { ...d.population, constructs: [...d.population.constructs, ...extra] },
+      missing,
+    };
+  };
+  const pick = (host: HTMLElement, mechanism: string) => {
+    const select = host.querySelector('option[value="wave-missing"]')!
+      .parentElement as HTMLSelectElement;
+    act(() => {
+      select.value = mechanism;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const skipField = (host: HTMLElement) =>
+    [...host.querySelectorAll('.field')]
+      .find((f) => f.querySelector('label')?.textContent === 'Waves each case misses')!
+      .querySelector('input') as HTMLInputElement;
+  const MCAR = { rate: 0.1, mechanism: 'MCAR' as const, pls: 'mean' as const, cb: 'fiml' as const };
+
+  it('picking a planned design stores its share as the rate; MCAR and MAR keep the rate', () => {
+    let saved: McDesign | null = null;
+    // (four waves of three indicators: the nine later values each missed by a third of the cases, 9 / 36)
+    const four = withWaves(4, MCAR);
+    const off = mount(four, (next) => (saved = next));
+    pick(off.host, 'wave-missing');
+    expect(saved!.missing).toEqual({ ...MCAR, mechanism: 'wave-missing', skip: 1, rate: 0.25 });
+    pick(off.host, 'three-form');
+    const planned = threeFormShare(threeFormBlocks(four.population));
+    expect(planned).toBeGreaterThan(0);
+    expect(saved!.missing).toEqual({ ...MCAR, mechanism: 'three-form', rate: planned });
+    pick(off.host, 'MAR');
+    expect(saved!.missing).toEqual({ ...MCAR, mechanism: 'MAR' });
+    off.unmount();
+  });
+
+  it('the waves each case misses: whole waves, at most W − 3, the share following', () => {
+    let saved: McDesign | null = null;
+    // (five waves: at most two missed; 12 later values, each missed by skip / 4 of the cases, of 15)
+    const five = withWaves(5, { ...MCAR, mechanism: 'wave-missing', skip: 1, rate: 0.2 });
+    const on = mount(five, (next) => (saved = next));
+    expect(on.host.textContent).toContain('of the 4 later waves');
+    type(skipField(on.host), '2');
+    expect(saved!.missing).toMatchObject({ skip: 2, rate: 0.4 });
+    type(skipField(on.host), '1');
+    expect(saved!.missing).toMatchObject({ skip: 1, rate: 0.2 });
+    type(skipField(on.host), '1.6');
+    expect(saved!.missing).toMatchObject({ skip: 2, rate: 0.4 });
+    type(skipField(on.host), '9');
+    expect(saved!.missing).toMatchObject({ skip: 2, rate: 0.4 });
+    on.unmount();
   });
 });

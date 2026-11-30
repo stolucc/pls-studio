@@ -11,7 +11,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { categoriesOf } from '../io';
 import { rCall, type RPackage } from '../rengine/bridge';
-import { lmmR, type LmmInput, type LmmResult } from '../rengine/mixed';
+import { lmmR, lmmScriptR, type LmmInput, type LmmResult } from '../rengine/mixed';
 import { regressionR, type RegressionInput } from '../rengine/regression';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { against, example, near, same } from '../validation/record';
@@ -105,6 +105,10 @@ it('Demo.twolevel, x1 by cluster: the ICC’s negligible-effect test shows the c
   sameNest(r, NEST.twolevel);
   expect(r.iccTest!.df1).toBe(199);
   expect(r.iccTest!.df2).toBe(2300);
+  // (the exported script reports the test only where it ran: too few clusters leave its values undefined)
+  const { data, preset } = await open('lee-hancock-icc-negligible', 'Mixed model');
+  const script = await lmmScriptR(data, preset as unknown as LmmInput);
+  expect(script).toContain('if (exists("icc_upper")) c(F = f_obs, n0 = n0');
 }, 600_000);
 
 it('HSB, a random intercept: the slope of SES blends within and between (lme4/lmerTest)', async () => {

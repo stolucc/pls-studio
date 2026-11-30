@@ -153,6 +153,17 @@ describe('lavaan syntax in', () => {
     const cfa = parseLavaanSyntax('F =~ x1 + x2 + x3\nx1 ~ 0*1\nF ~ 1');
     expect(cfa.model.parameters ?? []).toEqual([]);
   });
+  it('reads a factor’s mean as estimated unless the syntax holds it at a number (the marker’s 0 then kept)', () => {
+    const marker = (mean: string) =>
+      (parseLavaanSyntax(`F =~ x1 + x2 + x3\nx1 ~ 0*1\nF ~ ${mean}`).model.parameters ?? [])
+        .filter((t) => t.kind === 'intercept')
+        .map((t) => [t.target, t.fixed]);
+    // (estimated: free, labelled, or with a modifier the app does not read: the marker's 0 is the convention)
+    for (const mean of ['1', 'm*1', 'm1*1', 'b2 * 1', '1e3*1']) expect(marker(mean)).toEqual([]);
+    // (held at a number, written any way lavaan accepts it: the marker's 0 is kept)
+    for (const mean of ['10*1', '1.5*1', '12.5*1', '-1*1', '+2*1', '.25*1', '3.*1', '2 * 1'])
+      expect(marker(mean)).toEqual([['x1', 0]]);
+  });
   it('adds a missing main effect for an interaction, keeps second-order factors, and reports what it drops', () => {
     const { model, warnings } = parseLavaanSyntax(
       'F1 =~ a1 + a2\nF2 =~ b1 + b2\nG =~ F1 + F2\nY =~ y1 + y2\nY ~ G + F1:M\nY ~~ 0.3*Y\na1 | t1\nF1 == 0',

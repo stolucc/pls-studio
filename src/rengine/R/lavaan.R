@@ -3537,6 +3537,7 @@ ps_cb_composites <- function(req_json, export = FALSE) {
   if (length(setdiff(names(comps), c(outcomes, predictors)))) stop("Every composite must be on a path: a composite with free weights cannot be isolated.")
   standardize <- !identical(req$standardizeComponents, FALSE)
   vars <- unname(unlist(comps))
+  if (anyDuplicated(vars)) stop("Each component can belong to one composite only.")
   used <- c(names(comps), vars)
   # (names for the excrescent and phantom variables, distinct from the model's)
   fresh <- function(x) {
@@ -3559,16 +3560,26 @@ ps_cb_composites <- function(req_json, export = FALSE) {
   }, "")
   mediating <- intersect(outcomes, predictors)
   q <- function(lines) c("'", paste0("  ", lines), "'")
+  fit_lines <- function(sp) {
+    unlist(lapply(names(sp), function(k) {
+      c(
+        sprintf("model_%s <- %s", k, q(sp[[k]])[1]), q(sp[[k]])[-1],
+        sprintf(
+          "fit_%s <- sem(model_%s, data = z, fixed.x = FALSE%s)", k, k,
+          if (k == "onestep_eq") ", composites = FALSE" else ""
+        )
+      )
+    }))
+  }
   spec <- list(
     refined_eq = ps_cc_refined(comps, aux, structural, outcomes, free = FALSE),
     phantom_eq = ps_cc_phantom(comps, aux, structural, outcomes, free = FALSE),
     blended_eq = ps_cc_blended(comps, aux, structural, outcomes, free = FALSE),
     pseudo_eq = ps_cc_pseudo(comps, structural, outcomes),
-    refined_free = ps_cc_refined(comps, aux, structural, outcomes, free = TRUE),
-    phantom_free = ps_cc_phantom(comps, aux, structural, outcomes, free = TRUE),
-    blended_free = ps_cc_blended(comps, aux, structural, outcomes, free = TRUE)
+    refined_free = ps_cc_refined(comps, aux, structural, outcomes, free = TRUE)
   )
-  if (!length(mediating)) spec$onestep_eq <- ps_cc_onestep(comps, paths, outcomes)
+  onestep <- if (!length(mediating)) ps_cc_onestep(comps, paths, outcomes, fresh)
+  if (!is.null(onestep)) spec$onestep_eq <- onestep$lines
   span <- ps_model_span(b)
   scores <- vapply(names(comps), function(cn) {
     sprintf("%s = rowMeans(z[, %s, drop = FALSE])", cn, paste(deparse(comps[[cn]]), collapse = ""))
@@ -3582,23 +3593,56 @@ ps_cb_composites <- function(req_json, export = FALSE) {
     "# Equal weights. The two-step approach: the composites' scores (averages of their components), then the paths.",
     sprintf("scores <- data.frame(%s)", paste(scores, collapse = ", ")),
     sprintf("fit_twostep <- sem(%s, data = scores, fixed.x = FALSE)", paste(deparse(paste(structural, collapse = "\n")), collapse = "")),
-    unlist(lapply(names(spec), function(k) {
-      c(
-        sprintf("model_%s <- %s", k, q(spec[[k]])[1]), q(spec[[k]])[-1],
-        sprintf(
-          "fit_%s <- sem(model_%s, data = z, fixed.x = FALSE%s)", k, k,
-          if (k == "onestep_eq") ", composites = FALSE" else ""
-        )
-      )
-    }))
+    fit_lines(spec)
+  )
+  # The phantom-variable and blended H-O specifications with free weights fix one weight per composite at 1: the
+  # last component's, as the paper, unless the refined H-O puts its weight near zero (below half the largest in
+  # size), where that scaling is ill-conditioned and the fit can stall or stop elsewhere: then the component with
+  # the largest weight. So the refined H-O is fitted first, and these two are built from its weights.
+  env <- ps_run(body, b$inputs)
+  refined_w <- ps_cc_refined_weights(env$fit_refined_free, comps, aux)
+  scaled <- lapply(setNames(names(comps), names(comps)), function(cn) {
+    x <- comps[[cn]]
+    w <- abs(vapply(x, function(v) refined_w[[cn]][[v]]$est, 0))
+    s0 <- if (w[length(x)] >= 0.5 * max(w)) x[length(x)] else x[which.max(w)]
+    c(setdiff(x, s0), s0)
+  })
+  aux_s <- lapply(setNames(names(comps), names(comps)), function(cn) {
+    a <- aux[[cn]]
+    a$p <- a$p[scaled[[cn]]]
+    a
+  })
+  # Starting values that are the refined H-O's solution in these scalings: with r = w / w_s (the scaling
+  # component's weight 1), the phantom loadings L = 1 / r and the composite's loadings on the phantom variables
+  # lam = w * (the refined composite loading), and the blended effects r.
+  lam_r <- lavInspect(env$fit_refined_free, "est")$lambda
+  start <- lapply(setNames(names(comps), names(comps)), function(cn) {
+    x <- scaled[[cn]]
+    w <- vapply(x, function(v) refined_w[[cn]][[v]]$est, 0)
+    r <- w / w[length(x)]
+    list(L = 1 / r, lam = w * lam_r[x, cn], w = r)
+  })
+  spec2 <- list(
+    phantom_free = ps_cc_phantom(scaled, aux_s, structural, outcomes, free = TRUE, start = start),
+    blended_free = ps_cc_blended(scaled, aux_s, structural, outcomes, free = TRUE, start = start)
   )
   if (export) {
     return(ps_script(
-      "Composite specifications (Henseler, Yu, Schamberger, Hancock & Schuberth)", "lavaan", b$inputs, body,
-      c("summary(fit_twostep)", paste0("summary(fit_", names(spec), ", fit.measures = TRUE)"))
+      "Composite specifications (Henseler, Yu, Schamberger, Hancock & Schuberth)", "lavaan", b$inputs,
+      c(body, fit_lines(spec2)),
+      c("summary(fit_twostep)", paste0("summary(fit_", c(names(spec), names(spec2)), ", fit.measures = TRUE)"))
     ))
   }
-  env <- ps_run(body, b$inputs)
+  # (each in its own run: one that fails or stops elsewhere is reported as such, the others are kept)
+  for (k in names(spec2)) {
+    run <- tryCatch(ps_run(fit_lines(spec2[k]), as.list(env, all.names = TRUE)), error = function(e) e)
+    if (inherits(run, "error")) {
+      env$.warnings <- c(env$.warnings, paste0(k, ": ", conditionMessage(run)))
+    } else {
+      env[[paste0("fit_", k)]] <- run[[paste0("fit_", k)]]
+      env$.warnings <- unique(c(env$.warnings, run$.warnings))
+    }
+  }
   back <- ps_cb_back(b)
   nm <- function(x) ps_back(x, back)
   exo <- setdiff(names(comps), outcomes)
@@ -3627,7 +3671,7 @@ ps_cb_composites <- function(req_json, export = FALSE) {
     pe <- parameterEstimates(f)
     list(
       paths = lapply(paths, function(p) {
-        if (derived) est_of(pe, paste0("gamma_", p[1], "_", p[2]), ":=", NULL) else est_of(pe, p[2], "~", p[1])
+        if (derived) est_of(pe, onestep$gamma[[paste(p, collapse = " ")]], ":=", NULL) else est_of(pe, p[2], "~", p[1])
       }),
       covariances = if (derived) lapply(pairs, function(x) list(est = NULL, se = NULL)) else lapply(pairs, function(x) est_of(pe, x[1], "~~", x[2])),
       fit = fitm(f),
@@ -3654,24 +3698,30 @@ ps_cb_composites <- function(req_json, export = FALSE) {
   }
   # Weights: the refined H-O's from the inverse of its loadings (delta method); the phantom-variable H-O's as the
   # inverted phantom loadings (:=); the blended H-O's as the components' effects on its phantom variable.
-  pe_p <- parameterEstimates(env$fit_phantom_free)
-  pe_b <- parameterEstimates(env$fit_blended_free)
   wt <- function(pe, label) {
     hit <- pe$label == label & pe$op %in% c("~", ":=")
     if (!any(hit)) return(list(est = 1, se = NULL))
     list(est = num(pe$est[hit]), se = num(pe$se[hit]))
   }
-  refined_w <- ps_cc_refined_weights(env$fit_refined_free, comps, aux)
   weight_rows <- function(src) {
     unlist(lapply(names(comps), function(cn) {
       lapply(comps[[cn]], function(v) c(list(composite = nm(cn), component = nm(v)), src(cn, v)))
     }), recursive = FALSE)
   }
-  free <- list(
-    refined = free_of(env$fit_refined_free, weight_rows(function(cn, v) refined_w[[cn]][[v]])),
-    phantom = free_of(env$fit_phantom_free, weight_rows(function(cn, v) wt(pe_p, paste0("w_", v)))),
-    blended = free_of(env$fit_blended_free, weight_rows(function(cn, v) wt(pe_b, paste0("w_", v))))
-  )
+  free <- list(refined = free_of(env$fit_refined_free, weight_rows(function(cn, v) refined_w[[cn]][[v]])))
+  chisq_refined <- unname(fitMeasures(env$fit_refined_free, "chisq"))
+  for (k in c("phantom", "blended")) {
+    f <- env[[paste0("fit_", k, "_free")]]
+    # (equivalent to the refined H-O: the same chi-square when it reached the same solution)
+    ok <- !is.null(f) && isTRUE(lavInspect(f, "converged")) &&
+      abs(unname(fitMeasures(f, "chisq")) - chisq_refined) <= 1e-3 * max(1, chisq_refined)
+    free[[k]] <- if (ok) {
+      pe <- parameterEstimates(f)
+      free_of(f, weight_rows(function(cn, v) wt(pe, paste0("w_", v))))
+    } else {
+      list(failed = "lavaan did not reach the refined H-O's solution (the three specifications are equivalent): its estimates are not shown.")
+    }
+  }
   ps_json(list(
     paths = lapply(paths, function(p) list(from = nm(p[1]), to = nm(p[2]))),
     covariances = lapply(pairs, function(x) list(a = nm(x[1]), b = nm(x[2]))),
@@ -3733,7 +3783,7 @@ ps_cc_refined <- function(comps, aux, structural, outcomes, free) {
 #' The phantom-variable H-O specification: each component x_i the sole indicator of a phantom variable p_i (x = L p,
 #' no residual), the composite the sum of its phantom variables' loadings constrained to 1, so that its weights are
 #' 1 / L; excrescent variables on the phantom variables with -1 and 1. Equal weights: L = k; free: the last L at 1.
-ps_cc_phantom <- function(comps, aux, structural, outcomes, free) {
+ps_cc_phantom <- function(comps, aux, structural, outcomes, free, start = NULL) {
   l <- character(0)
   cons <- character(0)
   for (cn in names(comps)) {
@@ -3742,17 +3792,20 @@ ps_cc_phantom <- function(comps, aux, structural, outcomes, free) {
     p <- aux[[cn]]$p
     lab <- paste0("L_", x)
     lam <- paste0("lam_", x)
+    # (starting values: the refined H-O's solution, when given; otherwise lavaan's and equal shares)
+    st_L <- if (is.null(start)) rep("", k) else paste0("start(", ps_cc_num(start[[cn]]$L[x]), ")*")
+    st_lam <- if (is.null(start)) rep(paste0("start(", 1 / k, ")*"), k) else paste0("start(", ps_cc_num(start[[cn]]$lam[x]), ")*")
     for (i in seq_len(k)) {
       l <- c(l, paste0(p[i], " =~ ", if (!free) {
         paste0(k, "*", x[i])
       } else if (i == k) {
         paste0("1*", x[i])
       } else {
-        paste0("NA*", x[i], " + ", lab[i], "*", x[i])
+        paste0("NA*", x[i], " + ", st_L[i], lab[i], "*", x[i])
       }))
     }
     l <- c(l, paste0(cn, " =~ ", if (free) {
-      paste0("NA*", p[1], " + ", paste0("start(", 1 / k, ")*", lam, "*", p, collapse = " + "))
+      paste0("NA*", p[1], " + ", paste0(st_lam, lam, "*", p, collapse = " + "))
     } else {
       paste0(1 / k, "*", p, collapse = " + ")
     }))
@@ -3767,7 +3820,7 @@ ps_cc_phantom <- function(comps, aux, structural, outcomes, free) {
 #' The blended H-O specification: the last component the pseudo indicator, x_k = (1/w_k) eta - p, with the phantom
 #' variable p = sum_j (w_j / w_k) x_j (no disturbance); one excrescent variable on each other component. Equal
 #' weights: 1/w_k = k and the effects 1; free: w_k = 1, the effects are the other weights.
-ps_cc_blended <- function(comps, aux, structural, outcomes, free) {
+ps_cc_blended <- function(comps, aux, structural, outcomes, free, start = NULL) {
   l <- character(0)
   for (cn in names(comps)) {
     x <- comps[[cn]]
@@ -3780,7 +3833,7 @@ ps_cc_blended <- function(comps, aux, structural, outcomes, free) {
       paste0(cn, " =~ ", if (free) "1*" else paste0(k, "*"), ps, paste0(if (free) " + start(1)*" else " + 1*", rest, collapse = "")),
       paste0(pb, " =~ -1*", ps),
       paste0(pb, " ~~ 0*", pb),
-      paste0(pb, " ~ ", paste0(if (free) paste0("w_", rest, "*") else "1*", rest, collapse = " + ")),
+      paste0(pb, " ~ ", paste0(if (free) paste0(if (is.null(start)) "" else paste0("start(", ps_cc_num(start[[cn]]$w[rest]), ")*"), "w_", rest, "*") else "1*", rest, collapse = " + ")),
       paste0(aux[[cn]]$nu, " =~ 1*", rest)
     )
   }
@@ -3789,6 +3842,13 @@ ps_cc_blended <- function(comps, aux, structural, outcomes, free) {
   others <- c(pbs, outcomes)
   for (i in seq_along(pbs)) for (o in setdiff(others, pbs[seq_len(i)])) l <- c(l, paste0(pbs[i], " ~~ 0*", o))
   c(l, structural, paste0(unlist(comps), " ~~ 0*", unlist(comps)), ps_cc_covariances(comps, aux, outcomes, free))
+}
+
+#' A number for lavaan syntax (start values): finite, six significant digits.
+ps_cc_num <- function(v) {
+  v <- as.numeric(v)
+  if (any(!is.finite(v))) stop("The refined H-O solution has a weight of zero or no estimate: the composite cannot be scaled.")
+  format(signif(v, 6), scientific = FALSE, trim = TRUE)
 }
 
 #' The pseudo-indicator approach with equal weights: the first component x_1 = k eta - sum of the others; the other
@@ -3817,22 +3877,28 @@ ps_cc_pseudo <- function(comps, structural, outcomes) {
 #' The modified one-step approach with equal weights: each predictor composite formative (its average, no
 #' disturbance), the outcomes' components regressed on the predictor composites with uncorrelated residuals, and
 #' the composite paths derived as the averages of those effects (:=).
-ps_cc_onestep <- function(comps, paths, outcomes) {
+ps_cc_onestep <- function(comps, paths, outcomes, fresh) {
   l <- character(0)
   defs <- character(0)
+  gamma <- list()
   for (cn in setdiff(names(comps), outcomes)) {
     x <- comps[[cn]]
     l <- c(l, paste0(cn, " <~ ", paste0(1 / length(x), "*", x, collapse = " + ")))
   }
+  # (labels by position, from fresh: built from names they could collide, A_b and b_y1 against A and b_y1_)
   for (o in outcomes) {
     x <- comps[[o]]
     k <- length(x)
     srcs <- vapply(Filter(function(p) p[2] == o, paths), `[`, "", 1)
-    for (xi in x) l <- c(l, paste0(xi, " ~ ", paste0("g_", srcs, "_", xi, "*", srcs, collapse = " + ")))
+    g <- matrix(vapply(seq_len(length(srcs) * k), function(i) fresh(paste0("g", i, "_", o)), ""), length(srcs), k)
+    for (j in seq_len(k)) l <- c(l, paste0(x[j], " ~ ", paste0(g[, j], "*", srcs, collapse = " + ")))
     for (i in seq_len(k - 1)) for (j in (i + 1):k) l <- c(l, paste0(x[i], " ~~ 0*", x[j]))
-    for (s in srcs) defs <- c(defs, paste0("gamma_", s, "_", o, " := ", paste0(1 / k, "*g_", s, "_", x, collapse = " + ")))
+    for (si in seq_along(srcs)) {
+      gamma[[paste(srcs[si], o)]] <- fresh(paste0("gamma_", srcs[si], "_", o))
+      defs <- c(defs, paste0(gamma[[paste(srcs[si], o)]], " := ", paste0(1 / k, "*", g[si, ], collapse = " + ")))
+    }
   }
-  c(l, defs)
+  list(lines = c(l, defs), gamma = gamma)
 }
 
 #' The refined H-O weights: the composite's row of the inverse of its loading matrix (components by composite and

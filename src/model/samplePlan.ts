@@ -11,6 +11,10 @@ import {
   type McParam,
   type McPlan,
   type McSummaryRow,
+  threeFormBlocks,
+  threeFormShare,
+  waveBlocks,
+  waveShare,
 } from '../engine/montecarlo';
 import { buildPopulation, type PopInteraction, type PopulationSpec } from '../engine/population';
 import type { PlsResult } from '../engine/types';
@@ -332,10 +336,7 @@ export function planMethodsText(design: McDesign, report: PlanReport): string {
     pop.skew || pop.kurtosis
       ? ` Indicators were non-normal (skewness ${pop.skew ?? 0}, excess kurtosis ${pop.kurtosis ?? 0}).`
       : '';
-  const missing =
-    design.missing && design.missing.rate > 0
-      ? ` ${Math.round(design.missing.rate * 100)}% of the values were set missing (${design.missing.mechanism}).`
-      : '';
+  const missing = missingText(design);
   const ns = [...new Set(design.sampleSizes)].sort((a, b) => a - b);
   const pls = design.estimators.find((e) => e.id === report.estimator)?.method === 'pls';
   const inference = pls ? ` with ${design.bootSamples} bootstrap samples per replication` : '';
@@ -494,4 +495,25 @@ export function syncPlan(
     ),
   ];
   return { ...synced, plan: { ...d.plan, focal } };
+}
+
+/**
+ * The methods text on the missing values: the share as the design sets it now (a planned design's share follows
+ * from the model, so the rate stored when it was chosen can be out of date), with the waves each case misses.
+ */
+export function missingText(design: McDesign): string {
+  const m = design.missing;
+  if (!m || m.rate <= 0) return '';
+  const pop = design.population;
+  if (m.mechanism === 'three-form') {
+    const share = threeFormShare(threeFormBlocks(pop));
+    return ` ${Math.round(share * 100)}% of the values were set missing by a three-form design.`;
+  }
+  if (m.mechanism === 'wave-missing') {
+    const waves = waveBlocks(pop);
+    const skip = m.skip ?? 1;
+    const later = pop.constructs.length - 1;
+    return ` ${Math.round(waveShare(waves, skip) * 100)}% of the values were set missing by a wave-missing design (each case missed ${skip} of the ${later} later waves).`;
+  }
+  return ` ${Math.round(m.rate * 100)}% of the values were set missing (${m.mechanism}).`;
 }

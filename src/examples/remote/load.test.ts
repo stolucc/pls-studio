@@ -5,18 +5,27 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadLinks, remoteDataset, sha256Hex } from './load';
-import { BURGOYNE_DATA, RICLPM_DATA, type RemoteData } from './source';
+import { downloadLinks, fetchOsf, importedDataset, remoteDataset, sha256Hex } from './load';
+import {
+  BURGOYNE_DATA,
+  OSF_SOURCES,
+  RICLPM_DATA,
+  remoteCacheFile,
+  remoteHost,
+  type RemoteData,
+} from './source';
 
 const helper = vi.hoisted(() => ({
   connected: false,
   files: {} as Record<string, string>,
   asked: [] as string[],
 }));
-const bridge = vi.hoisted(() => ({ calls: [] as { fn: string; req: Record<string, unknown> }[] }));
+const bridge = vi.hoisted(() => ({
+  calls: [] as { fn: string; req: Record<string, unknown>; label: string }[],
+}));
 vi.mock('../../rengine/bridge', () => ({
-  rCall: async (fn: string, req: Record<string, unknown>) => {
-    bridge.calls.push({ fn, req });
+  rCall: async (fn: string, req: Record<string, unknown>, label: string) => {
+    bridge.calls.push({ fn, req, label });
     return {
       names: ['a', 'b'],
       cols: [
@@ -43,17 +52,20 @@ const INP =
 const DAT = '0 1 0.5\n1 999 -1.25\n';
 let served: Record<string, Response | (() => Response)> = {};
 let asked: string[] = [];
+let inits: (RequestInit | undefined)[] = [];
 beforeEach(() => {
   helper.connected = false;
   helper.files = {};
   helper.asked = [];
   served = {};
   asked = [];
+  inits = [];
   bridge.calls = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       asked.push(url);
+      inits.push(init);
       const r = served[url];
       if (!r) throw new TypeError('Failed to fetch');
       return typeof r === 'function' ? r() : r;
@@ -171,6 +183,9 @@ describe('downloaded example data', () => {
     expect(bridge.calls).toHaveLength(1);
     expect(bridge.calls[0].fn).toBe('ps_read_data');
     expect(bridge.calls[0].req).toEqual({ format: 'sav', data: btoa('a pinned file') });
+    expect(bridge.calls[0].label).toBe('readData');
+    // (fresh each time, and without the person's cookies: the server only passes a public file through)
+    expect(inits[0]).toEqual({ cache: 'no-store', credentials: 'omit' });
 
     // another file under the same key: refused before R reads it
     bridge.calls = [];
@@ -196,6 +211,27 @@ describe('downloaded example data', () => {
     ]);
   });
 
+  it('opens an OSF file the person downloaded, renamed or not, and only the pinned one', async () => {
+    const bytes = new TextEncoder().encode('a pinned file');
+    const osf = { ...BURGOYNE_DATA, sha256: await sha256Hex(bytes) } as RemoteData;
+    const name = BURGOYNE_DATA.kind === 'osf' ? BURGOYNE_DATA.fileName : '';
+    expect((await importedDataset(osf, [{ name, bytes }])).fileName).toBe(name);
+    expect(
+      (await importedDataset(osf, [{ name: 'Downloads/data (1).SAV', bytes }])).data.names,
+    ).toEqual(['a', 'b']);
+    // (two candidates and no exact name: which one is meant is not guessed)
+    await expect(
+      importedDataset(osf, [
+        { name: 'a.sav', bytes },
+        { name: 'b.sav', bytes },
+      ]),
+    ).rejects.toThrow(/Choose .*osf\.io/);
+    await expect(importedDataset(osf, [{ name: 'notes.txt', bytes }])).rejects.toThrow(/Choose/);
+    await expect(
+      importedDataset(osf, [{ name: 'x.sav', bytes: new TextEncoder().encode('other') }]),
+    ).rejects.toThrow(/SHA-256 differs/);
+  });
+
   it('pins the same OSF file in the app and in the server’s allowlist', () => {
     if (BURGOYNE_DATA.kind !== 'osf') throw new Error('BURGOYNE_DATA is an OSF file');
     const server = readFileSync(
@@ -205,5 +241,71 @@ describe('downloaded example data', () => {
     const entry = server.slice(server.indexOf(`${BURGOYNE_DATA.key}:`));
     expect(entry).toContain(`'${BURGOYNE_DATA.download}'`);
     expect(entry.slice(0, 400)).toContain(`'${BURGOYNE_DATA.sha256}'`);
+  });
+
+  it('hashes bytes as lower-case hex, two digits a byte', async () => {
+    expect(await sha256Hex(new TextEncoder().encode('abc'))).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+
+  it('takes the OSF pass-through’s bytes only from a successful binary answer, and its error only from JSON', async () => {
+    if (BURGOYNE_DATA.kind !== 'osf') throw new Error('BURGOYNE_DATA is an OSF file');
+    const url = '/api/example-data/osf/burgoyne2019';
+    const bin = (status: number, type: string) => () =>
+      new Response(new Uint8Array([1, 2, 3]), { status, headers: { 'content-type': type } });
+    // (a content type with parameters is still binary)
+    served = { [url]: bin(200, 'application/octet-stream; charset=binary') };
+    expect(Array.from(await fetchOsf(BURGOYNE_DATA))).toEqual([1, 2, 3]);
+    // a failed binary answer, or a successful page (a static host's), is not the file
+    served = { [url]: bin(500, 'application/octet-stream') };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(/which could not be reached/);
+    served = { [url]: text('<!doctype html>', 200, 'text/html') };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(/which could not be reached/);
+    // the server's error read from JSON (with parameters too), and not from a body that only looks like it
+    served = {
+      [url]: text(JSON.stringify({ error: 'gone' }), 502, 'application/json; charset=utf-8'),
+    };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(/could not download it \(gone\)/);
+    served = { [url]: text(JSON.stringify({ error: 'gone' }), 502, 'text/plain') };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(
+      /^(?!.*could not download).*through the PLS Studio server, which could not be reached/,
+    );
+    // JSON without an error, or not JSON at all
+    served = { [url]: text('{}', 502, 'application/json') };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(
+      /^(?!.*could not download).*which could not be reached/,
+    );
+    served = { [url]: text('not json', 502, 'application/json') };
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(/which could not be reached/);
+    // no server at all
+    served = {};
+    await expect(fetchOsf(BURGOYNE_DATA)).rejects.toThrow(
+      /through the PLS Studio server, which could not be reached/,
+    );
+  });
+
+  it('links a pinned URL’s file and its source page for downloading by hand', () => {
+    expect(downloadLinks(RICLPM_DATA)).toEqual([
+      { label: 'RICLPM.dat', url: RICLPM_DATA.kind === 'url' ? RICLPM_DATA.url : '' },
+      { label: 'Its source', url: 'https://github.com/JeroenDMulder/RI-CLPM' },
+    ]);
+    expect(downloadLinks(BURGOYNE_DATA)).toEqual([
+      {
+        label: 'Data for Placekeeping Ability as a Component of Fluid Intelligence.sav (version 1)',
+        url: 'https://osf.io/download/65gw9/?version=1',
+      },
+      { label: 'Its OSF project', url: 'https://osf.io/ndquz/' },
+    ]);
+  });
+
+  it('names each source’s host and test-cache file, and passes the OSF file through the server', () => {
+    expect(remoteHost(BURGOYNE_DATA)).toBe('osf.io');
+    expect(remoteHost(RICLPM_DATA)).toBe('raw.githubusercontent.com');
+    expect(remoteHost({ kind: 'mplus', example: '6.19' })).toBe('statmodel.com');
+    expect(remoteCacheFile(BURGOYNE_DATA)).toBe('osf/burgoyne2019.json');
+    expect(remoteCacheFile(RICLPM_DATA)).toBe('riclpm/RICLPM.csv');
+    expect(remoteCacheFile({ kind: 'mplus', example: '6.19' })).toBe('mplus/ex6.19.csv');
+    expect(OSF_SOURCES).toEqual([BURGOYNE_DATA]);
   });
 });

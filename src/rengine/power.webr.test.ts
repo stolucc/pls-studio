@@ -280,6 +280,10 @@ describe('power analysis (semPower)', () => {
       null,
     );
     expect(script).toContain('n_max_at <- function(r) lambda / -log(1 - gamma^2 * (1 - r^2)) + 1');
+    // (a target power at or below alpha has no noncentrality: refused with a reason, not uniroot's error)
+    await expect(
+      powerR({ analysis: 'nmax', alpha: 0.05, power: 0.05, gamma: 0.3, rho: 0.7 }, null),
+    ).rejects.toThrow(/target power must be above alpha/);
   }, 600_000);
 });
 

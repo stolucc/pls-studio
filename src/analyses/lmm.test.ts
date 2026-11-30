@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../model/project';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { lmmAnalysis as t, lmmLayout, lmmRequestOptions, LmmView } from './lmm';
+import { IccTestTable, lmmAnalysis as t, lmmLayout, lmmRequestOptions, LmmView } from './lmm';
 import { lmmColumns, lmmRequest, type LmmInput, type LmmResult } from '../rengine/mixed';
 import type { AnalysisCtx } from './types';
 
@@ -367,5 +369,88 @@ describe('multilevel regression card', () => {
     expect(renderToStaticMarkup(createElement(LmmView, { r: base }))).not.toContain(
       'Is a multilevel model needed?',
     );
+  });
+
+  it('the ICC test: negligible only when the upper limit is below the bound; its row, columns and point estimate', () => {
+    const iccTest = {
+      msb: 0.9102,
+      msw: 0.989,
+      f: 0.9203,
+      df1: 199,
+      df2: 2300,
+      n0: 12.487,
+      fLower: 0.8357,
+      upper: 0.00804,
+      deff: 1.1,
+      bound: 0.008705,
+    };
+    const html = (t: typeof iccTest, icc: number | null) =>
+      renderToStaticMarkup(createElement(IccTestTable, { t, icc }));
+    const yes = html(iccTest, 0.004);
+    expect(yes).toContain(
+      '<tr><th>F (MSB / MSW)</th><th>df</th><th>n0</th><th>F lower 5%</th><th>ICC upper 90%</th><th>Bound</th><th>Negligible</th></tr>',
+    );
+    expect(yes).toContain(
+      '<td class="num ">0.920</td><td class="">199, 2300</td><td class="num ">12.49</td><td class="num ">0.836</td><td class="num ">0.008</td><td class="num ">0.009</td><td class="good">yes</td>',
+    );
+    expect(yes).toContain('design effect 1.100');
+    expect(yes).toContain('The point estimate (0.004, empty model) alone does not decide it.');
+    expect(yes).toContain('Single-level analyses lose little here.');
+    // (no point estimate: nothing said of it)
+    expect(html(iccTest, null)).not.toContain('The point estimate');
+    expect(html(iccTest, null)).toContain('(Kish’s 1 + (n0 − 1)·ICC). Single-level analyses');
+    // (an upper limit at the bound does not reject H0: the ICC is at least the bound)
+    const at = html({ ...iccTest, upper: iccTest.bound }, 0.004);
+    expect(at).toContain('Is a multilevel model needed? Yes: negligible clustering is not shown');
+    expect(at).toContain('<td class="warn">no</td>');
+    expect(at).toContain('Keep the multilevel model.');
+    expect(at).not.toContain('Single-level analyses');
+  });
+
+  it('the form offers the tolerable design effect for the basic model only, storing it only when not 1.1', () => {
+    const form = (opts: LmmInput) =>
+      renderToStaticMarkup(
+        createElement(t.Options, { options: opts, set: () => {}, ctx: ctx(), disabled: false }),
+      );
+    const field = /aria-label="Tolerable design effect"[^>]*value="([^"]*)"/;
+    expect(form(o)).toContain('Lee &amp; Hancock’s (2026) test that the ICC is');
+    expect(form(o).match(field)?.[1]).toBe('1.1');
+    expect(form({ ...o, deff: 1.5 }).match(field)?.[1]).toBe('1.5');
+    expect(form({ ...o, levels: [{ cluster: 'w', slopes: [] }] })).not.toContain(
+      'Tolerable design effect',
+    );
+
+    const enter = (opts: LmmInput, text: string) => {
+      let saved: LmmInput | null = null;
+      const host = document.createElement('div');
+      const root = createRoot(host);
+      act(() =>
+        root.render(
+          createElement(t.Options, {
+            options: opts,
+            set: (next: LmmInput) => (saved = next),
+            ctx: ctx(),
+            disabled: false,
+          }),
+        ),
+      );
+      const input = host.querySelector(
+        'input[aria-label="Tolerable design effect"]',
+      ) as HTMLInputElement;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+          input,
+          text,
+        );
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      act(() => root.unmount());
+      return saved as LmmInput | null;
+    };
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    expect(enter(o, '1.5')).toEqual({ ...o, deff: 1.5 });
+    const back = enter({ ...o, deff: 1.5 }, '1.1')!;
+    expect(back).toEqual(o);
+    expect('deff' in back).toBe(false);
   });
 });

@@ -394,7 +394,7 @@ export function CompositesView({ r }: { r: CompositesResult }) {
           ),
           ...fitRows(equal),
         ]}
-        note={`Each composite the average of its components${r.standardized ? ' (standardised: z-scores)' : ''}; unstandardised estimates (standard errors), N = ${r.n} complete cases. The two-step approach forms the composites’ scores and fits the paths among them. The pseudo-indicator approach (Rose, Wagner, Mayer & Nagengast 2019), the refined Henseler–Ogasawara (H–O) specification (Yu, Schuberth & Henseler 2023, refining Schuberth 2023) and Henseler, Yu, Schamberger, Hancock & Schuberth’s (2025) phantom-variable and blended H–O specifications model the components and are saturated here, so they give the two-step estimates; their χ², AIC and BIC are on the components, not the scores. Their modified one-step approach (after Grace & Bollen 2008) regresses the outcomes’ components on the predictor composites, its paths the averages of those effects (:=), and so tests the composite model.${r.onestep ? ` ${r.onestep}` : ''}`}
+        note={`Each composite the average of its components${r.standardized ? ' (standardised: z-scores)' : ''}; unstandardised estimates (standard errors), N = ${r.n} complete cases, by ML whatever the model’s estimator and missing-data settings. The two-step approach forms the composites’ scores and fits the paths among them. The pseudo-indicator approach (Rose, Wagner, Mayer & Nagengast 2019), the refined Henseler–Ogasawara (H–O) specification (Yu, Schuberth & Henseler 2023, refining Schuberth 2023) and Henseler, Yu, Schamberger, Hancock & Schuberth’s (2025) phantom-variable and blended H–O specifications model the components and are saturated here, so they give the two-step estimates; their χ², AIC and BIC are on the components, not the scores. Their modified one-step approach (after Grace & Bollen 2008) regresses the outcomes’ components on the predictor composites, its paths the averages of those effects (:=), and so tests the composite model.${r.onestep ? ` ${r.onestep}` : ''}`}
       />
       <Table
         title="Free weights"
@@ -415,7 +415,11 @@ export function CompositesView({ r }: { r: CompositesResult }) {
           ),
           ...fitRows(free),
         ]}
-        note="The weights estimated: standardised paths and correlations (standard errors). The composites carry every covariance of their components with the rest of the model, so the χ² tests that. The refined H–O’s weights are the composite’s row of the inverse of its loadings, its last loading fixed at 1 (delta-method standard errors); the phantom-variable and blended H–O’s are scaled so the last component’s weight is 1 (no standard error), so only the ratios within a composite compare across the three."
+        note={`The weights estimated: standardised paths and correlations (standard errors). The composites carry every covariance of their components with the rest of the model, so the χ² tests that. The refined H–O’s weights are the composite’s row of the inverse of its loadings, its last loading fixed at 1 (delta-method standard errors); the phantom-variable and blended H–O’s are scaled so one component’s weight is 1 (no standard error): the last, as Henseler et al., unless the refined H–O puts its weight near zero, then the one with the largest weight. So only the ratios within a composite compare across the three.${COMPOSITE_FREE.filter(
+          ([k]) => r.free[k].failed,
+        )
+          .map(([k, label]) => ` ${label}: ${r.free[k].failed}`)
+          .join('')}`}
       />
     </div>
   );
@@ -470,6 +474,21 @@ export function compositesBlocked(ctx: AnalysisCtx): string | null {
   if (m.esem?.blocks.length || m.moderations.length)
     return 'Composite specifications need a model of composites and the paths among them only (no interactions or ESEM blocks).';
   if (m.ordered?.length) return 'Composite specifications are shown for continuous components.';
+  // (each specification is built from the composites and the paths alone: anything else drawn would be left out)
+  const endogenous = new Set(m.paths.map((p) => p.to));
+  const extras = [
+    // (a free covariance of two exogenous composites is in every specification already)
+    m.correlations?.some((c) => c.zero || endogenous.has(c.a) || endogenous.has(c.b)) &&
+      'covariances',
+    m.paths.some((p) => p.fixed !== undefined || p.label) && 'fixed or labelled paths',
+    (m.defined?.length || m.inequalities?.trim()) && 'defined parameters or constraints',
+    (m.copulas?.length || m.threeWay?.length) && 'copulas or three-way interactions',
+    (m.means?.length || m.parameters?.length || m.indicatorPaths?.length) &&
+      'means or other parameters',
+    (m.weights || m.cluster) && 'sampling weights or clusters',
+  ].filter(Boolean);
+  if (extras.length)
+    return `Composite specifications are built from the composites and the paths among them only: remove the ${extras.join(', ')} to compare them.`;
   if (m.constructs.some((k) => k.type !== 'composite' || k.covariate || k.components?.length))
     return 'Composite specifications need every construct to be a composite (an emergent variable) of observed components.';
   if (m.constructs.some((k) => k.indicators.length < 2))
@@ -564,6 +583,11 @@ export const ivAnalysis: AnalysisType<Record<string, never>, IvResult> = {
       return 'Equation-by-equation estimation is not available with latent interactions.';
     if (ctx.settings.missing === 'mi')
       return 'Equation-by-equation estimation is not available with multiple imputation; it uses complete cases.';
+    // (as ps_cb_iv refuses them)
+    if (m.ordered?.length)
+      return 'Equation-by-equation estimation is shown for continuous indicators; this model has ordinal ones.';
+    if (m.constructs.some((k) => k.type === 'composite'))
+      return 'Equation-by-equation estimation is for common-factor models; the model has composites.';
     return null;
   },
   fingerprint: (_o, ctx) => cbFingerprint(ctx),

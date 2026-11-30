@@ -220,7 +220,10 @@ export async function importedDataset(
     return null;
   };
   if (r.kind === 'osf') {
-    const bytes = await find(r.fileName);
+    // (a browser may rename a download, "… (1).sav": then the one .sav chosen; its SHA-256 is checked either way)
+    const ext = r.fileName.slice(r.fileName.lastIndexOf('.')).toLowerCase();
+    const same = files.filter((f) => base(f.name).endsWith(ext));
+    const bytes = (await find(r.fileName)) ?? (same.length === 1 ? same[0].bytes : null);
     if (!bytes) throw new Error(`Choose ${r.fileName}, the file downloaded from ${remoteHost(r)}.`);
     return { data: await osfDataset(bytes, r), fileName: r.fileName };
   }

@@ -592,6 +592,112 @@ describe('Monte Carlo card', () => {
     expect(out).toContain(names.join(', '));
     expect(out).toContain('Feng &amp; Hancock (2021)');
     expect(t.blocked(three, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toBeNull();
+    // (every case misses a wave: casewise deletion would leave no cases, for either kind of estimator)
+    const R = ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } });
+    const cbOnly = three.estimators.filter((e) => e.method === 'cb');
+    const plsOnly = three.estimators.filter((e) => e.method !== 'cb');
+    expect(cbOnly.length && plsOnly.length).toBeTruthy();
+    const casewise = (cb: 'casewise' | 'fiml', pls: 'casewise' | 'mean') => ({
+      ...three,
+      missing: { ...three.missing, cb, pls },
+    });
+    expect(t.blocked({ ...casewise('casewise', 'mean'), estimators: cbOnly }, R)).toMatch(
+      /casewise deletion leaves no cases: choose FIML/,
+    );
+    expect(t.blocked({ ...casewise('casewise', 'mean'), estimators: plsOnly }, R)).toBeNull();
+    expect(t.blocked({ ...casewise('fiml', 'casewise'), estimators: plsOnly }, R)).toMatch(
+      /casewise deletion leaves no cases: choose mean replacement/,
+    );
+    expect(t.blocked({ ...casewise('fiml', 'casewise'), estimators: cbOnly }, R)).toBeNull();
+  });
+
+  it('the wave-missing form: the shown share, the waves missed (clamped to W − 3) and when the fields show', () => {
+    const base = t.defaults(ctx());
+    const R = ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } });
+    const second = base.population.constructs[1];
+    /** The population with k waves (constructs) of three indicators each. */
+    const waves = (k: number) => ({
+      ...base.population,
+      constructs: [
+        ...base.population.constructs,
+        ...Array.from({ length: k - 2 }, (_, i) => ({
+          ...second,
+          name: `L${i}`,
+          indicators: second.indicators.map((x) => `${x}_${i}`),
+        })),
+      ],
+    });
+    const missing = (over: object) => ({
+      rate: 0.05,
+      mechanism: 'wave-missing' as const,
+      pls: 'mean' as const,
+      cb: 'fiml' as const,
+      ...over,
+    });
+    const form = (population: typeof base.population, m: ReturnType<typeof missing>) =>
+      renderToStaticMarkup(
+        <t.Options
+          options={{ ...base, population, missing: m }}
+          set={() => {}}
+          ctx={ctx()}
+          disabled={false}
+        />,
+      );
+    const rateField = /<input[^>]*max="50"[^>]*>/;
+    const skipField = /<input[^>]*min="1"[^>]*max="(\d+)"[^>]*value="(\d+)"[^>]*>/;
+    // (four waves: 9 of the 12 values in later waves, each missed by a third of the cases: 25%)
+    const four = form(waves(4), missing({ skip: 1 }));
+    expect(four.match(rateField)?.[0]).toContain('value="25"');
+    expect(four.match(rateField)?.[0]).toContain('disabled');
+    expect(four).toMatch(/of the 3 later waves/);
+    expect(four).toMatch(/order: A, B, L0, L1\./);
+    expect(four).toContain('each case misses one of the later waves');
+    expect(four).not.toContain('<option value="wave-missing" disabled');
+    // (a skip above the most allowed shows as the most: the share of one wave missed, not none)
+    const over = form(waves(4), missing({ skip: 5 }));
+    expect(over.match(rateField)?.[0]).toContain('value="25"');
+    expect(over).toContain('each case misses one of');
+    // (five waves: two missed, 12 of 15 values each missed by half the cases: 40%)
+    const five = form(waves(5), missing({ skip: 2 }));
+    expect(five.match(rateField)?.[0]).toContain('value="40"');
+    expect(five.match(skipField)?.slice(1)).toEqual(['2', '2']);
+    expect(five).toContain('each case misses 2 of the later waves');
+    expect(five).toContain('among every set of 2');
+    // (no skip stored: one wave)
+    const none = form(waves(5), missing({}));
+    expect(none.match(rateField)?.[0]).toContain('value="20"');
+    expect(none.match(skipField)?.slice(1)).toEqual(['2', '1']);
+    // (no missing values: neither the mechanism nor the waves; too few constructs: the design is offered disabled)
+    const off = form(waves(5), missing({ rate: 0, skip: 1 }));
+    expect(off).not.toContain('Waves each case misses');
+    expect(off).not.toContain('wave-missing-note');
+    expect(form(base.population, missing({ skip: 1 }))).toContain(
+      '<option value="wave-missing" disabled',
+    );
+    // (MCAR: the rate is the user's, not set by a design)
+    const mcar = form(waves(5), missing({ mechanism: 'MCAR', rate: 0.15 }));
+    expect(mcar.match(rateField)?.[0]).toContain('value="15"');
+    expect(mcar.match(rateField)?.[0]).not.toContain('disabled');
+    expect(mcar).toMatch(/% of the values<\/span>/);
+    expect(mcar).not.toContain('Waves each case misses');
+
+    // blocked: only with missing values; the count of waves in the message
+    expect(t.blocked({ ...base, missing: missing({ rate: 0, skip: 1 }) }, R)).toBeNull();
+    expect(t.blocked({ ...base, population: waves(5), missing: missing({ skip: 3 }) }, R)).toBe(
+      'With 5 waves a case can miss at most 2 of them, so that every pair of waves is measured together on some cases: lower the waves each case misses.',
+    );
+    expect(
+      t.blocked({ ...base, population: waves(5), missing: missing({ skip: 2 }) }, R),
+    ).toBeNull();
+    // (casewise deletion with both kinds of estimator: blocked for either)
+    expect(base.estimators.some((e) => e.method === 'cb')).toBe(true);
+    expect(base.estimators.some((e) => e.method !== 'cb')).toBe(true);
+    expect(
+      t.blocked({ ...base, population: waves(4), missing: missing({ cb: 'casewise' }) }, R),
+    ).toMatch(/choose FIML for CB-SEM/);
+    expect(
+      t.blocked({ ...base, population: waves(4), missing: missing({ pls: 'casewise' }) }, R),
+    ).toMatch(/choose mean replacement for PLS-SEM/);
   });
 
   it('the three-form design: the share is the design’s, the form lists each construct’s blocks', () => {

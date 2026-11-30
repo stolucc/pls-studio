@@ -5,28 +5,36 @@
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { statmodelUrl } from '../src/routes/exampleData.ts';
+import { OSF_FILES, osfUrlAllowed, statmodelUrl } from '../src/routes/exampleData.ts';
 import { startEnv, type TestEnv } from './helpers.ts';
 
 type Reply =
   | {
       status?: number;
-      body?: string | ReadableStream<Uint8Array>;
+      body?: string | ReadableStream<Uint8Array> | null;
       headers?: Record<string, string>;
     }
   | 'hang'
   | 'fail';
 let calls: { url: string; init: RequestInit }[] = [];
 let reply: Reply = {};
+/** Redirects by URL, answered before `reply` (status, Location). */
+let redirects: Record<string, [number, string | null]> = {};
 const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
   calls.push({ url: String(input), init });
+  const hop = redirects[String(input)];
+  if (hop)
+    return new Response(null, {
+      status: hop[0],
+      headers: hop[1] === null ? {} : { location: hop[1] },
+    });
   if (reply === 'fail') throw new TypeError('fetch failed');
   if (reply === 'hang') {
     return new Promise<Response>((_, reject) =>
       init.signal?.addEventListener('abort', () => reject(init.signal!.reason)),
     );
   }
-  return new Response(reply.body ?? 'y1 y2\n1 2\n', {
+  return new Response(reply.body === null ? null : (reply.body ?? 'y1 y2\n1 2\n'), {
     status: reply.status ?? 200,
     headers: reply.headers,
   });
@@ -58,6 +66,7 @@ afterAll(async () => {
 beforeEach(() => {
   calls = [];
   reply = {};
+  redirects = {};
 });
 
 const get = (path: string) => request(env.app).get(`/api/example-data/statmodel/${path}`);
@@ -210,8 +219,159 @@ describe('example data from OSF', () => {
     expect(Buffer.from(res.body).toString()).toBe(OSF_BODY);
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://osf.io/download/abcde/?version=1');
-    expect(calls[0].init.redirect).toBe('follow');
+    expect(calls[0].init.redirect).toBe('manual');
     expect(calls[0].init.credentials).toBeUndefined();
+
+    // OSF's redirect to its storage, followed by hand (a relative Location too)
+    calls = [];
+    redirects = {
+      'https://osf.io/download/abcde/?version=1': [
+        302,
+        'https://files.osf.io/v1/resources/x?version=1',
+      ],
+      'https://files.osf.io/v1/resources/x?version=1': [307, '/v1/resources/y?version=1'],
+    };
+    const followed = await osf('pinned').buffer(true);
+    expect(followed.status).toBe(200);
+    expect(Buffer.from(followed.body).toString()).toBe(OSF_BODY);
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://osf.io/download/abcde/?version=1',
+      'https://files.osf.io/v1/resources/x?version=1',
+      'https://files.osf.io/v1/resources/y?version=1',
+    ]);
+    expect(calls.every((c) => c.init.redirect === 'manual')).toBe(true);
+  });
+
+  it('never requests anything outside OSF: a redirect elsewhere, to http, a port or credentials is refused before it is followed', async () => {
+    reply = { body: OSF_BODY };
+    for (const target of [
+      'http://files.osf.io/v1/x',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://localhost/x',
+      'https://osf.io.evil.example/x',
+      'https://files.osf.io:8443/x',
+      'https://user:pw@files.osf.io/x',
+      'file:///etc/passwd',
+    ]) {
+      calls = [];
+      redirects = { 'https://osf.io/download/abcde/?version=1': [302, target] };
+      const res = await osf('pinned');
+      expect(res.status, target).toBe(502);
+      expect(res.body.error, target).toMatch(/outside OSF/);
+      expect(calls.map((c) => c.url)).toEqual(['https://osf.io/download/abcde/?version=1']);
+    }
+  });
+
+  it('gives up on a redirect loop, and on a redirect without a Location', async () => {
+    reply = { body: OSF_BODY };
+    redirects = {
+      'https://osf.io/download/abcde/?version=1': [302, 'https://files.osf.io/a'],
+      'https://files.osf.io/a': [302, 'https://osf.io/download/abcde/?version=1'],
+    };
+    const loop = await osf('pinned');
+    expect(loop.status).toBe(502);
+    expect(loop.body.error).toMatch(/without a usable redirect/);
+    // (the first request and five redirects, no more)
+    expect(calls).toHaveLength(6);
+    calls = [];
+    redirects = { 'https://osf.io/download/abcde/?version=1': [302, null] };
+    const empty = await osf('pinned');
+    expect(empty.status).toBe(502);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('names the request (User-Agent), and says why it refuses or gives up', async () => {
+    reply = { body: OSF_BODY };
+    await osf('pinned');
+    expect(new Headers(calls[0].init.headers).get('user-agent')).toBe(
+      'PLS Studio example data (no storage)',
+    );
+    expect((await osf('nothing')).body.error).toBe('Not one of the example files on OSF.');
+    // (a 4xx is an answer, not a redirect)
+    reply = { status: 400, body: OSF_BODY };
+    expect((await osf('pinned')).body.error).toBe('osf.io answered 400.');
+    // (300 is a redirect, 299 an answer)
+    redirects = { 'https://osf.io/download/abcde/?version=1': [300, null] };
+    expect((await osf('pinned')).body.error).toBe('osf.io answered 300 without a usable redirect.');
+    redirects = {};
+    reply = { status: 299, body: OSF_BODY };
+    expect((await osf('pinned')).body.error).toBe('osf.io answered 299.');
+    // (no body at all: an error answer, or an empty file, which is not the pinned one)
+    reply = { status: 404, body: null };
+    expect((await osf('pinned')).body.error).toBe('osf.io answered 404.');
+    reply = { body: null };
+    expect((await osf('pinned')).body.error).toMatch(/not the pinned one/);
+    reply = 'hang';
+    expect((await osf('pinned')).body.error).toBe('osf.io did not answer in time.');
+  });
+
+  it('stops reading a file larger than the pinned one at once, without waiting for the rest', async () => {
+    // (more bytes than pinned, then a stream that never ends: only the early stop answers before the timeout)
+    reply = {
+      body: new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(OSF_BODY + 'x'));
+        },
+      }),
+    };
+    const res = await osf('pinned');
+    expect(res.status).toBe(502);
+    expect(res.body.error).toMatch(/not the pinned one/);
+  });
+
+  it('caps the downloads in progress, shared with statmodel.com, and frees a slot when one ends', async () => {
+    reply = 'hang';
+    const [a, b, c] = await Promise.all([
+      osf('pinned'),
+      osf('pinned'),
+      new Promise((r) => setTimeout(r, 50)).then(() => osf('pinned')),
+    ]);
+    expect([a.status, b.status]).toEqual([504, 504]);
+    expect(c.status).toBe(503);
+    expect(c.headers['retry-after']).toBe('5');
+    expect(c.body.error).toMatch(/Busy/);
+    reply = { body: OSF_BODY };
+    expect((await osf('pinned')).status).toBe(200);
+    expect((await osf('pinned')).status).toBe(200);
+  });
+
+  it('pins the Burgoyne et al. file: OSF’s download URL, its size and SHA-256', () => {
+    const f = OSF_FILES.burgoyne2019;
+    expect(f.url).toBe('https://osf.io/download/65gw9/?version=1');
+    expect(osfUrlAllowed(new URL(f.url))).toBe(true);
+    expect(f.bytes).toBe(39296);
+    expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(Object.keys(OSF_FILES)).toEqual(['burgoyne2019']);
+  });
+
+  it('allows https URLs on OSF’s hosts only', () => {
+    expect(osfUrlAllowed(new URL('https://user@files.osf.io/x'))).toBe(false);
+    expect(osfUrlAllowed(new URL('https://:pw@files.osf.io/x'))).toBe(false);
+    expect(osfUrlAllowed(new URL('https://osf.io/download/65gw9/?version=1'))).toBe(true);
+    expect(osfUrlAllowed(new URL('https://files.osf.io/v1/resources/ndquz'))).toBe(true);
+    expect(osfUrlAllowed(new URL('https://files.osf.io:443/v1'))).toBe(true);
+    expect(
+      osfUrlAllowed(
+        new URL(
+          'https://idvyorynw6xy.compat.objectstorage.us-ashburn-1.oraclecloud.com/cos-prod/1bdc?X-Amz-Expires=60',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      osfUrlAllowed(
+        new URL('https://evil.example/x.compat.objectstorage.us-ashburn-1.oraclecloud.com'),
+      ),
+    ).toBe(false);
+    expect(
+      osfUrlAllowed(
+        new URL('https://a.compat.objectstorage.us-ashburn-1.oraclecloud.com.evil.example/'),
+      ),
+    ).toBe(false);
+    expect(osfUrlAllowed(new URL('https://objectstorage.us-ashburn-1.oraclecloud.com/'))).toBe(
+      false,
+    );
+    expect(osfUrlAllowed(new URL('https://api.osf.io/v2'))).toBe(false);
+    expect(osfUrlAllowed(new URL('http://osf.io/x'))).toBe(false);
   });
 
   it('sends nothing but the pinned file: another file of the same or another size is refused', async () => {

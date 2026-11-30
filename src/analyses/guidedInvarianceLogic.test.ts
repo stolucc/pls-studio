@@ -276,6 +276,10 @@ describe('RMSEA_D (Savalei, Brace & Fouladi 2024; Beribisky & Hancock 2024)', ()
     expect(rmseaD({ chisqDiff: 23, dfDiff: 3, equivalent: true }, [200, 200])).toBeUndefined();
     expect(rmseaD({ dfDiff: 3 }, [200, 200])).toBeUndefined();
     expect(rmseaD({ chisqDiff: 23, dfDiff: 0 }, [200, 200])).toBeUndefined();
+    // (one group: G = 1; no cases beyond one a group, or none at all: no N − G to divide by)
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 3 }, [400])).toBeCloseTo(Math.sqrt(20 / (3 * 399)), 12);
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 3 }, [1, 1])).toBeUndefined();
+    expect(rmseaD({ chisqDiff: 23, dfDiff: 3 }, [])).toBeUndefined();
   });
 
   it('matches desktop lavaan on the example’s data: ΔRMSEA within Chen’s cut-off, RMSEA_D not', () => {

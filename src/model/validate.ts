@@ -1682,6 +1682,10 @@ function checkConstraints(v: Ctx): Issue[] {
     err(
       `The small-sample correction (${model.meatHc}) is for MLR’s sandwich standard errors: choose MLR, or turn the correction off on the Troubleshoot tab.`,
     );
+  if (method.method === 'cbsem' && model.meatHc && (model.cluster || model.multilevel))
+    err(
+      `The small-sample correction (${model.meatHc}) is for independent observations: lavaan has none for clustered or two-level data. Turn it off on the Troubleshoot tab.`,
+    );
   if (usesConstraints(model)) {
     if (method.method !== 'cbsem')
       warn(

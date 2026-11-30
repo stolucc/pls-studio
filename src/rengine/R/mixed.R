@@ -144,7 +144,7 @@ ps_lmm <- function(req_json, export = FALSE) {
       packages,
       inputs,
       body,
-      c("summary(fit)", "icc", "c(F = f_obs, n0 = n0, ICC_upper_90 = icc_upper, bound = icc_bound)", "r2", if (length(S)) "slope_test", ps_emm_report(emm))
+      c("summary(fit)", "icc", "if (exists(\"icc_upper\")) c(F = f_obs, n0 = n0, ICC_upper_90 = icc_upper, bound = icc_bound)", "r2", if (length(S)) "slope_test", ps_emm_report(emm))
     ))
   }
   env <- ps_run(body, inputs)

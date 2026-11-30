@@ -6,9 +6,10 @@
 // GET /api/example-data/statmodel/:chap/:file
 // GET /api/example-data/osf/:key
 //
-// OSF: the key must be one of OSF_FILES, whose download URL is a constant; OSF answers it with redirects to its
-// storage, which are followed (https only), and the file is passed on only when its size and SHA-256 are the pinned
-// ones, so whatever the redirects lead to, nothing but that exact file is ever sent.
+// OSF: the key must be one of OSF_FILES, whose download URL is a constant; OSF answers it with a redirect to its
+// storage, which is followed by hand, each hop checked (https, an OSF host of OSF_HOSTS or its storage, the default port, no
+// credentials; at most OSF_MAX_REDIRECTS), so the server never requests anything outside OSF; and the file is passed
+// on only when its size and SHA-256 are the pinned ones, so nothing but that exact file is ever sent.
 //
 // Against server-side request forgery: the upstream origin is a constant; the path must be one of the guide's
 // example files (chapN/exN.M….inp|.dat, the chapter its own, nothing else: no "..", no encoded slashes, no query);
@@ -34,6 +35,28 @@ export const OSF_FILES: Record<string, { url: string; bytes: number; sha256: str
     sha256: '1bdc4caead73c5f13d854365aed17ecd41c1cbb9ae60677b889a83b7481bd541',
   },
 };
+
+/** The hosts the OSF downloads and their redirects may lead to (osf.io redirects to files.osf.io). */
+export const OSF_HOSTS: ReadonlySet<string> = new Set(['osf.io', 'files.osf.io']);
+/**
+ * OSF's file storage, where files.osf.io redirects with a signed URL: Oracle Cloud object storage (2026-11). Should OSF
+ * move its storage, the route fails closed (502) until this is updated; the example can still be opened from the file
+ * downloaded by hand.
+ */
+export const OSF_STORAGE_HOST = /^[a-z0-9-]+\.compat\.objectstorage\.[a-z0-9-]+\.oraclecloud\.com$/;
+/** Redirects followed for an OSF download (OSF answers with one). */
+export const OSF_MAX_REDIRECTS = 5;
+
+/** Whether an OSF download (or a redirect of it) may be requested: https, an OSF or OSF storage host, the default port, no credentials. */
+export function osfUrlAllowed(url: URL): boolean {
+  return (
+    url.protocol === 'https:' &&
+    (OSF_HOSTS.has(url.hostname) || OSF_STORAGE_HOST.test(url.hostname)) &&
+    url.port === '' &&
+    url.username === '' &&
+    url.password === ''
+  );
+}
 
 export interface ExampleDataOptions {
   /** (tests) the fetch to use */
@@ -173,13 +196,24 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
       inFlight++;
       const signal = AbortSignal.timeout(timeoutMs);
       try {
-        const up = await doFetch(pinned.url, {
-          redirect: 'follow',
-          signal,
-          headers: { 'User-Agent': 'PLS Studio example data (no storage)' },
-        });
-        // (the redirects' end must be https too; a fake fetch in the tests has no url)
-        if (up.status !== 200 || (up.url && !up.url.startsWith('https://'))) {
+        // (the redirects followed by hand: every URL requested is checked first, so none leaves OSF)
+        let url = new URL(pinned.url);
+        let up: Response;
+        for (let hop = 0; ; hop++) {
+          if (!osfUrlAllowed(url)) throw new Upstream(502, 'osf.io redirected outside OSF.');
+          up = await doFetch(url, {
+            redirect: 'manual',
+            signal,
+            headers: { 'User-Agent': 'PLS Studio example data (no storage)' },
+          });
+          if (up.status < 300 || up.status >= 400) break;
+          await up.body?.cancel().catch(() => {});
+          const location = up.headers.get('location');
+          if (!location || hop >= OSF_MAX_REDIRECTS)
+            throw new Upstream(502, `osf.io answered ${up.status} without a usable redirect.`);
+          url = new URL(location, url);
+        }
+        if (up.status !== 200) {
           await up.body?.cancel().catch(() => {});
           throw new Upstream(502, `osf.io answered ${up.status}.`);
         }

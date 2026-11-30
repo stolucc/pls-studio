@@ -1,5 +1,6 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type ModelState } from '../model/project';
 import {
   bollenStineAnalysis as bs,
@@ -12,7 +13,49 @@ import {
   scoreWeightsAnalysis as sw,
 } from './cbModel';
 import { quantileOf } from '../engine/stats';
-import type { AnalysisCtx } from './types';
+import type { AnalysisCtx, OptionsProps } from './types';
+import type { CompositesResult } from '../rengine/cbExtras';
+
+// (the R calls of the cards: stand-ins that echo what they were given)
+const extras = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+vi.mock('../rengine/cbExtras', () => {
+  const echo =
+    (fn: string) =>
+    async (...args: unknown[]) => {
+      extras.calls.push([fn, ...args]);
+      return fn;
+    };
+  return {
+    compositesR: echo('compositesR'),
+    compositesScriptR: echo('compositesScriptR'),
+    ivR: echo('ivR'),
+    ivScriptR: echo('ivScriptR'),
+    samR: echo('samR'),
+    samScriptR: echo('samScriptR'),
+  };
+});
+
+/** The tables of rendered markup: header cells, body rows' cells and the note, as text. */
+const tablesOf = (html: string) =>
+  [
+    ...html.matchAll(
+      /<table[^>]*>([\s\S]*?)<\/table>(?:<div class="table-note">([\s\S]*?)<\/div>)?/g,
+    ),
+  ].map(([, body, note]) => {
+    const cells = (row: string, tag: string) =>
+      [...row.matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map(([, t]) =>
+        t
+          .replace(/<[^>]+>/g, '')
+          .replace(/&amp;/g, '&')
+          .trim(),
+      );
+    const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, r]) => r);
+    return {
+      head: cells(rows[0], 'th'),
+      rows: rows.slice(1).map((r) => cells(r, 'td')),
+      note: (note ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'),
+    };
+  });
 
 const col = (...v: number[]) => Float64Array.from(v);
 const K = (id: string, inds: string[]) => ({
@@ -174,6 +217,29 @@ describe('CB-SEM model cards', () => {
     expect(text).toContain('Bogaert, Loh &amp; Rosseel 2026');
     // (no standard error: the estimate alone)
     expect(text).toMatch(/0\.500 (?!\()/);
+    const [t] = tablesOf(renderToStaticMarkup(<sam.View result={r} options={{}} current />));
+    expect(t.head).toEqual([
+      'Path',
+      'Full SEM',
+      'SAM, local',
+      'SAM, global',
+      'FSR, regression scores',
+      'FSR, Bartlett scores',
+      'FSR, Skrondal–Laake',
+      'Consistent FSR',
+    ]);
+    expect(t.rows).toEqual([
+      [
+        'A → B',
+        '0.500 (0.100)',
+        '0.490 (0.110)',
+        '0.510 (0.100)',
+        '0.450 (0.050)',
+        '0.400 (0.060)',
+        '0.500',
+        '0.480 (0.120)',
+      ],
+    ]);
   });
 
   it('structural after measurement with a latent interaction: not blocked; local SAM, LMS and QML side by side', () => {
@@ -227,6 +293,30 @@ describe('CB-SEM model cards', () => {
     expect(iv.blocked({}, ctx({ settings: { ...settings, missing: 'mi' } }))).toMatch(
       /multiple imputation|Fix the model first/,
     );
+    // (what ps_cb_iv refuses: ordinal indicators, composites)
+    expect(
+      iv.blocked(
+        {},
+        ctx({
+          model: { ...model, ordered: ['a1'] },
+          settings: { ...settings, estimator: 'WLSMV', missing: 'casewise' },
+        }),
+      ),
+    ).toMatch(/shown for continuous indicators/);
+    expect(
+      iv.blocked(
+        {},
+        ctx({
+          model: {
+            ...model,
+            constructs: [
+              { ...model.constructs[0], type: 'composite', mode: 'B' },
+              model.constructs[1],
+            ],
+          },
+        }),
+      ),
+    ).toMatch(/common-factor models/);
     const e = (est: number, se: number) => ({ est, se });
     const r = {
       n: 75,
@@ -358,6 +448,52 @@ describe('CB-SEM model cards', () => {
         }),
       ),
     ).toMatch(/at least two components|Fix the model first/);
+    // (anything drawn besides composites and paths would be left out of the specifications: blocked)
+    const extra = (over: Partial<ModelState>) =>
+      comp.blocked(o, ctx({ model: { ...composites, ...over } }));
+    expect(extra({ correlations: [{ id: 'c', kind: 'construct', a: 'X', b: 'Y' }] })).toBeNull();
+    for (const [over, what] of [
+      [
+        { correlations: [{ id: 'c', kind: 'construct', a: 'X', b: 'Y', zero: true }] },
+        'covariances',
+      ],
+      [
+        { paths: [{ ...composites.paths[0], label: 'g1' }, composites.paths[1]] },
+        'fixed or labelled paths',
+      ],
+      [
+        { paths: [{ ...composites.paths[0], fixed: 0 }, composites.paths[1]] },
+        'fixed or labelled paths',
+      ],
+      [
+        {
+          paths: [{ ...composites.paths[0], label: 'g1' }, composites.paths[1]],
+          inequalities: 'g1 > 0',
+        },
+        'defined parameters or constraints',
+      ],
+      [{ cluster: 'other' }, 'sampling weights or clusters'],
+      [{ weights: 'other' }, 'sampling weights or clusters'],
+    ] as [Partial<ModelState>, string][])
+      expect(extra(over), what).toMatch(new RegExp(`remove the .*${what}`));
+    expect(extra({ inequalities: '  ' })).toBeNull();
+    // (two outcomes: their disturbances' covariance is not in the specifications)
+    const twoOut = {
+      ...composites,
+      paths: [
+        { id: 'p', from: 'X', to: 'Y' },
+        { id: 'q', from: 'X', to: 'Z' },
+      ],
+    };
+    expect(comp.blocked(o, ctx({ model: twoOut }))).toBeNull();
+    expect(
+      comp.blocked(
+        o,
+        ctx({
+          model: { ...twoOut, correlations: [{ id: 'c', kind: 'construct', a: 'Y', b: 'Z' }] },
+        }),
+      ),
+    ).toMatch(/remove the covariances/);
     // (the option is part of the fingerprint: changing it makes a result stale)
     expect(comp.fingerprint(o, ctx({ model: composites }))).not.toBe(
       comp.fingerprint({ standardize: false }, ctx({ model: composites })),
@@ -445,6 +581,19 @@ describe('CB-SEM model cards', () => {
       />,
     );
     expect(mediated).toContain('A composite is both predicted and predicting.');
+    // (an equivalent specification lavaan did not solve: empty cells, and why)
+    const failed = renderToStaticMarkup(
+      <comp.View
+        result={{
+          ...r,
+          free: { ...r.free, phantom: { ...r.free.phantom, failed: 'lavaan did not reach it.' } },
+        }}
+        options={o}
+        current
+      />,
+    );
+    expect(failed).toContain('Phantom-variable H–O: lavaan did not reach it.');
+    expect(text).not.toContain('did not reach');
   });
 
   it('validate options from files', () => {
@@ -497,5 +646,415 @@ describe('the CB extras fingerprint', () => {
     });
     expect(cbFingerprint(ctx(d1))).not.toBe(cbFingerprint(ctx(d2)));
     expect(cbFingerprint(ctx(d1))).toBe(cbFingerprint(ctx({ ...d1 })));
+  });
+});
+
+describe('the composite specifications, SAM and equation-by-equation cards in detail', () => {
+  const C = (id: string, inds: string[]) => ({
+    ...K(id, inds),
+    type: 'composite' as const,
+    mode: 'B' as const,
+  });
+  const composites: ModelState = {
+    constructs: [C('X', ['a1', 'a2']), C('Y', ['a3', 'b1']), C('Z', ['b2', 'b3'])],
+    paths: [
+      { id: 'p', from: 'X', to: 'Z' },
+      { id: 'q', from: 'Y', to: 'Z' },
+    ],
+    moderations: [],
+  };
+  const o = { standardize: true };
+  const blocked = (over: Partial<ModelState>, s: Partial<AnalysisCtx['settings']> = {}) =>
+    comp.blocked(o, ctx({ model: { ...composites, ...over }, settings: { ...settings, ...s } }));
+  const remove = (what: string) =>
+    `Composite specifications are built from the composites and the paths among them only: remove the ${what} to compare them.`;
+
+  it('composite specifications: what is blocked, named after the card', () => {
+    expect(blocked({}, { method: 'pls' })).toBe(
+      'Composite specifications is for CB-SEM models: switch the model to CB-SEM (Model tab).',
+    );
+    // (one covariance left out is enough; the free covariance of two exogenous composites is fine)
+    expect(
+      blocked({
+        correlations: [
+          { id: 'c', kind: 'construct', a: 'X', b: 'Y' },
+          { id: 'd', kind: 'construct', a: 'X', b: 'Y', zero: true },
+        ],
+      }),
+    ).toBe(remove('covariances'));
+    expect(blocked({ means: [{ id: 'm', target: 'a1' }] })).toBe(
+      remove('means or other parameters'),
+    );
+    expect(
+      blocked({ parameters: [{ id: 'v', kind: 'variance', target: 'a1', indicator: true }] }),
+    ).toBe(remove('means or other parameters'));
+    // (a direct effect on a factor's indicator: left out too, before the constructs are checked)
+    expect(
+      blocked({
+        constructs: [C('X', ['a1', 'a2']), C('Z', ['b2', 'b3']), K('W', ['a3', 'b1', 'other'])],
+        paths: [
+          { id: 'p', from: 'X', to: 'Z' },
+          { id: 'w', from: 'W', to: 'Z' },
+        ],
+        indicatorPaths: [{ id: 'i', from: 'X', to: 'other' }],
+      }),
+    ).toBe(remove('means or other parameters'));
+    // (each thing to remove named, comma-separated)
+    expect(
+      blocked({
+        paths: [{ ...composites.paths[0], label: 'g' }, composites.paths[1]],
+        defined: [{ id: 'd', name: 'dd', expr: 'g*2' }],
+        cluster: 'other',
+      }),
+    ).toBe(
+      remove(
+        'fixed or labelled paths, defined parameters or constraints, sampling weights or clusters',
+      ),
+    );
+    // (a factor among composites)
+    expect(
+      blocked({ constructs: [K('X', ['a1', 'a2', 'other']), ...composites.constructs.slice(1)] }),
+    ).toBe(
+      'Composite specifications need every construct to be a composite (an emergent variable) of observed components.',
+    );
+    expect(blocked({ paths: [] })).toBe('Draw at least one path between composites.');
+    expect(blocked({ paths: composites.paths.slice(0, 1) })).toBe(
+      'Every composite must be on a path: a composite with free weights cannot be isolated.',
+    );
+  });
+
+  it('composite specifications: the card, its option, fingerprint, R calls and summary', async () => {
+    expect(comp.id).toBe('cbcomposites');
+    expect(comp.title).toBe('Composite specifications');
+    expect(comp.sub).toContain('Henseler–Ogasawara');
+    expect(comp.group).toBe('CB-SEM model');
+    expect(comp.fitsModel).toBe(false);
+    const c = ctx({ model: composites });
+    expect(comp.fingerprint(o, c)).toBe(cbFingerprint(c, [1]));
+    expect(comp.fingerprint({ standardize: false }, c)).toBe(cbFingerprint(c, [0]));
+    expect(comp.summary(o)).toBe('equal and free weights, standardised components');
+    expect(comp.summary({ standardize: false })).toBe('equal and free weights');
+    extras.calls = [];
+    expect(await comp.run(o, c, () => {})).toBe('compositesR');
+    expect(await comp.script!({ standardize: false }, c)).toBe('compositesScriptR');
+    expect(extras.calls[0][2]).toBe(true);
+    expect(extras.calls[1][2]).toBe(false);
+    expect(extras.calls[0][1]).toMatchObject({
+      missing: settings.missing,
+      estimator: settings.estimator,
+    });
+    expect(
+      (extras.calls[0][1] as { spec: { constructs: { name: string }[] } }).spec.constructs.map(
+        (k) => k.name,
+      ),
+    ).toEqual(['X', 'Y', 'Z']);
+    const html = (standardize: boolean) =>
+      renderToStaticMarkup(
+        <comp.Options options={{ standardize }} set={() => {}} ctx={c} disabled={!standardize} />,
+      );
+    expect(html(true)).toMatch(/<input type="checkbox" checked=""/);
+    expect(html(false)).not.toContain('checked');
+    expect(html(false)).toContain('<fieldset class="card-options" disabled=""');
+    expect(html(true)).not.toContain('disabled');
+    expect(html(true)).toContain('Standardise the components (z-scores) first');
+    // (the checkbox sets the option)
+    const set = vi.fn();
+    const Options = comp.Options as (p: OptionsProps<{ standardize: boolean }>) => ReactElement;
+    const fieldset = Options({ options: o, set, ctx: c, disabled: false }) as ReactElement<{
+      children: ReactElement<{ children: ReactElement<{ onChange: (e: unknown) => void }>[] }>[];
+    }>;
+    const input = fieldset.props.children[1].props.children[0];
+    input.props.onChange({ target: { checked: false } });
+    expect(set).toHaveBeenCalledWith({ standardize: false });
+  });
+
+  const fitOf = (k: number) => ({
+    paths: [
+      { est: k / 10, se: 0.01 },
+      { est: null, se: 0.02 },
+    ],
+    covariances: [{ est: k / 100, se: null }],
+    fit: { chisq: k, df: k + 1, rmsea: k + 0.1, srmr: k + 0.2, aic: k + 0.3, bic: k + 0.4 },
+    r2: { Z: k / 1000 },
+  });
+  const result = (over: Partial<CompositesResult> = {}): CompositesResult => ({
+    n: 244,
+    paths: [
+      { from: 'X', to: 'Z' },
+      { from: 'Y', to: 'Z' },
+    ],
+    covariances: [{ a: 'X', b: 'Y' }],
+    outcomes: ['Z'],
+    standardized: true,
+    onestep: null,
+    equal: {
+      twostep: fitOf(1),
+      onestep: { ...fitOf(2), r2: null },
+      pseudo: fitOf(3),
+      refined: fitOf(4),
+      phantom: fitOf(5),
+      blended: fitOf(6),
+    },
+    free: {
+      refined: { ...fitOf(7), weights: [{ composite: 'X', component: 'a1', est: 1.5, se: 0.2 }] },
+      phantom: { ...fitOf(8), weights: [{ composite: 'X', component: 'a1', est: 1.6, se: null }] },
+      blended: { ...fitOf(9), weights: [] },
+    },
+    warnings: [],
+    engine: null as never,
+    ...over,
+  });
+  const view = (r: CompositesResult) =>
+    tablesOf(renderToStaticMarkup(<comp.View result={r} options={o} current />));
+
+  it('composite specifications: every specification in its own column, its estimates, fit and R²', () => {
+    const [equal, free] = view(result());
+    expect(equal.head).toEqual([
+      '',
+      'Two-step',
+      'Modified one-step',
+      'Pseudo-indicator',
+      'Refined H–O',
+      'Phantom-variable H–O',
+      'Blended H–O',
+    ]);
+    expect(equal.rows).toEqual([
+      [
+        'X → Z',
+        '0.100 (0.010)',
+        '0.200 (0.010)',
+        '0.300 (0.010)',
+        '0.400 (0.010)',
+        '0.500 (0.010)',
+        '0.600 (0.010)',
+      ],
+      // (no estimate: empty)
+      ['Y → Z', '—', '—', '—', '—', '—', '—'],
+      ['X ↔ Y', '0.010', '0.020', '0.030', '0.040', '0.050', '0.060'],
+      ['χ² (df)', '1.000 (2)', '2.000 (3)', '3.000 (4)', '4.000 (5)', '5.000 (6)', '6.000 (7)'],
+      ['RMSEA', '1.100', '2.100', '3.100', '4.100', '5.100', '6.100'],
+      ['SRMR', '1.200', '2.200', '3.200', '4.200', '5.200', '6.200'],
+      ['AIC', '1.300', '2.300', '3.300', '4.300', '5.300', '6.300'],
+      ['BIC', '1.400', '2.400', '3.400', '4.400', '5.400', '6.400'],
+      // (the one-step approach has no R²)
+      ['R² Z', '0.001', '—', '0.003', '0.004', '0.005', '0.006'],
+    ]);
+    expect(free.head).toEqual(['', 'Refined H–O', 'Phantom-variable H–O', 'Blended H–O']);
+    expect(free.rows).toEqual([
+      // (the refined H–O's weights label the rows; a specification without that weight: empty)
+      ['w a1 (X)', '1.500 (0.200)', '1.600', '—'],
+      ['X → Z', '0.700 (0.010)', '0.800 (0.010)', '0.900 (0.010)'],
+      ['Y → Z', '—', '—', '—'],
+      ['X ↔ Y', '0.070', '0.080', '0.090'],
+      ['χ² (df)', '7.000 (8)', '8.000 (9)', '9.000 (10)'],
+      ['RMSEA', '7.100', '8.100', '9.100'],
+      ['SRMR', '7.200', '8.200', '9.200'],
+      ['AIC', '7.300', '8.300', '9.300'],
+      ['BIC', '7.400', '8.400', '9.400'],
+      ['R² Z', '0.007', '0.008', '0.009'],
+    ]);
+    expect(equal.note).toMatch(
+      /^Each composite the average of its components \(standardised: z-scores\); /,
+    );
+    expect(equal.note).toMatch(/N = 244 complete cases/);
+    expect(equal.note).toMatch(/and so tests the composite model\.$/);
+    // (no failed specification: the note ends with its explanation)
+    expect(free.note).toMatch(/So only the ratios within a composite compare across the three\.$/);
+  });
+
+  it('composite specifications: no one-step column values when it is missing, and why; unstandardised; failed specifications', () => {
+    const [equal] = view(
+      result({
+        standardized: false,
+        onestep: 'A composite is both predicted and predicting.',
+        equal: { ...result().equal, onestep: undefined },
+        outcomes: [],
+      }),
+    );
+    expect(equal.rows.map((r) => r[2])).toEqual(['—', '—', '—', '—', '—', '—', '—', '—']);
+    expect(equal.rows.map((r) => r[0])).toEqual([
+      'X → Z',
+      'Y → Z',
+      'X ↔ Y',
+      'χ² (df)',
+      'RMSEA',
+      'SRMR',
+      'AIC',
+      'BIC',
+    ]);
+    expect(equal.note).toMatch(/^Each composite the average of its components; /);
+    expect(equal.note).toMatch(
+      /and so tests the composite model\. A composite is both predicted and predicting\.$/,
+    );
+    const failed = result();
+    failed.free.phantom.failed = 'Not reached.';
+    failed.free.blended.failed = 'Not reached either.';
+    const [, free] = view(failed);
+    expect(free.note).toMatch(
+      /compare across the three\. Phantom-variable H–O: Not reached\. Blended H–O: Not reached either\.$/,
+    );
+  });
+
+  it('SAM with latent interactions: the columns, a method without an estimate empty', () => {
+    const r = {
+      n: 2000,
+      interaction: true,
+      paths: [
+        {
+          from: 'X',
+          to: 'Y',
+          local: { est: 0.715, se: 0.029 },
+          lms: { est: 0.718, se: null },
+          qml: { est: null, se: 0.03 },
+        },
+        { from: 'X × Z', to: 'Y', local: { est: 0.2, se: 0.01 } },
+      ],
+      warnings: [],
+      engine: null as never,
+    };
+    const [t] = tablesOf(
+      renderToStaticMarkup(<sam.View result={r as never} options={{}} current />),
+    );
+    expect(t.head).toEqual(['Path', 'SAM, local', 'LMS (modsem)', 'QML (modsem)']);
+    expect(t.rows).toEqual([
+      ['X → Y', '0.715 (0.029)', '0.718', '—'],
+      ['X × Z → Y', '0.200 (0.010)', '—', '—'],
+    ]);
+    expect(t.note).toMatch(/^Unstandardised estimates \(standard errors\), N = 2000\. /);
+  });
+
+  const e = (est: number | null, se: number | null) => ({ est, se });
+  const ivResult = {
+    n: 75,
+    parameters: [
+      {
+        lhs: 'B',
+        op: '~' as const,
+        rhs: 'A',
+        ml: e(0.1, 0.01),
+        tsls: e(0.2, 0.02),
+        liml: e(0.3, null),
+        fuller: e(null, 0.03),
+        js: e(0.5, 0.05),
+        jsa: e(0.6, 0.06),
+      },
+    ],
+    equations: [
+      {
+        lhs: 'B',
+        rhs: ['A', 'C'],
+        dv: 'b1',
+        regressors: ['a1', 'c1'],
+        instruments: ['a2', 'a3'],
+        sargan: 8.08,
+        sarganDf: 2,
+        sarganP: 0.0045,
+      },
+      {
+        lhs: 'a2',
+        rhs: ['A'],
+        dv: 'a2',
+        regressors: ['a1'],
+        instruments: ['b1'],
+        sargan: null,
+        sarganDf: null,
+        sarganP: null,
+      },
+    ],
+    tests: {
+      tsls: { chisq: 1, df: 11, p: 0.5 },
+      liml: { chisq: 2, df: 12, p: 0.04 },
+      fuller: { chisq: 3, df: 13, p: 0.3 },
+      js: { chisq: 4, df: 14, p: 0.2 },
+      jsa: { chisq: 5, df: 15, p: 0.1 },
+    },
+    warnings: [],
+    engine: null as never,
+  };
+
+  it('equation-by-equation estimators: the tables cell by cell', () => {
+    const [est, eqs, tests] = tablesOf(
+      renderToStaticMarkup(<iv.View result={ivResult} options={{}} current />),
+    );
+    expect(est.head).toEqual(['Parameter', 'ML', '2SLS', 'LIML', 'Fuller', 'JS', 'JSA']);
+    expect(est.rows).toEqual([
+      ['A → B', '0.100 (0.010)', '0.200 (0.020)', '0.300', '—', '0.500 (0.050)', '0.600 (0.060)'],
+    ]);
+    expect(est.note).toMatch(/^Unstandardised estimates \(standard errors\), N = 75\. /);
+    expect(eqs.head).toEqual(['Equation', 'Estimated as', 'Instruments', 'Sargan χ²', 'df', 'p']);
+    expect(eqs.rows).toEqual([
+      ['B ← A + C', 'b1 ← a1 + c1', 'a2, a3', '8.080', '2', '0.004 **'],
+      ['a2 ← A', 'a2 ← a1', 'b1', '—', '—', '—'],
+    ]);
+    expect(tests.head).toEqual(['', '2SLS', 'LIML', 'Fuller', 'JS', 'JSA']);
+    expect(tests.rows).toEqual([
+      ['χ²', '1.000', '2.000', '3.000', '4.000', '5.000'],
+      ['df', '11', '12', '13', '14', '15'],
+      ['p', '0.500', '0.040 *', '0.300', '0.200', '0.100'],
+    ]);
+  });
+
+  it('equation-by-equation estimators: the card, what is blocked, its fingerprint, R calls and summary', async () => {
+    expect(iv.id).toBe('cbiv');
+    expect(iv.title).toBe('Equation-by-equation estimators');
+    expect(iv.sub).toContain('James-Stein');
+    expect(iv.group).toBe('CB-SEM model');
+    expect(iv.fitsModel).toBe(true);
+    expect(iv.defaults(ctx())).toEqual({});
+    expect(iv.parseOptions({ x: 1 })).toEqual({});
+    expect(iv.parseOptions('x')).toBeNull();
+    expect(iv.summary({})).toBe('ML, 2SLS, LIML, Fuller, JS, JSA');
+    expect(iv.fingerprint({}, ctx())).toBe(cbFingerprint(ctx()));
+    expect(iv.fingerprint({}, ctx())).toBeTruthy();
+    const hint = renderToStaticMarkup(
+      <iv.Options options={{}} set={() => {}} ctx={ctx()} disabled={false} />,
+    );
+    expect(hint).toContain('The model estimated equation by equation');
+    expect(hint).toContain(`estimated with ${settings.estimator} (Model settings).`);
+    extras.calls = [];
+    expect(await iv.run({}, ctx(), () => {})).toBe('ivR');
+    expect(await iv.script!({}, ctx())).toBe('ivScriptR');
+    expect(extras.calls.map((c) => c[0])).toEqual(['ivR', 'ivScriptR']);
+    expect(extras.calls[0][1]).toMatchObject({ estimator: settings.estimator });
+    // (SAM's R calls too)
+    expect(await sam.run({}, ctx(), () => {})).toBe('samR');
+    expect(await sam.script!({}, ctx())).toBe('samScriptR');
+    expect(iv.blocked({}, ctx({ settings: { ...settings, method: 'pls' } }))).toBe(
+      'Equation-by-equation estimation is for CB-SEM models: switch the model to CB-SEM (Model tab).',
+    );
+    expect(iv.blocked({}, ctx({ settings: { ...settings, missing: 'mi' } }))).toBe(
+      'Equation-by-equation estimation is not available with multiple imputation; it uses complete cases.',
+    );
+    expect(
+      iv.blocked(
+        {},
+        ctx({ model: { ...model, multilevel: { column: 'other', between: 'same' } } }),
+      ),
+    ).toBe('Equation-by-equation estimation is not available for two-level models.');
+    expect(
+      iv.blocked(
+        {},
+        ctx({
+          model: {
+            ...model,
+            paths: [],
+            esem: { blocks: [{ id: 'e', constructs: ['A', 'B'] }], rotation: 'geomin' },
+          },
+        }),
+      ),
+    ).toBe('Equation-by-equation estimation is not available with ESEM blocks.');
+    expect(
+      iv.blocked(
+        {},
+        ctx({
+          model: {
+            ...model,
+            constructs: [...model.constructs, K('C', ['a1', 'b1', 'other'])],
+            paths: [...model.paths, { id: 'q', from: 'C', to: 'B' }],
+            moderations: [{ id: 'm', moderator: 'C', path: 'p' }],
+          },
+        }),
+      ),
+    ).toBe('Equation-by-equation estimation is not available with latent interactions.');
   });
 });

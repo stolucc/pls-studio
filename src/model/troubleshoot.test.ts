@@ -154,6 +154,12 @@ describe('troubleshoot', () => {
       { kind: 'meat-hc', hc: 'HC3' },
       { kind: 'meat-hc', hc: 'HC2' },
     ]);
+    expect(mlr.remedies!.map((r) => r.label)).toEqual([
+      'Bounded estimation',
+      'Small-sample standard errors (HC3)',
+      'Small-sample standard errors (HC2)',
+    ]);
+    expect(mlr.sources).toContain('lavaan 0.7-3 (information_meat_hc)');
     // (not again once chosen; not with BFGS or variances kept ≥ 0; nothing for the built-in engine or a clear check)
     const chosen = applyRemedy({ kind: 'bounds', bounds: 'standard' }, TWO).model;
     expect(chosen.bounds).toBe('standard');
@@ -181,6 +187,69 @@ describe('troubleshoot', () => {
     expect(msgs(hc, { ...CB, estimator: 'MLR' }).some((x) => /for MLR’s sandwich/.test(x))).toBe(
       false,
     );
+    // (clustered or two-level data: lavaan has no small-sample correction, so it is neither offered nor accepted)
+    const MLR = { ...CB, estimator: 'MLR' as const };
+    for (const over of [
+      { cluster: 'school' },
+      { multilevel: { column: 'school', between: 'same' as const } },
+    ]) {
+      expect(msgs({ ...hc, ...over }, MLR).some((x) => /independent observations/.test(x))).toBe(
+        true,
+      );
+    }
+    expect(msgs(hc, MLR).some((x) => /independent observations/.test(x))).toBe(false);
+    // (with a sampling-cluster column the check still runs: bounds offered, HC2 / HC3 not)
+    expect(
+      kinds(byId(troubleshoot({ ...TWO, cluster: 'school' }, twoFactors(30), MLR), 'sample-size')),
+    ).toEqual([{ kind: 'bounds', bounds: 'standard' }]);
+  });
+
+  it('the small-sample options are checked for CB-SEM only, each on its own', () => {
+    const msgs = (m: ModelState, s: Settings) =>
+      validateModel(m, twoFactors(300), s).map((i) => i.message);
+    const ignored = /Troubleshoot tab .* are lavaan’s: the built-in engine ignores them/;
+    const conflicts = [
+      /default optimiser \(nlminb\)/,
+      /already bounds the variances/,
+      /for MLR’s sandwich/,
+      /for independent observations/,
+    ];
+    const BUILTIN: Settings = { ...CB, engine: 'builtin' };
+    // (each option alone is lavaan's, so the built-in engine is told it ignores it)
+    for (const over of [
+      { startValues: 'simple' as const },
+      { optimizer: 'BFGS' as const },
+      { bounds: 'standard' as const },
+      { meatHc: 'HC3' as const },
+    ])
+      expect(msgs({ ...TWO, ...over }, BUILTIN).some((x) => ignored.test(x))).toBe(true);
+    expect(msgs(TWO, BUILTIN).some((x) => ignored.test(x))).toBe(false);
+    expect(msgs({ ...TWO, bounds: 'standard' }, CB).some((x) => ignored.test(x))).toBe(false);
+    // (bounds with variances kept ≥ 0 is an error; either alone is not)
+    const both = { ...TWO, bounds: 'standard' as const, positiveVariances: true };
+    expect(msgs(both, CB)).toContain(
+      'Bounded estimation already bounds the variances: turn off keeping variances ≥ 0.',
+    );
+    expect(msgs({ ...TWO, positiveVariances: true }, CB).some((x) => conflicts[1].test(x))).toBe(
+      false,
+    );
+    // (PLS has none of these options: nothing is said of them, however they are set)
+    const all: ModelState = {
+      ...TWO,
+      startValues: 'simple',
+      optimizer: 'BFGS',
+      bounds: 'standard',
+      positiveVariances: true,
+      meatHc: 'HC3',
+      cluster: 'a1',
+    };
+    for (const engine of ['builtin', 'r'] as const) {
+      const pls = msgs(all, { ...DEFAULT_SETTINGS, method: 'pls', engine });
+      expect(pls.some((x) => ignored.test(x) || conflicts.some((c) => c.test(x)))).toBe(false);
+    }
+    // (and CB-SEM with lavaan reports every conflict of that model)
+    const cb = msgs(all, CB);
+    for (const c of conflicts) expect(cb.some((x) => c.test(x))).toBe(true);
   });
 
   it('missing data: a pair observed together in under 10% of cases under FIML; listwise keeping under half is a check', () => {

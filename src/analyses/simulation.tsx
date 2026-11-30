@@ -920,7 +920,7 @@ export function MissingFields({
             <label>Waves each case misses</label>
             <div className="row2">
               <Num
-                value={skip}
+                value={m.skip ?? 1}
                 step={1}
                 min={1}
                 max={maxSkip}
@@ -2077,6 +2077,11 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
         return 'The wave-missing design needs at least four constructs, one per wave: the first measured on every case, and every pair of waves measured together on some cases.';
       if ((d.missing.skip ?? 1) > most)
         return `With ${most + 3} waves a case can miss at most ${most} of them, so that every pair of waves is measured together on some cases: lower the waves each case misses.`;
+      // (every case misses a wave: casewise deletion leaves no cases)
+      if (d.missing.cb === 'casewise' && d.estimators.some((e) => e.method === 'cb'))
+        return 'In the wave-missing design every case misses a wave, so casewise deletion leaves no cases: choose FIML for CB-SEM.';
+      if (d.missing.pls === 'casewise' && d.estimators.some((e) => e.method !== 'cb'))
+        return 'In the wave-missing design every case misses a wave, so casewise deletion leaves no cases: choose mean replacement for PLS-SEM.';
     }
     if (wlsmv && d.ordinal && d.missing && d.missing.rate > 0 && d.missing.cb === 'fiml')
       return 'lavaan has no FIML for ordinal indicators (WLSMV): choose casewise deletion for CB-SEM.';

@@ -419,7 +419,8 @@ function smallSampleRemedies(model: ModelState, settings: TroubleSettings): Reme
       detail:
         'lavaan bounds the variances and loadings to a range computed from the data (bounds = "standard"; De Jonckere & Rosseel 2022), which avoids most nonconvergence in small samples.',
     });
-  if (settings.estimator === 'MLR' && !model.meatHc)
+  // (independent observations only: lavaan has no small-sample correction for clustered data)
+  if (settings.estimator === 'MLR' && !model.meatHc && !model.cluster && !model.multilevel)
     out.push(
       {
         remedy: { kind: 'meat-hc', hc: 'HC3' },

@@ -535,7 +535,11 @@ function RmseaFitView({ r }: { r: PowerResult }) {
             c(k),
             typeof v === 'number' && k === 'α'
               ? pCell(v)
-              : c(v as number | string, undefined, k === 'df' || k.startsWith('N') ? 0 : 4),
+              : c(
+                  v as number | string,
+                  undefined,
+                  k === 'df' || k === 'N' || k === 'N needed' ? 0 : 4,
+                ),
           ])}
         note={`MacCallum, Browne & Sugawara (1996): the noncentrality of the model’s χ² is (N − 1)·df·ε². ${close ? 'The test of close fit rejects H0 when χ² exceeds the 1 − α quantile of the noncentral χ² at ε0; its power is the chance of that when the RMSEA is εa.' : 'The test of not-close fit rejects H0, so supports close fit, when χ² is below the α quantile of the noncentral χ² at ε0; its power is the chance of that when the RMSEA is εa. Hancock & Freeman (2001) tabulate the N it needs, which is often large.'} ${apriori ? 'N: the smallest N with at least the power asked for.' : ''} Computed from the formulas (base R), as semTools’ findRMSEApower and findRMSEAsamplesize.`}
       />
@@ -816,6 +820,8 @@ export const powerAnalysis: AnalysisType<PowerOptions, PowerResult> = {
       return 'The test of not-close fit needs εa below ε0.';
     if (o.analysis === 'parameter' && !o.param)
       return 'Choose the parameter (calculate the CB-SEM model first to list them).';
+    if (o.analysis === 'nmax' && !(o.power > o.alpha))
+      return 'The target power must be above α: with no effect at all the test already has power α.';
     if (usesModel(o)) return cbModelBlocked(ctx, modelUse(o.analysis), false);
     return null;
   },

@@ -225,18 +225,17 @@ export function waveShare(blocks: number[], skip: number): number {
   return (blocks.filter((b) => b > 0).length * skip) / ((waves - 1) * blocks.length);
 }
 
-/** Every set of `skip` waves among the later waves 1 … waves − 1, in lexicographic order (as R's combn). */
-export function wavePatterns(waves: number, skip: number): number[][] {
-  const out: number[][] = [];
-  const pick = (start: number, chosen: number[]) => {
-    if (chosen.length === skip) {
-      out.push(chosen);
-      return;
-    }
-    for (let w = start; w < waves; w++) pick(w + 1, [...chosen, w]);
-  };
-  pick(1, []);
-  return out;
+/**
+ * A set of `skip` waves drawn at random among the later waves 1 … waves − 1, every set equally likely: the first
+ * `skip` of a partial Fisher–Yates shuffle (no list of all the sets, whose number grows combinatorially).
+ */
+export function drawWaves(waves: number, skip: number, u: () => number): Set<number> {
+  const later = Array.from({ length: waves - 1 }, (_, i) => i + 1);
+  for (let i = 0; i < skip; i++) {
+    const j = i + Math.floor(u() * (later.length - i));
+    [later[i], later[j]] = [later[j], later[i]];
+  }
+  return new Set(later.slice(0, skip));
 }
 
 /** The blocks withMissing needs for a design: the three-form blocks or the waves. */
@@ -247,8 +246,8 @@ export function missingBlocks(population: McDesign['population'], m: McMissing):
 /**
  * A replication's data with missing values (NaN) put in as `m` says; `seed` draws which. The planned designs
  * need the blocks of the columns (missingBlocks). Three-form: each case gets one of the three forms at random,
- * and form f leaves out block f. Wave-missing: each case gets one of the sets of `skip` later waves at random
- * (wavePatterns) and misses those waves.
+ * and form f leaves out block f. Wave-missing: each case misses a set of `skip` later waves drawn at random
+ * (drawWaves).
  */
 export function withMissing(data: Dataset, m: McMissing, seed: number, blocks?: number[]): Dataset {
   const u = mulberry32(seed);
@@ -261,12 +260,10 @@ export function withMissing(data: Dataset, m: McMissing, seed: number, blocks?: 
       throw new Error(
         'Every pair of waves must be measured together on some cases: each case keeps the first wave and at least two later waves.',
       );
-    const patterns = wavePatterns(Math.max(...blocks) + 1, skip);
-    const pattern = Uint16Array.from({ length: n }, () => Math.floor(u() * patterns.length));
+    const waves = Math.max(...blocks) + 1;
+    const missed = Array.from({ length: n }, () => drawWaves(waves, skip, u));
     const cols = data.cols.map((c, j) =>
-      blocks[j] === 0
-        ? c
-        : Float64Array.from(c, (v, i) => (patterns[pattern[i]].includes(blocks[j]) ? NaN : v)),
+      blocks[j] === 0 ? c : Float64Array.from(c, (v, i) => (missed[i].has(blocks[j]) ? NaN : v)),
     );
     return { ...data, cols };
   }

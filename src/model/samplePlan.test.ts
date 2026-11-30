@@ -14,6 +14,7 @@ import {
   crossing,
   crossingText,
   interactionsFromModel,
+  missingText,
   planDesign,
   planMethodsText,
   planParameters,
@@ -278,5 +279,32 @@ describe('a moderator without its drawn main effect', () => {
     expect(planParameters(d)).not.toBeNull();
     expect(d.plan!.focal).toEqual(expect.arrayContaining(['path:X:M', 'path:X × W:M']));
     expect(d.plan!.focal).not.toContain('path:W:M');
+  });
+});
+
+describe('the methods text on missing values', () => {
+  it('gives a planned design’s share as the model sets it now, not the rate stored when it was chosen', () => {
+    const d = planDesign(model, null, null, 'pls');
+    const miss = (o: Partial<NonNullable<McDesign['missing']>>): McDesign => ({
+      ...d,
+      missing: { rate: 0.5, mechanism: 'MCAR', pls: 'mean', cb: 'fiml', ...o },
+    });
+    expect(missingText(d)).toBe('');
+    expect(missingText(miss({ rate: 0 }))).toBe('');
+    expect(missingText(miss({ rate: 0.1 }))).toBe(' 10% of the values were set missing (MCAR).');
+    // (four constructs, three indicators each: the 9 values of the later waves, each missing on 1/3 or 2/3)
+    expect(missingText(miss({ mechanism: 'wave-missing', skip: 1 }))).toBe(
+      ' 25% of the values were set missing by a wave-missing design (each case missed 1 of the 3 later waves).',
+    );
+    // (two of three later waves is more than four waves allow: the card is blocked, and no share is planned)
+    expect(missingText(miss({ mechanism: 'wave-missing', skip: 2 }))).toContain(
+      ' 0% of the values',
+    );
+    expect(missingText(miss({ mechanism: 'wave-missing' }))).toContain('missed 1 of the 3');
+    // (blocks X, A, B per construct: 8 of the 12 values in A or B, each missing on a third of the cases)
+    expect(missingText(miss({ mechanism: 'three-form' }))).toBe(
+      ' 22% of the values were set missing by a three-form design.',
+    );
+    expect(missingText(miss({ mechanism: 'three-form' }))).not.toContain(' 50%');
   });
 });

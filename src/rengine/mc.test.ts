@@ -1,8 +1,8 @@
 // ps_mc's answer as an McPart (the R side runs in mc.webr.test.ts).
 
 import { describe, expect, it } from 'vitest';
-import type { McDesign } from '../engine/montecarlo';
-import { mcChunkSize, parseMcChunk } from './mc';
+import { threeFormBlocks, waveBlocks, type McDesign } from '../engine/montecarlo';
+import { mcChunkSize, mcRequest, parseMcChunk } from './mc';
 
 const design: McDesign = {
   population: {
@@ -45,5 +45,47 @@ describe('replications per R call', () => {
     expect(mcChunkSize(design(500, [100, 200, 300, 500]), 4)).toBe(10);
     expect(mcChunkSize(design(3, [100]), 8)).toBe(1);
     expect(mcChunkSize(design(1000, [100]), 0)).toBe(10);
+  });
+});
+
+describe('missing values in the request', () => {
+  const reps = [{ n: 300, rep: 0 }];
+  const missing = {
+    rate: 0.2,
+    pls: 'mean' as const,
+    cb: 'fiml' as const,
+  };
+  const nonresponse = (m: McDesign['missing']) =>
+    (mcRequest({ ...design, missing: m }, reps) as { nonresponse?: unknown }).nonresponse;
+
+  it('sends none without missing values, the mechanism as given for MCAR and MAR', () => {
+    expect(nonresponse(undefined)).toBeUndefined();
+    expect(nonresponse({ ...missing, rate: 0, mechanism: 'MAR' })).toBeUndefined();
+    expect(nonresponse({ ...missing, mechanism: 'MAR' })).toEqual({ ...missing, mechanism: 'MAR' });
+  });
+
+  it('a planned design goes to R as MCAR with its blocks; the wave-missing design with the waves a case misses', () => {
+    expect(waveBlocks(design.population)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(nonresponse({ ...missing, mechanism: 'wave-missing', skip: 2 })).toEqual({
+      ...missing,
+      mechanism: 'MCAR',
+      design: 'wave-missing',
+      blocks: [0, 0, 0, 1, 1, 1],
+      skip: 2,
+    });
+    // (no skip stored: one wave)
+    expect(nonresponse({ ...missing, mechanism: 'wave-missing' })).toEqual({
+      ...missing,
+      mechanism: 'MCAR',
+      design: 'wave-missing',
+      blocks: [0, 0, 0, 1, 1, 1],
+      skip: 1,
+    });
+    expect(nonresponse({ ...missing, mechanism: 'three-form' })).toEqual({
+      ...missing,
+      mechanism: 'MCAR',
+      design: 'three-form',
+      blocks: threeFormBlocks(design.population),
+    });
   });
 });
