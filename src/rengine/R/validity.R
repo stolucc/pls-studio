@@ -167,6 +167,18 @@ ps_cvi <- function(req_json, export = FALSE) {
 #'   (2010) Phase II: total reliability of each construct from the Baseline Model (Equation 1), substantive and
 #'   method reliability from the better method model (Equations 2, 3), completely standardised; Phase III: Method-S
 #'   models, the method loadings fixed at estimate + z SE (alpha .05 and .01) and the correlations re-estimated.
+#' - measured: measured method factors (Williams & Anderson 1994): one or more constructs measuring a source of method
+#'   variance (negative affectivity, social desirability), correlated with each other, uncorrelated with the
+#'   substantive constructs and loading on every substantive item; the substantive model is the diagram's paths among
+#'   the substantive constructs (exogenous ones correlated; no paths: a CFA). Models: no method effects; method
+#'   effects free; each method factor's loadings equal within each construct, then across all of them, each kept
+#'   unless rejected (alpha .05); restricted (the accepted model with the substantive parameters, the paths, the
+#'   residual variances of the endogenous constructs and the covariances of the exogenous ones, held at their values
+#'   without method effects); the relative null models (Mulaik et al. 1989; those paths and covariances at 0) with
+#'   and without method effects. Each model is fitted from lavaan's start values and from the estimates of models
+#'   nested in it, and the lowest chi-square kept: the method loadings trade off against the substantive relations
+#'   and the likelihood has local minima (the published Model 1 and Model 7 values of Williams & Anderson are one of
+#'   each).
 #' - ulmc: the unmeasured latent method construct (Williams, Cote & Buckley 1989): trait-only (a CFA of the
 #'   substantive constructs), method-only (one factor of all items), trait/method (the CFA plus a method factor,
 #'   variance 1 and uncorrelated with the constructs, loading on every item), trait/method-R (the substantive
@@ -174,13 +186,14 @@ ps_cvi <- function(req_json, export = FALSE) {
 ps_method_variance <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   technique <- req$technique %||% ""
-  if (!technique %in% c("marker", "cfamarker", "ulmc")) stop("Invalid method-variance technique in the request.")
+  if (!technique %in% c("marker", "cfamarker", "ulmc", "measured")) stop("Invalid method-variance technique in the request.")
   cons <- req$constructs
   if (!length(cons)) stop("Draw the constructs first.")
   cname <- vapply(cons, function(k) as.character(k$name), "")
-  marker <- as.character(req$marker %||% "")
+  marker <- if (technique == "measured") as.character(unlist(req$methods)) else as.character(req$marker %||% "")
   needs_marker <- technique != "ulmc"
-  if (needs_marker && !marker %in% cname) stop("Choose the marker construct.")
+  if (technique == "measured" && !length(marker)) stop("Choose the method constructs.")
+  if (needs_marker && (!length(marker) || !all(marker %in% cname))) stop(if (technique == "measured") "Choose the method constructs." else "Choose the marker construct.")
   subs <- if (needs_marker) setdiff(cname, marker) else cname
   if (length(subs) < 2) stop("At least two substantive constructs are needed.")
   items_of <- lapply(cons, function(k) as.character(unlist(k$indicators)))
@@ -230,7 +243,79 @@ ps_method_variance <- function(req_json, export = FALSE) {
     "  apply(pairs, 1, function(p) sprintf('%s ~~ %.17g*%s', p[1], pe$est[pe$op == '~~' & ((pe$lhs == p[1] & pe$rhs == p[2]) | (pe$lhs == p[2] & pe$rhs == p[1]))][1], p[2]))",
     "}"
   )
-  if (technique == "marker") {
+  if (technique == "measured") {
+    paths <- Filter(function(p) all(c(p$from, p$to) %in% subs), req$paths %||% list())
+    pfrom <- vapply(paths, function(p) fid[[as.character(p$from)]], "")
+    pto <- vapply(paths, function(p) fid[[as.character(p$to)]], "")
+    body <- c(
+      body,
+      sprintf("methods <- %s", ps_q(unname(fid[marker]))),
+      sprintf("pfrom <- %s; pto <- %s  # the paths among the substantive constructs", ps_q(pfrom), ps_q(pto)),
+      "endo <- unique(pto); exo <- setdiff(subs, endo)",
+      "exo_pairs <- if (length(exo) > 1) t(combn(exo, 2)) else matrix(character(0), 0, 2)",
+      "# the substantive parameters: free, held at their values without method effects ('fixed'), or 0 (relative null)",
+      "sub_part <- function(how = 'free') {",
+      "  pe0 <- if (how == 'fixed') parameterEstimates(fit_none) else NULL",
+      "  v <- function(l, op, r) switch(how, free = '', zero = '0*', fixed = sprintf('%.17g*', pe0$est[pe0$lhs == l & pe0$op == op & pe0$rhs == r][1]))",
+      "  c(unlist(Map(function(y, x) sprintf('%s ~ %s%s', y, v(y, '~', x), x), pto, pfrom)),",
+      "    if (how == 'fixed') vapply(endo, function(y) sprintf('%s ~~ %s%s', y, v(y, '~~', y), y), ''),",
+      "    unlist(lapply(seq_len(nrow(exo_pairs)), function(i) sprintf('%s ~~ %s%s', exo_pairs[i, 1], v(exo_pairs[i, 1], '~~', exo_pairs[i, 2]), exo_pairs[i, 2]))))",
+      "}",
+      "# the method factors: correlated with each other, uncorrelated with the substantive constructs",
+      "mcov <- c(if (length(methods) > 1) apply(t(combn(methods, 2)), 1, function(p) sprintf('%s ~~ %s', p[1], p[2])),",
+      "  sprintf('%s ~~ 0*%s', rep(methods, each = length(subs)), rep(subs, length(methods))))",
+      "base_of <- function(sub = 'free') c(sapply(c(subs, methods), meas), sub_part(sub), mcov)",
+      "# a method factor's loadings on the substantive items: one per item, one per construct, or one for all",
+      "mload <- function(m, how) sprintf('%s =~ %s', m, paste(unlist(lapply(subs, function(f)",
+      "  paste0(switch(how, free = '', within = sprintf('%s_%s*', m, f), across = sprintf('%s_all*', m)), items[[f]]))), collapse = ' + '))",
+      "model_of <- function(how, sub = 'free') c(base_of(sub), unlist(Map(mload, names(how), how)))",
+      "# the likelihood has local minima (the method loadings trade off against the substantive relations): every model",
+      "# is fitted from lavaan's start values and from the estimates of models nested in it, the lowest chi-square kept",
+      "fit_one <- function(m, start = NULL) suppressWarnings(if (is.null(start)) sem(paste(m, collapse = '\\n'), data = X) else sem(paste(m, collapse = '\\n'), data = X, start = start))",
+      "chi <- function(f) if (ok(f)) unname(fitMeasures(f, 'chisq')) else Inf",
+      "fit_best <- function(m, starts = list()) {",
+      "  fits <- c(list(fit_one(m)), lapply(starts, function(s) fit_one(m, s)))",
+      "  fits[[which.min(sapply(fits, chi))]]",
+      "}",
+      "fit_none <- fit_best(base_of())  # no method effects",
+      "how <- setNames(rep('free', length(methods)), methods)",
+      "fit_within <- fit_best(model_of(setNames(rep('within', length(methods)), methods)), list(fit_none))",
+      "fit_free <- fit_best(model_of(how), list(fit_none, fit_within))  # method effects free",
+      "test_cmv <- lrt(fit_none, fit_free)",
+      "# each method factor's loadings equal within each construct, then across the constructs, kept unless rejected",
+      "cur <- fit_free; steps <- list()",
+      "for (kind in c('within', 'across')) for (m in methods) {",
+      "  if (kind == 'across' && how[[m]] != 'within') next",
+      "  h <- how; h[[m]] <- kind",
+      "  f <- fit_best(model_of(h), list(cur))",
+      "  t <- lrt(f, cur)",
+      "  steps[[length(steps) + 1]] <- list(kind = kind, method = m, fit = f, test = t)",
+      "  if (isTRUE(unname(t['p'] >= .05))) { how <- h; cur <- f }",
+      "}",
+      "final <- cur",
+      "fit_r <- fit_best(model_of(how, 'fixed'), list(final))  # restricted: the substantive parameters without method effects",
+      "test_bias <- lrt(fit_r, final)",
+      "fit_null0 <- fit_best(base_of('zero'))  # relative null without method effects",
+      "fit_nullm <- fit_best(model_of(how, 'zero'), list(final, fit_null0))  # relative null with method effects",
+      "test_relations <- lrt(fit_nullm, final)",
+      "absolute <- fitMeasures(fit_none, c('baseline.chisq', 'baseline.df', 'baseline.pvalue'))  # the independence model",
+      "cor_lv <- function(fit) if (!ok(fit)) rep(NA_real_, nrow(pairs)) else { R <- lavInspect(fit, 'cor.lv'); apply(pairs, 1, function(p) R[p[1], p[2]]) }",
+      "r_none <- cor_lv(fit_none); r_final <- cor_lv(final)",
+      "proper <- ok(final) && isTRUE(suppressWarnings(lavInspect(final, 'post.check')))",
+      "ssf <- if (ok(final)) standardizedSolution(final, se = FALSE) else NULL",
+      "method_loading <- do.call(rbind, lapply(methods, function(m) data.frame(method = m, item = sitems, loading = sapply(sitems, function(i)",
+      "  if (is.null(ssf)) NA_real_ else ssf$est.std[ssf$op == '=~' & ssf$lhs == m & ssf$rhs == i][1]))))"
+    )
+    body <- append(body, "sitems <- unlist(items[subs], use.names = FALSE)", after = which(body == "vars <- unlist(items, use.names = FALSE)"))
+    report <- c(
+      "sapply(c(list(None = fit_none, Free = fit_free), setNames(lapply(steps, `[[`, 'fit'), sapply(steps, function(s) paste(s$method, s$kind))), list(Restricted = fit_r, RelativeNullMethod = fit_nullm, RelativeNull = fit_null0)), fitMeasures, c('chisq', 'df', 'cfi', 'rmsea'))",
+      "absolute  # the independence model",
+      "rbind(cmv = test_cmv, do.call(rbind, setNames(lapply(steps, `[[`, 'test'), sapply(steps, function(s) paste(s$method, s$kind)))), bias = test_bias, relations = test_relations)",
+      "how  # the accepted method loadings",
+      "data.frame(pairs, uncorrected = r_none, corrected = r_final)",
+      "method_loading"
+    )
+  } else if (technique == "marker") {
     body <- c(
       body,
       sprintf("marker <- %s", ps_q(fid[[marker]])),
@@ -370,7 +455,7 @@ ps_method_variance <- function(req_json, export = FALSE) {
     )
   }
   inputs <- list(data = fr$data)
-  title <- c(marker = "Correlational marker (Lindell & Whitney 2001)", cfamarker = "CFA marker technique (Williams et al.)", ulmc = "Unmeasured latent method construct")[[technique]]
+  title <- c(marker = "Correlational marker (Lindell & Whitney 2001)", cfamarker = "CFA marker technique (Williams et al.)", ulmc = "Unmeasured latent method construct", measured = "Measured method factors (Williams & Anderson 1994)")[[technique]]
   pkgs <- if (technique == "marker") character(0) else "lavaan"
   if (export) return(ps_script(title, pkgs, inputs, c(if (length(pkgs)) "suppressPackageStartupMessages(library(lavaan))", body), report))
   env <- ps_run(c(if (length(pkgs)) "suppressPackageStartupMessages(library(lavaan))", body), inputs)
@@ -425,6 +510,32 @@ ps_method_variance <- function(req_json, export = FALSE) {
         p = unname(as.numeric(matrix(env$p_s, ncol = length(env$s_levels))[, j]))
       ))
     ),
+    measured = {
+      step_name <- function(st) sprintf("%s equal %s", back[[st$method]], if (st$kind == "within") "within constructs" else "across constructs")
+      list(
+        fits = c(
+          list(fit_row("No method effects", env$fit_none), fit_row("Method effects free", env$fit_free)),
+          lapply(env$steps, function(st) fit_row(step_name(st), st$fit)),
+          list(
+            fit_row("Restricted", env$fit_r), fit_row("Relative null, method effects", env$fit_nullm),
+            fit_row("Relative null, no method effects", env$fit_null0),
+            list(model = "Absolute null", chisq = unname(env$absolute["baseline.chisq"]), df = unname(env$absolute["baseline.df"]),
+              p = unname(env$absolute["baseline.pvalue"]), cfi = NULL, rmsea = NULL, converged = TRUE)
+          )
+        ),
+        tests = c(
+          list(test("cmv", env$test_cmv)),
+          lapply(env$steps, function(st) c(test(st$kind, st$test), list(method = back[[st$method]]))),
+          list(test("bias", env$test_bias), test("relations", env$test_relations))
+        ),
+        methods = unname(vapply(env$methods, function(m) back[[m]], "")),
+        accepted = lapply(env$methods, function(m) list(method = back[[m]], loadings = env$how[[m]])),
+        improper = !isTRUE(env$proper),
+        pairs = pair_rows(uncorrected = env$r_none, corrected = env$r_final),
+        methodLoadings = lapply(seq_len(nrow(env$method_loading)), function(i) list(
+          method = back[[env$method_loading$method[i]]], item = item_back[[env$method_loading$item[i]]], loading = env$method_loading$loading[i]))
+      )
+    },
     ulmc = list(
       fits = list(fit_row("Trait only", env$fit_trait), fit_row("Method only", env$fit_mo), fit_row("Trait/method", env$fit_tm), fit_row("Trait/method-R", env$fit_r)),
       tests = list(test("cmv", env$test_cmv), test("bias", env$test_bias)),
@@ -437,7 +548,7 @@ ps_method_variance <- function(req_json, export = FALSE) {
     )
   )
   ps_json(c(
-    list(technique = technique, marker = if (needs_marker) marker else NULL, n = nrow(env$X)),
+    list(technique = technique, marker = if (needs_marker && technique != "measured") marker else NULL, n = nrow(env$X)),
     out,
     list(warnings = env$.warnings, engine = if (technique == "marker") list(package = "stats", version = as.character(getRversion())) else ps_engine("lavaan"))
   ))

@@ -11,6 +11,8 @@
 //     reliabilities exactly, scripts/validation/lindellWhitneySample.R), Equations 4, 6 and 2;
 //   - williams-cfa-marker: Williams, Hartman & Cavazotte's (2010) Tables 4-6 (data drawn from their Method-U
 //     population, scripts/validation/williamsSample.R): Phases I-III;
+//   - williams-anderson-measured: Williams & Anderson's (1994) Tables 2-3, measured method factors (data with exactly
+//     the moments of Table 1, scripts/validation/williamsAnderson1994Sample.R);
 //   - brown-cluster-a-mtmm, green-mood-mtmm, eid-sun-mtmm: the published fits and estimates of Brown (2015, ch. 6: Table 6.1's MTMM
 //     matrix and Green, Goldman & Salovey's 1993 matrix) and Eid (2000, Application II), the data drawn to have the
 //     published matrices exactly (scripts/validation/mtmmSamples.R).
@@ -737,4 +739,83 @@ it('williams-cfa-marker: Williams, Hartman & Cavazotte’s reliability decomposi
   });
   // Not reproduced (the drawn data fit Method-U exactly): Table 3’s χ² and CFI, and Table 6’s Baseline correlations
   // (.75, .64, .60 printed; the drawn data give about .68, .65, .55).
+}, 300_000);
+
+it('williams-anderson-measured: Williams & Anderson’s measured method factors (Tables 2 and 3)', async () => {
+  const e = ex('williams-anderson-measured');
+  example(e.id, { title: e.title, method: 'Measurement', packages: ['lavaan'], definition: e });
+  const data = await load(e);
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: exampleSettings(DEFAULT_SETTINGS, e.settings),
+    pls: null,
+    projectName: e.title,
+    model: exampleModel(e),
+  };
+  const [panel] = examplePanels(e);
+  const r = await runPanel<MethodVarianceResult>(e.id, ctx, panel);
+  against({
+    label:
+      'Williams & Anderson (1994), Journal of Applied Psychology 79(3), Tables 2–3 (LISREL 7; the data have exactly the means, SDs and correlations of Table 1)',
+    level: 'published',
+  });
+  same('n', r.n, 232);
+  // LISREL's χ² is (N − 1) F, lavaan's N F. Two-decimal correlations move each χ² by up to about ±7 (perturbing
+  // them by ±.005, scripts/validation/williamsAnderson1994.R); the gaps here are below .7.
+  const lisrel = (x: number) => (x * 231) / 232;
+  const fit = (m: string) => r.fits!.find((x) => x.model === m)!;
+  const TABLE2: [string, string, number, number][] = [
+    ['Model 1', 'Method effects free', 95.59, 73],
+    ['Model 2', 'No method effects', 156.7, 97],
+    ['Model 3', 'Positive emotionality equal within constructs', 103.58, 81],
+    ['Model 4', 'Negative emotionality equal within constructs', 124.28, 89],
+    ['Model 5', 'Positive emotionality equal across constructs', 104.36, 84],
+    ['Model 6', 'Restricted', 106.07, 92],
+  ];
+  for (const [label, model, chisq, df] of TABLE2) {
+    same(`Table 2 ${label} df`, fit(model).df!, df);
+    near(`Table 2 ${label} χ² (N − 1)`, lisrel(fit(model).chisq!), chisq, 0.7);
+  }
+  // Model 8: the printed χ² is that of the model with the method factors' covariance free, 103 df (printed: 104)
+  same('Model 8 df (the paper prints 104)', fit('Relative null, no method effects').df!, 103);
+  near(
+    'Table 2 Model 8 χ² (N − 1)',
+    lisrel(fit('Relative null, no method effects').chisq!),
+    422.21,
+    0.7,
+  );
+  // Model 9, the independence model: within the rounding band of the correlations (±20 at this size)
+  near('Table 2 Model 9 χ² (N − 1)', lisrel(fit('Absolute null').chisq!), 2469.94, 8);
+  // Model 7: the minimum is 229.8; the paper's 283.44 is a local minimum (random start values reach 283.8)
+  same('Model 7 df', fit('Relative null, method effects').df!, 90);
+  near(
+    'Model 7 χ² (N − 1), the minimum (the paper: 283.44, a local minimum)',
+    lisrel(fit('Relative null, method effects').chisq!),
+    229.82,
+    0.7,
+  );
+  // Table 3: the comparisons and the decisions they lead to
+  const test = (t: string, m?: string) =>
+    r.tests!.find((x) => x.test === t && (m === undefined || x.method === m))!;
+  const TABLE3: [string, ReturnType<typeof test>, number, number, boolean][] = [
+    ['Model 1 vs Model 2', test('cmv'), 61.11, 24, true],
+    ['Model 1 vs Model 3', test('within', 'Positive emotionality'), 7.99, 8, false],
+    ['Model 3 vs Model 4', test('within', 'Negative emotionality'), 20.7, 8, true],
+    ['Model 3 vs Model 5', test('across', 'Positive emotionality'), 0.78, 3, false],
+    ['Model 5 vs Model 6', test('bias'), 1.71, 8, false],
+  ];
+  for (const [label, t, chisq, df, significant] of TABLE3) {
+    same(`Table 3 ${label} Δdf`, t.df!, df);
+    near(`Table 3 ${label} Δχ² (N − 1)`, lisrel(t.chisq!), chisq, 1);
+    same(`Table 3 ${label} significant`, String(t.p! < 0.05), String(significant));
+  }
+  same('Model 5 vs Model 7 Δdf', test('relations').df!, 6);
+  same(
+    'accepted method loadings',
+    r.accepted!.map((a) => `${a.method}: ${a.loadings}`).join('; '),
+    'Positive emotionality: across; Negative emotionality: free',
+  );
+  same('accepted model proper', String(r.improper), 'false');
+  expect(r.methodLoadings!.length).toBe(24);
 }, 300_000);

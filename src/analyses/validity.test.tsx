@@ -293,7 +293,12 @@ describe('common method variance card', () => {
 
   it('is in the Add menu under Measurement with one entry per technique, and parses its options', () => {
     expect(ANALYSIS_TYPES.find((t) => t.id === 'methodvariance')?.group).toBe('Measurement');
-    expect(mv.entries!.map((e) => e.options(o).technique)).toEqual(['marker', 'cfamarker', 'ulmc']);
+    expect(mv.entries!.map((e) => e.options(o).technique)).toEqual([
+      'marker',
+      'cfamarker',
+      'measured',
+      'ulmc',
+    ]);
     expect(mv.parseOptions(null)).toBeNull();
     expect(mv.parseOptions(o)).toEqual(o);
     expect(
@@ -302,8 +307,39 @@ describe('common method variance card', () => {
         constructs: ['A', 3],
         marker: 7,
         methodLoadings: 'some',
+        methods: ['M', 4],
       }),
-    ).toEqual({ technique: 'cfamarker', constructs: ['A'], marker: '', methodLoadings: 'free' });
+    ).toEqual({
+      technique: 'cfamarker',
+      constructs: ['A'],
+      marker: '',
+      methodLoadings: 'free',
+      methods: ['M'],
+    });
+  });
+  it('measured method factors: the substantive factors, then the method constructs, and the paths among the substantive ones', () => {
+    const withPaths = {
+      ...three,
+      paths: [
+        { id: 'p1', from: 'A', to: 'B' },
+        { id: 'p2', from: 'E', to: 'B' },
+      ],
+    } as unknown as ModelState;
+    const cp: AnalysisCtx = { ...bare, model: withPaths };
+    const m = { ...o, technique: 'measured' as const, methods: ['E'] };
+    const i = mvInput(m, cp);
+    expect(i.constructs.map((k) => k.name)).toEqual(['A', 'B', 'E']);
+    expect(i.methods).toEqual(['E']);
+    expect(i.marker).toBe('');
+    // a path from or to a method construct is not part of the substantive model
+    expect(i.paths).toEqual([{ from: 'A', to: 'B' }]);
+    // only the paths among the chosen substantive factors
+    expect(mvInput({ ...m, constructs: ['A'] }, cp).paths).toEqual([]);
+    expect(mv.blocked(m, cp)).toBeNull();
+    expect(mv.blocked({ ...m, methods: [] }, cp)).toMatch(/method constructs/);
+    expect(mv.blocked({ ...m, methods: ['E', 'Z'] }, cp)).toMatch(/Not a factor.*Z/);
+    expect(mv.blocked({ ...m, constructs: ['A'] }, cp)).toMatch(/two substantive/);
+    expect(mv.summary(m)).toContain('measured method factors · E');
   });
   it('says what it still needs: a model, a marker, two substantive constructs', () => {
     expect(mv.blocked(o, bare)).toMatch(/Draw a measurement model/);
@@ -478,5 +514,55 @@ describe('common method variance card', () => {
       <mv.View result={{ ...ulmc, unique: false, improper: false }} options={o} current />,
     );
     expect(flat).toContain('no unique solution');
+  });
+  it('measured method factors: each step against the model it starts from, the loadings kept, a method column', () => {
+    const fit = (model: string, chisq: number, df: number) => ({
+      model,
+      chisq,
+      df,
+      p: 0.01,
+      cfi: 0.99,
+      rmsea: 0.03,
+      converged: true,
+    });
+    const r: MethodVarianceResult = {
+      n: 232,
+      warnings: [],
+      engine: { package: 'lavaan', version: '0.7.3' },
+      technique: 'measured',
+      fits: [fit('No method effects', 157.1, 97), fit('Method effects free', 96.4, 73)],
+      tests: [
+        { test: 'cmv', chisq: 60.7, df: 24, p: 0.0001 },
+        { test: 'within', chisq: 7.1, df: 8, p: 0.53, method: 'POS' },
+        { test: 'within', chisq: 21.1, df: 8, p: 0.007, method: 'NEG' },
+        { test: 'across', chisq: 0.66, df: 3, p: 0.88, method: 'POS' },
+        { test: 'bias', chisq: 1.73, df: 8, p: 0.99 },
+        { test: 'relations', chisq: 126.6, df: 6, p: 0 },
+      ],
+      methods: ['POS', 'NEG'],
+      accepted: [
+        { method: 'POS', loadings: 'across' },
+        { method: 'NEG', loadings: 'free' },
+      ],
+      improper: false,
+      pairs: [{ a: 'A', b: 'B', uncorrected: 0.52, corrected: 0.48 }],
+      methodLoadings: [{ method: 'NEG', item: 'a1', loading: -0.2 }],
+    };
+    const html = renderToStaticMarkup(<mv.View result={r} options={o} current />);
+    expect(html).toContain('Measured method factors: models, n = 232');
+    expect(html).toContain('Equal within constructs: POS');
+    expect(html).toContain('POS equal within constructs − Method effects free');
+    // NEG's step starts from the accepted POS step; it is rejected, so the across step starts there too
+    expect(html).toContain('NEG equal within constructs − POS equal within constructs');
+    expect(html).toContain('POS equal across constructs − POS equal within constructs');
+    expect(html).toContain('Restricted − POS equal across constructs');
+    expect(html).toContain('Relative null, method effects − POS equal across constructs');
+    expect(html).toContain('POS equal across the constructs; NEG one per item');
+    expect(html).toContain('Method construct');
+    expect(html).toContain('With the method factors');
+    expect(html).not.toContain('improper');
+    expect(
+      renderToStaticMarkup(<mv.View result={{ ...r, improper: true }} options={o} current />),
+    ).toContain('improper');
   });
 });

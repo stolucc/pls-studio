@@ -478,17 +478,20 @@ export const cviAnalysis: AnalysisType<CviOptions, CviResult> = {
 
 // ---------------------------------------------------------------- method variance
 
-/** `constructs`: the diagram's factors by name (empty: all); `marker`: the marker among them (not used by the ULMC). */
+/** `constructs`: the diagram's factors by name (empty: all); `marker`: the marker among them (correlational and CFA
+ *  marker); `methods`: the method constructs (measured method factors). */
 export interface MethodVarianceOptions {
   technique: MethodVarianceInput['technique'];
   constructs: string[];
   marker: string;
   methodLoadings: MethodVarianceInput['methodLoadings'];
+  methods: string[];
 }
-export const MV_TECHNIQUES = ['marker', 'cfamarker', 'ulmc'] as const;
+export const MV_TECHNIQUES = ['marker', 'cfamarker', 'measured', 'ulmc'] as const;
 const MV_NAME = {
   marker: 'Correlational marker',
   cfamarker: 'CFA marker',
+  measured: 'Measured method factors',
   ulmc: 'Unmeasured latent method construct',
 } as const;
 const MV_HINT = {
@@ -496,11 +499,32 @@ const MV_HINT = {
     'Lindell & Whitney (2001): the smallest positive correlation of a marker (a construct theoretically unrelated to the others, measured the same way) with a substantive construct estimates the method variance; it is partialled out of every correlation of the scale scores (item means).',
   cfamarker:
     'Williams, Hartman & Cavazotte (2010): the marker as a latent factor with its loadings fixed at their CFA values, uncorrelated with the substantive constructs, loading on all of their items. Nested models test for method variance (Method-C against Baseline), unequal method effects (Method-U against Method-C) and bias in the correlations (Method-R).',
+  measured:
+    'Williams & Anderson (1994): constructs that measure a source of method variance (negative affectivity, social desirability) load on every substantive item, correlated with each other but not with the substantive constructs. The substantive model is the diagram’s paths among the other constructs (no paths: a CFA). Nested models test for method effects, whether each method factor’s loadings are equal within and then across constructs, and whether the method effects change the substantive estimates.',
   ulmc: 'Williams, Cote & Buckley (1989): a method factor with no indicators of its own, uncorrelated with the constructs, loading on every item. No marker is needed, but the model is often weakly identified: it is fitted from several start values and reported only when they agree on one proper solution.',
 } as const;
 
-/** The factors a run uses: the chosen ones (all when none chosen), with the marker last when the technique needs one. */
+/** The factors a run uses: the chosen ones (all when none chosen), with the marker last when the technique needs one;
+ *  measured method factors: the substantive ones, then the method constructs, and the diagram's paths among the
+ *  substantive ones. */
 export function mvInput(o: MethodVarianceOptions, ctx: AnalysisCtx): MethodVarianceInput {
+  if (o.technique === 'measured') {
+    const subs = chosen(o.constructs, ctx).filter((f) => !o.methods.includes(f.name));
+    const methods = modelFactors(ctx).filter((f) => o.methods.includes(f.name));
+    const nameOf = new Map((ctx.model?.constructs ?? []).map((k) => [k.id, k.name]));
+    const inSubs = new Set(subs.map((f) => f.name));
+    const paths = (ctx.model?.paths ?? [])
+      .map((p) => ({ from: nameOf.get(p.from) ?? '', to: nameOf.get(p.to) ?? '' }))
+      .filter((p) => inSubs.has(p.from) && inSubs.has(p.to));
+    return {
+      technique: o.technique,
+      constructs: [...subs, ...methods],
+      marker: '',
+      methodLoadings: o.methodLoadings,
+      methods: methods.map((f) => f.name),
+      paths,
+    };
+  }
   const fs = chosen(o.constructs, ctx);
   const marker = o.technique === 'ulmc' ? '' : o.marker;
   const withMarker =
@@ -531,6 +555,7 @@ function MethodVarianceForm({
         options={[
           ['marker', 'Correlational marker'],
           ['cfamarker', 'CFA marker'],
+          ['measured', 'Measured method factors'],
           ['ulmc', 'Unmeasured method factor'],
         ]}
         hint={MV_HINT[o.technique]}
@@ -540,7 +565,30 @@ function MethodVarianceForm({
         onChange={(constructs) => set({ ...o, constructs })}
         ctx={ctx}
       />
-      {o.technique !== 'ulmc' && (
+      {o.technique === 'measured' && (
+        <div className="field">
+          <label>Method constructs</label>
+          {fs.map((f) => (
+            <label key={f.name} className="check" style={{ marginBottom: 4 }}>
+              <input
+                type="checkbox"
+                aria-label={`Method construct ${f.name}`}
+                checked={o.methods.includes(f.name)}
+                onChange={(e) =>
+                  set({
+                    ...o,
+                    methods: e.target.checked
+                      ? [...o.methods, f.name]
+                      : o.methods.filter((m) => m !== f.name),
+                  })
+                }
+              />{' '}
+              {f.name}
+            </label>
+          ))}
+        </div>
+      )}
+      {(o.technique === 'marker' || o.technique === 'cfamarker') && (
         <div className="field">
           <label htmlFor="mv-marker">Marker construct</label>
           <select
@@ -590,8 +638,38 @@ const TEST_NAME = {
   cmv: 'Method variance',
   unequal: 'Unequal method effects',
   bias: 'Bias in the correlations',
+  within: 'Equal within constructs',
+  across: 'Equal across constructs',
+  relations: 'Substantive relations',
 } as const;
+/** Measured method factors: each test with the models it compares (the model names of the fit table). */
+function measuredTestRows(r: MethodVarianceResult): Row[] {
+  let current = 'Method effects free';
+  let final = current;
+  const compared = (t: NonNullable<MethodVarianceResult['tests']>[number]) => {
+    if (t.test === 'cmv') return 'No method effects − Method effects free';
+    if (t.test === 'bias') return `Restricted − ${final}`;
+    if (t.test === 'relations') return `Relative null, method effects − ${final}`;
+    const model = `${t.method} equal ${t.test === 'within' ? 'within' : 'across'} constructs`;
+    const from = current;
+    if (t.p !== null && t.p >= 0.05) current = model;
+    final = current;
+    return `${model} − ${from}`;
+  };
+  const rows = (r.tests ?? []).map((t): Row => {
+    const models = compared(t);
+    return [
+      c(t.method ? `${TEST_NAME[t.test]}: ${t.method}` : TEST_NAME[t.test]),
+      c(models),
+      c(t.chisq),
+      c(t.df, undefined, 0),
+      pCell(t.p),
+    ];
+  });
+  return rows;
+}
 function testRows(r: MethodVarianceResult): Row[] {
+  if (r.technique === 'measured') return measuredTestRows(r);
   const pair = {
     cmv: r.technique === 'ulmc' ? 'Trait only − Trait/method' : 'Baseline − Method-C',
     unequal: 'Method-C − Method-U',
@@ -603,7 +681,7 @@ function testRows(r: MethodVarianceResult): Row[] {
   return (r.tests ?? []).map(
     (t): Row => [
       c(TEST_NAME[t.test]),
-      c(pair[t.test]),
+      c(pair[t.test as keyof typeof pair]),
       c(t.chisq),
       c(t.df, undefined, 0),
       pCell(t.p),
@@ -668,9 +746,19 @@ function MarkerView({ r }: { r: MethodVarianceResult }) {
   );
 }
 
+const LOADINGS_NAME = {
+  free: 'one per item',
+  within: 'equal within each construct',
+  across: 'equal across the constructs',
+} as const;
+
 function LatentView({ r }: { r: MethodVarianceResult }) {
   const ulmc = r.technique === 'ulmc';
+  const measured = r.technique === 'measured';
   let unidentified = '';
+  if (measured && r.improper)
+    unidentified =
+      'The accepted method model’s solution is improper (a negative variance or a correlation beyond ±1): read its tests and corrected correlations with care.';
   if (ulmc && !r.identified)
     unidentified = r.improper
       ? 'The best trait/method solution is improper (a negative variance or a correlation beyond ±1): the method factor cannot be separated from the construct correlations in these data, so no test or corrected correlation is reported.'
@@ -684,9 +772,11 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
         columns={['Model', 'χ²', 'df', 'p', 'CFI', 'RMSEA', 'Converged']}
         rows={fitRows(r)}
         note={
-          ulmc
-            ? `Trait only: the constructs’ CFA. Method only: one factor for every item. Trait/method: the constructs plus a method factor (variance 1, uncorrelated with them) loading on every item${r.equal ? ' with one equal loading' : ''}. Trait/method-R: the same with the construct correlations held at their trait-only values (Williams, Cote & Buckley 1989; Richardson, Simmering & Sturman 2009). lavaan ML, complete cases.`
-            : 'CFA: every construct with the marker. Baseline: the marker’s loadings and residual variances fixed at their CFA values, its correlations with the constructs fixed at 0. Method-C: the marker also loads on every substantive item, one equal loading; Method-U: one loading per item. Method-R: the better of the two with the construct correlations held at their Baseline values (Williams, Hartman & Cavazotte 2010). lavaan ML, complete cases.'
+          measured
+            ? 'No method effects: the substantive model (the diagram’s paths among the constructs, exogenous ones correlated; no paths: a CFA) with the method constructs, correlated with each other and not with the substantive ones. Method effects free: every method construct also loads on every substantive item. Each method factor’s loadings are then made equal within each construct and, if that holds, across the constructs, each step kept unless rejected (p < .05). Restricted: the accepted model with the substantive paths, the residual variances of the endogenous constructs and the covariances of the exogenous ones held at their values without method effects. Relative null: those paths and covariances at 0 (Mulaik et al. 1989). Absolute null: the independence model. Every model is fitted from lavaan’s start values and from the estimates of the models nested in it, the lowest χ² kept (the likelihood has local minima). Williams & Anderson (1994); lavaan ML, complete cases.'
+            : ulmc
+              ? `Trait only: the constructs’ CFA. Method only: one factor for every item. Trait/method: the constructs plus a method factor (variance 1, uncorrelated with them) loading on every item${r.equal ? ' with one equal loading' : ''}. Trait/method-R: the same with the construct correlations held at their trait-only values (Williams, Cote & Buckley 1989; Richardson, Simmering & Sturman 2009). lavaan ML, complete cases.`
+              : 'CFA: every construct with the marker. Baseline: the marker’s loadings and residual variances fixed at their CFA values, its correlations with the constructs fixed at 0. Method-C: the marker also loads on every substantive item, one equal loading; Method-U: one loading per item. Method-R: the better of the two with the construct correlations held at their Baseline values (Williams, Hartman & Cavazotte 2010). lavaan ML, complete cases.'
         }
       />
       <Table
@@ -694,7 +784,7 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
         file="mv-tests"
         columns={['Test', 'Models', 'Δχ²', 'Δdf', 'p']}
         rows={testRows(r)}
-        note={`A significant method-variance test says the method factor improves the fit; a significant bias test says holding the construct correlations at their values without it worsens the fit, so the method variance changes the substantive conclusions.${ulmc ? '' : ` ${r.unequal ? 'Method-U fits better than Method-C (p < .05): the method effects differ between items, and the corrected correlations come from Method-U.' : 'Method-U does not fit better than Method-C: the corrected correlations come from Method-C.'}`}`}
+        note={`A significant method-variance test says the method factor improves the fit; a significant bias test says holding the construct correlations at their values without it worsens the fit, so the method variance changes the substantive conclusions.${measured ? ` Method loadings kept: ${(r.accepted ?? []).map((a) => `${a.method} ${LOADINGS_NAME[a.loadings]}`).join('; ')}. A significant substantive-relations test says the constructs are related beyond what the measurement and method parts explain.` : ulmc ? '' : ` ${r.unequal ? 'Method-U fits better than Method-C (p < .05): the method effects differ between items, and the corrected correlations come from Method-U.' : 'Method-U does not fit better than Method-C: the corrected correlations come from Method-C.'}`}`}
       />
       <Table
         title="Construct correlations"
@@ -702,8 +792,8 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
         columns={[
           'Construct',
           'Construct',
-          ulmc ? 'Trait only' : 'Baseline',
-          'With the method factor',
+          measured ? 'No method effects' : ulmc ? 'Trait only' : 'Baseline',
+          measured ? 'With the method factors' : 'With the method factor',
         ]}
         rows={r.pairs.map((x): Row => [c(x.a), c(x.b), c(x.uncorrected ?? null), c(x.corrected)])}
         note="Standardised latent correlations: the corrected value removes the variance the items share through the method factor (and, being latent, measurement error too)."
@@ -712,15 +802,21 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
         <Table
           title="Method loadings"
           file="mv-loadings"
-          columns={['Item', 'Standardised loading', 'Share of variance']}
+          columns={[
+            ...(measured ? ['Method construct'] : []),
+            'Item',
+            'Standardised loading',
+            'Share of variance',
+          ]}
           rows={r.methodLoadings.map(
             (m): Row => [
+              ...(measured ? [c(m.method ?? '')] : []),
               c(m.item),
               c(m.loading),
               c(m.loading === null ? null : m.loading * m.loading),
             ],
           )}
-          note="The share of each item’s variance due to the method factor: the squared standardised loading."
+          note={`The share of each item’s variance due to ${measured ? 'each method construct' : 'the method factor'}: the squared standardised loading${measured ? ', in the accepted method model' : ''}.`}
         />
       )}
       {r.cfaReliability && r.cfaReliability.length > 0 && (
@@ -767,7 +863,7 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
 export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodVarianceResult> = {
   id: 'methodvariance',
   title: 'Common method variance',
-  sub: 'Marker variable (Lindell & Whitney; CFA marker) and unmeasured latent method construct',
+  sub: 'Marker variable (Lindell & Whitney; CFA marker), measured method factors and unmeasured latent method construct',
   group: 'Measurement',
   entries: [
     {
@@ -781,13 +877,24 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
       options: (o) => ({ ...o, technique: 'cfamarker' }),
     },
     {
+      title: 'Measured method factors',
+      sub: 'negative affectivity, social desirability… loading on every item (Williams & Anderson 1994)',
+      options: (o) => ({ ...o, technique: 'measured' }),
+    },
+    {
       title: 'Unmeasured method factor (ULMC)',
       sub: 'a method factor with no indicators of its own (Williams, Cote & Buckley 1989)',
       options: (o) => ({ ...o, technique: 'ulmc' }),
     },
   ],
   cardTitle: (o) => MV_NAME[o.technique],
-  defaults: () => ({ technique: 'cfamarker', constructs: [], marker: '', methodLoadings: 'free' }),
+  defaults: () => ({
+    technique: 'cfamarker',
+    constructs: [],
+    marker: '',
+    methodLoadings: 'free',
+    methods: [],
+  }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
@@ -795,6 +902,7 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
           constructs: names(raw.constructs),
           marker: name(raw.marker),
           methodLoadings: oneOf(raw.methodLoadings, ['free', 'equal'] as const, 'free'),
+          methods: names(raw.methods),
         }
       : null,
   Options: MethodVarianceForm,
@@ -808,6 +916,15 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
     const i = mvInput(o, ctx);
     const why = factorsBlocked(i.constructs, o.constructs, ctx, 'Common method variance');
     if (why) return why;
+    if (o.technique === 'measured') {
+      if (!i.methods?.length) return 'Choose the method constructs.';
+      const missing = o.methods.find((m) => !i.methods!.includes(m));
+      if (missing)
+        return `Not a factor of the diagram with two or more indicators in the data: ${missing}.`;
+      return i.constructs.length - i.methods.length < 2
+        ? 'At least two substantive constructs are needed besides the method constructs.'
+        : null;
+    }
     if (o.technique !== 'ulmc') {
       if (!o.marker) return 'Choose the marker construct.';
       if (!modelFactors(ctx).some((f) => f.name === o.marker))
@@ -829,7 +946,7 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
   run: async (o, ctx) => (await engine()).methodVarianceR(rawData(ctx)!, mvInput(o, ctx)),
   script: async (o, ctx) => (await engine()).methodVarianceScriptR(rawData(ctx)!, mvInput(o, ctx)),
   summary: (o) =>
-    `${MV_NAME[o.technique].toLowerCase()}${o.technique === 'ulmc' ? ` · ${o.methodLoadings} loadings` : ` · marker ${o.marker || '…'}`}`,
+    `${MV_NAME[o.technique].toLowerCase()}${o.technique === 'ulmc' ? ` · ${o.methodLoadings} loadings` : o.technique === 'measured' ? ` · ${o.methods.join(', ') || '…'}` : ` · marker ${o.marker || '…'}`}`,
 };
 
 export const VALIDITY_TYPES = [

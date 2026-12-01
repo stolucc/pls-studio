@@ -482,6 +482,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['cmv-survey', 'williams-cfa-marker'],
     features: ['analyses/methodVariance'],
   },
+  'methodvariance:measured': {
+    title: 'Measured method factors (Williams & Anderson)',
+    examples: ['williams-anderson-measured'],
+  },
   'methodvariance:ulmc': {
     title: 'Unmeasured latent method construct',
     examples: ['cmv-survey'],

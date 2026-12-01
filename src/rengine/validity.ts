@@ -103,12 +103,14 @@ export async function cviR(d: Dataset, i: CviInput): Promise<CviResult> {
 }
 export const cviScriptR = (d: Dataset, i: CviInput) => rScript('ps_cvi', cviRequest(d, i), 'stats');
 
-/** The method-variance techniques: the correlational marker (Lindell & Whitney 2001), the CFA marker (Williams, Hartman & Cavazotte 2010) and the unmeasured latent method construct (Williams, Cote & Buckley 1989). `constructs`: the diagram's factors (the marker among them, except for the ULMC); `methodLoadings`: the ULMC's method loadings, one free loading per item or one for all. */
+/** The method-variance techniques: the correlational marker (Lindell & Whitney 2001), the CFA marker (Williams, Hartman & Cavazotte 2010), measured method factors (Williams & Anderson 1994) and the unmeasured latent method construct (Williams, Cote & Buckley 1989). `constructs`: the diagram's factors (the marker or the method constructs among them, except for the ULMC); `methodLoadings`: the ULMC's method loadings, one free loading per item or one for all; `methods`, `paths`: measured method factors, the method constructs and the diagram's paths among the substantive constructs (none: a CFA). */
 export interface MethodVarianceInput {
-  technique: 'marker' | 'cfamarker' | 'ulmc';
+  technique: 'marker' | 'cfamarker' | 'ulmc' | 'measured';
   constructs: { name: string; indicators: string[] }[];
   marker: string;
   methodLoadings: 'free' | 'equal';
+  methods?: string[];
+  paths?: { from: string; to: string }[];
 }
 export interface MethodVarianceFit {
   model: string;
@@ -147,13 +149,17 @@ export interface MethodVarianceResult {
    *  pair's corrected r and p with it, pairs in the order of `pairs`. */
   sensitivity?: { level: number; z: number; rS: number; corrected: number[]; p: number[] }[];
   fits?: MethodVarianceFit[];
-  /** χ² differences: cmv (method factor against none), unequal (CFA marker: free against equal method loadings), bias (correlations held at their values without the method factor). */
+  /** χ² differences: cmv (method factor against none), unequal (CFA marker: free against equal method loadings), bias (correlations held at their values without the method factor); measured method factors also within and across (a method factor's loadings equal within each construct, across all, against the model before; `method`: which factor) and relations (the substantive paths and covariances at 0). */
   tests?: {
-    test: 'cmv' | 'unequal' | 'bias';
+    test: 'cmv' | 'unequal' | 'bias' | 'within' | 'across' | 'relations';
     chisq: number | null;
     df: number | null;
     p: number | null;
+    method?: string;
   }[];
+  /** Measured method factors: the method constructs and the loadings each keeps (free, equal within constructs, equal across). */
+  methods?: string[];
+  accepted?: { method: string; loadings: 'free' | 'within' | 'across' }[];
   unequal?: boolean;
   equal?: boolean;
   /** ULMC: a unique proper solution (`unique`: the start values agree on the correlations; `improper`: the best solution has a negative variance or similar). */
@@ -180,7 +186,7 @@ export interface MethodVarianceResult {
     p: (number | null)[];
   }[];
   /** The standardised method loading of each substantive item (its square: the item's share of method variance). */
-  methodLoadings?: { item: string; loading: number | null }[];
+  methodLoadings?: { item: string; loading: number | null; method?: string }[];
   warnings: string[];
   engine: REngineInfo;
 }
@@ -209,6 +215,8 @@ export async function methodVarianceR(
     ...(r.markerCorrelations ? { markerCorrelations: rList(r.markerCorrelations) } : {}),
     ...(r.fits ? { fits: rList(r.fits) } : {}),
     ...(r.tests ? { tests: rList(r.tests) } : {}),
+    ...(r.methods ? { methods: rStrings(r.methods) } : {}),
+    ...(r.accepted ? { accepted: rList(r.accepted) } : {}),
     ...(r.methodLoadings ? { methodLoadings: rList(r.methodLoadings) } : {}),
     ...(r.reliability ? { reliability: rList(r.reliability) } : {}),
     ...(r.sensitivity

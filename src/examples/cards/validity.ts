@@ -429,4 +429,46 @@ export const CARD_VALIDITY: PackageExample[] = [
     },
     settings: CB('ML'),
   },
+  {
+    id: 'williams-anderson-measured',
+    package: 'lavaan',
+    title: 'Measured method factors: Williams & Anderson’s positive and negative emotionality',
+    source: 'Williams & Anderson (1994), Journal of Applied Psychology 79(3), Tables 1–3',
+    links: [
+      {
+        label: 'Williams & Anderson (1994), J Appl Psychol 79(3)',
+        url: 'https://doi.org/10.1037/0021-9010.79.3.323',
+      },
+    ],
+    description:
+      'Williams & Anderson’s study of 232 employees: leader-contingent reward behavior and job complexity predict job satisfaction, and all three organizational commitment, a saturated structural model; positive and negative emotionality (two indicators each) are measured method factors, correlated with each other, uncorrelated with the substantive constructs and loading on all twelve of their indicators. The sample has exactly the means, standard deviations and correlations of Table 1. The card runs the paper’s sequence: method effects present (Model 1 against Model 2, Δχ² 60.7 on 24 df; the paper 61.11), positive emotionality’s loadings equal within constructs (7.1 on 8, the paper 7.99) and across them (0.66 on 3, the paper 0.78), negative emotionality’s not equal within constructs (21.1 on 8, the paper 20.7), and no impact on the substantive estimates (Restricted against Model 5, 1.73 on 8, the paper 1.71). lavaan’s χ² uses N, LISREL’s N − 1: times 231/232 the models give 95.98, 156.46, 103.06, 124.05, 103.72 and 105.44 for the paper’s 95.59, 156.70, 103.58, 124.28, 104.36 and 106.07, gaps that two-decimal correlations explain (perturbing them by ±.005 moves each χ² by about ±7). Not reproduced: Model 7, the relative null with method effects, whose minimum χ² is 229.8 (the paper’s 283.44 is a local minimum, which random start values also reach), so its test of the substantive relations is 126 rather than 179.08; and Model 8’s df, 103 with the covariance of the two method factors free, which gives the paper’s χ² (422.05; it prints 104 df). Opens its card on the Analyses tab.',
+    shows:
+      'Negative emotionality affects the indicators of each construct differently, positive emotionality all of them alike; together they add significant method variance, but holding the paths at their values without method effects costs almost nothing, so the substantive conclusions stand.',
+    data: {
+      package: 'lavaan',
+      name: 'Williams & Anderson (1994), Table 1',
+      file: 'examples/tests/williams-anderson-1994.csv',
+    },
+    constructs: [
+      f('Satisfaction', items('sat', 3)),
+      f('Commitment', items('com', 3)),
+      f('Contingent reward', items('lcr', 3)),
+      f('Job complexity', items('jc', 3)),
+      f('Positive emotionality', items('posemo', 2)),
+      f('Negative emotionality', items('negemo', 2)),
+    ],
+    paths: [
+      ...fan(['Contingent reward', 'Job complexity'], ['Satisfaction', 'Commitment']),
+      ...fan(['Satisfaction'], ['Commitment']),
+    ],
+    panel: {
+      kind: 'methodvariance',
+      technique: 'measured',
+      constructs: [],
+      marker: '',
+      methodLoadings: 'free',
+      methods: ['Positive emotionality', 'Negative emotionality'],
+    },
+    settings: CB('ML'),
+  },
 ];
