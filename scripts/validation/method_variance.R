@@ -3,7 +3,8 @@
 #  - correlational marker (Lindell & Whitney 2001): item-mean scores, rS the smallest positive marker correlation,
 #    rA = (r - rS) / (1 - rS), t on N - 3 df; Equation 6 with coefficient alpha; rS at the upper limits of its
 #    confidence intervals (Equation 2, the sensitivity analysis);
-#  - CFA marker (Williams, Hartman & Cavazotte 2010): CFA, Baseline, Method-C, Method-U, Method-R in lavaan;
+#  - CFA marker (Williams, Hartman & Cavazotte 2010): CFA, Baseline, Method-C, Method-U, Method-R in lavaan; the
+#    Phase II reliability decomposition (Equations 1-3) and the Phase III Method-S(.05) and (.01) correlations;
 #  - unmeasured latent method construct with equal loadings (Williams, Cote & Buckley 1989): trait only, trait/method
 #    and trait/method-R in lavaan.
 #   R_LIBS=/path/to/helper/library Rscript scripts/validation/method_variance.R
@@ -73,6 +74,30 @@ lv_cor <- function(fit) {
   c(get("Sat", "Com"), get("Sat", "Tov"), get("Com", "Tov"))
 }
 chi <- function(fit) unname(fitMeasures(fit, "chisq"))
+# Phase II (Williams, Hartman & Cavazotte 2010, Equations 1-3), completely standardised
+blocks <- list(Sat = paste0("sat", 1:4), Com = paste0("com", 1:4), Tov = paste0("tov", 1:4))
+sb <- standardizedSolution(fit_base)
+rtot <- sapply(c(blocks, list(Mk = paste0("blue", 1:4))), function(its) {
+  f <- sb$lhs[sb$op == "=~" & sb$rhs == its[1]][1]
+  l <- sum(sb$est.std[sb$op == "=~" & sb$lhs == f & sb$rhs %in% its])
+  e <- sum(sb$est.std[sb$op == "~~" & sb$lhs %in% its & sb$lhs == sb$rhs])
+  l^2 / (l^2 + e)
+})
+su <- standardizedSolution(best)
+rsub <- rmeth <- numeric(0)
+for (f in names(blocks)) {
+  its <- blocks[[f]]
+  ls <- sum(su$est.std[su$op == "=~" & su$lhs == f & su$rhs %in% its])^2
+  lm <- sum(su$est.std[su$op == "=~" & su$lhs == "Mk" & su$rhs %in% its])^2
+  e <- sum(su$est.std[su$op == "~~" & su$lhs %in% its & su$lhs == su$rhs])
+  rsub[f] <- ls / (ls + lm + e)
+  rmeth[f] <- lm / (ls + lm + e)
+}
+# Phase III: Method-S, each method loading fixed at estimate + z SE
+pu <- parameterEstimates(best)
+mrow <- pu$op == "=~" & pu$lhs == "Mk" & pu$rhs %in% subs
+method_s <- function(z) paste(baseline, sprintf("Mk =~ %s", paste(sprintf("%.17g*%s", pu$est[mrow] + z * pu$se[mrow], pu$rhs[mrow]), collapse = " + ")), sep = "\n")
+r_s <- sapply(c(1.959963984540054, 2.5758293035489), function(z) lv_cor(cfa(method_s(z), data = d)))
 
 # unmeasured latent method construct, equal loadings
 traits <- "
@@ -99,7 +124,8 @@ out <- list(
   cfamarker = list(
     chisq = c(cfa = chi(fit_cfa), baseline = chi(fit_base), c = chi(fit_c), u = chi(fit_u), r = chi(fit_r)),
     unequal = unequal,
-    uncorrected = lv_cor(fit_base), corrected = lv_cor(best)
+    uncorrected = lv_cor(fit_base), corrected = lv_cor(best),
+    total = unname(rtot), substantive = unname(rsub), method = unname(rmeth), methodS05 = r_s[, 1], methodS01 = r_s[, 2]
   ),
   ulmc = list(
     chisq = c(trait = chi(fit_trait), tm = chi(fit_tm), r = chi(fit_tmr)),

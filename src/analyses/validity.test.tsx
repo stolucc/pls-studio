@@ -404,12 +404,57 @@ describe('common method variance card', () => {
       ],
       pairs: [{ a: 'A', b: 'B', uncorrected: 0.52, corrected: 0.49 }],
       methodLoadings: [{ item: 'a1', loading: 0.3 }],
+      cfaReliability: [
+        { construct: 'A', total: 0.957, substantive: 0.84, method: 0.119, percent: 12.43 },
+        { construct: 'E', total: 0.874 },
+      ],
+      methodS: [
+        {
+          level: 0.05,
+          z: 1.96,
+          fit: {
+            model: 'Method-S(.05)',
+            chisq: 14.6,
+            df: 232,
+            p: 1,
+            cfi: 1,
+            rmsea: 0,
+            converged: true,
+          },
+          corrected: [0.649],
+          p: [0.001],
+        },
+        {
+          level: 0.01,
+          z: 2.576,
+          fit: {
+            model: 'Method-S(.01)',
+            converged: false,
+            chisq: null,
+            df: null,
+            p: null,
+            cfi: null,
+            rmsea: null,
+          },
+          corrected: [null],
+          p: [null],
+        },
+      ],
     };
     const c = renderToStaticMarkup(<mv.View result={cfa} options={o} current />);
     expect(c).toContain('Baseline − Method-C');
     expect(c).toContain('Method-R − Method-C');
     expect(c).toContain('corrected correlations come from Method-C');
     expect(c).toContain('0.090'); // the method share .3²
+    // Phase II: the decomposition, % to one decimal, the marker total only; Phase III: the Method-S rows
+    expect(c).toContain('Reliability decomposition (Phase II)');
+    expect(c).toContain('0.840');
+    expect(c).toContain('12.4');
+    expect(c).toContain('in Method-C (Equations 2 and 3)');
+    expect(c).toContain('Sensitivity: Method-S models (Phase III)');
+    expect(c).toContain('Method-S(.05)');
+    expect(c).toContain('0.649');
+    expect(c).toContain('Method-S(.01)');
     const ulmc: MethodVarianceResult = {
       ...base,
       technique: 'ulmc',

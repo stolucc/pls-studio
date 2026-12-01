@@ -163,7 +163,10 @@ ps_cvi <- function(req_json, export = FALSE) {
 #'   uncorrelated with the substantive constructs); Method-C (the marker also loads on every substantive item,
 #'   the loadings equal); Method-U (those loadings free); Method-R (the better of C and U with the substantive
 #'   correlations fixed at their Baseline values). Baseline vs Method-C: CMV; C vs U: unequal method effects;
-#'   C or U vs R: bias. The corrected correlations: the better method model's.
+#'   C or U vs R: bias. The corrected correlations: the better method model's. Williams, Hartman & Cavazotte's
+#'   (2010) Phase II: total reliability of each construct from the Baseline Model (Equation 1), substantive and
+#'   method reliability from the better method model (Equations 2, 3), completely standardised; Phase III: Method-S
+#'   models, the method loadings fixed at estimate + z SE (alpha .05 and .01) and the correlations re-estimated.
 #' - ulmc: the unmeasured latent method construct (Williams, Cote & Buckley 1989): trait-only (a CFA of the
 #'   substantive constructs), method-only (one factor of all items), trait/method (the CFA plus a method factor,
 #'   variance 1 and uncorrelated with the constructs, loading on every item), trait/method-R (the substantive
@@ -216,6 +219,11 @@ ps_method_variance <- function(req_json, export = FALSE) {
     "  if (!ok(fit)) return(rep(NA_real_, nrow(pairs)))",
     "  ss <- standardizedSolution(fit, se = FALSE)",
     "  apply(pairs, 1, function(p) ss$est.std[ss$op == '~~' & ((ss$lhs == p[1] & ss$rhs == p[2]) | (ss$lhs == p[2] & ss$rhs == p[1]))][1])",
+    "}",
+    "cor_p <- function(fit) {  # the p-values of the standardised substantive correlations",
+    "  if (!ok(fit)) return(rep(NA_real_, nrow(pairs)))",
+    "  ss <- standardizedSolution(fit)",
+    "  apply(pairs, 1, function(p) ss$pvalue[ss$op == '~~' & ((ss$lhs == p[1] & ss$rhs == p[2]) | (ss$lhs == p[2] & ss$rhs == p[1]))][1])",
     "}",
     "fixed_cov <- function(fit) {  # the substantive covariances held at a model's estimates",
     "  pe <- parameterEstimates(fit)",
@@ -278,13 +286,43 @@ ps_method_variance <- function(req_json, export = FALSE) {
       "test_bias <- lrt(fit_r, best)",
       "r_base <- std_cor(fit_base); r_best <- std_cor(best)",
       "ssb <- if (ok(best)) standardizedSolution(best, se = FALSE) else NULL",
-      "method_loading <- sapply(sitems, function(i) if (is.null(ssb)) NA_real_ else ssb$est.std[ssb$op == '=~' & ssb$lhs == marker & ssb$rhs == i][1])"
+      "method_loading <- sapply(sitems, function(i) if (is.null(ssb)) NA_real_ else ssb$est.std[ssb$op == '=~' & ssb$lhs == marker & ssb$rhs == i][1])",
+      "# Phase II (Williams, Hartman & Cavazotte 2010, Equations 1-3), completely standardised estimates: total",
+      "# reliability from the Baseline Model; substantive and method reliability from the better method model",
+      "std_of <- function(ss, op, f, i) ss$est.std[ss$op == op & ss$lhs == f & ss$rhs == i][1]",
+      "ssbase <- if (ok(fit_base)) standardizedSolution(fit_base, se = FALSE) else NULL",
+      "r_total <- sapply(c(subs, marker), function(f) {",
+      "  if (is.null(ssbase)) return(NA_real_)",
+      "  l <- sum(sapply(items[[f]], function(i) std_of(ssbase, '=~', f, i)))",
+      "  e <- sum(sapply(items[[f]], function(i) std_of(ssbase, '~~', i, i)))",
+      "  l^2 / (l^2 + e)",
+      "})",
+      "decomposed <- t(sapply(subs, function(f) {",
+      "  if (is.null(ssb)) return(c(substantive = NA_real_, method = NA_real_))",
+      "  s <- sum(sapply(items[[f]], function(i) std_of(ssb, '=~', f, i)))^2",
+      "  m <- sum(sapply(items[[f]], function(i) std_of(ssb, '=~', marker, i)))^2",
+      "  e <- sum(sapply(items[[f]], function(i) std_of(ssb, '~~', i, i)))",
+      "  c(substantive = s / (s + m + e), method = m / (s + m + e))",
+      "}))",
+      "marker_percent <- 100 * decomposed[, 'method'] / r_total[subs]  # the method reliability as a percentage of the total",
+      "# Phase III: Method-S, the method loadings fixed at the upper limits of their confidence intervals",
+      "# (unstandardised estimate + z SE, z for alpha = .05 and .01) and the substantive correlations re-estimated",
+      "s_levels <- c(.05, .01); z_s <- qnorm(1 - s_levels / 2)",
+      "peb <- parameterEstimates(best)",
+      "ml_est <- sapply(sitems, function(i) peb$est[peb$op == '=~' & peb$lhs == marker & peb$rhs == i][1])",
+      "ml_se <- sapply(sitems, function(i) peb$se[peb$op == '=~' & peb$lhs == marker & peb$rhs == i][1])",
+      "method_s <- function(z) c(baseline, sprintf('%s =~ %s', marker, paste(sprintf('%.17g*%s', ml_est + z * ml_se, sitems), collapse = ' + ')))",
+      "fit_s <- lapply(z_s, function(z) if (ok(best)) cfa(paste(method_s(z), collapse = '\\n'), data = X) else NULL)",
+      "r_s <- sapply(fit_s, function(f) if (is.null(f)) rep(NA_real_, nrow(pairs)) else std_cor(f))",
+      "p_s <- sapply(fit_s, function(f) if (is.null(f)) rep(NA_real_, nrow(pairs)) else cor_p(f))"
     )
     report <- c(
       "sapply(list(CFA = fit_cfa, Baseline = fit_base, MethodC = fit_c, MethodU = fit_u, MethodR = fit_r), fitMeasures, c('chisq', 'df', 'cfi', 'rmsea'))",
       "rbind(cmv = test_cmv, unequal = test_equal, bias = test_bias)",
       "data.frame(pairs, uncorrected = r_base, corrected = r_best)",
-      "method_loading^2  # the share of each item's variance from the marker"
+      "method_loading^2  # the share of each item's variance from the marker",
+      "data.frame(total = r_total[subs], decomposed, percent = marker_percent)  # Phase II",
+      "data.frame(pairs, MethodS05 = r_s[, 1], MethodS01 = r_s[, 2])  # Phase III"
     )
   } else {
     body <- c(
@@ -368,7 +406,24 @@ ps_method_variance <- function(req_json, export = FALSE) {
       tests = list(test("cmv", env$test_cmv), test("unequal", env$test_equal), test("bias", env$test_bias)),
       unequal = isTRUE(unname(env$unequal)),
       pairs = pair_rows(uncorrected = env$r_base, corrected = env$r_best),
-      methodLoadings = shares()
+      methodLoadings = shares(),
+      cfaReliability = lapply(seq_along(env$r_total), function(i) {
+        f <- names(env$r_total)[i]
+        sub <- f %in% rownames(env$decomposed)
+        list(
+          construct = back[[f]], total = unname(env$r_total[i]),
+          substantive = if (sub) unname(env$decomposed[f, "substantive"]) else NULL,
+          method = if (sub) unname(env$decomposed[f, "method"]) else NULL,
+          percent = if (sub) unname(env$marker_percent[[f]]) else NULL
+        )
+      }),
+      methodS = lapply(seq_along(env$s_levels), function(j) list(
+        level = env$s_levels[j], z = env$z_s[j],
+        fit = if (is.null(env$fit_s[[j]])) list(model = sprintf("Method-S(%s)", sub("^0", "", format(env$s_levels[j]))), converged = FALSE)
+          else fit_row(sprintf("Method-S(%s)", sub("^0", "", format(env$s_levels[j]))), env$fit_s[[j]]),
+        corrected = unname(as.numeric(matrix(env$r_s, ncol = length(env$s_levels))[, j])),
+        p = unname(as.numeric(matrix(env$p_s, ncol = length(env$s_levels))[, j]))
+      ))
     ),
     ulmc = list(
       fits = list(fit_row("Trait only", env$fit_trait), fit_row("Method only", env$fit_mo), fit_row("Trait/method", env$fit_tm), fit_row("Trait/method-R", env$fit_r)),

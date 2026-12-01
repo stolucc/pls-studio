@@ -160,6 +160,25 @@ export interface MethodVarianceResult {
   identified?: boolean;
   unique?: boolean;
   improper?: boolean;
+  /** CFA marker, Phase II (Williams, Hartman & Cavazotte 2010, Equations 1–3): each construct's total reliability
+   *  from the Baseline Model and, substantive constructs only, its substantive and method reliability from the better
+   *  method model and the method reliability as a percentage of the total. */
+  cfaReliability?: {
+    construct: string;
+    total: number | null;
+    substantive?: number | null;
+    method?: number | null;
+    percent?: number | null;
+  }[];
+  /** CFA marker, Phase III: Method-S models, the method loadings fixed at estimate + z SE (α = .05, .01), with every
+   *  pair's correlation and its p, pairs in the order of `pairs`. */
+  methodS?: {
+    level: number;
+    z: number;
+    fit: MethodVarianceFit;
+    corrected: (number | null)[];
+    p: (number | null)[];
+  }[];
   /** The standardised method loading of each substantive item (its square: the item's share of method variance). */
   methodLoadings?: { item: string; loading: number | null }[];
   warnings: string[];
@@ -195,6 +214,16 @@ export async function methodVarianceR(
     ...(r.sensitivity
       ? {
           sensitivity: rList<Record<string, any>>(r.sensitivity).map((x) => ({
+            ...x,
+            corrected: rList(x.corrected),
+            p: rList(x.p),
+          })),
+        }
+      : {}),
+    ...(r.cfaReliability ? { cfaReliability: rList(r.cfaReliability) } : {}),
+    ...(r.methodS
+      ? {
+          methodS: rList<Record<string, any>>(r.methodS).map((x) => ({
             ...x,
             corrected: rList(x.corrected),
             p: rList(x.p),

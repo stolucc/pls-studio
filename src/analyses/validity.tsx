@@ -723,6 +723,43 @@ function LatentView({ r }: { r: MethodVarianceResult }) {
           note="The share of each item’s variance due to the method factor: the squared standardised loading."
         />
       )}
+      {r.cfaReliability && r.cfaReliability.length > 0 && (
+        <Table
+          title="Reliability decomposition (Phase II)"
+          file="mv-reliability"
+          columns={['Construct', 'Total (Baseline)', 'Substantive', 'Method', '% marker']}
+          rows={r.cfaReliability.map(
+            (x): Row => [
+              c(x.construct),
+              c(x.total),
+              c(x.substantive ?? null),
+              c(x.method ?? null),
+              c(x.percent ?? null, undefined, 1),
+            ],
+          )}
+          note={`Williams, Hartman & Cavazotte (2010), completely standardised estimates. Total: (Σλ)² / ((Σλ)² + Σθ) in the Baseline Model (Equation 1). Substantive and method: (Σλ)² and (Σλ_M)² over (Σλ)² + (Σλ_M)² + Σθ in Method-${r.unequal ? 'U' : 'C'} (Equations 2 and 3). % marker: the method reliability as a percentage of the total. The marker is not decomposed.`}
+        />
+      )}
+      {r.methodS && r.methodS.length > 0 && (
+        <Table
+          title="Sensitivity: Method-S models (Phase III)"
+          file="mv-method-s"
+          columns={['Model', 'z', 'χ²', 'df', ...r.pairs.map((x) => `${x.a}–${x.b}`)]}
+          rows={r.methodS.map(
+            (x): Row => [
+              c(x.fit.model),
+              c(x.z),
+              c(x.fit.chisq ?? null),
+              c(x.fit.df ?? null, undefined, 0),
+              ...x.corrected.map((v, i) => {
+                const p = x.p[i];
+                return c(v, p !== null && p < 0.05 ? '' : 'warn');
+              }),
+            ],
+          )}
+          note={`Every method loading of Method-${r.unequal ? 'U' : 'C'} fixed at the upper limit of its confidence interval, the unstandardised estimate + z SE (α = .05 and .01), and the construct correlations re-estimated (Williams, Hartman & Cavazotte 2010, after Lindell & Whitney’s sensitivity analysis). Correlations that change little and stay significant (not highlighted: p < .05) are robust to sampling error in the method loadings.`}
+        />
+      )}
     </>
   );
 }

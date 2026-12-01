@@ -327,6 +327,7 @@ const AUTHORS_BY_ID: Record<string, string[]> = {
   'brown-cluster-a-mtmm': ['Brown', 'Correlated uniqueness', 'MTMM'],
   'green-mood-mtmm': ['Brown', 'Green', 'Correlated uniqueness', 'MTMM'],
   'kenny-rmsea-small-df': ['Kenny', 'Kaniskan', 'McCoach'],
+  'williams-cfa-marker': ['Williams', 'Hartman', 'Cavazotte', 'Marker variable', 'Reliability'],
   'lindell-whitney-marker': ['Lindell', 'Whitney', 'Marker variable'],
   'siemsen-cmv-bias': ['Siemsen', 'Roth', 'Oliveira', 'Calculator'],
   'eid-sun-mtmm': ['Eid', 'CT-C(M−1)', 'MTMM'],

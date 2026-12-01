@@ -392,4 +392,41 @@ export const CARD_VALIDITY: PackageExample[] = [
     },
     settings: CB('ML'),
   },
+  {
+    id: 'williams-cfa-marker',
+    package: 'lavaan',
+    title: 'CFA marker technique: Williams, Hartman & Cavazotte’s worked example',
+    source:
+      'Williams, Hartman & Cavazotte (2010), Organizational Research Methods 13(3), Tables 3–6',
+    links: [
+      {
+        label: 'Williams, Hartman & Cavazotte (2010), Organ Res Methods 13(3)',
+        url: 'https://doi.org/10.1177/1094428110366036',
+      },
+    ],
+    description:
+      'Williams, Hartman & Cavazotte’s comprehensive CFA marker technique on their study of 148 library employees: leader–member exchange (eight items), role ambiguity and job complexity (six each), with benefit administration (three items) as the marker. The study’s data are not published, so the sample is drawn from the population of their Method-U Model: the standardised loadings of Table 4 and the Method-U correlations .64, .59 and .48. Phase I chooses Method-U over Method-C, finds method variance (Baseline against Method-C) but no bias in the correlations (Method-U against Method-R), as the paper does. Phase II decomposes each construct’s reliability: total .96, .83, .76 and .87, substantive .84, .72 and .62, method .12, .11 and .15 (Table 5). Phase III fixes the method loadings at the upper limits of their 95% and 99% confidence intervals: the correlations become .65, .60, .50 and .66, .61, .51 (Table 6: .65, .59, .50 and .66, .60, .52; the standard errors come from the drawn sample). The χ² of Table 3 and the Baseline correlations need the study’s own data and are not reproduced. Opens its card on the Analyses tab.',
+    shows:
+      'How much of each construct’s reliability is the marker’s: 12–20% here. Raising the method loadings to the top of their confidence intervals barely moves the construct correlations, so the conclusions do not hinge on sampling error in the method effects.',
+    data: {
+      package: 'lavaan',
+      name: 'Williams, Hartman & Cavazotte (2010), Method-U population',
+      file: 'examples/tests/williams-marker.csv',
+    },
+    constructs: [
+      f('LMX', items('lmx', 8)),
+      f('Role ambiguity', items('ra', 6)),
+      f('Job complexity', items('jc', 6)),
+      f('Benefit administration', items('b', 3)),
+    ],
+    paths: [],
+    panel: {
+      kind: 'methodvariance',
+      technique: 'cfamarker',
+      constructs: [],
+      marker: 'Benefit administration',
+      methodLoadings: 'free',
+    },
+    settings: CB('ML'),
+  },
 ];

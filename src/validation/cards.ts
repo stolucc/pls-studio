@@ -479,7 +479,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'methodvariance:cfamarker': {
     title: 'CFA marker (Williams et al.)',
-    examples: ['cmv-survey'],
+    examples: ['cmv-survey', 'williams-cfa-marker'],
     features: ['analyses/methodVariance'],
   },
   'methodvariance:ulmc': {

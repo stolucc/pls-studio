@@ -9,6 +9,8 @@
 //     in lavaan 0.7-3, desktop R 4.6.2 (scripts/validation/method_variance.R → __fixtures__/methodVariance/cmv-survey.json);
 //   - lindell-whitney-marker: Lindell & Whitney's (2001) Table 2 (item data drawn to have its scale correlations and
 //     reliabilities exactly, scripts/validation/lindellWhitneySample.R), Equations 4, 6 and 2;
+//   - williams-cfa-marker: Williams, Hartman & Cavazotte's (2010) Tables 4-6 (data drawn from their Method-U
+//     population, scripts/validation/williamsSample.R): Phases I-III;
 //   - brown-cluster-a-mtmm, green-mood-mtmm, eid-sun-mtmm: the published fits and estimates of Brown (2015, ch. 6: Table 6.1's MTMM
 //     matrix and Green, Goldman & Salovey's 1993 matrix) and Eid (2000, Application II), the data drawn to have the
 //     published matrices exactly (scripts/validation/mtmmSamples.R).
@@ -260,6 +262,25 @@ it('cmv-survey: the correlational marker, the CFA marker and the unmeasured meth
     near(`Baseline correlation, ${PAIRS[i]}`, x.uncorrected!, cmv.cfamarker.uncorrected[i], 1e-5);
     near(`Method-C correlation, ${PAIRS[i]}`, x.corrected!, cmv.cfamarker.corrected[i], 1e-5);
   });
+  cfa.cfaReliability!.forEach((x, i) => {
+    near(`Phase II total reliability, ${x.construct}`, x.total!, cmv.cfamarker.total[i], 1e-5);
+    if (i < 3) {
+      near(
+        `Phase II substantive reliability, ${x.construct}`,
+        x.substantive!,
+        cmv.cfamarker.substantive[i],
+        1e-5,
+      );
+      near(`Phase II method reliability, ${x.construct}`, x.method!, cmv.cfamarker.method[i], 1e-5);
+    }
+  });
+  const [s05, s01] = cfa.methodS!;
+  s05.corrected.forEach((v, i) =>
+    near(`Method-S(.05) correlation, ${PAIRS[i]}`, v!, cmv.cfamarker.methodS05[i], 1e-5),
+  );
+  s01.corrected.forEach((v, i) =>
+    near(`Method-S(.01) correlation, ${PAIRS[i]}`, v!, cmv.cfamarker.methodS01[i], 1e-5),
+  );
 
   const ulmc = await runPanel<MethodVarianceResult>(e.id, ctx, ulmcPanel);
   against({
@@ -632,4 +653,88 @@ it('lindell-whitney-marker: Lindell & Whitney’s Table 2 corrections (Equations
   expect(ours[1], 'Equation 2 at α = .05 gives more than the printed .22').toBeGreaterThan(
     0.22 + 0.05,
   );
+}, 300_000);
+
+it('williams-cfa-marker: Williams, Hartman & Cavazotte’s reliability decomposition (Table 5) and Method-S correlations (Table 6)', async () => {
+  const e = ex('williams-cfa-marker');
+  example(e.id, { title: e.title, method: 'Measurement', packages: ['lavaan'], definition: e });
+  const data = await load(e);
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: exampleSettings(DEFAULT_SETTINGS, e.settings),
+    pls: null,
+    projectName: e.title,
+    model: exampleModel(e),
+  };
+  const [panel] = examplePanels(e);
+  const r = await runPanel<MethodVarianceResult>(e.id, ctx, panel);
+  against({
+    label:
+      'Williams, Hartman & Cavazotte (2010), Organizational Research Methods 13(3), Tables 3–6 (data drawn from the Method-U Model of Table 4; the study’s data are not published)',
+    level: 'published',
+  });
+  same('n', r.n, 148);
+  // Phase I: the decisions of Table 3 (its χ² values need the study’s data: not reproduced)
+  const test = (t: string) => r.tests!.find((x) => x.test === t)!;
+  same('Baseline vs Method-C significant', String(test('cmv').p! < 0.05), 'true');
+  same('Method-C vs Method-U significant (Method-U chosen)', String(r.unequal), 'true');
+  same('Δdf Method-C vs Method-U', test('unequal').df!, 19);
+  same('Method-U vs Method-R not significant', String(test('bias').p! >= 0.05), 'true');
+  same('Δdf Method-U vs Method-R', test('bias').df!, 3);
+  // Table 4: the Method-U method loadings (the population drawn from: exact)
+  const TABLE4 = [
+    0.2, 0.23, 0.34, 0.32, 0.3, 0.37, 0.27, 0.38, 0.31, 0.29, 0.11, 0.17, 0.22, 0.38, 0.28, 0.36,
+    0.41, 0.31, 0.16, 0.02,
+  ];
+  r.methodLoadings!.forEach((m, i) =>
+    near(`Table 4 marker loading of ${m.item}`, m.loading!, TABLE4[i], 1e-4),
+  );
+  // the Method-U correlations given in the text
+  [0.64, 0.59, 0.48].forEach((v, i) =>
+    near(`Method-U correlation, ${r.pairs[i].a}–${r.pairs[i].b}`, r.pairs[i].corrected!, v, 1e-4),
+  );
+  // Table 5: totals from the Baseline Model, the decomposition from Method-U
+  const TABLE5: [string, number, number | null, number | null, number | null][] = [
+    ['LMX', 0.96, 0.84, 0.12, 12.5],
+    ['Role ambiguity', 0.83, 0.72, 0.11, 13.5],
+    ['Job complexity', 0.76, 0.62, 0.15, 19.7],
+    ['Benefit administration', 0.87, null, null, null],
+  ];
+  TABLE5.forEach(([name, total, sub, meth, pct], i) => {
+    const x = r.cfaReliability![i];
+    same(`Table 5 row ${i + 1}`, x.construct, name);
+    near(`Table 5 total reliability, ${name}`, x.total!, total, 0.005);
+    if (sub === null) return;
+    near(`Table 5 substantive reliability, ${name}`, x.substantive!, sub, 0.006);
+    // (role ambiguity: .115 from Table 4’s two-decimal loadings, printed .11)
+    near(`Table 5 method reliability, ${name}`, x.method!, meth!, 0.006);
+    // the paper divides its rounded values (.12 / .96 = 12.5%, .15 / .76 = 19.7%)
+    near(`Table 5 % reliability marker, ${name}`, x.percent!, pct!, 0.4);
+  });
+  // Table 6: Method-S correlations. Their SEs come from the drawn sample, not the study’s data, so agreement is to
+  // about .01 (LMX–job complexity at .05: .601 against .59).
+  const TABLE6 = [
+    [0.65, 0.59, 0.5],
+    [0.66, 0.6, 0.52],
+  ];
+  r.methodS!.forEach((s, j) => {
+    s.corrected.forEach((v, i) =>
+      near(
+        `Table 6 Method-S(${['.05', '.01'][j]}) correlation, ${r.pairs[i].a}–${r.pairs[i].b}`,
+        v!,
+        TABLE6[j][i],
+        0.012,
+      ),
+    );
+    s.p.forEach((p, i) =>
+      same(
+        `Table 6 Method-S(${['.05', '.01'][j]}) ${r.pairs[i].a}–${r.pairs[i].b} significant`,
+        String(p! < 0.05),
+        'true',
+      ),
+    );
+  });
+  // Not reproduced (the drawn data fit Method-U exactly): Table 3’s χ² and CFI, and Table 6’s Baseline correlations
+  // (.75, .64, .60 printed; the drawn data give about .68, .65, .55).
 }, 300_000);
