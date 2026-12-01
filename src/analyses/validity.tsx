@@ -612,12 +612,13 @@ function testRows(r: MethodVarianceResult): Row[] {
 }
 
 function MarkerView({ r }: { r: MethodVarianceResult }) {
+  const pairName = (i: number) => `${r.pairs[i].a}–${r.pairs[i].b}`;
   return (
     <>
       <Table
         title={`Correlational marker: ${r.marker}, n = ${r.n}`}
         file="mv-marker"
-        columns={['Construct', 'Construct', 'r', 'p', 'r corrected', 't', 'p']}
+        columns={['Construct', 'Construct', 'r', 'p', 'r corrected', 't', 'p', 'Disattenuated']}
         rows={r.pairs.map(
           (x): Row => [
             c(x.a),
@@ -627,6 +628,7 @@ function MarkerView({ r }: { r: MethodVarianceResult }) {
             c(x.corrected),
             c(x.t ?? null),
             pCell(x.pCorrected ?? null),
+            c(x.disattenuated ?? null),
           ],
         )}
         note={`rS = ${fmt(r.rS ?? 0, 3)}, the smallest positive correlation of the marker with a substantive construct. Corrected r = (r − rS) / (1 − rS), tested by t = r √(N − 3) / √(1 − r²) on N − 3 df (Lindell & Whitney 2001). Scores: the mean of each construct’s items; complete cases. A correlation that loses significance after the correction is taken as biased by method variance (Richardson, Simmering & Sturman 2009 found the technique flags method variance in almost any data when the marker is related to the constructs, and corrects nothing a reliable measure would not).`}
@@ -637,6 +639,31 @@ function MarkerView({ r }: { r: MethodVarianceResult }) {
         columns={['Construct', 'r with the marker']}
         rows={(r.markerCorrelations ?? []).map((x): Row => [c(x.construct), c(x.r)])}
       />
+      {r.sensitivity && r.sensitivity.length > 0 && (
+        <Table
+          title="Sensitivity: rS at upper points of its confidence interval"
+          file="mv-marker-sensitivity"
+          columns={['α', 'z', 'rS′', ...r.pairs.map((_, i) => pairName(i))]}
+          rows={r.sensitivity.map(
+            (x): Row => [
+              c(x.level, undefined, 2),
+              c(x.z),
+              c(x.rS),
+              ...x.corrected.map((v, i) => c(v, x.p[i] < 0.05 ? '' : 'warn')),
+            ],
+          )}
+          note="Lindell & Whitney’s step 6: rS replaced by the upper limit of its two-sided 1 − α confidence interval, rS′ = tanh(atanh(rS) + z / √(N − 3)) (their Equation 2), and every correlation corrected again. A correlation that stays significant (not highlighted: p < .05, N − 3 df) as rS′ grows is the more robust against method variance as a rival explanation."
+        />
+      )}
+      {r.reliability && r.reliability.length > 0 && (
+        <Table
+          title="Reliabilities for the disattenuated correction"
+          file="mv-marker-alpha"
+          columns={['Construct', 'Coefficient α']}
+          rows={r.reliability.map((x): Row => [c(x.construct), c(x.alpha)])}
+          note={`Disattenuated column: Lindell & Whitney’s Equation 6, every correlation divided by the square root of the two constructs’ α before the correction, rS by the marker’s and ${r.rSConstruct ?? 'its construct'}’s (r̂S = ${fmt(r.rSDisattenuated ?? 0, 3)}). It corrects for unreliability and method variance together; Equation 5’s t test does not apply to it (the authors suggest the jackknife or bootstrap).`}
+        />
+      )}
     </>
   );
 }

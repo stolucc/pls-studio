@@ -1,7 +1,8 @@
 # Native references for the common-method-variance example (cards/validity.ts, cmv-survey; data from
 # methodVarianceSample.R), written out by hand, independently of the app's ps_method_variance:
 #  - correlational marker (Lindell & Whitney 2001): item-mean scores, rS the smallest positive marker correlation,
-#    rA = (r - rS) / (1 - rS), t on N - 3 df;
+#    rA = (r - rS) / (1 - rS), t on N - 3 df; Equation 6 with coefficient alpha; rS at the upper limits of its
+#    confidence intervals (Equation 2, the sensitivity analysis);
 #  - CFA marker (Williams, Hartman & Cavazotte 2010): CFA, Baseline, Method-C, Method-U, Method-R in lavaan;
 #  - unmeasured latent method construct with equal loadings (Williams, Cote & Buckley 1989): trait only, trait/method
 #    and trait/method-R in lavaan.
@@ -23,6 +24,18 @@ rS <- min(rm[rm > 0])
 r <- c(R["sat", "com"], R["sat", "tov"], R["com", "tov"])
 rA <- (r - rS) / (1 - rS)
 tA <- rA * sqrt((n - 3) / (1 - rA^2))
+# Equation 6: correlations disattenuated by coefficient alpha (rS by the marker's and its construct's), then corrected
+cron <- function(v) { k <- ncol(v); k / (k - 1) * (1 - sum(diag(cov(v))) / sum(cov(v))) }
+alpha <- c(
+  sat = cron(d[, paste0("sat", 1:4)]), com = cron(d[, paste0("com", 1:4)]),
+  tov = cron(d[, paste0("tov", 1:4)]), blue = cron(d[, paste0("blue", 1:4)])
+)
+kS <- names(rm)[rm == rS]
+rS_hat <- rS / sqrt(alpha[["blue"]] * alpha[[kS]])
+r_hat <- r / sqrt(c(alpha[["sat"]] * alpha[["com"]], alpha[["sat"]] * alpha[["tov"]], alpha[["com"]] * alpha[["tov"]]))
+rD <- (r_hat - rS_hat) / (1 - rS_hat)
+# sensitivity: rS at the upper limits of its two-sided 75%, 95% and 99% intervals (Fisher z, N - 3)
+rS_up <- tanh(atanh(rS) + qnorm(1 - c(.25, .05, .01) / 2) / sqrt(n - 3))
 
 # CFA marker
 cfa_model <- "
@@ -82,7 +95,7 @@ ml <- ml$est.std[ml$lhs == "M" & ml$op == "=~"]
 
 out <- list(
   n = n,
-  marker = list(rS = rS, r = r, corrected = rA, t = tA),
+  marker = list(rS = rS, r = r, corrected = rA, t = tA, alpha = unname(alpha), disattenuated = rD, rSUpper = rS_up),
   cfamarker = list(
     chisq = c(cfa = chi(fit_cfa), baseline = chi(fit_base), c = chi(fit_c), u = chi(fit_u), r = chi(fit_r)),
     unequal = unequal,

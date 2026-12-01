@@ -351,12 +351,38 @@ describe('common method variance card', () => {
         { construct: 'A', r: 0.19 },
         { construct: 'B', r: 0.25 },
       ],
-      pairs: [{ a: 'A', b: 'B', r: 0.49, p: 1e-19, corrected: 0.37, t: 6.86, pCorrected: 4e-11 }],
+      pairs: [
+        {
+          a: 'A',
+          b: 'B',
+          r: 0.49,
+          p: 1e-19,
+          corrected: 0.37,
+          t: 6.86,
+          pCorrected: 4e-11,
+          disattenuated: 0.456,
+        },
+      ],
+      reliability: [
+        { construct: 'A', alpha: 0.83 },
+        { construct: 'B', alpha: 0.82 },
+        { construct: 'E', alpha: 0.84 },
+      ],
+      rSConstruct: 'A',
+      rSDisattenuated: 0.096,
+      sensitivity: [
+        { level: 0.25, z: 1.15, rS: 0.2, corrected: [0.36], p: [1e-10] },
+        { level: 0.01, z: 2.58, rS: 0.6, corrected: [-0.02], p: [0.7] },
+      ],
     };
     const m = renderToStaticMarkup(<mv.View result={marker} options={o} current />);
     expect(m).toContain('Correlational marker: E');
     expect(m).toContain('0.370');
     expect(m).toContain('Lindell &amp; Whitney');
+    expect(m).toContain('0.456');
+    expect(m).toContain('Sensitivity: rS at upper points');
+    expect(m).toContain('<th>A–B</th>');
+    expect(m).toContain('marker’s and A’s (r̂S = 0.096)');
     const cfa: MethodVarianceResult = {
       ...base,
       technique: 'cfamarker',

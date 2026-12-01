@@ -474,7 +474,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   methodvariance: {},
   'methodvariance:marker': {
     title: 'Correlational marker (Lindell & Whitney)',
-    examples: ['cmv-survey'],
+    examples: ['cmv-survey', 'lindell-whitney-marker'],
     features: ['analyses/methodVariance'],
   },
   'methodvariance:cfamarker': {

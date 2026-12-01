@@ -354,4 +354,42 @@ export const CARD_VALIDITY: PackageExample[] = [
     ],
     settings: CB('ML'),
   },
+  {
+    id: 'lindell-whitney-marker',
+    package: 'stats',
+    title: 'Correlational marker: Lindell & Whitney’s worked example',
+    source: 'Lindell & Whitney (2001), Journal of Applied Psychology 86(1), Tables 2 and 3',
+    links: [
+      {
+        label: 'Lindell & Whitney (2001), J Appl Psych 86(1)',
+        url: 'https://doi.org/10.1037/0021-9010.86.1.114',
+      },
+    ],
+    description:
+      'Lindell & Whitney’s hypothetical study of 87 members: four organizational-climate scales (leader, role, team and job characteristics), marital satisfaction as the marker (theoretically unrelated, placed between the predictors and the criterion) and self-reported participation. Four items a scale are drawn so that the scale correlations and coefficient alphas are exactly those of their Table 2. The marker’s smallest correlation, .08 with participation, is rS. Corrected (Equation 4) the correlations with participation become .12, .07, .37 and .28 (Table 2): team and job characteristics stay significant at .01, leader and role characteristics do not. Disattenuated by the alphas as well (Equation 6) they are .134, .075, .457 and .339; the paper prints .13, .07, .45 and .33, truncated. The sensitivity table replaces rS by upper limits of its confidence interval (Equation 2). At N = 87 these come out as .20, .29 and .35 for α = .25, .05 and .01, not the .19, .22 and .27 of Table 3 (whose partials do follow from its own printed values). The paper also stars r = .19 as significant, which holds at N = 87 only one-tailed. The card’s test is two-tailed. Opens its card on the Analyses tab.',
+    shows:
+      'What survives the marker correction. With rS = .08 the team and job correlations with participation stay significant (.37 and .28, p < .01), while leader characteristics’ .19 drops to .12. The sensitivity table shows team and job still above zero when rS is raised to the upper end of its 99% interval.',
+    data: {
+      package: 'stats',
+      name: 'Lindell & Whitney (2001), Table 2',
+      file: 'examples/tests/lindell-whitney.csv',
+    },
+    constructs: [
+      f('Leader', items('leader', 4)),
+      f('Role', items('role', 4)),
+      f('Team', items('team', 4)),
+      f('Job', items('job', 4)),
+      f('Participation', items('particip', 4)),
+      f('Marital satisfaction', items('marital', 4)),
+    ],
+    paths: [],
+    panel: {
+      kind: 'methodvariance',
+      technique: 'marker',
+      constructs: [],
+      marker: 'Marital satisfaction',
+      methodLoadings: 'free',
+    },
+    settings: CB('ML'),
+  },
 ];

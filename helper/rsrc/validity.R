@@ -233,9 +233,26 @@ ps_method_variance <- function(req_json, export = FALSE) {
       "r <- apply(pairs, 1, function(p) R[p[1], p[2]])",
       "p_r <- 2 * pt(-abs(r * sqrt((n - 2) / (1 - r^2))), n - 2)",
       "rA <- (r - rS) / (1 - rS)  # the correlation corrected for CMV",
-      "tA <- rA * sqrt((n - 3) / (1 - rA^2)); p_A <- 2 * pt(-abs(tA), n - 3)  # on N - 3 df"
+      "tA <- rA * sqrt((n - 3) / (1 - rA^2)); p_A <- 2 * pt(-abs(tA), n - 3)  # on N - 3 df",
+      "# coefficient alpha of each construct's items",
+      "alpha <- sapply(c(subs, marker), function(f) {",
+      "  v <- X[, items[[f]], drop = FALSE]; k <- ncol(v)",
+      "  k / (k - 1) * (1 - sum(apply(v, 2, var)) / var(rowSums(v)))",
+      "})",
+      "# corrected for unreliability as well (Equation 6): the correlations disattenuated, rS by the reliabilities of the",
+      "# marker and of the construct it correlates with",
+      "kS <- if (rS > 0) names(rm)[which(rm == rS)][1] else NA",
+      "rS_hat <- if (rS > 0) rS / sqrt(alpha[[marker]] * alpha[[kS]]) else 0",
+      "r_hat <- apply(pairs, 1, function(p) R[p[1], p[2]] / sqrt(alpha[[p[1]]] * alpha[[p[2]]]))",
+      "rD <- (r_hat - rS_hat) / (1 - rS_hat)  # no significance test: its sampling distribution is not that of rA",
+      "# sensitivity (step 6): rS replaced by upper points of its confidence interval, Equation 2 (Fisher z, N - 3)",
+      "levels <- c(.25, .05, .01)",
+      "z_a <- qnorm(1 - levels / 2)",
+      "rS_up <- tanh(atanh(rS) + z_a / sqrt(n - 3))",
+      "sens_r <- sapply(rS_up, function(s) (r - s) / (1 - s))",
+      "sens_p <- apply(sens_r, 2, function(x) 2 * pt(-abs(x * sqrt((n - 3) / (1 - x^2))), n - 3))"
     )
-    report <- c("rS", "data.frame(pairs, r, p_r, rA, tA, p_A)")
+    report <- c("rS", "alpha", "data.frame(pairs, r, p_r, rA, tA, p_A, rD)", "data.frame(level = levels, z = z_a, rS = rS_up)", "sens_r")
   } else if (technique == "cfamarker") {
     body <- c(
       body,
@@ -336,7 +353,15 @@ ps_method_variance <- function(req_json, export = FALSE) {
     marker = list(
       rS = env$rS,
       markerCorrelations = lapply(seq_along(subs), function(i) list(construct = back[[names(env$rm)[i]]], r = unname(env$rm[i]))),
-      pairs = pair_rows(r = env$r, p = env$p_r, corrected = env$rA, t = env$tA, pCorrected = env$p_A)
+      pairs = pair_rows(r = env$r, p = env$p_r, corrected = env$rA, t = env$tA, pCorrected = env$p_A, disattenuated = env$rD),
+      reliability = lapply(names(env$alpha), function(f) list(construct = back[[f]], alpha = unname(env$alpha[[f]]))),
+      rSConstruct = if (is.na(env$kS)) NULL else back[[env$kS]],
+      rSDisattenuated = env$rS_hat,
+      sensitivity = lapply(seq_along(env$levels), function(j) list(
+        level = env$levels[j], z = env$z_a[j], rS = env$rS_up[j],
+        corrected = unname(as.numeric(matrix(env$sens_r, ncol = length(env$levels))[, j])),
+        p = unname(as.numeric(matrix(env$sens_p, ncol = length(env$levels))[, j]))
+      ))
     ),
     cfamarker = list(
       fits = list(fit_row("CFA", env$fit_cfa), fit_row("Baseline", env$fit_base), fit_row("Method-C", env$fit_c), fit_row("Method-U", env$fit_u), fit_row("Method-R", env$fit_r)),

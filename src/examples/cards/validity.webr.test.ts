@@ -7,6 +7,8 @@
 //     Polit, Beck & Owen's (2007) formula (desktop R, the same script);
 //   - cmv-survey: the correlational marker, CFA marker and equal-loading unmeasured method factor written out by hand
 //     in lavaan 0.7-3, desktop R 4.6.2 (scripts/validation/method_variance.R → __fixtures__/methodVariance/cmv-survey.json);
+//   - lindell-whitney-marker: Lindell & Whitney's (2001) Table 2 (item data drawn to have its scale correlations and
+//     reliabilities exactly, scripts/validation/lindellWhitneySample.R), Equations 4, 6 and 2;
 //   - brown-cluster-a-mtmm, green-mood-mtmm, eid-sun-mtmm: the published fits and estimates of Brown (2015, ch. 6: Table 6.1's MTMM
 //     matrix and Green, Goldman & Salovey's 1993 matrix) and Eid (2000, Application II), the data drawn to have the
 //     published matrices exactly (scripts/validation/mtmmSamples.R).
@@ -219,7 +221,19 @@ it('cmv-survey: the correlational marker, the CFA marker and the unmeasured meth
     near(`r, ${PAIRS[i]}`, x.r!, cmv.marker.r[i], 1e-10);
     near(`corrected r, ${PAIRS[i]}`, x.corrected!, cmv.marker.corrected[i], 1e-10);
     near(`t, ${PAIRS[i]}`, x.t!, cmv.marker.t[i], 1e-8);
+    near(
+      `disattenuated (Equation 6), ${PAIRS[i]}`,
+      x.disattenuated!,
+      cmv.marker.disattenuated[i],
+      1e-10,
+    );
   });
+  marker.reliability!.forEach((x, i) =>
+    near(`coefficient alpha of ${x.construct}`, x.alpha, cmv.marker.alpha[i], 1e-10),
+  );
+  marker.sensitivity!.forEach((x, i) =>
+    near(`sensitivity: rS at α = ${x.level}`, x.rS, cmv.marker.rSUpper[i], 1e-10),
+  );
 
   const cfa = await runPanel<MethodVarianceResult>(e.id, ctx, cfaPanel);
   against({
@@ -552,4 +566,70 @@ it('ps_mtmm refuses what it cannot fit: one trait, an indicator without a method
       [T('M1', ['a1', 'b1']), T('M2', ['a2']), T('M3', ['b2'])],
     ),
   ).rejects.toThrow('needs at least two indicators');
+}, 300_000);
+
+it('lindell-whitney-marker: Lindell & Whitney’s Table 2 corrections (Equations 4 and 6) and their sensitivity analysis', async () => {
+  const e = ex('lindell-whitney-marker');
+  example(e.id, { title: e.title, method: 'Measurement', packages: ['stats'], definition: e });
+  const data = await load(e);
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: exampleSettings(DEFAULT_SETTINGS, e.settings),
+    pls: null,
+    projectName: e.title,
+    model: exampleModel(e),
+  };
+  const [panel] = examplePanels(e);
+  const r = await runPanel<MethodVarianceResult>(e.id, ctx, panel);
+  against({
+    label:
+      'Lindell & Whitney (2001), Journal of Applied Psychology 86(1), Tables 2 and 3 (the disattenuated values printed truncated to two decimals)',
+    level: 'published',
+  });
+  same('n', r.n, 87);
+  near('rS: the marker’s correlation with participation', r.rS!, 0.08, 1e-6);
+  same('rS comes from', r.rSConstruct!, 'Participation');
+  const withY = (a: string) => r.pairs.find((x) => x.a === a && x.b === 'Participation')!;
+  const TABLE2: [string, number, number][] = [
+    ['Leader', 0.12, 0.13],
+    ['Role', 0.07, 0.07],
+    ['Team', 0.37, 0.45],
+    ['Job', 0.28, 0.33],
+  ];
+  for (const [a, partial, dis] of TABLE2) {
+    near(`${a}: r_Yi·M (Equation 4)`, withY(a).corrected!, partial, 0.005);
+    // printed truncated: the value lies in [printed, printed + .01)
+    expect(withY(a).disattenuated!, `${a}: r̂_Yi·M (Equation 6)`).toBeGreaterThanOrEqual(dis - 1e-9);
+    expect(withY(a).disattenuated!, `${a}: r̂_Yi·M (Equation 6)`).toBeLessThan(dis + 0.01);
+    near(
+      `${a}: r̂_Yi·M (Equation 6), within truncation`,
+      withY(a).disattenuated!,
+      dis + 0.005,
+      0.005,
+    );
+  }
+  // corrected significance as the text says: team and job stay significant (p < .01), leader and role do not
+  same('Team stays significant at .01', String(withY('Team').pCorrected! < 0.01), 'true');
+  same('Job stays significant at .01', String(withY('Job').pCorrected! < 0.01), 'true');
+  same(
+    'Leader not significant after the correction',
+    String(withY('Leader').pCorrected! >= 0.05),
+    'true',
+  );
+  // Table 3 from its printed rS′: (r − rS′) / (1 − rS′) — the partials follow; the rS′ themselves (.19, .22, .27) are
+  // not what Equation 2 gives at N = 87 (.20, .29, .35 two-sided): recorded, not reproduced.
+  const TABLE3: [number, number[]][] = [
+    [0.19, [0.0, -0.06, 0.28, 0.19]],
+    [0.22, [-0.04, -0.1, 0.26, 0.15]],
+    [0.27, [-0.11, -0.18, 0.21, 0.1]],
+  ];
+  for (const [rs, vals] of TABLE3)
+    ['Leader', 'Role', 'Team', 'Job'].forEach((a, k) =>
+      near(`Table 3 from rS′ = ${rs}: ${a}`, (withY(a).r! - rs) / (1 - rs), vals[k], 0.006),
+    );
+  const ours = r.sensitivity!.map((x) => x.rS);
+  expect(ours[1], 'Equation 2 at α = .05 gives more than the printed .22').toBeGreaterThan(
+    0.22 + 0.05,
+  );
 }, 300_000);

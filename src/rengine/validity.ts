@@ -136,7 +136,16 @@ export interface MethodVarianceResult {
     t?: number;
     pCorrected?: number;
     uncorrected?: number | null;
+    /** Correlational marker: corrected for unreliability as well (Lindell & Whitney's Equation 6; no test). */
+    disattenuated?: number | null;
   }[];
+  /** Correlational marker: coefficient alpha of each construct's items, the construct rS comes from, rS disattenuated. */
+  reliability?: { construct: string; alpha: number }[];
+  rSConstruct?: string | null;
+  rSDisattenuated?: number;
+  /** Correlational marker, sensitivity (step 6): rS at upper points of its confidence interval (Equation 2) and every
+   *  pair's corrected r and p with it, pairs in the order of `pairs`. */
+  sensitivity?: { level: number; z: number; rS: number; corrected: number[]; p: number[] }[];
   fits?: MethodVarianceFit[];
   /** χ² differences: cmv (method factor against none), unequal (CFA marker: free against equal method loadings), bias (correlations held at their values without the method factor). */
   tests?: {
@@ -182,6 +191,16 @@ export async function methodVarianceR(
     ...(r.fits ? { fits: rList(r.fits) } : {}),
     ...(r.tests ? { tests: rList(r.tests) } : {}),
     ...(r.methodLoadings ? { methodLoadings: rList(r.methodLoadings) } : {}),
+    ...(r.reliability ? { reliability: rList(r.reliability) } : {}),
+    ...(r.sensitivity
+      ? {
+          sensitivity: rList<Record<string, any>>(r.sensitivity).map((x) => ({
+            ...x,
+            corrected: rList(x.corrected),
+            p: rList(x.p),
+          })),
+        }
+      : {}),
     warnings: rStrings(r.warnings),
   } as MethodVarianceResult;
 }
