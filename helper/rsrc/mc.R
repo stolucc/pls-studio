@@ -209,8 +209,19 @@ ps_mc_body <- function(req) {
     # (cSEM needs the construct correlations spelled out when there is no structural model)
     if (!length(spec$paths) && length(cv) > 1) utils::combn(unname(unlist(cv)), 2, function(x) paste(x[1], "~~", x[2]))
   )
+  # Correlations of exogenous constructs fixed at 0 in the estimated model (population.ts: an omitted exoCor, a
+  # misspecification when the population's is not 0; CB-SEM only, PLS estimates no such parameter)
+  zero_cov <- vapply(
+    Filter(function(k) isTRUE(k$zero) && identical(k$kind, "construct"), spec$covariances %||% list()),
+    function(k) {
+      ab <- c(as.character(k$a), as.character(k$b))
+      if (length(ab) != 2 || !all(ab %in% n$cname)) stop("A correlation fixed at 0 names an unknown construct.")
+      paste(cv[[ab[1]]], "~~ 0*", cv[[ab[2]]], sep = " ")
+    },
+    ""
+  )
   # (std.lv: every loading free, the factor variances fixed at 1 instead)
-  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), reg)
+  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), reg, zero_cov)
   req$params <- lapply(req$params, function(p) {
     # (fit tests and GoF are of the model, named 'model', not a construct)
     if (!is.null(p$interaction)) {
@@ -279,7 +290,8 @@ ps_mc_body <- function(req) {
       k <- which(mg_paths$to == t)
       paste(t, "~", paste(sprintf("c(%s_1, %s_2)*%s", mg_paths$label[k], mg_paths$label[k], mg_paths$from[k]), collapse = " + "))
     }, ""),
-    sprintf("d_%s := %s_2 - %s_1", mg_paths$label, mg_paths$label, mg_paths$label)
+    sprintf("d_%s := %s_2 - %s_1", mg_paths$label, mg_paths$label, mg_paths$label),
+    zero_cov
   )
   ordinal_est <- function(e) length(cuts) > 0 && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))
   est_lines <- unlist(lapply(seq_along(req$estimators), function(ei) {

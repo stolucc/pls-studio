@@ -38,8 +38,11 @@ export interface PopulationSpec {
   constructs: PopConstruct[];
   /** Structural paths; `omitted`: in the population but left out of the model the replications are estimated with. */
   paths: { from: string; to: string; value: number; omitted?: boolean }[];
-  /** Correlations between exogenous constructs (0 when omitted). */
-  exoCor: { a: string; b: string; value: number }[];
+  /**
+   * Correlations between exogenous constructs (0 when not listed); `omitted`: in the population but fixed at 0 in
+   * the model the replications are estimated with (CB-SEM; PLS estimates no such parameter).
+   */
+  exoCor: { a: string; b: string; value: number; omitted?: boolean }[];
   /** Indicator skewness and excess kurtosis (Vale–Maurelli); normal when both are 0 or omitted. */
   skew?: number;
   kurtosis?: number;
@@ -87,11 +90,13 @@ export interface Population {
   markerLoading: number[];
   /** Each indicator's standardised loading on its own construct (a composite's indicator: its composite loading). */
   loadings: number[];
-  /** Correlations between exogenous constructs that the specification gives (zero ones included), as [a, b] indices. */
+  /** Correlations between exogenous constructs that the specification gives and the model estimates (zero ones
+   *  included, omitted ones not), as [a, b] indices. */
   covariances: { a: number; b: number; value: number }[];
   /** Non-normal generation (null: multivariate normal). */
   vm: ValeMaurelli | null;
-  /** The estimated model differs from the population (cross-loadings, error correlations, omitted paths). */
+  /** The estimated model differs from the population (cross-loadings, error correlations, omitted paths or
+   *  exogenous correlations). */
   misspecified: boolean;
   /** Indicator indices (into names) of each construct's block. */
   blocks: number[][];
@@ -147,6 +152,11 @@ export function buildPopulation(pop: PopulationSpec): Population {
     state[j] = 2;
     order.push(j);
   };
+  // (every exogenous construct first: an endogenous construct's covariances are computed with the constructs placed
+  // before it, so an exogenous one placed after it, correlated with its predictors, would be left uncorrelated)
+  C.forEach((_, j) => {
+    if (exo[j]) visit(j);
+  });
   C.forEach((_, j) => visit(j));
 
   const Phi = zeros(J, J);
@@ -157,7 +167,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
       b = idx.get(r.b);
     if (a === undefined || b === undefined || !exo[a] || !exo[b] || a === b) continue;
     Phi[a][b] = Phi[b][a] = r.value;
-    covariances.push({ a, b, value: r.value });
+    if (!r.omitted) covariances.push({ a, b, value: r.value });
   }
   const interactions = (pop.interactions ?? []).map((x) => {
     const [a, b, to] = [x.a, x.b, x.to].map((name) => {
@@ -395,7 +405,8 @@ export function buildPopulation(pop: PopulationSpec): Population {
       (pop.crossLoadings ?? []).some((x) => x.value !== 0) ||
       (pop.errorCors ?? []).some((r) => r.value !== 0) ||
       // (leaving out a path that is zero in the population is no misspecification)
-      pop.paths.some((x) => x.omitted && x.value !== 0),
+      pop.paths.some((x) => x.omitted && x.value !== 0) ||
+      exoOmitted(pop).some((r) => r.value !== 0),
   };
 }
 
@@ -411,6 +422,14 @@ export function withPathValues(
   };
 }
 
+/** The exogenous correlations the estimated model fixes at 0 (only between constructs that are exogenous). */
+function exoOmitted(pop: PopulationSpec) {
+  const endogenous = new Set(pop.paths.map((p) => p.to));
+  return pop.exoCor.filter(
+    (r) => r.omitted && r.a !== r.b && !endogenous.has(r.a) && !endogenous.has(r.b),
+  );
+}
+
 /** Model specification matching a population (for estimating simulated data). */
 export function specFromPopulation(pop: PopulationSpec, as?: ConstructType): ModelSpec {
   return {
@@ -424,6 +443,16 @@ export function specFromPopulation(pop: PopulationSpec, as?: ConstructType): Mod
       };
     }),
     paths: pop.paths.filter((x) => !x.omitted).map(({ from, to }) => ({ from, to })),
+    ...(exoOmitted(pop).length
+      ? {
+          covariances: exoOmitted(pop).map((r) => ({
+            a: r.a,
+            b: r.b,
+            kind: 'construct' as const,
+            zero: true,
+          })),
+        }
+      : {}),
   };
 }
 

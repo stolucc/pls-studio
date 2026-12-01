@@ -133,6 +133,45 @@ it('a misspecified population (a cross-loading, an omitted path): lavaan rejects
   expect(rows.some((r) => r.param.key === 'path:Price fairness:Loyalty')).toBe(false);
 }, 900_000);
 
+it('an exogenous correlation fixed at 0 (Marsh, Hau & Wen 2004): lavaan rejects the model as the built-in engine does', async () => {
+  // a second exogenous construct listed last, correlated .5 with Price fairness in the population, fixed at 0 in the model
+  const wrong: McDesign = {
+    ...design,
+    population: {
+      ...design.population,
+      constructs: [...design.population.constructs, f('Quality', 'd')],
+      paths: [...design.population.paths, { from: 'Quality', to: 'Loyalty', value: 0.3 }],
+      exoCor: [{ a: 'Price fairness', b: 'Quality', value: 0.5, omitted: true }],
+    },
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    sampleSizes: [300],
+    replications: 30,
+  };
+  const s = await mcScriptR(wrong);
+  expect(s).toContain('Price_fairness ~~ 0* Quality');
+  const r = summariseMc(wrong, [await runMcChunkR(wrong, 300, 0, 30)]);
+  const js = summariseMc(wrong, [runMcTask({ design: wrong, n: 300, start: 0, end: 30 })]);
+  const at = (rows: typeof r, key: string) => rows.find((x) => x.param.key === key)!;
+  expect(at(r, 'fit:chisq').param.value).toBe(1);
+  expect(at(r, 'fit:chisq').rejection!).toBeGreaterThan(0.9);
+  expect(at(js, 'fit:chisq').rejection!).toBeGreaterThan(0.9);
+  // the same misfit in both engines: mean CFI and RMSEA up to Monte Carlo error
+  for (const key of ['fit:cfi', 'fit:rmsea'])
+    expect(Math.abs(at(r, key).mean - at(js, key).mean), key).toBeLessThan(0.02);
+  expect(r.some((x) => x.param.key === 'cov:Price fairness:Quality')).toBe(false);
+  // freed, the correct model: χ² near its nominal level, the correlation recovered
+  const right: McDesign = {
+    ...wrong,
+    population: {
+      ...wrong.population,
+      exoCor: [{ a: 'Price fairness', b: 'Quality', value: 0.5 }],
+    },
+  };
+  const ok = summariseMc(right, [await runMcChunkR(right, 300, 0, 30)]);
+  expect(at(ok, 'fit:chisq').rejection!).toBeLessThan(0.25);
+  expect(at(ok, 'cov:Price fairness:Quality').mean).toBeCloseTo(0.5, 1);
+}, 900_000);
+
 it('missing values: MAR with mean replacement (PLS) and FIML (lavaan); FIML is more precise than deletion', async () => {
   const withNa = (cb: 'fiml' | 'casewise'): McDesign => ({
     ...design,

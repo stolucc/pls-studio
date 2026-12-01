@@ -195,6 +195,20 @@ describe('simulation design', () => {
       },
     };
     expect(parseDesign(JSON.parse(JSON.stringify(wrong)))).toEqual(wrong);
+    // an exogenous correlation fixed at 0 in the estimated model survives the project file; anything but true drops
+    const fixed = {
+      ...d,
+      population: { ...d.population, exoCor: [{ a: 'A', b: 'B', value: 0.4, omitted: true }] },
+    };
+    expect(parseDesign(JSON.parse(JSON.stringify(fixed)))!.population.exoCor).toEqual([
+      { a: 'A', b: 'B', value: 0.4, omitted: true },
+    ]);
+    expect(
+      parseDesign({
+        ...fixed,
+        population: { ...fixed.population, exoCor: [{ a: 'A', b: 'B', value: 0.4, omitted: 1 }] },
+      })!.population.exoCor,
+    ).toEqual([{ a: 'A', b: 'B', value: 0.4 }]);
     const evil = parseDesign({
       ...wrong,
       population: {

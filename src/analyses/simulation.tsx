@@ -477,8 +477,8 @@ export function InteractionBlock({
 
 /**
  * What the population has and the estimated model leaves out: cross-loadings and error correlations of
- * common-factor indicators, structural paths. Fit tests then measure power to detect it, and the
- * parameters show the bias it causes.
+ * common-factor indicators, structural paths, correlations of exogenous constructs. Fit tests then measure power to
+ * detect it, and the parameters show the bias it causes.
  */
 function MisspecificationBlock({
   pop,
@@ -526,6 +526,40 @@ function MisspecificationBlock({
                 }
               />
               {x.from} → {x.to}
+            </label>
+          ))}
+        </div>
+      )}
+      {pop.exoCor.length > 0 && (
+        <div className="mc-misspec-group">
+          <span
+            className="mc-misspec-title"
+            title="Fixed at 0 in the estimated model (CB-SEM; PLS estimates no correlation of exogenous constructs)"
+          >
+            Correlations fixed at 0
+          </span>
+          {pop.exoCor.map((x, ri) => (
+            <label key={`${x.a}-${x.b}`} className="check">
+              <input
+                type="checkbox"
+                checked={!!x.omitted}
+                onChange={(e) =>
+                  setPop((p) => ({
+                    ...p,
+                    exoCor: p.exoCor.map((y, i) =>
+                      i === ri
+                        ? {
+                            a: y.a,
+                            b: y.b,
+                            value: y.value,
+                            ...(e.target.checked ? { omitted: true } : {}),
+                          }
+                        : y,
+                    ),
+                  }))
+                }
+              />
+              {x.a} ↔ {x.b}
             </label>
           ))}
         </div>

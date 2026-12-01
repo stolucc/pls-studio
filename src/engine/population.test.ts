@@ -160,6 +160,61 @@ describe('misspecified populations', () => {
     expect(buildPopulation(zero).misspecified).toBe(false);
   });
 
+  it('the construct order does not matter: an exogenous construct listed after an endogenous one', () => {
+    // W → Y only, W correlated with X: listed last, W is placed after M (X → M), and cov(M, W) = .4 × .3 must
+    // still be there
+    const paths = [
+      { from: 'X', to: 'M', value: 0.4 },
+      { from: 'M', to: 'Y', value: 0.5 },
+      { from: 'X', to: 'Y', value: 0.15 },
+      { from: 'W', to: 'Y', value: 0.2 },
+    ];
+    const [X, W, M, Y] = factorPop.constructs;
+    const last: PopulationSpec = { ...factorPop, constructs: [X, M, Y, W], paths };
+    const first: PopulationSpec = { ...factorPop, constructs: [W, X, M, Y], paths };
+    const a = buildPopulation(last);
+    const b = buildPopulation(first);
+    const at = (p: typeof a, u: string, v: string) =>
+      p.Phi[p.constructs.indexOf(u)][p.constructs.indexOf(v)];
+    for (const u of ['X', 'W', 'M', 'Y'])
+      for (const v of ['X', 'W', 'M', 'Y']) expect(at(a, u, v)).toBeCloseTo(at(b, u, v), 12);
+    expect(at(a, 'M', 'W')).toBeCloseTo(0.4 * 0.3, 12);
+    // and the estimated model fits its population exactly
+    expect(estimateCb(exactSample(last), specFromPopulation(last)).fit.chisq).toBeLessThan(1e-6);
+  });
+
+  it('an omitted exogenous correlation shapes the population; the estimated model fixes it at 0', () => {
+    const spec: PopulationSpec = {
+      ...factorPop,
+      exoCor: [{ a: 'X', b: 'W', value: 0.3, omitted: true }],
+    };
+    const pop = buildPopulation(spec);
+    expect(pop.Sigma).toEqual(buildPopulation(factorPop).Sigma);
+    expect(pop.Phi[0][1]).toBeCloseTo(0.3, 12);
+    // no longer a parameter of the estimated model
+    expect(pop.covariances).toEqual([]);
+    expect(buildPopulation(factorPop).covariances).toEqual([{ a: 0, b: 1, value: 0.3 }]);
+    expect(pop.misspecified).toBe(true);
+    expect(specFromPopulation(spec).covariances).toEqual([
+      { a: 'X', b: 'W', kind: 'construct', zero: true },
+    ]);
+    expect(specFromPopulation(factorPop).covariances).toBeUndefined();
+    // CB-SEM with the correlation fixed at 0 no longer fits the population exactly; free, it does
+    expect(estimateCb(exactSample(spec), specFromPopulation(spec)).fit.chisq).toBeGreaterThan(5);
+    expect(estimateCb(exactSample(spec), specFromPopulation(factorPop)).fit.chisq).toBeLessThan(
+      1e-6,
+    );
+    // a correlation that is 0 in the population: no misspecification; one naming an endogenous construct: ignored
+    const zero = { ...spec, exoCor: [{ a: 'X', b: 'W', value: 0, omitted: true }] };
+    expect(buildPopulation(zero).misspecified).toBe(false);
+    const endo = {
+      ...factorPop,
+      exoCor: [...factorPop.exoCor, { a: 'X', b: 'M', value: 0.2, omitted: true }],
+    };
+    expect(buildPopulation(endo).misspecified).toBe(false);
+    expect(specFromPopulation(endo).covariances).toBeUndefined();
+  });
+
   it('refuses what a common-factor population cannot have', () => {
     expect(() =>
       buildPopulation({

@@ -650,6 +650,48 @@ describe('a misspecified population', () => {
   });
 });
 
+describe('an exogenous correlation fixed at 0', () => {
+  it('is misspecification CB-SEM detects, and the correlation is no longer a parameter', () => {
+    const exoPop: PopulationSpec = {
+      ...pop,
+      constructs: [
+        ...pop.constructs,
+        { name: 'W', type: 'factor', indicators: ['w1', 'w2', 'w3'], loadings: [0.8, 0.75, 0.7] },
+      ],
+      paths: [...pop.paths, { from: 'W', to: 'Y', value: 0.2 }],
+      exoCor: [{ a: 'X', b: 'W', value: 0.5, omitted: true }],
+    };
+    const design: McDesign = {
+      population: exoPop,
+      estimators: [
+        { id: 'ML', method: 'cb', estimator: 'ML' },
+        { id: 'PLS', method: 'pls', consistent: false },
+      ],
+      sampleSizes: [300],
+      replications: 30,
+      seed: 22,
+      alpha: 0.05,
+      bootSamples: 0,
+      mcDraws: 0,
+    };
+    const rows = run(design, 1);
+    const chisq = row(rows, 'ML', 'fit:chisq');
+    expect(chisq.param.value).toBe(1);
+    expect(chisq.rejection!).toBeGreaterThan(0.9);
+    expect(rows.some((r) => r.param.key === 'cov:X:W')).toBe(false);
+    // PLS still runs (it estimates no such correlation)
+    expect(row(rows, 'PLS', 'path:W:Y').mean).toBeGreaterThan(0);
+    // freed again: the right model, χ² rejects at about the nominal rate
+    const free = run(
+      { ...design, population: { ...exoPop, exoCor: [{ a: 'X', b: 'W', value: 0.5 }] } },
+      1,
+    );
+    expect(row(free, 'ML', 'fit:chisq').param.value).toBe(0);
+    expect(row(free, 'ML', 'fit:chisq').rejection!).toBeLessThan(0.25);
+    expect(row(free, 'ML', 'cov:X:W').mean).toBeGreaterThan(0.4);
+  });
+});
+
 describe('missing values', () => {
   const complete = generateData(buildPopulation(pop), 4000, 1);
   const share = (c: Float64Array) => Array.from(c).filter(Number.isNaN).length / c.length;
