@@ -89,3 +89,45 @@ describe('missing values in the request', () => {
     });
   });
 });
+
+describe('ordinal options in the request', () => {
+  const reps = [{ n: 300, rep: 0 }];
+  const req = (d: Partial<McDesign>) =>
+    mcRequest({ ...design, ...d }, reps) as Record<string, unknown>;
+
+  it('sends printed thresholds as they are, alternation only when set, and std.lv only when set', () => {
+    expect(req({}).ordinal).toBeUndefined();
+    expect(req({}).stdLv).toBeUndefined();
+    const printed = {
+      categories: 5,
+      thresholds: 'symmetric' as const,
+      cuts: [0.05, 0.44, 0.84, 1.34],
+    };
+    expect(req({ ordinal: printed }).ordinal).toEqual({ thresholds: [0.05, 0.44, 0.84, 1.34] });
+    expect(req({ ordinal: { ...printed, alternate: true } }).ordinal).toEqual({
+      thresholds: [0.05, 0.44, 0.84, 1.34],
+      alternate: true,
+    });
+    expect(req({ ordinal: { ...printed, alternate: false } }).ordinal).toEqual({
+      thresholds: [0.05, 0.44, 0.84, 1.34],
+    });
+    expect(req({ stdLv: true }).stdLv).toBe(true);
+    expect(req({ stdLv: false }).stdLv).toBeUndefined();
+  });
+
+  it('asks R for each indicator’s loading with loadings, from the construct to the indicator', () => {
+    const params = (d: Partial<McDesign>) =>
+      (req(d).params as { kind: string; from: string; to: string; value: number }[]).filter(
+        (p) => p.kind === 'loading',
+      );
+    expect(params({})).toEqual([]);
+    expect(params({ loadings: true })).toEqual([
+      expect.objectContaining({ from: 'A', to: 'a1', value: 0.8 }),
+      expect.objectContaining({ from: 'A', to: 'a2', value: 0.7 }),
+      expect.objectContaining({ from: 'A', to: 'a3', value: 0.75 }),
+      expect.objectContaining({ from: 'B', to: 'b1', value: 0.8 }),
+      expect.objectContaining({ from: 'B', to: 'b2', value: 0.7 }),
+      expect.objectContaining({ from: 'B', to: 'b3', value: 0.75 }),
+    ]);
+  });
+});

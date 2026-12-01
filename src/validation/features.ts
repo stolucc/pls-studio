@@ -93,6 +93,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/model.cho': 'examples',
   'examples/cards/model.qureshi': 'examples',
   'examples/cards/model.aguirreRonkko': 'examples',
+  'examples/cards/model.ordinal': 'examples',
+  'examples/cards/model.flora': 'examples',
   'examples/cards/dfi': 'examples',
   'examples/cards/validity': 'examples',
   'examples/cards/scoretest': 'examples',
@@ -871,6 +873,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     script('charts.R', 'R’s quantile(type = 7), boxplot.stats, table, bw.nrd0, qqnorm and qqline'),
   ),
   'analyses/methodCompare': 'examples',
+  'analyses/methodVariance': {
+    title: 'Common method variance: correlational and CFA marker against a published simulation',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Richardson, Simmering & Sturman (2009), Organizational Research Methods 12(4): the rates quoted for the data with no CMV',
+        url: 'https://doi.org/10.1177/1094428109332834',
+      },
+      script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
+    ],
+  },
   'examples/mplus/bsem': 'examples',
   'examples/mplus/dsem': 'examples',
 

@@ -294,6 +294,7 @@ export type CardPanelKind =
   | 'dynamicfit'
   | 'cmb'
   | 'cvi'
+  | 'methodvariance'
   | 'cbmodels'
   | 'scoretest'
   | 'lcs'

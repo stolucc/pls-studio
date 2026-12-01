@@ -122,7 +122,15 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
           },
         }
       : {}),
-    ...(design.ordinal ? { ordinal: { thresholds: ordinalThresholds(design.ordinal) } } : {}),
+    ...(design.ordinal
+      ? {
+          ordinal: {
+            thresholds: ordinalThresholds(design.ordinal),
+            ...(design.ordinal.alternate ? { alternate: true } : {}),
+          },
+        }
+      : {}),
+    ...(design.stdLv ? { stdLv: true } : {}),
   };
 }
 

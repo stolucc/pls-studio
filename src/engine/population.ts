@@ -85,6 +85,8 @@ export interface Population {
   r2: (number | null)[];
   /** Marker (first-indicator) loading or composite loading, for CB-SEM's unstandardised metric. */
   markerLoading: number[];
+  /** Each indicator's standardised loading on its own construct (a composite's indicator: its composite loading). */
+  loadings: number[];
   /** Correlations between exogenous constructs that the specification gives (zero ones included), as [a, b] indices. */
   covariances: { a: number; b: number; value: number }[];
   /** Non-normal generation (null: multivariate normal). */
@@ -367,6 +369,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
     indirect,
     r2,
     markerLoading: blocks.map((b) => load[b[0]]),
+    loadings: load,
     blocks,
     factor: pop.constructs.map((c) => c.type === 'factor'),
     indicatorCov: names.map((_, i) =>

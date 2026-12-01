@@ -39,7 +39,8 @@ it('swiss-dominance: general, conditional and complete dominance as domir and re
   const { run } = await open('swiss-dominance', 'Regression', ['stats']);
   const r = await run<DominanceResult>();
   against({
-    label: 'scripts/validation/dominance.R: domir 1.3.0 (lm on every subset) and relaimpo 2.2.7 (LMG)',
+    label:
+      'scripts/validation/dominance.R: domir 1.3.0 (lm on every subset) and relaimpo 2.2.7 (LMG)',
     level: 'native',
   });
   same('predictors', r.predictors.join(' '), REF.predictors.join(' '));

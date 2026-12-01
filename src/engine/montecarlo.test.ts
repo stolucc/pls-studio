@@ -14,7 +14,9 @@ import {
   THIN_BOOT,
   thinBootstrap,
   categorise,
+  indicatorThresholds,
   ordinalThresholds,
+  type McPart,
   withMissing,
   type McDesign,
   threeFormBlocks,
@@ -903,6 +905,129 @@ describe('ordinal indicators', () => {
     expect(continuous).toBeCloseTo(0.4, 1);
     // (standardised paths between factors survive coarsening better than loadings, but not untouched)
     expect(Math.abs(binary.mean - 0.4)).toBeGreaterThan(Math.abs(continuous - 0.4));
+  });
+});
+
+describe('printed thresholds, alternation, loadings and improper solutions', () => {
+  const printed: McOrdinal = {
+    categories: 5,
+    thresholds: 'symmetric',
+    cuts: [0.05, 0.44, 0.84, 1.34],
+  };
+
+  it('cuts at printed thresholds; alternating mirrors the odd-numbered indicators only', () => {
+    expect(ordinalThresholds(printed)).toEqual([0.05, 0.44, 0.84, 1.34]);
+    // (a copy: the design's thresholds are not changed by the caller)
+    ordinalThresholds(printed).reverse();
+    expect(printed.cuts).toEqual([0.05, 0.44, 0.84, 1.34]);
+    const alt = { ...printed, alternate: true };
+    expect(indicatorThresholds(alt, 0)).toEqual([-1.34, -0.84, -0.44, -0.05]);
+    expect(indicatorThresholds(alt, 1)).toEqual([0.05, 0.44, 0.84, 1.34]);
+    expect(indicatorThresholds(alt, 2)).toEqual([-1.34, -0.84, -0.44, -0.05]);
+    expect(indicatorThresholds(printed, 0)).toEqual([0.05, 0.44, 0.84, 1.34]);
+    // (printed thresholds for other categories than the design's are ignored: its own are used)
+    expect(ordinalThresholds({ ...printed, categories: 3 })).toHaveLength(2);
+    expect(ordinalThresholds({ ...printed, categories: 3 })).not.toContain(0.05);
+    const data = {
+      names: ['a', 'b', 'c'],
+      cols: [0, 1, 2].map(() => Float64Array.from([-1, 0, 0.5, 2, NaN])),
+    };
+    const cut = categorise(data, alt).cols.map((c) => Array.from(c));
+    // a and c mirrored: -1 → 2 (above -1.34 only), 0, .5 and 2 → 5 (above -.05); b as printed: 1, 1, 3, 5
+    expect(cut[0].slice(0, 4)).toEqual([2, 5, 5, 5]);
+    expect(cut[1].slice(0, 4)).toEqual([1, 1, 3, 5]);
+    expect(cut[2].slice(0, 4)).toEqual([2, 5, 5, 5]);
+    expect(Number.isNaN(cut[0][4])).toBe(true);
+  });
+
+  it('reports CB-SEM loadings only when asked, with the population’s standardised values', () => {
+    const p = buildPopulation(pop);
+    const keys = (d: Partial<McDesign>) =>
+      designParameters({ ...base, ...d }, p)
+        .filter((x) => x.kind === 'loading')
+        .map((x) => `${x.key}=${x.value}`);
+    const base: McDesign = {
+      population: pop,
+      estimators: [{ id: 'ML', method: 'cb', estimator: 'ML' }],
+      sampleSizes: [400],
+      replications: 20,
+      seed: 3,
+      alpha: 0.05,
+      bootSamples: 0,
+      mcDraws: 0,
+    };
+    expect(keys({})).toEqual([]);
+    expect(keys({ loadings: true }).slice(0, 3)).toEqual([
+      'loading:X:x1=0.8',
+      'loading:X:x2=0.75',
+      'loading:X:x3=0.7',
+    ]);
+    expect(keys({ loadings: true })).toHaveLength(9);
+    // (no CB-SEM estimator: nothing to report)
+    expect(
+      keys({ loadings: true, estimators: [{ id: 'PLS', method: 'pls', consistent: false }] }),
+    ).toEqual([]);
+    const rows = run(
+      {
+        ...base,
+        loadings: true,
+        estimators: [...base.estimators, { id: 'PLS', method: 'pls', consistent: false }],
+      },
+      1,
+    );
+    for (const [key, value] of [
+      ['loading:X:x1', 0.8],
+      ['loading:M:m2', 0.7],
+      ['loading:Y:y3', 0.7],
+    ] as const) {
+      const r = row(rows, 'ML', key);
+      expect(r.failed).toBe(0);
+      expect(r.mean).toBeCloseTo(value, 1);
+      // (the estimate alone: no interval, no test)
+      expect(r.coverage).toBeNull();
+      expect(r.rejection).toBeNull();
+    }
+    expect(rows.some((r) => r.estimator === 'PLS' && r.param.kind === 'loading')).toBe(false);
+  });
+
+  it('leaves improper solutions out of the summaries with excludeImproper, still counting them', () => {
+    const design: McDesign = {
+      population: pop,
+      estimators: [{ id: 'ML', method: 'cb', estimator: 'ML' }],
+      sampleSizes: [100],
+      replications: 4,
+      seed: 1,
+      alpha: 0.05,
+      bootSamples: 0,
+      mcDraws: 0,
+    };
+    const params = designParameters(design, buildPopulation(pop));
+    const P = params.length;
+    const filled = (v: number[]) => [params.map(() => Float64Array.from(v))];
+    const part: McPart = {
+      n: 100,
+      start: 0,
+      est: filled([0.4, 0.4, 0.4, 1.6]),
+      lo: filled([NaN, NaN, NaN, NaN]),
+      hi: filled([NaN, NaN, NaN, NaN]),
+      truthCI: [params.map(() => 0)],
+      sig: filled([0, 0, 0, 1]),
+      proper: [Float64Array.from([1, 1, 1, 0])],
+      tests: undefined,
+      se: undefined,
+      kept: undefined,
+    } as unknown as McPart;
+    expect(P).toBeGreaterThan(0);
+    const key = 'path:X:M';
+    const kept = row(summariseMc(design, [part]), 'ML', key);
+    expect(kept.improper).toBe(1);
+    expect(kept.reps).toBe(4);
+    expect(kept.mean).toBeCloseTo(0.7, 12);
+    const left = row(summariseMc({ ...design, excludeImproper: true }, [part]), 'ML', key);
+    expect(left.improper).toBe(1);
+    expect(left.reps).toBe(3);
+    expect(left.mean).toBeCloseTo(0.4, 12);
+    expect(left.rejection).toBe(0);
   });
 });
 

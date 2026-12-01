@@ -75,7 +75,12 @@ export type McEstimator =
       /** GSCA: generalized structured component analysis (Hwang & Takane 2004), cSEM only; omitted: PLS. */
       approach?: 'GSCA';
     }
-  | { id: string; method: 'cb'; estimator: CbEstimator }
+  /**
+   * `ordinal`: with ordinal indicators, the categories analysed as ordinal (polychoric correlations, lavaan's
+   * ordered; ULS becomes ULSMV, Rhemtulla et al.'s cat-LS; WLS full WLS); omitted: WLSMV ordinal, the others take
+   * the category numbers as continuous (R engine only).
+   */
+  | { id: string; method: 'cb'; estimator: CbEstimator; ordinal?: boolean }
   /** Regression on unit-weighted composites (dr: disattenuated), OLS t tests (mcRegression.ts). */
   | { id: string; method: 'regression'; dr: boolean };
 
@@ -96,6 +101,12 @@ export interface McDesign {
   missing?: McMissing;
   /** Ordinal indicators: every indicator cut into categories (continuous when omitted). */
   ordinal?: McOrdinal;
+  /** CB-SEM estimators also report each indicator's standardised loading (off when omitted). */
+  loadings?: boolean;
+  /** CB-SEM: every factor's variance fixed at 1 (lavaan std.lv) instead of its first loading (R engine only). */
+  stdLv?: boolean;
+  /** Improper solutions (lavaan's post.check: a negative variance, a correlation above 1) counted but left out of the summaries (kept when omitted). */
+  excludeImproper?: boolean;
   /**
    * CB-SEM estimators report the measurement checks too, with their tests of each factor correlation
    * (mcValidity.ts; off when omitted).
@@ -148,22 +159,36 @@ export const groupPopulation = (design: McDesign): PopulationSpec =>
 export interface McOrdinal {
   categories: number;
   thresholds: 'symmetric' | 'asymmetric';
+  /** Thresholds as printed by a study (categories − 1 of them, increasing), in place of `thresholds`. */
+  cuts?: number[];
+  /**
+   * The odd-numbered indicators (the 1st, 3rd, …) cut at the mirrored thresholds (negated, in reverse order), so
+   * their asymmetry runs the other way (Rhemtulla et al.'s alternating conditions).
+   */
+  alternate?: boolean;
 }
 
-/** The thresholds an ordinal design cuts at, on the standardised scale. */
+/** The thresholds an ordinal design cuts at, on the standardised scale (the even-numbered indicators' with `alternate`). */
 export function ordinalThresholds(o: McOrdinal): number[] {
+  if (o.cuts && o.cuts.length === o.categories - 1) return [...o.cuts];
   return Array.from({ length: o.categories - 1 }, (_, i) => {
     const p = (i + 1) / o.categories;
     return qnorm(o.thresholds === 'asymmetric' ? p * p : p);
   });
 }
 
+/** The thresholds of indicator j (0-based): with `alternate`, the odd-numbered ones (j even) mirrored. */
+export function indicatorThresholds(o: McOrdinal, j: number): number[] {
+  const t = ordinalThresholds(o);
+  return o.alternate && j % 2 === 0 ? t.map((x) => -x).reverse() : t;
+}
+
 /** The data cut into categories 1 … k at the thresholds (missing values stay missing). */
 export function categorise(data: Dataset, o: McOrdinal): Dataset {
-  const t = ordinalThresholds(o);
-  const cols = data.cols.map((c) =>
-    Float64Array.from(c, (v) => (Number.isNaN(v) ? v : 1 + t.filter((x) => v > x).length)),
-  );
+  const cols = data.cols.map((c, j) => {
+    const t = indicatorThresholds(o, j);
+    return Float64Array.from(c, (v) => (Number.isNaN(v) ? v : 1 + t.filter((x) => v > x).length));
+  });
   return { ...data, cols };
 }
 
@@ -301,6 +326,8 @@ export interface McParam {
    * GoF; value: the population's; the rejection rate is the share failing the rule's cutoff.
    * 'difference': with two groups, a path's value in the second group minus the first's; the rejection rate is
    * the share of samples in which the test finds the groups differ.
+   * 'loading': with `loadings`, an indicator's standardised loading on its construct (from: the construct, to: the
+   * indicator), CB-SEM only, the estimate alone (no interval or test).
    * 'joint': with a sample-size plan, all its focal hypotheses at once (key 'joint', value 1); the rejection rate is
    * the share of replications in which every focal effect is significant (joint power).
    */
@@ -312,6 +339,7 @@ export interface McParam {
     | 'reliability'
     | 'validity'
     | 'difference'
+    | 'loading'
     | 'joint';
   from: string;
   to: string;
@@ -372,6 +400,7 @@ export const designParameters = (design: McDesign, pop: Population): McParam[] =
         design.estimators.some((e) => e.method === 'pls'),
         design.bootSamples > 0,
         hasCbChecks(design),
+        design.loadings === true && design.estimators.some((e) => e.method === 'cb'),
       );
 
 /** Each estimated path's difference between the groups (second minus first). */
@@ -404,6 +433,7 @@ export function mcParameters(
   withValidity = false,
   bootstrap = false,
   cbChecks = false,
+  withLoadings = false,
 ): McParam[] {
   const C = pop.constructs;
   const out: McParam[] = [];
@@ -452,6 +482,18 @@ export function mcParameters(
         });
     }),
   );
+  if (withLoadings)
+    C.forEach((name, j) => {
+      if (!pop.factor[j]) return;
+      for (const i of pop.blocks[j])
+        out.push({
+          key: `loading:${name}:${pop.names[i]}`,
+          kind: 'loading',
+          from: name,
+          to: pop.names[i],
+          value: pop.loadings[i],
+        });
+    });
   if (withReliability)
     C.forEach((name, j) => {
       if (pop.blocks[j].length < 2) return;
@@ -492,7 +534,7 @@ export function ciScale(design: McDesign, pop: Population, params: McParam[]): n
   const ci = (name: string) => pop.constructs.indexOf(name);
   return design.estimators.map((e) =>
     params.map((p) => {
-      if (p.kind === 'fit') return NaN;
+      if (p.kind === 'fit' || p.kind === 'loading') return NaN;
       if (e.method !== 'cb' || p.kind === 'reliability' || p.kind === 'validity') return 1;
       const fromLoading = pop.markerLoading[ci(p.from)];
       const toLoading = pop.markerLoading[ci(p.to)];
@@ -699,7 +741,7 @@ export function runMcTask(
               })
             : null;
           params.forEach((p, pi) => {
-            if (p.kind === 'fit') return;
+            if (p.kind === 'fit' || p.kind === 'loading') return;
             const i = ci(p.from),
               j = ci(p.to);
             if (p.kind === 'validity') {
@@ -770,7 +812,7 @@ export function runMcTask(
           const fit = regressionFit(data, plsSpec, miss?.pls ?? 'mean', e.dr);
           const indirect = indirectOf(fit.paths);
           params.forEach((p, pi) => {
-            if (p.kind === 'fit') return;
+            if (p.kind === 'fit' || p.kind === 'loading') return;
             const i = fit.constructs.indexOf(p.from),
               j = fit.constructs.indexOf(p.to);
             if (p.kind === 'validity') return;
@@ -836,6 +878,13 @@ export function runMcTask(
               const pv = cb.fit.pvalueScaled ?? cb.fit.pvalue;
               est[ei][pi][k] = cb.fit.chisqScaled ?? cb.fit.chisq;
               if (Number.isFinite(pv)) sig[ei][pi][k] = pv < design.alpha ? 1 : 0;
+              return;
+            }
+            if (p.kind === 'loading') {
+              const e2 = cb.estimates.find(
+                (x) => x.op === '=~' && x.lhs === p.from && x.rhs === p.to,
+              );
+              if (e2) est[ei][pi][k] = e2.std;
               return;
             }
             const i = cb.constructs.indexOf(p.from),
@@ -1057,7 +1106,11 @@ export function summariseMc(design: McDesign, parts: McPart[]): McSummaryRow[] {
               failed++;
               continue;
             }
-            if (part.proper[ei][k] === 0) improper++;
+            if (part.proper[ei][k] === 0) {
+              improper++;
+              // (as Rhemtulla et al. 2012 and Flora & Curran 2004: improper solutions left out of every summary)
+              if (design.excludeImproper) continue;
+            }
             ests.push(v);
             const kc = part.kept?.[ei]?.[k];
             if (kc !== undefined && Number.isFinite(kc)) keptCounts.push(kc);
@@ -1081,7 +1134,7 @@ export function summariseMc(design: McDesign, parts: McPart[]): McSummaryRow[] {
           }
         }
         const R = ests.length;
-        if (param.kind === 'fit' && e.method !== 'cb') return;
+        if ((param.kind === 'fit' || param.kind === 'loading') && e.method !== 'cb') return;
         if (param.kind === 'reliability' && e.method === 'cb') return;
         if (param.kind === 'validity') {
           const rule = param.rule!;

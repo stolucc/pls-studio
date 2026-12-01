@@ -612,6 +612,129 @@ const curranCard = (file: string, skew: number, kurtosis: number, cross = false)
 });
 
 /**
+ * Two correlated common factors with the same loadings on each (Rhemtulla et al. 2012, Flora & Curran 2004):
+ * x1… on F1 and y1… on F2, correlated `phi`; the indicators are standardised before they are cut into categories.
+ */
+export const twoFactorPopulation = (loadings: number[], phi: number) => ({
+  constructs: [
+    { name: 'F1', type: 'factor', indicators: items('x', loadings.length), loadings },
+    { name: 'F2', type: 'factor', indicators: items('y', loadings.length), loadings },
+  ],
+  paths: [],
+  exoCor: [{ a: 'F1', b: 'F2', value: phi }],
+  skew: 0,
+  kurtosis: 0,
+});
+
+/** Rhemtulla et al. (2012), supplement p. 1: the threshold conditions used here, as z-scores. */
+export const RHEMTULLA_CUTS = {
+  symmetric2: [0],
+  symmetric5: [-1.5, -0.5, 0.5, 1.5],
+  extreme5: [0.05, 0.44, 0.84, 1.34],
+};
+
+const RHEMTULLA_DIFFERS =
+  'As in the paper: Model 1 (two factors of five indicators loading .3, .4, .5, .6 and .7, correlated .3, factor variances fixed at 1), normal data cut at the supplement’s thresholds, 1,000 replications, robust ML on the category numbers (lavaan’s MLMV: Satorra–Bentler standard errors and the mean-and-variance adjusted χ², the T_ML-MV the paper reports) and cat-LS (polychoric correlations, ULS with robust standard errors and the adjusted χ², Mplus’s and lavaan’s ULSMV), improper solutions left out of the summaries. The app’s choices: lavaan where the paper used Mplus 6.11; with the factor variances fixed at 1 a factor’s sign is arbitrary, so a replication whose factor comes out with negative loadings is reflected (at N = 100 about one in six would otherwise average in with the wrong sign); only N = 100 and 600 of its 100, 150, 350 and 600 (the two its figures show); the larger Model 2 and the non-normal data are not run. Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const rhemtullaCard = (
+  file: string,
+  categories: number,
+  cuts: number[],
+  alternate: boolean,
+  label: string,
+) => ({
+  package: 'lavaan' as const,
+  source:
+    'Rhemtulla, Brosseau-Liard & Savalei (2012), When can categorical variables be treated as continuous? A comparison of robust continuous and categorical SEM estimation methods under suboptimal conditions',
+  links: [
+    { label: 'Rhemtulla et al. (2012)', url: 'https://doi.org/10.1037/a0029315' },
+    {
+      label: 'Supplemental tables',
+      url: 'https://supp.apa.org/psycarticles/supplemental/a0029315/a0029315_supp.html',
+    },
+  ],
+  data: {
+    package: 'lavaan' as const,
+    name: `Rhemtulla et al. (2012), a sample of 600 (${label})`,
+    file: `examples/montecarlo/${file}.csv`,
+  },
+  constructs: [f('F1', items('x', 5)), f('F2', items('y', 5))],
+  paths: [] as [string, string][],
+  correlations: [['F1', 'F2', 'construct']] as [string, string, 'construct'][],
+  ordered: [...items('x', 5), ...items('y', 5)],
+  panel: {
+    kind: 'mc' as const,
+    population: twoFactorPopulation([0.3, 0.4, 0.5, 0.6, 0.7], 0.3),
+    estimators: [
+      { id: 'CB-MLMV', method: 'cb', estimator: 'MLMV' },
+      { id: 'cat-LS', method: 'cb', estimator: 'ULS', ordinal: true },
+    ],
+    sampleSizes: [100, 600],
+    replications: 1000,
+    seed: 2012,
+    alpha: 0.05,
+    bootSamples: 0,
+    mcDraws: 0,
+    ordinal: {
+      categories,
+      thresholds: 'symmetric' as const,
+      cuts,
+      ...(alternate ? { alternate: true } : {}),
+    },
+    loadings: true,
+    stdLv: true,
+    excludeImproper: true,
+  },
+  settings: CB('WLSMV'),
+});
+
+/** Flora & Curran (2004): 5 categories, symmetric thresholds (zero skew and kurtosis with a normal y*, their Table 1). */
+export const FLORA_CUTS = [-1.645, -0.643, 0.643, 1.645];
+
+const FLORA_DIFFERS =
+  'As in the paper: the population (loadings .7 on the latent response variables y*, factors correlated .3), normal y*, five categories, 500 replications, full WLS (polychoric correlations weighted by the inverse of their full asymptotic covariance matrix) and robust WLS (diagonally weighted, robust standard errors and the mean-and-variance adjusted χ², WLSMV), improper solutions left out of the summaries. The app’s choices: lavaan where the paper used Mplus 2.01. The thresholds ±.643 and ±1.645: the paper takes them from Muthén & Kaplan (1985) without printing them; these give its Table 1’s observed skewness and kurtosis of 0 with a normal y* (the threshold line of its supplement’s example program, −1.125, −.643, .643, 1.645, would give a skewness of about −.3). Robust WLS’s χ² is today’s (lavaan’s scaled-shifted, on the model’s degrees of freedom), not Mplus 2’s with degrees of freedom estimated from the data, so its rejection rates are not the paper’s; its estimates are the same method. Non-normal y* and the one-factor models are not run. Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const floraCard = (file: string, p: number, sizes: number[]) => ({
+  package: 'lavaan' as const,
+  source:
+    'Flora & Curran (2004), An empirical evaluation of alternative methods of estimation for confirmatory factor analysis with ordinal data',
+  links: [
+    { label: 'Flora & Curran (2004)', url: 'https://doi.org/10.1037/1082-989X.9.4.466' },
+    { label: 'Author manuscript (PMC)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3153362/' },
+  ],
+  data: {
+    package: 'lavaan' as const,
+    name: `Flora & Curran (2004), a sample of 500 (${2 * p} indicators)`,
+    file: `examples/montecarlo/${file}.csv`,
+  },
+  constructs: [f('F1', items('x', p)), f('F2', items('y', p))],
+  paths: [] as [string, string][],
+  correlations: [['F1', 'F2', 'construct']] as [string, string, 'construct'][],
+  ordered: [...items('x', p), ...items('y', p)],
+  panel: {
+    kind: 'mc' as const,
+    population: twoFactorPopulation(
+      Array.from({ length: p }, () => 0.7),
+      0.3,
+    ),
+    estimators: [
+      { id: 'CB-WLSMV', method: 'cb', estimator: 'WLSMV' },
+      { id: 'Full WLS', method: 'cb', estimator: 'WLS', ordinal: true },
+    ],
+    sampleSizes: sizes,
+    replications: 500,
+    seed: 2004,
+    alpha: 0.05,
+    bootSamples: 0,
+    mcDraws: 0,
+    ordinal: { categories: 5, thresholds: 'symmetric' as const, cuts: FLORA_CUTS },
+    loadings: true,
+    excludeImproper: true,
+  },
+  settings: CB('WLSMV'),
+});
+
+/**
  * Hu & Bentler (1999): three factors of five indicators (loadings .7, .7, .75, .8, .8), correlated .5, .4, .3;
  * `complex`: x1 also loads .7 on F3, which the estimated model leaves out (their Complex Misspecified I). x1
  * keeps uniqueness .51 and so has variance 1.88: standardised, both its loadings are .51.
@@ -1650,7 +1773,12 @@ export const PAPER_SOFTWARE: [prefix: string, software: string][] = [
     'cho-',
     'lavaan 0.5-16 for ML and factor-score regression, the authors’ MATLAB code for GSCA and PLS (checked against GSCA Pro 1.1.4 and SmartPLS 3.0)',
   ],
-  ['rhemtulla-', 'R for the population matrices, lavaan 0.5-23 for the fits'],
+  ['rhemtulla-composite', 'R for the population matrices, lavaan 0.5-23 for the fits'],
+  [
+    'rhemtulla-categories-',
+    'Mplus 6.11 for the reported fits (EQS was also run, its results not reported)',
+  ],
+  ['flora-curran-', 'EQS 5.7b for the data, Mplus 2.01 for the fits'],
 ];
 
 const OPENS = ' Opens its card on the Analyses tab beside the diagram.';
@@ -2633,6 +2761,76 @@ const CARDS: PackageExample[] = [
     shows:
       'χ² test rejecting the wrong model at N = 100 / 200 / 500 / 1,000: ML about 52%, 85%, 100%, 100% (the paper’s Model 3, normal data: 54.3%, 88.1%, 100%, 100%), Satorra–Bentler 51%, 85%, 100%, 100% (57.9%, 89.9%, 100%, 100%). RMSEA about .07, above .06 in 65%, 68%, 86% and 94% of samples; SRMR from .067 to .045, above .08 in 16% at N = 100 and none after; CFI about .95, below .95 in 39% to 53%.',
     ...curranCard('curran1996-cross', 0, 0, true),
+  },
+  {
+    id: 'rhemtulla-categories-binary',
+    title:
+      'Monte Carlo: two categories treated as continuous or as ordinal (Rhemtulla et al. 2012)',
+    description:
+      'Rhemtulla et al.’s Model 1 with every indicator split at its median into two categories. Treated as continuous, robust ML underestimates every loading by about a fifth: the category numbers are coarser than the variables behind them. cat-LS fits the polychoric correlations instead and recovers the loadings, at the price of more improper solutions in small samples. The χ² tests of both hold their nominal 5% at N = 600. ' +
+      'The card simulates 1,000 samples at N = 100 and 600, each estimated by robust ML on the category numbers and by cat-LS; the diagram is fitted to one sample of 600 (seed 2012). ' +
+      RHEMTULLA_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'Loading bias at N = 600, λ = .3 to .7: robust ML −.062, −.082, −.098, −.114, −.131 (the paper’s supplement: −.062, −.082, −.100, −.116, −.130); cat-LS within .001 of 0 (paper: about 0). χ² rejection at N = 600: 5.0% and 5.2% (paper: 5.5%, 5.5%). At N = 100 ML’s λ = .7 bias is −.140 (paper −.120), and cat-LS gives 122 improper solutions of 1,000 against ML’s 62 (paper 139 and 57).',
+    ...rhemtullaCard('rhemtulla2012-sym2', 2, RHEMTULLA_CUTS.symmetric2, false, 'two categories'),
+  },
+  {
+    id: 'rhemtulla-categories-five',
+    title:
+      'Monte Carlo: five symmetric categories treated as continuous or as ordinal (Rhemtulla et al. 2012)',
+    description:
+      'The same model with five symmetric categories (thresholds −1.5, −.5, .5, 1.5). With five categories the cost of treating them as continuous shrinks to about 4% of each loading, the paper’s point that five or more symmetric categories can be analysed by robust ML with little harm; cat-LS remains unbiased. ' +
+      'The card simulates 1,000 samples at N = 100 and 600, each estimated by robust ML on the category numbers and by cat-LS; the diagram is fitted to one sample of 600 (seed 2012). ' +
+      RHEMTULLA_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'Loading bias at N = 600: robust ML −.013 to −.031 (λ = .7: −.031; the supplement: −.032), cat-LS within .001 of 0. χ² rejection at N = 600: 5.0% (ML) and 5.5% (cat-LS). At N = 100 ML’s λ = .7 bias is −.036 (paper −.029).',
+    ...rhemtullaCard('rhemtulla2012-sym5', 5, RHEMTULLA_CUTS.symmetric5, false, 'five categories'),
+  },
+  {
+    id: 'rhemtulla-categories-asymmetric',
+    title:
+      'Monte Carlo: five categories with opposite asymmetry treated as continuous or as ordinal (Rhemtulla et al. 2012)',
+    description:
+      'Five categories with extreme asymmetry, the thresholds mirrored on every other indicator (the paper’s “alternating” condition), so the items skew in opposite directions. Treated as continuous, the loadings are underestimated by 10% to 16%, three times the bias of five symmetric categories; cat-LS still recovers them. ' +
+      'The card simulates 1,000 samples at N = 100 and 600, each estimated by robust ML on the category numbers and by cat-LS; the diagram is fitted to one sample of 600 (seed 2012). ' +
+      RHEMTULLA_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'Loading bias at N = 600, robust ML: λ = .6 −.095, λ = .7 −.086 (the supplement: −.095, −.086); cat-LS within .002 of 0. At N = 100 ML’s λ = .7 bias is −.092 (paper −.081).',
+    ...rhemtullaCard(
+      'rhemtulla2012-extalt5',
+      5,
+      RHEMTULLA_CUTS.extreme5,
+      true,
+      'five categories, alternating asymmetry',
+    ),
+  },
+  {
+    id: 'flora-curran-ten',
+    title: 'Monte Carlo: full and robust WLS for ordinal CFA, ten indicators (Flora & Curran 2004)',
+    description:
+      'Flora & Curran’s Model 3: two factors of five ordinal indicators (five categories) loading .7. Full WLS, the weight matrix the theory asks for, overestimates the loadings and the factor correlation in small samples and its χ² rejects the true model three times in four at N = 100; both settle only by N = 1,000. Robust WLS, diagonally weighted with robust standard errors, is unbiased at every sample size. ' +
+      'The card simulates 500 samples at N = 100, 200, 500 and 1,000, each estimated by full and robust WLS; the diagram is fitted to one sample of 500 (seed 2004). ' +
+      FLORA_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'Full WLS, mean loading and factor correlation at N = 100 / 200 / 500 / 1,000: .741 / .727 / .713 / .706 and .348 / .338 / .317 / .309 (the paper: .744 / .727 / .712 / .706 and .363 / .339 / .316 / .308); χ² rejecting the true model 74.9%, 38.4%, 14.6%, 9.0% (the paper: 74.3%, 37.8%, 15.6%, 9.6%). Robust WLS: mean loading .701 to .702 throughout.',
+    ...floraCard('flora2004-model3', 5, [100, 200, 500, 1000]),
+  },
+  {
+    id: 'flora-curran-twenty',
+    title:
+      'Monte Carlo: full and robust WLS for ordinal CFA, twenty indicators (Flora & Curran 2004)',
+    description:
+      'Model 4: the same two factors with ten indicators each. With 20 indicators full WLS must invert the asymptotic covariance matrix of 190 polychoric correlations (and their thresholds): at N = 200 it fails in every sample, as in the paper, and even at N = 500 it overestimates and rejects the true model almost always. Robust WLS has none of these problems. ' +
+      'The card simulates 500 samples at N = 200, 500 and 1,000, each estimated by full and robust WLS; the diagram is fitted to one sample of 500 (seed 2004). ' +
+      FLORA_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'Full WLS at N = 200: no sample converges (the paper: none). At N = 500 / 1,000, mean loading .744 / .723 and factor correlation .350 / .327 (the paper: .745 / .723, .359 / .328); χ² rejecting the true model 98.0% and 60.2% (the paper: 97.8%, 63.8%). Robust WLS: mean loading .701 to .702.',
+    ...floraCard('flora2004-model4', 10, [200, 500, 1000]),
   },
   {
     id: 'hu-bentler-true',

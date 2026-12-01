@@ -26,6 +26,11 @@ export const ESTIMATOR_CHOICES: McEstimator[] = [
   ...(['ML', 'MLM', 'MLMV', 'MLR', 'GLS', 'ULS', 'WLSMV'] as CbEstimator[]).map(
     (e): McEstimator => ({ id: `CB-${e}`, method: 'cb', estimator: e }),
   ),
+  // Ordinal categories analysed through their polychoric correlations (R engine): ULS with robust standard errors
+  // and the adjusted χ² (Rhemtulla et al. 2012's cat-LS, lavaan's ULSMV) and full WLS (Flora & Curran 2004).
+  // CB-WLSMV analyses ordinal categories this way too.
+  { id: 'cat-LS', method: 'cb', estimator: 'ULS', ordinal: true },
+  { id: 'Full WLS', method: 'cb', estimator: 'WLS', ordinal: true },
 ];
 
 /**
@@ -127,6 +132,14 @@ function withinMatrixOf(c: Record<string, unknown>): { withinMatrix?: number[][]
   return { withinMatrix };
 }
 
+/** Printed thresholds from a project file: kept when they are one fewer than the categories and increasing. */
+function ordinalCuts(o: Record<string, unknown>): { cuts?: number[] } {
+  const k = Math.round(clampStrict(o.categories, 2, 10, 5));
+  if (!Array.isArray(o.cuts) || o.cuts.length !== k - 1) return {};
+  const cuts = o.cuts.map((v) => clampStrict(v, -10, 10, NaN));
+  return cuts.every((v, i) => Number.isFinite(v) && (i === 0 || v > cuts[i - 1])) ? { cuts } : {};
+}
+
 /** Validate an untrusted design from a project file; null if unusable. */
 export function parseDesign(raw: unknown): McDesign | null {
   if (!isObj(raw) || !isObj(raw.population)) return null;
@@ -223,11 +236,18 @@ export function parseDesign(raw: unknown): McDesign | null {
     mcDraws: Math.round(clampStrict(raw.mcDraws, 0, 1000000, 1000)),
     ...(raw.cbChecks === true ? { cbChecks: true } : {}),
     ...(raw.factorModel === true ? { factorModel: true } : {}),
+    ...(raw.loadings === true ? { loadings: true } : {}),
+    ...(raw.stdLv === true ? { stdLv: true } : {}),
+    ...(raw.excludeImproper === true ? { excludeImproper: true } : {}),
     ...(isObj(raw.ordinal)
       ? {
           ordinal: {
             categories: Math.round(clampStrict(raw.ordinal.categories, 2, 10, 5)),
             thresholds: raw.ordinal.thresholds === 'asymmetric' ? 'asymmetric' : 'symmetric',
+            // printed thresholds (z-scores, one fewer than the categories, increasing), mirrored on every other
+            // indicator when `alternate`
+            ...ordinalCuts(raw.ordinal),
+            ...(raw.ordinal.alternate === true ? { alternate: true } : {}),
           },
         }
       : {}),

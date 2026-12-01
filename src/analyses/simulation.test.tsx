@@ -103,6 +103,48 @@ describe('Monte Carlo card', () => {
     expect(t.blocked(gsca, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toBeNull();
   });
 
+  it('analyses categories as ordinal, and fixes factor variances at 1, in R only (lavaan)', async () => {
+    const { needsR } = await import('./simulation');
+    const d = t.defaults(ctx());
+    const builtin = ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'builtin' } });
+    const r = ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } });
+    const catLs = {
+      ...d,
+      estimators: [
+        { id: 'cat-LS', method: 'cb' as const, estimator: 'ULS' as const, ordinal: true },
+      ],
+      ordinal: { categories: 5, thresholds: 'symmetric' as const },
+    };
+    expect(needsR(catLs)).toBe(true);
+    // (no categories to analyse: the ordinal estimators have nothing to do)
+    expect(t.blocked({ ...catLs, ordinal: undefined }, r)).toBe(
+      'cat-LS analyses ordinal categories: set the indicator scale to Ordinal or choose another estimator.',
+    );
+    expect(t.blocked(catLs, builtin)).toBe(
+      'Categories analysed as ordinal (polychoric correlations) are estimated by lavaan: choose the R engine.',
+    );
+    expect(t.blocked(catLs, r)).toBeNull();
+    // (ordinal: false is the built-in engine's way, the categories as numbers)
+    const asNumbers = {
+      ...d,
+      estimators: [{ id: 'ULS', method: 'cb' as const, estimator: 'ULS' as const, ordinal: false }],
+    };
+    expect(needsR(asNumbers)).toBe(false);
+    const cbOnly = {
+      ...d,
+      estimators: [{ id: 'ML', method: 'cb' as const, estimator: 'ML' as const }],
+    };
+    const stdLv = { ...cbOnly, stdLv: true };
+    expect(needsR(cbOnly)).toBe(false);
+    expect(needsR(stdLv)).toBe(true);
+    expect(t.blocked(stdLv, builtin)).toBe(
+      'Factor variances fixed at 1 (std.lv) are estimated by lavaan: choose the R engine.',
+    );
+    expect(t.blocked(stdLv, r)).toBeNull();
+    // (loadings run on either engine)
+    expect(needsR({ ...cbOnly, loadings: true })).toBe(false);
+  });
+
   it('runs latent interactions in R only, with PLS (product indicators) and sum scores, and edits them', async () => {
     const { needsR } = await import('./simulation');
     const d = t.defaults(ctx());

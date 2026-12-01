@@ -102,3 +102,88 @@ export async function cviR(d: Dataset, i: CviInput): Promise<CviResult> {
   } as CviResult;
 }
 export const cviScriptR = (d: Dataset, i: CviInput) => rScript('ps_cvi', cviRequest(d, i), 'stats');
+
+/** The method-variance techniques: the correlational marker (Lindell & Whitney 2001), the CFA marker (Williams, Hartman & Cavazotte 2010) and the unmeasured latent method construct (Williams, Cote & Buckley 1989). `constructs`: the diagram's factors (the marker among them, except for the ULMC); `methodLoadings`: the ULMC's method loadings, one free loading per item or one for all. */
+export interface MethodVarianceInput {
+  technique: 'marker' | 'cfamarker' | 'ulmc';
+  constructs: { name: string; indicators: string[] }[];
+  marker: string;
+  methodLoadings: 'free' | 'equal';
+}
+export interface MethodVarianceFit {
+  model: string;
+  chisq: number | null;
+  df: number | null;
+  p: number | null;
+  cfi: number | null;
+  rmsea: number | null;
+  converged: boolean;
+}
+export interface MethodVarianceResult {
+  technique: MethodVarianceInput['technique'];
+  marker?: string;
+  n: number;
+  /** Correlational marker: rS (the smallest positive correlation of the marker with a construct) and the marker's correlations. */
+  rS?: number;
+  markerCorrelations?: { construct: string; r: number }[];
+  /** Each pair of substantive constructs: (marker) r and its p, the corrected rA, its t and p on N − 3 df; (CFA marker, ULMC) the construct correlation before and after the method factor. */
+  pairs: {
+    a: string;
+    b: string;
+    r?: number;
+    p?: number;
+    corrected: number | null;
+    t?: number;
+    pCorrected?: number;
+    uncorrected?: number | null;
+  }[];
+  fits?: MethodVarianceFit[];
+  /** χ² differences: cmv (method factor against none), unequal (CFA marker: free against equal method loadings), bias (correlations held at their values without the method factor). */
+  tests?: {
+    test: 'cmv' | 'unequal' | 'bias';
+    chisq: number | null;
+    df: number | null;
+    p: number | null;
+  }[];
+  unequal?: boolean;
+  equal?: boolean;
+  /** ULMC: a unique proper solution (`unique`: the start values agree on the correlations; `improper`: the best solution has a negative variance or similar). */
+  identified?: boolean;
+  unique?: boolean;
+  improper?: boolean;
+  /** The standardised method loading of each substantive item (its square: the item's share of method variance). */
+  methodLoadings?: { item: string; loading: number | null }[];
+  warnings: string[];
+  engine: REngineInfo;
+}
+
+const mvPackage = (i: MethodVarianceInput) =>
+  i.technique === 'marker' ? ('stats' as const) : ('lavaan' as const);
+export const methodVarianceRequest = (d: Dataset, i: MethodVarianceInput) =>
+  request(
+    d,
+    'methodvariance',
+    i.constructs.flatMap((k) => k.indicators),
+    i,
+  );
+export async function methodVarianceR(
+  d: Dataset,
+  i: MethodVarianceInput,
+): Promise<MethodVarianceResult> {
+  const r = await rCall<Record<string, any>>(
+    'ps_method_variance',
+    methodVarianceRequest(d, i),
+    mvPackage(i),
+  );
+  return {
+    ...r,
+    pairs: rList(r.pairs),
+    ...(r.markerCorrelations ? { markerCorrelations: rList(r.markerCorrelations) } : {}),
+    ...(r.fits ? { fits: rList(r.fits) } : {}),
+    ...(r.tests ? { tests: rList(r.tests) } : {}),
+    ...(r.methodLoadings ? { methodLoadings: rList(r.methodLoadings) } : {}),
+    warnings: rStrings(r.warnings),
+  } as MethodVarianceResult;
+}
+export const methodVarianceScriptR = (d: Dataset, i: MethodVarianceInput) =>
+  rScript('ps_method_variance', methodVarianceRequest(d, i), mvPackage(i));

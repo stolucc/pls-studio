@@ -150,3 +150,215 @@ ps_cvi <- function(req_json, export = FALSE) {
     warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
   ))
 }
+
+#' Method variance, as Richardson, Simmering & Sturman (2009) implemented each technique on the diagram's
+#' constructs (complete cases, ML, lavaan):
+#' - marker: Lindell & Whitney's (2001) correlational marker. Each construct is the mean of its items; r_S is
+#'   the smallest positive correlation of the marker construct with a substantive one; every correlation of two
+#'   substantive constructs is corrected to r_A = (r - r_S) / (1 - r_S) and tested on N - 3 df (as the DMAR
+#'   package implements it). A correction that changes the correlations indicates CMV; a correlation significant
+#'   before and not after indicates bias.
+#' - cfamarker: the CFA marker technique (Williams & Anderson 1994; Williams, Hartman & Cavazotte): a CFA of all
+#'   constructs; Baseline (the marker's loadings and residual variances fixed at their CFA values, the marker
+#'   uncorrelated with the substantive constructs); Method-C (the marker also loads on every substantive item,
+#'   the loadings equal); Method-U (those loadings free); Method-R (the better of C and U with the substantive
+#'   correlations fixed at their Baseline values). Baseline vs Method-C: CMV; C vs U: unequal method effects;
+#'   C or U vs R: bias. The corrected correlations: the better method model's.
+#' - ulmc: the unmeasured latent method construct (Williams, Cote & Buckley 1989): trait-only (a CFA of the
+#'   substantive constructs), method-only (one factor of all items), trait/method (the CFA plus a method factor,
+#'   variance 1 and uncorrelated with the constructs, loading on every item), trait/method-R (the substantive
+#'   correlations fixed at their trait-only values). Trait/method vs trait-only: CMV; vs R: bias.
+ps_method_variance <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  technique <- req$technique %||% ""
+  if (!technique %in% c("marker", "cfamarker", "ulmc")) stop("Invalid method-variance technique in the request.")
+  cons <- req$constructs
+  if (!length(cons)) stop("Draw the constructs first.")
+  cname <- vapply(cons, function(k) as.character(k$name), "")
+  marker <- as.character(req$marker %||% "")
+  needs_marker <- technique != "ulmc"
+  if (needs_marker && !marker %in% cname) stop("Choose the marker construct.")
+  subs <- if (needs_marker) setdiff(cname, marker) else cname
+  if (length(subs) < 2) stop("At least two substantive constructs are needed.")
+  items_of <- lapply(cons, function(k) as.character(unlist(k$indicators)))
+  names(items_of) <- cname
+  # (the constructs measure distinct items: an item in two constructs would make the method loadings ambiguous)
+  all_items <- unlist(items_of[c(subs, if (needs_marker) marker)])
+  if (anyDuplicated(all_items)) stop("Each item can belong to one construct only.")
+  short <- names(Filter(function(v) length(v) < 2, items_of[c(subs, if (needs_marker) marker)]))
+  if (length(short)) stop(sprintf("\"%s\" needs at least two items.", short[1]))
+  fr <- ps_long_frame(req, unname(all_items))
+  v <- function(x) ps_lookup(fr$v, x)
+  fid <- ps_ident(cname)
+  for (j in seq_along(fid)) while (fid[j] %in% fr$v || fid[j] %in% fid[-j] || fid[j] == "method") fid[j] <- paste0(fid[j], "_lv")
+  fid <- setNames(fid, cname)
+  item_list <- paste0(
+    "items <- list(",
+    paste(vapply(c(subs, if (needs_marker) marker), function(k) sprintf("%s = %s", fid[[k]], ps_q(v(items_of[[k]]))), ""), collapse = ", "),
+    ")"
+  )
+  body <- c(
+    sprintf("subs <- %s", ps_q(unname(fid[subs]))),
+    item_list,
+    "vars <- unlist(items, use.names = FALSE)",
+    "X <- data[complete.cases(data[, vars]), vars]",
+    "meas <- function(f) sprintf('%s =~ %s', f, paste(items[[f]], collapse = ' + '))",
+    "pairs <- t(combn(subs, 2))  # every pair of substantive constructs",
+    "# chi-square difference of nested models (restricted against general)",
+    "ok <- function(fit) lavInspect(fit, 'converged')",
+    "lrt <- function(restricted, general) {",
+    "  if (!ok(restricted) || !ok(general)) return(c(chisq = NA, df = NA, p = NA))  # (a model that did not converge: no test)",
+    "  a <- fitMeasures(restricted, c('chisq', 'df')); b <- fitMeasures(general, c('chisq', 'df'))",
+    "  d <- unname(a['chisq'] - b['chisq']); ddf <- unname(a['df'] - b['df'])",
+    "  c(chisq = d, df = ddf, p = pchisq(d, ddf, lower.tail = FALSE))",
+    "}",
+    "std_cor <- function(fit) {",
+    "  if (!ok(fit)) return(rep(NA_real_, nrow(pairs)))",
+    "  ss <- standardizedSolution(fit, se = FALSE)",
+    "  apply(pairs, 1, function(p) ss$est.std[ss$op == '~~' & ((ss$lhs == p[1] & ss$rhs == p[2]) | (ss$lhs == p[2] & ss$rhs == p[1]))][1])",
+    "}",
+    "fixed_cov <- function(fit) {  # the substantive covariances held at a model's estimates",
+    "  pe <- parameterEstimates(fit)",
+    "  apply(pairs, 1, function(p) sprintf('%s ~~ %.17g*%s', p[1], pe$est[pe$op == '~~' & ((pe$lhs == p[1] & pe$rhs == p[2]) | (pe$lhs == p[2] & pe$rhs == p[1]))][1], p[2]))",
+    "}"
+  )
+  if (technique == "marker") {
+    body <- c(
+      body,
+      sprintf("marker <- %s", ps_q(fid[[marker]])),
+      "scores <- sapply(c(subs, marker), function(f) rowMeans(X[, items[[f]], drop = FALSE]))  # each construct: the mean of its items",
+      "R <- cor(scores); n <- nrow(X)",
+      "rm <- R[marker, subs]",
+      "rS <- if (any(rm > 0)) min(rm[rm > 0]) else 0  # the smallest positive correlation with the marker (Lindell & Whitney 2001)",
+      "r <- apply(pairs, 1, function(p) R[p[1], p[2]])",
+      "p_r <- 2 * pt(-abs(r * sqrt((n - 2) / (1 - r^2))), n - 2)",
+      "rA <- (r - rS) / (1 - rS)  # the correlation corrected for CMV",
+      "tA <- rA * sqrt((n - 3) / (1 - rA^2)); p_A <- 2 * pt(-abs(tA), n - 3)  # on N - 3 df"
+    )
+    report <- c("rS", "data.frame(pairs, r, p_r, rA, tA, p_A)")
+  } else if (technique == "cfamarker") {
+    body <- c(
+      body,
+      sprintf("marker <- %s", ps_q(fid[[marker]])),
+      "mitems <- items[[marker]]; sitems <- unlist(items[subs], use.names = FALSE)",
+      "fit_cfa <- cfa(paste(sapply(c(subs, marker), meas), collapse = '\\n'), data = X)",
+      "pe <- parameterEstimates(fit_cfa)",
+      "lam <- sapply(mitems, function(i) pe$est[pe$op == '=~' & pe$lhs == marker & pe$rhs == i])",
+      "th <- sapply(mitems, function(i) pe$est[pe$op == '~~' & pe$lhs == i & pe$rhs == i])",
+      "# Baseline: the marker's loadings and residual variances fixed at their CFA values, uncorrelated with the constructs",
+      "baseline <- c(sapply(subs, meas), sprintf('%s =~ %s', marker, paste(sprintf('%.17g*%s', lam, mitems), collapse = ' + ')),",
+      "  sprintf('%s ~~ %.17g*%s', mitems, th, mitems), sprintf('%s ~~ 0*%s', marker, subs))",
+      "fit_base <- cfa(paste(baseline, collapse = '\\n'), data = X)",
+      "method_c <- c(baseline, sprintf('%s =~ %s', marker, paste(sprintf('mc*%s', sitems), collapse = ' + ')))  # equal method loadings",
+      "method_u <- c(baseline, sprintf('%s =~ %s', marker, paste(sprintf('NA*%s', sitems), collapse = ' + ')))  # free method loadings",
+      "fit_c <- cfa(paste(method_c, collapse = '\\n'), data = X)",
+      "fit_u <- cfa(paste(method_u, collapse = '\\n'), data = X)",
+      "test_cmv <- lrt(fit_base, fit_c); test_equal <- lrt(fit_c, fit_u)",
+      "unequal <- isTRUE(unname(test_equal['p'] < .05))  # Method-U fits better: unequal (congeneric) method effects",
+      "best <- if (unequal) fit_u else fit_c",
+      "# (started from the better model's estimates: the default start variances clash with the fixed covariances)",
+      "fit_r <- cfa(paste(c(if (unequal) method_u else method_c, fixed_cov(fit_base)), collapse = '\\n'), data = X, start = best)",
+      "test_bias <- lrt(fit_r, best)",
+      "r_base <- std_cor(fit_base); r_best <- std_cor(best)",
+      "ssb <- if (ok(best)) standardizedSolution(best, se = FALSE) else NULL",
+      "method_loading <- sapply(sitems, function(i) if (is.null(ssb)) NA_real_ else ssb$est.std[ssb$op == '=~' & ssb$lhs == marker & ssb$rhs == i][1])"
+    )
+    report <- c(
+      "sapply(list(CFA = fit_cfa, Baseline = fit_base, MethodC = fit_c, MethodU = fit_u, MethodR = fit_r), fitMeasures, c('chisq', 'df', 'cfi', 'rmsea'))",
+      "rbind(cmv = test_cmv, unequal = test_equal, bias = test_bias)",
+      "data.frame(pairs, uncorrected = r_base, corrected = r_best)",
+      "method_loading^2  # the share of each item's variance from the marker"
+    )
+  } else {
+    body <- c(
+      body,
+      "sitems <- unlist(items[subs], use.names = FALSE)",
+      "trait <- sapply(subs, meas)",
+      "fit_trait <- cfa(paste(trait, collapse = '\\n'), data = X)",
+      "fit_mo <- cfa(sprintf('method =~ %s', paste(sitems, collapse = ' + ')), data = X, std.lv = TRUE)  # method only",
+      sprintf("equal <- %s  # one method loading for every item", if (identical(req$methodLoadings, "equal")) "TRUE" else "FALSE"),
+      "# the method factor: variance 1, uncorrelated with the constructs, loading on every item (free loadings from the start value s0)",
+      "method_at <- function(s0) c(",
+      "  # (NA* frees the first loading, which lavaan would otherwise fix at 1)",
+      "  sprintf('method =~ NA*%s + %s', sitems[1], paste(sprintf('%sstart(%s)*%s', if (equal) 'ml*' else '', s0, sitems), collapse = ' + ')),",
+      "  'method ~~ 1*method', sprintf('method ~~ 0*%s', subs))",
+      "# The trait/method model's likelihood can have local minima and flat stretches (the method factor trades off",
+      "# against the trait correlations): it is fitted from several start values and the lowest chi-square kept. If",
+      "# that solution is improper, or fits as good as it disagree on the trait correlations, there is no usable",
+      "# unique solution.",
+      "proper <- function(f) ok(f) && isTRUE(suppressWarnings(lavInspect(f, 'post.check')))",
+      "fit_tm_from <- function(extra = NULL) {",
+      "  fits <- lapply(seq(0.1, 0.7, by = 0.2), function(s0) suppressWarnings(cfa(paste(c(trait, method_at(s0), extra), collapse = '\\n'), data = X)))",
+      "  if (!any(sapply(fits, ok))) return(list(fit = fits[[1]], unique = FALSE))",
+      "  fits <- Filter(ok, fits)",
+      "  chi <- sapply(fits, fitMeasures, 'chisq')",
+      "  best <- fits[chi <= min(chi) + 1e-3 * max(1, min(chi))]",
+      "  r <- sapply(best, std_cor)",
+      "  spread <- if (is.matrix(r)) max(apply(r, 1, function(x) diff(range(x)))) else diff(range(r))",
+      "  list(fit = fits[[which.min(chi)]], unique = isTRUE(spread <= 0.01))",
+      "}",
+      "tm <- fit_tm_from(); fit_tm <- tm$fit",
+      "tm_r <- fit_tm_from(fixed_cov(fit_trait)); fit_r <- tm_r$fit",
+      "unique <- tm$unique && tm_r$unique; improper <- !proper(fit_tm) || !proper(fit_r)",
+      "identified <- unique && !improper",
+      "test_cmv <- if (identified) lrt(fit_trait, fit_tm) else c(chisq = NA, df = NA, p = NA)",
+      "test_bias <- if (identified) lrt(fit_r, fit_tm) else c(chisq = NA, df = NA, p = NA)",
+      "r_trait <- std_cor(fit_trait); r_tm <- if (identified) std_cor(fit_tm) else rep(NA_real_, nrow(pairs))",
+      "sst <- if (identified) standardizedSolution(fit_tm, se = FALSE) else NULL",
+      "method_loading <- sapply(sitems, function(i) if (is.null(sst)) NA_real_ else sst$est.std[sst$op == '=~' & sst$lhs == 'method' & sst$rhs == i][1])"
+    )
+    report <- c(
+      "sapply(list(TraitOnly = fit_trait, MethodOnly = fit_mo, TraitMethod = fit_tm, TraitMethodR = fit_r), fitMeasures, c('chisq', 'df', 'cfi', 'rmsea'))",
+      "rbind(cmv = test_cmv, bias = test_bias)",
+      "data.frame(pairs, uncorrected = r_trait, corrected = r_tm)",
+      "method_loading^2  # the share of each item's variance from the method factor"
+    )
+  }
+  inputs <- list(data = fr$data)
+  title <- c(marker = "Correlational marker (Lindell & Whitney 2001)", cfamarker = "CFA marker technique (Williams et al.)", ulmc = "Unmeasured latent method construct")[[technique]]
+  pkgs <- if (technique == "marker") character(0) else "lavaan"
+  if (export) return(ps_script(title, pkgs, inputs, c(if (length(pkgs)) "suppressPackageStartupMessages(library(lavaan))", body), report))
+  env <- ps_run(c(if (length(pkgs)) "suppressPackageStartupMessages(library(lavaan))", body), inputs)
+  back <- setNames(cname, fid[cname])
+  item_back <- fr$back
+  pair_rows <- function(...) {
+    cols <- list(...)
+    lapply(seq_len(nrow(env$pairs)), function(i) c(list(a = back[[env$pairs[i, 1]]], b = back[[env$pairs[i, 2]]]), lapply(cols, function(x) unname(x[i]))))
+  }
+  fit_row <- function(name, fit) {
+    conv <- lavInspect(fit, "converged")
+    fm <- if (conv) fitMeasures(fit, c("chisq", "df", "pvalue", "cfi", "rmsea")) else c(chisq = NA, df = NA, pvalue = NA, cfi = NA, rmsea = NA)
+    list(model = name, chisq = unname(fm["chisq"]), df = unname(fm["df"]), p = unname(fm["pvalue"]), cfi = unname(fm["cfi"]), rmsea = unname(fm["rmsea"]), converged = conv)
+  }
+  test <- function(name, x) list(test = name, chisq = unname(x["chisq"]), df = unname(x["df"]), p = unname(x["p"]))
+  shares <- function() lapply(seq_along(env$method_loading), function(i) list(item = item_back[[names(env$method_loading)[i]]], loading = unname(env$method_loading[i])))
+  out <- switch(technique,
+    marker = list(
+      rS = env$rS,
+      markerCorrelations = lapply(seq_along(subs), function(i) list(construct = back[[names(env$rm)[i]]], r = unname(env$rm[i]))),
+      pairs = pair_rows(r = env$r, p = env$p_r, corrected = env$rA, t = env$tA, pCorrected = env$p_A)
+    ),
+    cfamarker = list(
+      fits = list(fit_row("CFA", env$fit_cfa), fit_row("Baseline", env$fit_base), fit_row("Method-C", env$fit_c), fit_row("Method-U", env$fit_u), fit_row("Method-R", env$fit_r)),
+      tests = list(test("cmv", env$test_cmv), test("unequal", env$test_equal), test("bias", env$test_bias)),
+      unequal = isTRUE(unname(env$unequal)),
+      pairs = pair_rows(uncorrected = env$r_base, corrected = env$r_best),
+      methodLoadings = shares()
+    ),
+    ulmc = list(
+      fits = list(fit_row("Trait only", env$fit_trait), fit_row("Method only", env$fit_mo), fit_row("Trait/method", env$fit_tm), fit_row("Trait/method-R", env$fit_r)),
+      tests = list(test("cmv", env$test_cmv), test("bias", env$test_bias)),
+      equal = isTRUE(env$equal),
+      identified = isTRUE(env$identified),
+      unique = isTRUE(env$unique),
+      improper = isTRUE(env$improper),
+      pairs = pair_rows(uncorrected = env$r_trait, corrected = env$r_tm),
+      methodLoadings = shares()
+    )
+  )
+  ps_json(c(
+    list(technique = technique, marker = if (needs_marker) marker else NULL, n = nrow(env$X)),
+    out,
+    list(warnings = env$.warnings, engine = if (technique == "marker") list(package = "stats", version = as.character(getRversion())) else ps_engine("lavaan"))
+  ))
+}

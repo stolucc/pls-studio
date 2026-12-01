@@ -60,6 +60,9 @@ ps_mc_body <- function(req) {
   interval <- c(percentile = "percentile", normal = "normal", basic = "basic", bca = "bca")[[req$inference$interval %||% "percentile"]]
   # Ordinal indicators: the thresholds to cut at (from the app), none: continuous.
   cuts <- vapply(req$ordinal$thresholds %||% list(), function(t) ps_number(t, "threshold"), 0)
+  # (alternating: the odd-numbered indicators cut at the mirrored thresholds, Rhemtulla et al. 2012)
+  alternate <- isTRUE(req$ordinal$alternate)
+  std_lv <- isTRUE(req$stdLv)
   n <- ps_names(spec$constructs)
   cv <- n$cv
   vars <- unname(n$iv[req$population$names])
@@ -206,7 +209,8 @@ ps_mc_body <- function(req) {
     # (cSEM needs the construct correlations spelled out when there is no structural model)
     if (!length(spec$paths) && length(cv) > 1) utils::combn(unname(unlist(cv)), 2, function(x) paste(x[1], "~~", x[2]))
   )
-  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j))), ""), reg)
+  # (std.lv: every loading free, the factor variances fixed at 1 instead)
+  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), reg)
   req$params <- lapply(req$params, function(p) {
     # (fit tests and GoF are of the model, named 'model', not a construct)
     if (!is.null(p$interaction)) {
@@ -215,6 +219,10 @@ ps_mc_body <- function(req) {
       if (length(hit) != 1) stop("A parameter names an unknown interaction.")
       p$from <- hit[[1]]$term
       p$to <- cv[[p$to]]
+    } else if (p$kind == "loading") {
+      # (a loading: from a construct to one of its indicators)
+      p$from <- cv[[p$from]]
+      p$to <- n$iv[[p$to]]
     } else if (p$kind != "fit" && p$from != "model") {
       p$from <- cv[[p$from]]
       p$to <- cv[[p$to]]
@@ -273,6 +281,7 @@ ps_mc_body <- function(req) {
     }, ""),
     sprintf("d_%s := %s_2 - %s_1", mg_paths$label, mg_paths$label, mg_paths$label)
   )
+  ordinal_est <- function(e) length(cuts) > 0 && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))
   est_lines <- unlist(lapply(seq_along(req$estimators), function(ei) {
     e <- req$estimators[[ei]]
     if (e$method == "regression") {
@@ -327,9 +336,11 @@ ps_mc_body <- function(req) {
       sprintf(
         "  res[%d] <- list(tryCatch(cb_stats(sem(cb_model, data = data, estimator = \"%s\", missing = cb_missing%s), mc_seed, boot_seed), error = function(e) { mc_errors <<- c(mc_errors, conditionMessage(e)); NULL }))",
         ei,
-        e$estimator,
-        # WLSMV on ordinal indicators: polychoric correlations (the other estimators take the categories as numbers)
-        if (length(cuts) && identical(e$estimator, "WLSMV")) ", ordered = vars" else ""
+        # (ULS on categories analysed as ordinal: lavaan's ULSMV, robust standard errors and a mean-and-variance
+        # adjusted test, Rhemtulla et al.'s cat-LS)
+        if (ordinal_est(e) && identical(e$estimator, "ULS")) "ULSMV" else e$estimator,
+        # Ordinal indicators analysed as ordinal: polychoric correlations (WLSMV by default; else the categories as numbers)
+        paste0(if (ordinal_est(e)) ", ordered = vars" else "", if (std_lv) ", std.lv = TRUE" else "")
       )
     }
   }))
@@ -461,7 +472,7 @@ ps_mc_body <- function(req) {
     "  E <- effects(B)",
     "  out <- lapply(seq_len(nrow(params)), function(k) {",
     "    f <- params$from[k]; t <- params$to[k]",
-    "    if (params$kind[k] == 'fit') return(c(NA, NA, NA, NA))",
+    "    if (params$kind[k] %in% c('fit', 'loading')) return(c(NA, NA, NA, NA))",
     "    if (params$kind[k] == 'validity') return(c(NA, NA, NA, NA))",
     "    if (params$kind[k] == 'reliability') return(c(true_rel(f, rep(1, length(blocks[[f]]))), NA, NA, NA))",
     "    if (params$kind[k] == 'covariance') return(c(C[f, t], NA, NA, NA))",
@@ -582,7 +593,7 @@ ps_mc_body <- function(req) {
     "  R_ind <- if (any(params$kind == 'validity')) stats::cor(fit$Information$Data) else NULL",
     "  rows <- lapply(seq_len(nrow(params)), function(k) {",
     "    none <- list(values = c(NA, NA, NA, NA), tests = rep(NA_real_, 5))",
-    "    if (params$kind[k] == 'fit') return(none)",
+    "    if (params$kind[k] %in% c('fit', 'loading')) return(none)",
     "    if (params$kind[k] == 'validity') {",
     "      v <- validity_value(fit, R_ind, k, htmt_boot, seed)",
     "      return(list(values = c(v, NA, NA, fails_cutoff(v, k)), tests = none$tests))",
@@ -699,7 +710,16 @@ ps_mc_body <- function(req) {
     "cb_stats <- function(fit, mc_seed, boot_seed = NULL) {",
     "  if (!lavInspect(fit, 'converged')) stop('not converged')",
     "  ss <- standardizedSolution(fit, se = FALSE); pe <- parameterEstimates(fit, level = 1 - alpha)",
-    "  lv <- lavNames(fit, 'lv'); reg <- pe[pe$op == '~', ]",
+    "  lv <- lavNames(fit, 'lv')",
+    "  # std.lv leaves each factor's sign open: a factor whose loadings sum below 0 is reflected (its loadings, correlations",
+    "  # and paths change sign), so that a reflected solution does not count as a negative estimate.",
+    "  if (std_lv) for (f in lv) if (sum(ss$est.std[ss$op == '=~' & ss$lhs == f]) < 0) {",
+    "    flip <- (ss$op == '=~' & ss$lhs == f) | (ss$op %in% c('~~', '~') & xor(ss$lhs == f, ss$rhs == f) & ss$lhs %in% lv & ss$rhs %in% lv)",
+    "    ss$est.std[flip] <- -ss$est.std[flip]",
+    "    flip <- (pe$op == '=~' & pe$lhs == f) | (pe$op %in% c('~~', '~') & xor(pe$lhs == f, pe$rhs == f) & pe$lhs %in% lv & pe$rhs %in% lv)",
+    "    pe[flip, c('est', 'ci.lower', 'ci.upper')] <- -pe[flip, c('est', 'ci.upper', 'ci.lower')]",
+    "  }",
+    "  reg <- pe[pe$op == '~', ]",
     "  Bs <- matrix(0, length(lv), length(lv), dimnames = list(lv, lv)); Bu <- Bs",
     "  for (i in seq_len(nrow(reg))) { Bu[reg$rhs[i], reg$lhs[i]] <- reg$est[i]; Bs[reg$rhs[i], reg$lhs[i]] <- ss$est.std[ss$op == '~' & ss$lhs == reg$lhs[i] & ss$rhs == reg$rhs[i]] }",
     "  E <- effects(Bs)",
@@ -722,6 +742,8 @@ ps_mc_body <- function(req) {
     "      return(c(v, NA, NA, if (is.finite(v)) as.numeric(poor) else NA))",
     "    }",
     "    if (params$kind[k] == 'reliability') return(c(NA, NA, NA, NA))  # (PLS composites)",
+    "    # A standardised loading: the estimate alone",
+    "    if (params$kind[k] == 'loading') return(c(ss$est.std[ss$op == '=~' & ss$lhs == params$from[k] & ss$rhs == params$to[k]][1], NA, NA, NA))",
     "    if (params$kind[k] == 'validity') {",
     "      if (!cb_checks) return(c(NA, NA, NA, NA))",
     "      v <- tryCatch(cb_validity_value(fit, k, D_cb, R_cb, boot_seed), error = function(e) NA_real_)",
@@ -764,6 +786,7 @@ ps_mc_body <- function(req) {
     sprintf("miss_blocks <- %s", if (is.null(miss$blocks)) "NULL" else paste(deparse(as.integer(miss$blocks)), collapse = "")),
     sprintf("miss_design <- %s; miss_skip <- %s", ps_q(miss$design), if (is.null(miss$skip)) "NULL" else miss$skip),
     sprintf("cuts <- %s", paste(deparse(unname(cuts)), collapse = "")),
+    sprintf("alternate <- %s; std_lv <- %s", if (alternate) "TRUE" else "FALSE", if (std_lv) "TRUE" else "FALSE"),
     sprintf("interval <- %s", ps_q(interval)),
     sprintf("individual <- %s", if (individual) "TRUE" else "FALSE"),
     sprintf("keep_inadmissible <- %s", if (keep_inadmissible) "TRUE" else "FALSE"),
@@ -802,7 +825,8 @@ ps_mc_body <- function(req) {
     if (mg) "  data2 <- simulateData(pop_model2, sample.nobs = n, skewness = skew, kurtosis = kurt)[, vars]",
     "  if (!is.null(fleishman)) data <- to_fleishman(data)",
     if (mg) "  if (!is.null(fleishman)) data2 <- to_fleishman(data2)",
-    "  if (length(cuts)) data[] <- lapply(data, function(x) findInterval(x, cuts) + 1)  # categories 1..k",
+    "  # categories 1..k (alternating: the odd-numbered indicators at the mirrored thresholds)",
+    "  if (length(cuts)) data[] <- lapply(seq_along(data), function(j) findInterval(data[[j]], if (alternate && j %% 2 == 1) -rev(cuts) else cuts) + 1)",
     "  if (miss_rate > 0) data <- add_missing(data, miss_seed)",
     "  # PLS (cSEM) needs complete data: mean replacement or casewise deletion.",
     "  data_pls <- if (pls_missing == 'mean') as.data.frame(lapply(data, function(x) { x[is.na(x)] <- mean(x, na.rm = TRUE); x })) else stats::na.omit(data)",

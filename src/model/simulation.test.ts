@@ -48,6 +48,48 @@ describe('simulation design', () => {
     expect(parseDesign({ nope: 1 })).toBeNull();
   });
 
+  it('keeps a paper’s ordinal design: printed thresholds, alternation, loadings, std.lv, improper solutions left out', () => {
+    const d = {
+      ...defaultDesign(populationFromModel(model, null, null)),
+      estimators: ESTIMATOR_CHOICES.filter((e) => e.id === 'CB-MLMV' || e.id === 'cat-LS'),
+      ordinal: {
+        categories: 5,
+        thresholds: 'symmetric' as const,
+        cuts: [0.05, 0.44, 0.84, 1.34],
+        alternate: true,
+      },
+      loadings: true,
+      stdLv: true,
+      excludeImproper: true,
+    };
+    expect(parseDesign(JSON.parse(JSON.stringify(d)))).toEqual(d);
+    expect(ESTIMATOR_CHOICES.find((e) => e.id === 'Full WLS')).toEqual({
+      id: 'Full WLS',
+      method: 'cb',
+      estimator: 'WLS',
+      ordinal: true,
+    });
+    // thresholds that do not fit the categories, or do not increase, are dropped (the categories' own are used)
+    const cut = (cuts: unknown) => parseDesign({ ...d, ordinal: { ...d.ordinal, cuts } })!.ordinal;
+    expect(cut([0, 1, 2])?.cuts).toBeUndefined();
+    expect(cut([0, 1, 1, 2])?.cuts).toBeUndefined();
+    expect(cut([0, 1, 'x', 2])?.cuts).toBeUndefined();
+    expect(cut([-1, 0, 1, 2])?.cuts).toEqual([-1, 0, 1, 2]);
+    const loose = parseDesign({
+      ...d,
+      loadings: 'yes',
+      stdLv: 1,
+      excludeImproper: null,
+      ordinal: { categories: 5, alternate: 'y' },
+    })!;
+    expect([loose.loadings, loose.stdLv, loose.excludeImproper, loose.ordinal?.alternate]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('keeps how non-normal data are generated, and nothing but the two known methods', () => {
     const d = defaultDesign(populationFromModel(model, null, null));
     const skewed = {

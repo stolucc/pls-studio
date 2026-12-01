@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../engine/dataset';
 import { cholesky, invertPD, logDetPD, type Mat } from '../../engine/linalg';
 import { buildPopulation, withPathValues, type PopulationSpec } from '../../engine/population';
-import { chisqCdf } from '../../engine/stats';
+import { indicatorThresholds, type McOrdinal } from '../../engine/montecarlo';
+import { chisqCdf, pnorm } from '../../engine/stats';
 import { PACKAGE_EXAMPLES } from '../packages';
 
 const ROOT = join(__dirname, '..', '..', '..');
@@ -18,6 +19,7 @@ interface McPanel {
   kind: 'mc';
   population: PopulationSpec;
   groups?: { paths: { from: string; to: string; value: number }[] };
+  ordinal?: McOrdinal;
 }
 
 const covariance = (rows: number[][]): Mat => {
@@ -62,6 +64,26 @@ describe('Monte Carlo diagram samples', () => {
       const parsed = parseCsv(readFileSync(join(ROOT, 'public', file), 'utf8'));
       const { names, cols } = parsed.dataset;
       const column = (name: string) => cols[names.indexOf(name)];
+      if (panel.ordinal) {
+        // Ordinal indicators: categories 1 … k, each indicator's shares as its thresholds give (a χ² test)
+        const o = panel.ordinal;
+        pop.names.forEach((name, j) => {
+          const t = indicatorThresholds(o, j);
+          const cuts = [-Infinity, ...t, Infinity];
+          const x = Array.from(column(name));
+          expect(
+            x.every((v) => Number.isInteger(v) && v >= 1 && v <= t.length + 1),
+            name,
+          ).toBe(true);
+          const stat = cuts.slice(1).reduce((sum, hi, c) => {
+            const expected = x.length * (pnorm(hi) - pnorm(cuts[c]));
+            const seen = x.filter((v) => v === c + 1).length;
+            return sum + (seen - expected) ** 2 / expected;
+          }, 0);
+          expect(1 - chisqCdf(stat, t.length), `${file}: ${name}`).toBeGreaterThan(1e-4);
+        });
+        return;
+      }
       const groupColumn = names.includes('group') ? column('group') : null;
       const rowsOf = (group: number | null) =>
         Array.from({ length: parsed.rows }, (_, i) => i)

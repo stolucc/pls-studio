@@ -30,7 +30,7 @@ import {
   RELIABILITY_TYPES,
   TTEST_TYPES,
 } from '../analyses/tests';
-import { CMB_TYPES } from '../analyses/validity';
+import { CMB_TYPES, MV_TECHNIQUES } from '../analyses/validity';
 import { HYP_MODES } from '../analyses/hypotheses';
 import { GUIDED_MODES } from '../analyses/guidedInvariance';
 import { APIM_MODES } from '../analyses/apim';
@@ -81,6 +81,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   did: DID_DESIGNS,
   efa: [...EFA_METHODS.map((m) => m.id), ...EFA_EXTRA_MODES],
   cmb: CMB_TYPES,
+  methodvariance: MV_TECHNIQUES,
   irt: IRT_MODELS,
   guidedinvariance: GUIDED_MODES,
   lca: [...LCA_KINDS.map((k) => k.id), ...LCA_AUX_METHODS.map(([m]) => `aux:${m}`)],

@@ -1,4 +1,4 @@
-// The validity cards (common method bias, content validity index): options survive a project file, bad values are
+// The validity cards (common method bias, common method variance, content validity index): options survive a project file, bad values are
 // replaced, each card says what it still needs, the inputs a run reads, and the views. (Their results against native R
 // and the published table: src/examples/cards/validity.webr.test.ts.)
 
@@ -7,10 +7,18 @@ import { describe, expect, it } from 'vitest';
 import type { PlsResult } from '../engine/types';
 import { DEFAULT_SETTINGS } from '../model/project';
 import type { ModelState } from '../model/project';
-import type { CmbResult, CviResult } from '../rengine/validity';
+import type { CmbResult, CviResult, MethodVarianceResult } from '../rengine/validity';
 import { ANALYSIS_TYPES } from './registry';
 import type { AnalysisCtx } from './types';
-import { cmbAnalysis, cmbData, cviAnalysis, kappaBand, KOCK_VIF } from './validity';
+import {
+  cmbAnalysis,
+  cmbData,
+  cviAnalysis,
+  kappaBand,
+  KOCK_VIF,
+  methodVarianceAnalysis as mv,
+  mvInput,
+} from './validity';
 
 const cols = ['a1', 'a2', 'a3', 'b1', 'b2', 'e1', 'e2', 'e3', 'item'];
 const data = {
@@ -257,5 +265,147 @@ describe('validity cards', () => {
     expect(cviAnalysis.summary({ raters: ['e1', 'e2'], item: '', threshold: 3 })).toBe(
       '2 experts: e1, e2 · relevant from 3',
     );
+  });
+});
+
+describe('common method variance card', () => {
+  const factor = (name: string, indicators: string[]) => ({
+    id: name,
+    name,
+    type: 'factor',
+    mode: 'A',
+    indicators,
+    x: 0,
+    y: 0,
+    side: 'left',
+  });
+  const three = {
+    constructs: [
+      factor('A', ['a1', 'a2', 'a3']),
+      factor('B', ['b1', 'b2']),
+      factor('E', ['e1', 'e2', 'e3']),
+    ],
+    paths: [],
+    moderations: [],
+  } as unknown as ModelState;
+  const ctx: AnalysisCtx = { ...bare, model: three };
+  const o = mv.defaults(ctx);
+
+  it('is in the Add menu under Measurement with one entry per technique, and parses its options', () => {
+    expect(ANALYSIS_TYPES.find((t) => t.id === 'methodvariance')?.group).toBe('Measurement');
+    expect(mv.entries!.map((e) => e.options(o).technique)).toEqual(['marker', 'cfamarker', 'ulmc']);
+    expect(mv.parseOptions(null)).toBeNull();
+    expect(mv.parseOptions(o)).toEqual(o);
+    expect(
+      mv.parseOptions({
+        technique: 'harman',
+        constructs: ['A', 3],
+        marker: 7,
+        methodLoadings: 'some',
+      }),
+    ).toEqual({ technique: 'cfamarker', constructs: ['A'], marker: '', methodLoadings: 'free' });
+  });
+  it('says what it still needs: a model, a marker, two substantive constructs', () => {
+    expect(mv.blocked(o, bare)).toMatch(/Draw a measurement model/);
+    expect(mv.blocked(o, ctx)).toMatch(/marker construct/);
+    expect(mv.blocked({ ...o, marker: 'Z' }, ctx)).toMatch(/Not a factor.*Z/);
+    expect(mv.blocked({ ...o, marker: 'E' }, ctx)).toBeNull();
+    // two constructs of which one is the marker leave one substantive construct
+    expect(mv.blocked({ ...o, marker: 'E', constructs: ['A'] }, ctx)).toMatch(/two substantive/);
+    // the ULMC needs no marker, but two constructs
+    expect(mv.blocked({ ...o, technique: 'ulmc' }, ctx)).toBeNull();
+    expect(mv.blocked({ ...o, technique: 'ulmc', constructs: ['A'] }, ctx)).toMatch(
+      /two substantive/,
+    );
+    expect(mv.blocked(o, { ...bare, data: null, model: three })).toMatch(/raw data/);
+  });
+  it('sends the chosen factors with the marker, and no marker for the ULMC', () => {
+    const marker = mvInput({ ...o, marker: 'E', constructs: ['A', 'B'] }, ctx);
+    expect(marker.constructs.map((k) => k.name)).toEqual(['A', 'B', 'E']);
+    expect(marker.constructs[2].indicators).toEqual(['e1', 'e2', 'e3']);
+    expect(marker.marker).toBe('E');
+    const ulmc = mvInput({ ...o, technique: 'ulmc', marker: 'E', methodLoadings: 'equal' }, ctx);
+    expect(ulmc.marker).toBe('');
+    expect(ulmc.constructs.map((k) => k.name)).toEqual(['A', 'B', 'E']);
+    expect(ulmc.methodLoadings).toBe('equal');
+  });
+  it('changes its fingerprint with the technique, the marker, the loadings and the data', () => {
+    const p = { ...o, marker: 'E' };
+    const f = mv.fingerprint(p, ctx)!;
+    expect(f).toBeTruthy();
+    expect(mv.fingerprint({ ...p, technique: 'marker' }, ctx)).not.toBe(f);
+    expect(mv.fingerprint({ ...p, marker: 'B' }, ctx)).not.toBe(f);
+    const u = { ...p, technique: 'ulmc' as const };
+    expect(mv.fingerprint({ ...u, methodLoadings: 'equal' }, ctx)).not.toBe(mv.fingerprint(u, ctx));
+    const changed = { ...data, cols: [new Float64Array([4, 3, 2, 1]), ...data.cols.slice(1)] };
+    expect(mv.fingerprint(p, { ...ctx, data: changed })).not.toBe(f);
+  });
+  it('shows the corrected correlations, the model tests and an unidentified ULMC', () => {
+    const base = { n: 300, warnings: [], engine: { package: 'lavaan', version: '0.7.3' } };
+    const marker: MethodVarianceResult = {
+      ...base,
+      technique: 'marker',
+      marker: 'E',
+      rS: 0.19,
+      markerCorrelations: [
+        { construct: 'A', r: 0.19 },
+        { construct: 'B', r: 0.25 },
+      ],
+      pairs: [{ a: 'A', b: 'B', r: 0.49, p: 1e-19, corrected: 0.37, t: 6.86, pCorrected: 4e-11 }],
+    };
+    const m = renderToStaticMarkup(<mv.View result={marker} options={o} current />);
+    expect(m).toContain('Correlational marker: E');
+    expect(m).toContain('0.370');
+    expect(m).toContain('Lindell &amp; Whitney');
+    const cfa: MethodVarianceResult = {
+      ...base,
+      technique: 'cfamarker',
+      marker: 'E',
+      unequal: false,
+      fits: ['CFA', 'Baseline', 'Method-C', 'Method-U', 'Method-R'].map((model) => ({
+        model,
+        chisq: 100,
+        df: 98,
+        p: 0.4,
+        cfi: 1,
+        rmsea: 0,
+        converged: true,
+      })),
+      tests: [
+        { test: 'cmv', chisq: 27.2, df: 1, p: 1.8e-7 },
+        { test: 'unequal', chisq: 6.5, df: 11, p: 0.84 },
+        { test: 'bias', chisq: 1.06, df: 3, p: 0.79 },
+      ],
+      pairs: [{ a: 'A', b: 'B', uncorrected: 0.52, corrected: 0.49 }],
+      methodLoadings: [{ item: 'a1', loading: 0.3 }],
+    };
+    const c = renderToStaticMarkup(<mv.View result={cfa} options={o} current />);
+    expect(c).toContain('Baseline − Method-C');
+    expect(c).toContain('Method-R − Method-C');
+    expect(c).toContain('corrected correlations come from Method-C');
+    expect(c).toContain('0.090'); // the method share .3²
+    const ulmc: MethodVarianceResult = {
+      ...base,
+      technique: 'ulmc',
+      equal: false,
+      identified: false,
+      unique: true,
+      improper: true,
+      fits: [],
+      tests: [
+        { test: 'cmv', chisq: null, df: null, p: null },
+        { test: 'bias', chisq: null, df: null, p: null },
+      ],
+      pairs: [{ a: 'A', b: 'B', uncorrected: 0.52, corrected: null }],
+      methodLoadings: [{ item: 'a1', loading: null }],
+    };
+    const u = renderToStaticMarkup(<mv.View result={ulmc} options={o} current />);
+    expect(u).toContain('improper');
+    expect(u).toContain('Trait only − Trait/method');
+    expect(u).not.toContain('Method loadings');
+    const flat = renderToStaticMarkup(
+      <mv.View result={{ ...ulmc, unique: false, improper: false }} options={o} current />,
+    );
+    expect(flat).toContain('no unique solution');
   });
 });

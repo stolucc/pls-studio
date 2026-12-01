@@ -1,12 +1,14 @@
 // Examples that open the validity cards: common method bias on the corporate reputation PLS model (Kock's
 // full-collinearity VIFs from the construct scores, Harman's single-factor test on its indicators) and the content
 // validity index of Polit & Beck's (2006) worked table, checked in cards/validity.webr.test.ts against seminr and
-// psych run natively (scripts/validation/validity_cards.R) and the values the paper prints.
+// psych run natively (scripts/validation/validity_cards.R) and the values the paper prints; and the method-variance
+// techniques on a simulated single-source survey (scripts/validation/methodVarianceSample.R), checked against the
+// same models written out by hand in lavaan (scripts/validation/method_variance.R).
 //
 // Polit & Beck's Table 1 marks only whether each expert found an item relevant (a rating of 3 or 4): the shipped CSV
 // (public/examples/tests/polit2006.csv) codes a relevant rating as 4 and the dissent as 2.
 
-import { c, CB, fan, items } from '../define';
+import { c, CB, f, fan, items } from '../define';
 import type { PackageExample } from '../packages';
 import type { Settings } from '../../model/project';
 
@@ -101,6 +103,71 @@ export const CARD_VALIDITY: PackageExample[] = [
     constructs: [],
     paths: [],
     panel: { kind: 'cvi', raters: ['expert1', 'expert2', 'expert3'], item: 'item', threshold: 3 },
+    settings: CB('ML'),
+  },
+  {
+    id: 'cmv-survey',
+    package: 'lavaan',
+    title: 'Common method variance: marker variable and unmeasured method factor',
+    source:
+      'Lindell & Whitney (2001); Williams, Hartman & Cavazotte (2010); Williams, Cote & Buckley (1989); simulated survey',
+    links: [
+      {
+        label: 'Lindell & Whitney (2001), J Appl Psych 86(1)',
+        url: 'https://doi.org/10.1037/0021-9010.86.1.114',
+      },
+      {
+        label: 'Williams, Hartman & Cavazotte (2010), Organizational Research Methods 13(3)',
+        url: 'https://doi.org/10.1177/1094428110366036',
+      },
+      {
+        label: 'Williams, Cote & Buckley (1989), J Appl Psych 74(3)',
+        url: 'https://doi.org/10.1037/0021-9010.74.3.462',
+      },
+      {
+        label: 'Richardson, Simmering & Sturman (2009), Organizational Research Methods 12(4)',
+        url: 'https://doi.org/10.1177/1094428109332834',
+      },
+    ],
+    description:
+      'A simulated single-source survey (N = 300): satisfaction, commitment and turnover intention, four items each, truly correlated .4, .3 and .1, plus a marker answered on the same form and unrelated to all three. A response style adds the same method loading, .4, to every item, so the observed correlations are inflated. Three cards. The correlational marker (Lindell & Whitney 2001) takes the marker’s smallest positive correlation, rS = .19, as the method variance and partials it out of the scale-score correlations: .49, .43 and .32 become .37, .29 and .16, all still significant. The CFA marker (Williams, Hartman & Cavazotte 2010) detects the method variance (Method-C against Baseline, Δχ² = 27.2, df = 1, p < .001), finds equal method effects (Method-U no better, p = .84) and no bias (Method-R, p = .79); its corrected latent correlations move only from .52, .46 and .34 to .49, .43 and .30, because the marker carries only part of the method factor. The unmeasured method factor with equal loadings (Williams, Cote & Buckley 1989) brings them to .43, .36 and .22 (true .4, .3 and .1) with a method loading of about .34 on every item, yet its χ² test does not reach significance (Δχ² = 1.2, p = .26). With one free loading per item the trait/method model is improper in these data, and the card says so instead of reporting it. Each card reproduces the same models written out by hand in lavaan.',
+    shows:
+      'Three corrections, three answers. The correlational marker lowers the scale correlations by about .12 (rS = .19). The CFA marker flags method variance strongly (p < .001) yet corrects the latent correlations by only about .03. The equal-loading method factor moves them closest to the truth (.43, .36, .22 against .4, .3, .1) while its own test fails to detect it (p = .26).',
+    data: {
+      package: 'stats',
+      name: 'Simulated survey with a response style',
+      file: 'examples/tests/cmv-survey.csv',
+    },
+    constructs: [
+      f('Satisfaction', items('sat', 4)),
+      f('Commitment', items('com', 4)),
+      f('Turnover intention', items('tov', 4)),
+      f('Marker', items('blue', 4)),
+    ],
+    paths: [],
+    panel: {
+      kind: 'methodvariance',
+      technique: 'marker',
+      constructs: [],
+      marker: 'Marker',
+      methodLoadings: 'free',
+    },
+    morePanels: [
+      {
+        kind: 'methodvariance',
+        technique: 'cfamarker',
+        constructs: [],
+        marker: 'Marker',
+        methodLoadings: 'free',
+      },
+      {
+        kind: 'methodvariance',
+        technique: 'ulmc',
+        constructs: ['Satisfaction', 'Commitment', 'Turnover intention'],
+        marker: '',
+        methodLoadings: 'equal',
+      },
+    ],
     settings: CB('ML'),
   },
 ];

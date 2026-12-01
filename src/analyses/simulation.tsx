@@ -699,7 +699,10 @@ function OrdinalFields({ design, set }: { design: McDesign; set: (p: Partial<McD
               min={2}
               max={10}
               width={70}
-              onChange={(v) => set({ ordinal: { ...o, categories: Math.round(v) } })}
+              // (the printed thresholds of a paper's design fit its categories only)
+              onChange={(v) =>
+                set({ ordinal: { categories: Math.round(v), thresholds: o.thresholds } })
+              }
             />
           </div>
           <div className="field">
@@ -708,13 +711,25 @@ function OrdinalFields({ design, set }: { design: McDesign; set: (p: Partial<McD
               className="select"
               value={o.thresholds}
               onChange={(e) =>
-                set({ ordinal: { ...o, thresholds: e.target.value as McOrdinal['thresholds'] } })
+                set({
+                  ordinal: {
+                    categories: o.categories,
+                    thresholds: e.target.value as McOrdinal['thresholds'],
+                  },
+                })
               }
             >
               <option value="symmetric">Symmetric (equal shares)</option>
               <option value="asymmetric">Asymmetric (most cases high)</option>
             </select>
           </div>
+        </div>
+      )}
+      {o?.cuts && (
+        <div className="hint">
+          The paper’s thresholds: {o.cuts.map((c) => fmt(c, 3)).join(', ')} (z-scores)
+          {o.alternate ? ', mirrored on every other indicator' : ''}. Changing the categories or
+          thresholds replaces them.
         </div>
       )}
     </>
@@ -1386,13 +1401,17 @@ export function roughDuration(seconds: number): string {
   return `${h} h ${Math.round((seconds - h * 3600) / 60)} min`;
 }
 
-/** Whether only the R engine runs the design: lavaan's WLSMV, cSEM's GSCA, latent interactions. */
+/**
+ * Whether only the R engine runs the design: lavaan's WLSMV, categories analysed as ordinal, std.lv, cSEM's GSCA,
+ * latent interactions.
+ */
 export const needsR = (d: McDesign) =>
   !!d.population.interactions?.length ||
   !!d.groups ||
+  d.stdLv === true ||
   d.estimators.some(
     (e) =>
-      (e.method === 'cb' && e.estimator === 'WLSMV') ||
+      (e.method === 'cb' && (e.estimator === 'WLSMV' || e.ordinal === true)) ||
       (e.method === 'pls' && e.approach === 'GSCA'),
   );
 
@@ -2069,6 +2088,13 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
       return 'Two groups are compared by cSEM and lavaan: choose the R engine.';
     if (d.population.interactions?.length && ctx.settings.engine !== 'r')
       return 'Latent interactions are estimated by cSEM: choose the R engine.';
+    const ordinalOnly = d.estimators.filter((e) => e.method === 'cb' && e.ordinal === true);
+    if (ordinalOnly.length && !d.ordinal)
+      return `${ordinalOnly.map((e) => e.id).join(' and ')} analyse${ordinalOnly.length === 1 ? 's' : ''} ordinal categories: set the indicator scale to Ordinal or choose another estimator.`;
+    if (ordinalOnly.length && ctx.settings.engine !== 'r')
+      return 'Categories analysed as ordinal (polychoric correlations) are estimated by lavaan: choose the R engine.';
+    if (d.stdLv && ctx.settings.engine !== 'r')
+      return 'Factor variances fixed at 1 (std.lv) are estimated by lavaan: choose the R engine.';
     if (needsR(d) && ctx.settings.engine !== 'r')
       return 'GSCA is estimated by cSEM: choose the R engine.';
     if (d.missing && d.missing.rate > 0 && d.missing.mechanism === 'wave-missing') {
