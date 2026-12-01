@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   type Construct,
@@ -117,7 +117,12 @@ const show = (s: Partial<Settings>, nodes: string[]) => {
 };
 
 describe('Inspector markup', () => {
-  beforeEach(() => useStore.getState().newProject());
+  // (the helper's download links follow the browser's platform: pinned to a Mac so the snapshots match on Linux CI)
+  beforeEach(() => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    useStore.getState().newProject();
+  });
+  afterEach(() => vi.restoreAllMocks());
   it.each(VARIANTS)('model, %s', (_n, s) => expect(show(s, [])).toMatchSnapshot());
   it.each(VARIANTS)('every construct, %s', (_n, s) =>
     expect(
