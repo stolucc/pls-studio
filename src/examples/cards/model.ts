@@ -741,7 +741,9 @@ const floraCard = (file: string, p: number, sizes: number[]) => ({
  */
 const HU_BENTLER_X1 = 0.5103;
 
-export const huBentlerPopulation = (complex: boolean) => ({
+/** `fixed`: factor correlations in the population that the estimated model fixes at 0 (Hu & Bentler's simple
+ *  misspecified models, as Marsh, Hau & Wen 2004 replicated them: M1 F1–F2, M2 F1–F2 and F1–F3). */
+export const huBentlerPopulation = (complex: boolean, fixed: string[] = []) => ({
   constructs: ['F1', 'F2', 'F3'].map((name, j) => ({
     name,
     type: 'factor',
@@ -749,11 +751,18 @@ export const huBentlerPopulation = (complex: boolean) => ({
     loadings: [complex && j === 0 ? HU_BENTLER_X1 : 0.7, 0.7, 0.75, 0.8, 0.8],
   })),
   paths: [],
-  exoCor: [
-    { a: 'F1', b: 'F2', value: 0.5 },
-    { a: 'F1', b: 'F3', value: 0.4 },
-    { a: 'F2', b: 'F3', value: 0.3 },
-  ],
+  exoCor: (
+    [
+      ['F1', 'F2', 0.5],
+      ['F1', 'F3', 0.4],
+      ['F2', 'F3', 0.3],
+    ] as const
+  ).map(([a, b, value]) => ({
+    a,
+    b,
+    value,
+    ...(fixed.includes(`${a}–${b}`) ? { omitted: true } : {}),
+  })),
   ...(complex
     ? { crossLoadings: [{ indicator: 'x1', construct: 'F3', value: HU_BENTLER_X1 }] }
     : {}),
@@ -794,6 +803,28 @@ const huBentlerCard = (file: string, complex: boolean) => ({
   },
   settings: CB('ML'),
 });
+
+const MARSH_DIFFERS =
+  'As in the paper: Hu & Bentler’s simple population, normal data (their Condition 1, the only one Marsh et al. ran), ML, N = 150, 250, 500, 1,000, 2,500 and 5,000 with 200 replications each, and the cutoffs TLI and CFI .95, SRMR .08, RMSEA .06. The app’s choices: lavaan; CFI stands for RNI (the same for a misspecified model); BL89, Gamma hat and Mc are not simulated (their population values follow from the χ²); the diagram is fitted to the sample of 250 the Hu & Bentler cards use. Not reproduced: the paper’s RMSEA (.046 and .053 in the population). Its own mean χ²/df at N = 5,000, 12.942 and 17.017, implies √((χ²/df − 1)/(N − 1)) = .049 and .057, which is what lavaan gives. Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const marshCard = (fixed: string[]) => {
+  const base = huBentlerCard('hu1999-simple', false);
+  return {
+    ...base,
+    source:
+      'Marsh, Hau & Wen (2004), In search of golden rules: comment on hypothesis-testing approaches to setting cutoff values for fit indexes and dangers in overgeneralizing Hu and Bentler’s (1999) findings, Table 1A',
+    links: [
+      { label: 'Marsh, Hau & Wen (2004)', url: 'https://doi.org/10.1207/s15328007sem1103_2' },
+      ...base.links,
+    ],
+    panel: {
+      ...base.panel,
+      population: huBentlerPopulation(false, fixed),
+      sampleSizes: [150, 250, 500, 1000, 2500, 5000],
+      seed: 2004,
+    },
+  };
+};
 
 /**
  * The bootstrap SE of PLS at small samples (PLS Studio's own check): A and B (uncorrelated) → C (.2, .3), three
@@ -1779,6 +1810,7 @@ export const PAPER_SOFTWARE: [prefix: string, software: string][] = [
     'Mplus 6.11 for the reported fits (EQS was also run, its results not reported)',
   ],
   ['flora-curran-', 'EQS 5.7b for the data, Mplus 2.01 for the fits'],
+  ['marsh-golden-', 'not named (a replication of Hu & Bentler’s EQS study)'],
 ];
 
 const OPENS = ' Opens its card on the Analyses tab beside the diagram.';
@@ -2855,6 +2887,30 @@ const CARDS: PackageExample[] = [
     shows:
       'At N = 150 / 250 / 500 / 1,000: SRMR about .073, .065, .062, .059, above .08 in 22%, 3.5%, 0% and 0% of samples (the paper, N ≤ 250 / 500 / ≥ 1,000: 36.5%, 10.6%, 0.9%); RMSEA about .07, above .06 in 80%, 81.5%, 95.5%, 100% (91.6%, 97.7%, 99.8%); CFI about .94, below .95 in 61% to 82%; χ² test rejecting 99.5% to 100%.',
     ...huBentlerCard('hu1999-complex', true),
+  },
+  {
+    id: 'marsh-golden-m1',
+    title: 'Monte Carlo: an acceptable misspecified model (Marsh, Hau & Wen 2004, M1)',
+    description:
+      'Marsh, Hau & Wen’s point against Hu & Bentler’s cutoffs: a model can be wrong and still fit acceptably in the population, and then the cutoffs accept it more often the larger the sample. Hu & Bentler’s simple model (three factors, five indicators each, correlated .5, .4 and .3) is estimated with the F1–F2 correlation fixed at 0 (their M1). In the population this model has CFI .969 and TLI .963, inside the .95 cutoffs, but SRMR .135, far outside .08. So CFI and TLI reject it in some small samples and in none from N = 1,000 on. SRMR rejects it in every sample. The χ² test, built for the question Hu & Bentler asked, rejects it in about 73% of samples at N = 150 and all from 500 on. ' +
+      'The card simulates 200 samples at each N, estimated by ML SEM (lavaan) with the F1–F2 correlation fixed at 0 (Misspecification, Correlations fixed at 0). ' +
+      MARSH_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'At N = 150, 250, 500 and 1,000 TLI (about .963) rejects 32%, 15%, 4% and 0% of samples (the paper: 28%, 15.5%, 4.5%, 0%), CFI (.969) 19%, 4.5%, 0%, 0% (18%, 5%, 0%, 0%), and neither any at 2,500 or 5,000. SRMR, .144 at N = 150 down to .135, rejects every sample. χ²/df rises from 1.40 to 12.94 (the paper: 1.395 to 12.942), the χ² test rejecting 72.5% at N = 150 and 100% from 500 on.',
+    ...marshCard(['F1–F2']),
+  },
+  {
+    id: 'marsh-golden-m2',
+    title: 'Monte Carlo: a borderline misspecified model (Marsh, Hau & Wen 2004, M2)',
+    description:
+      'Hu & Bentler’s simple model estimated with two factor correlations fixed at 0, F1–F2 and F1–F3 (their M2). In the population TLI is .951, just inside its .95 cutoff, so TLI rejects about half the samples at every N, slowly fewer as N grows: a decision that sampling fluctuation, not the misspecification, settles. CFI (.958) rejects some small samples and none at N = 5,000. SRMR (.165) rejects every sample. The χ² test rejects about 92% at N = 150 and all from 250 on. Marsh et al.’s conclusion: whether a misspecified model passes the cutoffs depends on which misspecification is chosen, so the cutoffs do not generalise. ' +
+      'The card simulates 200 samples at each N, estimated by ML SEM (lavaan) with the F1–F2 and F1–F3 correlations fixed at 0. ' +
+      MARSH_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'TLI, about .951 at every N, rejects 50%, 47.5%, 39%, 46.5%, 42.5% and 33% of samples at N = 150 to 5,000 (the paper: 50%, 52.5%, 48.5%, 47.5%, 40%, 33.5%). CFI (.958) rejects 35.5% at N = 150 and none from 2,500 on (36%, 0%). SRMR, about .17, rejects every sample. χ²/df rises from 1.52 to 17.05 (1.518 to 17.017), the χ² test rejecting 91.5% at N = 150, then 100%.',
+    ...marshCard(['F1–F2', 'F1–F3']),
   },
   {
     id: 'aguirre-ronkko-percentile',
