@@ -10,6 +10,7 @@ import {
   specFromPopulation,
   type PopulationSpec,
 } from '../../engine/population';
+import { cholesky, invertPD } from '../../engine/linalg';
 import { corStd, standardize } from '../../engine/stats';
 import { aguirre2018Population, huBentlerPopulation } from './model';
 
@@ -61,15 +62,37 @@ describe('Marsh, Hau & Wen (2004) misspecified simple models', () => {
     }
   });
 
-  it('the population RMSEA is the one the paper’s own χ² implies, not the printed one', () => {
-    // printed .046 / .053; the paper's mean χ²/df at N = 5,000 (12.942, 17.017) gives √((χ²/df − 1)/(N − 1))
+  it('the printed RMSEA is the one of the reweighted least-squares χ², not of the ML χ²', () => {
+    // The ML χ² gives .049 / .057, as the paper's own mean ML χ²/df at N = 5,000 does (12.942, 17.017); the RLS
+    // (normal-theory WLS, LISREL's C2) χ² at the ML estimates, N/2 · tr[((S − Σ̂) Σ̂⁻¹)²], gives the printed .046 / .053.
+    const n = 500_000;
     for (const [fixed, ratio, printed] of [
       [['F1–F2'], 12.942, 0.046],
       [['F1–F2', 'F1–F3'], 17.017, 0.053],
     ] as const) {
-      const rmsea = populationFit([...fixed]).rmsea;
-      expect(rmsea).toBeCloseTo(Math.sqrt((ratio - 1) / 4999), 3);
-      expect(rmsea - printed).toBeGreaterThan(0.002);
+      const spec = huBentlerPopulation(false, [...fixed]) as PopulationSpec;
+      const pop = buildPopulation(spec);
+      const d = generateData(pop, n, 7);
+      const Z = d.cols.map((c) => standardize(c));
+      const R = Z.map((a) => Z.map((b) => corStd(a, b)));
+      const r = estimateCb(
+        { names: d.names, cols: rotateToImplied(Z, R, pop.Sigma) },
+        specFromPopulation(spec),
+      );
+      const ml = r.fit.rmsea;
+      expect(ml).toBeCloseTo(Math.sqrt((ratio - 1) / 4999), 3);
+      // (a CFA on a correlation matrix reproduces the variances: the implied matrix is S minus the residuals)
+      const S = pop.Sigma;
+      const implied = S.map((row, a) => row.map((v, b) => v - r.residualCor[a][b]));
+      const inv = invertPD(cholesky(implied)!);
+      const E = S.map((row, a) => row.map((v, b) => v - implied[a][b]));
+      const EW = E.map((row) =>
+        inv[0].map((_, b) => row.reduce((t, v, k) => t + v * inv[k][b], 0)),
+      );
+      const trace = EW.reduce((t, row, a) => t + row.reduce((u, v, b) => u + v * EW[b][a], 0), 0);
+      const rls = Math.sqrt(Math.max(trace / 2 - r.fit.df / n, 0) / r.fit.df);
+      expect(Math.abs(rls - printed), `RLS RMSEA ${fixed.join(', ')}`).toBeLessThan(0.0006);
+      expect(ml - printed).toBeGreaterThan(0.002);
     }
   });
 });
