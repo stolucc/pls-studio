@@ -624,6 +624,31 @@ function MisspecificationBlock({
                     setCross(cross.map((y, k) => (k === i ? { ...y, value: v } : y)))
                   }
                 />
+                <label
+                  className="check"
+                  title="Freed in the CB-SEM model (lavaan, R engine), so no misspecification there; PLS and sum scores leave it out"
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={`Cross-loading ${i + 1}: estimated`}
+                    checked={!!x.estimated}
+                    onChange={(e) =>
+                      setCross(
+                        cross.map((y, k) =>
+                          k === i
+                            ? {
+                                indicator: y.indicator,
+                                construct: y.construct,
+                                value: y.value,
+                                ...(e.target.checked ? { estimated: true } : {}),
+                              }
+                            : y,
+                        ),
+                      )
+                    }
+                  />
+                  estimated
+                </label>
                 <button
                   className="btn sm ghost"
                   onClick={() => setCross(cross.filter((_, k) => k !== i))}
@@ -1437,10 +1462,12 @@ export function roughDuration(seconds: number): string {
 
 /**
  * Whether only the R engine runs the design: lavaan's WLSMV, categories analysed as ordinal, std.lv, cSEM's GSCA,
- * latent interactions.
+ * latent interactions, cross-loadings CB-SEM estimates.
  */
 export const needsR = (d: McDesign) =>
   !!d.population.interactions?.length ||
+  (!!d.population.crossLoadings?.some((x) => x.estimated) &&
+    d.estimators.some((e) => e.method === 'cb')) ||
   !!d.groups ||
   d.stdLv === true ||
   d.estimators.some(
@@ -2127,6 +2154,12 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
       return `${ordinalOnly.map((e) => e.id).join(' and ')} analyse${ordinalOnly.length === 1 ? 's' : ''} ordinal categories: set the indicator scale to Ordinal or choose another estimator.`;
     if (ordinalOnly.length && ctx.settings.engine !== 'r')
       return 'Categories analysed as ordinal (polychoric correlations) are estimated by lavaan: choose the R engine.';
+    if (
+      d.population.crossLoadings?.some((x) => x.estimated) &&
+      d.estimators.some((e) => e.method === 'cb') &&
+      ctx.settings.engine !== 'r'
+    )
+      return 'Estimated cross-loadings are fitted by lavaan: choose the R engine.';
     if (d.stdLv && ctx.settings.engine !== 'r')
       return 'Factor variances fixed at 1 (std.lv) are estimated by lavaan: choose the R engine.';
     if (needsR(d) && ctx.settings.engine !== 'r')

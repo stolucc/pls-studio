@@ -804,22 +804,81 @@ const huBentlerCard = (file: string, complex: boolean) => ({
   settings: CB('ML'),
 });
 
+/**
+ * Hu & Bentler's (1999) complex population: the simple one plus three cross-loadings of .7, x1 on F3, x4 on F2 and
+ * x9 on F3, with residual variances .51, .36 and .36 (variances 1.882, 2.05 and 1.826), here standardised. The
+ * true model estimates all three (lavaan, R engine); `omitted`: those left out (Marsh, Hau & Wen 2004: M1 x1–F3,
+ * M2 x1–F3 and x4–F2).
+ */
+export function huBentlerComplexPopulation(omitted: string[] = []) {
+  const own = [0.7, 0.7, 0.75, 0.8, 0.8];
+  const cross: [string, string, number, number][] = [
+    // indicator, construct, own loading, residual variance
+    ['x1', 'F3', 0.7, 0.51],
+    ['x4', 'F2', 0.8, 0.36],
+    ['x9', 'F3', 0.8, 0.36],
+  ];
+  const owner = (ind: string) => Math.floor((Number(ind.slice(1)) - 1) / 5);
+  const phi = (a: number, b: number) => (a === b ? 1 : [0.5, 0.4, 0.3][a + b - 1]);
+  const sd = new Map(
+    cross.map(([ind, k, l, e]) => {
+      const c = Number(k.slice(1)) - 1;
+      return [ind, Math.sqrt(l * l + 0.49 + 2 * l * 0.7 * phi(owner(ind), c) + e)] as const;
+    }),
+  );
+  return {
+    constructs: ['F1', 'F2', 'F3'].map((name, j) => ({
+      name,
+      type: 'factor',
+      indicators: items('x', 5, 5 * j + 1),
+      loadings: own.map((l, i) => {
+        const ind = `x${5 * j + i + 1}`;
+        return sd.has(ind) ? l / sd.get(ind)! : l;
+      }),
+    })),
+    paths: [],
+    exoCor: [
+      { a: 'F1', b: 'F2', value: 0.5 },
+      { a: 'F1', b: 'F3', value: 0.4 },
+      { a: 'F2', b: 'F3', value: 0.3 },
+    ],
+    crossLoadings: cross.map(([indicator, construct]) => ({
+      indicator,
+      construct,
+      value: 0.7 / sd.get(indicator)!,
+      ...(omitted.includes(`${indicator}–${construct}`) ? {} : { estimated: true }),
+    })),
+    skew: 0,
+    kurtosis: 0,
+  };
+}
+
 const MARSH_DIFFERS =
   'As in the paper: Hu & Bentler’s simple population, normal data (their Condition 1, the only one Marsh et al. ran), ML, N = 150, 250, 500, 1,000, 2,500 and 5,000 with 200 replications each, and the cutoffs TLI and CFI .95, SRMR .08, RMSEA .06. The app’s choices: lavaan; CFI stands for RNI (the same for a misspecified model); BL89, Gamma hat and Mc are not simulated (their population values follow from the χ²); the diagram is fitted to the sample of 250 the Hu & Bentler cards use. Not reproduced: the paper’s RMSEA (.046 and .053 in the population). Its own mean χ²/df at N = 5,000, 12.942 and 17.017, implies √((χ²/df − 1)/(N − 1)) = .049 and .057, which is what lavaan gives. Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
 
-const marshCard = (fixed: string[]) => {
-  const base = huBentlerCard('hu1999-simple', false);
+const MARSH_COMPLEX_DIFFERS =
+  'As in the paper: Hu & Bentler’s complex population (the simple one plus cross-loadings of .7 for x1 on F3, x4 on F2 and x9 on F3), normal data, ML, N = 150, 250, 500, 1,000, 2,500 and 5,000 with 200 replications each, the cutoffs TLI and CFI .95, SRMR .08, RMSEA .06, and the estimated model freeing the cross-loadings that are not left out (Misspecification, Cross-loadings, estimated). The app’s choices: lavaan; the indicators standardised (the same correlations, so the same ML fit); CFI stands for RNI; BL89, Gamma hat and Mc are not simulated; the diagram is fitted to one sample of 250 from the population (scripts/validation/huBentlerComplexSample.R) without the cross-loadings. Not reproduced: the paper’s population RMSEA, .068 and .092 (its own mean χ²/df at N = 5,000, 25.086 and 45.080, implies .069 and .094, which lavaan gives), and its population Mc and Gamma hat (.810 and .950 for M1, where its own means at N = 5,000 are .815 and .948, as lavaan’s population fit gives). Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const marshCard = (fixed: string[], omitted?: string[]) => {
+  const base = huBentlerCard(omitted ? 'hu1999-complex3' : 'hu1999-simple', !!omitted);
   return {
     ...base,
-    source:
-      'Marsh, Hau & Wen (2004), In search of golden rules: comment on hypothesis-testing approaches to setting cutoff values for fit indexes and dangers in overgeneralizing Hu and Bentler’s (1999) findings, Table 1A',
+    ...(omitted
+      ? {
+          data: {
+            ...base.data,
+            name: 'Hu & Bentler (1999), a sample of 250 (three cross-loadings)',
+          },
+        }
+      : {}),
+    source: `Marsh, Hau & Wen (2004), In search of golden rules: comment on hypothesis-testing approaches to setting cutoff values for fit indexes and dangers in overgeneralizing Hu and Bentler’s (1999) findings, Table 1${omitted ? 'B' : 'A'}`,
     links: [
       { label: 'Marsh, Hau & Wen (2004)', url: 'https://doi.org/10.1207/s15328007sem1103_2' },
       ...base.links,
     ],
     panel: {
       ...base.panel,
-      population: huBentlerPopulation(false, fixed),
+      population: omitted ? huBentlerComplexPopulation(omitted) : huBentlerPopulation(false, fixed),
       sampleSizes: [150, 250, 500, 1000, 2500, 5000],
       seed: 2004,
     },
@@ -1810,7 +1869,7 @@ export const PAPER_SOFTWARE: [prefix: string, software: string][] = [
     'Mplus 6.11 for the reported fits (EQS was also run, its results not reported)',
   ],
   ['flora-curran-', 'EQS 5.7b for the data, Mplus 2.01 for the fits'],
-  ['marsh-golden-', 'not named (a replication of Hu & Bentler’s EQS study)'],
+  ['marsh-', 'not named (a replication of Hu & Bentler’s EQS study)'],
 ];
 
 const OPENS = ' Opens its card on the Analyses tab beside the diagram.';
@@ -2911,6 +2970,32 @@ const CARDS: PackageExample[] = [
     shows:
       'TLI, about .951 at every N, rejects 50%, 47.5%, 39%, 46.5%, 42.5% and 33% of samples at N = 150 to 5,000 (the paper: 50%, 52.5%, 48.5%, 47.5%, 40%, 33.5%). CFI (.958) rejects 35.5% at N = 150 and none from 2,500 on (36%, 0%). SRMR, about .17, rejects every sample. χ²/df rises from 1.52 to 17.05 (1.518 to 17.017), the χ² test rejecting 91.5% at N = 150, then 100%.',
     ...marshCard(['F1–F2', 'F1–F3']),
+  },
+  {
+    id: 'marsh-complex-m1',
+    title:
+      'Monte Carlo: a borderline misspecified complex model (Marsh, Hau & Wen 2004, complex M1)',
+    description:
+      'Hu & Bentler’s complex model, three factors with three cross-loadings, estimated with one of them left out: x1 on F3 (their complex M1). Here the indices disagree the other way round from the simple models. In the population CFI is .951, on the cutoff, so it rejects about half the samples at small N and fewer as N grows. TLI (.940) is outside its cutoff and rejects more often the larger the sample. SRMR (.057) is inside .08, rejecting only some small samples. The χ² test rejects nearly every sample at every N. ' +
+      'The card simulates 200 samples at each N, estimated by ML SEM (lavaan) with x4 on F2 and x9 on F3 freed and x1 on F3 left out. ' +
+      MARSH_COMPLEX_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'CFI, about .951, rejects 52.5%, 46.5%, 46.5%, 40%, 37% and 27% of samples at N = 150 to 5,000 (the paper: 52.5%, 50%, 49%, 39%, 32.5%, 25%). TLI (.94) rejects 77%, 73%, 91%, 97% and then every sample (71.5%, 83%, 91%, 98.5%, 100%). SRMR, .072 at N = 150 down to .058, rejects 19.5% and 5.5% at N = 150 and 250 and none after (19%, 5.5%). χ²/df rises from 1.77 to 25.26 (1.758 to 25.086) and the χ² test rejects every sample.',
+    ...marshCard([], ['x1–F3']),
+  },
+  {
+    id: 'marsh-complex-m2',
+    title:
+      'Monte Carlo: an unacceptable misspecified complex model (Marsh, Hau & Wen 2004, complex M2)',
+    description:
+      'Hu & Bentler’s complex model with two of its three cross-loadings left out, x1 on F3 and x4 on F2 (their complex M2). In the population CFI is .910, TLI .890 and RMSEA .094, all clearly outside their cutoffs, so they reject nearly every sample at every N: the behaviour Hu & Bentler wanted from a decision rule. SRMR (.070) sits just inside .08 in the population but is biased upwards in small samples, so it rejects most samples at N = 150 and almost none from 1,000 on, a rule that depends on N. The χ² test rejects every sample. ' +
+      'The card simulates 200 samples at each N, estimated by ML SEM (lavaan) with x9 on F3 freed and the other two cross-loadings left out. ' +
+      MARSH_COMPLEX_DIFFERS +
+      ' Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'CFI (about .909) and TLI (.889) reject every sample at every N (the paper: 98% to 100%). SRMR, .082 at N = 150 down to .070, rejects 59.5%, 34%, 13.5%, 2% and then none (62%, 41%, 14.5%, 0%). χ²/df rises from 2.35 to 45.34 (2.341 to 45.080) and the χ² test rejects every sample.',
+    ...marshCard([], ['x1–F3', 'x4–F2']),
   },
   {
     id: 'aguirre-ronkko-percentile',

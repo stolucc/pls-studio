@@ -193,6 +193,7 @@ export function parseDesign(raw: unknown): McDesign | null {
               indicator: str(x.indicator),
               construct: str(x.construct),
               value: clampStrict(x.value, -0.999, 0.999, 0),
+              ...(x.estimated === true ? { estimated: true } : {}),
             })),
         }
       : {}),

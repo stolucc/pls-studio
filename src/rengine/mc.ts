@@ -3,7 +3,12 @@
 // app computes the population (Σ, true values) and the per-replication seeds,
 // and summarises the per-replication results exactly as for the built-in engine.
 
-import { blockMoments, buildPopulation, specFromPopulation } from '../engine/population';
+import {
+  blockMoments,
+  buildPopulation,
+  estimatedCrossLoadings,
+  specFromPopulation,
+} from '../engine/population';
 import {
   ciTruth,
   designParameters,
@@ -31,6 +36,8 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
     design.population.constructs.flatMap((c) => c.indicators.map(() => f(c)));
   return {
     spec: specFromPopulation(design.population),
+    // (CB-SEM only: lavaan frees these loadings; PLS and sum scores leave them out)
+    cbCrossLoadings: estimatedCrossLoadings(design.population),
     population: {
       names: pop.names,
       Sigma: pop.Sigma,

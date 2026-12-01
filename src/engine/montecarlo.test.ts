@@ -650,6 +650,28 @@ describe('a misspecified population', () => {
   });
 });
 
+describe('an estimated cross-loading', () => {
+  it('needs the R engine for CB-SEM; PLS runs in the built-in engine (it leaves the cross-loading out)', () => {
+    const population: PopulationSpec = {
+      ...pop,
+      crossLoadings: [{ indicator: 'y1', construct: 'X', value: 0.3, estimated: true }],
+    };
+    const base: McDesign = {
+      population,
+      estimators: [{ id: 'ML', method: 'cb', estimator: 'ML' }],
+      sampleSizes: [200],
+      replications: 2,
+      seed: 3,
+      alpha: 0.05,
+      bootSamples: 0,
+      mcDraws: 0,
+    };
+    expect(() => run(base, 1)).toThrow(/Estimated cross-loadings are fitted by lavaan/);
+    const pls = run({ ...base, estimators: [{ id: 'PLS', method: 'pls', consistent: false }] }, 1);
+    expect(row(pls, 'PLS', 'path:X:M').mean).toBeGreaterThan(0);
+  });
+});
+
 describe('an exogenous correlation fixed at 0', () => {
   it('is misspecification CB-SEM detects, and the correlation is no longer a parameter', () => {
     const exoPop: PopulationSpec = {

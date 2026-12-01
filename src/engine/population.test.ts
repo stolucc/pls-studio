@@ -4,6 +4,7 @@ import { estimateCb } from './cbsem';
 import { cholesky } from './linalg';
 import { estimatePls } from './pls';
 import {
+  estimatedCrossLoadings,
   buildPopulation,
   compositeReliability,
   generateData,
@@ -213,6 +214,20 @@ describe('misspecified populations', () => {
     };
     expect(buildPopulation(endo).misspecified).toBe(false);
     expect(specFromPopulation(endo).covariances).toBeUndefined();
+  });
+
+  it('an estimated cross-loading shapes the population without misspecifying the CB-SEM model', () => {
+    const cross = [{ indicator: 'y1', construct: 'X', value: 0.3 }];
+    const omitted = buildPopulation({ ...factorPop, crossLoadings: cross });
+    const estimated = { ...factorPop, crossLoadings: [{ ...cross[0], estimated: true }] };
+    const pop = buildPopulation(estimated);
+    expect(pop.Sigma).toEqual(omitted.Sigma);
+    expect(omitted.misspecified).toBe(true);
+    expect(pop.misspecified).toBe(false);
+    expect(estimatedCrossLoadings(estimated)).toEqual([{ indicator: 'y1', construct: 'X' }]);
+    expect(estimatedCrossLoadings({ ...factorPop, crossLoadings: cross })).toEqual([]);
+    // (the PLS specification is unchanged: an indicator stays in its own block)
+    expect(specFromPopulation(estimated)).toEqual(specFromPopulation(factorPop));
   });
 
   it('refuses what a common-factor population cannot have', () => {

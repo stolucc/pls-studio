@@ -972,6 +972,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'hu-bentler-cross',
       'marsh-golden-m1',
       'marsh-golden-m2',
+      'marsh-complex-m1',
+      'marsh-complex-m2',
       'aguirre-ronkko-percentile',
       'aguirre-ronkko-bca',
       'aguirre-ronkko-normal',

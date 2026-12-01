@@ -103,6 +103,35 @@ describe('Monte Carlo card', () => {
     expect(t.blocked(gsca, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toBeNull();
   });
 
+  it('fits estimated cross-loadings in R only (lavaan), CB-SEM estimators only', async () => {
+    const { needsR } = await import('./simulation');
+    const d = t.defaults(ctx());
+    const ind = d.population.constructs[0].indicators[0];
+    const other = d.population.constructs[1].name;
+    const freed = {
+      ...d,
+      population: {
+        ...d.population,
+        crossLoadings: [{ indicator: ind, construct: other, value: 0.3, estimated: true }],
+      },
+      estimators: [{ id: 'CB-ML', method: 'cb' as const, estimator: 'ML' as const }],
+    };
+    expect(needsR(freed)).toBe(true);
+    expect(
+      needsR({ ...freed, estimators: [{ id: 'PLS', method: 'pls' as const, consistent: false }] }),
+    ).toBe(false);
+    const builtin = ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'builtin' } });
+    expect(t.blocked(freed, builtin)).toBe(
+      'Estimated cross-loadings are fitted by lavaan: choose the R engine.',
+    );
+    expect(t.blocked(freed, ctx({ settings: { ...DEFAULT_SETTINGS, engine: 'r' } }))).toBeNull();
+    // the card's checkbox
+    const html = renderToStaticMarkup(
+      <t.Options options={freed} set={() => {}} ctx={ctx()} disabled={false} />,
+    );
+    expect(html).toContain('aria-label="Cross-loading 1: estimated"');
+  });
+
   it('analyses categories as ordinal, and fixes factor variances at 1, in R only (lavaan)', async () => {
     const { needsR } = await import('./simulation');
     const d = t.defaults(ctx());

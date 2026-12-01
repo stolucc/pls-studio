@@ -52,8 +52,12 @@ export interface PopulationSpec {
    * the correlations, as Goodhue et al. (2012, Appendix D) did, which lowers them.
    */
   nonnormal?: 'vale-maurelli' | 'fleishman';
-  /** Misspecification: a common-factor indicator also loading on another construct (standardised), not estimated. */
-  crossLoadings?: { indicator: string; construct: string; value: number }[];
+  /**
+   * A common-factor indicator also loading on another construct (standardised). Misspecification unless
+   * `estimated`: then CB-SEM frees it in the model the replications are estimated with (lavaan, R engine; PLS and
+   * sum scores still leave it out).
+   */
+  crossLoadings?: { indicator: string; construct: string; value: number; estimated?: boolean }[];
   /** Misspecification: correlations between the errors of two common-factor indicators, not estimated. */
   errorCors?: { a: string; b: string; value: number }[];
   /**
@@ -402,7 +406,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
         }
       : null,
     misspecified:
-      (pop.crossLoadings ?? []).some((x) => x.value !== 0) ||
+      (pop.crossLoadings ?? []).some((x) => x.value !== 0 && !x.estimated) ||
       (pop.errorCors ?? []).some((r) => r.value !== 0) ||
       // (leaving out a path that is zero in the population is no misspecification)
       pop.paths.some((x) => x.omitted && x.value !== 0) ||
@@ -421,6 +425,12 @@ export function withPathValues(
     paths: pop.paths.map((x) => ({ ...x, value: value.get(`${x.from}→${x.to}`) ?? x.value })),
   };
 }
+
+/** The cross-loadings CB-SEM estimates (indicator and construct; R engine). */
+export const estimatedCrossLoadings = (pop: PopulationSpec) =>
+  (pop.crossLoadings ?? [])
+    .filter((x) => x.estimated)
+    .map(({ indicator, construct }) => ({ indicator, construct }));
 
 /** The exogenous correlations the estimated model fixes at 0 (only between constructs that are exogenous). */
 function exoOmitted(pop: PopulationSpec) {

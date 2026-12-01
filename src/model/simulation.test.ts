@@ -219,6 +219,24 @@ describe('simulation design', () => {
       },
     })!;
     expect(evil.population.paths.every((p) => p.omitted === undefined)).toBe(true);
+    // a cross-loading CB-SEM estimates keeps its flag; anything but true drops it
+    const freed = {
+      ...wrong,
+      population: {
+        ...wrong.population,
+        crossLoadings: [{ indicator: 'a1', construct: 'B', value: 0.3, estimated: true }],
+      },
+    };
+    expect(parseDesign(JSON.parse(JSON.stringify(freed)))).toEqual(freed);
+    expect(
+      parseDesign({
+        ...freed,
+        population: {
+          ...freed.population,
+          crossLoadings: [{ indicator: 'a1', construct: 'B', value: 0.3, estimated: 'yes' }],
+        },
+      })!.population.crossLoadings,
+    ).toEqual([{ indicator: 'a1', construct: 'B', value: 0.3 }]);
     expect(evil.population.crossLoadings).toEqual([
       { indicator: 'a1', construct: 'B', value: 0.999 },
     ]);

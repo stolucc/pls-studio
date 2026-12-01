@@ -115,6 +115,18 @@ describe('ordinal options in the request', () => {
     expect(req({ stdLv: false }).stdLv).toBeUndefined();
   });
 
+  it('sends the cross-loadings CB-SEM estimates, none otherwise', () => {
+    expect(req({}).cbCrossLoadings).toEqual([]);
+    const population = {
+      ...design.population,
+      crossLoadings: [
+        { indicator: 'b1', construct: 'A', value: 0.3, estimated: true },
+        { indicator: 'b2', construct: 'A', value: 0.2 },
+      ],
+    };
+    expect(req({ population }).cbCrossLoadings).toEqual([{ indicator: 'b1', construct: 'A' }]);
+  });
+
   it('asks R for each indicator’s loading with loadings, from the construct to the indicator', () => {
     const params = (d: Partial<McDesign>) =>
       (req(d).params as { kind: string; from: string; to: string; value: number }[]).filter(

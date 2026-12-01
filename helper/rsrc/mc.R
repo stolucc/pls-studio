@@ -220,8 +220,16 @@ ps_mc_body <- function(req) {
     },
     ""
   )
+  # Cross-loadings CB-SEM estimates (population.ts crossLoadings estimated): the indicator also loads, freely, on
+  # another construct (PLS and sum scores leave them out)
+  cross_free <- vapply(req$cbCrossLoadings %||% list(), function(x) {
+    i <- as.character(x$indicator); k <- as.character(x$construct)
+    if (length(i) != 1 || length(k) != 1 || !k %in% n$cname || !i %in% names(n$iv)) stop("An estimated cross-loading names an unknown indicator or construct.")
+    if (i %in% n$inds[[match(k, n$cname)]]) stop("An estimated cross-loading must be on another construct than the indicator's own.")
+    paste(cv[[k]], "=~ NA*", n$iv[[i]], sep = " ")
+  }, "")
   # (std.lv: every loading free, the factor variances fixed at 1 instead)
-  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), reg, zero_cov)
+  cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), cross_free, reg, zero_cov)
   req$params <- lapply(req$params, function(p) {
     # (fit tests and GoF are of the model, named 'model', not a construct)
     if (!is.null(p$interaction)) {
@@ -291,6 +299,7 @@ ps_mc_body <- function(req) {
       paste(t, "~", paste(sprintf("c(%s_1, %s_2)*%s", mg_paths$label[k], mg_paths$label[k], mg_paths$from[k]), collapse = " + "))
     }, ""),
     sprintf("d_%s := %s_2 - %s_1", mg_paths$label, mg_paths$label, mg_paths$label),
+    cross_free,
     zero_cov
   )
   ordinal_est <- function(e) length(cuts) > 0 && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))

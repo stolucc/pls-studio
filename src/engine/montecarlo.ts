@@ -660,6 +660,11 @@ export function runMcTask(
   if (pop.interactions.length)
     throw new Error('Latent interactions are estimated by the R engine (cSEM product indicators).');
   if (design.groups) throw new Error('Two groups are compared by the R engine.');
+  if (
+    design.population.crossLoadings?.some((x) => x.estimated) &&
+    design.estimators.some((e) => e.method === 'cb')
+  )
+    throw new Error('Estimated cross-loadings are fitted by lavaan (R engine).');
   const params = designParameters(design, pop);
   const E = design.estimators.length,
     count = Math.max(0, task.end - task.start);

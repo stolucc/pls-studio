@@ -133,6 +133,31 @@ it('a misspecified population (a cross-loading, an omitted path): lavaan rejects
   expect(rows.some((r) => r.param.key === 'path:Price fairness:Loyalty')).toBe(false);
 }, 900_000);
 
+it('an estimated cross-loading (Hu & Bentler 1999, complex model): lavaan frees it, so the model is right', async () => {
+  const cross = { indicator: 'c2', construct: 'Price fairness', value: 0.35 };
+  const freed: McDesign = {
+    ...design,
+    population: { ...design.population, crossLoadings: [{ ...cross, estimated: true }] },
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    sampleSizes: [400],
+    replications: 30,
+  };
+  expect(await mcScriptR(freed)).toContain('Price_fairness =~ NA* c2');
+  const right = summariseMc(freed, [await runMcChunkR(freed, 400, 0, 30)]);
+  const at = (rows: typeof right, key: string) => rows.find((x) => x.param.key === key)!;
+  expect(at(right, 'fit:chisq').param.value).toBe(0);
+  expect(at(right, 'fit:chisq').rejection!).toBeLessThan(0.25);
+  // the path the omitted cross-loading would bias (true value 0) stays near 0
+  expect(Math.abs(at(right, 'path:Price fairness:Loyalty').mean)).toBeLessThan(0.05);
+  const left: McDesign = {
+    ...freed,
+    population: { ...freed.population, crossLoadings: [cross] },
+  };
+  const wrong = summariseMc(left, [await runMcChunkR(left, 400, 0, 30)]);
+  expect(at(wrong, 'fit:chisq').rejection!).toBeGreaterThan(0.8);
+  expect(at(wrong, 'path:Price fairness:Loyalty').mean).toBeGreaterThan(0.1);
+}, 900_000);
+
 it('an exogenous correlation fixed at 0 (Marsh, Hau & Wen 2004): lavaan rejects the model as the built-in engine does', async () => {
   // a second exogenous construct listed last, correlated .5 with Price fairness in the population, fixed at 0 in the model
   const wrong: McDesign = {

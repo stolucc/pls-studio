@@ -325,6 +325,8 @@ const AUTHORS_BY_ID: Record<string, string[]> = {
   'hu-bentler-cross': ['Hu', 'Bentler'],
   'marsh-golden-m1': ['Marsh', 'Hau', 'Wen', 'Hu', 'Bentler'],
   'marsh-golden-m2': ['Marsh', 'Hau', 'Wen', 'Hu', 'Bentler'],
+  'marsh-complex-m1': ['Marsh', 'Hau', 'Wen', 'Hu', 'Bentler'],
+  'marsh-complex-m2': ['Marsh', 'Hau', 'Wen', 'Hu', 'Bentler'],
   'cmv-survey': ['Lindell', 'Whitney', 'Williams', 'Richardson'],
   'brown-cluster-a-mtmm': ['Brown', 'Correlated uniqueness', 'MTMM'],
   'green-mood-mtmm': ['Brown', 'Green', 'Correlated uniqueness', 'MTMM'],
