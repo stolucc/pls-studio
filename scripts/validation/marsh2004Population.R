@@ -3,7 +3,8 @@
 # estimated population values), with RMSEA, Mc and Gamma hat computed from three statistics: the ML χ², the
 # reweighted least-squares χ² at the ML estimates (normal-theory WLS, LISREL's C2: N/2 tr[((S − Σ̂) Σ̂⁻¹)²]) and the
 # GLS χ². The printed RMSEA (.046, .053, .068, .092) is the RLS one; the printed Mc and Gamma hat of the simple models
-# are the ML ones; those of the complex models (.810/.950, .680/.910) match neither.
+# are the ML ones; those of the complex models (.810/.950, .680/.910) match neither. Fan & Sivo (2005, Figure 2)
+# give the complex models' population noncentrality at N = 100, 99 F0 = 40.68 and 75.11: the ML F0 here.
 #   R_LIBS=/path/to/helper/library Rscript scripts/validation/marsh2004Population.R
 suppressPackageStartupMessages(library(lavaan))
 pop <- function(complex) {
@@ -28,7 +29,7 @@ for (k in names(models)) {
   T_rls <- N/2 * sum(diag((R %*% solve(Sig)) %*% (R %*% solve(Sig))))   # RLS / NTWLS weight: model-implied
 
   g <- cfa(m[[2]], sample.cov = S, sample.nobs = N, estimator = "GLS"); T_gls <- fitMeasures(g, "chisq")
-  cat(sprintf("%-10s printed  rmsea %.3f mc %.3f gh %.3f\n", k, m[[3]][1], m[[3]][2], m[[3]][3]))
+  cat(sprintf("%-10s printed  rmsea %.3f mc %.3f gh %.3f   99 F0 (ML) %.2f\n", k, m[[3]][1], m[[3]][2], m[[3]][3], 99 * T_ml / N))
   for (t in list(c("ML", T_ml), c("RLS/NTWLS", T_rls), c("GLS fit", T_gls))) {
     v <- idx(as.numeric(t[2]), df); cat(sprintf("   %-9s       rmsea %.4f mc %.4f gh %.4f\n", t[1], v[1], v[2], v[3])) }
 }

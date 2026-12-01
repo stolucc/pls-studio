@@ -2,12 +2,19 @@
 // (M2) factor correlations fixed at 0, against Table 1A, and their complex model with one (M1) or two (M2) of its
 // three cross-loadings left out (the others estimated), against Table 1B: means and rejection rates by N. Run
 // through the card's design in R (modelHarness.ts). Slow: run with WEBR_TESTS=1 WEBR_SLOW=1. The simple models'
-// population values: populations.test.ts.
+// population values: populations.test.ts; the complex models' (lavaan, desktop R): the last test.
 
-import { afterAll, beforeAll } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { buildPopulation, type PopulationSpec } from '../../engine/population';
+import { helperLibrary } from '../../rengine/nativeR';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
+import { huBentlerComplexPopulation } from './model';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -143,4 +150,62 @@ slowIt(
       ],
     ),
   7_200_000,
+);
+
+// (desktop R only: the TypeScript CB engine does not estimate cross-loadings, so Rscript fits the population)
+it.runIf(process.env.PS_NATIVE_R)(
+  'the complex population misfit is Fan & Sivo’s (2005), so Table 1B’s population Mc and Gamma hat are slips',
+  () => {
+    // Fan & Sivo (2005), Structural Equation Modeling 12(3), Figure 2: the noncentrality (N − 1) F₀ at N = 100 of
+    // Hu & Bentler's complex model with one / two cross-loadings left out is 40.68 / 75.11. Marsh, Hau & Wen's
+    // Table 1B prints population Mc .810 / .680 and Gamma hat .950 / .910; that F₀ gives .814 / .684 and .948 / .908
+    // (p = 15), and each printed pair would need two different F₀s, one above and one below.
+    const pop = buildPopulation(huBentlerComplexPopulation() as PopulationSpec);
+    const dir = mkdtempSync(join(tmpdir(), 'ps-marsh-'));
+    try {
+      writeFileSync(join(dir, 'sigma.csv'), pop.Sigma.map((r) => r.join(',')).join('\n'));
+      writeFileSync(
+        join(dir, 'fit.R'),
+        [
+          'suppressPackageStartupMessages(library(lavaan))',
+          'S <- as.matrix(read.csv("sigma.csv", header = FALSE))',
+          `dimnames(S) <- list(c(${pop.names.map((n) => `"${n}"`).join(',')}), NULL); colnames(S) <- rownames(S)`,
+          'base <- "F1 =~ x1+x2+x3+x4+x5\nF2 =~ x6+x7+x8+x9+x10\nF3 =~ x11+x12+x13+x14+x15"',
+          'for (m in c("F2 =~ x4\nF3 =~ x9", "F3 =~ x9")) {',
+          '  f <- cfa(paste(base, m, sep = "\n"), sample.cov = S, sample.nobs = 100000)',
+          '  cat(2 * fitMeasures(f, "fmin"), fitMeasures(f, "df"), "\n")',
+          '}',
+        ].join('\n'),
+      );
+      const libs = [helperLibrary(), process.env.R_LIBS].filter(Boolean).join(':');
+      const out = execFileSync('Rscript', ['fit.R'], {
+        cwd: dir,
+        env: { ...process.env, R_LIBS: libs },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      const rows = out
+        .trim()
+        .split('\n')
+        .map((l) => l.trim().split(/\s+/).map(Number));
+      const PRINTED = [
+        { label: 'Complex M1', ncp: 40.68, df: 85, mc: 0.81, gammaHat: 0.95 },
+        { label: 'Complex M2', ncp: 75.11, df: 86, mc: 0.68, gammaHat: 0.91 },
+      ];
+      PRINTED.forEach((t, i) => {
+        const [f0, df] = rows[i];
+        expect(df, t.label).toBe(t.df);
+        expect(Math.abs(99 * f0 - t.ncp), `${t.label}: (N − 1) F₀ at N = 100`).toBeLessThan(0.006);
+        const mc = Math.exp(-f0 / 2);
+        const gammaHat = 15 / (15 + 2 * f0);
+        expect(mc - t.mc, `${t.label}: Mc above the printed value`).toBeGreaterThan(0.0035);
+        expect(
+          t.gammaHat - gammaHat,
+          `${t.label}: Gamma hat below the printed value`,
+        ).toBeGreaterThan(0.0015);
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
 );
