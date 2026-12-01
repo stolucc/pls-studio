@@ -32,6 +32,7 @@ import {
   sourceFingerprint,
 } from './common';
 import { FactorPicker, factorsBlocked, chosen, modelFactors } from './invariance';
+import { cmvBiasAnalysis } from './cmvBias';
 import { mtmmAnalysis } from './mtmm';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
@@ -767,4 +768,10 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
     `${MV_NAME[o.technique].toLowerCase()}${o.technique === 'ulmc' ? ` · ${o.methodLoadings} loadings` : ` · marker ${o.marker || '…'}`}`,
 };
 
-export const VALIDITY_TYPES = [cmbAnalysis, methodVarianceAnalysis, mtmmAnalysis, cviAnalysis];
+export const VALIDITY_TYPES = [
+  cmbAnalysis,
+  methodVarianceAnalysis,
+  cmvBiasAnalysis,
+  mtmmAnalysis,
+  cviAnalysis,
+];

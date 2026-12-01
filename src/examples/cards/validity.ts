@@ -278,4 +278,80 @@ export const CARD_VALIDITY: PackageExample[] = [
     panel: { kind: 'mtmm', traits: [], methods: [], reference: 'suntan', methodLoadings: 'fixed' },
     settings: CB('ML'),
   },
+  {
+    id: 'siemsen-cmv-bias',
+    package: 'stats',
+    title: 'Common method bias in regression estimates: Siemsen, Roth & Oliveira’s worked cases',
+    source: 'Siemsen, Roth & Oliveira (2010), Organizational Research Methods 13(3)',
+    links: [
+      {
+        label: 'Siemsen, Roth & Oliveira (2010), Organizational Research Methods 13(3)',
+        url: 'https://doi.org/10.1177/1094428109351241',
+      },
+      {
+        label: 'Doty & Glick (1998), Organizational Research Methods 1(4)',
+        url: 'https://doi.org/10.1177/109442819814002',
+      },
+    ],
+    description:
+      'Does common method variance inflate a regression estimate, or deflate it? Siemsen, Roth & Oliveira (2010) derive the answer for one method factor shared by every measure. Five calculator cards follow the paper’s worked cases, each with the method loading b = .69 that the paper uses for the average 32% method variance (Doty & Glick 1998). (1) One predictor, true slope .3, equal method variance in X and Z: the observed slope is .524, inflated by .224. (2) The same with only 10% method variance in X (b = 1/3): .48. (The paper’s third case, b_Z = 1/3, gives .36; change the outcome’s loading on the first card to see it.) (3) Two predictors, all latent correlations .3: the true slope .23 is observed as .34, a smaller relative bias because the second predictor partials out some method variance. (4) A quadratic term: the true effect is 2.18 times the observed one (the paper: 2.17). (5) An interaction with C[X, Y] = .3: 2.55 times. Method variance cannot create quadratic or interaction effects, only attenuate them. The calculator needs no data (the survey file only opens the project). Every number is checked against the paper and against the model simulated with 2,000,000 cases (scripts/validation/siemsen2010.R). Opens its cards on the Analyses tab.',
+    shows:
+      'Inflation and deflation from one method factor: with equal method variance in X and Z the slope .3 is observed as .524, and two predictors partial some of it out (.23 becomes .34). Method variance mostly in the outcome inflates a slope, mostly in the predictor it attenuates it. Quadratic and interaction effects are only ever deflated, by factors of 2.18 and 2.55 at average method variance.',
+    data: {
+      package: 'stats',
+      name: 'Simulated survey with a response style (not used by the calculator)',
+      file: 'examples/tests/cmv-survey.csv',
+    },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'cmvbias',
+      model: 'linear',
+      entry: 'loading',
+      outcome: 0.69,
+      predictors: [{ name: 'X', method: 0.69, rz: 0.3 }],
+      rxx: 0,
+    },
+    morePanels: [
+      {
+        kind: 'cmvbias',
+        model: 'linear',
+        entry: 'loading',
+        outcome: 0.69,
+        predictors: [{ name: 'X', method: 0.3333, rz: 0.3 }],
+        rxx: 0,
+      },
+      {
+        kind: 'cmvbias',
+        model: 'linear',
+        entry: 'loading',
+        outcome: 0.69,
+        predictors: [
+          { name: 'X', method: 0.69, rz: 0.3 },
+          { name: 'Y', method: 0.69, rz: 0.3 },
+        ],
+        rxx: 0.3,
+      },
+      {
+        kind: 'cmvbias',
+        model: 'quadratic',
+        entry: 'loading',
+        outcome: 0.69,
+        predictors: [{ name: 'X', method: 0.69, rz: 0.3 }],
+        rxx: 0,
+      },
+      {
+        kind: 'cmvbias',
+        model: 'interaction',
+        entry: 'loading',
+        outcome: 0.69,
+        predictors: [
+          { name: 'X', method: 0.69, rz: 0.3 },
+          { name: 'Y', method: 0.69, rz: 0.3 },
+        ],
+        rxx: 0.3,
+      },
+    ],
+    settings: CB('ML'),
+  },
 ];

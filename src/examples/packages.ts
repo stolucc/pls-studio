@@ -296,6 +296,8 @@ export type CardPanelKind =
   | 'cvi'
   | 'methodvariance'
   | 'mtmm'
+  | 'cmvbias'
+  | 'rmseasmalldf'
   | 'cbmodels'
   | 'scoretest'
   | 'lcs'

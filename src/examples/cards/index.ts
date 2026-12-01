@@ -9,6 +9,7 @@ import { CARD_ITEMS } from './items';
 import { CARD_INTEGRATION } from './integration';
 import { CARD_DSEM } from './dsem';
 import { CARD_DFI } from './dfi';
+import { CARD_RMSEA } from './rmsea';
 import { CARD_VALIDITY } from './validity';
 import { CARD_QCA } from './qca';
 import { CARD_INVARIANCE } from './invariance';
@@ -22,6 +23,7 @@ export const CARD_EXAMPLES: PackageExample[] = [
   ...CARD_INTEGRATION,
   ...CARD_DSEM,
   ...CARD_DFI,
+  ...CARD_RMSEA,
   ...CARD_VALIDITY,
   ...CARD_QCA,
   ...CARD_SCORETEST,

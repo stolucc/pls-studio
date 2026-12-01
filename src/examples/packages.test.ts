@@ -113,7 +113,7 @@ it('ESEM blocks refer to the example’s constructs by id', () => {
 });
 
 /** Cards that compute from numbers entered on the card, not from data columns. */
-const DATA_FREE: string[] = ['pwr'];
+const DATA_FREE: string[] = ['pwr', 'cmvbias', 'rmseasmalldf'];
 
 it('panel examples carry no diagram and name their columns (a Bayesian SEM card fits its diagram instead)', () => {
   for (const e of PACKAGE_EXAMPLES.filter((x) => x.panel)) {

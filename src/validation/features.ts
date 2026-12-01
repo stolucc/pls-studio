@@ -887,6 +887,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
     ],
   },
+  'engine/cmvBias': {
+    title: 'Common method bias calculator: Siemsen, Roth & Oliveira’s probability limits',
+    method: 'Measurement',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Siemsen, Roth & Oliveira (2010), Organizational Research Methods 13(3): the worked numbers of the bivariate, multivariate, quadratic and interaction cases',
+        url: 'https://doi.org/10.1177/1094428109351241',
+      },
+      script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
+    ],
+  },
+  'engine/rmseaSmallDf': {
+    title: 'RMSEA of a correct model with few degrees of freedom: Kenny, Kaniskan & McCoach’s rates',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Kenny, Kaniskan & McCoach (2015), Sociological Methods & Research 44(3), Tables 1 and 2: theoretical and simulated rates',
+        url: 'https://doi.org/10.1177/0049124114543236',
+      },
+      script('kenny2015.R', 'their growth-model simulation re-run in lavaan'),
+    ],
+  },
   'examples/mplus/bsem': 'examples',
   'examples/mplus/dsem': 'examples',
 
