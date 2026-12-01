@@ -170,4 +170,112 @@ export const CARD_VALIDITY: PackageExample[] = [
     ],
     settings: CB('ML'),
   },
+  {
+    id: 'brown-cluster-a-mtmm',
+    package: 'lavaan',
+    title: 'Multitrait-multimethod CFA: Brown’s Cluster A personality disorders',
+    source:
+      'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 6, Table 6.1',
+    links: [
+      {
+        label: 'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., Guilford',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+      {
+        label: 'Kenny & Kashy (1992), Psychological Bulletin 112(1)',
+        url: 'https://doi.org/10.1037/0033-2909.112.1.165',
+      },
+      {
+        label: 'Eid (2000), Psychometrika 65(2)',
+        url: 'https://doi.org/10.1007/BF02294377',
+      },
+    ],
+    description:
+      'Brown’s 3 × 3 MTMM matrix: paranoid, schizotypal and schizoid personality disorder in 500 patients, each measured by a self-report inventory, a structured clinical interview and observer ratings (cases drawn to have the book’s correlations and standard deviations exactly). The card fits five models. Traits only fits badly: χ²(24) = 455.32, RMSEA = .190 (.175–.205), SRMR = .063, as Brown reports. Correlated uniqueness, with the errors of each method’s three indicators correlated, fits: χ²(15) = 14.37, SRMR = .025. Its loadings (.71 to .87) and trait correlations (.38, .36, .31) are Brown’s Table 6.4, and so are the correlated errors (.09 to .29 for the inventory, −.04 to −.11 for the interview, .11 to .14 for the observers), taken over the implied variances as LISREL reports them. The models with a factor per method do not give a usable solution: correlated methods is improper, uncorrelated methods does not converge, and CT-C(M−1) is improper with the inventory as reference (and with free loadings for any reference). The card reports their fit and flags them instead of showing their estimates. Brown’s CFI and TLI for traits only (.843, .765) are higher than lavaan’s (.825, .738) because LISREL’s baseline χ² is a normal-theory weighted least squares one. Opens its card on the Analyses tab.',
+    shows:
+      'Method effects in an MTMM matrix. Without them the traits-only model is rejected (χ²(24) = 455.32). Correlating each method’s errors fixes the fit (χ²(15) = 14.37) and gives trait correlations of .31 to .38, so discriminant validity holds; the inventory carries the largest method effects (correlated errors .09 to .29). The method-factor models are improper or do not converge, the usual fate of CTCM models that Kenny & Kashy (1992) describe, and the card flags them rather than reporting their estimates.',
+    data: {
+      package: 'stats',
+      name: 'Brown (2015), Table 6.1',
+      file: 'examples/mtmm/brown-cluster-a.csv',
+    },
+    constructs: [
+      f('Paranoid', ['PARI', 'PARC', 'PARO']),
+      f('Schizotypal', ['SZTI', 'SZTC', 'SZTO']),
+      f('Schizoid', ['SZDI', 'SZDC', 'SZDO']),
+    ],
+    paths: [],
+    panel: {
+      kind: 'mtmm',
+      traits: [],
+      methods: [
+        { name: 'Inventory', indicators: ['PARI', 'SZTI', 'SZDI'] },
+        { name: 'Interview', indicators: ['PARC', 'SZTC', 'SZDC'] },
+        { name: 'Observer', indicators: ['PARO', 'SZTO', 'SZDO'] },
+      ],
+      reference: 'Inventory',
+      methodLoadings: 'free',
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'green-mood-mtmm',
+    package: 'lavaan',
+    title: 'Multitrait-multimethod CFA: happy and sad mood (Green, Goldman & Salovey)',
+    source: 'Green, Goldman & Salovey (1993), Table 7, as in Brown (2015), Figure 6.3',
+    links: [
+      {
+        label: 'Green, Goldman & Salovey (1993), J Pers Soc Psych 64(6)',
+        url: 'https://doi.org/10.1037/0022-3514.64.6.1029',
+      },
+      {
+        label: 'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., Guilford',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+    description:
+      'Happy and sad mood in 304 undergraduates, each measured in four response formats: an adjective checklist, agree–disagree items, self-descriptions and a semantic differential Likert scale (cases drawn to have the correlations Brown prints exactly). The methods come from the indicators’ positions in their factors, named by their common suffix (HACL, SACL → ACL). The checklist indicators of happy and sad correlate only −.10, which looks like two separate dimensions. Correlated uniqueness, with the errors of each format’s two indicators correlated, fits: χ²(15) = 26.21, RMSEA = .050 (.013–.080), SRMR = .026, as Brown reports. The trait correlation is −.87: once random and format-specific error are modelled, happy and sad are close to opposite ends of one dimension. Uncorrelated methods reaches the same χ² on 11 df, so it fits no better and costs four parameters (larger CAIC). Correlated methods does not converge, and CT-C(M−1) is improper whichever format is the reference. Brown’s TLI and CFI (.993, .996) are lavaan’s .987 and .993 with LISREL’s larger baseline χ². Opens its card on the Analyses tab.',
+    shows:
+      'Measurement error hides bipolarity. Raw correlations between happy and sad run from −.10 to −.66, but the correlated-uniqueness model puts the latent correlation at −.87 with good fit (χ²(15) = 26.21, RMSEA = .050), which seriously challenges their discriminant validity.',
+    data: {
+      package: 'stats',
+      name: 'Green, Goldman & Salovey (1993), Table 7',
+      file: 'examples/mtmm/green-mood.csv',
+    },
+    constructs: [
+      f('Happy', ['HACL', 'HAD', 'HDESC', 'HLKRT']),
+      f('Sad', ['SACL', 'SAD', 'SDESC', 'SLKRT']),
+    ],
+    paths: [],
+    panel: { kind: 'mtmm', traits: [], methods: [], reference: '', methodLoadings: 'free' },
+    settings: CB('ML'),
+  },
+  {
+    id: 'eid-sun-mtmm',
+    package: 'lavaan',
+    title: 'CT-C(M−1): Eid’s sun-seeking behaviour and intention',
+    source: 'Eid (2000), Psychometrika 65(2), Application II, Tables 3 and 4',
+    links: [
+      {
+        label: 'Eid (2000), Psychometrika 65(2)',
+        url: 'https://doi.org/10.1007/BF02294377',
+      },
+    ],
+    description:
+      'Eid’s second application: sun-seeking behaviour and intention of 515 people, each measured by three items, a suntan item, a sun-avoidance item (recoded) and a sunbathing item. Here the items are the methods: the CT-C(M−1) model takes the suntan item as the reference and gives the two others a method factor each, with loadings fixed at 1 as in Eid’s analyses. Cases are drawn to have Eid’s covariance matrix (Table 3, printed to two decimals) exactly. The fit is χ²(5) = 6.83 and CAIC = 122.74, against Eid’s 6.59 and 122.50. Correlated uniqueness gives 9.75 and 125.65 (Eid 9.06 and 124.97), so CT-C(M−1) has the smaller CAIC, as in the paper. Correlated methods is not identified with two traits, and Eid reports it improper. These χ² gaps are within the spread that rounding the printed matrix to two decimals produces (perturbing it within ±.005 gives χ² from 5.8 to 8.3, median 6.9). The variance components match Table 4 within .01: reliability .62 and .58 for the avoidance items, .77 and .82 for sunbathing; consistency .19, .21, .58 and .61; method specificity .43, .37, .20 and .21. Trait correlation .90, method correlation .34 (Eid .90 and .33). Opens its card on the Analyses tab.',
+    shows:
+      'What an item shares with the reference. The sunbathing items are mostly consistent with the suntan motive (consistency .58 and .61, method specificity .20), while the avoidance items are mostly specific (consistency .19 and .21, specificity .43 and .37). Behaviour and intention correlate .90, and the two behaviour items’ method factors correlate .34: they share something the suntan motive does not explain.',
+    data: {
+      package: 'stats',
+      name: 'Eid (2000), Table 3',
+      file: 'examples/mtmm/eid-sun.csv',
+    },
+    constructs: [
+      f('Behaviour', ['beh_suntan', 'beh_avoidance', 'beh_sunbathing']),
+      f('Intention', ['int_suntan', 'int_avoidance', 'int_sunbathing']),
+    ],
+    paths: [],
+    panel: { kind: 'mtmm', traits: [], methods: [], reference: 'suntan', methodLoadings: 'fixed' },
+    settings: CB('ML'),
+  },
 ];

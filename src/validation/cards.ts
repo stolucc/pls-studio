@@ -486,6 +486,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Unmeasured latent method construct',
     examples: ['cmv-survey'],
   },
+  mtmm: {
+    examples: ['brown-cluster-a-mtmm', 'green-mood-mtmm', 'eid-sun-mtmm'],
+    note: 'Brown (2015, ch. 6) and Eid (2000): the published fits and estimates, the data drawn to have the published matrices exactly (examples/cards/validity).',
+  },
   cvi: ex('polit-cvi'),
   scoretest: {
     examples: ['strucchange-gratitude-agegroup'],

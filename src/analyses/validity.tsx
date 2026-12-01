@@ -32,6 +32,7 @@ import {
   sourceFingerprint,
 } from './common';
 import { FactorPicker, factorsBlocked, chosen, modelFactors } from './invariance';
+import { mtmmAnalysis } from './mtmm';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
 const engine = () => import('../rengine/validity');
@@ -766,4 +767,4 @@ export const methodVarianceAnalysis: AnalysisType<MethodVarianceOptions, MethodV
     `${MV_NAME[o.technique].toLowerCase()}${o.technique === 'ulmc' ? ` · ${o.methodLoadings} loadings` : ` · marker ${o.marker || '…'}`}`,
 };
 
-export const VALIDITY_TYPES = [cmbAnalysis, methodVarianceAnalysis, cviAnalysis];
+export const VALIDITY_TYPES = [cmbAnalysis, methodVarianceAnalysis, mtmmAnalysis, cviAnalysis];

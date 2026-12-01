@@ -187,3 +187,81 @@ export async function methodVarianceR(
 }
 export const methodVarianceScriptR = (d: Dataset, i: MethodVarianceInput) =>
   rScript('ps_method_variance', methodVarianceRequest(d, i), mvPackage(i));
+
+/** CFA models of a multitrait-multimethod matrix: correlated traits, correlated uniqueness, correlated or uncorrelated methods, CT-C(M−1) (Brown 2015, ch. 6; Eid 2000). Every indicator belongs to one trait and one method; `reference`: the method without a factor in CT-C(M−1); `methodLoadings`: its method loadings free or fixed at 1. */
+export interface MtmmInput {
+  traits: { name: string; indicators: string[] }[];
+  methods: { name: string; indicators: string[] }[];
+  reference: string;
+  methodLoadings: 'free' | 'fixed';
+}
+export type MtmmModelId = 'CT' | 'CTCU' | 'CTCM' | 'CTUM' | 'CTCM1';
+export interface MtmmModel {
+  id: MtmmModelId;
+  model: string;
+  /** Not identified: more parameters than moments (no fit reported). */
+  identified: boolean;
+  converged: boolean;
+  /** Converged and proper (no negative variance, no correlation beyond ±1). */
+  proper: boolean;
+  chisq?: number;
+  df?: number;
+  p?: number;
+  cfi?: number;
+  tli?: number;
+  rmsea?: number;
+  rmsea_lo?: number;
+  rmsea_hi?: number;
+  srmr?: number;
+  aic?: number;
+  bic?: number;
+  /** χ² + npar (1 + ln N), as LISREL computes it (Eid 2000). */
+  caic?: number;
+  traits?: { a: string; b: string; r: number }[];
+  methods?: { a: string; b: string; r: number }[];
+  /** Standardised loadings and the shares of variance from the trait, the method factor (0 without one) and error. */
+  indicators?: {
+    item: string;
+    trait: string;
+    method: string;
+    trait_loading: number | null;
+    method_loading: number | null;
+    trait_share: number;
+    method_share: number;
+    error_share: number;
+  }[];
+  /** Correlated uniqueness: residual covariances over the model-implied indicator variances (as LISREL reports them). */
+  uniqueness?: { a: string; b: string; r: number }[];
+}
+export interface MtmmResult {
+  n: number;
+  reference: string;
+  fixed: boolean;
+  models: MtmmModel[];
+  warnings: string[];
+  engine: REngineInfo;
+}
+
+export const mtmmRequest = (d: Dataset, i: MtmmInput) =>
+  request(
+    d,
+    'mtmm',
+    i.traits.flatMap((k) => k.indicators),
+    i,
+  );
+export async function mtmmR(d: Dataset, i: MtmmInput): Promise<MtmmResult> {
+  const r = await rCall<Record<string, any>>('ps_mtmm', mtmmRequest(d, i), 'lavaan');
+  return {
+    ...r,
+    models: rList<Record<string, any>>(r.models).map((m) => ({
+      ...m,
+      traits: rList(m.traits),
+      methods: rList(m.methods),
+      indicators: rList(m.indicators),
+      uniqueness: rList(m.uniqueness),
+    })),
+    warnings: rStrings(r.warnings),
+  } as MtmmResult;
+}
+export const mtmmScriptR = (d: Dataset, i: MtmmInput) =>
+  rScript('ps_mtmm', mtmmRequest(d, i), 'lavaan');

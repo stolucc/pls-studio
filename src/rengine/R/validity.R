@@ -362,3 +362,160 @@ ps_method_variance <- function(req_json, export = FALSE) {
     list(warnings = env$.warnings, engine = if (technique == "marker") list(package = "stats", version = as.character(getRversion())) else ps_engine("lavaan"))
   ))
 }
+
+#' Confirmatory factor models of a multitrait-multimethod matrix (Brown 2015, ch. 6; Eid 2000):
+#' - correlated traits (no method effects), correlated uniqueness (the residuals of the indicators
+#'   of a method correlated; Marsh 1989), correlated traits/correlated methods (a factor per
+#'   method), correlated traits/uncorrelated methods, and CT-C(M-1) (a factor per method but a
+#'   reference method; Eid 2000). Traits and methods have variance 1 and are uncorrelated with
+#'   each other; in CT-C(M-1) the method loadings are free or (Eid's applications) fixed at 1.
+#' - Each indicator belongs to one trait and one method (the client sends both lists).
+#' - CAIC as LISREL computes it (chi-square + npar (1 + ln N); Eid 2000) besides AIC and BIC;
+#'   correlated uniquenesses as correlations over the indicators' model-implied variances, as LISREL
+#'   reports them (Brown 2015, note 1 of ch. 6), not over the residual variances.
+#' - Variance components of each indicator, from the completely standardised solution: trait,
+#'   method and error shares; in CT-C(M-1) Eid's consistency (trait share), method specificity
+#'   (method share), reliability (their sum) and the consistency of the true score (trait share /
+#'   reliability).
+#' A solution that does not converge or is improper (negative variance, correlation beyond 1) is
+#' flagged; the models with a factor per method often are (Kenny & Kashy 1992).
+ps_mtmm <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  traits <- req$traits
+  methods <- req$methods
+  if (length(traits) < 2) stop("At least two traits are needed.")
+  if (length(methods) < 2) stop("At least two methods are needed.")
+  tname <- vapply(traits, function(k) as.character(k$name), "")
+  mname <- vapply(methods, function(k) as.character(k$name), "")
+  if (anyDuplicated(c(tname, mname))) stop("Traits and methods need distinct names.")
+  t_items <- lapply(traits, function(k) as.character(unlist(k$indicators)))
+  m_items <- lapply(methods, function(k) as.character(unlist(k$indicators)))
+  all_items <- unlist(t_items)
+  if (anyDuplicated(all_items)) stop("Each indicator can belong to one trait only.")
+  if (anyDuplicated(unlist(m_items))) stop("Each indicator can belong to one method only.")
+  if (!setequal(all_items, unlist(m_items))) stop("Each indicator needs a trait and a method.")
+  short <- c(tname[lengths(t_items) < 2], mname[lengths(m_items) < 2])
+  if (length(short)) stop(sprintf("\"%s\" needs at least two indicators.", short[1]))
+  reference <- as.character(unlist(req$reference))
+  if (!length(reference) || !nzchar(reference[1])) reference <- mname[1]  # (none chosen: the first method)
+  if (length(reference) != 1 || !reference %in% mname) stop("Choose the reference method.")
+  fixed <- identical(req$methodLoadings, "fixed")
+  fr <- ps_long_frame(req, unname(all_items))
+  v <- function(x) ps_lookup(fr$v, x)
+  fid <- ps_ident(c(tname, mname))
+  for (j in seq_along(fid)) while (fid[j] %in% fr$v || fid[j] %in% fid[-j]) fid[j] <- paste0(fid[j], "_lv")
+  fid <- setNames(fid, c(tname, mname))
+  lst <- function(nm, items) paste0("list(", paste(sprintf("%s = %s", fid[nm], vapply(items, function(i) ps_q(v(i)), "")), collapse = ", "), ")")
+  body <- c(
+    sprintf("traits <- %s", lst(tname, t_items)),
+    sprintf("methods <- %s", lst(mname, m_items)),
+    sprintf("reference <- %s", ps_q(fid[[reference]])),
+    sprintf("fixed <- %s  # CT-C(M-1): method loadings fixed at 1 (method variances free)", if (fixed) "TRUE" else "FALSE"),
+    "vars <- unlist(traits, use.names = FALSE)",
+    "X <- data[complete.cases(data[, vars]), vars]",
+    "n <- nrow(X)",
+    "# a factor with variance 1 and free loadings",
+    "free <- function(f, its) c(sprintf('%s =~ %s', f, paste(c(paste0('NA*', its[1]), its[-1]), collapse = ' + ')), sprintf('%s ~~ 1*%s', f, f))",
+    "zero <- function(a, b) as.vector(outer(a, b, function(x, y) sprintf('%s ~~ 0*%s', x, y)))",
+    "pairs_of <- function(x) if (length(x) > 1) combn(x, 2, simplify = FALSE) else list()",
+    "trait_part <- unlist(Map(free, names(traits), traits))",
+    "cu <- unlist(lapply(methods, function(its) sapply(pairs_of(its), function(p) sprintf('%s ~~ %s', p[1], p[2]))))",
+    "method_part <- c(unlist(Map(free, names(methods), methods)), zero(names(traits), names(methods)))",
+    "uncorrelated <- sapply(pairs_of(names(methods)), function(p) sprintf('%s ~~ 0*%s', p[1], p[2]))",
+    "others <- setdiff(names(methods), reference)",
+    "m1_part <- c(unlist(lapply(others, function(m) if (fixed) sprintf('%s =~ %s', m, paste(paste0('1*', methods[[m]]), collapse = ' + ')) else free(m, methods[[m]]))),",
+    "  zero(names(traits), others))",
+    "models <- list(",
+    "  CT = trait_part,  # correlated traits",
+    "  CTCU = c(trait_part, cu),  # correlated uniqueness",
+    "  CTCM = c(trait_part, method_part),  # correlated traits, correlated methods",
+    "  CTUM = c(trait_part, method_part, uncorrelated),  # correlated traits, uncorrelated methods",
+    "  CTCM1 = c(trait_part, m1_part)  # CT-C(M-1), the reference method without a factor",
+    ")",
+    "fits <- lapply(models, function(m) suppressWarnings(cfa(paste(m, collapse = '\\n'), data = X)))",
+    "# (more parameters than variances and covariances: not identified, whatever the optimiser returns)",
+    "identified <- function(f) length(vars) * (length(vars) + 1) / 2 - lavInspect(f, 'npar') >= 0",
+    "ok <- function(f) identified(f) && lavInspect(f, 'converged')",
+    "proper <- function(f) ok(f) && isTRUE(suppressWarnings(lavInspect(f, 'post.check')))",
+    "fit_table <- t(sapply(fits, function(f) {",
+    "  if (!ok(f)) return(rep(NA_real_, 12))",
+    "  fm <- fitMeasures(f, c('chisq', 'df', 'pvalue', 'cfi', 'tli', 'rmsea', 'rmsea.ci.lower', 'rmsea.ci.upper', 'srmr', 'aic', 'bic', 'npar'))",
+    "  c(fm[1:11], caic = unname(fm['chisq'] + fm['npar'] * (1 + log(n))))  # CAIC as LISREL computes it",
+    "}))",
+    "colnames(fit_table) <- c('chisq', 'df', 'p', 'cfi', 'tli', 'rmsea', 'rmsea_lo', 'rmsea_hi', 'srmr', 'aic', 'bic', 'caic')",
+    "std <- lapply(fits, function(f) if (ok(f)) standardizedSolution(f, se = FALSE) else NULL)",
+    "# factor correlations among the factors in `who`",
+    "cors <- function(ss, who) {",
+    "  pr <- pairs_of(who[who %in% ss$lhs[ss$op == '=~']])",
+    "  if (!length(pr)) return(NULL)",
+    "  data.frame(a = sapply(pr, `[`, 1), b = sapply(pr, `[`, 2), r = sapply(pr, function(p) ss$est.std[ss$op == '~~' & ((ss$lhs == p[1] & ss$rhs == p[2]) | (ss$lhs == p[2] & ss$rhs == p[1]))][1]))",
+    "}",
+    "trait_of <- setNames(rep(names(traits), lengths(traits)), vars)",
+    "method_of <- setNames(rep(names(methods), lengths(methods)), unlist(methods, use.names = FALSE))[vars]",
+    "lam <- function(ss, f, i) { x <- ss$est.std[ss$op == '=~' & ss$lhs == f & ss$rhs == i]; if (length(x)) x[1] else NA_real_ }",
+    "# each indicator: standardised trait and method loadings, their squares (shares of variance) and the error share",
+    "components <- function(ss) {",
+    "  lt <- mapply(lam, list(ss), trait_of, vars); lm <- mapply(lam, list(ss), method_of, vars)",
+    "  err <- sapply(vars, function(i) ss$est.std[ss$op == '~~' & ss$lhs == i & ss$rhs == i][1])",
+    "  data.frame(item = vars, trait = trait_of, method = method_of, trait_loading = lt, method_loading = lm,",
+    "    trait_share = lt^2, method_share = ifelse(is.na(lm), 0, lm^2), error_share = err, row.names = NULL)",
+    "}",
+    "# correlated uniquenesses as correlations over the model-implied indicator variances (as LISREL reports them)",
+    "uniq <- function(f) {",
+    "  pe <- parameterEstimates(f); s <- diag(fitted(f)$cov)",
+    "  e <- pe[pe$op == '~~' & pe$lhs != pe$rhs & pe$lhs %in% vars, ]",
+    "  data.frame(a = e$lhs, b = e$rhs, r = e$est / sqrt(s[e$lhs] * s[e$rhs]), row.names = NULL)",
+    "}",
+    "detail <- lapply(names(fits), function(m) {",
+    "  ss <- std[[m]]",
+    "  if (is.null(ss)) return(NULL)",
+    "  list(traits = cors(ss, names(traits)), methods = cors(ss, names(methods)), indicators = components(ss),",
+    "    uniqueness = if (m == 'CTCU') uniq(fits[[m]]))",
+    "})",
+    "names(detail) <- names(fits)"
+  )
+  report <- c(
+    "data.frame(fit_table, identified = sapply(fits, identified), converged = sapply(fits, ok), proper = sapply(fits, proper))",
+    "detail$CTCU$uniqueness",
+    "detail$CTCM1$traits",
+    "detail$CTCM1$methods",
+    "with(detail$CTCM1$indicators, data.frame(item, consistency = trait_share, specificity = method_share, reliability = trait_share + method_share, consistency_T = trait_share / (trait_share + method_share)))"
+  )
+  inputs <- list(data = fr$data)
+  pre <- "suppressPackageStartupMessages(library(lavaan))"
+  if (export) return(ps_script("Multitrait-multimethod CFA models", "lavaan", inputs, c(pre, body), report))
+  env <- ps_run(c(pre, body), inputs)
+  back <- setNames(c(tname, mname), fid[c(tname, mname)])
+  item_back <- fr$back
+  factor_name <- function(x) back[[x]]
+  item_name <- function(x) item_back[[x]]
+  # data-frame rows as lists, the named columns mapped back to the user's names
+  rows <- function(df, mappers) {
+    if (is.null(df) || !nrow(df)) return(list())
+    lapply(seq_len(nrow(df)), function(i) {
+      r <- lapply(as.list(df[i, ]), function(x) if (is.factor(x)) as.character(x) else unname(x))
+      for (k in names(mappers)) r[[k]] <- mappers[[k]](r[[k]])
+      r
+    })
+  }
+  label <- c(CT = "Correlated traits", CTCU = "Correlated uniqueness", CTCM = "Correlated traits, correlated methods", CTUM = "Correlated traits, uncorrelated methods", CTCM1 = "CT-C(M-1)")
+  models <- lapply(names(env$fits), function(m) {
+    f <- env$fits[[m]]
+    ft <- env$fit_table[m, ]
+    d <- env$detail[[m]]
+    c(
+      list(id = m, model = label[[m]], identified = isTRUE(env$identified(f)), converged = isTRUE(env$ok(f)), proper = isTRUE(env$proper(f))),
+      lapply(as.list(ft), function(x) if (is.na(x)) NULL else unname(x)),
+      if (!is.null(d)) list(
+        traits = rows(d$traits, list(a = factor_name, b = factor_name)),
+        methods = rows(d$methods, list(a = factor_name, b = factor_name)),
+        indicators = rows(d$indicators, list(item = item_name, trait = factor_name, method = factor_name)),
+        uniqueness = rows(d$uniqueness, list(a = item_name, b = item_name))
+      )
+    )
+  })
+  ps_json(list(
+    n = env$n, reference = reference, fixed = fixed, models = models,
+    warnings = env$.warnings, engine = ps_engine("lavaan")
+  ))
+}

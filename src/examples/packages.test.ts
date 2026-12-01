@@ -145,6 +145,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
         'mc',
         'cmb',
         'methodvariance',
+        'mtmm',
         'dsep',
         ...Object.keys(BY_COLUMN),
       ].includes(e.panel!.kind)

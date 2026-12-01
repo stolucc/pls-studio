@@ -6,7 +6,10 @@
 //   - polit-cvi: the I-CVIs, S-CVI/UA and S-CVI/Ave Polit & Beck (2006) print in Table 1, and pc and k* by
 //     Polit, Beck & Owen's (2007) formula (desktop R, the same script);
 //   - cmv-survey: the correlational marker, CFA marker and equal-loading unmeasured method factor written out by hand
-//     in lavaan 0.7-3, desktop R 4.6.2 (scripts/validation/method_variance.R → __fixtures__/methodVariance/cmv-survey.json).
+//     in lavaan 0.7-3, desktop R 4.6.2 (scripts/validation/method_variance.R → __fixtures__/methodVariance/cmv-survey.json);
+//   - brown-cluster-a-mtmm, green-mood-mtmm, eid-sun-mtmm: the published fits and estimates of Brown (2015, ch. 6: Table 6.1's MTMM
+//     matrix and Green, Goldman & Salovey's 1993 matrix) and Eid (2000, Application II), the data drawn to have the
+//     published matrices exactly (scripts/validation/mtmmSamples.R).
 // Run with WEBR_TESTS=1 npx vitest run src/examples/cards/validity.
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -18,7 +21,13 @@ import { categoriesOf } from '../../io';
 import { DEFAULT_SETTINGS, toSpec } from '../../model/project';
 import { rCall, type RPackage } from '../../rengine/bridge';
 import { estimatePlsR } from '../../rengine/pls';
-import type { CmbResult, CviResult, MethodVarianceResult } from '../../rengine/validity';
+import type {
+  CmbResult,
+  CviResult,
+  MethodVarianceResult,
+  MtmmModelId,
+  MtmmResult,
+} from '../../rengine/validity';
 import cmv from '../../engine/__fixtures__/methodVariance/cmv-survey.json';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, cleanRun, example, near, same } from '../../validation/record';
@@ -306,4 +315,241 @@ it('ps_method_variance refuses what it cannot fit: no marker, an item in two con
   );
   await expect(call([A, M], 'M')).rejects.toThrow(/two substantive/);
   await expect(call([A, B], '', 'other')).rejects.toThrow(/Invalid method-variance technique/);
+}, 300_000);
+
+/** The example's MTMM card run as the app runs it, and a model of its result by id. */
+async function mtmmRun(id: string) {
+  const e = ex(id);
+  example(e.id, { title: e.title, method: 'Measurement', packages: ['lavaan'], definition: e });
+  const data = await load(e);
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: exampleSettings(DEFAULT_SETTINGS, e.settings),
+    pls: null,
+    projectName: e.title,
+    model: exampleModel(e),
+  };
+  const [panel] = examplePanels(e);
+  const r = await runPanel<MtmmResult>(e.id, ctx, panel);
+  const model = (m: MtmmModelId) => r.models.find((x) => x.id === m)!;
+  return { r, model, data };
+}
+
+/** CFI and TLI against LISREL's baseline, a normal-theory WLS χ² of the independence model: n Σ r² over the
+ *  distinct correlations (Brown's figures; lavaan's ML baseline is smaller). */
+function lisrelIncremental(data: Dataset, chisq: number, df: number) {
+  const n = data.cols[0].length;
+  const p = data.cols.length;
+  const mean = data.cols.map((col) => col.reduce((a, b) => a + b, 0) / n);
+  const cov = (i: number, j: number) =>
+    data.cols[i].reduce((a, x, k) => a + (x - mean[i]) * (data.cols[j][k] - mean[j]), 0);
+  let r2 = 0;
+  for (let i = 0; i < p; i++)
+    for (let j = 0; j < i; j++) r2 += cov(i, j) ** 2 / (cov(i, i) * cov(j, j));
+  const base = n * r2;
+  const dfb = (p * (p - 1)) / 2;
+  return {
+    cfi: 1 - (chisq - df) / (base - dfb),
+    tli: (base / dfb - chisq / df) / (base / dfb - 1),
+  };
+}
+
+it('brown-cluster-a-mtmm: Brown’s traits-only and correlated-uniqueness models of Table 6.1 (Table 6.4)', async () => {
+  const { r, model, data } = await mtmmRun('brown-cluster-a-mtmm');
+  against({
+    label:
+      'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 6: the fits in the text and Table 6.4 (LISREL)',
+    level: 'published',
+  });
+  same('n', r.n, 500);
+  const ct = model('CT');
+  near('traits only: χ²', ct.chisq!, 455.32, 0.006);
+  same('traits only: df', ct.df!, 24);
+  near('traits only: SRMR', ct.srmr!, 0.063, 0.0005);
+  near('traits only: RMSEA', ct.rmsea!, 0.19, 0.0005);
+  near('traits only: RMSEA, lower limit', ct.rmsea_lo!, 0.175, 0.0005);
+  near('traits only: RMSEA, upper limit', ct.rmsea_hi!, 0.205, 0.0005);
+  // Brown's CFI .843 and TLI .765 come from LISREL's baseline
+  const lisrel = lisrelIncremental(data, ct.chisq!, ct.df!);
+  near('traits only: CFI with LISREL’s baseline', lisrel.cfi, 0.843, 0.0005);
+  near('traits only: TLI with LISREL’s baseline', lisrel.tli, 0.765, 0.0005);
+
+  const cu = model('CTCU');
+  same('correlated uniqueness: proper', String(cu.proper), 'true');
+  near('correlated uniqueness: χ²', cu.chisq!, 14.37, 0.005);
+  same('correlated uniqueness: df', cu.df!, 15);
+  near('correlated uniqueness: SRMR', cu.srmr!, 0.025, 0.0005);
+  near('correlated uniqueness: RMSEA', cu.rmsea!, 0, 0.0005);
+  near('correlated uniqueness: RMSEA, upper limit', cu.rmsea_hi!, 0.04, 0.005);
+  const LOADINGS: [string, number][] = [
+    ['PARI', 0.712],
+    ['PARC', 0.841],
+    ['PARO', 0.788],
+    ['SZTI', 0.788],
+    ['SZTC', 0.768],
+    ['SZTO', 0.843],
+    ['SZDI', 0.769],
+    ['SZDC', 0.86],
+    ['SZDO', 0.872],
+  ];
+  for (const [item, l] of LOADINGS)
+    near(
+      `correlated uniqueness: loading of ${item}`,
+      cu.indicators!.find((x) => x.item === item)!.trait_loading!,
+      l,
+      0.0006,
+    );
+  const TRAITS: [string, string, number][] = [
+    ['Paranoid', 'Schizotypal', 0.381],
+    ['Paranoid', 'Schizoid', 0.359],
+    ['Schizotypal', 'Schizoid', 0.31],
+  ];
+  for (const [a, b, v] of TRAITS)
+    near(
+      `correlated uniqueness: ${a}–${b}`,
+      cu.traits!.find((x) => x.a === a && x.b === b)!.r,
+      v,
+      0.0006,
+    );
+  const ERRORS: [string, string, number][] = [
+    ['PARI', 'SZTI', 0.094],
+    ['PARI', 'SZDI', 0.198],
+    ['SZTI', 'SZDI', 0.293],
+    ['PARC', 'SZTC', -0.037],
+    ['PARC', 'SZDC', -0.073],
+    ['SZTC', 'SZDC', -0.108],
+    ['PARO', 'SZTO', 0.137],
+    ['PARO', 'SZDO', 0.111],
+    ['SZTO', 'SZDO', 0.126],
+  ];
+  for (const [a, b, v] of ERRORS)
+    near(
+      `correlated error ${a}–${b}`,
+      cu.uniqueness!.find((x) => x.a === a && x.b === b)!.r,
+      v,
+      0.0006,
+    );
+  // Brown does not report the method-factor models ("propensity for improper solutions"); here they are flagged
+  for (const id of ['CTCM', 'CTUM', 'CTCM1'] as const)
+    same(`${id}: a proper solution`, String(model(id).proper), 'false');
+}, 900_000);
+
+it('green-mood-mtmm: Green, Goldman & Salovey’s happy and sad mood, correlated uniqueness (Brown 2015, Figure 6.3)', async () => {
+  const { r, model, data } = await mtmmRun('green-mood-mtmm');
+  against({
+    label:
+      'Brown (2015), ch. 6: the correlated-uniqueness fit of Green et al.’s (1993) matrix (LISREL)',
+    level: 'published',
+  });
+  same('n', r.n, 304);
+  same('methods by position', r.models.length, 5);
+  same('reference: the first method by position', r.reference, 'ACL');
+  const cu = model('CTCU');
+  same('correlated uniqueness: proper', String(cu.proper), 'true');
+  near('χ²', cu.chisq!, 26.21, 0.01);
+  same('df', cu.df!, 15);
+  near('p', cu.p!, 0.036, 0.0005);
+  near('SRMR', cu.srmr!, 0.026, 0.0005);
+  near('RMSEA', cu.rmsea!, 0.05, 0.0005);
+  near('RMSEA, lower limit', cu.rmsea_lo!, 0.01, 0.005);
+  near('RMSEA, upper limit', cu.rmsea_hi!, 0.08, 0.0005);
+  const lisrel = lisrelIncremental(data, cu.chisq!, cu.df!);
+  near('CFI with LISREL’s baseline', lisrel.cfi, 0.996, 0.0005);
+  near('TLI with LISREL’s baseline', lisrel.tli, 0.993, 0.0005);
+  near('Happy–Sad', cu.traits![0].r, -0.87, 0.005);
+}, 900_000);
+
+it('eid-sun-mtmm: Eid’s CT-C(M−1) model of sun seeking, suntan item as reference (Tables 3 and 4)', async () => {
+  const { r, model, data } = await mtmmRun('eid-sun-mtmm');
+  against({
+    label:
+      'Eid (2000), Psychometrika 65(2), Application II: the fits in the text and Table 4 (LISREL 8); the covariance matrix is printed to two decimals, so χ² differs within the rounding (±.005 on each entry moves it from 5.8 to 8.3)',
+    level: 'published',
+  });
+  same('n', r.n, 515);
+  same('reference', r.reference, 'suntan');
+  const m1 = model('CTCM1');
+  same('CT-C(M−1): proper', String(m1.proper), 'true');
+  near('CT-C(M−1): χ²', m1.chisq!, 6.59, 0.3);
+  same('CT-C(M−1): df', m1.df!, 5);
+  near('CT-C(M−1): CAIC', m1.caic!, 122.5, 0.3);
+  // CAIC as LISREL computes it: χ² + npar (1 + ln N), npar = 21 − df
+  near('CAIC = χ² + npar (1 + ln N)', m1.caic! - m1.chisq!, 16 * (1 + Math.log(515)), 1e-9);
+  const cu = model('CTCU');
+  near('correlated uniqueness: χ²', cu.chisq!, 9.06, 0.75);
+  same('correlated uniqueness: df', cu.df!, 5);
+  near('correlated uniqueness: CAIC', cu.caic!, 124.97, 0.75);
+  expect(m1.caic!, 'CT-C(M−1) has the smaller CAIC').toBeLessThan(cu.caic!);
+  same('correlated methods: identified', String(model('CTCM').identified), 'false');
+  near('trait correlation', m1.traits![0].r, 0.9, 0.005);
+  near('method correlation', m1.methods![0].r, 0.33, 0.01);
+  // Table 4: reliability, consistency and method specificity (Con(T) of the sunbathing behaviour item: the table's
+  // .67 disagrees with its own .58 / .77 = .75; checked against the ratio)
+  const TABLE4: [string, number, number | null, number | null][] = [
+    ['beh_suntan', 0.8, null, null],
+    ['int_suntan', 0.8, null, null],
+    ['beh_avoidance', 0.62, 0.19, 0.43],
+    ['int_avoidance', 0.57, 0.21, 0.36],
+    ['beh_sunbathing', 0.77, 0.58, 0.19],
+    ['int_sunbathing', 0.83, 0.62, 0.21],
+  ];
+  for (const [item, rel, con, ms] of TABLE4) {
+    const x = m1.indicators!.find((i) => i.item === item)!;
+    near(`${item}: reliability`, x.trait_share + x.method_share, rel, 0.015);
+    if (con !== null) near(`${item}: consistency`, x.trait_share, con, 0.012);
+    if (ms !== null) near(`${item}: method specificity`, x.method_share, ms, 0.012);
+  }
+  // Table 4's unstandardised trait loadings, the suntan item's fixed at 1: the ratio of standardised loadings times
+  // the ratio of SDs (the data's: the model reproduces the variances closely, not exactly, hence .01)
+  const sdOf = (item: string) => {
+    const col = data.cols[data.names.indexOf(item)];
+    const m = col.reduce((a, b) => a + b, 0) / col.length;
+    return Math.sqrt(col.reduce((a, x) => a + (x - m) ** 2, 0) / (col.length - 1));
+  };
+  const std = (item: string) => m1.indicators!.find((i) => i.item === item)!.trait_loading!;
+  const UNSTD: [string, number][] = [
+    ['beh_avoidance', 0.42],
+    ['int_avoidance', 0.51],
+    ['beh_sunbathing', 0.8],
+    ['int_sunbathing', 0.87],
+  ];
+  for (const [item, l] of UNSTD) {
+    const ref = item.replace(/_.*/, '_suntan');
+    near(
+      `${item}: unstandardised trait loading`,
+      (std(item) * sdOf(item)) / (std(ref) * sdOf(ref)),
+      l,
+      0.012,
+    );
+  }
+}, 900_000);
+
+it('ps_mtmm refuses what it cannot fit: one trait, an indicator without a method, a one-indicator method', async () => {
+  const d: Dataset = {
+    names: ['a1', 'a2', 'b1', 'b2'],
+    cols: Array.from({ length: 4 }, (_, k) =>
+      Float64Array.from({ length: 30 }, (_, i) => ((i * (k + 3)) % 7) + 1),
+    ),
+  };
+  const { mtmmRequest } = await import('../../rengine/validity');
+  const T = (name: string, indicators: string[]) => ({ name, indicators });
+  const call = (traits: ReturnType<typeof T>[], methods: ReturnType<typeof T>[]) =>
+    rCall(
+      'ps_mtmm',
+      mtmmRequest(d, { traits, methods, reference: '', methodLoadings: 'free' }),
+      'lavaan',
+    );
+  await expect(call([T('A', ['a1', 'a2'])], [T('M1', ['a1']), T('M2', ['a2'])])).rejects.toThrow(
+    'At least two traits',
+  );
+  await expect(
+    call([T('A', ['a1', 'a2']), T('B', ['b1', 'b2'])], [T('M1', ['a1', 'b1']), T('M2', ['a2'])]),
+  ).rejects.toThrow('Each indicator needs a trait and a method');
+  await expect(
+    call(
+      [T('A', ['a1', 'a2']), T('B', ['b1', 'b2'])],
+      [T('M1', ['a1', 'b1']), T('M2', ['a2']), T('M3', ['b2'])],
+    ),
+  ).rejects.toThrow('needs at least two indicators');
 }, 300_000);
