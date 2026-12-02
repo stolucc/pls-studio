@@ -885,6 +885,236 @@ const marshCard = (fixed: string[], omitted?: string[]) => {
   };
 };
 
+/** Chen, Curran, Bollen, Kirby & Paxton's (2008) specifications: the population model, or the model with the smallest,
+ *  moderate or severest misspecification. */
+export type ChenSpecification = 'correct' | 'smallest' | 'moderate' | 'severest';
+
+/**
+ * Chen, Curran, Bollen, Kirby & Paxton's (2008) three population models (their Figures 1–3), standardised (the
+ * figures' unstandardised values give every indicator and factor variance 1 in Models 1 and 2; Model 3's are
+ * standardised here, the same correlations, so the same ML fit). Model 1: F1 → F2 → F3 (.6, .6), three indicators
+ * each (.7), cross-loadings of .21 for y4 on F1, y7 on F2 and y6 on F3. Model 2: the same with five indicators each,
+ * cross-loadings y6 on F1, y11 on F2 and y10 on F3. Model 3: Model 1's form with its own loadings and four correlated
+ * observed predictors x1 to x4 of F1, x1 and x3 also of F2 and F3. The misspecified models leave out, in order,
+ * Model 1's y7–F2, y6–F3 and y4–F1 (Model 2's y11–F2, y10–F3 and y6–F1), each adding to the last; Model 3's smallest
+ * the three cross-loadings, moderate the four paths from x1 and x3 to F2 and F3, severest both.
+ */
+export function chenPopulation(model: 1 | 2 | 3, spec: ChenSpecification) {
+  const level = { correct: 0, smallest: 1, moderate: 2, severest: 3 }[spec];
+  if (model === 3) {
+    const cross: [string, string, number][] = [
+      ['y4', 'F1', 0.209954],
+      ['y7', 'F2', 0.212409],
+      ['y6', 'F3', 0.211088],
+    ];
+    const dropCross = spec === 'smallest' || spec === 'severest';
+    const dropPaths = spec === 'moderate' || spec === 'severest';
+    const extra = (from: string, to: string, value: number) => ({
+      from,
+      to,
+      value,
+      ...(dropPaths ? { omitted: true } : {}),
+    });
+    return {
+      constructs: [
+        // The observed X variables: one-indicator composites (η = x exactly; lavaan fixes the residual at 0).
+        ...['X1', 'X2', 'X3', 'X4'].map((name) => ({
+          name,
+          type: 'composite',
+          indicators: [name.toLowerCase()],
+          weights: [1],
+        })),
+        {
+          name: 'F1',
+          type: 'factor',
+          indicators: items('y', 3),
+          loadings: [0.695042, 0.695042, 0.695042],
+        },
+        {
+          name: 'F2',
+          type: 'factor',
+          indicators: items('y', 3, 4),
+          loadings: [0.701518, 0.699516, 0.703025],
+        },
+        {
+          name: 'F3',
+          type: 'factor',
+          indicators: items('y', 3, 7),
+          loadings: [0.703494, 0.69978, 0.69978],
+        },
+      ],
+      paths: [
+        { from: 'X1', to: 'F1', value: 0.623783 },
+        { from: 'X2', to: 'F1', value: -0.557928 },
+        { from: 'X3', to: 'F1', value: -0.623783 },
+        { from: 'X4', to: 'F1', value: 0.623783 },
+        { from: 'F1', to: 'F2', value: 0.698331 },
+        extra('X1', 'F2', -0.544509),
+        extra('X3', 'F2', 0.544509),
+        { from: 'F2', to: 'F3', value: 0.541202 },
+        extra('X1', 'F3', -0.353627),
+        extra('X3', 'F3', 0.412565),
+      ],
+      exoCor: [
+        { a: 'X1', b: 'X2', value: 0.491935 },
+        { a: 'X1', b: 'X3', value: 0.6 },
+        { a: 'X1', b: 'X4', value: 0.3 },
+        { a: 'X2', b: 'X3', value: 0.402492 },
+        { a: 'X2', b: 'X4', value: 0.402492 },
+        { a: 'X3', b: 'X4', value: 0.5 },
+      ],
+      crossLoadings: cross.map(([indicator, construct, value]) => ({
+        indicator,
+        construct,
+        value,
+        ...(dropCross ? {} : { estimated: true }),
+      })),
+      skew: 0,
+      kurtosis: 0,
+    };
+  }
+  const k = model === 1 ? 3 : 5;
+  // in the order the misspecified models leave them out
+  const cross: [string, string][] =
+    model === 1
+      ? [
+          ['y7', 'F2'],
+          ['y6', 'F3'],
+          ['y4', 'F1'],
+        ]
+      : [
+          ['y11', 'F2'],
+          ['y10', 'F3'],
+          ['y6', 'F1'],
+        ];
+  return {
+    constructs: ['F1', 'F2', 'F3'].map((name, j) => ({
+      name,
+      type: 'factor',
+      indicators: items('y', k, k * j + 1),
+      loadings: Array.from({ length: k }, () => 0.7),
+    })),
+    paths: [
+      { from: 'F1', to: 'F2', value: 0.6 },
+      { from: 'F2', to: 'F3', value: 0.6 },
+    ],
+    exoCor: [],
+    crossLoadings: cross.map(([indicator, construct], i) => ({
+      indicator,
+      construct,
+      value: 0.21,
+      ...(i < level ? {} : { estimated: true }),
+    })),
+    skew: 0,
+    kurtosis: 0,
+  };
+}
+
+const CHEN_DIFFERS =
+  'As in the paper: the population (its Figures 1–3), normal data, ML, N = 50, 75, 100, 200, 400, 800 and 1,000, 500 replications, improper solutions (non-convergence, a negative variance) left out, and the rules: RMSEA above .05 or .10, the lower bound of its 90% confidence interval above .05 (the test of close fit), the upper bound above .10. The app’s choices: lavaan where the paper used EQS 5; the paper drew up to 650 samples and kept the first 500 proper solutions, the card draws 500 and leaves the improper ones out; lavaan’s χ² and RMSEA use N where EQS uses N − 1 (at N = 50 the RMSEA is about .004 lower at the cutoffs); the diagram is fitted to one sample of 400 from the population (scripts/validation/chen2008Sample.R). Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const CHEN_SPEC = {
+  correct: 'correctly specified',
+  smallest: 'with the smallest misspecification',
+  moderate: 'with moderate misspecification',
+  severest: 'with the severest misspecification',
+} as const;
+
+/** What each misspecified model leaves out (Chen et al. 2008). */
+const CHEN_OMITS: Record<1 | 2 | 3, Record<ChenSpecification, string>> = {
+  1: {
+    correct: 'estimates all three cross-loadings',
+    smallest: 'leaves out the cross-loading of y7 on F2',
+    moderate: 'leaves out the cross-loadings of y7 on F2 and y6 on F3',
+    severest: 'leaves out all three cross-loadings (y7 on F2, y6 on F3, y4 on F1)',
+  },
+  2: {
+    correct: 'estimates all three cross-loadings',
+    smallest: 'leaves out the cross-loading of y11 on F2',
+    moderate: 'leaves out the cross-loadings of y11 on F2 and y10 on F3',
+    severest: 'leaves out all three cross-loadings (y11 on F2, y10 on F3, y6 on F1)',
+  },
+  3: {
+    correct: 'estimates all three cross-loadings and every path',
+    smallest: 'leaves out the three cross-loadings (y4 on F1, y7 on F2, y6 on F3)',
+    moderate: 'leaves out the four paths from x1 and x3 to F2 and F3',
+    severest: 'leaves out the three cross-loadings and the four paths',
+  },
+};
+
+const CHEN_MODEL = {
+  1: 'Model 1: F1 → F2 → F3 (.6, .6), three indicators each loading .7, three cross-loadings of .21',
+  2: 'Model 2: F1 → F2 → F3 (.6, .6), five indicators each loading .7, three cross-loadings of .21',
+  3: 'Model 3: Model 1’s form (loadings about .7, cross-loadings .21, F1 → F2 .70, F2 → F3 .54) with four correlated observed predictors of F1 (x1 to x4), x1 and x3 also predicting F2 and F3',
+} as const;
+
+const chenCard = (
+  model: 1 | 2 | 3,
+  spec: ChenSpecification,
+  description: string,
+  shows: string,
+) => ({
+  id: `chen2008-m${model}-${spec}`,
+  title: `Monte Carlo: fixed RMSEA cutoffs, Model ${model} ${CHEN_SPEC[spec]} (Chen et al. 2008)`,
+  description:
+    `Chen, Curran, Bollen, Kirby & Paxton asked whether RMSEA ≤ .05 (or .10), alone or with its confidence interval, is a cutoff that works for every model. ${CHEN_MODEL[model]}. The estimated model ${CHEN_OMITS[model][spec]}. ${description} ` +
+    `The card simulates 500 samples at each N, estimated by ML SEM (lavaan) with the RMSEA rules (Fit tests: RMSEA cutoffs .05 and .10). ` +
+    CHEN_DIFFERS +
+    ' Opens its card on the Analyses tab beside the diagram.',
+  shows,
+  package: 'lavaan' as const,
+  source:
+    'Chen, Curran, Bollen, Kirby & Paxton (2008), An empirical evaluation of the use of fixed cutoff points in RMSEA test statistic in structural equation models, Tables 1 and 2',
+  links: [
+    {
+      label: 'Chen, Curran, Bollen, Kirby & Paxton (2008), Sociol Methods Res 36(4)',
+      url: 'https://doi.org/10.1177/0049124108314720',
+    },
+  ],
+  data: {
+    package: 'lavaan' as const,
+    name: `Chen et al. (2008), Model ${model}, a sample of 400`,
+    file: `examples/montecarlo/chen2008-m${model}.csv`,
+  },
+  constructs:
+    model === 3
+      ? [
+          ...['X1', 'X2', 'X3', 'X4'].map((name) => f(name, [name.toLowerCase()])),
+          f('F1', items('y', 3)),
+          f('F2', items('y', 3, 4)),
+          f('F3', items('y', 3, 7)),
+        ]
+      : ['F1', 'F2', 'F3'].map((name, j) =>
+          f(name, items('y', model === 1 ? 3 : 5, (model === 1 ? 3 : 5) * j + 1)),
+        ),
+  paths:
+    model === 3
+      ? ([
+          ...fan(['X1', 'X2', 'X3', 'X4'], ['F1']),
+          ['F1', 'F2'],
+          ['F2', 'F3'],
+          ...fan(['X1', 'X3'], ['F2', 'F3']),
+        ] as [string, string][])
+      : ([
+          ['F1', 'F2'],
+          ['F2', 'F3'],
+        ] as [string, string][]),
+  panel: {
+    kind: 'mc' as const,
+    population: chenPopulation(model, spec),
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    sampleSizes: [50, 75, 100, 200, 400, 800, 1000],
+    replications: 500,
+    seed: 2008,
+    alpha: 0.05,
+    bootSamples: 0,
+    mcDraws: 0,
+    rmseaTests: true,
+    excludeImproper: true,
+  },
+  settings: CB('ML'),
+});
+
 /**
  * The bootstrap SE of PLS at small samples (PLS Studio's own check): A and B (uncorrelated) → C (.2, .3), three
  * indicators each loading .7, .8 and .9.
@@ -1870,6 +2100,7 @@ export const PAPER_SOFTWARE: [prefix: string, software: string][] = [
   ],
   ['flora-curran-', 'EQS 5.7b for the data, Mplus 2.01 for the fits'],
   ['marsh-', 'not named (a replication of Hu & Bentler’s EQS study)'],
+  ['chen2008-', 'EQS 5, for data and ML estimation'],
 ];
 
 const OPENS = ' Opens its card on the Analyses tab beside the diagram.';
@@ -2997,6 +3228,78 @@ const CARDS: PackageExample[] = [
       'CFI (about .909) and TLI (.889) reject every sample at every N (the paper: 98% to 100%). SRMR, .082 at N = 150 down to .070, rejects 59.5%, 34%, 13.5%, 2% and then none (62%, 41%, 14.5%, 0%). χ²/df rises from 2.35 to 45.34 (2.341 to 45.080) and the χ² test rejects every sample.',
     ...marshCard([], ['x1–F3', 'x4–F2']),
   },
+  chenCard(
+    1,
+    'correct',
+    'Population RMSEA 0 (df 22).',
+    'A correct model rejected by RMSEA > .05 in 39% of samples at N = 50 and 26% at N = 100, falling to 0 by N = 800; the test of close fit (lower bound > .05) rejects at most 4%, while the upper bound exceeds .10 in 71% at N = 50.',
+  ),
+  chenCard(
+    1,
+    'smallest',
+    'Population RMSEA .027 (df 23).',
+    'Barely misspecified: RMSEA > .05 rejects 43% at N = 50 but under 1% from N = 800 on, so the cutoff penalises small samples more than the omitted cross-loading; the close-fit test almost never rejects (≤ 5.5%).',
+  ),
+  chenCard(
+    1,
+    'moderate',
+    'Population RMSEA .040 (df 24).',
+    'With RMSEA .040 in the population, RMSEA > .05 rejects 49% at N = 50, 21% at N = 400 and 6% at N = 1,000: a fixed cutoff passes this misspecification more often as N grows.',
+  ),
+  chenCard(
+    1,
+    'severest',
+    'Population RMSEA .061 (df 25).',
+    'A population RMSEA of .061: RMSEA > .05 rejects 64% at N = 50 and 94% at N = 1,000, but the close-fit test only 10–49%, and RMSEA > .10 rejects none at N = 400.',
+  ),
+  chenCard(
+    2,
+    'correct',
+    'Population RMSEA 0 (df 85).',
+    "The larger correct model: RMSEA > .05 rejects 58% at N = 50 (more than Model 1's 39%), 17% at N = 100 and none from N = 400 on; the upper bound exceeds .10 in 52% at N = 50, 7% at N = 75.",
+  ),
+  chenCard(
+    2,
+    'smallest',
+    'Population RMSEA .021 (df 86).',
+    'RMSEA > .05 rejects 63% at N = 50 and 3% at N = 200, none from N = 400; the close-fit test rejects at most 9%.',
+  ),
+  chenCard(
+    2,
+    'moderate',
+    'Population RMSEA .031 (df 87).',
+    'RMSEA > .05 rejects 66% at N = 50, 8% at N = 200 and none from N = 800 on: in this larger model the same omissions give a smaller RMSEA than in Model 1, so the cutoff passes them.',
+  ),
+  chenCard(
+    2,
+    'severest',
+    'Population RMSEA .040 (df 88).',
+    'All three cross-loadings left out, population RMSEA .040: RMSEA > .05 rejects 74% at N = 50, 20% at N = 200 and none at N = 1,000; RMSEA > .10 almost never rejects (≤ 9%).',
+  ),
+  chenCard(
+    3,
+    'correct',
+    'Population RMSEA 0 (df 50).',
+    'The correct model with four observed predictors: RMSEA > .05 rejects 50% at N = 50, 16% at N = 100, none from N = 400; the upper bound exceeds .10 in 62% at N = 50.',
+  ),
+  chenCard(
+    3,
+    'smallest',
+    'Population RMSEA .049 (df 53).',
+    'Population RMSEA .049, just under .05: RMSEA > .05 rejects 70% at N = 50 and settles near 40% from N = 400 on (the sampling distribution straddles the cutoff); the close-fit test rejects 4–19%.',
+  ),
+  chenCard(
+    3,
+    'moderate',
+    'Population RMSEA .084 (df 54).',
+    'Population RMSEA .084: RMSEA > .05 rejects 94% at N = 50 and all samples from N = 400; RMSEA > .10 rejects 52% at N = 50 but 1% at N = 400, so the .10 cutoff passes it in large samples.',
+  ),
+  chenCard(
+    3,
+    'severest',
+    'Population RMSEA .097 (df 57).',
+    'Population RMSEA .097, just under .10: RMSEA > .05 and the close-fit test reject almost every sample from N = 200 on, while RMSEA > .10 rejects 67% at N = 50 and 29% at N = 400.',
+  ),
   {
     id: 'aguirre-ronkko-percentile',
     title:

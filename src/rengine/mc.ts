@@ -21,7 +21,7 @@ import {
   type McDesign,
   type McPart,
 } from '../engine/montecarlo';
-import { MC_FIT_INDICES } from '../engine/mcFitIndices';
+import { fitMeasureOf, fitRuleOf } from '../engine/mcFitIndices';
 import { MC_VALIDITY_RULES } from '../engine/mcValidity';
 import { DEFAULT_INFERENCE, MC_TESTS } from '../engine/mcInference';
 import { rCallOn, rScript } from './bridge';
@@ -72,13 +72,14 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
     estimators: design.estimators,
     params: params.map((p) => {
       // A fit index: its cutoff, so R applies the same rule (cutoff NA: not an index).
-      const index = MC_FIT_INDICES.find((f) => `fit:${f.id}` === p.key);
+      const index = fitRuleOf(p.key);
       return {
         kind: p.kind,
         from: p.from,
         to: p.to,
         value: p.value,
-        index: index?.id ?? '',
+        // (lavaan's fitMeasures name)
+        index: index ? fitMeasureOf(index) : '',
         // (a PLS measurement check: its rule and cutoff, applied the same way)
         rule: p.rule ?? '',
         cutoff: index?.cutoff ?? (p.rule ? MC_VALIDITY_RULES[p.rule].cutoff : null),

@@ -61,6 +61,7 @@ describe('simulation design', () => {
       loadings: true,
       stdLv: true,
       excludeImproper: true,
+      rmseaTests: true,
     };
     expect(parseDesign(JSON.parse(JSON.stringify(d)))).toEqual(d);
     expect(ESTIMATOR_CHOICES.find((e) => e.id === 'Full WLS')).toEqual({
@@ -80,14 +81,16 @@ describe('simulation design', () => {
       loadings: 'yes',
       stdLv: 1,
       excludeImproper: null,
+      rmseaTests: 'on',
       ordinal: { categories: 5, alternate: 'y' },
     })!;
-    expect([loose.loadings, loose.stdLv, loose.excludeImproper, loose.ordinal?.alternate]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect([
+      loose.loadings,
+      loose.stdLv,
+      loose.excludeImproper,
+      loose.rmseaTests,
+      loose.ordinal?.alternate,
+    ]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   it('keeps how non-normal data are generated, and nothing but the two known methods', () => {

@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { KEEP_INADMISSIBLE_NOTE } from '../engine/bootstrap';
-import { MC_FIT_INDICES, poorFitRule } from '../engine/mcFitIndices';
+import { fitRuleOf, poorFitRule } from '../engine/mcFitIndices';
 import { MC_VALIDITY_RULES } from '../engine/mcValidity';
 import {
   DEFAULT_INFERENCE,
@@ -106,7 +106,10 @@ const METRIC_AXIS = {
 } as const;
 
 /** The fit index a fit parameter stands for; undefined for the χ² test. */
-const fitIndexOf = (p: McParam) => MC_FIT_INDICES.find((f) => `fit:${f.id}` === p.key);
+const fitIndexOf = (p: McParam) => fitRuleOf(p.key);
+/** Where a fit rule's cutoff comes from. */
+const fitSource = (p: McParam) =>
+  fitIndexOf(p) && 'measure' in fitIndexOf(p)! ? 'Chen et al. 2008' : 'Hu & Bentler 1999';
 
 /** A parameter in the menu, with its true value. */
 function paramOption(p: McParam): string {
@@ -1273,6 +1276,19 @@ export function McOptionsForm({
           Measurement checks for CB-SEM (discriminant validity tests of Rönkkö &amp; Cho 2022)
         </label>
       )}
+      {design.estimators.some((e) => e.method === 'cb') && (
+        <label
+          className="check"
+          title="Besides RMSEA > .06: RMSEA against .05 and .10, the lower bound of its 90% confidence interval against .05 (the test of close fit) and the upper bound against .10, each rejecting the model when above (Chen, Curran, Bollen, Kirby & Paxton 2008)."
+        >
+          <input
+            type="checkbox"
+            checked={design.rmseaTests === true}
+            onChange={(ev) => set({ rmseaTests: ev.target.checked ? true : undefined })}
+          />
+          RMSEA cutoffs .05 and .10, with its confidence interval (Chen et al. 2008)
+        </label>
+      )}
       {design.population.constructs.some((c) => c.type === 'composite') && (
         <label
           className="check"
@@ -2012,7 +2028,7 @@ export function McView({ rows: all, design }: { rows: McSummaryRow[]; design: Mc
                     <>
                       Mean: average {fitIndexOf(activeParam)!.label}. Power: share of replications
                       whose {fitIndexOf(activeParam)!.label} misses its cutoff (poor fit if{' '}
-                      {poorFitRule(fitIndexOf(activeParam)!)}; Hu &amp; Bentler 1999), detecting
+                      {poorFitRule(fitIndexOf(activeParam)!)}; {fitSource(activeParam)}), detecting
                       that the estimated model leaves out what the population has (cross-loadings,
                       error correlations or paths). Robust estimators use the robust index.
                     </>
@@ -2020,9 +2036,9 @@ export function McView({ rows: all, design }: { rows: McSummaryRow[]; design: Mc
                     <>
                       Mean: average {fitIndexOf(activeParam)!.label}. Type I: share of replications
                       whose {fitIndexOf(activeParam)!.label} misses its cutoff (poor fit if{' '}
-                      {poorFitRule(fitIndexOf(activeParam)!)}; Hu &amp; Bentler 1999) although the
-                      model is correct. Robust estimators use the robust index. Cutoffs that reject
-                      correct models often at your sample size are too strict for this model.
+                      {poorFitRule(fitIndexOf(activeParam)!)}; {fitSource(activeParam)}) although
+                      the model is correct. Robust estimators use the robust index. Cutoffs that
+                      reject correct models often at your sample size are too strict for this model.
                     </>
                   )
                 ) : activeParam.kind === 'fit' ? (

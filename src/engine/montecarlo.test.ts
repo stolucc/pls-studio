@@ -629,6 +629,63 @@ describe('approximate fit indices', () => {
   });
 });
 
+describe('RMSEA tests (Chen et al. 2008)', () => {
+  it('adds RMSEA against .05 and .10 and its interval bounds when the design asks, each from the replication’s fit', () => {
+    const design: McDesign = {
+      population: { ...pop, crossLoadings: [{ indicator: 'y1', construct: 'X', value: 0.3 }] },
+      estimators: [{ id: 'ML', method: 'cb', estimator: 'ML' }],
+      sampleSizes: [150],
+      replications: 4,
+      seed: 8,
+      alpha: 0.05,
+      bootSamples: 0,
+      mcDraws: 0,
+      rmseaTests: true,
+    };
+    const keys = designParameters(design, buildPopulation(design.population)).map((p) => p.key);
+    expect(keys.filter((k) => k.startsWith('fit:'))).toEqual([
+      'fit:chisq',
+      'fit:cfi',
+      'fit:tli',
+      'fit:rmsea',
+      'fit:srmr',
+      'fit:rmsea05',
+      'fit:rmsea10',
+      'fit:rmseaLow05',
+      'fit:rmseaHigh10',
+    ]);
+    expect(
+      designParameters(
+        { ...design, rmseaTests: undefined },
+        buildPopulation(design.population),
+      ).some((p) => p.key === 'fit:rmsea05'),
+    ).toBe(false);
+    const part = runMcTask({ design, n: 150, start: 0, end: 4 });
+    const at = (k: string) => keys.indexOf(k);
+    for (let r = 0; r < 4; r++) {
+      const data = generateData(
+        buildPopulation(design.population),
+        150,
+        replicationSeed(8, 150, r),
+      );
+      const fit = estimateCb(
+        data,
+        specFromPopulation(design.population, 'factor'),
+        'casewise',
+        'ML',
+      ).fit;
+      const check = (k: string, v: number, cutoff: number) => {
+        expect(part.est[0][at(k)][r]).toBeCloseTo(v, 10);
+        expect(part.sig[0][at(k)][r]).toBe(v > cutoff ? 1 : 0);
+      };
+      check('fit:rmsea05', fit.rmsea, 0.05);
+      check('fit:rmsea10', fit.rmsea, 0.1);
+      check('fit:rmseaLow05', fit.rmseaLow, 0.05);
+      check('fit:rmseaHigh10', fit.rmseaHigh, 0.1);
+    }
+  });
+});
+
 describe('a misspecified population', () => {
   it('turns the fit tests into power, and biases the paths the misspecification touches', () => {
     const design: McDesign = {

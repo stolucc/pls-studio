@@ -243,6 +243,7 @@ export function parseDesign(raw: unknown): McDesign | null {
     ...(raw.cbChecks === true ? { cbChecks: true } : {}),
     ...(raw.factorModel === true ? { factorModel: true } : {}),
     ...(raw.loadings === true ? { loadings: true } : {}),
+    ...(raw.rmseaTests === true ? { rmseaTests: true } : {}),
     ...(raw.stdLv === true ? { stdLv: true } : {}),
     ...(raw.excludeImproper === true ? { excludeImproper: true } : {}),
     ...(isObj(raw.ordinal)

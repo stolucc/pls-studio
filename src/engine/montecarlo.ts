@@ -22,7 +22,14 @@ import {
 } from './mcInference';
 import { mcIndirect } from './mcci';
 import { regressionFit, tCrit } from './mcRegression';
-import { MC_FIT_INDICES, poorFit, type McFitIndex } from './mcFitIndices';
+import {
+  fitMeasureOf,
+  fitRuleOf,
+  MC_FIT_INDICES,
+  MC_RMSEA_TESTS,
+  poorFit,
+  type McFitRule,
+} from './mcFitIndices';
 import {
   CB_ONLY_RULES,
   failsCutoff,
@@ -103,6 +110,8 @@ export interface McDesign {
   ordinal?: McOrdinal;
   /** CB-SEM estimators also report each indicator's standardised loading (off when omitted). */
   loadings?: boolean;
+  /** CB-SEM fit also tested by RMSEA against .05 and .10 and by its 90% CI's bounds (Chen et al. 2008; off when omitted). */
+  rmseaTests?: boolean;
   /** CB-SEM: every factor's variance fixed at 1 (lavaan std.lv) instead of its first loading (R engine only). */
   stdLv?: boolean;
   /** Improper solutions (lavaan's post.check: a negative variance, a correlation above 1) counted but left out of the summaries (kept when omitted). */
@@ -401,6 +410,7 @@ export const designParameters = (design: McDesign, pop: Population): McParam[] =
         design.bootSamples > 0,
         hasCbChecks(design),
         design.loadings === true && design.estimators.some((e) => e.method === 'cb'),
+        design.rmseaTests === true,
       );
 
 /** Each estimated path's difference between the groups (second minus first). */
@@ -434,6 +444,7 @@ export function mcParameters(
   bootstrap = false,
   cbChecks = false,
   withLoadings = false,
+  rmseaTests = false,
 ): McParam[] {
   const C = pop.constructs;
   const out: McParam[] = [];
@@ -441,7 +452,7 @@ export function mcParameters(
     // 1: the estimated model is not the population's, so a rejection is power, not a Type I error.
     const value = pop.misspecified ? 1 : 0;
     out.push({ key: 'fit:chisq', kind: 'fit', from: 'model', to: 'χ² test', value });
-    for (const f of MC_FIT_INDICES)
+    for (const f of [...MC_FIT_INDICES, ...(rmseaTests ? MC_RMSEA_TESTS : [])])
       out.push({ key: `fit:${f.id}`, kind: 'fit', from: 'model', to: f.label, value });
   }
   C.forEach((f, i) =>
@@ -572,11 +583,17 @@ function withMode(spec: ModelSpec, mode: Mode | undefined): ModelSpec {
   return { ...spec, constructs: spec.constructs.map((c) => ({ ...c, mode })) };
 }
 
-/** A fit index of a CB-SEM fit: the robust one where the estimator has it (MLM, MLMV, MLR). */
-function fitIndex(fit: CbFit, id: McFitIndex['id']): number {
+/**
+ * A fit index of a CB-SEM fit: the robust one where the estimator has it (MLM, MLMV, MLR). The RMSEA interval's
+ * bounds have no robust version here: NaN for a robust estimator (the R engine has lavaan's).
+ */
+function fitIndex(fit: CbFit, rule: McFitRule): number {
+  const id = fitMeasureOf(rule);
   if (id === 'cfi') return fit.cfiRobust ?? fit.cfi;
   if (id === 'tli') return fit.tliRobust ?? fit.tli;
   if (id === 'rmsea') return fit.rmseaRobust ?? fit.rmsea;
+  if (id === 'rmsea.ci.lower') return fit.rmseaRobust === undefined ? fit.rmseaLow : NaN;
+  if (id === 'rmsea.ci.upper') return fit.rmseaRobust === undefined ? fit.rmseaHigh : NaN;
   return fit.srmr;
 }
 
@@ -872,9 +889,9 @@ export function runMcTask(
             // (CB-SEM estimates no composites)
             if (p.kind === 'reliability') return;
             if (p.kind === 'fit') {
-              const index = MC_FIT_INDICES.find((f) => `fit:${f.id}` === p.key);
+              const index = fitRuleOf(p.key);
               if (index) {
-                const v = fitIndex(cb.fit, index.id);
+                const v = fitIndex(cb.fit, index);
                 est[ei][pi][k] = v;
                 if (Number.isFinite(v)) sig[ei][pi][k] = poorFit(index, v) ? 1 : 0;
                 return;
