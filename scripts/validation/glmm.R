@@ -6,7 +6,9 @@
 # (sex as a 0/1 column.) A third fit, "uncorrelated", checks the card's interaction terms and uncorrelated random
 # effects: a binary outcome simulated here (60 clusters of 25, a person's x and a cluster's w, their cross-level
 # interaction, random intercept variance 1 and slope variance 0.25, uncorrelated), written as slopes.csv and fitted
-# with y ~ x + w + x:w, random = ~ x || g.
+# with y ~ x + w + x:w, random = ~ x || g. The same model by lme4's glmer with the Laplace approximation ("laplace":
+# (1 | g) + (0 + x | g), bobyqa), the card's other engine, with webR's lme4 2.0-6 (2.1.0 differs by up to 0.001 on
+# this model): put a library with lme4 2.0-6 first, R_LIBS_USER=<that library>:~/.pls-studio-helper/library.
 #   R_LIBS_USER=~/.pls-studio-helper/library Rscript scripts/validation/glmm.R
 suppressPackageStartupMessages({
   library(GLMMadaptive)
@@ -89,7 +91,20 @@ out <- lapply(fits, function(f) {
     converged = f$converged
   )
 })
-out$versions <- list(R = R.version.string, GLMMadaptive = as.character(packageVersion("GLMMadaptive")))
+s <- read.csv("src/engine/__fixtures__/glmm/slopes.csv")
+# (lme4 called by its namespace: attached, its negative.binomial would mask GLMMadaptive's above)
+lf <- lme4::glmer(
+  y ~ x + w + x:w + (1 | g) + (0 + x | g), data = s, family = binomial, nAGQ = 1,
+  control = lme4::glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5, rhoend = 1e-10))
+)
+cf <- summary(lf)$coefficients
+out$laplace <- list(
+  fixed = lapply(seq_len(nrow(cf)), function(i) list(term = rownames(cf)[i], est = cf[i, 1], se = cf[i, 2])),
+  Ddiag = as.data.frame(lme4::VarCorr(lf))$vcov,
+  logLik = as.numeric(logLik(lf)),
+  aic = AIC(lf)
+)
+out$versions <- list(R = R.version.string, GLMMadaptive = as.character(packageVersion("GLMMadaptive")), lme4 = as.character(packageVersion("lme4")))
 writeLines(
   toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE, null = "null"),
   "src/engine/__fixtures__/glmm/reference.json"

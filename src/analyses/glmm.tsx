@@ -109,7 +109,7 @@ export function GlmmView({ r }: { r: GlmmResult }) {
           c(x.est),
           c(x.se),
         ])}
-        note={`Variances and covariances of the random effects across ${r.layout === 'wide' ? 'persons' : 'clusters'}; standard errors by the delta method from GLMMadaptive’s log-Cholesky parameters.`}
+        note={`Variances and covariances of the random effects across ${r.layout === 'wide' ? 'persons' : 'clusters'}; ${r.laplace ? 'lme4 gives no standard errors for them.' : 'standard errors by the delta method from GLMMadaptive’s log-Cholesky parameters.'}`}
       />
       {r.logPhi && (
         <Table
@@ -129,6 +129,10 @@ export function GlmmView({ r }: { r: GlmmResult }) {
             Maximum likelihood with Mplus’s integration rule: {r.quadrature} rectangular points per
             dimension, adaptive (the integration card’s engine, base R), so the estimates and
             log-likelihood are those Mplus prints for its growth model.
+          </>
+        ) : r.laplace ? (
+          <>
+            Maximum likelihood with the Laplace approximation (lme4’s glmer, the bobyqa optimizer).
           </>
         ) : (
           <>
@@ -178,6 +182,7 @@ function Checks({
 
 function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOptions>) {
   const columns = rawData(ctx)?.names ?? [];
+  const [ia, setIa] = useState<string[]>([]);
   if (!columns.length)
     return (
       <div className="empty-results">
@@ -189,7 +194,6 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
   const fixed = wide ? ['time', ...o.predictors] : o.predictors;
   const numeric = wide ? fixed : o.predictors.filter((p) => !o.categorical.includes(p));
   const interactions = o.interactions ?? [];
-  const [ia, setIa] = useState<string[]>([]);
   return (
     <fieldset className="card-options" disabled={disabled}>
       <Choice
@@ -318,9 +322,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
               <span>{t.join(' × ')}</span>
               <button
                 className="btn sm ghost"
-                onClick={() =>
-                  set({ ...o, interactions: interactions.filter((_, k) => k !== i) })
-                }
+                onClick={() => set({ ...o, interactions: interactions.filter((_, k) => k !== i) })}
                 aria-label={`Remove ${t.join(' × ')}`}
               >
                 Remove
@@ -333,9 +335,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
                 <input
                   type="checkbox"
                   checked={ia.includes(n)}
-                  onChange={(e) =>
-                    setIa(e.target.checked ? [...ia, n] : ia.filter((x) => x !== n))
-                  }
+                  onChange={(e) => setIa(e.target.checked ? [...ia, n] : ia.filter((x) => x !== n))}
                 />{' '}
                 {n}
               </label>
@@ -403,32 +403,51 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           </label>
         </>
       )}
-      <div className="field">
-        <label htmlFor="glmm-quad">Quadrature points</label>
-        <input
-          id="glmm-quad"
-          className="input num"
-          type="number"
-          min={1}
-          max={51}
-          value={o.quadrature}
-          onChange={(e) =>
-            set({
-              ...o,
-              quadrature: Math.max(1, Math.min(51, Math.round(Number(e.target.value)) || 11)),
-            })
-          }
-        />
-        <div className="hint">
-          Adaptive Gauss-Hermite points per random effect (GLMMadaptive’s default 11; 1 is the
-          Laplace approximation). The work grows as points^(random effects); check that more points
-          leave the log-likelihood unchanged.
+      {!wide && (o.family === 'binomial' || o.family === 'poisson') && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={o.engine === 'glmer'}
+            onChange={(e) =>
+              set({ ...o, engine: e.target.checked ? 'glmer' : undefined, robust: false })
+            }
+          />
+          <span>
+            Laplace approximation by lme4 (glmer): fast with many random effects and large data,
+            where quadrature’s work grows as points^(random effects); no standard errors for the
+            random effects
+          </span>
+        </label>
+      )}
+      {o.engine !== 'glmer' && (
+        <div className="field">
+          <label htmlFor="glmm-quad">Quadrature points</label>
+          <input
+            id="glmm-quad"
+            className="input num"
+            type="number"
+            min={1}
+            max={51}
+            value={o.quadrature}
+            onChange={(e) =>
+              set({
+                ...o,
+                quadrature: Math.max(1, Math.min(51, Math.round(Number(e.target.value)) || 11)),
+              })
+            }
+          />
+          <div className="hint">
+            Adaptive Gauss-Hermite points per random effect (GLMMadaptive’s default 11; 1 is the
+            Laplace approximation). The work grows as points^(random effects); check that more
+            points leave the log-likelihood unchanged.
+          </div>
         </div>
-      </div>
+      )}
       <label className="check">
         <input
           type="checkbox"
           checked={o.robust}
+          disabled={o.engine === 'glmer'}
           onChange={(e) => set({ ...o, robust: e.target.checked })}
         />
         <span>Robust standard errors (sandwich; Mplus’s MLR)</span>
@@ -496,12 +515,21 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
     };
     if (raw.integration === 'mplus') o.integration = 'mplus';
     if (raw.uncorrelated === true) o.uncorrelated = true;
+    if (
+      raw.engine === 'glmer' &&
+      layout === 'long' &&
+      (o.family === 'binomial' || o.family === 'poisson')
+    )
+      o.engine = 'glmer';
     if (Array.isArray(raw.interactions) && layout === 'long') {
       const numeric = predictors.filter((p) => !o.categorical.includes(p));
       const terms = raw.interactions
         .slice(0, 50)
         .map((t) => names(t))
-        .filter((t) => t.length >= 2 && new Set(t).size === t.length && t.every((x) => numeric.includes(x)));
+        .filter(
+          (t) =>
+            t.length >= 2 && new Set(t).size === t.length && t.every((x) => numeric.includes(x)),
+        );
       if (terms.length) o.interactions = terms;
     }
     if (raw.trials !== undefined && name(raw.trials)) o.trials = name(raw.trials);
@@ -530,6 +558,11 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       if (o.slopes.some((s) => o.categorical.includes(s)))
         return 'A random slope needs a numeric predictor.';
     }
+    if (o.engine === 'glmer') {
+      if (o.layout !== 'long' || !['binomial', 'poisson'].includes(o.family))
+        return 'lme4’s Laplace approximation is available for binomial and Poisson outcomes in long data.';
+      if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';
+    }
     if (o.integration === 'mplus') {
       const b = glmmMplusBlocked(o);
       if (b) return b;
@@ -537,7 +570,11 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
     return missingColumns(ctx, glmmColumns(o), 'Generalized linear mixed model');
   },
   fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, glmmColumns(o), o.integration ? [o.integration] : undefined),
+    columnsFingerprint(
+      ctx,
+      glmmColumns(o),
+      o.integration ? [o.integration] : o.engine ? [o.engine] : undefined,
+    ),
   run: async (o, ctx) =>
     o.integration === 'mplus'
       ? (await import('../rengine/glmmMplus')).glmmMplusR(rawData(ctx)!, o)

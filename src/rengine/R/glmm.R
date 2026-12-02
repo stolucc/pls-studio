@@ -40,6 +40,12 @@ ps_glmm <- function(req_json, export = FALSE) {
   ints <- ps_string_rows(req$interactions)
   # Uncorrelated random effects: a diagonal covariance matrix (GLMMadaptive's ||), only variances estimated.
   uncorrelated <- isTRUE(req$uncorrelated)
+  # The engine: GLMMadaptive (adaptive quadrature), or lme4's glmer (the Laplace approximation) for binary, binomial
+  # and Poisson outcomes in long data.
+  glmer <- identical(req$engine, "glmer")
+  if (glmer && (!family %in% c("binomial", "poisson") || layout != "long" || isTRUE(req$robust))) {
+    stop("lme4's Laplace approximation is available for binomial and Poisson outcomes in long data, without robust standard errors.")
+  }
   if (!zi && (length(zif) || zir)) stop("Zero-part effects need a zero-inflated family.")
   k <- req$quadrature %||% 11
   if (!(is.numeric(k) && length(k) == 1 && k == round(k) && k >= 1 && k <= 51)) {
@@ -147,7 +153,34 @@ ps_glmm <- function(req_json, export = FALSE) {
     if (zi) sprintf(", zi_fixed = ~ %s%s", rhs(zf), if (zir) sprintf(", zi_random = ~ 1 | %s", idv) else "") else "",
     as.integer(k)
   )
-  body <- c(
+  if (glmer) {
+    # (lme4's random-effect terms: one term with the intercept and the slopes, or one term each when uncorrelated)
+    rand <- if (uncorrelated && length(rs)) {
+      paste(c(sprintf("(1 | %s)", idv), sprintf("(0 + %s | %s)", rs, idv)), collapse = " + ")
+    } else {
+      sprintf("(%s | %s)", paste(c("1", rs), collapse = " + "), idv)
+    }
+    call <- sprintf(
+      "fit <- glmer(%s ~ %s + %s, data = d, family = %s, nAGQ = 1, control = glmerControl(optimizer = \"bobyqa\", optCtrl = list(maxfun = 1e5, rhoend = 1e-10)))",
+      lhs,
+      rhs(fixed),
+      rand,
+      family
+    )
+  }
+  body <- if (glmer) {
+    c(
+      "suppressPackageStartupMessages(library(lme4))", prep,
+      "# Maximum likelihood with the Laplace approximation (lme4's glmer, nAGQ = 1; the bobyqa optimizer).",
+      call,
+      "V <- as.matrix(vcov(fit))  # standard errors from the inverse Hessian",
+      "# The random effects' variances (and covariances): lme4 gives no standard errors for them.",
+      "vc <- as.data.frame(VarCorr(fit))",
+      "re <- data.frame(a = vc$var1, b = ifelse(is.na(vc$var2), vc$var1, vc$var2), est = vc$vcov, se = NA_real_)",
+      "conv <- fit@optinfo$conv$lme4",
+      "converged <- is.null(conv$code) && !length(conv$messages)"
+    )
+  } else c(
     "suppressPackageStartupMessages(library(GLMMadaptive))", prep,
     sprintf(
       "# Adaptive Gauss-Hermite quadrature with %d points per random effect; maximum likelihood (with tighter",
@@ -165,9 +198,10 @@ ps_glmm <- function(req_json, export = FALSE) {
     if (uncorrelated && length(rs)) "re <- re[re$a == re$b, , drop = FALSE]  # (uncorrelated: the covariances are 0 by design)"
   )
   inputs <- list(data = fr$data)
+  pkg <- if (glmer) "lme4" else "GLMMadaptive"
   if (export) {
     return(ps_script(
-      sprintf("Generalized linear mixed model (%s, GLMMadaptive)", family), "GLMMadaptive", inputs, body,
+      sprintf("Generalized linear mixed model (%s, %s)", family, pkg), pkg, inputs, body,
       c("summary(fit)", "re", "logLik(fit)")
     ))
   }
@@ -198,7 +232,7 @@ ps_glmm <- function(req_json, export = FALSE) {
       list(term = term(names(beta)[i]), est = unname(beta[i]), se = se, z = z, p = 2 * stats::pnorm(-abs(z)))
     })
   }
-  b <- fixef(fit)
+  b <- if (glmer) lme4::fixef(fit) else fixef(fit)
   fixedTab <- tab(b, match(names(b), colnames(V)))
   zeroTab <- if (zi) {
     g <- fixef(fit, sub_model = "zero_part")
@@ -210,10 +244,11 @@ ps_glmm <- function(req_json, export = FALSE) {
   random <- lapply(seq_len(nrow(re)), function(i) {
     list(
       a = term(re$a[i]), b = if (re$a[i] == re$b[i]) NULL else term(re$b[i]),
-      zeroA = startsWith(re$a[i], "zi_"), zeroB = startsWith(re$b[i], "zi_"), est = re$est[i], se = re$se[i]
+      zeroA = startsWith(re$a[i], "zi_"), zeroB = startsWith(re$b[i], "zi_"), est = re$est[i],
+      se = if (is.na(re$se[i])) NULL else re$se[i]
     )
   })
-  phi <- if (!is.null(fit$phis)) {
+  phi <- if (!glmer && !is.null(fit$phis)) {
     at <- grep("^phi_", colnames(V))
     list(est = unname(fit$phis[1]), se = sqrt(max(V[at[1], at[1]], 0)))
   } else {
@@ -225,8 +260,9 @@ ps_glmm <- function(req_json, export = FALSE) {
     layout = layout,
     n = nrow(env$d),
     clusters = length(unique(env$d[[idv]])),
-    quadrature = as.integer(k),
+    quadrature = if (glmer) 1L else as.integer(k),
     robust = robust,
+    laplace = glmer,
     fixed = fixedTab,
     zero = zeroTab,
     random = random,
@@ -235,8 +271,8 @@ ps_glmm <- function(req_json, export = FALSE) {
     npar = attr(ll, "df"),
     aic = stats::AIC(fit),
     bic = stats::BIC(fit),
-    converged = isTRUE(fit$converged),
+    converged = if (glmer) isTRUE(env$converged) else isTRUE(fit$converged),
     warnings = env$.warnings,
-    engine = ps_engine("GLMMadaptive")
+    engine = ps_engine(pkg)
   ))
 }

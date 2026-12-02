@@ -1,7 +1,8 @@
 // The GLMM card's negative binomial and zero-inflated negative binomial families against GLMMadaptive run natively
 // (scripts/validation/glmm.R) on its vignette's simulated data: fixed effects, the zero part, the random-intercept
 // variance, the dispersion and the log-likelihood. (Poisson, ZIP and binomial: examples mplus-ex6.6, ex6.7, glmmadaptive-cbpp.)
-// Also a cross-level interaction term with uncorrelated random effects (R's ||) on a simulated binary outcome.
+// Also a cross-level interaction term with uncorrelated random effects (R's ||) on a simulated binary outcome, by
+// GLMMadaptive and by the card's other engine, lme4's glmer with the Laplace approximation.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +18,7 @@ const FX = join(__dirname, '..', 'engine', '__fixtures__', 'glmm');
 const data = parseCsv(readFileSync(join(FX, 'zinb.csv'), 'utf8')).dataset;
 type Coef = { term: string; est: number; se: number };
 const ref = JSON.parse(readFileSync(join(FX, 'reference.json'), 'utf8')) as Record<
-  'negbin' | 'zinb' | 'uncorrelated',
+  'negbin' | 'zinb' | 'uncorrelated' | 'laplace',
   {
     fixed: Coef[];
     zero: Coef[] | null;
@@ -28,6 +29,9 @@ const ref = JSON.parse(readFileSync(join(FX, 'reference.json'), 'utf8')) as Reco
     aic: number;
   }
 >;
+const refVersions = (
+  JSON.parse(readFileSync(join(FX, 'reference.json'), 'utf8')) as { versions: { lme4: string } }
+).versions;
 /** GLMMadaptive's names as the card's. */
 const term = (t: string) => (t === '(Intercept)' ? 'Intercept' : t.replace(':', ' × '));
 const input = (family: GlmmFamily, outcome: string): GlmmInput => ({
@@ -106,5 +110,40 @@ describe('GLMM card (GLMMadaptive)', () => {
     ]);
     r.random.forEach((x, i) => expect(x.est, `variance of ${x.a}`).toBeCloseTo(want.Ddiag[i], 5));
     expect(r.logLik, 'log-likelihood').toBeCloseTo(want.logLik, 5);
+  }, 900_000);
+
+  it('the Laplace engine equals lme4’s glmer natively, the random effects without standard errors', async () => {
+    const slopes = parseCsv(readFileSync(join(FX, 'slopes.csv'), 'utf8')).dataset;
+    const r = await glmmR(slopes, {
+      ...input('binomial', 'y'),
+      cluster: 'g',
+      predictors: ['x', 'w'],
+      interactions: [['x', 'w']],
+      slopes: ['x'],
+      uncorrelated: true,
+      engine: 'glmer',
+    });
+    const want = ref.laplace;
+    // (the reference is lme4 2.0-6, webR's; desktop R's lme4 2.1.0 lands up to 0.001 away on this model, so
+    // another version is held to 2 decimals instead of 5)
+    const digits = r.engine.version === refVersions.lme4 ? 5 : 2;
+    expect(r.laplace).toBe(true);
+    expect(r.converged).toBe(true);
+    expect(r.engine.package).toBe('lme4');
+    expect(r.fixed.map((f) => f.term)).toEqual(want.fixed.map((w) => term(w.term)));
+    for (const w of want.fixed) {
+      const mine = r.fixed.find((f) => f.term === term(w.term))!;
+      expect(mine.est, w.term).toBeCloseTo(w.est, digits);
+      expect(mine.se, `SE of ${w.term}`).toBeCloseTo(w.se, digits);
+    }
+    expect(r.random.map((x) => [x.a, x.b, x.se])).toEqual([
+      ['Intercept', undefined, null],
+      ['x', undefined, null],
+    ]);
+    r.random.forEach((x, i) =>
+      expect(x.est, `variance of ${x.a}`).toBeCloseTo(want.Ddiag[i], digits),
+    );
+    expect(r.logLik, 'log-likelihood').toBeCloseTo(want.logLik, digits - 1);
+    expect(r.aic, 'AIC').toBeCloseTo(want.aic, digits - 2);
   }, 900_000);
 });

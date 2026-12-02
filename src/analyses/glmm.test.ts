@@ -175,4 +175,31 @@ describe('the GLMM card', () => {
     });
     expect(glmm.blocked(wide, ctx)).toContain('correlated');
   });
+  it('fits by lme4’s Laplace approximation only for binomial and Poisson outcomes in long data, without robust SEs', () => {
+    const o = glmm.parseOptions({
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x'],
+      family: 'binomial',
+      engine: 'glmer',
+    })!;
+    expect(o.engine).toBe('glmer');
+    expect(glmmRequest(data, o)).toMatchObject({ engine: 'glmer' });
+    expect(glmmRequest(data, long())).not.toHaveProperty('engine');
+    expect(
+      glmm.parseOptions({ outcome: 'y', cluster: 'g', family: 'negbin', engine: 'glmer' }),
+    ).not.toHaveProperty('engine');
+    expect(
+      glmm.parseOptions({
+        layout: 'wide',
+        occasions: ['u1', 'u2'],
+        family: 'poisson',
+        engine: 'glmer',
+      }),
+    ).not.toHaveProperty('engine');
+    expect(glmm.blocked(o, ctx)).toBeNull();
+    expect(glmm.blocked({ ...o, robust: true }, ctx)).toContain('GLMMadaptive');
+    expect(glmm.blocked({ ...o, family: 'zip' }, ctx)).toContain('binomial and Poisson');
+    expect(glmm.fingerprint(o, ctx)).not.toBe(glmm.fingerprint({ ...o, engine: undefined }, ctx));
+  });
 });

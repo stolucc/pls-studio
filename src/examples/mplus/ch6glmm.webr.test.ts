@@ -34,7 +34,7 @@ it.each([['ex6.6'], ['ex6.7']])(
         (x) =>
           x.a === a && x.b === b && x.zeroA === zeroA && (b === undefined || x.zeroB === zeroB),
       )!;
-    const rows: [string, { est: number; se: number }, { est: number; se: number }][] =
+    const rows: [string, { est: number; se: number | null }, { est: number; se: number }][] =
       key === 'ex6.6'
         ? [
             ['i mean', fx('Intercept'), est('i', '~1')],
@@ -62,7 +62,7 @@ it.each([['ex6.6'], ['ex6.7']])(
     const tol = { est: 0.001, se: 0.001, logl: 0.002 };
     for (const [label, mine, m] of rows) {
       near(label, mine.est, m.est, label === 'ii variance' ? 0.004 : tol.est);
-      near(`SE of ${label}`, mine.se, m.se, tol.se);
+      near(`SE of ${label}`, mine.se ?? NaN, m.se, tol.se);
     }
     near('log-likelihood', r.logLik, want.fit.logl!, tol.logl);
     near('AIC', r.aic, want.fit.aic!, 2 * tol.logl);

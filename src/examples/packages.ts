@@ -2655,7 +2655,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     description:
       '135,508 people in 59 countries (World Values Survey and European Values Study, as Ruiter & van Tubergen 2009 and Snijders & Bosker 2012 use them; Turkey’s 1,103 left out, as in McNeish et al.’s N): whether a person attends religious services at least weekly, by sex, income, education (the age at which the person left school), marital status and their country’s Gini index, tertiary enrolment and urbanisation, with two interactions of sex. The predictors but sex, income and marital status are grand-mean centred (the _c columns). The data are not distributed with the app (no licence stated): they are downloaded from the book’s site when the example opens. glm(binomial) with the standard errors clustered by country (sandwich’s vcovCL): the estimates of a GEE with an independent working correlation, population-averaged. Opens its card on the Analyses tab.',
     shows:
-      'Table 7’s GEE column to its printed decimals: the intercept −1.46 (SE .148 printed, .149 here), female .39, divorced −.63, widowed .29, education −.05 with SE .022; the clustered SEs are 2.5 to 5.5 times the naive ones for the person-level predictors (female .040 against .014). Widowed is .283, printed .29. The coefficients are population-averaged: the paper’s multilevel model, cluster-specific, has larger ones (female .46).',
+      'Table 7’s GEE column to its printed decimals: the intercept −1.46 (SE .148 printed, .149 here), female .39, divorced −.63, widowed .29, education −.05 with SE .022; the clustered SEs are 2.5 to 5.5 times the naive ones for the person-level predictors (female .040 against .014). Widowed is .283, printed .29. The coefficients are population-averaged, so they are smaller than the HLM example’s cluster-specific ones (female .39 against .46).',
     data: { package: 'stats', name: 'Snijders & Bosker (2012), religious attendance', remote: RELIGION_DATA },
     constructs: [],
     paths: [],
@@ -2674,6 +2674,54 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       weights: '',
       se: 'cluster',
       cluster: 'COUNTRY',
+    },
+    tags: ['Multilevel', 'Clustered data'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'mcneish2017-religion-hlm',
+    package: 'GLMMadaptive',
+    title: 'Religious attendance in 59 countries: multilevel logistic regression',
+    source: 'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
+    links: [
+      { label: 'McNeish, Stapleton & Silverman (2017)', url: 'https://doi.org/10.1037/met0000078' },
+      {
+        label: 'Snijders & Bosker (2012), Multilevel Analysis, 2nd ed., Sections 17.2–3 (the data)',
+        url: 'https://www.stats.ox.ac.uk/~snijders/mlbook.htm',
+      },
+      {
+        label: 'Ruiter & van Tubergen (2009), American Journal of Sociology 115(3)',
+        url: 'https://doi.org/10.1086/603536',
+      },
+    ],
+    description:
+      '135,508 people in 59 countries (World Values Survey and European Values Study, as Ruiter & van Tubergen 2009 and Snijders & Bosker 2012 use them; Turkey’s 1,103 left out, as in McNeish et al.’s N): whether a person attends religious services at least weekly, by sex, income, education (the age at which the person left school), marital status and their country’s Gini index, tertiary enrolment and urbanisation, with two interactions of sex. The predictors but sex, income and marital status are grand-mean centred (the _c columns). The data are not distributed with the app (no licence stated): they are downloaded from the book’s site when the example opens. A random intercept and random slopes of sex and income per country, uncorrelated (SAS’s TYPE = VC, as McNeish et al. chose), by maximum likelihood with the Laplace approximation (lme4’s glmer): cluster-specific coefficients. Opens its card on the Analyses tab.',
+    shows:
+      'Table 7’s HLM columns (the paper prints adaptive quadrature with 10 points and says the Laplace approximation agreed with it to the second decimal): every slope and its SE to the printed decimals, female .46 (SE .044), income −.09, divorced −.53, widowed .46, female × education −.04, and the slope variances of sex and income (.088 and .014 against .090 and .014). Female × Gini has p = .17, as the paper’s AGQ column, not the .035 of its PQL column, whose standard errors do not fit its own slope variances. Not reproduced: the intercept, −1.73 against −1.81, and its variance, 1.59 against 1.49, with the p of college enrolment and urbanisation that follow (.09 and .51 against .075 and .478); GLMMadaptive’s 10-point quadrature gives −1.70 and 1.64, no nearer. The coefficients are cluster-specific, larger than the GEE example’s population-averaged ones (female .46 against .39).',
+    data: { package: 'GLMMadaptive', name: 'Snijders & Bosker (2012), religious attendance', remote: RELIGION_DATA },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'glmm',
+      layout: 'long',
+      outcome: 'religiousattendance',
+      cluster: 'COUNTRY',
+      occasions: [],
+      times: [],
+      predictors: ['FEMALE', 'gini_c', 'tertiaryschoolenrollment_c', 'urbanization_c', 'educationallevel_c', 'income', 'SINGLE', 'DIVORCED', 'widowed'],
+      categorical: [],
+      interactions: [
+        ['FEMALE', 'gini_c'],
+        ['FEMALE', 'educationallevel_c'],
+      ],
+      slopes: ['FEMALE', 'income'],
+      uncorrelated: true,
+      family: 'binomial',
+      ziPredictors: [],
+      ziRandom: false,
+      quadrature: 11,
+      robust: false,
+      engine: 'glmer',
     },
     tags: ['Multilevel', 'Clustered data'],
     settings: CB('ML'),

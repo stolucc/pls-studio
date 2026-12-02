@@ -36,6 +36,8 @@ export interface GlmmInput {
   interactions?: string[][];
   /** The random effects uncorrelated (a diagonal covariance matrix: GLMMadaptive's ||). */
   uncorrelated?: boolean;
+  /** 'glmer': lme4's Laplace approximation (binomial and Poisson, long data, no robust SEs); absent: GLMMadaptive. */
+  engine?: 'glmer';
   family: GlmmFamily;
   /** Zero-inflated families: predictors of the zero part (wide data may name "time"), and a random intercept in it. */
   ziPredictors: string[];
@@ -64,11 +66,20 @@ export interface GlmmResult {
   clusters: number;
   quadrature: number;
   robust: boolean;
+  /** Fitted by lme4's glmer with the Laplace approximation (the random effects then have no standard errors). */
+  laplace?: boolean;
   fixed: GlmmCoef[];
   /** Zero-inflated families: the zero part (logit of a structural zero). */
   zero?: GlmmCoef[];
   /** Variances (b absent) and covariances of the random effects; zeroA / zeroB: the effect is in the zero part. */
-  random: { a: string; b?: string; zeroA: boolean; zeroB: boolean; est: number; se: number }[];
+  random: {
+    a: string;
+    b?: string;
+    zeroA: boolean;
+    zeroB: boolean;
+    est: number;
+    se: number | null;
+  }[];
   /** Negative binomial: the log of the dispersion parameter θ (variance μ + μ²/θ). */
   logPhi?: { est: number; se: number };
   logLik: number;
@@ -104,6 +115,7 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
     quadrature: o.quadrature,
     robust: o.robust,
     ...(o.uncorrelated ? { uncorrelated: true } : {}),
+    ...(o.engine === 'glmer' ? { engine: 'glmer' } : {}),
     ...(o.layout === 'wide'
       ? {
           occasions: o.occasions,
@@ -122,15 +134,23 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
 }
 
 export async function glmmR(data: Dataset, o: GlmmInput): Promise<GlmmResult> {
-  const raw = await rCall<Record<string, any>>('ps_glmm', glmmRequest(data, o), 'GLMMadaptive');
+  const raw = await rCall<Record<string, any>>(
+    'ps_glmm',
+    glmmRequest(data, o),
+    o.engine === 'glmer' ? 'lme4' : 'GLMMadaptive',
+  );
   return {
     ...raw,
     fixed: rList<GlmmCoef>(raw.fixed),
     ...(raw.zero != null ? { zero: rList<GlmmCoef>(raw.zero) } : {}),
-    random: rList<any>(raw.random).map((x) => ({ ...x, ...(x.b == null ? { b: undefined } : {}) })),
+    random: rList<any>(raw.random).map((x) => ({
+      ...x,
+      ...(x.b == null ? { b: undefined } : {}),
+      se: x.se ?? null,
+    })),
     ...(raw.logPhi != null ? { logPhi: raw.logPhi } : {}),
     warnings: rStrings(raw.warnings),
   } as GlmmResult;
 }
 export const glmmScriptR = (data: Dataset, o: GlmmInput) =>
-  rScript('ps_glmm', glmmRequest(data, o), 'GLMMadaptive');
+  rScript('ps_glmm', glmmRequest(data, o), o.engine === 'glmer' ? 'lme4' : 'GLMMadaptive');
