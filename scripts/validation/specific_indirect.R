@@ -6,7 +6,10 @@
 # again in every bootstrap sample, from that sample's means: other draws, same estimates).
 # Writes src/engine/__fixtures__/mediation/seminr_specific.json; src/rengine/specificIndirect.webr.test.ts
 # bootstraps the same model through the app (seminr, native R) and compares.
-#   Rscript scripts/validation/specific_indirect.R   (with seminr installed)
+# seminr's interval limits are R's default quantile (type 7); the app's are boot.ci's (Davison & Hinkley
+# 1997, eq. 5.8). So each chain also gets boot.ci's limits on the same draws (bootCiLow, bootCiHigh), from
+# boot's own norm.inter.
+#   Rscript scripts/validation/specific_indirect.R   (with seminr and boot installed)
 suppressPackageStartupMessages({
   library(jsonlite)
   library(seminr)
@@ -48,10 +51,17 @@ chains <- list(
   c("QUAL", "LIKE", "CUSA", "CUSL"),
   c("ATTR", "COMP", "CUSA", "CUSL")
 )
+# The draws of a chain's product, as specific_effect_significance forms them.
+draws <- function(ch) {
+  out <- rep(1, dim(boot$boot_paths)[3])
+  for (i in seq_len(length(ch) - 1)) out <- out * boot$boot_paths[ch[i], ch[i + 1], ]
+  out
+}
 one <- function(ch) {
   k <- length(ch)
   through <- ch[2:(k - 1)]
   s <- specific_effect_significance(boot, from = ch[1], through = through, to = ch[k], alpha = 0.05)
+  limits <- boot:::norm.inter(draws(ch), c(0.025, 0.975))[, 2]
   list(
     chain = ch,
     original = unname(s[1, "Original Est."]),
@@ -59,7 +69,9 @@ one <- function(ch) {
     sd = unname(s[1, "Bootstrap SD"]),
     t = unname(s[1, "T Stat."]),
     ciLow = unname(s[1, "2.5% CI"]),
-    ciHigh = unname(s[1, "97.5% CI"])
+    ciHigh = unname(s[1, "97.5% CI"]),
+    bootCiLow = limits[1],
+    bootCiHigh = limits[2]
   )
 }
 direct <- function(from, to) {
@@ -74,6 +86,7 @@ direct <- function(from, to) {
 }
 out <- list(
   seminr = as.character(packageVersion("seminr")),
+  boot = as.character(packageVersion("boot")),
   nboot = 500,
   seed = 123,
   specific = lapply(chains, one),

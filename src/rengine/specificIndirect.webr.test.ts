@@ -1,7 +1,8 @@
 // Specific indirect effects of the PLS bootstrap (boot.R, PS_SPECIFIC_INDIRECT): per draw, the product
 // of the path coefficients along each chain X -> M (-> M2 ...) -> Y.
 // - seminr (desktop R: seminr's bootstrap needs worker processes): equal to seminr's own
-//   specific_effect_significance() on the corporate reputation model (scripts/validation/specific_indirect.R).
+//   specific_effect_significance() on the corporate reputation model (scripts/validation/specific_indirect.R),
+//   with boot.ci's interval limits on seminr's draws.
 // - cSEM: each original is the product of its paths; the specific effects of a pair add up to cSEM's
 //   indirect effect; a pair with one chain has the same bootstrap distribution as cSEM's indirect effect
 //   (also with BCa intervals, whose jackknife gets the same columns).
@@ -100,7 +101,9 @@ describe('specific indirect effects (seminr, desktop R)', () => {
         { kind: 'plsBoot', pkg: 'seminr', options, boot },
         () => '',
       );
-      // Same draws (seminr's own bootstrap): only floating-point rounding of the products differs.
+      // Same draws (seminr's own bootstrap): only floating-point rounding of the products differs. The
+      // interval limits are boot.ci's (boot's norm.inter on the same draws); seminr's own, R's default
+      // quantile, differ from them by at most about one order statistic of the draws.
       for (const e of ref.specific) {
         const s = statOf(r.stats, `specific:${(e.chain as string[]).join(':')}`);
         const what = (e.chain as string[]).join(' → ');
@@ -108,8 +111,10 @@ describe('specific indirect effects (seminr, desktop R)', () => {
         near(`${what}: bootstrap mean`, s.mean, e.mean, 1e-9);
         near(`${what}: bootstrap SD`, s.sd, e.sd, 1e-9);
         near(`${what}: t`, s.t, e.t, 1e-7);
-        near(`${what}: 2.5% limit`, s.ciLow, e.ciLow, 1e-9);
-        near(`${what}: 97.5% limit`, s.ciHigh, e.ciHigh, 1e-9);
+        near(`${what}: 2.5% limit`, s.ciLow, e.bootCiLow, 1e-9);
+        near(`${what}: 97.5% limit`, s.ciHigh, e.bootCiHigh, 1e-9);
+        near(`${what}: 2.5% limit, as seminr's`, s.ciLow, e.ciLow, 0.1 * e.sd);
+        near(`${what}: 97.5% limit, as seminr's`, s.ciHigh, e.ciHigh, 0.1 * e.sd);
       }
       const has = new Set(spec.paths.map((p) => `${p.from}>${p.to}`));
       const pairs = mediationPairs(
