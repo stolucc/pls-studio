@@ -18,6 +18,8 @@ export function glmmMplusBlocked(o: GlmmInput): string | null {
   if (o.slopes.some((s) => s !== 'time'))
     return 'With Mplus’s integration rule the random slope is that of time.';
   if (o.quadrature > 50) return 'Mplus’s rule: at most 50 points per dimension.';
+  if (o.uncorrelated)
+    return 'With Mplus’s integration rule the random intercept and slope are correlated (use GLMMadaptive).';
   if ([...o.occasions, ...o.predictors].some((c) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(c)))
     return 'Mplus’s integration rule needs column names of letters, digits and _ (rename the columns or use GLMMadaptive).';
   return null;

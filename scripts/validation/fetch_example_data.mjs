@@ -10,6 +10,9 @@
 //   .cache/osf/<key>.json        each pinned OSF file (OSF_SOURCES), checked against its SHA-256 and read by the app's
 //                                own R reader (src/rengine/R/common.R ps_read_data) in desktop R; the download in
 //                                .cache/osf/src/. R needs haven: R_LIBS defaults to the helper's library.
+//   .cache/snijders/religion.csv each pinned zip archive of two tables (PINNED_SOURCES), checked against its SHA-256
+//                                and merged as the app merges them (src/examples/remote/tables.ts); the archive in
+//                                .cache/<dir>/src/.
 //
 // The conversion is the app's own (src/examples/remote/convert.ts), so this script is the single source of the cache.
 // Reshapes (ex6.19's person-period data, ex9.16's DATA WIDETOLONG) are applied in code after loading, by the app and
@@ -26,9 +29,12 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freeFormatCsv, latin1, mplusInput } from '../../src/examples/remote/convert.ts';
+import { mergeTablesCsv } from '../../src/examples/remote/tables.ts';
+import { zipEntries, zipEntry } from '../../src/examples/remote/unzip.ts';
 import {
   mplusInputPath,
   OSF_SOURCES,
+  PINNED_SOURCES,
   STATMODEL_BASE,
   statmodelPath,
   URL_SOURCES,
@@ -152,6 +158,29 @@ async function osfSource(r) {
   return write(out, json, `${r.file}: ${r.fileName} (${r.download})`);
 }
 
+/** A pinned zip archive of two tables: the archive must be the pinned one (SHA-256); no redirect is followed. */
+async function pinnedSource(r) {
+  const out = join(CACHE, r.file);
+  const name = r.url.split('/').pop();
+  const bytes = new Uint8Array(await raw(join(dirname(out), 'src'), name, r.url));
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (hash !== r.sha256) throw new Error(`${name}: SHA-256 ${hash}, not the pinned ${r.sha256}`);
+  const entries = zipEntries(bytes);
+  const table = async (entry) => {
+    const e = entries.get(entry);
+    if (!e) throw new Error(`${name} has no ${entry}`);
+    return latin1(await zipEntry(bytes, e));
+  };
+  const { csv, rows } = mergeTablesCsv(
+    await table(r.level1),
+    await table(r.level2),
+    r.by,
+    r.drop,
+    [r.level1, r.level2],
+  );
+  return write(out, csv, `${r.file}: ${rows} rows (${r.url})`);
+}
+
 const keys = [...new Set([...(only ? [] : mplusKeys()), ...named])].sort((a, b) =>
   a.localeCompare(b, 'en', { numeric: true }),
 );
@@ -159,6 +188,7 @@ const jobs = [
   ...keys.map((k) => () => mplusExample(k)),
   ...(only ? [] : URL_SOURCES.map((r) => () => urlSource(r))),
   ...(only ? [] : OSF_SOURCES.map((r) => () => osfSource(r))),
+  ...(only ? [] : PINNED_SOURCES.map((r) => () => pinnedSource(r))),
 ];
 let failed = 0;
 // A few at a time: statmodel.com is one small server.
@@ -176,6 +206,6 @@ await Promise.all(
   }),
 );
 console.log(
-  `Example data: ${keys.length} Mplus examples and ${only ? 0 : URL_SOURCES.length + OSF_SOURCES.length} other sources in ${CACHE}${failed ? `; ${failed} failed` : ''}.`,
+  `Example data: ${keys.length} Mplus examples and ${only ? 0 : URL_SOURCES.length + OSF_SOURCES.length + PINNED_SOURCES.length} other sources in ${CACHE}${failed ? `; ${failed} failed` : ''}.`,
 );
 if (failed) process.exit(1);

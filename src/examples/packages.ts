@@ -43,7 +43,7 @@ import { MPLUS_EXAMPLES } from './mplus';
 import { CARD_EXAMPLES } from './cards';
 import { parseLavaanSyntax } from '../model/syntax';
 import { namesIn, parseExpr } from '../model/expr';
-import { BURGOYNE_DATA, type RemoteData } from './remote/source';
+import { BURGOYNE_DATA, RELIGION_DATA, type RemoteData } from './remote/source';
 
 export type ExamplePackage =
   | 'lavaan'
@@ -2632,6 +2632,48 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       weights: '',
       se: 'cluster',
       cluster: 'School',
+    },
+    tags: ['Multilevel', 'Clustered data'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'mcneish2017-religion-gee',
+    package: 'stats',
+    title: 'Religious attendance in 59 countries: logistic regression with cluster-robust standard errors',
+    source: 'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
+    links: [
+      { label: 'McNeish, Stapleton & Silverman (2017)', url: 'https://doi.org/10.1037/met0000078' },
+      {
+        label: 'Snijders & Bosker (2012), Multilevel Analysis, 2nd ed., Sections 17.2–3 (the data)',
+        url: 'https://www.stats.ox.ac.uk/~snijders/mlbook.htm',
+      },
+      {
+        label: 'Ruiter & van Tubergen (2009), American Journal of Sociology 115(3)',
+        url: 'https://doi.org/10.1086/603536',
+      },
+    ],
+    description:
+      '135,508 people in 59 countries (World Values Survey and European Values Study, as Ruiter & van Tubergen 2009 and Snijders & Bosker 2012 use them; Turkey’s 1,103 left out, as in McNeish et al.’s N): whether a person attends religious services at least weekly, by sex, income, education (the age at which the person left school), marital status and their country’s Gini index, tertiary enrolment and urbanisation, with two interactions of sex. The predictors but sex, income and marital status are grand-mean centred (the _c columns). The data are not distributed with the app (no licence stated): they are downloaded from the book’s site when the example opens. glm(binomial) with the standard errors clustered by country (sandwich’s vcovCL): the estimates of a GEE with an independent working correlation, population-averaged. Opens its card on the Analyses tab.',
+    shows:
+      'Table 7’s GEE column to its printed decimals: the intercept −1.46 (SE .148 printed, .149 here), female .39, divorced −.63, widowed .29, education −.05 with SE .022; the clustered SEs are 2.5 to 5.5 times the naive ones for the person-level predictors (female .040 against .014). Widowed is .283, printed .29. The coefficients are population-averaged: the paper’s multilevel model, cluster-specific, has larger ones (female .46).',
+    data: { package: 'stats', name: 'Snijders & Bosker (2012), religious attendance', remote: RELIGION_DATA },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'regression',
+      family: 'binomial',
+      link: 'logit',
+      outcome: 'religiousattendance',
+      predictors: ['FEMALE', 'gini_c', 'tertiaryschoolenrollment_c', 'urbanization_c', 'educationallevel_c', 'income', 'SINGLE', 'DIVORCED', 'widowed'],
+      categorical: [],
+      interactions: [
+        ['FEMALE', 'gini_c'],
+        ['FEMALE', 'educationallevel_c'],
+      ],
+      trials: '',
+      weights: '',
+      se: 'cluster',
+      cluster: 'COUNTRY',
     },
     tags: ['Multilevel', 'Clustered data'],
     settings: CB('ML'),

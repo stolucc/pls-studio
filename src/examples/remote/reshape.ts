@@ -10,9 +10,31 @@ const column = (d: Dataset, name: string) => {
   return d.cols[i];
 };
 
-/** The reshaped data: id and period (or repetition) first, then the long columns, then the others in their order. */
+/**
+ * The reshaped data. Long forms: id and period (or repetition) first, then the long columns, then the others in their
+ * order. Centring: the data with the centred copies added at the end.
+ */
 export function reshape(d: Dataset, r: Reshape): Dataset {
   const n = d.cols[0]?.length ?? 0;
+  if (r.kind === 'centre') {
+    // (each new column after the others; the mean over the rows with a value, a missing value kept missing)
+    const added = r.columns.map((k) => {
+      const c = column(d, k);
+      let sum = 0;
+      let count = 0;
+      for (const v of c)
+        if (!Number.isNaN(v)) {
+          sum += v;
+          count++;
+        }
+      const mean = sum / count;
+      return Float64Array.from(c, (v) => v - mean);
+    });
+    const names = r.columns.map((k) => `${k}${r.suffix}`);
+    if (names.some((k) => d.names.includes(k)))
+      throw new Error(`The data already have a column ${names.find((k) => d.names.includes(k))}.`);
+    return { ...d, names: [...d.names, ...names], cols: [...d.cols, ...added] };
+  }
   if (r.kind === 'personPeriod') {
     const events = r.events.map((e) => column(d, e));
     const others = d.names.filter((k) => !r.events.includes(k));

@@ -6,9 +6,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadLinks, fetchOsf, importedDataset, remoteDataset, sha256Hex } from './load';
+import { mergeTablesCsv } from './tables';
 import {
   BURGOYNE_DATA,
   OSF_SOURCES,
+  PINNED_SOURCES,
+  RELIGION_DATA,
   RICLPM_DATA,
   remoteCacheFile,
   remoteHost,
@@ -307,5 +310,127 @@ describe('downloaded example data', () => {
     expect(remoteCacheFile(RICLPM_DATA)).toBe('riclpm/RICLPM.csv');
     expect(remoteCacheFile({ kind: 'mplus', example: '6.19' })).toBe('mplus/ex6.19.csv');
     expect(OSF_SOURCES).toEqual([BURGOYNE_DATA]);
+  });
+});
+
+/** A zip archive of stored (uncompressed) files, as unzip.ts reads it. */
+function storedZip(files: Record<string, string>): Uint8Array {
+  const enc = new TextEncoder();
+  const parts: number[] = [];
+  const central: number[] = [];
+  const u16 = (a: number[], v: number) => a.push(v & 0xff, (v >> 8) & 0xff);
+  const u32 = (a: number[], v: number) => a.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff);
+  let count = 0;
+  for (const [name, body] of Object.entries(files)) {
+    const n = enc.encode(name);
+    const b = enc.encode(body);
+    const offset = parts.length;
+    u32(parts, 0x04034b50);
+    [20, 0, 0, 0, 0].forEach((v) => u16(parts, v));
+    u32(parts, 0); // (CRC: not checked)
+    u32(parts, b.length);
+    u32(parts, b.length);
+    u16(parts, n.length);
+    u16(parts, 0);
+    parts.push(...n, ...b);
+    u32(central, 0x02014b50);
+    [20, 20, 0, 0, 0, 0].forEach((v) => u16(central, v));
+    u32(central, 0);
+    u32(central, b.length);
+    u32(central, b.length);
+    [n.length, 0, 0, 0, 0].forEach((v) => u16(central, v));
+    u32(central, 0);
+    u32(central, offset);
+    central.push(...n);
+    count++;
+  }
+  const at = parts.length;
+  const end: number[] = [];
+  u32(end, 0x06054b50);
+  [0, 0, count, count].forEach((v) => u16(end, v));
+  u32(end, central.length);
+  u32(end, at);
+  u16(end, 0);
+  return Uint8Array.from([...parts, ...central, ...end]);
+}
+
+describe('a pinned zip archive of two tables', () => {
+  const L1 = 'COUNTRY y x\nA 1 2\nB 0 4\nT 1 9\nA 0 6\n';
+  const L2 = 'COUNTRY gini\nA 30\nB 40\nT 50\n';
+  const zip = storedZip({ 'rel_level1.txt': L1, 'rel_level2.txt': L2 });
+  const pinned = async () =>
+    ({ ...RELIGION_DATA, sha256: await sha256Hex(zip), reshape: { kind: 'centre', columns: ['x', 'gini'], suffix: '_c' } }) as RemoteData;
+
+  it('reads the archive through the server, checks its SHA-256, merges the tables by country, drops Turkey and centres', async () => {
+    const r = await pinned();
+    const url = '/api/example-data/pinned/snijders-religion';
+    served = {
+      [url]: () => new Response(zip, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    const { data, fileName } = await remoteDataset(r);
+    expect(fileName).toBe('rel_level12.zip');
+    expect(asked).toEqual([url]);
+    expect(inits[0]).toEqual({ cache: 'no-store', credentials: 'omit' });
+    expect(data.names).toEqual(['COUNTRY', 'y', 'x', 'gini', 'x_c', 'gini_c']);
+    // (T is not Turkey: nothing dropped; the person-level mean of gini is (30 + 40 + 50 + 30) / 4)
+    expect(Array.from(data.cols[3])).toEqual([30, 40, 50, 30]);
+    expect(Array.from(data.cols[4])).toEqual([-3.25, -1.25, 3.75, 0.75]);
+    expect(Array.from(data.cols[5])).toEqual([-7.5, 2.5, 12.5, -7.5]);
+    expect(data.categories?.COUNTRY).toEqual(['A', 'B', 'T']);
+
+    const other = storedZip({ 'rel_level1.txt': L1, 'rel_level2.txt': 'COUNTRY gini\nA 1\nB 2\nT 3\n' });
+    served = {
+      [url]: () => new Response(other, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    await expect(remoteDataset(r)).rejects.toThrow(/SHA-256 differs.*mlbook\.htm/);
+    served = {};
+    await expect(remoteDataset(r)).rejects.toThrow(/www\.stats\.ox\.ac\.uk/);
+    expect(downloadLinks(r).map((l) => l.url)).toEqual([
+      'https://www.stats.ox.ac.uk/~snijders/rel_level12.zip',
+      'https://www.stats.ox.ac.uk/~snijders/mlbook.htm',
+    ]);
+  });
+
+  it('opens the archive the person downloaded, or its two tables unzipped', async () => {
+    const r = await pinned();
+    expect((await importedDataset(r, [{ name: 'Downloads/rel_level12.zip', bytes: zip }])).data.names).toContain('gini_c');
+    const enc = new TextEncoder();
+    const loose = await importedDataset(r, [
+      { name: 'rel_level2.txt', bytes: enc.encode(L2) },
+      { name: 'rel_level1.txt', bytes: enc.encode(L1) },
+    ]);
+    expect(loose.data.cols[0].length).toBe(4);
+    await expect(importedDataset(r, [{ name: 'rel_level1.txt', bytes: enc.encode(L1) }])).rejects.toThrow(
+      /Choose rel_level12\.zip/,
+    );
+  });
+
+  it('merges as the paper’s sample: every person given their country’s values, the dropped countries left out', () => {
+    expect(mergeTablesCsv(L1, L2, 'COUNTRY', ['T'])).toEqual({
+      csv: 'COUNTRY,y,x,gini\nA,1,2,30\nB,0,4,40\nA,0,6,30\n',
+      rows: 3,
+    });
+    expect(() => mergeTablesCsv(L1, 'COUNTRY gini\nA 30\n', 'COUNTRY')).toThrow(/no row for COUNTRY B/);
+    expect(() => mergeTablesCsv(L1, 'COUNTRY gini\nA 30\nA 31\n', 'COUNTRY')).toThrow(/A twice/);
+    expect(() => mergeTablesCsv('COUNTRY y\nA 1 2\n', L2, 'COUNTRY')).toThrow(/line 2: 3 values/);
+    expect(() => mergeTablesCsv(L1, 'C gini\nA 30\n', 'COUNTRY')).toThrow(/Both tables need/);
+    expect(() => mergeTablesCsv(L1, 'COUNTRY x\nA 30\n', 'COUNTRY')).toThrow(/Both tables have the column x/);
+    expect(mergeTablesCsv('id name\n1 a,b\n', 'id g\n1 2\n', 'id').csv).toBe('id,name,g\n1,"a,b",2\n');
+  });
+
+  it('pins the same archive in the app and in the server’s allowlist; McNeish et al.’s sample leaves out Turkey', () => {
+    if (RELIGION_DATA.kind !== 'pinnedZip') throw new Error('RELIGION_DATA is a pinned zip');
+    expect(PINNED_SOURCES).toEqual([RELIGION_DATA]);
+    const server = readFileSync(
+      join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
+      'utf8',
+    );
+    const entry = server.slice(server.indexOf(`'${RELIGION_DATA.key}':`));
+    expect(entry.slice(0, 300)).toContain(`'${RELIGION_DATA.url}'`);
+    expect(entry.slice(0, 300)).toContain(`bytes: ${RELIGION_DATA.bytes},`);
+    expect(entry.slice(0, 300)).toContain(`'${RELIGION_DATA.sha256}'`);
+    expect(RELIGION_DATA.drop).toEqual(['Turkey']);
+    expect(remoteCacheFile(RELIGION_DATA)).toBe('snijders/religion.csv');
+    expect(remoteHost(RELIGION_DATA)).toBe('www.stats.ox.ac.uk');
   });
 });

@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { OSF_FILES, osfUrlAllowed, statmodelUrl } from '../src/routes/exampleData.ts';
+import { OSF_FILES, osfUrlAllowed, PINNED_FILES, statmodelUrl } from '../src/routes/exampleData.ts';
 import { startEnv, type TestEnv } from './helpers.ts';
 
 type Reply =
@@ -53,6 +53,13 @@ beforeAll(async () => {
       osfFiles: {
         pinned: {
           url: 'https://osf.io/download/abcde/?version=1',
+          bytes: OSF_BODY.length,
+          sha256: createHash('sha256').update(OSF_BODY).digest('hex'),
+        },
+      },
+      pinnedFiles: {
+        tables: {
+          url: 'https://data.example.org/~x/tables.zip',
           bytes: OSF_BODY.length,
           sha256: createHash('sha256').update(OSF_BODY).digest('hex'),
         },
@@ -398,5 +405,60 @@ describe('example data from OSF', () => {
     expect((await osf('pinned')).body.error).toMatch(/Could not reach osf.io/);
     reply = 'hang';
     expect((await osf('pinned')).status).toBe(504);
+  });
+});
+
+describe('pinned example files', () => {
+  const pinned = (key: string) => request(env.app).get(`/api/example-data/pinned/${key}`);
+
+  it('passes the pinned file through when its size and SHA-256 are the pinned ones, uncached, as an attachment', async () => {
+    reply = { body: OSF_BODY, headers: { 'content-type': 'text/html' } };
+    const res = await pinned('tables').buffer(true);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/octet-stream');
+    expect(res.headers['content-disposition']).toBe('attachment');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(Buffer.from(res.body).toString()).toBe(OSF_BODY);
+    expect(calls.map((c) => c.url)).toEqual(['https://data.example.org/~x/tables.zip']);
+    expect(calls[0].init.redirect).toBe('manual');
+    expect(calls[0].init.credentials).toBeUndefined();
+    expect(new Headers(calls[0].init.headers).get('user-agent')).toBe(
+      'PLS Studio example data (no storage)',
+    );
+  });
+
+  it('requests nothing for a key that is not pinned, and follows no redirect', async () => {
+    for (const key of ['nothing', '..%2Fx', 'constructor', '__proto__']) {
+      calls = [];
+      const res = await pinned(key);
+      expect(res.status, key).toBe(404);
+      expect(calls, key).toEqual([]);
+    }
+    redirects = { 'https://data.example.org/~x/tables.zip': [302, 'https://169.254.169.254/'] };
+    const res = await pinned('tables');
+    expect(res.status).toBe(502);
+    expect(res.body.error).toBe('data.example.org answered 302.');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses a file that is not the pinned one, and says when the host fails', async () => {
+    reply = { body: OSF_BODY.replace('p', 'q') };
+    expect((await pinned('tables')).body.error).toMatch(/not the pinned one/);
+    reply = { body: OSF_BODY + 'x' };
+    expect((await pinned('tables')).body.error).toMatch(/not the pinned one/);
+    reply = { status: 404, body: null };
+    expect((await pinned('tables')).body.error).toBe('data.example.org answered 404.');
+    reply = 'hang';
+    expect((await pinned('tables')).status).toBe(504);
+    reply = 'fail';
+    expect((await pinned('tables')).body.error).toBe('Could not reach data.example.org.');
+  });
+
+  it('pins Snijders & Bosker’s religion data: the book site’s URL, its size and SHA-256', () => {
+    const f = PINNED_FILES['snijders-religion'];
+    expect(f.url).toBe('https://www.stats.ox.ac.uk/~snijders/rel_level12.zip');
+    expect(f.bytes).toBe(718522);
+    expect(f.sha256).toBe('27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051');
   });
 });

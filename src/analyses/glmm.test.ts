@@ -139,4 +139,40 @@ describe('the GLMM card', () => {
     expect(w).not.toHaveProperty('outcome');
     expect(glmm.fingerprint(long(), ctx)).not.toBe(glmm.fingerprint(long({ predictors: [] }), ctx));
   });
+  it('keeps interaction terms of numeric predictors and the uncorrelated option, and sends them to R', () => {
+    const o = glmm.parseOptions({
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x', 'u1', 'u2'],
+      categorical: ['u2'],
+      slopes: ['x'],
+      interactions: [['x', 'u1'], ['x', 'u2'], ['x'], ['x', 'x'], ['x', 'zz'], 'x'],
+      uncorrelated: true,
+    })!;
+    expect(o.interactions).toEqual([['x', 'u1']]);
+    expect(o.uncorrelated).toBe(true);
+    expect(glmm.parseOptions({ outcome: 'y', cluster: 'g', predictors: ['x'] })).not.toHaveProperty(
+      'interactions',
+    );
+    expect(
+      glmm.parseOptions({ layout: 'wide', predictors: ['x', 'u1'], interactions: [['x', 'u1']] }),
+    ).not.toHaveProperty('interactions');
+    expect(glmmRequest(data, o)).toMatchObject({
+      interactions: [['x', 'u1']],
+      uncorrelated: true,
+    });
+    const plain = glmmRequest(data, long());
+    expect(plain).not.toHaveProperty('interactions');
+    expect(plain).not.toHaveProperty('uncorrelated');
+    expect(glmm.fingerprint(o, ctx)).toBe(glmm.fingerprint(o, ctx));
+    const wide = long({
+      layout: 'wide',
+      occasions: ['u1', 'u2'],
+      predictors: [],
+      slopes: ['time'],
+      integration: 'mplus',
+      uncorrelated: true,
+    });
+    expect(glmm.blocked(wide, ctx)).toContain('correlated');
+  });
 });

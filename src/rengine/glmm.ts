@@ -32,6 +32,10 @@ export interface GlmmInput {
   categorical: string[];
   /** Predictors with a random slope (wide data: "time" for a random slope of time). */
   slopes: string[];
+  /** Long data: interaction terms, each two or more numeric predictors entered as their product. */
+  interactions?: string[][];
+  /** The random effects uncorrelated (a diagonal covariance matrix: GLMMadaptive's ||). */
+  uncorrelated?: boolean;
   family: GlmmFamily;
   /** Zero-inflated families: predictors of the zero part (wide data may name "time"), and a random intercept in it. */
   ziPredictors: string[];
@@ -99,6 +103,7 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
     slopes: o.slopes,
     quadrature: o.quadrature,
     robust: o.robust,
+    ...(o.uncorrelated ? { uncorrelated: true } : {}),
     ...(o.layout === 'wide'
       ? {
           occasions: o.occasions,
@@ -108,6 +113,7 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
           outcome: o.outcome,
           cluster: o.cluster,
           categorical: o.categorical.filter((c) => o.predictors.includes(c)),
+          ...(o.interactions?.length ? { interactions: o.interactions } : {}),
           ...(o.family === 'binomial' && o.trials ? { trials: o.trials } : {}),
         }),
     ...(zi ? { ziPredictors: o.ziPredictors, ziRandom: o.ziRandom } : {}),

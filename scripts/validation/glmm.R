@@ -3,7 +3,10 @@
 # Models" (simulated with its seed: counts with a random intercept per subject, then structural zeros), written as
 # a CSV; GLMMadaptive::mixed_model fitted natively as the card calls it (11 quadrature points, its tolerances), with
 # negative.binomial() on the counts before the zeros were added and zi.negative.binomial() on the counts with them.
-# (The card takes main effects: sex as a 0/1 column, without the vignette's sex × time interaction.)
+# (sex as a 0/1 column.) A third fit, "uncorrelated", checks the card's interaction terms and uncorrelated random
+# effects: a binary outcome simulated here (60 clusters of 25, a person's x and a cluster's w, their cross-level
+# interaction, random intercept variance 1 and slope variance 0.25, uncorrelated), written as slopes.csv and fitted
+# with y ~ x + w + x:w, random = ~ x || g.
 #   R_LIBS_USER=~/.pls-studio-helper/library Rscript scripts/validation/glmm.R
 suppressPackageStartupMessages({
   library(GLMMadaptive)
@@ -50,7 +53,26 @@ fits <- list(
     zi_fixed = ~female,
     nAGQ = 11,
     control = ctl
-  )
+  ),
+  uncorrelated = local({
+    set.seed(2017)
+    G <- 60
+    m <- 25
+    s <- data.frame(g = rep(seq_len(G), each = m), x = rnorm(G * m), w = rep(rnorm(G), each = m))
+    u0 <- rnorm(G)
+    u1 <- rnorm(G, sd = 0.5)
+    eta <- -0.5 + 0.8 * s$x + 0.4 * s$w - 0.3 * s$x * s$w + u0[s$g] + u1[s$g] * s$x
+    s$y <- rbinom(G * m, 1, plogis(eta))
+    write.csv(s, "src/engine/__fixtures__/glmm/slopes.csv", row.names = FALSE)
+    mixed_model(
+      fixed = y ~ x + w + x:w,
+      random = ~ x || g,
+      data = s,
+      family = binomial(),
+      nAGQ = 11,
+      control = ctl
+    )
+  })
 )
 tab <- function(s) lapply(seq_len(nrow(s)), function(i) list(term = rownames(s)[i], est = s[i, 1], se = s[i, 2]))
 out <- lapply(fits, function(f) {
@@ -59,6 +81,7 @@ out <- lapply(fits, function(f) {
     fixed = tab(s$coef_table),
     zero = if (!is.null(s$coef_table_zi)) tab(s$coef_table_zi) else NULL,
     D = f$D[1, 1],
+    Ddiag = unname(diag(f$D)),
     logPhi = unname(f$phis),
     logLik = as.numeric(logLik(f)),
     aic = AIC(f),

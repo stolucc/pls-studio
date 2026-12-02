@@ -1,6 +1,7 @@
 // Generalized linear mixed models as an analysis card: count (Poisson, negative binomial, zero-inflated) and
 // binomial outcomes with random intercepts and slopes, by adaptive Gauss-Hermite quadrature (GLMMadaptive).
 
+import { useState } from 'react';
 import { fmt } from '../format';
 import { glmmMplusBlocked } from '../rengine/glmmMplus';
 import {
@@ -187,6 +188,8 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
   const wide = o.layout === 'wide';
   const fixed = wide ? ['time', ...o.predictors] : o.predictors;
   const numeric = wide ? fixed : o.predictors.filter((p) => !o.categorical.includes(p));
+  const interactions = o.interactions ?? [];
+  const [ia, setIa] = useState<string[]>([]);
   return (
     <fieldset className="card-options" disabled={disabled}>
       <Choice
@@ -285,6 +288,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
             ...o,
             predictors,
             categorical: o.categorical.filter((x) => predictors.includes(x)),
+            interactions: interactions.filter((t) => t.every((x) => predictors.includes(x))),
             slopes: o.slopes.filter((x) => x === 'time' || predictors.includes(x)),
             ziPredictors: o.ziPredictors.filter((x) => x === 'time' || predictors.includes(x)),
           })
@@ -296,18 +300,89 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           items={o.predictors}
           value={o.categorical}
           onChange={(categorical) =>
-            set({ ...o, categorical, slopes: o.slopes.filter((x) => !categorical.includes(x)) })
+            set({
+              ...o,
+              categorical,
+              slopes: o.slopes.filter((x) => !categorical.includes(x)),
+              interactions: interactions.filter((t) => !t.some((x) => categorical.includes(x))),
+            })
           }
           hint="Entered as dummies against the first category."
         />
+      )}
+      {!wide && numeric.length >= 2 && (
+        <div className="field">
+          <label>Interaction terms</label>
+          {interactions.map((t, i) => (
+            <div key={i} className="chips" style={{ alignItems: 'center' }}>
+              <span>{t.join(' × ')}</span>
+              <button
+                className="btn sm ghost"
+                onClick={() =>
+                  set({ ...o, interactions: interactions.filter((_, k) => k !== i) })
+                }
+                aria-label={`Remove ${t.join(' × ')}`}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          <div className="chips" style={{ alignItems: 'center' }}>
+            {numeric.map((n) => (
+              <label key={n} className="check">
+                <input
+                  type="checkbox"
+                  checked={ia.includes(n)}
+                  onChange={(e) =>
+                    setIa(e.target.checked ? [...ia, n] : ia.filter((x) => x !== n))
+                  }
+                />{' '}
+                {n}
+              </label>
+            ))}
+            <button
+              className="btn sm"
+              disabled={
+                ia.length < 2 ||
+                interactions.some((t) => t.length === ia.length && t.every((x) => ia.includes(x)))
+              }
+              onClick={() => {
+                set({
+                  ...o,
+                  interactions: [...interactions, numeric.filter((n) => ia.includes(n))],
+                });
+                setIa([]);
+              }}
+            >
+              Add term
+            </button>
+          </div>
+          <div className="hint">
+            Tick two or more numeric predictors and add their product (a:b in R), for example a
+            cross-level interaction of a person’s and a cluster’s variable.
+          </div>
+        </div>
       )}
       <Checks
         label="Random slopes"
         items={numeric}
         value={o.slopes}
         onChange={(slopes) => set({ ...o, slopes })}
-        hint={`Every ${wide ? 'person' : 'cluster'} has its own intercept; a random slope also gives it its own effect of that predictor (correlated with the intercept).`}
+        hint={`Every ${wide ? 'person' : 'cluster'} has its own intercept; a random slope also gives it its own effect of that predictor (${o.uncorrelated ? 'uncorrelated with the others' : 'correlated with the intercept'}).`}
       />
+      {o.slopes.length > 0 && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={o.uncorrelated === true}
+            onChange={(e) => set({ ...o, uncorrelated: e.target.checked || undefined })}
+          />
+          <span>
+            Uncorrelated random effects (a diagonal covariance matrix, only their variances
+            estimated: R’s ||, SAS’s TYPE = VC)
+          </span>
+        </label>
+      )}
       {zeroInflated(o.family) && (
         <>
           <Checks
@@ -420,6 +495,15 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       robust: raw.robust === true,
     };
     if (raw.integration === 'mplus') o.integration = 'mplus';
+    if (raw.uncorrelated === true) o.uncorrelated = true;
+    if (Array.isArray(raw.interactions) && layout === 'long') {
+      const numeric = predictors.filter((p) => !o.categorical.includes(p));
+      const terms = raw.interactions
+        .slice(0, 50)
+        .map((t) => names(t))
+        .filter((t) => t.length >= 2 && new Set(t).size === t.length && t.every((x) => numeric.includes(x)));
+      if (terms.length) o.interactions = terms;
+    }
     if (raw.trials !== undefined && name(raw.trials)) o.trials = name(raw.trials);
     return o;
   },

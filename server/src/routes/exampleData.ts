@@ -5,11 +5,15 @@
 //
 // GET /api/example-data/statmodel/:chap/:file
 // GET /api/example-data/osf/:key
+// GET /api/example-data/pinned/:key
 //
 // OSF: the key must be one of OSF_FILES, whose download URL is a constant; OSF answers it with a redirect to its
 // storage, which is followed by hand, each hop checked (https, an OSF host of OSF_HOSTS or its storage, the default port, no
 // credentials; at most OSF_MAX_REDIRECTS), so the server never requests anything outside OSF; and the file is passed
 // on only when its size and SHA-256 are the pinned ones, so nothing but that exact file is ever sent.
+//
+// Pinned: the key must be one of PINNED_FILES, whose URL is a constant (https, no redirect followed: a 3xx is an error);
+// the file is passed on only when its size and SHA-256 are the pinned ones.
 //
 // Against server-side request forgery: the upstream origin is a constant; the path must be one of the guide's
 // example files (chapN/exN.M….inp|.dat, the chapter its own, nothing else: no "..", no encoded slashes, no query);
@@ -33,6 +37,19 @@ export const OSF_FILES: Record<string, { url: string; bytes: number; sha256: str
     url: 'https://osf.io/download/65gw9/?version=1',
     bytes: 39296,
     sha256: '1bdc4caead73c5f13d854365aed17ecd41c1cbb9ae60677b889a83b7481bd541',
+  },
+};
+
+/**
+ * Other files passed through, each at a constant https URL whose host sends no CORS header: one file each, pinned
+ * (the same as src/examples/remote/source.ts PINNED_SOURCES). No redirect is followed.
+ */
+export const PINNED_FILES: Record<string, { url: string; bytes: number; sha256: string }> = {
+  // Snijders & Bosker (2012), Multilevel Analysis, the religious attendance data of Sections 17.2-3
+  'snijders-religion': {
+    url: 'https://www.stats.ox.ac.uk/~snijders/rel_level12.zip',
+    bytes: 718522,
+    sha256: '27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051',
   },
 };
 
@@ -71,6 +88,8 @@ export interface ExampleDataOptions {
   maxConcurrent?: number;
   /** (tests) the pinned OSF files */
   osfFiles?: typeof OSF_FILES;
+  /** (tests) the other pinned files */
+  pinnedFiles?: typeof PINNED_FILES;
 }
 
 /** The upstream URL of a requested file, or null when the path is not one of the guide's example files. */
@@ -104,6 +123,7 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
   const timeoutMs = opts.timeoutMs ?? 20_000;
   const maxConcurrent = opts.maxConcurrent ?? 8;
   const osfFiles = opts.osfFiles ?? OSF_FILES;
+  const pinnedFiles = opts.pinnedFiles ?? PINNED_FILES;
   let inFlight = 0;
   const router = Router();
   // On top of the /api limiter: opening an example takes two files.
@@ -245,6 +265,66 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
         if (signal.aborted)
           return res.status(504).json({ error: 'osf.io did not answer in time.' });
         return res.status(502).json({ error: 'Could not reach osf.io.' });
+      } finally {
+        inFlight--;
+      }
+    }),
+  );
+  router.get(
+    '/pinned/:key',
+    h(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const key = String(req.params.key);
+      const pinned = Object.hasOwn(pinnedFiles, key) ? pinnedFiles[key] : undefined;
+      if (!pinned) return res.status(404).json({ error: 'Not one of the pinned example files.' });
+      const url = new URL(pinned.url);
+      const host = url.hostname;
+      if (url.protocol !== 'https:' || url.username || url.password)
+        return res.status(500).json({ error: 'The pinned URL is not allowed.' });
+      if (inFlight >= maxConcurrent)
+        return res
+          .status(503)
+          .set('Retry-After', '5')
+          .json({ error: 'Busy; try again in a few seconds.' });
+      inFlight++;
+      const signal = AbortSignal.timeout(timeoutMs);
+      try {
+        const up = await doFetch(url, {
+          redirect: 'manual',
+          signal,
+          headers: { 'User-Agent': 'PLS Studio example data (no storage)' },
+        });
+        if (up.status !== 200) {
+          await up.body?.cancel().catch(() => {});
+          throw new Upstream(502, `${host} answered ${up.status}.`);
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        if (up.body) {
+          for await (const chunk of up.body as unknown as AsyncIterable<Uint8Array>) {
+            size += chunk.byteLength;
+            if (size > pinned.bytes) throw new Upstream(502, 'The file is not the pinned one.');
+            chunks.push(Buffer.from(chunk));
+          }
+        }
+        const body = Buffer.concat(chunks, size);
+        if (
+          size !== pinned.bytes ||
+          createHash('sha256').update(body).digest('hex') !== pinned.sha256
+        )
+          throw new Upstream(502, 'The file is not the pinned one.');
+        res
+          .status(200)
+          .set({
+            'Content-Type': 'application/octet-stream',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Disposition': 'attachment',
+          })
+          .send(body);
+      } catch (e) {
+        if (e instanceof Upstream) return res.status(e.status).json({ error: e.message });
+        if (signal.aborted) return res.status(504).json({ error: `${host} did not answer in time.` });
+        return res.status(502).json({ error: `Could not reach ${host}.` });
       } finally {
         inFlight--;
       }

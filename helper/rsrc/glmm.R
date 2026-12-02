@@ -35,6 +35,11 @@ ps_glmm <- function(req_json, export = FALSE) {
   slopes <- unlist(req$slopes) %||% character(0)
   zif <- unlist(req$ziPredictors) %||% character(0)
   zir <- isTRUE(req$ziRandom)
+  # Interaction terms of predictors (long data): each a set of two or more numeric predictors, entered as their product.
+  # (terms of equal length arrive from JSON as a matrix, one row per term; otherwise as a list)
+  ints <- ps_string_rows(req$interactions)
+  # Uncorrelated random effects: a diagonal covariance matrix (GLMMadaptive's ||), only variances estimated.
+  uncorrelated <- isTRUE(req$uncorrelated)
   if (!zi && (length(zif) || zir)) stop("Zero-part effects need a zero-inflated family.")
   k <- req$quadrature %||% 11
   if (!(is.numeric(k) && length(k) == 1 && k == round(k) && k >= 1 && k <= 51)) {
@@ -52,6 +57,7 @@ ps_glmm <- function(req_json, export = FALSE) {
       stop("Give at least two occasions, each with a time score.")
     }
     if (length(categorical)) stop("Categorical covariates are available with long data.")
+    if (length(ints)) stop("Interaction terms are available with long data.")
     fr <- ps_long_frame(req, c(occ, predictors))
     vo <- unname(fr$v[occ])
     vp <- unname(fr$v[predictors])
@@ -84,11 +90,16 @@ ps_glmm <- function(req_json, export = FALSE) {
     if (!all(categorical %in% predictors) || !all(slopes %in% setdiff(predictors, categorical)) || !all(zif %in% predictors)) {
       stop("Invalid predictors in the request.")
     }
+    for (t in ints) {
+      if (length(t) < 2 || !all(t %in% setdiff(predictors, categorical)) || anyDuplicated(t)) {
+        stop("An interaction term combines two or more different numeric predictors.")
+      }
+    }
     fr <- ps_long_frame(req, c(outcome, cluster, predictors, trials))
     yv <- unname(fr$v[outcome])
     idv <- unname(fr$v[cluster])
     vp <- unname(fr$v[predictors])
-    fixed <- vp
+    fixed <- c(vp, vapply(ints, function(t) paste(fr$v[t], collapse = ":"), ""))
     rs <- unname(fr$v[slopes])
     zf <- unname(fr$v[zif])
     prep <- c(
@@ -126,10 +137,11 @@ ps_glmm <- function(req_json, export = FALSE) {
   lhs <- if (!is.null(trials)) sprintf("cbind(%s, %s - %s)", yv, fr$v[[trials]], yv) else yv
   rhs <- function(v) if (length(v)) paste(v, collapse = " + ") else "1"
   call <- sprintf(
-    "fit <- mixed_model(fixed = %s ~ %s, random = ~ %s | %s, data = d, family = %s%s, nAGQ = %d, control = list(tol1 = 1e-8, tol2 = 1e-8, tol3 = 1e-12))",
+    "fit <- mixed_model(fixed = %s ~ %s, random = ~ %s %s %s, data = d, family = %s%s, nAGQ = %d, control = list(tol1 = 1e-8, tol2 = 1e-8, tol3 = 1e-12))",
     lhs,
     rhs(fixed),
     rhs(rs),
+    if (uncorrelated && length(rs)) "||" else "|",
     idv,
     PS_GLMM_FAMILIES[[family]],
     if (zi) sprintf(", zi_fixed = ~ %s%s", rhs(zf), if (zir) sprintf(", zi_random = ~ 1 | %s", idv) else "") else "",
@@ -149,7 +161,8 @@ ps_glmm <- function(req_json, export = FALSE) {
       if (robust) "robust (sandwich) standard errors, as Mplus's MLR" else "standard errors from the inverse Hessian"
     ),
     PS_GLMM_DELTA,
-    "re <- re_table(fit, V)"
+    "re <- re_table(fit, V)",
+    if (uncorrelated && length(rs)) "re <- re[re$a == re$b, , drop = FALSE]  # (uncorrelated: the covariances are 0 by design)"
   )
   inputs <- list(data = fr$data)
   if (export) {
@@ -163,6 +176,12 @@ ps_glmm <- function(req_json, export = FALSE) {
   V <- env$V
   term <- function(x) {
     b <- sub("^zi_", "", x)
+    if (grepl(":", b, fixed = TRUE)) {
+      # (an interaction: its variables' names, joined by ×)
+      parts <- strsplit(b, ":", fixed = TRUE)[[1]]
+      named <- ifelse(parts %in% names(fr$back), fr$back[parts], parts)
+      return(paste(named, collapse = " × "))
+    }
     if (b == "(Intercept)") {
       "Intercept"
     } else if (b %in% names(fr$back)) {

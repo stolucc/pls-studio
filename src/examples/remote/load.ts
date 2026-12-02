@@ -10,6 +10,7 @@ import { parseCsv } from '../../engine/dataset';
 import type { Dataset } from '../../engine/types';
 import { freeFormatCsv, latin1, mplusInput } from './convert';
 import { reshape } from './reshape';
+import { mergeTablesCsv } from './tables';
 import {
   mplusChapter,
   mplusInputPath,
@@ -113,6 +114,54 @@ export async function osfDataset(
   return remoteFromRaw(raw, r);
 }
 
+type PinnedZip = Extract<RemoteData, { kind: 'pinnedZip' }>;
+
+/** A pinned zip archive through the PLS Studio server (its host sends no CORS header). */
+export async function fetchPinned(r: PinnedZip): Promise<Uint8Array> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/example-data/pinned/${encodeURIComponent(r.key)}`, {
+      cache: 'no-store',
+      credentials: 'omit',
+    });
+  } catch {
+    throw unreachable(r, 'through the PLS Studio server, which could not be reached');
+  }
+  const type = res.headers.get('content-type') ?? '';
+  if (res.ok && type.startsWith('application/octet-stream'))
+    return new Uint8Array(await res.arrayBuffer());
+  if (type.startsWith('application/json')) {
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+    if (error) throw unreachable(r, `but the server could not download it (${error})`);
+  }
+  throw unreachable(r, 'through the PLS Studio server, which could not be reached');
+}
+
+/** The archive's name, as its URL ends. */
+export const pinnedName = (r: PinnedZip) => r.url.split('/').pop()!;
+
+/** The pinned archive's two tables as the example's dataset: checked against its SHA-256, merged, reshaped. */
+export async function pinnedDataset(bytes: Uint8Array, r: PinnedZip): Promise<Dataset> {
+  if ((await sha256Hex(bytes)) !== r.sha256)
+    throw new Error(
+      `${pinnedName(r)} is not the file this example was made with (its SHA-256 differs): download it from ${r.page}.`,
+    );
+  const { zipEntries, zipEntry } = await import('./unzip');
+  const entries = zipEntries(bytes);
+  const text = async (name: string) => {
+    const e = entries.get(name);
+    if (!e) throw new Error(`${pinnedName(r)} has no ${name}.`);
+    return latin1(await zipEntry(bytes, e));
+  };
+  return pinnedFromTables(await text(r.level1), await text(r.level2), r);
+}
+
+/** The two tables (as text) as the example's dataset: merged as the cache script merges them, then reshaped. */
+export function pinnedFromTables(level1: string, level2: string, r: PinnedZip): Dataset {
+  const { csv } = mergeTablesCsv(level1, level2, r.by, r.drop, [r.level1, r.level2]);
+  return remoteFromCsv(csv, r);
+}
+
 const toDatasetSync = (raw: RawDataFile, name: string) => toDatasetRaw(raw, name).data;
 
 /** What R's reader returned for an OSF file (ps_read_data) as the example's dataset, reshaped. */
@@ -147,6 +196,8 @@ export async function remoteDataset(r: RemoteData): Promise<{ data: Dataset; fil
   }
   if (r.kind === 'osf')
     return { data: await osfDataset(await fetchOsf(r), r), fileName: r.fileName };
+  if (r.kind === 'pinnedZip')
+    return { data: await pinnedDataset(await fetchPinned(r), r), fileName: pinnedName(r) };
   const fileName = r.url.split('/').pop()!;
   let res: Response;
   try {
@@ -182,7 +233,7 @@ export function downloadLinks(r: RemoteData): { label: string; url: string }[] {
       { label: `${r.fileName} (version 1)`, url: r.download },
       { label: 'Its OSF project', url: r.page },
     ];
-  if (r.kind === 'url')
+  if (r.kind === 'url' || r.kind === 'pinnedZip')
     return [
       { label: r.url.split('/').pop()!, url: r.url },
       { label: 'Its source', url: r.page },
@@ -226,6 +277,21 @@ export async function importedDataset(
     const bytes = (await find(r.fileName)) ?? (same.length === 1 ? same[0].bytes : null);
     if (!bytes) throw new Error(`Choose ${r.fileName}, the file downloaded from ${remoteHost(r)}.`);
     return { data: await osfDataset(bytes, r), fileName: r.fileName };
+  }
+  if (r.kind === 'pinnedZip') {
+    // (the archive as downloaded, its SHA-256 checked; or its two tables, unzipped by the person)
+    const name = pinnedName(r);
+    const zip =
+      files.find((f) => base(f.name) === name.toLowerCase()) ??
+      (files.filter((f) => base(f.name).endsWith('.zip')).length === 1
+        ? files.find((f) => base(f.name).endsWith('.zip'))
+        : undefined);
+    if (zip) return { data: await pinnedDataset(zip.bytes, r), fileName: name };
+    const one = await find(r.level1);
+    const two = await find(r.level2);
+    if (!one || !two)
+      throw new Error(`Choose ${name} (or the ${r.level1} and ${r.level2} in it), downloaded from ${remoteHost(r)}.`);
+    return { data: pinnedFromTables(latin1(one), latin1(two), r), fileName: name };
   }
   if (r.kind === 'url') {
     const fileName = r.url.split('/').pop()!;

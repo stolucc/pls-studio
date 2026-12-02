@@ -42,6 +42,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/kline': 'examples',
   'examples/manymome': 'examples',
   'examples/mlm': 'examples',
+  'examples/mcneish2017': 'examples',
   'examples/multilevelCfa': 'examples',
   'examples/mplus/ch3': 'examples',
   'examples/mplus/ch4': 'examples',

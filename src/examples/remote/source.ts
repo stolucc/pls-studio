@@ -7,7 +7,9 @@ export type Reshape =
   /** Discrete-time survival: one row per person and period at risk (until the event or the first missing period). */
   | { kind: 'personPeriod'; events: string[]; id: string; period: string; event: string }
   /** Mplus's DATA WIDETOLONG: each set of wide columns becomes one long column, a row per id and repetition (0, 1, ...). */
-  | { kind: 'wideToLong'; wide: string[][]; long: string[]; id: string; repetition: string };
+  | { kind: 'wideToLong'; wide: string[][]; long: string[]; id: string; repetition: string }
+  /** Grand-mean centring: a copy of each column minus its mean over the rows, named with `suffix` added. */
+  | { kind: 'centre'; columns: string[]; suffix: string };
 
 export type RemoteData =
   /** An Mplus User's Guide example (e.g. '6.19'): its input exN.M.inp and the .dat it names, from statmodel.com. */
@@ -24,6 +26,26 @@ export type RemoteData =
       fileName: string;
       sha256: string;
       download: string;
+      file: string;
+      page: string;
+      reshape?: Reshape;
+    }
+  /**
+   * A zip archive at a pinned URL (size and SHA-256 pinned: PINNED_FILES on the server, which passes it through
+   * because the host sends no CORS header) holding two whitespace-separated tables with a header line: a person-level
+   * table and a cluster-level one, merged by the column `by` (each person given their cluster's values). Rows whose
+   * `by` is in `drop` are left out.
+   */
+  | {
+      kind: 'pinnedZip';
+      key: string;
+      url: string;
+      bytes: number;
+      sha256: string;
+      level1: string;
+      level2: string;
+      by: string;
+      drop?: string[];
       file: string;
       page: string;
       reshape?: Reshape;
@@ -91,3 +113,30 @@ export const BURGOYNE_DATA: RemoteData = {
 
 /** The OSF files the server passes through (the same keys, files and hashes as server/src/routes/exampleData.ts). */
 export const OSF_SOURCES: RemoteData[] = [BURGOYNE_DATA];
+
+/**
+ * Snijders & Bosker's (2012) religious attendance data (Ruiter & van Tubergen 2009; World Values Survey and European
+ * Values Study), from the book's site, which states no licence: downloaded when the example opens. McNeish,
+ * Stapleton & Silverman (2017) analyse 135,508 people in 59 countries, which is these data without Turkey's 1,103,
+ * with the predictors grand-mean centred over the people (that reproduces their GEE intercept, −1.46).
+ */
+export const RELIGION_DATA: RemoteData = {
+  kind: 'pinnedZip',
+  key: 'snijders-religion',
+  url: 'https://www.stats.ox.ac.uk/~snijders/rel_level12.zip',
+  bytes: 718522,
+  sha256: '27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051',
+  level1: 'rel_level1.txt',
+  level2: 'rel_level2.txt',
+  by: 'COUNTRY',
+  drop: ['Turkey'],
+  file: 'snijders/religion.csv',
+  page: 'https://www.stats.ox.ac.uk/~snijders/mlbook.htm',
+  reshape: {
+    kind: 'centre',
+    columns: ['educationallevel', 'gini', 'tertiaryschoolenrollment', 'urbanization'],
+    suffix: '_c',
+  },
+};
+/** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
+export const PINNED_SOURCES: RemoteData[] = [RELIGION_DATA];
