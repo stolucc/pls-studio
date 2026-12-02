@@ -16,12 +16,19 @@ WPLS, orthogonalising moderation, repeated-indicator higher-order constructs, Ko
 sample size, Bayesian SEM (blavaan) and Bayesian reliability, network analysis and EGA, MASEM,
 DSEM / mlVAR, survival and selection models.
 
-Still open:
+Done on 2026-12-02, the last three open items:
 
-- Export of results to Excel (SmartPLS users expect it); only CSV downloads exist.
-- Heatmap colouring of result tables (HTMT, loadings), as in SmartPLS.
-- Complex survey designs with strata (Mplus TYPE=COMPLEX with STRATIFICATION); clusters and
-  sampling weights are supported.
+- Excel export: every results table has an Excel button, and the report dialog writes a workbook
+  (a contents sheet, then one sheet per table; numbers stored as numbers). `src/report/xlsx.ts`.
+- Heatmap shading of HTMT, Fornell–Larcker, correlation, residual and loading tables, behind one
+  Heatmap switch. `src/components/results/heatmap.ts`.
+- Complex survey designs with strata (CB-SEM): the model is fitted to design-based moments from
+  `survey`, as lavaan.survey does (Oberski, 2014), with the sampling clusters as primary sampling
+  units and the weights as design weights; checked against lavaan.survey
+  (`scripts/validation/survey.R`). Mplus export writes STRATIFICATION. Refits that would ignore
+  the design (bootstrap, Bollen-Stine and the like) are refused.
+
+Nothing from the original list is open.
 
 ## Mplus
 
