@@ -385,6 +385,12 @@ export interface ModelState {
    */
   cluster?: string;
   /**
+   * CB-SEM: strata of a complex survey design (Mplus TYPE = COMPLEX with STRATIFICATION). The model is then fitted to
+   * design-based means and covariances (the survey package; lavaan.survey's method), with `cluster` as the primary
+   * sampling units and `weights` as the design weights.
+   */
+  strata?: string;
+  /**
    * CB-SEM, FIML or the two-stage approach: auxiliary variables (lavaan aux =), columns not in the model that make missing at
    * random more plausible: saturated correlates (Graham 2003) with FIML, part of the first-stage EM with the two-stage approach.
    */
@@ -1096,6 +1102,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.multilevel ? { multilevel: model.multilevel } : {}),
     ...(model.weights ? { weights: model.weights } : {}),
     ...(model.cluster ? { cluster: model.cluster } : {}),
+    ...(model.strata ? { strata: model.strata } : {}),
     ...(model.auxiliary?.length ? { auxiliary: model.auxiliary } : {}),
     ...(model.esem?.blocks.length
       ? {
@@ -2154,6 +2161,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.groupValueOrder === 'appearance' ? { groupValueOrder: 'appearance' as const } : {}),
     ...(typeof m.weights === 'string' && m.weights ? { weights: str(m.weights) } : {}),
     ...(typeof m.cluster === 'string' && m.cluster ? { cluster: str(m.cluster) } : {}),
+    ...(typeof m.strata === 'string' && m.strata ? { strata: str(m.strata) } : {}),
     ...(Array.isArray(m.auxiliary) && m.auxiliary.some((x: unknown) => typeof x === 'string' && x)
       ? {
           auxiliary: [

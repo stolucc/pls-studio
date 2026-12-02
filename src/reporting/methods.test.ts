@@ -47,6 +47,22 @@ describe('methods text', () => {
     expect(r.text).toContain('Hu and Bentler (1999)');
   });
 
+  it('CB-SEM with a stratified survey design: one sentence for strata, clusters and weights', () => {
+    const base = cbInput();
+    const model = { ...base.model, strata: 'stype', cluster: 'dnum', weights: 'pw' };
+    const r = methodsText({ ...base, model });
+    expect(r.text).toContain(
+      'The complex survey design (strata: stype; primary sampling units: dnum; weights: pw) was taken into account by fitting the model to design-based means and covariances (Lumley, 2004), with design-based standard errors and a scaled test statistic (Oberski, 2014; Satorra & Bentler, 1994).',
+    );
+    // The cluster and weights sentences give way to it.
+    expect(r.text).not.toContain('clustering of cases');
+    expect(r.text).not.toContain('Sampling weights from');
+    expect(citedKeys(r.latex)).toEqual(expect.arrayContaining(['lumley2004', 'oberski2014']));
+    const plain = methodsText({ ...base, model: { ...base.model, cluster: 'dnum' } }).text;
+    expect(plain).toContain('Standard errors account for the clustering of cases in dnum.');
+    expect(plain).not.toContain('complex survey design');
+  });
+
   it('CB-SEM: names how each factor was scaled, effects coding with its citation', () => {
     const scaled = (scaling: ('variance' | 'effects' | undefined)[]) => {
       let k = 0;

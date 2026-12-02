@@ -262,6 +262,7 @@ const exampleCase = (ex: (typeof diagrams)[number]) => {
       ...model.constructs.flatMap((c) => c.indicators),
       ...(ex.multigroup ? [ex.multigroup.column] : []),
       ...(ex.multilevel ? [ex.multilevel.column, ...(ex.multilevel.betweenCovariates ?? [])] : []),
+      ...[model.strata, model.cluster, model.weights].filter((x): x is string => !!x),
     ]),
   ];
   const data = cols(names, 120, (k, i) =>
@@ -269,7 +270,13 @@ const exampleCase = (ex: (typeof diagrams)[number]) => {
       ? 1 + (i % 2)
       : names[k] === ex.multilevel?.column
         ? 1 + (i % 12)
-        : Math.sin(i * (k + 1.3)) + (i % (k + 3)),
+        : names[k] === model.strata
+          ? 1 + (i % 3)
+          : names[k] === model.cluster
+            ? 1 + (i % 40)
+            : names[k] === model.weights
+              ? 1 + (i % 5)
+              : Math.sin(i * (k + 1.3)) + (i % (k + 3)),
   );
   return { model, data, own: ex.settings };
 };
@@ -458,5 +465,74 @@ describe('ordinal PLS (OrdPLS/OrdPLSc)', () => {
       ordered: ['x1'],
     };
     expect(errs({ engine: 'builtin' }, cat).join(' ')).not.toMatch(/ordinal/);
+  });
+});
+
+// Survey strata (a stratified design, through survey and lavaan): CB-SEM with R packages, an ML
+// estimator, complete raw data with at least two strata, and none of the combinations it cannot fit.
+describe('survey strata in CB-SEM', () => {
+  const m: ModelState = {
+    constructs: [C('A', 'A', ['a1', 'a2', 'a3']), C('B', 'B', ['b1', 'b2', 'b3'])],
+    paths: [{ id: 'p', from: 'A', to: 'B' }],
+    moderations: [],
+    strata: 's',
+    weights: 'wt',
+  } as unknown as ModelState;
+  const names = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 's', 'wt'];
+  const d = cols(names, 60, (k, i) =>
+    k === 6 ? i % 3 : k === 7 ? 1 + (i % 2) : Math.sin(i * (k + 1.3)) + (i % (k + 3)),
+  );
+  const msgs = (s: Partial<Settings>, data: Dataset | null = d, model = m) =>
+    validateModel(model, data, {
+      ...DEFAULT_SETTINGS,
+      method: 'cbsem',
+      engine: 'r',
+      ...s,
+    } as Settings).map((i) => `${i.level}: ${i.message}`);
+  const about = (x: string[]) => x.filter((y) => /strat/i.test(y));
+
+  it('accepts a stratified, weighted design with an ML estimator', () => {
+    expect(about(msgs({}))).toEqual([]);
+    expect(about(msgs({ estimator: 'MLR' }))).toEqual([]);
+    // The weights' own estimator check gives way to the design's.
+    expect(msgs({ estimator: 'MLM' }).filter((x) => /weights/i.test(x))).toEqual([]);
+  });
+
+  it('is ignored outside CB-SEM and refused with the built-in engine or another estimator', () => {
+    expect(about(msgs({ method: 'pls' }))).toEqual([
+      expect.stringMatching(/^warning: The strata \(s\) are used by CB-SEM only/),
+    ]);
+    expect(about(msgs({ engine: 'builtin' }))).toContain(
+      'error: A stratified survey design is computed in R (survey, lavaan): choose “R packages” under Calculated by.',
+    );
+    expect(about(msgs({ estimator: 'WLSMV' }))).toContain(
+      'error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.',
+    );
+  });
+
+  it('checks the column and the combinations', () => {
+    const one = { ...d, cols: d.cols.map((c, k) => (k === 6 ? new Float64Array(c.length) : c)) };
+    expect(about(msgs({}, one))).toContain(
+      'error: The strata column “s” needs at least two strata.',
+    );
+    const gap = {
+      ...d,
+      cols: d.cols.map((c, k) => (k === 6 ? Float64Array.from(c, (v, i) => (i ? v : NaN)) : c)),
+    };
+    expect(about(msgs({}, gap))).toContain(
+      'error: The strata column “s” must not have missing values.',
+    );
+    expect(about(msgs({}, { ...d, names: names.map((n) => (n === 's' ? 'q' : n)) }))).toContain(
+      'error: The strata column “s” is not in the current dataset.',
+    );
+    expect(about(msgs({}, d, { ...m, cluster: 's' } as ModelState))).toContain(
+      'error: “s” cannot be both the strata and an indicator, the grouping column, the sampling weights or the clusters.',
+    );
+    expect(about(msgs({ missing: 'fiml' }))).toContain(
+      'error: With a stratified survey design choose casewise deletion or mean replacement under Missing values.',
+    );
+    expect(
+      about(msgs({}, d, { ...m, multigroup: { column: 'wt', free: [] } } as unknown as ModelState)),
+    ).toContain('error: Strata of a survey design cannot be combined with multiple groups here.');
   });
 });

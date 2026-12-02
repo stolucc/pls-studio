@@ -492,6 +492,16 @@ ps_dataset <- function(req_json) {
   # (a dataset stored inside another data file, e.g. survival's aml in "cancer", is found among the package's lazy data)
   suppressWarnings(utils::data(list = req$name, package = req$package, envir = e))
   if (is.null(e[[req$name]])) {
+    # (or in a data file of another name without lazy data, e.g. survey's apistrat in "api": the package's data
+    #  index lists it as "apistrat (api)")
+    items <- utils::data(package = req$package)$results[, "Item"]
+    hit <- items[startsWith(items, paste0(req$name, " ("))]
+    if (length(hit) == 1) {
+      file <- sub("^.* \\((.*)\\)$", "\\1", hit)
+      suppressWarnings(utils::data(list = file, package = req$package, envir = e))
+    }
+  }
+  if (is.null(e[[req$name]])) {
     lazy <- getNamespaceInfo(asNamespace(req$package), "lazydata")
     if (!exists(req$name, envir = lazy, inherits = FALSE)) {
       stop(sprintf("Data set %s not found in package %s.", req$name, req$package))

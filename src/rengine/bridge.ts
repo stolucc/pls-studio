@@ -140,6 +140,8 @@ export const R_PACKAGES = {
   // ESEM blocks with invariant loadings: rotated jointly by GPArotation (Mplus ex. 5.26).
   lavaanRotate: ['jsonlite', 'lavaan', 'semTools', 'GPArotation'],
   rsem: ['jsonlite', 'lavaan', 'semTools', 'rsem'],
+  // Complex survey designs with strata: design-based moments (survey), the model fitted to them by lavaan.
+  survey: ['jsonlite', 'lavaan', 'semTools', 'survey'],
   cSEM: ['jsonlite', 'cSEM'],
   seminr: ['jsonlite', 'seminr'],
   // Multiple imputation: mice (and lavaan.mi) only when it is chosen.

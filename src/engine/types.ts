@@ -237,6 +237,11 @@ export interface ModelSpec {
   weights?: string;
   /** CB-SEM: sampling clusters in a single-level model (lavaan cluster =; cluster-robust standard errors). */
   cluster?: string;
+  /**
+   * CB-SEM: strata of a complex survey design. The model is then fitted to design-based moments (the survey
+   * package; lavaan.survey's method), with `cluster` as the primary sampling units and `weights` as the design weights.
+   */
+  strata?: string;
   /** CB-SEM (lavaan aux =): auxiliary variables of FIML or the two-stage approach (columns not in the model; saturated correlates). */
   auxiliary?: string[];
   /** CB-SEM (lavaan): two-level model by a cluster column; between level saturated or with the same structure. */

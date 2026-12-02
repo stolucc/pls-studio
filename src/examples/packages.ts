@@ -124,7 +124,8 @@ export type ExamplePackage =
   | 'irrCAC'
   | 'emmeans'
   | 'WRS2'
-  | 'coin';
+  | 'coin'
+  | 'survey';
 export const EXAMPLE_PACKAGES: ExamplePackage[] = [
   'lavaan',
   'did',
@@ -203,6 +204,7 @@ export const EXAMPLE_PACKAGES: ExamplePackage[] = [
   'emmeans',
   'WRS2',
   'coin',
+  'survey',
 ];
 
 /** Analyses that open as a card on the Analyses tab, preset with the example's columns. */
@@ -397,6 +399,8 @@ export interface PackageExample {
   /** CB-SEM: the CFI/TLI baseline of uncorrelated variables (the source's syntax writes the exogenous covariances out). */
   baseline?: 'independence';
   multilevel?: ModelState['multilevel'];
+  /** CB-SEM: the columns of a complex survey design (strata, sampling clusters, sampling weights). */
+  design?: { strata?: string; cluster?: string; weights?: string };
   /** CB-SEM: exploratory SEM blocks of construct names. */
   esem?: {
     blocks: string[][];
@@ -2494,6 +2498,39 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       estimation: 'REML',
     },
     tags: ['Clustered data'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'survey-apistrat-strata',
+    package: 'survey',
+    title: 'A stratified survey sample: California schools (survey’s apistrat)',
+    source: 'survey, ?api and ?svyglm; lavaan.survey’s method (Oberski 2014)',
+    links: [
+      { label: '?api', url: 'https://rdrr.io/cran/survey/man/api.html' },
+      { label: '?svyglm', url: 'https://rdrr.io/cran/survey/man/svyglm.html' },
+      {
+        label: 'Oberski (2014), Journal of Statistical Software',
+        url: 'https://doi.org/10.18637/jss.v057.i01',
+      },
+    ],
+    description:
+      'The survey package’s stratified random sample of 200 California schools: strata by school type (elementary, middle, high; stype) with sampling weights (pw). Its documented regression, api00 ~ ell + meals + mobility (academic performance on the shares of English-language learners, of pupils on subsidised meals and of new pupils), drawn as a path model with the design set under Survey strata and Sampling weights (Mplus TYPE = COMPLEX with STRATIFICATION). The model is fitted to design-based means and covariances with design-based standard errors, as lavaan.survey does; checked against lavaan.survey and svyglm in desktop R (scripts/validation/survey.R).',
+    shows:
+      'The coefficients are svyglm’s (ell −0.481, meals −3.142, mobility 0.226) and so are their standard errors up to the factor √(n / (n − 1)) (0.400, 0.290 and 0.405 against svyglm’s 0.398, 0.288 and 0.403): only meals clearly matters. Without the design the same model gives other estimates, the unweighted ones.',
+    data: { package: 'survey', name: 'apistrat' },
+    constructs: [v('api00'), v('ell'), v('meals'), v('mobility')],
+    paths: [
+      ['ell', 'api00'],
+      ['meals', 'api00'],
+      ['mobility', 'api00'],
+    ],
+    correlations: [
+      ['ell', 'meals', 'construct'],
+      ['ell', 'mobility', 'construct'],
+      ['meals', 'mobility', 'construct'],
+    ],
+    design: { strata: 'stype', weights: 'pw' },
+    tags: ['Survey data'],
     settings: CB('ML'),
   },
   {
@@ -4888,6 +4925,7 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
       : {}),
     ...(ex.ordered?.length ? { ordered: [...ex.ordered] } : {}),
     ...(ex.multilevel ? { multilevel: ex.multilevel } : {}),
+    ...designFields(ex),
     ...(ex.esem
       ? {
           esem: {
@@ -4916,6 +4954,17 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
           })),
         }
       : {}),
+  };
+}
+
+/** The model fields of an example's survey design columns. */
+function designFields(ex: PackageExample): Partial<ModelState> {
+  const d = ex.design;
+  if (!d) return {};
+  return {
+    ...(d.strata ? { strata: d.strata } : {}),
+    ...(d.cluster ? { cluster: d.cluster } : {}),
+    ...(d.weights ? { weights: d.weights } : {}),
   };
 }
 
@@ -4951,6 +5000,7 @@ function fromSyntax(ex: PackageExample): ModelState {
     ...(ex.ordered?.length ? { ordered: [...ex.ordered] } : {}),
     // (two-level syntax brings its between level; the example gives the cluster column)
     ...(ex.multilevel ? { multilevel: { ...m.multilevel, ...ex.multilevel } } : {}),
+    ...designFields(ex),
     ...(ex.esem
       ? {
           esem: {

@@ -712,3 +712,60 @@ export function SamplingClustersEditor() {
     </div>
   );
 }
+
+/**
+ * CB-SEM strata of a complex survey design (Mplus TYPE = COMPLEX with STRATIFICATION): the model is fitted to
+ * design-based moments, the sampling clusters and weights above then being the design's primary sampling units and
+ * weights.
+ */
+export function StrataEditor() {
+  const model = useStore((s) => s.model);
+  const data = useStore((s) => s.data);
+  const readOnly = useStore((s) => s.cloud?.role === 'viewer');
+  const setStrata = useStore((s) => s.setStrata);
+  const assigned = useMemo(
+    () => new Set(model.constructs.flatMap((c) => c.indicators)),
+    [model.constructs],
+  );
+  // Candidates: not indicators or another design column, complete, at least two and fewer strata than cases.
+  const candidates = useMemo(() => {
+    if (!data || data.moments) return [];
+    const otherRoles = new Set([model.weights, model.cluster, model.multigroup?.column]);
+    return data.names.filter((n, i) => {
+      if (assigned.has(n) || otherRoles.has(n)) return false;
+      const values = Array.from(data.cols[i]);
+      if (values.some((v) => !Number.isFinite(v))) return false;
+      const k = new Set(values).size;
+      return k >= 2 && k < values.length;
+    });
+  }, [data, assigned, model.weights, model.cluster, model.multigroup?.column]);
+  if (!data || data.moments || model.multilevel) return null;
+  const hint = model.strata
+    ? 'A stratified survey sample: the model is fitted to design-based means and covariances (the survey package, as lavaan.survey), with design-based standard errors and a Satorra–Bentler scaled test. The sampling clusters above are the primary sampling units and the sampling weights the design weights. Mplus’s TYPE = COMPLEX with STRATIFICATION.'
+    : 'For survey samples drawn within strata (regions, school types): design-based standard errors that use the strata, together with the sampling clusters and weights above.';
+  return (
+    <div className="section">
+      <div className="section-title">Survey strata</div>
+      <select
+        className="select"
+        value={model.strata ?? ''}
+        disabled={readOnly}
+        onChange={(e) => setStrata(e.target.value || null)}
+        aria-label="Survey strata"
+      >
+        <option value="">No strata</option>
+        {model.strata && !candidates.includes(model.strata) && (
+          <option value={model.strata}>{model.strata} (not usable)</option>
+        )}
+        {candidates.map((c) => (
+          <option key={c} value={c}>
+            Stratified by {c}
+          </option>
+        ))}
+      </select>
+      <div className="hint" style={{ marginTop: 6 }}>
+        {hint}
+      </div>
+    </div>
+  );
+}

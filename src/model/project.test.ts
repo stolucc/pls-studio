@@ -1420,6 +1420,13 @@ describe('sampling clusters (cluster-robust standard errors, CB-SEM)', () => {
       'school',
     );
     expect(toSpec({ ...m, cluster: undefined })).not.toHaveProperty('cluster');
+    // Survey strata likewise.
+    const s = { ...m, strata: 'region' };
+    expect(toSpec(s).strata).toBe('region');
+    expect(parseProject(serializeProject(s, DEFAULT_SETTINGS, null, null)).model.strata).toBe(
+      'region',
+    );
+    expect(toSpec(m)).not.toHaveProperty('strata');
   });
   it('rejects the built-in engine, 2SLS and rsem, two-level models, imputation, LMS, clashes and missing or constant columns', () => {
     expect(errs(m, { engine: 'builtin' })[0]).toMatch(/R packages/);

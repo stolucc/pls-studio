@@ -97,6 +97,8 @@ export function countModelSyntax(
     return err(
       'Sampling clusters (cluster-robust standard errors) are not available with count indicators.',
     );
+  if (model.strata)
+    return err('A stratified survey design is not available with count indicators.');
   if (model.auxiliary?.length)
     return err('Auxiliary variables are not available with count indicators.');
   if (model.esem?.blocks.length) return err('ESEM blocks are not available with count indicators.');

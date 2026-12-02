@@ -335,6 +335,7 @@ const kitchenSink: Required<ModelState> = {
   multilevel: { column: 'school', between: 'same' },
   weights: 'w',
   cluster: 'k',
+  strata: 's',
   auxiliary: ['x9', 'age'],
   constant: { x: 5, y: 6 },
   means: [

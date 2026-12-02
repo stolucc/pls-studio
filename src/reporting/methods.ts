@@ -69,6 +69,18 @@ const citet = (key: string) => `${OPEN}t:${key}${CLOSE}`;
 const citealp = (...keys: string[]) => `${OPEN}a:${keys.join(',')}${CLOSE}`;
 const MARKER = new RegExp(`${OPEN}([^${CLOSE}]*)${CLOSE}`, 'g');
 
+/** A complex survey design with strata: the model fitted to design-based moments (lavaan.survey's method). */
+function surveyDesignText(strata: string, cluster?: string, weights?: string): string {
+  const parts = [`strata: ${strata}`];
+  if (cluster) parts.push(`primary sampling units: ${cluster}`);
+  if (weights) parts.push(`weights: ${weights}`);
+  return (
+    `The complex survey design (${parts.join('; ')}) was taken into account by fitting the model to ` +
+    `design-based means and covariances ${cite('lumley2004')}, with design-based standard errors and a ` +
+    `scaled test statistic ${cite('oberski2014', 'satorra1994')}.`
+  );
+}
+
 /** "a", "a and b", "a, b, and c". */
 function list(xs: string[]): string {
   if (xs.length <= 1) return xs.join('');
@@ -515,7 +527,8 @@ function cbDraft(input: ReportInput, cb: WithEngine<CbResult>, d: Draft) {
   let scaling: string;
   if (variance.length && variance.length === multiItem)
     scaling = 'Each factor was scaled by fixing its variance to 1';
-  else if (effects.length && effects.length === multiItem) scaling = `Each factor was scaled ${effectsText}`;
+  else if (effects.length && effects.length === multiItem)
+    scaling = `Each factor was scaled ${effectsText}`;
   else {
     const exceptions = [
       ...(variance.length ? [`${list(variance)}: by fixing the variance to 1`] : []),
@@ -534,8 +547,11 @@ function cbDraft(input: ReportInput, cb: WithEngine<CbResult>, d: Draft) {
     d.add(
       `The model was estimated in several groups (by ${m.multigroup.column || 'dataset'}) at the ${m.multigroup.invariance} level of measurement invariance.`,
     );
-  if (m.cluster) d.add(`Standard errors account for the clustering of cases in ${m.cluster}.`);
-  if (m.weights) d.add(`Sampling weights from ${m.weights} were applied.`);
+  if (m.strata) d.add(surveyDesignText(m.strata, m.cluster, m.weights));
+  else {
+    if (m.cluster) d.add(`Standard errors account for the clustering of cases in ${m.cluster}.`);
+    if (m.weights) d.add(`Sampling weights from ${m.weights} were applied.`);
+  }
   d.add(missingText(input, cb.n, cb.droppedRows, cb.imputations));
   d.add(bootText(input.boot, cbStandardErrors(cb)));
   d.add(mediationText(input, 'cbsem'));

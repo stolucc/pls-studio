@@ -953,6 +953,35 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         'manual',
       ),
   },
+  oberski2014: {
+    cite: 'Oberski, 2014',
+    entry: () =>
+      art({
+        author: 'Oberski, Daniel',
+        title:
+          '{lavaan.survey}: An {R} package for complex survey analysis of structural equation models',
+        journal: 'Journal of Statistical Software',
+        year: '2014',
+        volume: '57',
+        number: '1',
+        pages: '1--27',
+        doi: '10.18637/jss.v057.i01',
+      }),
+  },
+  lumley2004: {
+    cite: 'Lumley, 2004',
+    entry: () =>
+      art({
+        author: 'Lumley, Thomas',
+        title: 'Analysis of complex survey samples',
+        journal: 'Journal of Statistical Software',
+        year: '2004',
+        volume: '9',
+        number: '8',
+        pages: '1--19',
+        doi: '10.18637/jss.v009.i08',
+      }),
+  },
   rosseel2012: {
     cite: 'Rosseel, 2012',
     entry: () =>

@@ -329,6 +329,22 @@ describe('Mplus input out', () => {
         expect.stringMatching(/no 2SLS/),
       ]),
     );
+    // Strata: TYPE = COMPLEX with STRATIFICATION, the column among the variables used.
+    const strat = toMplus(
+      { ...m, strata: 'stype', cluster: 'school' },
+      { ...DEFAULT_SETTINGS, method: 'cbsem' },
+      { names: ['y1', 'y2', 'x1', 'x2', 'Z', 'school', 'stype'], cols: [] },
+      null,
+      'p',
+    ).inp;
+    expect(strat).toContain('STRATIFICATION = stype;');
+    expect(strat).toContain('CLUSTER = school;');
+    expect(strat).toContain('TYPE = COMPLEX;');
+    expect(strat).toMatch(/USEVARIABLES = [^;]*\bstype\b/);
+    expect(
+      toMplus({ ...m, strata: 'stype' }, { ...DEFAULT_SETTINGS, method: 'cbsem' }, null, null, 'p')
+        .inp,
+    ).toContain('TYPE = COMPLEX;');
     // Without data the NAMES line lists observed variables only, never the factors.
     const noData = toMplus(m, { ...DEFAULT_SETTINGS, method: 'cbsem' }, null, null, 'p').inp;
     expect(noData).toContain('VARIABLE: NAMES = y1 y2 x1 x2 Z;');

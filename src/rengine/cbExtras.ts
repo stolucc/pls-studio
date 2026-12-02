@@ -7,7 +7,7 @@ import type { CbEstimator } from '../engine/cbsem';
 import type { Dataset, MissingTreatment, ModelSpec } from '../engine/types';
 import { rCall, rScript, rStrings } from './bridge';
 import { rList, rNum } from './rjson';
-import { cbRequest, type LatentInteraction, type REngineInfo } from './lavaan';
+import { cbRequest, lavaanPackage, type LatentInteraction, type REngineInfo } from './lavaan';
 
 export interface CbCall {
   data: Dataset;
@@ -68,7 +68,7 @@ export async function compareParamsR(c: CbCall, kinds: ParamKind[]): Promise<Com
   const r = await rCall<Record<string, any>>(
     'ps_cb_compare_params',
     cbCallRequest(c, { kinds }),
-    'lavaan',
+    lavaanPackage(c.spec),
   );
   return {
     params: rList<CompareParamsResult['params'][number]>(r.params),
@@ -78,7 +78,7 @@ export async function compareParamsR(c: CbCall, kinds: ParamKind[]): Promise<Com
   };
 }
 export const compareParamsScriptR = (c: CbCall, kinds: ParamKind[]) =>
-  rScript('ps_cb_compare_params', cbCallRequest(c, { kinds }), 'lavaan');
+  rScript('ps_cb_compare_params', cbCallRequest(c, { kinds }), lavaanPackage(c.spec));
 
 export type ScoreMethod = 'regression' | 'Bartlett';
 export interface ScoreWeightsResult {

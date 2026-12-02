@@ -3277,6 +3277,21 @@
         "File": "mitml_0.4-5.tgz"
       }
     },
+    "mitools": {
+      "version": "2.7",
+      "md5": "41251e82e7759fb7bb2c47230a3e7794",
+      "license": "GPL-2",
+      "stanza": {
+        "Package": "mitools",
+        "Version": "2.7",
+        "Imports": "DBI, methods, stats",
+        "Suggests": "RODBC, foreign",
+        "License": "GPL-2",
+        "MD5sum": "41251e82e7759fb7bb2c47230a3e7794",
+        "Built": "R 4.6.0; ; 2026-10-10 10:55:49 UTC; unix",
+        "File": "mitools_2.7.tgz"
+      }
+    },
     "mnlfa": {
       "version": "0.3-4",
       "md5": "b04f768308482a4811c9faa612251bed",
@@ -5391,6 +5406,23 @@
         "MD5sum": "1af1c053d0c9d948cbc22c9ae507f706",
         "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-10-11 19:40:51 UTC; unix",
         "File": "strucchange_1.6-0.tgz"
+      }
+    },
+    "survey": {
+      "version": "4.5",
+      "md5": "51ae2a8a565006574fb2ada8d4156855",
+      "license": "GPL-2 | GPL-3",
+      "stanza": {
+        "Package": "survey",
+        "Version": "4.5",
+        "Depends": "R (>= 4.1.0), grid, methods, Matrix, survival",
+        "Imports": "stats, graphics, splines, lattice, minqa, numDeriv, mitools (>= 2.4), Rcpp (>= 0.12.8)",
+        "LinkingTo": "Rcpp, RcppArmadillo",
+        "Suggests": "foreign, MASS, KernSmooth, hexbin, RSQLite, quantreg, parallel, CompQuadForm, DBI, AER, SUMMER (>= 1.4.0), R.rsp, knitr, testthat (>= 3.0.0)",
+        "License": "GPL-2 | GPL-3",
+        "MD5sum": "51ae2a8a565006574fb2ada8d4156855",
+        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-05-14 07:31:57 UTC; unix",
+        "File": "survey_4.5.tgz"
       }
     },
     "survival": {

@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { factorCodes } from '../io';
-import { DEFAULT_SETTINGS, toSpec, validateModel, unconfirmedUncorrelated } from '../model/project';
+import {
+  DEFAULT_SETTINGS,
+  toSpec,
+  validateModel,
+  unconfirmedUncorrelated,
+  type ModelState,
+} from '../model/project';
 import { processGraph } from '../process/fromModel';
 import { R_PACKAGES } from '../rengine/bridge';
 import {
@@ -14,6 +20,14 @@ import {
   panelColumns,
   panelPreset,
 } from './packages';
+
+/** Synthetic values of a survey design's columns: three strata, 40 clusters, positive weights. */
+function designValue(name: string, i: number, model: ModelState): number | null {
+  if (name === model.strata) return 1 + (i % 3);
+  if (name === model.cluster) return 1 + (i % 40);
+  if (name === model.weights) return 1 + (i % 5);
+  return null;
+}
 
 const diagrams = PACKAGE_EXAMPLES.filter((e) => !e.panel);
 
@@ -36,17 +50,22 @@ describe.each(diagrams.map((e) => [e.id, e] as const))('package example %s', (_i
               !(model.multilevel?.betweenModel ?? []).some((st) => st.op === '=~' && st.lhs === n),
           ),
         ...(ex.settings.miAuxiliary ?? []),
+        // (a survey design's columns)
+        ...[model.strata, model.cluster, model.weights].filter((n): n is string => !!n),
       ]),
     ];
     const data = {
       names,
       cols: names.map((_, k) =>
-        Float64Array.from({ length: 400 }, (_, i) =>
-          names[k] === 'school' || names[k] === ex.multigroup?.column
-            ? 1 + (i % 2)
-            : names[k] === 'cluster'
-              ? 1 + (i % 40)
-              : Math.sin(i * (k + 1.3)) + (i % (k + 3)),
+        Float64Array.from(
+          { length: 400 },
+          (_, i) =>
+            designValue(names[k], i, model) ??
+            (names[k] === 'school' || names[k] === ex.multigroup?.column
+              ? 1 + (i % 2)
+              : names[k] === 'cluster'
+                ? 1 + (i % 40)
+                : Math.sin(i * (k + 1.3)) + (i % (k + 3))),
         ),
       ),
     };

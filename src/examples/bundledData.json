@@ -93,6 +93,7 @@
     "seminr::mobi": "examples/data/seminr/mobi.json",
     "sirt::data.inv4gr": "examples/data/sirt/data.inv4gr.json",
     "sirt::data.lsem01": "examples/data/sirt/data.lsem01.json",
+    "survey::apistrat": "examples/data/survey/apistrat.json",
     "survival::aml": "examples/data/survival/aml.json"
   },
   "versions": {
@@ -140,6 +141,7 @@
     "semfindr": "0.2.1",
     "seminr": "2.6.0",
     "sirt": "4.2.133",
+    "survey": "4.5",
     "survival": "3.8.12"
   }
 }

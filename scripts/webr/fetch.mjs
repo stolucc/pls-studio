@@ -162,6 +162,8 @@ const ROOTS = [
   'pROC',
   'irr',
   'irrCAC',
+  // (complex survey designs with strata: design-based moments for CB-SEM)
+  'survey',
 ];
 /**
  * Binaries kept in this repository (scripts/webr/vendor, with their PACKAGES

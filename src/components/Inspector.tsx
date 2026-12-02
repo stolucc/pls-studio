@@ -20,6 +20,7 @@ import {
   EsemEditor,
   GroupsEditor,
   SamplingClustersEditor,
+  StrataEditor,
   WeightsEditor,
 } from './GroupsEditor';
 import {
@@ -748,6 +749,7 @@ function ModelInspector() {
       {settings.method === 'cbsem' && <ClustersEditor />}
       {(settings.method === 'cbsem' || settings.method === 'pls') && <WeightsEditor />}
       {settings.method === 'cbsem' && <SamplingClustersEditor />}
+      {settings.method === 'cbsem' && <StrataEditor />}
       {settings.method === 'cbsem' && <ConstraintsEditor />}
       {settings.method === 'cbsem' && model.correlations?.some((k) => k.zero) && (
         <ZeroCovariances />

@@ -930,14 +930,16 @@ export function toMplus(
   const observedNames = [
     ...new Set([
       ...model.constructs.flatMap((c) => c.indicators),
-      ...[model.multigroup?.column, model.cluster, model.weights].filter((x): x is string => !!x),
+      ...[model.multigroup?.column, model.cluster, model.strata, model.weights].filter(
+        (x): x is string => !!x,
+      ),
     ]),
   ];
   const dataNames = data ? data.names : observedNames;
   const allNames = dataNames.map(nm);
   const file = `${project.replace(/[^A-Za-z0-9_-]+/g, '_') || 'data'}.dat`;
   let analysis = `ANALYSIS: ESTIMATOR = ${ESTIMATOR[settings.estimator] ?? 'ML'};`;
-  if (model.cluster) analysis += ' TYPE = COMPLEX;';
+  if (model.cluster || model.strata) analysis += ' TYPE = COMPLEX;';
   if (xwith.length) analysis += ' TYPE = RANDOM; ALGORITHM = INTEGRATION;';
   else if (countLine) analysis += ' ALGORITHM = INTEGRATION;';
   if (settings.missing === 'casewise') analysis += ' LISTWISE = ON;';
@@ -952,6 +954,7 @@ export function toMplus(
     ...(ordered.length ? [`  CATEGORICAL = ${ordered.join(' ')};`] : []),
     ...(countLine ? [`  COUNT = ${countLine};`] : []),
     ...(model.multigroup ? [`  GROUPING = ${nm(model.multigroup.column)};`] : []),
+    ...(model.strata ? [`  STRATIFICATION = ${nm(model.strata)};`] : []),
     ...(model.cluster ? [`  CLUSTER = ${nm(model.cluster)};`] : []),
     ...(model.weights ? [`  WEIGHT = ${nm(model.weights)};`] : []),
     analysis,
@@ -990,7 +993,7 @@ export function toMplus(
     mark(g);
     if (!inp[3].includes(g)) inp[3] = `${inp[3].slice(0, -1)} ${g};`;
   }
-  for (const col of [model.cluster, model.weights])
+  for (const col of [model.strata, model.cluster, model.weights])
     if (col) {
       const n = nm(col);
       if (!inp[3].includes(n)) inp[3] = `${inp[3].slice(0, -1)} ${n};`;

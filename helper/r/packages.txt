@@ -93,5 +93,6 @@ seminr
 semtree
 sirt
 strucchange
+survey
 survival
 svglite

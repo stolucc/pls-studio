@@ -649,7 +649,9 @@ function checkEngineCombinations(v: Ctx): Issue[] {
     }
     if (model.weights) {
       if (model.multilevel) err('Sampling weights cannot be combined with a two-level model.');
-      if (method.estimator && !['ML', 'MLR', 'MLM', 'WLSMV'].includes(method.estimator))
+      // (with strata the survey design decides the estimator: checkSurveyStrata)
+      const est = method.estimator;
+      if (!model.strata && est && !['ML', 'MLR', 'MLM', 'WLSMV'].includes(est))
         err('With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators).');
     }
   }
@@ -875,6 +877,7 @@ function checkCbsemMissingData(v: Ctx): Issue[] {
           a === model.multigroup?.column ||
           a === model.weights ||
           a === model.cluster ||
+          a === model.strata ||
           a === model.multilevel?.column,
       );
       if (roles.length)
@@ -1186,7 +1189,12 @@ function checkSamplingWeights(v: Ctx): Issue[] {
       if (engine === 'builtin')
         err('Sampling weights are estimated by lavaan: choose “R packages” under Calculated by.');
       const est = method.estimator ?? 'ML';
-      if (!['ML', 'MLR', 'MLM'].includes(est) && !(est === 'WLSMV' && ordered.length))
+      // (with strata the survey design decides the estimator: checkSurveyStrata)
+      if (
+        !model.strata &&
+        !['ML', 'MLR', 'MLM'].includes(est) &&
+        !(est === 'WLSMV' && ordered.length)
+      )
         err(
           'With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators): lavaan weights these estimators only.',
         );
@@ -1245,6 +1253,68 @@ function checkSamplingClusters(v: Ctx): Issue[] {
         else if (new Set(Array.from(data.cols[k]).filter((v) => Number.isFinite(v))).size < 2)
           err(`The cluster column “${ccol}” needs at least two clusters.`);
       }
+    }
+  }
+  return issues;
+}
+
+/**
+ * Strata of a complex survey design: CB-SEM fitted by lavaan to design-based moments (the survey package), so raw
+ * continuous data in one group, casewise deletion or mean replacement, and an ML-type estimator.
+ */
+function checkSurveyStrata(v: Ctx): Issue[] {
+  const { issues, err, warn } = sink();
+  const { model, data, method, engine, assignedSet, missingChoice, lmsQml, ordered, other } = v;
+  const scol = model.strata;
+  if (!scol) return issues;
+  if (method.method !== 'cbsem') {
+    warn(`The strata (${scol}) are used by CB-SEM only; ${other} ignores them.`);
+    return issues;
+  }
+  if (engine === 'builtin')
+    err(
+      'A stratified survey design is computed in R (survey, lavaan): choose “R packages” under Calculated by.',
+    );
+  const est = method.estimator ?? 'ML';
+  if (!['ML', 'MLR', 'MLM', 'MLMV'].includes(est))
+    err(
+      'A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.',
+    );
+  if (missingChoice !== 'casewise' && missingChoice !== 'mean')
+    err(
+      'With a stratified survey design choose casewise deletion or mean replacement under Missing values.',
+    );
+  if (model.multilevel) err('Strata of a survey design cannot be combined with a two-level model.');
+  if (model.multigroup)
+    err('Strata of a survey design cannot be combined with multiple groups here.');
+  if (ordered.length)
+    err(
+      'A stratified survey design is available for continuous indicators; this model has ordinal ones.',
+    );
+  if (lmsQml)
+    err(
+      'A stratified survey design cannot be combined with LMS / QML latent interactions; use product indicators.',
+    );
+  if (
+    assignedSet.has(scol) ||
+    model.multigroup?.column === scol ||
+    model.weights === scol ||
+    model.cluster === scol
+  )
+    err(
+      `“${scol}” cannot be both the strata and an indicator, the grouping column, the sampling weights or the clusters.`,
+    );
+  if (data?.moments)
+    err('Strata of a survey design need raw data; this dataset is a covariance matrix.');
+  else if (data) {
+    const k = data.names.indexOf(scol);
+    if (k < 0) err(`The strata column “${scol}” is not in the current dataset.`);
+    else {
+      const values = Array.from(data.cols[k]);
+      if (values.some((x) => !Number.isFinite(x)))
+        err(`The strata column “${scol}” must not have missing values.`);
+      else if (new Set(values).size < 2)
+        err(`The strata column “${scol}” needs at least two strata.`);
     }
   }
   return issues;
@@ -1969,6 +2039,7 @@ const RULES = [
   checkTextColumns,
   checkSamplingWeights,
   checkSamplingClusters,
+  checkSurveyStrata,
   checkCategoricalInCbsem,
   checkMultilevel,
   checkMultigroup,

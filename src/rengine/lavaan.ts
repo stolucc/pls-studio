@@ -68,6 +68,7 @@ export function cbRequest(
       : []),
     ...(spec.weights ? [spec.weights] : []),
     ...(spec.cluster ? [spec.cluster] : []),
+    ...(spec.strata ? [spec.strata] : []),
     // (multiple imputation: the auxiliary variables travel too; they inform the imputation, not the model)
     ...(missing === 'mi' ? (mi?.auxiliary ?? []) : []),
     ...(spec.auxiliary ?? []),
@@ -357,8 +358,11 @@ const cbPackage = (
   if (missing === 'mi') return 'lavaan.mi';
   if (estimator === 'RML') return 'rsem';
   if (spec.esem?.invariant) return 'lavaanRotate';
-  return 'lavaan';
+  return lavaanPackage(spec);
 };
+
+/** lavaan, with the survey package when the model has a stratified survey design. */
+export const lavaanPackage = (spec: ModelSpec) => (spec.strata ? 'survey' : 'lavaan');
 
 /** Estimate a CB-SEM model with lavaan (latent interactions by LMS / QML: modsem). */
 export async function estimateCbLavaan(

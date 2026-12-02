@@ -224,6 +224,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['lavaan'],
     script('complex.R', 'desktop lavaan'),
   ),
+  'rengine/survey': native(
+    'Complex survey designs with strata (TYPE = COMPLEX with STRATIFICATION)',
+    'CB-SEM',
+    ['lavaan', 'survey'],
+    script('survey.R', 'desktop lavaan.survey (archived 1.1.3.1), on survey’s apistrat'),
+  ),
   'rengine/constraints': native(
     'Equality constraints, defined parameters',
     'CB-SEM',
@@ -905,7 +911,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'engine/rmseaSmallDf': {
-    title: 'RMSEA of a correct model with few degrees of freedom: Kenny, Kaniskan & McCoach’s rates',
+    title:
+      'RMSEA of a correct model with few degrees of freedom: Kenny, Kaniskan & McCoach’s rates',
     method: 'CB-SEM',
     level: 'published',
     packages: ['lavaan'],

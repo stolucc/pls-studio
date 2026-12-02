@@ -240,6 +240,7 @@ export interface State {
   setWeights: (column: string | null) => void;
   /** CB-SEM: the sampling clusters of a complex design (cluster-robust standard errors); null removes them. */
   setCluster: (column: string | null) => void;
+  setStrata: (column: string | null) => void;
   /** CB-SEM: set or clear the multiple-group analysis. */
   setMultigroup: (mg: ModelState['multigroup'] | null) => void;
   /** Treat these indicators as ordered categorical (CB-SEM WLSMV; PLS-SEM OrdPLS), or as continuous again. */
@@ -1181,6 +1182,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         const { cluster: _c, ...rest } = m;
         return column ? { ...rest, cluster: column } : rest;
+      }),
+    setStrata: (column) =>
+      get().commit((m) => {
+        const { strata: _s, ...rest } = m;
+        return column ? { ...rest, strata: column } : rest;
       }),
     setMultigroup: (mg) =>
       get().commit((m) => {

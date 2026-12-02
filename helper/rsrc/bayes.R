@@ -826,6 +826,7 @@ ps_bsem <- function(req_json, export = FALSE) {
   if (npv > 0 && !is.null(req$model$multigroup)) stop("Plausible values here are for one group.")
   req$model$identification <- ident
   b <- ps_cb_build(req)
+  if (isTRUE(b$survey)) ps_refuse_survey()
   if (b$matrix_input) stop("Bayesian SEM needs raw data; this dataset is a covariance matrix.")
   if (isTRUE(b$mi) || isTRUE(b$robust)) {
     stop("Bayesian SEM handles missing values itself (FIML-like); choose casewise or FIML, not multiple imputation or robust ML.")

@@ -108,6 +108,83 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
   }
 }
 
+#' A complex survey design with strata (Mplus TYPE = COMPLEX with STRATIFICATION): the lines that compute the
+#' design-based means and covariances and their covariance matrix (survey package), and the fit call that fits the
+#' model to them. This is lavaan.survey's method (Oberski 2014): Gamma = the design-based covariance matrix of the
+#' means and the non-redundant covariances, times n, given to lavaan as NACOV with the MLM (or MLMV) estimator, so
+#' the standard errors are design-based and the test is Satorra-Bentler scaled. The observed exogenous variables are
+#' random (fixed.x = FALSE), as in a survey sample; with lavaan's fixed.x = TRUE the standard errors of their
+#' effects would ignore that Gamma treats them as random (they then exceed svyglm's).
+#' `refuse`: named flags of model features the design cannot be combined with. `labels`: the columns' own names.
+ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, labels) {
+  why <- c(
+    groups = "multiple groups",
+    ordinal = "ordinal indicators",
+    imputation = "multiple imputation",
+    robust = "robust ML (rsem)",
+    matrix = "covariance-matrix input"
+  )
+  hit <- names(refuse)[refuse]
+  if (length(hit)) {
+    stop(sprintf(
+      "A stratified survey design cannot be combined with %s here.",
+      paste(why[hit], collapse = ", ")
+    ))
+  }
+  if (!is.null(req$missing) && !req$missing %in% c("casewise", "mean")) {
+    stop("With a stratified survey design choose casewise deletion or mean replacement for missing values.")
+  }
+  if (!req$estimator %in% c("ML", "MLR", "MLM", "MLMV")) {
+    stop("A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.")
+  }
+  estimator <- if (identical(req$estimator, "MLMV")) "MLMV" else "MLM"
+  ids <- if (is.null(cluster)) "~1" else paste0("~", cluster)
+  design_weights <- if (is.null(weights)) "" else sprintf(", weights = ~%s", weights)
+  parts <- c(
+    sprintf("strata: %s", ps_comment(labels[["strata"]])),
+    if (!is.null(cluster)) sprintf("primary sampling units: %s", ps_comment(labels[["cluster"]])),
+    if (!is.null(weights)) sprintf("weights: %s", ps_comment(labels[["weights"]]))
+  )
+  prepare <- c(
+    sprintf("# Complex survey design (%s; Mplus TYPE = COMPLEX with STRATIFICATION).", paste(parts, collapse = "; ")),
+    "# The model is fitted to design-based means and covariances, with their covariance matrix from the design",
+    "# (NACOV): design-based standard errors and a Satorra-Bentler scaled test (Oberski 2014, lavaan.survey's method).",
+    "# A stratum with a single primary sampling unit contributes around the grand mean (survey.lonely.psu = \"adjust\").",
+    "options(survey.lonely.psu = \"adjust\")",
+    sprintf(
+      "design <- svydesign(ids = %s, strata = ~%s%s, nest = TRUE, data = data)",
+      ids,
+      strata,
+      design_weights
+    ),
+    sprintf("ov <- %s", ps_q(vars)),
+    "survey_cov <- svyvar(stats::reformulate(ov), design, na.rm = TRUE)",
+    "survey_mean <- svymean(stats::reformulate(ov), design, na.rm = TRUE)",
+    "Dplus <- lav_matrix_duplication_ginv(length(ov))",
+    "NACOV <- lav_matrix_bdiag(",
+    "  attr(survey_mean, \"var\"),",
+    "  Dplus %*% attr(survey_cov, \"var\") %*% t(Dplus)",
+    ") * nrow(data)",
+    "S <- as.matrix(survey_cov)",
+    "attr(S, \"var\") <- NULL",
+    "M <- setNames(as.vector(survey_mean), names(survey_mean))",
+    "N <- nrow(data)",
+    "# (the observed exogenous variables are random in a survey sample: fixed.x = FALSE)"
+  )
+  if (!identical(req$estimator, estimator)) {
+    ps_note(sprintf(
+      "The survey design is taken into account by %s: estimates from the design-based moments, standard errors and the scaled test from the design (as lavaan.survey).",
+      estimator
+    ))
+  }
+  call <- sprintf(
+    "fit <- sem(model, sample.cov = S, sample.mean = M, sample.nobs = N, NACOV = NACOV, estimator = \"%s\", fixed.x = FALSE%s)",
+    estimator,
+    extra
+  )
+  list(prepare = prepare, call = call)
+}
+
 #' ESEM blocks with invariant loadings, rotated jointly (Mplus ex. 5.26: the same two factors measured at two times, the
 #' loadings equal across the blocks). lavaan rotates each efa() block on its own, so the rotated solution is written out
 #' instead: each block's factors load on all the block's indicators, the k-th indicators of every block alike (labels),
@@ -280,6 +357,7 @@ ps_cb_build <- function(req) {
   cluster_var <- NULL
   weight_var <- NULL
   complex_var <- NULL
+  strata_var <- NULL
   mg <- req$model$multigroup
   ml <- req$model$multilevel
   matrix_groups <- matrix_input && !is.null(mg) && !is.null(req$data$moments$groups)
@@ -382,6 +460,27 @@ ps_cb_build <- function(req) {
       }
       weight_var <- ps_ident(c(unname(n$iv), wcol))[length(n$iv) + 1]
       inputs$data[[weight_var]] <- wv
+    }
+    # Strata of a complex survey design: the column, likewise. With strata the model is fitted to design-based
+    # moments (the survey package), with the sampling clusters and weights as parts of the design.
+    scol <- req$model$strata
+    if (!is.null(scol)) {
+      if (!is.null(ml)) {
+        stop("Strata of a survey design cannot be combined with a two-level model.")
+      }
+      at <- match(scol, req$data$names)
+      if (is.na(at)) stop("The strata column is not in the dataset.")
+      cols <- req$data$cols
+      sv <- ps_col(cols, at)
+      if (any(!is.finite(sv))) {
+        stop("The strata column must not have missing values.")
+      }
+      if (length(unique(sv)) < 2) {
+        stop("The strata column needs at least two strata.")
+      }
+      taken <- c(unname(n$iv), names(inputs$data))
+      strata_var <- ps_ident(c(taken, scol))[length(taken) + 1]
+      inputs$data[[strata_var]] <- sv
     }
     body <- c(body, ps_missing_code(req$missing))
   }
@@ -687,6 +786,22 @@ ps_cb_build <- function(req) {
           }
         } else if (is.null(rel)) {
           lines <- c(lines, paste0(v, " ~~ 0*", v, "   # single indicator: no measurement error"))
+          # The construct is the variable itself, so its (residual) variance starts at the variable's variance:
+          # lavaan's default start for a latent variance, 0.05, can stop at an improper local solution when the
+          # variable is on a large scale (an endogenous single indicator, e.g. test scores in the hundreds).
+          start_free <- !unit_id && !by_variance && !(n$cname[j] %in% var_set) && !is_cov[j]
+          if (start_free && n_groups == 1 && !matrix_groups && is.null(ml)) {
+            s2 <- if (matrix_input) inputs$S[v, v] else stats::var(inputs$data[[v]], na.rm = TRUE)
+            if (is.finite(s2) && s2 > 0) {
+              lines <- c(
+                lines,
+                paste0(
+                  lname[[j]], " ~~ start(", ps_num(s2), ")*", lname[[j]],
+                  "   # starting value: the variance of the variable"
+                )
+              )
+            }
+          }
         } else {
           lines <- c(lines, fix_theta(v, rel, "single indicator"))
         }
@@ -1081,7 +1196,8 @@ ps_cb_build <- function(req) {
   )
   if (!is.null(cluster_var)) extra <- paste0(extra, sprintf(", cluster = \"%s\"", cluster_var))
   # Sampling clusters: lavaan then reports cluster-robust (sandwich) standard errors and, with MLR, a scaled test (Mplus TYPE = COMPLEX).
-  if (!is.null(complex_var)) {
+  # (With strata the clusters are the primary sampling units of the survey design instead: below.)
+  if (!is.null(complex_var) && is.null(strata_var)) {
     if (!req$estimator %in% c("ML", "MLR", "MLM", "MLMV", "WLSMV", "ULS", "GLS")) {
       stop("Cluster-robust standard errors: choose ML or MLR.")
     }
@@ -1106,7 +1222,7 @@ ps_cb_build <- function(req) {
   }
   # Variances kept non-negative (lavaan's bounds; a guard against Heywood cases).
   bounds <- if (isTRUE(req$model$positiveVariances)) ", bounds = \"pos.var\"" else ""
-  if (!is.null(weight_var)) {
+  if (!is.null(weight_var) && is.null(strata_var)) {
     if (!is.null(cluster_var)) {
       stop("Sampling weights cannot be combined with a two-level model here.")
     }
@@ -1261,6 +1377,9 @@ ps_cb_build <- function(req) {
     )
   }
   if (use_modsem) {
+    if (!is.null(strata_var)) {
+      stop("A stratified survey design cannot be combined with LMS / QML latent interactions; use product indicators.")
+    }
     if (!is.null(weight_var)) {
       stop("Sampling weights cannot be combined with LMS / QML latent interactions; use product indicators.")
     }
@@ -1490,6 +1609,28 @@ ps_cb_build <- function(req) {
       "case_row <- as.integer(rownames(data))"
     )
   }
+  survey <- !is.null(strata_var)
+  if (survey) {
+    sv <- ps_survey_call(
+      req,
+      strata = strata_var,
+      cluster = complex_var,
+      weights = weight_var,
+      vars = unname(n$iv[n$all_inds]),
+      extra = extra,
+      refuse = c(
+        groups = !is.null(group_var) || matrix_groups,
+        ordinal = length(ordered) > 0,
+        imputation = mi,
+        robust = robust,
+        matrix = matrix_input
+      ),
+      labels = c(strata = scol, cluster = kcol %||% "", weights = wcol %||% "")
+    )
+    body[1] <- "suppressPackageStartupMessages({ library(lavaan); library(survey) })"
+    body <- c(body, sv$prepare)
+    call <- sv$call
+  }
   tests <- req$model$waldTests
   wald <- if (length(tests)) {
     # One lavTestWald call per test, its constraints ("a == b") one per line
@@ -1576,6 +1717,7 @@ ps_cb_build <- function(req) {
     n = n, k0 = k0, comps = comps, is_cov = is_cov, ord_self = ord_self, lname = lname, mods = mods, means = means_on,
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,
     group_var = group_var, cluster_var = cluster_var, call = call, robust = robust, mi = mi, rel_inds = rel_inds,
+    survey = survey,
     composites = composites, obs_single = obs_single, between_cov = between_cov, between_lv = between_lv,
     esem_blocks = lapply(esem$blocks, function(x) as.character(unlist(x))),
     bifactor = length(esem$blocks) > 0 && bifactor
@@ -1679,14 +1821,27 @@ ps_cb_effects <- function(b, scaled) {
 
 #' ps_cb_build with effects coding (ps_cb_effects) and the user's remedies (ps_cb_remedies): the build every
 #' frequentist CB-SEM fit uses.
-ps_cb_build_fit <- function(req) {
+#' `survey_ok`: the caller uses only the fit's estimates and their covariance matrix, which a stratified survey
+#' design gives (from design-based moments). Every other analysis refits the model to raw data or resamples
+#' cases, which would ignore the design, and is refused for such a design.
+ps_cb_build_fit <- function(req, survey_ok = FALSE) {
   e <- ps_cb_effects_req(req)
-  ps_cb_remedies(ps_cb_effects(ps_cb_build(e$req), e$scaled), req)
+  b <- ps_cb_remedies(ps_cb_effects(ps_cb_build(e$req), e$scaled), req)
+  if (isTRUE(b$survey) && !survey_ok) ps_refuse_survey()
+  b
+}
+
+#' The refusal of an analysis that would ignore a stratified survey design.
+ps_refuse_survey <- function() {
+  stop(paste(
+    "This analysis is not available with a stratified survey design: it would refit the model to the raw data",
+    "or resample cases, ignoring the strata. Clear the strata to use it."
+  ))
 }
 
 ps_cb <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
-  b <- ps_cb_build_fit(req)
+  b <- ps_cb_build_fit(req, survey_ok = TRUE)
   if (!is.null(b$modsem)) {
     r <- ps_cb_modsem(req, b, export)
     return(if (export) r else ps_json(r))
@@ -2071,7 +2226,10 @@ ps_cb <- function(req_json, export = FALSE) {
         vapply(blocks, function(j) paste(lv_lname[j], "=~", paste(ind_v[ind_con == j - 1], collapse = " + ")), ""),
         collapse = "\n"
       )
-      h <- ps_try((if (b$matrix_input) {
+      h <- ps_try((if (isTRUE(b$survey)) {
+        # A survey design: the design-based covariance matrix the model was fitted to
+        semTools::htmt(hm, sample.cov = env$S, htmt2 = two)
+      } else if (b$matrix_input) {
         group_cov <- if (is.list(b$inputs$S)) b$inputs$S[[group_of(g)]] else b$inputs$S
         semTools::htmt(hm, sample.cov = group_cov, htmt2 = two)
       } else if (isTRUE(b$mi)) {
@@ -2975,7 +3133,7 @@ ps_cb_bollen_stine <- function(req_json, export = FALSE) {
 #' z = (a - b) / sqrt(var(a) + var(b) - 2 cov(a, b)) from the covariance matrix of the estimates.
 ps_cb_compare_params <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
-  b <- ps_cb_build_fit(req)
+  b <- ps_cb_build_fit(req, survey_ok = TRUE)
   ps_cb_plain(b, "Comparing parameters", raw = FALSE)
   kinds <- intersect(unlist(req$kinds), c("paths", "loadings", "variances", "covariances"))
   if (!length(kinds)) stop("Choose which parameters to compare.")

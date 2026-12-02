@@ -8824,6 +8824,72 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   "sempls-qsquared (process)": [
     "error: Multiple imputation is available in PLS-SEM and CB-SEM; conditional process analysis uses casewise deletion.",
   ],
+  "survey-apistrat-strata (cbsem 2sls)": [
+    "error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.",
+  ],
+  "survey-apistrat-strata (cbsem builtin wlsmv fiml)": [
+    "error: WLSMV, FIML are estimated by lavaan: choose “R packages” under Calculated by.",
+    "error: FIML needs the ML or MLR estimator (MLR adds robust standard errors and test statistic).",
+    "error: Sampling weights are estimated by lavaan: choose “R packages” under Calculated by.",
+    "error: A stratified survey design is computed in R (survey, lavaan): choose “R packages” under Calculated by.",
+    "error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.",
+    "error: With a stratified survey design choose casewise deletion or mean replacement under Missing values.",
+  ],
+  "survey-apistrat-strata (cbsem mi lms)": [
+    "error: With multiple imputation choose the ML or MLR estimator.",
+    "error: With multiple imputation choose the ML or MLR estimator.",
+    "error: Multiple imputation is available for continuous indicators: no clusters, sampling weights, ordinal indicators or ESEM blocks.",
+    "error: Auxiliary variables of the imputation not in the data: nope.",
+    "error: Nominal variables of the imputation must be among its variables (the model's or the auxiliary ones): zz.",
+    "error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.",
+    "error: With a stratified survey design choose casewise deletion or mean replacement under Missing values.",
+  ],
+  "survey-apistrat-strata (cbsem rml pairwise)": [
+    "error: Pairwise deletion works with the ML or ULS estimator (lavaan has no robust standard errors with it); for robust results use the two-stage approach or FIML.",
+    "error: Pairwise deletion cannot be combined with robust ML (rsem).",
+    "error: Robust ML (rsem) handles one group of continuous indicators: no groups, clusters, sampling weights, ordinal indicators or ESEM blocks.",
+    "error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.",
+    "error: With a stratified survey design choose casewise deletion or mean replacement under Missing values.",
+  ],
+  "survey-apistrat-strata (cbsem wls twostage)": [
+    "error: The two-stage approach works with the ML, MLR, GLS or ULS estimator.",
+    "error: A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.",
+    "error: With a stratified survey design choose casewise deletion or mean replacement under Missing values.",
+  ],
+  "survey-apistrat-strata (cbsem)": [],
+  "survey-apistrat-strata (own)": [],
+  "survey-apistrat-strata (pls builtin mi)": [
+    "error: The unit weighting approach is estimated with cSEM: choose “R packages” under Calculated by.",
+    "error: Multiple imputation uses mice: choose “R packages” under Calculated by.",
+    "error: Amelia imputation is available for CB-SEM; PLS-SEM imputes with mice.",
+    "error: Sum scores are estimated with cSEM: choose R packages → cSEM, or PLS path modeling.",
+    "error: Weighted PLS needs PLS path modeling as the weighting approach.",
+    "error: Weighted PLS uses mean replacement or casewise deletion, not multiple imputation.",
+    "warning: The strata (stype) are used by CB-SEM only; PLS-SEM ignores them.",
+    "warning: The model has 3 correlations (double-headed arrows); PLS-SEM ignores them. They are estimated in CB-SEM.",
+  ],
+  "survey-apistrat-strata (pls)": [
+    "warning: Weighted PLS (sampling weights pw) is estimated by the built-in engine: neither cSEM nor seminr takes sampling weights.",
+    "warning: The strata (stype) are used by CB-SEM only; PLS-SEM ignores them.",
+    "warning: The model has 3 correlations (double-headed arrows); PLS-SEM ignores them. They are estimated in CB-SEM.",
+  ],
+  "survey-apistrat-strata (plsc seminr)": [
+    "error: seminr offers the path and factor weighting schemes only; choose one of those, or cSEM.",
+    "error: The GSCA weighting approach is estimated with cSEM; choose cSEM.",
+    "error: FIML is a CB-SEM option; PLS-SEM uses mean replacement, casewise deletion or multiple imputation.",
+    "error: GSCA is estimated with cSEM: choose R packages → cSEM, or PLS path modeling.",
+    "warning: Weighted PLS (sampling weights pw) is estimated by the built-in engine: neither cSEM nor seminr takes sampling weights.",
+    "error: Weighted PLS needs PLS path modeling as the weighting approach.",
+    "warning: The strata (stype) are used by CB-SEM only; PLS-SEM ignores them.",
+    "warning: The model has 3 correlations (double-headed arrows); PLS-SEM ignores them. They are estimated in CB-SEM.",
+  ],
+  "survey-apistrat-strata (process)": [
+    "error: Multiple imputation is available in PLS-SEM and CB-SEM; conditional process analysis uses casewise deletion.",
+    "warning: The sampling weights (pw) are used in CB-SEM and PLS-SEM only; regression ignores them.",
+    "warning: The strata (stype) are used by CB-SEM only; regression ignores them.",
+    "error: A conditional process model has one antecedent X, but ell, meals, mobility have no incoming paths. Make the others mediators or moderators, or mark them as covariates. [#2]",
+    "warning: The model has 3 correlations (double-headed arrows); regression ignores them. They are estimated in CB-SEM.",
+  ],
 }
 `;
 
