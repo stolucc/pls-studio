@@ -300,6 +300,7 @@ export type CardPanelKind =
   | 'mtmm'
   | 'cmvbias'
   | 'rmseasmalldf'
+  | 'classenum'
   | 'cbmodels'
   | 'scoretest'
   | 'lcs'

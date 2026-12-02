@@ -78,6 +78,7 @@ import { guidedInvarianceAnalysis } from './guidedInvariance';
 import type { AnalysisType } from './types';
 import { withSplit } from './split';
 import { rmseaSmallDfAnalysis } from './rmseaSmallDf';
+import { classEnumAnalysis } from './classEnum';
 
 export const ANALYSIS_TYPES: AnalysisType[] = [
   runAnalysis,
@@ -136,6 +137,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   regsemAnalysis,
   dfiAnalysis,
   rmseaSmallDfAnalysis,
+  classEnumAnalysis,
   semsensAnalysis,
   powerAnalysis,
   metaAnalysis,

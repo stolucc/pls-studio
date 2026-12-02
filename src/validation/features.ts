@@ -89,6 +89,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/model.fit': 'examples',
   'examples/cards/model.chen': 'examples',
   'examples/cards/model.bandalos': 'examples',
+  'examples/cards/model.nylund': 'examples',
+  'examples/cards/model.bauerCurran': 'examples',
   'examples/cards/model.marsh': 'examples',
   'examples/cards/model.more': 'examples',
   'examples/cards/model.sarstedt': 'examples',
@@ -497,6 +499,16 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     level: 'published',
     packages: ['seminr', 'plspm'],
     sources: [{ label: 'Barcomb et al. (2019), ICSE: the paper’s tables' }],
+  },
+  'rengine/mixmc': {
+    title: 'Class enumeration Monte Carlo: the EM fits, the VLMR test’s Imhof probabilities and the exported script',
+    method: 'Measurement',
+    level: 'same-r',
+    sources: [
+      { label: 'the mixture model card’s engine (checked against Mplus’s outputs): the same maximum' },
+      { label: 'CompQuadForm::imhof: the same probabilities of weighted χ² sums' },
+    ],
+    packages: ['CompQuadForm'],
   },
   'rengine/mc': {
     title: 'Monte Carlo power simulation',

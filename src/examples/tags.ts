@@ -69,6 +69,7 @@ const PANEL_TAGS: Record<string, string[]> = {
   mtmm: ['Measurement', 'Multitrait-multimethod', 'Construct validity'],
   cmvbias: ['Measurement', 'Common method bias'],
   rmseasmalldf: ['Model fit', 'RMSEA'],
+  classenum: ['Mixture', 'Latent class', 'Monte Carlo'],
   cvi: ['Measurement', 'Content validity'],
   scoretest: ['Measurement', 'Measurement invariance'],
   alignment: ['Measurement invariance', 'Multigroup', 'Alignment'],

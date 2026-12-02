@@ -18,6 +18,7 @@ import longitudinalR from './R/longitudinal.R?raw';
 import mcR from './R/mc.R?raw';
 import mixedR from './R/mixed.R?raw';
 import mixtureR from './R/mixture.R?raw';
+import mixmcR from './R/mixmc.R?raw';
 import ncaR from './R/nca.R?raw';
 import nonparametricR from './R/nonparametric.R?raw';
 import plsR from './R/pls.R?raw';
@@ -89,6 +90,7 @@ export const SOURCES = {
   items: itemsR,
   mixed: mixedR,
   mixture: mixtureR,
+  mixmc: mixmcR,
   segment: segmentR,
   endo: endoR,
   match: matchR,

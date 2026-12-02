@@ -9,6 +9,8 @@
   ],
   "desktop": ["src/rengine/metasem.webr.test.ts", "src/rengine/semtree.webr.test.ts", "src/rengine/plssem.webr.test.ts"],
   "desktopSlow": [
+    "src/examples/cards/model.nylund.webr.test.ts",
+    "src/examples/cards/model.bauerCurran.webr.test.ts",
     "src/examples/cards/model.ordinal.webr.test.ts",
     "src/examples/cards/model.flora.webr.test.ts",
     "src/examples/cards/model.ronkkoChoOne.webr.test.ts",
