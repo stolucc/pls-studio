@@ -1,0 +1,38 @@
+/* The Mathematics tab (GlassBox.tsx): numbered steps, displayed formulas, free parameters highlighted. */
+.glass-step {
+  margin: 0 0 24px;
+}
+.glass-step h3 {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+.glass-n {
+  display: inline-block;
+  min-width: 1.6em;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--accent-soft, #eef1fb);
+  color: var(--accent, #3b5bdb);
+  font-weight: 600;
+  margin-right: 4px;
+}
+.glass-formula {
+  font-family: 'Cambria Math', 'STIX Two Math', 'Times New Roman', serif;
+  font-size: 16px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent, #3b5bdb);
+  background: var(--surface, #f6f7f9);
+  overflow-x: auto;
+}
+.glass-free {
+  color: var(--accent, #3b5bdb);
+  font-weight: 600;
+}
+.glass-total {
+  font-weight: 600;
+}
+.glass-more summary {
+  cursor: pointer;
+  margin: 6px 0;
+}

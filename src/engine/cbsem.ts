@@ -697,6 +697,17 @@ function discrepancy(
   return { F: logDet + tr - logDetS - S.length, inv, logDet };
 }
 
+/** One Fisher-scoring iteration of the ML fit: F and the scaled gradient at the iterate, and the step taken from it. */
+export interface CbIteration {
+  F: number;
+  /** Largest gradient component in its parameter's own scale (scaledGradient). */
+  gradient: number;
+  /** The fraction of the Fisher-scoring step taken (1, ½, ¼, ...); null where the fit stopped. */
+  step: number | null;
+  /** The parameters at the iterate. */
+  theta: number[];
+}
+
 export interface CbCore {
   theta: number[];
   X: Matrices;
@@ -706,6 +717,9 @@ export interface CbCore {
   H: Mat;
   iterations: number;
   converged: boolean;
+  /** ML: the iterations of the winning attempt, and the starting values it began from. */
+  trace?: CbIteration[];
+  start?: StartStrategy;
 }
 
 /**
@@ -721,7 +735,7 @@ export function fitCb(cm: CbModel, S: Mat, init?: number[], maxIter = 500): CbCo
   const attempts: CbCore[] = [];
   const tryStart = (th: number[] | undefined, strategy: StartStrategy) => {
     try {
-      const c = fitCbFrom(cm, S, th ?? startValues(cm, S, strategy), maxIter);
+      const c = { ...fitCbFrom(cm, S, th ?? startValues(cm, S, strategy), maxIter), start: strategy };
       attempts.push(c);
       return c.converged && proper(c);
     } catch {
@@ -753,6 +767,7 @@ function fitCbFrom(cm: CbModel, S: Mat, init: number[], maxIter: number): CbCore
   let H: Mat = zeros(q, q);
   let converged = false;
   let it = 0;
+  const trace: CbIteration[] = [];
   for (; it < maxIter; it++) {
     const D = derivatives(cm, X);
     const P = cur.inv;
@@ -776,7 +791,9 @@ function fitCbFrom(cm: CbModel, S: Mat, init: number[], maxIter: number): CbCore
         H[a][b] = v;
         H[b][a] = v;
       }
-    if (scaledGradient(g, H) < 1e-9) {
+    const at: CbIteration = { F: cur.F, gradient: scaledGradient(g, H), step: null, theta: th };
+    trace.push(at);
+    if (at.gradient < 1e-9) {
       converged = true;
       break;
     }
@@ -811,6 +828,7 @@ function fitCbFrom(cm: CbModel, S: Mat, init: number[], maxIter: number): CbCore
         X = Xc;
         cur = dc;
         accepted = true;
+        at.step = t;
         if (improvement < 1e-14 && half === 0) converged = true;
         break;
       }
@@ -820,7 +838,19 @@ function fitCbFrom(cm: CbModel, S: Mat, init: number[], maxIter: number): CbCore
       break;
     }
   }
-  return { theta: th, X, F: cur.F, logDetSigma: cur.logDet, H, iterations: it + 1, converged };
+  // (the iterate the fit stopped at, when the last step was taken)
+  if (trace.length && trace[trace.length - 1].step !== null)
+    trace.push({ F: cur.F, gradient: NaN, step: null, theta: th });
+  return {
+    theta: th,
+    X,
+    F: cur.F,
+    logDetSigma: cur.logDet,
+    H,
+    iterations: it + 1,
+    converged,
+    trace,
+  };
 }
 
 /**
@@ -1777,4 +1807,5 @@ export function estimateCb(
 }
 
 export { buildCbModel, matrices };
-export type { CbModel, ParamDef };
+export type { CbModel, ParamDef, Matrices, StartStrategy };
+export { derivatives as cbDerivatives };

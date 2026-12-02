@@ -14,6 +14,7 @@ import { processGraph } from '../process/fromModel';
 import { MessagesView } from './results/Messages';
 import { ScriptView } from './results/ScriptView';
 import { TroubleshootView, useTroubleshoot } from './results/Troubleshoot';
+import { GlassBoxView } from './results/GlassBox';
 import { findings } from '../model/troubleshoot';
 import { IconAlert } from './icons';
 
@@ -53,7 +54,9 @@ export function ResultsPanel({
   const [miivTab, setMiivTab] = useState<MiivTabId>('equations');
   const [processTab, setProcessTab] = useState<ProcessTabId>('effects');
   /** A session tab shown instead of the method's results. */
-  const [extra, setExtra] = useState<'messages' | 'script' | 'troubleshoot' | null>(null);
+  const [extra, setExtra] = useState<'messages' | 'script' | 'troubleshoot' | 'mathematics' | null>(
+    null,
+  );
   const messageCount = useStore((s) => s.messages.length);
   const warned = useStore((s) =>
     s.messages.length > 0 && s.messages[s.messages.length - 1].level === 'error'
@@ -110,6 +113,7 @@ export function ResultsPanel({
   if (extra === 'messages') body = <MessagesView />;
   else if (extra === 'script') body = <ScriptView />;
   else if (extra === 'troubleshoot' && troubleChecks.length) body = <TroubleshootView />;
+  else if (extra === 'mathematics' && cb && !isMiiv) body = <GlassBoxView />;
   else if (proc)
     body = <ProcessTab tab={processTab} res={proc} title={procTitle} level={confidence} />;
   else if (pls)
@@ -265,6 +269,18 @@ export function ResultsPanel({
             title="The usual causes of nonconvergence and improper solutions, checked on this model and data"
           >
             Troubleshoot{troubleCount > 0 ? ` (${troubleCount})` : ''}
+          </button>
+        )}
+        {cb && !isMiiv && (
+          <button
+            role="tab"
+            aria-selected={extra === 'mathematics'}
+            className={`tab${extra === 'mathematics' ? ' on' : ''}`}
+            onClick={() => setExtra('mathematics')}
+            data-tour="results-tab-mathematics"
+            title="How maximum likelihood fitted this model, step by step: S, the model’s matrices, Σ(θ), F_ML, the iterations, χ² and the standard errors"
+          >
+            Mathematics
           </button>
         )}
         <div className="spacer" />
