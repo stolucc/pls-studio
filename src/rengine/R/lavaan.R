@@ -329,7 +329,10 @@ ps_esem_invariant_rotate <- function(inv) {
   )
 }
 
-ps_cb_build <- function(req) {
+#' `variance_starts`: start the variance of an error-free single-indicator construct at the variable's variance
+#' (lavaan's fits, through ps_cb_build_fit). Off for the Bayesian card, where a start() would become the chains'
+#' initial value: blavaan's draws for Mplus ex3.18 then failed (a non-positive-definite covariance matrix).
+ps_cb_build <- function(req, variance_starts = FALSE) {
   cons <- req$model$constructs
   # Identification of the factors: a marker indicator (the default), or unit factor variances (the first
   # loading free; the caller then fits with std.lv = TRUE: Bayesian SEM, whose chains mix better that way).
@@ -789,7 +792,8 @@ ps_cb_build <- function(req) {
           # The construct is the variable itself, so its (residual) variance starts at the variable's variance:
           # lavaan's default start for a latent variance, 0.05, can stop at an improper local solution when the
           # variable is on a large scale (an endogenous single indicator, e.g. test scores in the hundreds).
-          start_free <- !unit_id && !by_variance && !(n$cname[j] %in% var_set) && !is_cov[j]
+          start_free <- variance_starts && !unit_id && !by_variance &&
+            !(n$cname[j] %in% var_set) && !is_cov[j]
           if (start_free && n_groups == 1 && !matrix_groups && is.null(ml)) {
             s2 <- if (matrix_input) inputs$S[v, v] else stats::var(inputs$data[[v]], na.rm = TRUE)
             if (is.finite(s2) && s2 > 0) {
@@ -1826,7 +1830,7 @@ ps_cb_effects <- function(b, scaled) {
 #' cases, which would ignore the design, and is refused for such a design.
 ps_cb_build_fit <- function(req, survey_ok = FALSE) {
   e <- ps_cb_effects_req(req)
-  b <- ps_cb_remedies(ps_cb_effects(ps_cb_build(e$req), e$scaled), req)
+  b <- ps_cb_remedies(ps_cb_effects(ps_cb_build(e$req, variance_starts = TRUE), e$scaled), req)
   if (isTRUE(b$survey) && !survey_ok) ps_refuse_survey()
   b
 }
