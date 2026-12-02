@@ -21,3 +21,5 @@ helper/gpusrc/.venv/
 helper/gpusrc/ref/out/
 __pycache__/
 .pytest_cache/
+# R draws to Rplots.pdf in the working directory when no graphics device is open
+Rplots*.pdf
