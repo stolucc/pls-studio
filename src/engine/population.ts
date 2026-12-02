@@ -32,6 +32,12 @@ export interface PopConstruct {
   /** Overrides of the population-wide indicator skewness / excess kurtosis. */
   skew?: number;
   kurtosis?: number;
+  /**
+   * In the population only (a misspecification): a common factor with no indicators of its own, acting through
+   * cross-loadings, its correlations and paths, and left out of the model the replications are estimated with
+   * (Bandalos 2002's secondary factor).
+   */
+  omitted?: boolean;
 }
 
 export interface PopulationSpec {
@@ -106,6 +112,8 @@ export interface Population {
   blocks: number[][];
   /** Common-factor constructs (false: composites). */
   factor: boolean[];
+  /** Constructs in the population only (PopConstruct.omitted). */
+  omitted: boolean[];
   /** Covariances of the indicators with the constructs, ΛΦ [indicator][construct] (constructs have variance 1). */
   indicatorCov: Mat;
   /** Latent interactions as construct indices, with the standardised coefficient v·sd(η_a η_b). */
@@ -129,6 +137,12 @@ export function buildPopulation(pop: PopulationSpec): Population {
   const C = pop.constructs.map((c) => c.name);
   const J = C.length;
   const idx = new Map(C.map((n, i) => [n, i]));
+  const omitted = pop.constructs.map((c) => c.omitted === true);
+  for (const c of pop.constructs)
+    if (c.omitted && (c.type !== 'factor' || c.indicators.length))
+      throw new Error(
+        `"${c.name}", in the population only, must be a common factor without indicators.`,
+      );
   const B = zeros(J, J); // B[to][from]
   const inPopulation = zeros(J, J).map((r) => r.map(() => false)); // [from][to]
   const specified = zeros(J, J).map((r) => r.map(() => false)); // [from][to]: estimated
@@ -139,7 +153,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
       throw new Error(`Population path ${p.from} → ${p.to} references an unknown construct.`);
     B[t][f] = p.value;
     inPopulation[f][t] = true;
-    if (!p.omitted) specified[f][t] = true;
+    if (!p.omitted && !omitted[f] && !omitted[t]) specified[f][t] = true;
   }
   // A path with population value 0 is still part of the model (Type I error).
   const preds = C.map((_, t) => C.map((__, f) => f).filter((f) => inPopulation[f][t]));
@@ -171,7 +185,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
       b = idx.get(r.b);
     if (a === undefined || b === undefined || !exo[a] || !exo[b] || a === b) continue;
     Phi[a][b] = Phi[b][a] = r.value;
-    if (!r.omitted) covariances.push({ a, b, value: r.value });
+    if (!r.omitted && !omitted[a] && !omitted[b]) covariances.push({ a, b, value: r.value });
   }
   const interactions = (pop.interactions ?? []).map((x) => {
     const [a, b, to] = [x.a, x.b, x.to].map((name) => {
@@ -382,10 +396,11 @@ export function buildPopulation(pop: PopulationSpec): Population {
     specified,
     indirect,
     r2,
-    markerLoading: blocks.map((b) => load[b[0]]),
+    markerLoading: blocks.map((b) => (b.length ? load[b[0]] : NaN)),
     loadings: load,
     blocks,
     factor: pop.constructs.map((c) => c.type === 'factor'),
+    omitted,
     indicatorCov: names.map((_, i) =>
       C.map((__, j) => Lambda[i].reduce((s, l, a) => s + l * Phi[a][j], 0)),
     ),
@@ -407,6 +422,7 @@ export function buildPopulation(pop: PopulationSpec): Population {
       : null,
     misspecified:
       (pop.crossLoadings ?? []).some((x) => x.value !== 0 && !x.estimated) ||
+      pop.constructs.some((c) => c.omitted) ||
       (pop.errorCors ?? []).some((r) => r.value !== 0) ||
       // (leaving out a path that is zero in the population is no misspecification)
       pop.paths.some((x) => x.omitted && x.value !== 0) ||
@@ -432,27 +448,42 @@ export const estimatedCrossLoadings = (pop: PopulationSpec) =>
     .filter((x) => x.estimated)
     .map(({ indicator, construct }) => ({ indicator, construct }));
 
+/** The constructs in the population only. */
+const omittedNames = (pop: PopulationSpec) =>
+  new Set(pop.constructs.filter((c) => c.omitted).map((c) => c.name));
+
 /** The exogenous correlations the estimated model fixes at 0 (only between constructs that are exogenous). */
 function exoOmitted(pop: PopulationSpec) {
   const endogenous = new Set(pop.paths.map((p) => p.to));
+  const hidden = omittedNames(pop);
   return pop.exoCor.filter(
-    (r) => r.omitted && r.a !== r.b && !endogenous.has(r.a) && !endogenous.has(r.b),
+    (r) =>
+      r.omitted &&
+      r.a !== r.b &&
+      !endogenous.has(r.a) &&
+      !endogenous.has(r.b) &&
+      !hidden.has(r.a) &&
+      !hidden.has(r.b),
   );
 }
 
 /** Model specification matching a population (for estimating simulated data). */
 export function specFromPopulation(pop: PopulationSpec, as?: ConstructType): ModelSpec {
   return {
-    constructs: pop.constructs.map((c) => {
-      const type = as ?? c.type;
-      return {
-        name: c.name,
-        indicators: c.indicators,
-        type,
-        mode: type === 'composite' ? 'B' : 'A',
-      };
-    }),
-    paths: pop.paths.filter((x) => !x.omitted).map(({ from, to }) => ({ from, to })),
+    constructs: pop.constructs
+      .filter((c) => !c.omitted)
+      .map((c) => {
+        const type = as ?? c.type;
+        return {
+          name: c.name,
+          indicators: c.indicators,
+          type,
+          mode: type === 'composite' ? 'B' : 'A',
+        };
+      }),
+    paths: pop.paths
+      .filter((x) => !x.omitted && !omittedNames(pop).has(x.from) && !omittedNames(pop).has(x.to))
+      .map(({ from, to }) => ({ from, to })),
     ...(exoOmitted(pop).length
       ? {
           covariances: exoOmitted(pop).map((r) => ({

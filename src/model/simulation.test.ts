@@ -93,6 +93,60 @@ describe('simulation design', () => {
     ]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
+  it('keeps parcelings, indicators’ own thresholds and factors in the population only (Bandalos 2002)', () => {
+    const base = defaultDesign(populationFromModel(model, null, null));
+    const items = base.population.constructs[0].indicators;
+    const d = {
+      ...base,
+      population: {
+        ...base.population,
+        constructs: [
+          ...base.population.constructs,
+          { name: 'S', type: 'factor' as const, indicators: [], omitted: true },
+        ],
+      },
+      parcelings: [
+        {
+          label: 'pairs',
+          parcels: [{ construct: base.population.constructs[0].name, groups: [items.slice(0, 2)] }],
+        },
+      ],
+      ordinal: {
+        categories: 3,
+        thresholds: 'symmetric' as const,
+        byIndicator: [
+          { indicator: items[0], cuts: [1.3, 2.04] },
+          { indicator: items[1], cuts: [] },
+        ],
+      },
+    };
+    expect(parseDesign(JSON.parse(JSON.stringify(d)))).toEqual(d);
+    const loose = parseDesign({
+      ...d,
+      population: {
+        ...d.population,
+        constructs: d.population.constructs.map((c) => ({ ...c, omitted: 'yes' })),
+      },
+      parcelings: [
+        { label: '', parcels: [] },
+        'x',
+        { label: 'p', parcels: [{ construct: 'A', groups: ['a1', ['a2', 3]] }] },
+      ],
+      ordinal: {
+        ...d.ordinal,
+        byIndicator: [
+          { indicator: 'a', cuts: [2, 1] },
+          { indicator: 'b', cuts: 'x' },
+        ],
+      },
+    })!;
+    expect(loose.population.constructs.some((c) => c.omitted)).toBe(false);
+    expect(loose.parcelings).toEqual([
+      { label: 'p', parcels: [{ construct: 'A', groups: [['a2', '']] }] },
+    ]);
+    expect(loose.ordinal?.byIndicator).toBeUndefined();
+  });
+
   it('keeps how non-normal data are generated, and nothing but the two known methods', () => {
     const d = defaultDesign(populationFromModel(model, null, null));
     const skewed = {

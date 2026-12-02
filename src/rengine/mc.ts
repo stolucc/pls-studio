@@ -12,7 +12,9 @@ import {
 import {
   ciTruth,
   designParameters,
+  estimatorRuns,
   groupPopulation,
+  indicatorThresholds,
   hasCbChecks,
   ordinalThresholds,
   replicationSeed,
@@ -69,7 +71,8 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
     },
     // Two groups: the second group's indicator covariance matrix (its own path values)
     ...(design.groups ? { groups: { Sigma: buildPopulation(groupPopulation(design)).Sigma } } : {}),
-    estimators: design.estimators,
+    // (each CB-SEM estimator also on each parceling: its parcels, construct by construct)
+    estimators: estimatorRuns(design),
     params: params.map((p) => {
       // A fit index: its cutoff, so R applies the same rule (cutoff NA: not an index).
       const index = fitRuleOf(p.key);
@@ -135,6 +138,14 @@ export function mcRequest(design: McDesign, reps: { n: number; rep: number }[]) 
           ordinal: {
             thresholds: ordinalThresholds(design.ordinal),
             ...(design.ordinal.alternate ? { alternate: true } : {}),
+            // (indicators with thresholds of their own: every indicator's, in the order of the population's)
+            ...(design.ordinal.byIndicator?.length
+              ? {
+                  perIndicator: pop.names.map((name, j) =>
+                    indicatorThresholds(design.ordinal!, j, name),
+                  ),
+                }
+              : {}),
           },
         }
       : {}),

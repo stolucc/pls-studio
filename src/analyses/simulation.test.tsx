@@ -85,6 +85,36 @@ describe('Monte Carlo card', () => {
     expect(form(mixed)).toContain('Estimate every construct as a common factor');
   });
 
+  it('estimates parcels in R only, says what is wrong with them, and names the parcelings', async () => {
+    const { needsR } = await import('./simulation');
+    const d = t.defaults(ctx());
+    const form = (o: typeof d) =>
+      renderToStaticMarkup(<t.Options options={o} set={() => {}} ctx={ctx()} disabled={false} />);
+    const c0 = d.population.constructs[0];
+    const parceled = {
+      ...d,
+      parcelings: [
+        { label: 'pairs', parcels: [{ construct: c0.name, groups: [c0.indicators.slice(0, 2)] }] },
+      ],
+    };
+    expect(needsR(parceled)).toBe(true);
+    const builtin = { ...DEFAULT_SETTINGS, engine: 'builtin' as const };
+    expect(t.blocked(parceled, ctx({ settings: builtin }))).toMatch(
+      /Parcels are estimated by lavaan/,
+    );
+    const wrong = {
+      ...parceled,
+      parcelings: [{ label: 'pairs', parcels: [{ construct: 'nope', groups: [['x']] }] }],
+    };
+    expect(t.blocked(wrong, ctx())).toMatch(/unknown construct “nope”/);
+    const cb = {
+      ...parceled,
+      estimators: [{ id: 'CB-ML', method: 'cb' as const, estimator: 'ML' as const }],
+    };
+    expect(form(cb)).toContain('CB-SEM also on parcels (means of items):');
+    expect(form(cb)).toContain('Items only');
+  });
+
   it('runs GSCA in R only (cSEM), and offers no switch to the built-in engine for it', async () => {
     const { needsR } = await import('./simulation');
     const d = t.defaults(ctx());

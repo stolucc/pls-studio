@@ -5,7 +5,9 @@ import {
   DENSITY_POINTS,
   ciTruth,
   designParameters,
+  estimatorRuns,
   kernelDensity,
+  parcelingError,
   mcParameters,
   mcTasks,
   replicationSeed,
@@ -1393,5 +1395,88 @@ describe('thin bootstraps', () => {
       keptMedian: 100,
     });
     expect(thinBootstrap([50, 49], 50)).toEqual({ thinBoot: 0.5, keptMedian: 49.5 });
+  });
+});
+
+describe('parcels and indicators’ own thresholds (Bandalos 2002)', () => {
+  const design: McDesign = {
+    population: pop,
+    estimators: [
+      { id: 'CB-ML', method: 'cb', estimator: 'ML' },
+      { id: 'PLS', method: 'pls', consistent: false },
+    ],
+    sampleSizes: [200],
+    replications: 2,
+    seed: 3,
+    alpha: 0.05,
+    bootSamples: 0,
+    mcDraws: 0,
+    parcelings: [
+      {
+        label: 'pairs',
+        parcels: [{ construct: 'X', groups: [['x1', 'x2'], ['x3']] }],
+      },
+    ],
+  };
+
+  it('runs every estimator on the items, then each CB-SEM estimator on each parceling', () => {
+    expect(estimatorRuns(design).map((e) => e.id)).toEqual(['CB-ML', 'PLS', 'CB-ML · pairs']);
+    expect(estimatorRuns(design)[2].parcels).toEqual(design.parcelings![0].parcels);
+    expect(estimatorRuns({ ...design, parcelings: undefined }).map((e) => e.id)).toEqual([
+      'CB-ML',
+      'PLS',
+    ]);
+  });
+
+  it('checks that parcels hold distinct items of their own construct', () => {
+    expect(parcelingError(design)).toBeNull();
+    const withGroups = (groups: string[][], construct = 'X') => ({
+      ...design,
+      parcelings: [{ label: 'p', parcels: [{ construct, groups }] }],
+    });
+    expect(parcelingError(withGroups([['x1'], ['x1', 'x2']]))).toMatch(/distinct items of X/);
+    expect(parcelingError(withGroups([['x1', 'm1']]))).toMatch(/distinct items of X/);
+    expect(parcelingError(withGroups([['x1'], []]))).toMatch(/every parcel of X needs an item/);
+    expect(parcelingError(withGroups([['x1']], 'Q'))).toMatch(/unknown construct “Q”/);
+  });
+
+  it('scales a parceled construct’s CIs by its first parcel, the mean of its items’ loadings', () => {
+    const p = buildPopulation(pop);
+    const params = designParameters(design, p);
+    const k = params.findIndex((x) => x.key === 'path:X:M');
+    const truth = ciTruth(design, p, params);
+    expect(truth).toHaveLength(3);
+    // items: β λ_m1 / λ_x1; parcels: β λ_m1 / ((λ_x1 + λ_x2) / 2)
+    expect(truth[0][k]).toBeCloseTo((params[k].value * 0.8) / 0.8, 12);
+    expect(truth[2][k]).toBeCloseTo((params[k].value * 0.8) / ((0.8 + 0.75) / 2), 12);
+  });
+
+  it('cuts an indicator at its own thresholds, the others at the design’s', () => {
+    const o: McOrdinal = {
+      categories: 3,
+      thresholds: 'symmetric',
+      byIndicator: [
+        { indicator: 'b', cuts: [1.5] },
+        { indicator: 'c', cuts: [] },
+      ],
+    };
+    expect(indicatorThresholds(o, 1, 'b')).toEqual([1.5]);
+    expect(indicatorThresholds(o, 0, 'a')).toEqual(ordinalThresholds(o));
+    const cut = categorise(
+      {
+        names: ['a', 'b'],
+        cols: [Float64Array.from([-1, 0, 2]), Float64Array.from([-1, 1.4, 1.6])],
+      },
+      o,
+    );
+    expect([...cut.cols[0]]).toEqual([1, 2, 3]);
+    expect([...cut.cols[1]]).toEqual([1, 1, 2]);
+    // no thresholds of its own: left continuous
+    const kept = categorise({ names: ['c'], cols: [Float64Array.from([-0.3, 0.7])] }, o);
+    expect([...kept.cols[0]]).toEqual([-0.3, 0.7]);
+  });
+
+  it('leaves parcels to the R engine', () => {
+    expect(() => runMcTask({ design, n: 200, start: 0, end: 1 })).toThrow(/R engine/);
   });
 });

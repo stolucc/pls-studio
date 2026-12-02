@@ -1,6 +1,6 @@
 import type { CbEstimator } from '../engine/cbsem';
 import { clampStrict, isObj, oneOf } from '../parse';
-import type { McDesign, McEstimator } from '../engine/montecarlo';
+import type { McDesign, McEstimator, McParceling } from '../engine/montecarlo';
 import type { PopulationSpec } from '../engine/population';
 import type { CbResult } from '../engine/cbsem';
 import type { PlsResult } from '../engine/types';
@@ -132,6 +132,47 @@ function withinMatrixOf(c: Record<string, unknown>): { withinMatrix?: number[][]
   return { withinMatrix };
 }
 
+/** Indicators' own thresholds from a project file: kept when increasing (at most nine each; none: continuous). */
+function ownCuts(o: Record<string, unknown>): {
+  byIndicator?: { indicator: string; cuts: number[] }[];
+} {
+  if (!Array.isArray(o.byIndicator)) return {};
+  const byIndicator = o.byIndicator
+    .filter(isObj)
+    .slice(0, 1000)
+    .map((x) => ({
+      indicator: str(x.indicator),
+      cuts: Array.isArray(x.cuts)
+        ? x.cuts.slice(0, 9).map((v) => clampStrict(v, -10, 10, NaN))
+        : [NaN],
+    }))
+    .filter((x) => x.cuts.every((v, i) => Number.isFinite(v) && (i === 0 || v > x.cuts[i - 1])));
+  return byIndicator.length ? { byIndicator } : {};
+}
+
+/** Parcelings from a project file: named, each with groups of item names per construct (parcelingError checks them). */
+function parcelingsOf(raw: Record<string, unknown>): { parcelings?: McParceling[] } {
+  if (!Array.isArray(raw.parcelings)) return {};
+  const parcelings = raw.parcelings
+    .filter(isObj)
+    .slice(0, 20)
+    .map((p) => ({
+      label: str(p.label).slice(0, 60),
+      parcels: (Array.isArray(p.parcels) ? p.parcels : [])
+        .filter(isObj)
+        .slice(0, 100)
+        .map((x) => ({
+          construct: str(x.construct),
+          groups: (Array.isArray(x.groups) ? x.groups : [])
+            .filter(Array.isArray)
+            .slice(0, 1000)
+            .map((g: unknown[]) => g.slice(0, 1000).map(str)),
+        })),
+    }))
+    .filter((p) => p.label && p.parcels.length);
+  return parcelings.length ? { parcelings } : {};
+}
+
 /** Printed thresholds from a project file: kept when they are one fewer than the categories and increasing. */
 function ordinalCuts(o: Record<string, unknown>): { cuts?: number[] } {
   const k = Math.round(clampStrict(o.categories, 2, 10, 5));
@@ -159,6 +200,7 @@ export function parseDesign(raw: unknown): McDesign | null {
       ...withinMatrixOf(c),
       ...(c.skew !== undefined ? { skew: clampStrict(c.skew, -5, 5, 0) } : {}),
       ...(c.kurtosis !== undefined ? { kurtosis: clampStrict(c.kurtosis, -1.2, 60, 0) } : {}),
+      ...(c.omitted === true ? { omitted: true } : {}),
     })),
     paths: p.paths
       .filter(isObj)
@@ -246,6 +288,7 @@ export function parseDesign(raw: unknown): McDesign | null {
     ...(raw.rmseaTests === true ? { rmseaTests: true } : {}),
     ...(raw.stdLv === true ? { stdLv: true } : {}),
     ...(raw.excludeImproper === true ? { excludeImproper: true } : {}),
+    ...parcelingsOf(raw),
     ...(isObj(raw.ordinal)
       ? {
           ordinal: {
@@ -255,6 +298,7 @@ export function parseDesign(raw: unknown): McDesign | null {
             // indicator when `alternate`
             ...ordinalCuts(raw.ordinal),
             ...(raw.ordinal.alternate === true ? { alternate: true } : {}),
+            ...ownCuts(raw.ordinal),
           },
         }
       : {}),

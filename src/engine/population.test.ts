@@ -3,6 +3,7 @@ import { rotateToImplied } from './bootstrap';
 import { estimateCb } from './cbsem';
 import { cholesky } from './linalg';
 import { estimatePls } from './pls';
+import { mcParameters } from './montecarlo';
 import {
   estimatedCrossLoadings,
   buildPopulation,
@@ -508,5 +509,57 @@ describe('latent interactions (Chin et al. 2003)', () => {
           ).toBeLessThan(0.02);
       });
     }
+  });
+});
+
+describe('a factor in the population only (Bandalos 2002’s secondary factor)', () => {
+  // A and B (r = .5) with three indicators each; S (r = .3 with both) also loads .4 on a1 and b1
+  const spec: PopulationSpec = {
+    constructs: [
+      { name: 'A', type: 'factor', indicators: ['a1', 'a2', 'a3'], loadings: [0.6, 0.7, 0.7] },
+      { name: 'B', type: 'factor', indicators: ['b1', 'b2', 'b3'], loadings: [0.6, 0.7, 0.7] },
+      { name: 'S', type: 'factor', indicators: [], omitted: true },
+    ],
+    paths: [],
+    exoCor: [
+      { a: 'A', b: 'B', value: 0.5 },
+      { a: 'A', b: 'S', value: 0.3 },
+      { a: 'B', b: 'S', value: 0.3 },
+    ],
+    crossLoadings: [
+      { indicator: 'a1', construct: 'S', value: 0.4 },
+      { indicator: 'b1', construct: 'S', value: 0.4 },
+    ],
+  };
+
+  it('acts on the indicator covariances through its cross-loadings and correlations', () => {
+    const p = buildPopulation(spec);
+    const at = (x: string, y: string) => p.Sigma[p.names.indexOf(x)][p.names.indexOf(y)];
+    // a1 = .6 A + .4 S + e: cov(a1, b1) = .6·.6·.5 + .6·.4·.3 + .4·.6·.3 + .4·.4; cov(a1, b2) = .6·.7·.5 + .4·.7·.3
+    expect(at('a1', 'b1')).toBeCloseTo(0.18 + 0.072 + 0.072 + 0.16, 12);
+    expect(at('a1', 'b2')).toBeCloseTo(0.21 + 0.084, 12);
+    expect(at('a2', 'a3')).toBeCloseTo(0.49, 12);
+    expect(p.Sigma.every((row, i) => Math.abs(row[i] - 1) < 1e-12)).toBe(true);
+    expect(p.misspecified).toBe(true);
+    // only A–B is a parameter of the estimated model
+    expect(p.covariances.map((k) => [p.constructs[k.a], p.constructs[k.b]])).toEqual([['A', 'B']]);
+  });
+
+  it('is left out of the estimated model', () => {
+    const m = specFromPopulation(spec);
+    expect(m.constructs.map((c) => c.name)).toEqual(['A', 'B']);
+    expect(
+      mcParameters(buildPopulation(spec), true).some((x) => x.from === 'S' || x.to === 'S'),
+    ).toBe(false);
+  });
+
+  it('has no indicators of its own and is a common factor', () => {
+    const withItems = {
+      ...spec,
+      constructs: spec.constructs.map((c) =>
+        c.name === 'S' ? { ...c, indicators: ['s1'], loadings: [0.7] } : c,
+      ),
+    };
+    expect(() => buildPopulation(withItems)).toThrow(/in the population only/);
   });
 });

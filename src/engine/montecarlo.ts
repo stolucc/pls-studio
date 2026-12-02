@@ -135,6 +135,47 @@ export interface McDesign {
   groups?: McGroups;
   /** A sample-size plan (the guided flow, samplePlan.ts): its focal hypotheses also give a joint-power row. */
   plan?: McPlan;
+  /**
+   * Parcels (Bandalos 2002): every CB-SEM estimator also estimates the model on each parceling, the parceled
+   * constructs measured by the means of groups of their items, as further rows `estimator · label` (R engine only).
+   */
+  parcelings?: McParceling[];
+}
+
+/** One way of parceling: per construct, its items' groups (each item in at most one group of its own construct). */
+export interface McParceling {
+  label: string;
+  parcels: { construct: string; groups: string[][] }[];
+}
+
+/** An estimator as run: on the items, or (CB-SEM) on a parceling's parcels, named `estimator · label`. */
+export type McRun = McEstimator & { parcels?: McParceling['parcels'] };
+
+/** The estimators as run: each on the items, then each CB-SEM estimator on each parceling. */
+export function estimatorRuns(design: McDesign): McRun[] {
+  const cb = design.estimators.filter((e) => e.method === 'cb');
+  return [
+    ...design.estimators,
+    ...(design.parcelings ?? []).flatMap((p) =>
+      cb.map((e) => ({ ...e, id: `${e.id} · ${p.label}`, parcels: p.parcels })),
+    ),
+  ];
+}
+
+/** Why a design's parcelings cannot be estimated (null: they can). */
+export function parcelingError(design: McDesign): string | null {
+  for (const p of design.parcelings ?? []) {
+    for (const { construct, groups } of p.parcels) {
+      const c = design.population.constructs.find((x) => x.name === construct && !x.omitted);
+      if (!c) return `Parceling “${p.label}” names an unknown construct “${construct}”.`;
+      const items = groups.flat();
+      if (!groups.length || groups.some((g) => !g.length))
+        return `Parceling “${p.label}”: every parcel of ${construct} needs an item.`;
+      if (new Set(items).size !== items.length || items.some((i) => !c.indicators.includes(i)))
+        return `Parceling “${p.label}”: the parcels of ${construct} must be distinct items of ${construct}.`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -175,6 +216,12 @@ export interface McOrdinal {
    * their asymmetry runs the other way (Rhemtulla et al.'s alternating conditions).
    */
   alternate?: boolean;
+  /**
+   * Indicators cut at their own thresholds (increasing, any number; none: left continuous), in place of the
+   * design's: Bandalos (2002) cut half the items to be nearly normal and half to be skewed, and left the outcome's
+   * continuous.
+   */
+  byIndicator?: { indicator: string; cuts: number[] }[];
 }
 
 /** The thresholds an ordinal design cuts at, on the standardised scale (the even-numbered indicators' with `alternate`). */
@@ -186,8 +233,13 @@ export function ordinalThresholds(o: McOrdinal): number[] {
   });
 }
 
-/** The thresholds of indicator j (0-based): with `alternate`, the odd-numbered ones (j even) mirrored. */
-export function indicatorThresholds(o: McOrdinal, j: number): number[] {
+/**
+ * The thresholds of indicator j (0-based) named `name`: its own (byIndicator), else the design's, with `alternate`
+ * the odd-numbered ones (j even) mirrored.
+ */
+export function indicatorThresholds(o: McOrdinal, j: number, name?: string): number[] {
+  const own = o.byIndicator?.find((x) => x.indicator === name);
+  if (own) return [...own.cuts];
   const t = ordinalThresholds(o);
   return o.alternate && j % 2 === 0 ? t.map((x) => -x).reverse() : t;
 }
@@ -195,7 +247,9 @@ export function indicatorThresholds(o: McOrdinal, j: number): number[] {
 /** The data cut into categories 1 … k at the thresholds (missing values stay missing). */
 export function categorise(data: Dataset, o: McOrdinal): Dataset {
   const cols = data.cols.map((c, j) => {
-    const t = indicatorThresholds(o, j);
+    const t = indicatorThresholds(o, j, data.names[j]);
+    // (no thresholds of its own: left continuous)
+    if (!t.length) return c;
     return Float64Array.from(c, (v) => (Number.isNaN(v) ? v : 1 + t.filter((x) => v > x).length));
   });
   return { ...data, cols };
@@ -520,6 +574,8 @@ export function mcParameters(
   if (withValidity || cbChecks)
     for (const [key, value] of validityValues(populationValidityInputs(pop))) {
       const [rule, a, b] = key.split(':') as [McValidityRule, string?, string?];
+      // (a construct in the population only is not estimated)
+      if ([a, b].some((x) => x !== undefined && pop.omitted[C.indexOf(x)])) continue;
       // (HTMT inference needs the bootstrap)
       if (rule === 'htmtci' && !bootstrap) continue;
       if (CB_ONLY_RULES.includes(rule) && !cbChecks) continue;
@@ -543,16 +599,22 @@ export function mcParameters(
  */
 export function ciScale(design: McDesign, pop: Population, params: McParam[]): number[][] {
   const ci = (name: string) => pop.constructs.indexOf(name);
-  return design.estimators.map((e) =>
-    params.map((p) => {
+  return estimatorRuns(design).map((e) => {
+    // (on parcels: the marker is the first parcel, the mean of its items, loading their mean loading)
+    const marker = (name: string) => {
+      const first = e.parcels?.find((x) => x.construct === name)?.groups[0];
+      if (!first) return pop.markerLoading[ci(name)];
+      return first.reduce((s, item) => s + pop.loadings[pop.names.indexOf(item)], 0) / first.length;
+    };
+    return params.map((p) => {
       if (p.kind === 'fit' || p.kind === 'loading') return NaN;
       if (e.method !== 'cb' || p.kind === 'reliability' || p.kind === 'validity') return 1;
-      const fromLoading = pop.markerLoading[ci(p.from)];
-      const toLoading = pop.markerLoading[ci(p.to)];
+      const fromLoading = marker(p.from);
+      const toLoading = marker(p.to);
       if (p.kind === 'covariance') return fromLoading * toLoading;
       return toLoading / fromLoading;
-    }),
-  );
+    });
+  });
 }
 
 /** The true values the confidence intervals are checked against, per estimator and parameter (see ciScale). */
@@ -677,6 +739,7 @@ export function runMcTask(
   if (pop.interactions.length)
     throw new Error('Latent interactions are estimated by the R engine (cSEM product indicators).');
   if (design.groups) throw new Error('Two groups are compared by the R engine.');
+  if (design.parcelings?.length) throw new Error('Parcels are estimated by the R engine (lavaan).');
   if (
     design.population.crossLoadings?.some((x) => x.estimated) &&
     design.estimators.some((e) => e.method === 'cb')
@@ -1109,7 +1172,7 @@ export function summariseMc(design: McDesign, parts: McPart[]): McSummaryRow[] {
   for (const n of design.sampleSizes) {
     const ps = parts.filter((p) => p.n === n).sort((a, b) => a.start - b.start);
     if (ps.length === 0) continue;
-    design.estimators.forEach((e, ei) => {
+    estimatorRuns(design).forEach((e, ei) => {
       params.forEach((param, pi) => {
         const ests: number[] = [],
           cover: number[] = [],

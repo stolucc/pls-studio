@@ -1116,6 +1116,182 @@ const chenCard = (
 });
 
 /**
+ * Bandalos (2002): F1 and F2 (r = .5) with 12 items each, F1 → F3 .6 and F2 → F3 .4 (disturbance .25, so F3's
+ * variance is 1.01), F3 with 6 items, every loading .7 and error variance .3 (Figure 1), standardised here. Study 2
+ * (Figure 2) adds a secondary factor S, correlated .3 with F1 and F2, loading .4 on items 1–6 and 13–18 and left out
+ * of the estimated model.
+ */
+export function bandalosPopulation(study: 1 | 2) {
+  const plain = 0.7 / Math.sqrt(0.79);
+  const double = 0.7 / Math.sqrt(0.49 + 0.16 + 2 * 0.7 * 0.4 * 0.3 + 0.3);
+  const endogenous = (0.7 * Math.sqrt(1.01)) / Math.sqrt(0.49 * 1.01 + 0.3);
+  // (Study 2: the first six items of F1 and of F2 also load on S)
+  const exogenous = () =>
+    Array.from({ length: 12 }, (_, i) => (study === 2 && i < 6 ? double : plain));
+  return {
+    constructs: [
+      { name: 'F1', type: 'factor', indicators: items('y', 12), loadings: exogenous() },
+      { name: 'F2', type: 'factor', indicators: items('y', 12, 13), loadings: exogenous() },
+      {
+        name: 'F3',
+        type: 'factor',
+        indicators: items('y', 6, 25),
+        loadings: Array.from({ length: 6 }, () => endogenous),
+      },
+      ...(study === 2 ? [{ name: 'S', type: 'factor', indicators: [], omitted: true }] : []),
+    ],
+    paths: [
+      { from: 'F1', to: 'F3', value: 0.6 / Math.sqrt(1.01) },
+      { from: 'F2', to: 'F3', value: 0.4 / Math.sqrt(1.01) },
+    ],
+    exoCor: [
+      { a: 'F1', b: 'F2', value: 0.5 },
+      ...(study === 2
+        ? [
+            { a: 'F1', b: 'S', value: 0.3 },
+            { a: 'F2', b: 'S', value: 0.3 },
+          ]
+        : []),
+    ],
+    ...(study === 2
+      ? {
+          crossLoadings: [...items('y', 6), ...items('y', 6, 13)].map((indicator) => ({
+            indicator,
+            construct: 'S',
+            value: (0.4 / 0.7) * double,
+          })),
+        }
+      : {}),
+    skew: 0,
+    kurtosis: 0,
+  };
+}
+
+/**
+ * Bandalos's Study 1 thresholds (z), solved for Table 1's item skewness and kurtosis: the nearly normal items (Type 1;
+ * two categories: uniform) and the moderately (Type 2) and severely (Type 3) skewed ones. Four categories have one
+ * threshold more than the two moments fix: those of the skewed items also fit Table 1's two-item parcels.
+ */
+export const BANDALOS_CUTS: Record<2 | 3 | 4, Record<1 | 2 | 3, number[]>> = {
+  2: { 1: [0], 2: [1.5716], 3: [1.8602] },
+  3: { 1: [-1.1287, 1.1287], 2: [1.3004, 2.0395], 3: [1.6879, 2.0296] },
+  4: { 1: [-1.3526, 0, 1.3526], 2: [1.1053, 1.5802, 2.3925], 3: [1.4471, 1.9983, 2.4538] },
+};
+
+/** Parcels of consecutive items of F1 (y1–y12) and F2 (y13–y24), `size` to a parcel. */
+const consecutive = (size: number) =>
+  ['F1', 'F2'].map((construct, k) => ({
+    construct,
+    groups: Array.from({ length: 12 / size }, (_, g) => items('y', size, 12 * k + size * g + 1)),
+  }));
+
+const BANDALOS_STUDY1_PARCELS = [
+  { label: '2-item parcels', parcels: consecutive(2) },
+  { label: '4-item parcels', parcels: consecutive(4) },
+  { label: '12-item parcels', parcels: consecutive(12) },
+];
+
+/** Study 2's parcels: distributed (each parcel mixes items with and without the secondary loading) or isolated. */
+const BANDALOS_STUDY2_PARCELS = [
+  {
+    label: '2-item distributed',
+    parcels: ['F1', 'F2'].map((construct, k) => ({
+      construct,
+      groups: Array.from({ length: 6 }, (_, i) => [`y${12 * k + i + 1}`, `y${12 * k + i + 7}`]),
+    })),
+  },
+  { label: '2-item isolated', parcels: consecutive(2) },
+  {
+    label: '3-item distributed',
+    parcels: ['F1', 'F2'].map((construct, k) => ({
+      construct,
+      groups: [
+        [1, 2, 7],
+        [3, 8, 9],
+        [4, 5, 10],
+        [6, 11, 12],
+      ].map((g) => g.map((i) => `y${12 * k + i}`)),
+    })),
+  },
+  { label: '3-item isolated', parcels: consecutive(3) },
+  { label: '12-item parcels', parcels: consecutive(12) },
+];
+
+const BANDALOS_DIFFERS =
+  'As in the paper: the population (its Figures 1 and 2), five sample sizes (100, 250, 400, 650, 800), 150 replications, ML, and the analyses compared: the items, and parcels as the means of items (scaling does not change the fit). The app’s choices: lavaan where the paper used SAS and LISREL 8; lavaan’s χ² uses N where LISREL uses N − 1; samples the estimation fails on count as not converged (the paper left out samples whose matrix was not positive definite, the lavaan equivalent); the diagram is fitted to one sample of 400, cut as the replications are (scripts/validation/bandalos2002Sample.R). Reconstructed: the thresholds, solved for Table 1’s skewness and kurtosis (four categories also for its parcels’, within .07); and which items are cut, which the paper does not say: the parceled ones, F3’s six left continuous, which reproduces Table 2 (cutting F3’s too makes 12-item parcels reject about 20% where it has 3 to 9%). Random numbers differ from the paper’s, so results agree up to Monte Carlo error.';
+
+const BANDALOS_TYPE = {
+  1: 'every item nearly normal',
+  2: 'half the items nearly normal, half moderately skewed (skewness about 3.5)',
+  3: 'half the items nearly normal, half severely skewed (skewness about 5)',
+} as const;
+
+const bandalosCard = (
+  id: string,
+  title: string,
+  description: string,
+  shows: string,
+  study: 1 | 2,
+  ordinal?: { categories: 2 | 3 | 4; type: 1 | 2 | 3 },
+) => ({
+  id: `bandalos2002-${id}`,
+  title: `Monte Carlo: item parcels, ${title} (Bandalos 2002)`,
+  description:
+    `Bandalos asked whether parceling items rescues coarse, non-normal items, and whether it hides misfit. ${description} ` +
+    `The card simulates 150 samples at each N, estimated by ML SEM (lavaan) on the items and on each parceling (rows “CB-ML · parcels”). ` +
+    BANDALOS_DIFFERS +
+    OPENS,
+  shows,
+  package: 'lavaan' as const,
+  source: `Bandalos (2002), The effects of item parceling on goodness-of-fit and parameter estimate bias in structural equation modeling, ${study === 1 ? 'Study 1, Tables 2–4' : 'Study 2, Tables 5–8'}`,
+  links: [
+    {
+      label: 'Bandalos (2002), Structural Equation Modeling 9(1)',
+      url: 'https://doi.org/10.1207/S15328007SEM0901_5',
+    },
+  ],
+  data: {
+    package: 'lavaan' as const,
+    name: ordinal
+      ? `Bandalos (2002), Model 1, a sample of 400 cut into ${ordinal.categories} categories (type ${ordinal.type})`
+      : `Bandalos (2002), Model ${study}, a continuous sample of 400`,
+    file: ordinal
+      ? `examples/montecarlo/bandalos2002-cat${ordinal.categories}-type${ordinal.type}.csv`
+      : `examples/montecarlo/bandalos2002-m${study}.csv`,
+  },
+  constructs: [f('F1', items('y', 12)), f('F2', items('y', 12, 13)), f('F3', items('y', 6, 25))],
+  paths: fan(['F1', 'F2'], ['F3']) as [string, string][],
+  panel: {
+    kind: 'mc' as const,
+    population: bandalosPopulation(study),
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    sampleSizes: [100, 250, 400, 650, 800],
+    replications: 150,
+    seed: 2002,
+    alpha: 0.05,
+    bootSamples: 0,
+    mcDraws: 0,
+    parcelings: study === 1 ? BANDALOS_STUDY1_PARCELS : BANDALOS_STUDY2_PARCELS,
+    ...(ordinal
+      ? {
+          ordinal: {
+            categories: ordinal.categories,
+            thresholds: 'symmetric' as const,
+            // (the parceled items: the odd-numbered nearly normal, the even-numbered skewed, so each parcel holds
+            // both alike; F3's six items left continuous)
+            byIndicator: items('y', 30).map((indicator, i) => ({
+              indicator,
+              cuts:
+                i >= 24 ? [] : BANDALOS_CUTS[ordinal.categories][i % 2 === 0 ? 1 : ordinal.type],
+            })),
+          },
+        }
+      : {}),
+  },
+  settings: CB('ML'),
+});
+
+/**
  * The bootstrap SE of PLS at small samples (PLS Studio's own check): A and B (uncorrelated) → C (.2, .3), three
  * indicators each loading .7, .8 and .9.
  */
@@ -2101,6 +2277,7 @@ export const PAPER_SOFTWARE: [prefix: string, software: string][] = [
   ['flora-curran-', 'EQS 5.7b for the data, Mplus 2.01 for the fits'],
   ['marsh-', 'not named (a replication of Hu & Bentler’s EQS study)'],
   ['chen2008-', 'EQS 5, for data and ML estimation'],
+  ['bandalos2002-', 'SAS IML for the data, LISREL 8 for the fits'],
 ];
 
 const OPENS = ' Opens its card on the Analyses tab beside the diagram.';
@@ -3299,6 +3476,92 @@ const CARDS: PackageExample[] = [
     'severest',
     'Population RMSEA .097 (df 57).',
     'Population RMSEA .097, just under .10: RMSEA > .05 and the close-fit test reject almost every sample from N = 200 on, while RMSEA > .10 rejects 67% at N = 50 and 29% at N = 400.',
+  ),
+  bandalosCard(
+    'continuous',
+    'continuous normal items',
+    'Study 1: the correct model (Figure 1), continuous normal items.',
+    'A correct model with 30 continuous items: the χ² test rejects 61% of samples at N = 100 (Table 2: 58%) but 5% at N = 800; parcels of 2, 4 and 12 items reject 15%, 9% and 5% at N = 100, so parceling mostly removes ML’s small-sample excess.',
+    1,
+  ),
+  bandalosCard(
+    'cat2-type1',
+    '2 categories, type 1',
+    `Study 1: the correct model (Figure 1), every item cut into 2 categories, ${BANDALOS_TYPE[1]}.`,
+    'Two-category items: χ² rejects the correct model in 95% of samples at N = 100 and 58% at N = 800 on the items (Table 2: 95%, 50%); 2-, 4- and 12-item parcels bring that down to 36%, 11% and 8% at N = 100.',
+    1,
+    { categories: 2, type: 1 },
+  ),
+  bandalosCard(
+    'cat2-type2',
+    '2 categories, type 2',
+    `Study 1: the correct model (Figure 1), every item cut into 2 categories, ${BANDALOS_TYPE[2]}.`,
+    'Half the binary items moderately skewed: the items’ model is rejected in every sample (mean CFI .78 at N = 100, .91 at N = 800), while 4- and 12-item parcels reject 13% and 7% at N = 100 and about 5% at N = 800.',
+    1,
+    { categories: 2, type: 2 },
+  ),
+  bandalosCard(
+    'cat2-type3',
+    '2 categories, type 3',
+    `Study 1: the correct model (Figure 1), every item cut into 2 categories, ${BANDALOS_TYPE[3]}.`,
+    'Half the binary items severely skewed: the items’ model is rejected in every sample and its mean CFI is .66 at N = 100; 2-item parcels reject 27% at N = 100 and 7% at N = 800, 12-item parcels 8% and 5%.',
+    1,
+    { categories: 2, type: 3 },
+  ),
+  bandalosCard(
+    'cat3-type1',
+    '3 categories, type 1',
+    `Study 1: the correct model (Figure 1), every item cut into 3 categories, ${BANDALOS_TYPE[1]}.`,
+    'Three nearly normal categories: χ² rejects 85% of samples at N = 100 and 31% at N = 800 on the items (Table 2: 79%, 25%); 4- and 12-item parcels stay near 5–11%.',
+    1,
+    { categories: 3, type: 1 },
+  ),
+  bandalosCard(
+    'cat3-type2',
+    '3 categories, type 2',
+    `Study 1: the correct model (Figure 1), every item cut into 3 categories, ${BANDALOS_TYPE[2]}.`,
+    'Three categories, half moderately skewed: the items’ model is always rejected; 2-item parcels still reject 50% at N = 100 and 35% at N = 800 (Table 2: 51%, 35%), 4-item parcels 10% and 7%.',
+    1,
+    { categories: 3, type: 2 },
+  ),
+  bandalosCard(
+    'cat3-type3',
+    '3 categories, type 3',
+    `Study 1: the correct model (Figure 1), every item cut into 3 categories, ${BANDALOS_TYPE[3]}.`,
+    'Three categories, half severely skewed: 2-item parcels reject 53% at N = 100 and 45% at N = 800 (Table 2: 51%, 46%), 4-item parcels 14% and 11%, 12-item parcels about 6%.',
+    1,
+    { categories: 3, type: 3 },
+  ),
+  bandalosCard(
+    'cat4-type1',
+    '4 categories, type 1',
+    `Study 1: the correct model (Figure 1), every item cut into 4 categories, ${BANDALOS_TYPE[1]}.`,
+    'Four nearly normal categories: χ² rejects 63% at N = 100 and 6% at N = 800 on the items (Table 2: 73%, 15%), close to continuous items; the parcels reject 4–11%.',
+    1,
+    { categories: 4, type: 1 },
+  ),
+  bandalosCard(
+    'cat4-type2',
+    '4 categories, type 2',
+    `Study 1: the correct model (Figure 1), every item cut into 4 categories, ${BANDALOS_TYPE[2]}.`,
+    'Four categories, half moderately skewed: the items’ model is rejected in nearly every sample (mean CFI .85 at N = 100); 2-item parcels reject 43% at N = 100 and 18% at N = 800 (Table 2: 33%, 20%).',
+    1,
+    { categories: 4, type: 2 },
+  ),
+  bandalosCard(
+    'cat4-type3',
+    '4 categories, type 3',
+    `Study 1: the correct model (Figure 1), every item cut into 4 categories, ${BANDALOS_TYPE[3]}.`,
+    'Four categories, half severely skewed: items always rejected (mean CFI .77 at N = 100, .91 at N = 800); 2-item parcels 35% and 17%, 4-item parcels 13% and 6%, 12-item parcels 7% and 5%.',
+    1,
+    { categories: 4, type: 3 },
+  ),
+  bandalosCard(
+    'study2',
+    'a hidden secondary factor',
+    'Study 2: a secondary factor (Figure 2) the estimated two-factor structure leaves out, continuous normal items; parcels distributed (items with and without the secondary loading together) or isolated (apart). Not reproduced: Table 5’s rejections of the distributed parcels (2 items: 74% to 50%; 3 items: 80% to 100%); its own Tables 6 and 7 give these models no misfit in the population (2 items) or an RMSEA of about .03 (3 items), and the card’s rejections are what that gives (about 5%, and 27% to 95%).',
+    'A misspecified model: the items are rejected in every sample (mean RMSEA .054, CFI .95 at N = 800, as in Tables 6 and 7) and so are isolated parcels (RMSEA .088 and .110); distributed 2-item parcels hide the secondary factor entirely (RMSEA .005, rejected in 6% at N = 800), distributed 3-item parcels nearly (RMSEA .029).',
+    2,
   ),
   {
     id: 'aguirre-ronkko-percentile',

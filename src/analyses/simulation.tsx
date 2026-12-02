@@ -21,6 +21,8 @@ import type {
   McSummaryRow,
 } from '../engine/montecarlo';
 import {
+  estimatorRuns,
+  parcelingError,
   THIN_BOOT,
   threeFormBlocks,
   threeFormShare,
@@ -1289,6 +1291,20 @@ export function McOptionsForm({
           RMSEA cutoffs .05 and .10, with its confidence interval (Chen et al. 2008)
         </label>
       )}
+      {!!design.parcelings?.length && (
+        <div className="hint">
+          CB-SEM also on parcels (means of items):{' '}
+          {design.parcelings.map((p) => p.label).join('; ')}.{' '}
+          <button
+            type="button"
+            className="btn sm ghost"
+            disabled={disabled}
+            onClick={() => set({ parcelings: undefined })}
+          >
+            Items only
+          </button>
+        </div>
+      )}
       {design.population.constructs.some((c) => c.type === 'composite') && (
         <label
           className="check"
@@ -1427,7 +1443,7 @@ export function McOptionsForm({
 const workUnitsOf = (d: McDesign) =>
   d.replications *
   d.sampleSizes.length *
-  d.estimators.reduce((s, e) => s + (e.method === 'pls' ? Math.max(1, d.bootSamples) : 1), 0);
+  estimatorRuns(d).reduce((s, e) => s + (e.method === 'pls' ? Math.max(1, d.bootSamples) : 1), 0);
 
 /**
  * Milliseconds per model estimation, as measured on the Rönkkö & Evermann card (N = 100, two constructs):
@@ -1458,7 +1474,7 @@ export function mcSeconds(
   parallel: number,
 ): number {
   const ms = MS_PER_FIT[where];
-  const perReplication = d.estimators.reduce((s, e) => {
+  const perReplication = estimatorRuns(d).reduce((s, e) => {
     if (e.method === 'pls') return s + ms.pls * (d.bootSamples > 0 ? d.bootSamples + 1 : 1);
     // (CB measurement checks: χ²(1) refits the model once per pair of factors in R)
     if (e.method === 'cb' && d.cbChecks && where !== 'builtin')
@@ -1478,7 +1494,7 @@ export function roughDuration(seconds: number): string {
 
 /**
  * Whether only the R engine runs the design: lavaan's WLSMV, categories analysed as ordinal, std.lv, cSEM's GSCA,
- * latent interactions, cross-loadings CB-SEM estimates.
+ * latent interactions, cross-loadings CB-SEM estimates, parcels.
  */
 export const needsR = (d: McDesign) =>
   !!d.population.interactions?.length ||
@@ -1486,6 +1502,7 @@ export const needsR = (d: McDesign) =>
     d.estimators.some((e) => e.method === 'cb')) ||
   !!d.groups ||
   d.stdLv === true ||
+  !!d.parcelings?.length ||
   d.estimators.some(
     (e) =>
       (e.method === 'cb' && (e.estimator === 'WLSMV' || e.ordinal === true)) ||
@@ -1868,7 +1885,7 @@ export function McView({ rows: all, design }: { rows: McSummaryRow[]; design: Mc
                   <PowerChart
                     rows={rows}
                     paramKey={activeParam.key}
-                    estimators={(design.estimators ?? []).map((e) => e.id)}
+                    estimators={estimatorRuns(design).map((e) => e.id)}
                     metric={metric}
                     alpha={design.alpha}
                   />
@@ -1918,7 +1935,7 @@ export function McView({ rows: all, design }: { rows: McSummaryRow[]; design: Mc
                     rows={rows}
                     param={activeParam}
                     n={shownN}
-                    estimators={(design.estimators ?? []).map((e) => e.id)}
+                    estimators={estimatorRuns(design).map((e) => e.id)}
                     shape={shape}
                   />
                 </div>
@@ -2159,8 +2176,10 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
     const wlsmv = d.estimators.some((e) => e.method === 'cb' && e.estimator === 'WLSMV');
     if (wlsmv && ctx.settings.engine !== 'r')
       return 'WLSMV is estimated by lavaan: choose the R engine.';
-    const interaction = interactionError(d) ?? groupsError(d);
+    const interaction = interactionError(d) ?? groupsError(d) ?? parcelingError(d);
     if (interaction) return interaction;
+    if (d.parcelings?.length && ctx.settings.engine !== 'r')
+      return 'Parcels are estimated by lavaan: choose the R engine.';
     if (d.groups && ctx.settings.engine !== 'r')
       return 'Two groups are compared by cSEM and lavaan: choose the R engine.';
     if (d.population.interactions?.length && ctx.settings.engine !== 'r')

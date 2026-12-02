@@ -88,6 +88,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/model.kockHadaya400': 'examples',
   'examples/cards/model.fit': 'examples',
   'examples/cards/model.chen': 'examples',
+  'examples/cards/model.bandalos': 'examples',
   'examples/cards/model.marsh': 'examples',
   'examples/cards/model.more': 'examples',
   'examples/cards/model.sarstedt': 'examples',

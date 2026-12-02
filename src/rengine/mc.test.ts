@@ -115,6 +115,27 @@ describe('ordinal options in the request', () => {
     expect(req({ stdLv: false }).stdLv).toBeUndefined();
   });
 
+  it('sends every indicator’s thresholds when some have their own, and each CB-SEM run on a parceling', () => {
+    const ordinal = {
+      categories: 3,
+      thresholds: 'symmetric' as const,
+      cuts: [-1, 1],
+      byIndicator: [
+        { indicator: 'b2', cuts: [1.5] },
+        { indicator: 'b3', cuts: [] },
+      ],
+    };
+    expect(req({ ordinal }).ordinal).toEqual({
+      thresholds: [-1, 1],
+      perIndicator: [[-1, 1], [-1, 1], [-1, 1], [-1, 1], [1.5], []],
+    });
+    const parcels = [{ construct: 'A', groups: [['a1', 'a2'], ['a3']] }];
+    expect(req({ parcelings: [{ label: 'pairs', parcels }] }).estimators).toEqual([
+      { id: 'CB-ML', method: 'cb', estimator: 'ML' },
+      { id: 'CB-ML · pairs', method: 'cb', estimator: 'ML', parcels },
+    ]);
+  });
+
   it('sends the cross-loadings CB-SEM estimates, none otherwise', () => {
     expect(req({}).cbCrossLoadings).toEqual([]);
     const population = {

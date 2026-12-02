@@ -68,7 +68,9 @@ describe('Monte Carlo diagram samples', () => {
         // Ordinal indicators: categories 1 … k, each indicator's shares as its thresholds give (a χ² test)
         const o = panel.ordinal;
         pop.names.forEach((name, j) => {
-          const t = indicatorThresholds(o, j);
+          const t = indicatorThresholds(o, j, name);
+          // (an indicator left continuous)
+          if (!t.length) return;
           const cuts = [-Infinity, ...t, Infinity];
           const x = Array.from(column(name));
           expect(

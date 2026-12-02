@@ -312,6 +312,53 @@ it('ordinal indicators: WLSMV (polychoric) recovers the latent path; ML on the c
   expect(Math.abs(at('CB-WLSMV').mean - 0.5)).toBeLessThan(Math.abs(at('CB-ML').mean - 0.5));
 }, 900_000);
 
+it('parcels (Bandalos 2002): lavaan fits the parcels’ model on the same samples; indicators’ own thresholds, none: continuous', async () => {
+  const parceled: McDesign = {
+    ...design,
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    replications: 20,
+    parcelings: [
+      {
+        label: 'pairs',
+        parcels: [{ construct: 'Price fairness', groups: [['a1', 'a2'], ['a3']] }],
+      },
+    ],
+  };
+  const rows = summariseMc(parceled, [await runMcChunkR(parceled, 300, 0, 20)]);
+  const at = (id: string, key: string) =>
+    rows.find((r) => r.estimator === id && r.param.key === key)!;
+  for (const id of ['CB-ML', 'CB-ML · pairs']) {
+    expect(at(id, 'path:Price fairness:Trust').failed, id).toBe(0);
+    expect(Math.abs(at(id, 'path:Price fairness:Trust').mean - 0.4), id).toBeLessThan(0.05);
+  }
+  // a correct model either way: χ² near its df, 24 on the items, 17 on the parcels
+  expect(at('CB-ML', 'fit:chisq').mean).toBeGreaterThan(17);
+  expect(at('CB-ML · pairs', 'fit:chisq').mean).toBeLessThan(at('CB-ML', 'fit:chisq').mean - 3);
+  expect(at('CB-ML · pairs', 'fit:chisq').mean).toBeGreaterThan(10);
+  // indicators without thresholds of their own stay continuous: the same estimates as continuous data
+  const names = design.population.constructs.flatMap((c) => c.indicators);
+  const continuous = { ...design, replications: 4 };
+  const none = {
+    ...continuous,
+    ordinal: {
+      categories: 2,
+      thresholds: 'symmetric' as const,
+      byIndicator: names.map((indicator) => ({ indicator, cuts: [] })),
+    },
+  };
+  const binary = {
+    ...none,
+    ordinal: { ...none.ordinal, byIndicator: names.map((indicator) => ({ indicator, cuts: [0] })) },
+  };
+  const [c, n, b] = [
+    await runMcChunkR(continuous, 300, 0, 4),
+    await runMcChunkR(none, 300, 0, 4),
+    await runMcChunkR(binary, 300, 0, 4),
+  ];
+  expect(n.est).toEqual(c.est);
+  expect(b.est).not.toEqual(c.est);
+}, 900_000);
+
 it('regression on sum scores and DR agree with the built-in engine', async () => {
   const reg: McDesign = {
     ...design,

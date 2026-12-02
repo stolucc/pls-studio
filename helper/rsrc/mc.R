@@ -60,6 +60,16 @@ ps_mc_body <- function(req) {
   interval <- c(percentile = "percentile", normal = "normal", basic = "basic", bca = "bca")[[req$inference$interval %||% "percentile"]]
   # Ordinal indicators: the thresholds to cut at (from the app), none: continuous.
   cuts <- vapply(req$ordinal$thresholds %||% list(), function(t) ps_number(t, "threshold"), 0)
+  # (indicators cut at thresholds of their own: every indicator's, in the population's order, none for one left
+  # continuous; a matrix when all have as many)
+  pi_cuts <- req$ordinal$perIndicator
+  cut_list <- if (length(pi_cuts)) {
+    rows <- if (is.matrix(pi_cuts)) lapply(seq_len(nrow(pi_cuts)), function(i) pi_cuts[i, ]) else as.list(pi_cuts)
+    lapply(rows, function(r) vapply(r, function(t) ps_number(t, "threshold"), 0))
+  } else {
+    NULL
+  }
+  categorised <- length(cuts) > 0 || length(cut_list) > 0
   # (alternating: the odd-numbered indicators cut at the mirrored thresholds, Rhemtulla et al. 2012)
   alternate <- isTRUE(req$ordinal$alternate)
   std_lv <- isTRUE(req$stdLv)
@@ -230,6 +240,41 @@ ps_mc_body <- function(req) {
   }, "")
   # (std.lv: every loading free, the factor variances fixed at 1 instead)
   cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), cross_free, reg, zero_cov)
+  ordinal_est <- function(e) categorised && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))
+  # Parcels (Bandalos 2002): a CB-SEM run on a parceling estimates the model with each parceled construct measured
+  # by its parcels, the means of groups of its items (pc1, pc2, ...); estimated cross-loadings of items left as
+  # items are kept. (jsonlite reads groups of equal size as a matrix, one group a row.)
+  as_groups <- function(g) if (is.matrix(g)) lapply(seq_len(nrow(g)), function(i) g[i, ]) else as.list(g)
+  parcel_runs <- lapply(req$estimators, function(e) {
+    if (is.null(e$parcels) || !length(e$parcels)) return(NULL)
+    if (e$method != "cb") stop("Only CB-SEM estimates parcels.")
+    if (ordinal_est(e)) stop("Parcels are means of items: they are analysed as continuous.")
+    groups <- list()
+    measured <- list()
+    for (p in e$parcels) {
+      k <- match(as.character(p$construct), n$cname)
+      if (length(k) != 1 || is.na(k)) stop("A parceling names an unknown construct.")
+      for (g in as_groups(p$groups)) {
+        items <- as.character(g)
+        if (!length(items) || !all(items %in% n$inds[[k]])) stop("A parcel must hold items of its own construct.")
+        name <- sprintf("pc%d", length(groups) + 1)
+        groups[[name]] <- unname(n$iv[items])
+        measured[[cv[[k]]]] <- c(measured[[cv[[k]]]], name)
+      }
+    }
+    if (anyDuplicated(unlist(groups))) stop("An item can be in one parcel only.")
+    kept <- vapply(req$cbCrossLoadings %||% list(), function(x) !(n$iv[[as.character(x$indicator)]] %in% unlist(groups)), TRUE)
+    list(
+      groups = groups,
+      model = c(
+        vapply(seq_along(spec$constructs), function(j) {
+          own <- measured[[cv[[j]]]]
+          paste(cv[[j]], "=~", ps_marked(if (is.null(own)) ind(j) else own, free_first = std_lv))
+        }, ""),
+        cross_free[kept], reg, zero_cov
+      )
+    )
+  })
   req$params <- lapply(req$params, function(p) {
     # (fit tests and GoF are of the model, named 'model', not a construct)
     if (!is.null(p$interaction)) {
@@ -280,7 +325,7 @@ ps_mc_body <- function(req) {
     S2 <- num_mat(req$groups$Sigma, "covariance")
     if (any(dim(S2) != length(vars))) stop("The second group's covariance matrix does not match the indicators.")
     for (i in seq_along(vars)) for (j in i:length(vars)) pop2 <- c(pop2, sprintf("%s ~~ %s*%s", vars[i], format(S2[i, j], digits = 15), vars[j]))
-    if (!is.null(lat) || length(cuts) || miss$rate > 0) stop("Two groups are drawn with continuous complete data and no interaction.")
+    if (!is.null(lat) || categorised || miss$rate > 0) stop("Two groups are drawn with continuous complete data and no interaction.")
     if (any(vapply(req$estimators, function(e) e$method == "regression", TRUE))) stop("Two groups are compared by PLS or CB-SEM.")
     if (any(vapply(req$estimators, function(e) e$method == "pls", TRUE)) && (req$bootSamples < 2 || interval == "bca")) {
       stop("Two groups: PLS compares the groups by bootstrap standard errors (no BCa).")
@@ -302,7 +347,6 @@ ps_mc_body <- function(req) {
     cross_free,
     zero_cov
   )
-  ordinal_est <- function(e) length(cuts) > 0 && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))
   est_lines <- unlist(lapply(seq_along(req$estimators), function(ei) {
     e <- req$estimators[[ei]]
     if (e$method == "regression") {
@@ -354,9 +398,12 @@ ps_mc_body <- function(req) {
         e$estimator
       )
     } else {
+      on_parcels <- !is.null(parcel_runs[[ei]])
       sprintf(
-        "  res[%d] <- list(tryCatch(cb_stats(sem(cb_model, data = data, estimator = \"%s\", missing = cb_missing%s), mc_seed, boot_seed), error = function(e) { mc_errors <<- c(mc_errors, conditionMessage(e)); NULL }))",
+        "  res[%d] <- list(tryCatch(cb_stats(sem(%s, data = %s, estimator = \"%s\", missing = cb_missing%s), mc_seed, boot_seed), error = function(e) { mc_errors <<- c(mc_errors, conditionMessage(e)); NULL }))",
         ei,
+        if (on_parcels) sprintf("cb_model_%d", ei) else "cb_model",
+        if (on_parcels) sprintf("parcel_data(data, parcels_%d)", ei) else "data",
         # (ULS on categories analysed as ordinal: lavaan's ULSMV, robust standard errors and a mean-and-variance
         # adjusted test, Rhemtulla et al.'s cat-LS)
         if (ordinal_est(e) && identical(e$estimator, "ULS")) "ULSMV" else e$estimator,
@@ -381,6 +428,20 @@ ps_mc_body <- function(req) {
     "cb_model <- '",
     paste0("  ", cbm),
     "'",
+    unlist(lapply(seq_along(parcel_runs), function(ei) {
+      r <- parcel_runs[[ei]]
+      if (is.null(r)) return(NULL)
+      c(
+        sprintf("cb_model_%d <- '", ei), paste0("  ", r$model), "'",
+        sprintf("parcels_%d <- list(%s)", ei, paste(sprintf("%s = %s", names(r$groups), vapply(r$groups, ps_q, "")), collapse = ", "))
+      )
+    })),
+    "# Parcels: the items replaced by the means of their groups.",
+    "parcel_data <- function(data, groups) {",
+    "  out <- data[, setdiff(names(data), unlist(groups)), drop = FALSE]",
+    "  for (g in names(groups)) out[[g]] <- rowMeans(data[, groups[[g]], drop = FALSE])",
+    "  out",
+    "}",
     if (mg) c("pop_model2 <- '", paste0("  ", pop2), "'", "cb_mg_model <- '", paste0("  ", cb_mg), "'"),
     if (mg) sprintf("mg_paths <- data.frame(from = %s, to = %s, label = %s)", ps_q(mg_paths$from), ps_q(mg_paths$to), ps_q(mg_paths$label)),
     sprintf("alpha <- %s; mc_draws <- %d", format(ps_number(req$alpha, "significance level")), as.integer(req$mcDraws)),
@@ -807,6 +868,7 @@ ps_mc_body <- function(req) {
     sprintf("miss_blocks <- %s", if (is.null(miss$blocks)) "NULL" else paste(deparse(as.integer(miss$blocks)), collapse = "")),
     sprintf("miss_design <- %s; miss_skip <- %s", ps_q(miss$design), if (is.null(miss$skip)) "NULL" else miss$skip),
     sprintf("cuts <- %s", paste(deparse(unname(cuts)), collapse = "")),
+    sprintf("cut_list <- %s", paste(deparse(cut_list), collapse = "")),
     sprintf("alternate <- %s; std_lv <- %s", if (alternate) "TRUE" else "FALSE", if (std_lv) "TRUE" else "FALSE"),
     sprintf("interval <- %s", ps_q(interval)),
     sprintf("individual <- %s", if (individual) "TRUE" else "FALSE"),
@@ -847,7 +909,11 @@ ps_mc_body <- function(req) {
     "  if (!is.null(fleishman)) data <- to_fleishman(data)",
     if (mg) "  if (!is.null(fleishman)) data2 <- to_fleishman(data2)",
     "  # categories 1..k (alternating: the odd-numbered indicators at the mirrored thresholds)",
-    "  if (length(cuts)) data[] <- lapply(seq_along(data), function(j) findInterval(data[[j]], if (alternate && j %% 2 == 1) -rev(cuts) else cuts) + 1)",
+    "  if (length(cut_list)) {",
+    "    if (length(cut_list) != ncol(data)) stop('Thresholds of their own are needed for every indicator.')",
+    "    # (an indicator without thresholds is left continuous)",
+    "    data[] <- lapply(seq_along(data), function(j) if (length(cut_list[[j]])) findInterval(data[[j]], cut_list[[j]]) + 1 else data[[j]])",
+    "  } else if (length(cuts)) data[] <- lapply(seq_along(data), function(j) findInterval(data[[j]], if (alternate && j %% 2 == 1) -rev(cuts) else cuts) + 1)",
     "  if (miss_rate > 0) data <- add_missing(data, miss_seed)",
     "  # PLS (cSEM) needs complete data: mean replacement or casewise deletion.",
     "  data_pls <- if (pls_missing == 'mean') as.data.frame(lapply(data, function(x) { x[is.na(x)] <- mean(x, na.rm = TRUE); x })) else stats::na.omit(data)",
