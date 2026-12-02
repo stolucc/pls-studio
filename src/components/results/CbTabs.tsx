@@ -35,6 +35,7 @@ import { MisfitPanel } from './MisfitPanel';
 import { AdmissibilityPanel, WarningList } from './Admissibility';
 import { withFitHelp } from './FitHelpTip';
 import { CbNegativeLoadings } from './NegativeLoadingNote';
+import { CORRELATION_HEAT, HTMT_HEAT, RESIDUAL_HEAT, STANDARDISED_LOADING_HEAT } from './heatmap';
 import { CB_FIT_ROWS } from '../../reporting/fitHelp';
 import { MI_SIGNIFICANT, miAtLeast, miMinimum } from '../../reporting/modindices';
 
@@ -334,6 +335,7 @@ function Loadings({ cb }: { cb: CbResult }) {
         <Table
           title="Factor loadings"
           file="cb-loadings"
+          heat={STANDARDISED_LOADING_HEAT}
           columns={['Loading', ...estCols(cb), 'Indicator R²']}
           rows={rows}
           note="The first indicator of each factor is the marker (loading fixed to 1, no standard error)."
@@ -868,18 +870,21 @@ function Discriminant({ cb }: { cb: CbResult }) {
       <Table
         title="HTMT"
         file="cb-htmt"
+        heat={HTMT_HEAT}
         columns={['', ...C]}
         rows={matrixRows(C, (i, j) => cb.htmt[i][j], htmtCls, htmtCellDigits)}
       />
       <Table
         title="HTMT2"
         file="cb-htmt2"
+        heat={HTMT_HEAT}
         columns={['', ...C]}
         rows={matrixRows(C, (i, j) => cb.htmt2[i][j], htmtCls, htmtCellDigits)}
       />
       <Table
         title="Fornell–Larcker (model-implied factor correlations)"
         file="cb-fl"
+        heat={CORRELATION_HEAT}
         columns={['', ...C]}
         rows={flRows}
         note="Diagonal: √AVE. A factor correlation near 1 also signals poor discriminant validity."
@@ -894,6 +899,7 @@ function Residuals({ cb }: { cb: CbResult }) {
     <Table
       title="Residual correlations (observed − implied)"
       file="cb-residual-cor"
+      heat={RESIDUAL_HEAT}
       columns={['', ...names]}
       rows={matrixRows(names, (i, j) => (i === j ? null : cb.residualCor[i][j]), residualCls)}
       note={`Absolute residual correlations above 0.10 point to local misfit (e.g. a missing cross-loading or error covariance).${cb.sampleCor ? ' With ordinal indicators: of the polychoric correlations below.' : ''}`}

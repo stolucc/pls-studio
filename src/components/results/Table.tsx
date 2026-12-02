@@ -1,9 +1,11 @@
 import { isValidElement, type ReactNode } from 'react';
 import { toLatex } from '../../latex';
+import { cellOf, type TableBlock } from '../../report/blocks';
 import { registerTable } from '../../report/tableRegistry';
 import {
   copyText,
   csvCell,
+  downloadBlob,
   downloadText,
   fmt,
   fmtP,
@@ -15,6 +17,7 @@ import type { BootstrapResult, BootstrapStat } from '../../engine/types';
 import { HTMT_DISTINCT, HTMT_SIMILAR, htmtDigits, htmtFails } from '../../reporting/thresholds';
 import { useStore } from '../../store';
 import { IconCopy, IconDownload } from '../icons';
+import { heatBackground, heatColumn, useHeatmap, type HeatScale } from './heatmap';
 
 export type Cell = {
   v: number | string | null;
@@ -34,14 +37,20 @@ export function Table({
   rows,
   note,
   file,
+  heat,
 }: {
   title: string;
   columns: string[];
   rows: Row[];
   note?: ReactNode;
   file: string;
+  /** Offer heatmap shading of these numbers (the shared Heatmap switch). */
+  heat?: HeatScale;
 }) {
   const toast = useStore((s) => s.toast);
+  const heatOn = useHeatmap((s) => s.on);
+  const toggleHeat = useHeatmap((s) => s.toggle);
+  const shade = heat && heatOn ? heat : undefined;
   const project = useStore((s) => s.projectName);
   const raw = (cell: Cell) => (cell.v === null ? '' : String(cell.v));
   const copy = async () => {
@@ -59,6 +68,20 @@ export function Table({
       .map((r) => r.map(csvCell).join(','))
       .join('\n');
     downloadText(`${safeFileName(project)}-${file}.csv`, text, 'text/csv');
+  };
+  // One worksheet: numbers as numbers (with the decimals shown here), the note below the table.
+  const excel = async () => {
+    const { sheetName, workbookXlsx } = await import('../../report/xlsx');
+    const noteText = textOf(note);
+    const table: TableBlock = {
+      kind: 'table',
+      title,
+      columns,
+      rows: rows.map((r) => r.map((cell) => cellOf(cell.v, cell.d ?? 3, cell.bold))),
+      ...(noteText ? { note: noteText } : {}),
+    };
+    const blob = await workbookXlsx([{ name: sheetName(title, new Set()), table }]);
+    downloadBlob(`${safeFileName(project)}-${file}.xlsx`, blob);
   };
   const latex = async () => {
     const tex = toLatex({
@@ -101,11 +124,28 @@ export function Table({
         </button>
         <button
           className="btn sm ghost"
+          onClick={() => void excel()}
+          title="Download as an Excel workbook (numbers as numbers)"
+        >
+          <IconDownload size={13} /> Excel
+        </button>
+        <button
+          className="btn sm ghost"
           onClick={() => void latex()}
           title="LaTeX table (booktabs: \\toprule, \\midrule, \\bottomrule): downloaded and copied"
         >
           <IconDownload size={13} /> LaTeX
         </button>
+        {heat && (
+          <button
+            className={`btn sm ghost${heatOn ? ' on' : ''}`}
+            onClick={toggleHeat}
+            aria-pressed={heatOn}
+            title="Shade the cells by their value (every table with a heatmap)"
+          >
+            Heatmap
+          </button>
+        )}
       </div>
       <table className="grid" ref={register}>
         <thead>
@@ -122,7 +162,10 @@ export function Table({
                 <td
                   key={k}
                   className={`${typeof cell.v === 'number' ? 'num ' : ''}${cell.cls ?? ''}`}
-                  style={cellStyle(cell)}
+                  style={cellStyle(
+                    cell,
+                    shade && heatColumn(shade, columns, k) ? shade : undefined,
+                  )}
                 >
                   {typeof cell.v === 'number' ? fmt(cell.v, cell.d ?? 3) : (cell.v ?? '—')}
                   {cell.tip}
@@ -137,12 +180,21 @@ export function Table({
   );
 }
 
-/** Inline style of a bold or shaded cell; none for a plain one. */
-function cellStyle(cell: Cell) {
-  if (!cell.bold && !cell.bg) return undefined;
+/**
+ * Inline style of a bold or shaded cell; none for a plain one. A heatmap tint applies to numbers without a
+ * shading of their own (a cell's bg, or a warn / bad status keeps its colour).
+ */
+function cellStyle(cell: Cell, heat?: HeatScale) {
+  const flagged = /\b(warn|bad)\b/.test(cell.cls ?? '');
+  const tint =
+    heat && typeof cell.v === 'number' && !cell.bg && !flagged
+      ? heatBackground(cell.v, heat)
+      : undefined;
+  const background = cell.bg ?? tint;
+  if (!cell.bold && !background) return undefined;
   return {
     ...(cell.bold ? { fontWeight: 600 } : {}),
-    ...(cell.bg ? { background: cell.bg } : {}),
+    ...(background ? { background } : {}),
   };
 }
 

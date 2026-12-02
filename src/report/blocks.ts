@@ -11,6 +11,9 @@ export interface ReportCell {
   /** Numbers are right-aligned. */
   numeric: boolean;
   bold?: boolean;
+  /** The number itself (the Excel export writes it as a number), and the decimals it is shown with. */
+  value?: number;
+  digits?: number;
 }
 
 /** A results table: real rows and columns, never a picture. */
@@ -68,7 +71,7 @@ export interface ReportDoc {
 /** A cell from a value as the app displays it (numbers with their decimals). */
 export function cellOf(v: number | string | null, digits = 3, bold?: boolean): ReportCell {
   if (typeof v === 'number') {
-    return { text: fmt(v, digits), numeric: true, ...(bold ? { bold } : {}) };
+    return { text: fmt(v, digits), numeric: true, value: v, digits, ...(bold ? { bold } : {}) };
   }
   return { text: v ?? '—', numeric: false, ...(bold ? { bold } : {}) };
 }

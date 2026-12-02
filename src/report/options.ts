@@ -24,4 +24,5 @@ export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
 /** At most this many cases of the data go into the report. */
 export const MAX_DATA_ROWS = 1000;
 
-export type ReportFormat = 'html' | 'docx';
+/** HTML and Word: the whole report; Excel: its tables, one worksheet each. */
+export type ReportFormat = 'html' | 'docx' | 'xlsx';

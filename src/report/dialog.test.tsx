@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The report dialog: both formats, every part on by default except the raw
+// The report dialog: the three formats (HTML, Word, Excel), every part on by default except the raw
 // data, which is only offered when there are cases and is never preselected.
 
 import { act } from 'react';
@@ -36,13 +36,14 @@ describe('report dialog', () => {
     useReportDialog.setState({ open: true });
   });
 
-  it('offers HTML and Word and the parts of the report, the data unticked', () => {
+  it('offers HTML, Word and Excel and the parts of the report, the data unticked', () => {
     useStore.setState({ data: { names: ['x'], cols: [Float64Array.from([1, 2])] } });
     const { html, boxes } = renderDialog();
     for (const s of [
       'Export report',
       'HTML',
       'Word (.docx)',
+      'Excel (.xlsx)',
       'Model diagram',
       'Model results',
       'Analysis log',

@@ -24,6 +24,10 @@
   --warn-soft: #fff4e0;
   --bad: #d93b2f;
   --bad-soft: #fdecea;
+  /* Heatmap tints of results tables (components/results/heatmap.ts) */
+  --heat-pos: #2f6fdf;
+  --heat-neg: #e0702a;
+  --heat-seq: #d93b2f;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --radius: 8px;
@@ -450,6 +454,7 @@ table.grid td.good { color: var(--good); }
 table.grid td.warn { color: var(--warn); background: var(--warn-soft); }
 table.grid td.bad { color: var(--bad); background: var(--bad-soft); }
 table.grid td.dim { color: var(--text-3); }
+.table-tools .btn.on { background: var(--accent-soft); color: var(--accent-strong); }
 table.grid tbody tr:hover td { background: var(--surface-2); }
 .table-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .mi-filter input { width: 6em; }

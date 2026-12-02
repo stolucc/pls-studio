@@ -437,7 +437,8 @@ describe('report pieces', () => {
         rows: [
           [
             { text: 'x1', numeric: false },
-            { text: '0.81', numeric: true },
+            // (the number itself and its decimals too, for the Excel export)
+            { text: '0.81', numeric: true, value: 0.81234, digits: 2 },
           ],
         ],
         note: 'Standardised.',

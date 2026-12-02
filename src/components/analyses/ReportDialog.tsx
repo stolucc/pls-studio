@@ -37,6 +37,12 @@ const PARTS: { key: keyof ReportOptions; label: string; hint: string }[] = [
   { key: 'software', label: 'Software versions', hint: 'R, webR and the R packages used' },
 ];
 
+const FORMAT_NAMES: Record<ReportFormat, string> = {
+  html: 'HTML',
+  docx: 'Word',
+  xlsx: 'Excel',
+};
+
 /** Choose what goes into the report and its format, then build and download it. */
 export function ReportDialog() {
   const open = useReportDialog((s) => s.open);
@@ -71,7 +77,7 @@ export function ReportDialog() {
     try {
       const { exportReport } = await import('../../report/build');
       await exportReport(format, options);
-      const what = format === 'html' ? 'HTML' : 'Word';
+      const what = FORMAT_NAMES[format];
       useStore.getState().toast('success', `Report saved (${what}).`);
       useReportDialog.setState({ open: false });
     } catch (e) {
@@ -93,7 +99,8 @@ export function ReportDialog() {
         <p className="hint" style={{ marginTop: 0 }}>
           The whole session as one document: tables as real tables, charts and the diagram as
           figures. HTML is a single self-contained file (opens in any browser, prints to PDF); Word
-          is a .docx you can edit.
+          is a .docx you can edit; Excel holds the tables only, one worksheet each, with numbers you
+          can compute with.
         </p>
         <div className="field">
           <label>Format</label>
@@ -115,6 +122,15 @@ export function ReportDialog() {
               onClick={() => setFormat('docx')}
             >
               Word (.docx)
+            </button>
+            <button
+              role="radio"
+              aria-checked={format === 'xlsx'}
+              className={format === 'xlsx' ? 'on' : ''}
+              disabled={busy}
+              onClick={() => setFormat('xlsx')}
+            >
+              Excel (.xlsx)
             </button>
           </div>
         </div>

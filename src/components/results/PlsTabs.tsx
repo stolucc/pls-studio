@@ -26,6 +26,7 @@ import {
 } from './MediationPanel';
 import { LiveOnly, useFrozenResult } from './frozen';
 import { RScriptButton } from './RScriptButton';
+import { CORRELATION_HEAT, HTMT_HEAT, OUTER_MODEL_HEAT } from './heatmap';
 import { SavePlsScores } from './SaveScores';
 import {
   bootCells,
@@ -346,6 +347,7 @@ function Outer({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | null }) 
       <Table
         title="Measurement model"
         file="outer-model"
+        heat={OUTER_MODEL_HEAT}
         columns={[
           'Indicator',
           'Construct',
@@ -480,6 +482,7 @@ function Discriminant({ pls }: { pls: PlsResult }) {
       <Table
         title="HTMT"
         file="htmt"
+        heat={HTMT_HEAT}
         columns={['', ...C]}
         rows={matrixRows(C, (i, j) => pls.htmt[i][j], htmtCls, htmtCellDigits)}
         note={`Heterotrait–monotrait ratio (Henseler, Ringle & Sarstedt 2015). Above 0.90 (0.85 for distinct concepts) indicates a problem.${htmtNotes(pls)}`}
@@ -487,6 +490,7 @@ function Discriminant({ pls }: { pls: PlsResult }) {
       <Table
         title="HTMT2"
         file="htmt2"
+        heat={HTMT_HEAT}
         columns={['', ...C]}
         rows={matrixRows(C, (i, j) => pls.htmt2[i][j], htmtCls, htmtCellDigits)}
         note={`Geometric-mean HTMT (Roemer, Schuberth & Henseler 2021); consistent for congeneric measures.${htmtNotes(pls)}`}
@@ -494,6 +498,7 @@ function Discriminant({ pls }: { pls: PlsResult }) {
       <Table
         title="Fornell–Larcker criterion"
         file="fornell-larcker"
+        heat={CORRELATION_HEAT}
         columns={['', ...C]}
         rows={flRows}
         note="Diagonal: √AVE. Each should exceed the construct's correlations with others."
@@ -586,6 +591,7 @@ function Correlations({ pls }: { pls: PlsResult }) {
     <Table
       title={pls.consistent ? 'Construct correlations (disattenuated)' : 'Construct correlations'}
       file="correlations"
+      heat={CORRELATION_HEAT}
       columns={['', ...pls.constructs]}
       rows={matrixRows(pls.constructs, (i, j) => pls.constructCor[i][j])}
     />

@@ -415,7 +415,7 @@ async function rasterise(svg: string, width: number, height: number): Promise<Ui
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/** Build the report and download it as HTML or Word. */
+/** Build the report and download it as HTML, Word, or its tables as an Excel workbook. */
 export async function exportReport(format: ReportFormat, options: ReportOptions): Promise<void> {
   const s = useStore.getState();
   const doc = await buildReport(options);
@@ -424,6 +424,11 @@ export async function exportReport(format: ReportFormat, options: ReportOptions)
   if (format === 'html') {
     const { reportHtml } = await import('./html');
     downloadText(`${stem}.html`, reportHtml(doc), 'text/html');
+    return;
+  }
+  if (format === 'xlsx') {
+    const { reportWorkbook } = await import('./xlsx');
+    downloadBlob(`${stem}.xlsx`, await reportWorkbook(doc));
     return;
   }
   const { reportDocx } = await import('./docx');
