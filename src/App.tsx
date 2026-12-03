@@ -22,6 +22,7 @@ import { handleUrlParams } from './cloud/invites';
 import './cloud/keep';
 import { autosave, importCsv, migrateAutosave, openProject, saveProject } from './io';
 import { useStore } from './store';
+import { Lessons } from './lessons/Lessons';
 
 function isTyping(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
@@ -167,6 +168,7 @@ export default function App() {
         <Toasts />
         <RStatusPill />
         <Tour />
+        <Lessons />
       </>
     );
   }
@@ -180,6 +182,7 @@ export default function App() {
         <Toasts />
         <RStatusPill />
         <Tour />
+        <Lessons />
       </>
     );
   }
@@ -215,6 +218,7 @@ export default function App() {
       <Toasts />
       <RStatusPill />
       <Tour />
+      <Lessons />
     </ReactFlowProvider>
   );
 }

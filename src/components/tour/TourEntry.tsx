@@ -7,6 +7,7 @@ import { useTour } from './engine';
 import { startTour, TOUR } from './index';
 import { dismissInvitation, loadProgress } from './progress';
 import './tour.css';
+import { openLessons } from '../../lessons/store';
 
 /** The top bar's "?" menu: the tour (whole or a chapter) and the user guide. */
 export function HelpMenu() {
@@ -64,6 +65,20 @@ export function HelpMenu() {
           <a role="menuitem" className="menu-item" href="guide.html" target="_blank" rel="noopener">
             User guide
           </a>
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false);
+              openLessons();
+            }}
+          >
+            <span>
+              Learn SEM from scratch
+              <br />
+              <span className="sub">Lessons from variance to maximum likelihood</span>
+            </span>
+          </button>
           <div className="menu-sep" role="separator" />
           <div className="menu-group">Tour one chapter</div>
           {TOUR.map((c, i) => (

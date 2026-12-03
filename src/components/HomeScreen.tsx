@@ -28,6 +28,7 @@ import { AboutDialog } from './AboutDialog';
 import { EvidenceBadge } from './validation/EvidenceBadge';
 import { IconLogo, IconNew, IconOpen, IconTrash, IconUpload } from './icons';
 import { HomeTour, TourInvitation } from './tour/TourEntry';
+import { openLessons } from '../lessons/store';
 
 export const EXAMPLES = [
   {
@@ -1221,6 +1222,13 @@ export function HomeScreen() {
           <a className="btn ghost" href="guide.html" target="_blank" rel="noopener">
             User guide
           </a>
+          <button
+            className="btn ghost"
+            onClick={() => openLessons()}
+            title="Lessons from variance to maximum likelihood"
+          >
+            Learn SEM
+          </button>
           <a
             className="btn ghost"
             href="architecture.html"
