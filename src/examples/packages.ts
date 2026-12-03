@@ -43,7 +43,7 @@ import { MPLUS_EXAMPLES } from './mplus';
 import { CARD_EXAMPLES } from './cards';
 import { parseLavaanSyntax } from '../model/syntax';
 import { namesIn, parseExpr } from '../model/expr';
-import { BURGOYNE_DATA, RELIGION_DATA, type RemoteData } from './remote/source';
+import { BURGOYNE_DATA, EVANS_MAIHDA_DATA, RELIGION_DATA, type RemoteData } from './remote/source';
 
 export type ExamplePackage =
   | 'lavaan'
@@ -319,6 +319,7 @@ export type CardPanelKind =
   | 'dmacs'
   | 'guidedinvariance'
   | 'dominance'
+  | 'maihda'
   | 'dsep'
   | 'tvem'
   | 'dpm'
@@ -3503,6 +3504,56 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: CB('ML'),
   },
   {
+    id: 'evans2024-maihda',
+    package: 'lme4',
+    title: 'Intersectional MAIHDA: HbA1c and diabetes by gender, race, education, income and age',
+    source:
+      'Evans, Leckie, Subramanian, Bell & Merlo (2024), SSM - Population Health 26, 101664, Tables 2–4; their simulated tutorial data (OSF)',
+    links: [
+      {
+        label: 'Evans, Leckie, Subramanian, Bell & Merlo (2024), a tutorial for intersectional MAIHDA',
+        url: 'https://doi.org/10.1016/j.ssmph.2024.101664',
+      },
+      { label: 'The data and Stata code (OSF)', url: 'https://osf.io/dtvc3/' },
+      {
+        label: 'Evans, Williams, Onnela & Subramanian (2018), Social Science & Medicine 203',
+        url: 'https://doi.org/10.1016/j.socscimed.2017.11.011',
+      },
+      { label: 'Merlo (2018), Social Science & Medicine 203', url: 'https://doi.org/10.1016/j.socscimed.2017.12.026' },
+      { label: 'Quantitude: MAIHDA', url: 'https://quantitude.org/episodes/' },
+    ],
+    description:
+      '33,000 simulated adults in 384 intersectional strata (2 genders × 3 races × 4 education × 4 income × 4 age groups): HbA1c (continuous) and diabetes (binary). Each stratum is a level-2 unit of a random-intercept model, first alone (the null model), then with the five variables’ main effects. The data are not distributed with the app (no licence stated): they are downloaded from OSF when the example opens. Opens two cards on the Analyses tab: HbA1c (linear, maximum likelihood) and diabetes (logistic, adaptive quadrature), as the tutorial’s Stata mixed and melogit fit them.',
+    shows:
+      'Table 3 to the printed decimals: 9.4% of the variance in HbA1c lies between strata (VPC), 0.9% once the main effects are in; they explain 91.4% of the between-stratum variance (PCV). For diabetes the VPC is 10.7% and 0.9%, the PCV 92.2%, and the strata discriminate modestly (AUC 0.68, 0.67 with the main effects). Black adults’ odds of diabetes are 2.36 times White adults’. Table 4’s five lowest and highest strata match, e.g. male, White, college-plus, high-income 18–29-year-olds: HbA1c 34.7 [33.4, 36.1].',
+    data: { package: 'lme4', name: 'Evans et al. (2024), MAIHDA tutorial data', remote: EVANS_MAIHDA_DATA },
+    labels: {
+      sex: ['Male', 'Female'],
+      race: ['White', 'Black', 'Hispanic'],
+      education: ['Less than high school', 'High school', 'Some college', 'College plus'],
+      income: ['Low', 'Low-mid', 'Mid-high', 'High'],
+      age: ['18-29', '30-44', '45-59', '60+'],
+    },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'maihda',
+      outcome: 'HbA1c',
+      strata: ['sex', 'race', 'education', 'income', 'age'],
+      family: 'gaussian',
+    },
+    morePanels: [
+      {
+        kind: 'maihda',
+        outcome: 'diabetic',
+        strata: ['sex', 'race', 'education', 'income', 'age'],
+        family: 'binomial',
+      },
+    ],
+    tags: ['Multilevel', 'Intersectionality'],
+    settings: CB('ML'),
+  },
+  {
     id: 'dpm-wages',
     package: 'lavaan',
     title: 'Does union membership change weeks worked? A dynamic panel model with fixed effects',
@@ -4929,6 +4980,7 @@ const COLUMN_OPTIONS = [
   'cells',
   'descriptive',
   'moreBetween',
+  'strata',
 ];
 
 /**

@@ -17,8 +17,8 @@ export type RemoteData =
   /** A whitespace-separated file without a header, at a pinned URL that allows cross-origin requests. */
   | { kind: 'url'; url: string; names: string[]; file: string; page: string; reshape?: Reshape }
   /**
-   * One version of one file of an OSF project, pinned by its SHA-256 (OSF_FILES): an SPSS file, read as an opened
-   * .sav is (R's haven). OSF sends no CORS header on its download redirects, so the PLS Studio server passes it through.
+   * One version of one file of an OSF project, pinned by its SHA-256 (OSF_FILES): an SPSS (.sav) or Stata (.dta)
+   * file, read as an opened one is (R's haven). OSF sends no CORS header on its download redirects, so the PLS Studio server passes it through.
    */
   | {
       kind: 'osf';
@@ -111,8 +111,27 @@ export const BURGOYNE_DATA: RemoteData = {
   page: 'https://osf.io/ndquz/',
 };
 
+/**
+ * Evans, Leckie, Subramanian, Bell & Merlo's (2024) MAIHDA tutorial data (SSM - Population Health 26, 101664): 33,000
+ * simulated people, HbA1c and diabetes by gender, race, education and income. OSF project dtvc3 states no licence, so
+ * its file (version 1, pinned by its SHA-256) is downloaded when the example opens.
+ */
+export const EVANS_MAIHDA_DATA: RemoteData = {
+  kind: 'osf',
+  key: 'evans2024-maihda',
+  fileName: 'TutorialData.dta',
+  sha256: '6f91597fed946f36e9ccfe732e30d5040110b1d8f7aa02830b068612e47378b8',
+  download: 'https://osf.io/download/rc7yu/?version=1',
+  file: 'osf/evans2024-maihda.json',
+  page: 'https://osf.io/dtvc3/',
+};
+
 /** The OSF files the server passes through (the same keys, files and hashes as server/src/routes/exampleData.ts). */
-export const OSF_SOURCES: RemoteData[] = [BURGOYNE_DATA];
+export const OSF_SOURCES: RemoteData[] = [BURGOYNE_DATA, EVANS_MAIHDA_DATA];
+
+/** How R reads an OSF file (ps_read_data's format): by its extension, .dta as Stata, anything else as SPSS. */
+export const osfFormat = (r: Extract<RemoteData, { kind: 'osf' }>): 'dta' | 'sav' =>
+  r.fileName.toLowerCase().endsWith('.dta') ? 'dta' : 'sav';
 
 /**
  * Snijders & Bosker's (2012) religious attendance data (Ruiter & van Tubergen 2009; World Values Survey and European

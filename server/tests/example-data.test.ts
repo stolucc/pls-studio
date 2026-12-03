@@ -348,7 +348,15 @@ describe('example data from OSF', () => {
     expect(osfUrlAllowed(new URL(f.url))).toBe(true);
     expect(f.bytes).toBe(39296);
     expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(Object.keys(OSF_FILES)).toEqual(['burgoyne2019']);
+    expect(Object.keys(OSF_FILES)).toEqual(['burgoyne2019', 'evans2024-maihda']);
+  });
+
+  it('pins the Evans et al. MAIHDA tutorial file: OSF’s download URL, its size and SHA-256', () => {
+    const f = OSF_FILES['evans2024-maihda'];
+    expect(f.url).toBe('https://osf.io/download/rc7yu/?version=1');
+    expect(osfUrlAllowed(new URL(f.url))).toBe(true);
+    expect(f.bytes).toBe(336645);
+    expect(f.sha256).toBe('6f91597fed946f36e9ccfe732e30d5040110b1d8f7aa02830b068612e47378b8');
   });
 
   it('allows https URLs on OSF’s hosts only', () => {

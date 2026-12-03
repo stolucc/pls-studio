@@ -38,6 +38,12 @@ export const OSF_FILES: Record<string, { url: string; bytes: number; sha256: str
     bytes: 39296,
     sha256: '1bdc4caead73c5f13d854365aed17ecd41c1cbb9ae60677b889a83b7481bd541',
   },
+  // Evans, Leckie, Subramanian, Bell & Merlo (2024), MAIHDA tutorial, OSF project dtvc3, version 1 of TutorialData.dta
+  'evans2024-maihda': {
+    url: 'https://osf.io/download/rc7yu/?version=1',
+    bytes: 336645,
+    sha256: '6f91597fed946f36e9ccfe732e30d5040110b1d8f7aa02830b068612e47378b8',
+  },
 };
 
 /**

@@ -114,6 +114,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/growthDistal': 'examples',
   'examples/cards/latentMeans': 'examples',
   'examples/cards/dominance': 'examples',
+  'examples/cards/maihda': 'examples',
   'examples/cards/dsep': 'examples',
   'examples/cards/composites': 'examples',
   'examples/cards/tvem': 'examples',
@@ -151,6 +152,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'CB-SEM',
     ['lavaan'],
     script('generate.R', 'desktop lavaan, the reference corpus'),
+  ),
+  'rengine/proxy': native(
+    'Score proxies (factor determinacy, Guttman’s minimum correlation, sum score–factor correlation)',
+    'CB-SEM',
+    ['lavaan'],
+    script('proxy.R', 'desktop lavaan, lavInspect(fs.determinacy) and the sum scores’ correlations'),
   ),
   'rengine/adf': native(
     'Distribution-free estimation (ADF / WLS)',

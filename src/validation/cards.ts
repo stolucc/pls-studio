@@ -367,6 +367,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['swiss-dominance'],
     note: 'General, conditional and complete dominance against domir 1.3.0 and relaimpo’s LMG, and the fungible weights’ ranges against fungible::fungible, in desktop R (scripts/validation/dominance.R).',
   },
+  maihda: {
+    examples: ['evans2024-maihda'],
+    note: 'Both outcomes against lme4 fitted to the 33,000 people directly in desktop R (scripts/validation/maihda.R), and against Evans, Leckie, Subramanian, Bell & Merlo’s (2024) Tables 2–4 (Stata mixed and melogit) to the printed decimals.',
+  },
   pcor: {
     examples: ['ppcor-help'],
     note: 'Partial and semi-partial correlations against ppcor in desktop R (scripts/validation/regression_extras.R).',

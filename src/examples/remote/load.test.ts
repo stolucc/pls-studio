@@ -9,7 +9,9 @@ import { downloadLinks, fetchOsf, importedDataset, remoteDataset, sha256Hex } fr
 import { mergeTablesCsv } from './tables';
 import {
   BURGOYNE_DATA,
+  EVANS_MAIHDA_DATA,
   OSF_SOURCES,
+  osfFormat,
   PINNED_SOURCES,
   RELIGION_DATA,
   RICLPM_DATA,
@@ -309,7 +311,23 @@ describe('downloaded example data', () => {
     expect(remoteCacheFile(BURGOYNE_DATA)).toBe('osf/burgoyne2019.json');
     expect(remoteCacheFile(RICLPM_DATA)).toBe('riclpm/RICLPM.csv');
     expect(remoteCacheFile({ kind: 'mplus', example: '6.19' })).toBe('mplus/ex6.19.csv');
-    expect(OSF_SOURCES).toEqual([BURGOYNE_DATA]);
+    expect(OSF_SOURCES).toEqual([BURGOYNE_DATA, EVANS_MAIHDA_DATA]);
+    expect(remoteCacheFile(EVANS_MAIHDA_DATA)).toBe('osf/evans2024-maihda.json');
+  });
+
+  it('has R read an OSF Stata file as an opened .dta is', async () => {
+    if (EVANS_MAIHDA_DATA.kind !== 'osf') throw new Error('not an OSF source');
+    expect(osfFormat(EVANS_MAIHDA_DATA)).toBe('dta');
+    if (BURGOYNE_DATA.kind === 'osf') expect(osfFormat(BURGOYNE_DATA)).toBe('sav');
+    const bytes = new TextEncoder().encode('a pinned stata file');
+    const osf: RemoteData = { ...EVANS_MAIHDA_DATA, sha256: await sha256Hex(bytes) };
+    served = {
+      '/api/example-data/osf/evans2024-maihda': () =>
+        new Response(bytes, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    bridge.calls = [];
+    expect((await remoteDataset(osf)).fileName).toBe('TutorialData.dta');
+    expect(bridge.calls[0].req).toEqual({ format: 'dta', data: btoa('a pinned stata file') });
   });
 });
 

@@ -97,6 +97,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   ...BAYES_TYPES,
   regressionAnalysis,
   dominanceAnalysis,
+  maihdaAnalysis,
   kmAnalysis,
   customMlAnalysis,
   bmvregAnalysis,
@@ -181,6 +182,7 @@ import { powerAnalysis } from './power';
 import { stdPowerAnalysis } from './stdPower';
 import { pcorAnalysis } from './pcor';
 import { dominanceAnalysis } from './dominance';
+import { maihdaAnalysis } from './maihda';
 import { dsepAnalysis } from './dsep';
 import { tvemAnalysis } from './tvem';
 import { dpmAnalysis } from './dpm';

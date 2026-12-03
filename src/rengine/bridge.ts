@@ -61,6 +61,7 @@ import apimR from './R/apim.R?raw';
 import metaR from './R/meta.R?raw';
 import rocR from './R/roc.R?raw';
 import ggplotR from './R/ggplot.R?raw';
+import maihdaR from './R/maihda.R?raw';
 import { useCompute } from './compute';
 import {
   helperBatch,
@@ -135,6 +136,7 @@ export const SOURCES = {
   meta: metaR,
   roc: rocR,
   ggplot: ggplotR,
+  maihda: maihdaR,
 };
 
 export const R_PACKAGES = {

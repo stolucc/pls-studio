@@ -34,6 +34,7 @@ import { zipEntries, zipEntry } from '../../src/examples/remote/unzip.ts';
 import {
   mplusInputPath,
   OSF_SOURCES,
+  osfFormat,
   PINNED_SOURCES,
   STATMODEL_BASE,
   statmodelPath,
@@ -143,10 +144,11 @@ async function osfSource(r) {
       [
         'source(file.path("src", "rengine", "R", "common.R"))',
         'bytes <- readBin(commandArgs(TRUE)[1], "raw", file.size(commandArgs(TRUE)[1]))',
-        'req <- jsonlite::toJSON(list(format = "sav", data = jsonlite::base64_enc(bytes)), auto_unbox = TRUE)',
+        'req <- jsonlite::toJSON(list(format = commandArgs(TRUE)[2], data = jsonlite::base64_enc(bytes)), auto_unbox = TRUE)',
         'cat(ps_read_data(req))',
       ].join('; '),
       join(src, r.fileName),
+      osfFormat(r),
     ],
     {
       cwd: ROOT,

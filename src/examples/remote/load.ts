@@ -14,6 +14,7 @@ import { mergeTablesCsv } from './tables';
 import {
   mplusChapter,
   mplusInputPath,
+  osfFormat,
   remoteHost,
   remotePage,
   statmodelPath,
@@ -93,7 +94,7 @@ export async function fetchOsf(r: Extract<RemoteData, { kind: 'osf' }>): Promise
   throw unreachable(r, 'through the PLS Studio server, which could not be reached');
 }
 
-/** The pinned OSF file's bytes as the example's dataset: checked against its SHA-256, read by R as an opened .sav is. */
+/** The pinned OSF file's bytes as the example's dataset: checked against its SHA-256, read by R as an opened .sav or .dta is. */
 export async function osfDataset(
   bytes: Uint8Array,
   r: Extract<RemoteData, { kind: 'osf' }>,
@@ -108,7 +109,7 @@ export async function osfDataset(
     b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const raw = await rCall<RawDataFile>(
     'ps_read_data',
-    { format: 'sav', data: btoa(b64) },
+    { format: osfFormat(r), data: btoa(b64) },
     'readData',
   );
   return remoteFromRaw(raw, r);
