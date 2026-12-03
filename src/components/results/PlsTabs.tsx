@@ -43,6 +43,7 @@ import {
   type Cell,
   type Row,
 } from './Table';
+import { SumScoreBenchmarkView } from './SumScores';
 
 /** The bridge's notes about blank HTMT cells (mixed-sign or reverse-coded items), under the tables they concern. */
 const htmtNotes = (pls: PlsResult) =>
@@ -64,6 +65,7 @@ export const PLS_TABS = [
   { id: 'fit', label: 'Model fit' },
   { id: 'correlations', label: 'Correlations' },
   { id: 'bootstrap', label: 'Bootstrapping' },
+  { id: 'sumscores', label: 'Sum-score benchmark' },
 ] as const;
 export type PlsTabId = (typeof PLS_TABS)[number]['id'];
 
@@ -928,6 +930,8 @@ export function PlsTab({
   switch (tab) {
     case 'overview':
       return <Overview pls={pls} boot={boot} />;
+    case 'sumscores':
+      return <SumScoreBenchmarkView pls={pls} />;
     case 'paths':
       return (
         <>
