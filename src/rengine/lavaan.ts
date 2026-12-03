@@ -8,6 +8,7 @@ import { rCall, rScript, rStrings } from './bridge';
 import { rColumns, rList } from './rjson';
 import { misfitWithGroupNames, parseMisfit } from './misfit';
 import { parseAdmissibility } from '../engine/admissibility';
+import type { ScoreProxy } from '../engine/proxy';
 
 /** How latent interactions are estimated: product indicators (lavaan) or LMS / QML (modsem). */
 export type LatentInteraction = 'product' | 'lms' | 'qml';
@@ -125,6 +126,13 @@ const objectList = (v: any): any[] => {
   if (Array.isArray(v)) return v;
   return v ? [v] : [];
 };
+/** The score proxies of each construct (ps_cb_proxies); null where R gave none (an empty list arrives as {}). */
+const parseProxies = (v: unknown): (ScoreProxy | null)[] =>
+  rList<any>(v).map((p) =>
+    p && typeof p.determinacy === 'number'
+      ? { determinacy: p.determinacy, guttman: num(p.guttman), sumScore: num(p.sumScore) }
+      : null,
+  );
 // (every vector through rList: R sends a one-element vector as a scalar, e.g. the names of a one-factor model)
 const nullMat = (m: unknown) =>
   rList<unknown>(m).map((r) => rList<unknown>(r).map((v) => (typeof v === 'number' ? v : null)));
@@ -247,6 +255,7 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
       ...(typeof r.alpha === 'number' ? { alpha: r.alpha } : {}),
     })),
     residualCor: mat(raw.residualCor),
+    ...(raw.proxies ? { proxies: parseProxies(raw.proxies) } : {}),
     ...(raw.tech4 && typeof raw.tech4 === 'object' ? { tech4: parseTech4(raw.tech4) } : {}),
     ...(raw.sampleCor && typeof raw.sampleCor === 'object'
       ? { sampleCor: parseSampleCor(raw.sampleCor) }

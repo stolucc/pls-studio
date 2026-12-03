@@ -24,6 +24,7 @@ import {
 import type { Dataset, MissingTreatment, ModelSpec } from './types';
 import type { AdmissibilityInfo } from './admissibility';
 import { interactionName, LAVAAN_MISSING } from './types';
+import { scoreProxies, type ScoreProxy } from './proxy';
 
 export type CbParamKind = 'loading' | 'regression' | 'hoLoading' | 'lvcov' | 'residual' | 'rescov';
 
@@ -174,6 +175,11 @@ export interface CbResult {
   lvCor: number[][];
   /** cr, ave from the standardised loadings; omega, alpha: semTools::compRelSEM (R engine only). */
   reliability: { cr: number; ave: number; omega?: number; alpha?: number }[];
+  /**
+   * How well scores stand in for each factor (proxy.ts): determinacy, Guttman's minimum correlation and the sum
+   * score's correlation with the factor; null for a factor with fewer than two indicators. Absent where not computed.
+   */
+  proxies?: (ScoreProxy | null)[];
   /**
    * Mplus TECH4 (R engine): the model-implied means (with a mean structure), covariances and correlations of the
    * latent variables, endogenous ones with their total variance, and delta-method standard errors (null: held fixed).
@@ -1770,6 +1776,8 @@ export function estimateCb(
       ave: l.reduce((s, v) => s + v * v, 0) / l.length,
     };
   });
+  const proxyAll = scoreProxies(X.L, X.C, X.Sigma, m.blocks);
+  const proxies = m.blocks.map((b, j) => (b.length >= 2 ? proxyAll[j] : null));
   const Sc = S.map((r, i) => r.map((v, j) => v / Math.sqrt(S[i][i] * S[j][j])));
   const residualCor = S.map((r, i) =>
     r.map(
@@ -1796,6 +1804,7 @@ export function estimateCb(
     stdIndirect: st.indirect,
     lvCor: st.lvCor,
     reliability,
+    proxies,
     residualCor,
     htmt: htmtOf(m, Sc),
     htmt2: htmt2Of(m, Sc),

@@ -2195,6 +2195,10 @@ ps_cb <- function(req_json, export = FALSE) {
         alpha = per_group(alpha, lv_lname[j])
       )
     })
+    # How well scores stand in for each factor (src/engine/proxy.ts; one group, one level, no imputations).
+    proxies <- if (is.null(g) && !levels2 && !isTRUE(b$mi)) {
+      ps_try(ps_cb_proxies(fit, lv_lname), "Factor determinacy")
+    }
     bifactor <- if (isTRUE(b$bifactor)) lapply(b$esem_blocks, function(fs) ps_try(ps_bifactor(fit, g, b, fs), "Bifactor indices (ECV, omega hierarchical)"))
     rr <- if (isTRUE(b$mi)) {
       lavaan.mi::lavResiduals.mi(env$fit_mi, type = "cor.bollen")
@@ -2326,7 +2330,8 @@ ps_cb <- function(req_json, export = FALSE) {
       estimates = est, fit = lapply(fmv, as.numeric),
       r2Indicators = unname(r2_ind), r2Constructs = r2_con, stdLoadings = std_load,
       stdPaths = stdB, hasPath = has, stdTotal = total, stdIndirect = total - stdB,
-      lvCor = unname(lvcor), reliability = rel, residualCor = unname(res), bifactor = Filter(Negate(is.null), bifactor),
+      lvCor = unname(lvcor), reliability = rel, proxies = proxies, residualCor = unname(res),
+      bifactor = Filter(Negate(is.null), bifactor),
       tech4 = if (!is.null(tech4)) {
         t4 <- tech4[[g %||% 1]]
         t4$names <- nm(t4$names)
@@ -2400,6 +2405,30 @@ ps_cb <- function(req_json, export = FALSE) {
 matrix_groups_nacov <- function(inputs) is.list(inputs$S) && !is.null(inputs$NACOV)
 
 #' One group's value of a per-group lavInspect result (a plain number with one group).
+#' How well scores stand in for each factor (src/engine/proxy.ts): lavaan's factor score determinacy, Guttman's
+#' minimum correlation 2 rho^2 - 1, and the correlation of the sum of the factor's standardised indicators (divided by
+#' their model-implied standard deviations) with the factor, from lavaan's Lambda, factor covariances and implied
+#' covariance matrix. One entry per construct (lavaan names `lv`), NULL for one with fewer than two indicators.
+ps_cb_proxies <- function(fit, lv) {
+  L <- lavaan::lavInspect(fit, "est")$lambda
+  Phi <- lavaan::lavInspect(fit, "cov.lv")
+  Sigma <- lavaan::lavInspect(fit, "implied")$cov[rownames(L), rownames(L)]
+  det <- lavaan::lavInspect(fit, "fs.determinacy")
+  LP <- L %*% Phi
+  lapply(lv, function(f) {
+    if (!(f %in% colnames(L)) || sum(L[, f] != 0) < 2 || !(f %in% names(det))) {
+      return(NULL)
+    }
+    w <- ifelse(L[, f] != 0, 1 / sqrt(diag(Sigma)), 0)
+    rho <- unname(det[[f]])
+    list(
+      determinacy = rho,
+      guttman = 2 * rho^2 - 1,
+      sumScore = sum(w * LP[, f]) / sqrt(drop(t(w) %*% Sigma %*% w) * Phi[f, f])
+    )
+  })
+}
+
 ps_per_group <- function(x, g) if (is.list(x)) x[[g]] else if (length(x) >= g) x[[g]] else x[[1]]
 
 #' Every modification index (lavaan::modindices), largest first, in the app's names:

@@ -38,6 +38,26 @@ describe('reliability tab, bifactor ESEM', () => {
   });
 });
 
+describe('reliability tab, how well scores stand in for each factor', () => {
+  it('shows determinacy, ρ², Guttman’s minimum and the sum score’s correlation for factors that have them', () => {
+    expect(html({})).not.toContain('How well scores stand in');
+    const out = html({
+      proxies: [
+        null,
+        { determinacy: 0.9211, guttman: 0.6968, sumScore: 0.8084 },
+        { determinacy: 0.7, guttman: -0.02, sumScore: 0.65 },
+      ],
+    });
+    expect(out).toContain('How well scores stand in for each factor');
+    // 0.9211² = 0.848
+    for (const v of ['0.921', '0.848', '0.697', '0.808', '-0.020']) expect(out).toContain(v);
+    // the factor without proxies (g) has no row in the table
+    const table = out.slice(out.indexOf('How well scores stand in'));
+    expect(table).not.toContain('>g<');
+    expect(table).toContain('factor indeterminacy');
+  });
+});
+
 describe('variances tab, TECH4', () => {
   it('lists the implied means and every pair of latent variables, without SEs where held fixed', () => {
     const vt = (cb: Partial<CbResult>) =>

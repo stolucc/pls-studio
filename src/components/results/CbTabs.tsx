@@ -805,14 +805,50 @@ function Reliability({ cb }: { cb: CbResult }) {
       note={`From standardised loadings: CR = (Σλ)² / ((Σλ)² + Σ(1−λ²)), AVE = mean λ².${model ? SEMTOOLS_NOTE : ''}`}
     />
   );
-  if (!cb.bifactor?.length) return table;
+  const proxies = cb.proxies?.some((p) => p) ? <Proxies cb={cb} /> : null;
+  if (!cb.bifactor?.length && !proxies) return table;
   return (
     <div className="tables">
       {table}
-      {cb.bifactor.map((bf) => (
-        <Bifactor key={bf.general} bf={bf} />
-      ))}
+      {proxies}
+      {cb.bifactor?.map((bf) => <Bifactor key={bf.general} bf={bf} />)}
     </div>
+  );
+}
+
+/**
+ * How well scores stand in for each factor (engine/proxy.ts; Rigdon, Becker & Sarstedt 2019): the best score's
+ * correlation with the factor, Guttman's minimum correlation between two equally valid versions of it, and the sum
+ * score's correlation with it.
+ */
+function Proxies({ cb }: { cb: CbResult }) {
+  const rows = cb.constructs.flatMap((n, j) => {
+    const p = cb.proxies?.[j];
+    if (!p) return [];
+    return [
+      [
+        c(n),
+        c(p.determinacy, p.determinacy >= 0.9 ? 'good' : p.determinacy >= 0.8 ? 'warn' : 'bad'),
+        c(p.determinacy ** 2),
+        c(p.guttman, p.guttman >= 0.5 ? 'good' : p.guttman >= 0 ? 'warn' : 'bad'),
+        c(p.sumScore),
+      ],
+    ];
+  });
+  return (
+    <Table
+      title="How well scores stand in for each factor"
+      file="cb-score-proxies"
+      columns={[
+        'Factor',
+        'Determinacy ρ',
+        'ρ² (reliability of factor scores)',
+        'Guttman minimum 2ρ² − 1',
+        'Sum score’s correlation',
+      ]}
+      rows={rows}
+      note="A factor is not pinned down by its indicators: many variables fit the model equally well as the factor (factor indeterminacy), and any score computed from the indicators only stands in for it (Rigdon, Becker & Sarstedt 2019). ρ is the correlation of the factor with the best score its indicators allow, the regression factor score (Mplus’s factor determinacy, lavaan’s fs.determinacy); .90 or more is often asked of scores used in place of the factor. 2ρ² − 1 (Guttman 1955) is the lowest correlation two equally valid versions of the factor can have: near 0 or below, two variables that both fit the model as this factor can be unrelated. The sum score (the factor’s indicators standardised and added up, as unit weights in PLS) correlates with the factor at most ρ; the gap is what weighting buys. From the fitted loadings, factor covariances and model-implied covariance matrix."
+    />
   );
 }
 
