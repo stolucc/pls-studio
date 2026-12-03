@@ -1,4 +1,4 @@
-// The sum-score benchmark (sumScores.ts) against cSEM on the mobi model (scripts/validation/sumScores.R): PLS Mode A
+// The sum-score benchmark (sumScores.ts) against cSEM on the mobi model (scripts/validation/sum_score_benchmark.R): PLS Mode A
 // and unit weights, paths, R² and the PLS scores' correlation with the sum scores.
 
 import { readFileSync } from 'node:fs';
