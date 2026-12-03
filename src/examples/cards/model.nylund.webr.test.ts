@@ -242,6 +242,10 @@ const TABLES: Record<string, Printed> = {
   },
 };
 
+/** Cells of one population left unchecked, all for one reason. */
+const unreproduced = (population: string, why: string, cells: [number, string][]) =>
+  Object.fromEntries(cells.map(([n, what]) => [`${population} ${n} ${what}`, why]));
+
 /**
  * Cells left unchecked, with why (key: `${population} ${N} ${what}`): filled from the comparison of the full runs.
  */
@@ -250,8 +254,96 @@ const NOT_REPRODUCED: Record<string, string> = {
   // factor mixtures converges, and the naive test then finds it better than three in 7% and 20% of samples. A
   // four-class fit that does not converge counts for three classes (p. 551), so their 0% likely reflects Mplus 4's
   // convergence of four-class FMA models, which the reconstruction cannot copy. Every other FMA cell is in tolerance.
-  'fma 500 Naive χ² selects 4 classes': 'our 4-class FMAs all converge; theirs that fail count as 3 classes',
-  'fma 1000 Naive χ² selects 4 classes': 'our 4-class FMAs all converge; theirs that fail count as 3 classes',
+  'fma 500 Naive χ² selects 4 classes':
+    'our 4-class FMAs all converge; theirs that fail count as 3 classes',
+  'fma 1000 Naive χ² selects 4 classes':
+    'our 4-class FMAs all converge; theirs that fail count as 3 classes',
+  // The LCA and LPA populations below: every other cell (Type I error, power, the information criteria, VLMR and BLRT
+  // for most) is checked. The cells are those outside tolerance in the full desktop runs (fixed seeds, so the same in
+  // every run). Mplus's default 10 random starts with 2 continued, tried for the continuous populations, put lpa8 out
+  // of agreement and lpa10-complex further away, so the cards keep the categorical models' 70 and 7.
+  ...unreproduced(
+    'lca15',
+    'the naive test’s stopping point rests on the 5- and 6-class maxima: ours go on to 6 classes more often (37-61% against 29-50%)',
+    [
+      [200, 'Naive χ² selects 4 classes'],
+      [500, 'Naive χ² selects 6 classes'],
+    ],
+  ),
+  ...unreproduced(
+    'lca8-unequal',
+    'our small classes are found more readily: 4 classes picked more often by AIC, BIC, CAIC and the naive test (Table 1’s shares add to 105%; 5/10/15/70 gives the same)',
+    [
+      [200, 'lowest AIC at 4 classes'],
+      [200, 'Naive χ² selects 4 classes'],
+      [200, 'VLMR (Mplus) selects 2 classes'],
+      [500, 'lowest AIC at 4 classes'],
+      [500, 'lowest CAIC at 3 classes'],
+      [500, 'lowest CAIC at 4 classes'],
+      [500, 'lowest BIC at 3 classes'],
+      [500, 'lowest BIC at 4 classes'],
+      [500, 'Naive χ² selects 4 classes'],
+      [1000, 'lowest AIC at 5 classes'],
+      [1000, 'lowest CAIC at 3 classes'],
+      [1000, 'lowest CAIC at 4 classes'],
+    ],
+  ),
+  ...unreproduced(
+    'lca10-complex',
+    'our small classes are found more readily at N = 500 and 1,000: lower naive and VLMR Type I error, 4 classes picked more often (Table 1’s shares add to 105%)',
+    [
+      [500, 'Type I error, Naive χ²'],
+      [500, 'Type I error, VLMR (Mplus)'],
+      [500, 'lowest AIC at 4 classes'],
+      [500, 'lowest AIC at 5 classes'],
+      [500, 'Naive χ² selects 4 classes'],
+      [500, 'Naive χ² selects 5 classes'],
+      [500, 'VLMR (Mplus) selects 5 classes'],
+      [1000, 'Type I error, Naive χ²'],
+      [1000, 'Type I error, VLMR (Mplus)'],
+      [1000, 'lowest AIC at 4 classes'],
+      [1000, 'lowest AIC at 5 classes'],
+      [1000, 'Naive χ² selects 4 classes'],
+      [1000, 'Naive χ² selects 5 classes'],
+      [1000, 'Naive χ² selects 6 classes'],
+      [1000, 'VLMR (Mplus) selects 4 classes'],
+      [1000, 'VLMR (Mplus) selects 5 classes'],
+    ],
+  ),
+  ...unreproduced(
+    'lpa15',
+    'continuous models used unreported numbers of random starts (footnote 2); ours (70, 7 continued) reach 5- and 6-class maxima that keep the naive test rejecting',
+    [
+      [200, 'Type I error, Naive χ²'],
+      [200, 'Naive χ² selects 3 classes'],
+      [200, 'Naive χ² selects 4 classes'],
+      [200, 'Naive χ² selects 6 classes'],
+      [500, 'Type I error, Naive χ²'],
+      [500, 'lowest AIC at 6 classes'],
+      [500, 'Naive χ² selects 3 classes'],
+      [500, 'Naive χ² selects 4 classes'],
+      [500, 'Naive χ² selects 6 classes'],
+      [1000, 'Type I error, Naive χ²'],
+      [1000, 'Naive χ² selects 3 classes'],
+      [1000, 'Naive χ² selects 4 classes'],
+      [1000, 'Naive χ² selects 6 classes'],
+    ],
+  ),
+  ...unreproduced(
+    'lpa10-complex',
+    'continuous models used unreported numbers of random starts (footnote 2); ours (70, 7 continued) reach 5- and 6-class maxima that pull the naive test and AIC to 6 classes',
+    [
+      [200, 'lowest AIC at 6 classes'],
+      [200, 'Naive χ² selects 4 classes'],
+      [200, 'Naive χ² selects 6 classes'],
+      [500, 'Type I error, BLRT'],
+      [500, 'lowest AIC at 6 classes'],
+      [500, 'Naive χ² selects 6 classes'],
+      [500, 'BLRT selects 4 classes'],
+      [1000, 'lowest AIC at 4 classes'],
+      [1000, 'Naive χ² selects 6 classes'],
+    ],
+  ),
 };
 
 /** Three standard errors of the difference of two independent proportions (the paper's and ours), and .02 more. */

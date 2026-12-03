@@ -54,7 +54,10 @@ export interface NylundPopulation {
 }
 
 const EQUAL4 = [0.25, 0.25, 0.25, 0.25];
-const UNEQUAL4 = [0.05, 0.1, 0.15, 0.75];
+// Table 1 prints 5%, 10%, 15% and 75%, which add up to 105%. Taken as proportions (as Mplus takes class logits) they
+// are 4.8%, 9.5%, 14.3% and 71.4%, which keeps the text's "only 10 (5% of 200)" (p. 553) to rounding; it reproduces
+// Tables 5-8 slightly better than 5/10/15/70.
+const UNEQUAL4 = [0.05, 0.1, 0.15, 0.75].map((x) => x / 1.05);
 const EQUAL3 = [1 / 3, 1 / 3, 1 / 3];
 
 /** A latent class population as the card's design: N = 200, 500, 1000; 500 replications (binary) or 100 (continuous). */
@@ -180,11 +183,11 @@ const DESCRIPTION: Record<string, string> = {
   'lca8-equal':
     'Nylund, Asparouhov & Muthén’s (2007) first population: four equal classes, each with two of eight binary items endorsed with probability .85 (the others .10 or .20). Samples of 200, 500 and 1,000, 500 replications each, are fitted with two to six classes (70 random starts, the 7 best continued, as their Mplus runs), and the card counts how often each criterion picks each number of classes.',
   'lca8-unequal':
-    'The same eight items with unequal classes of 5%, 10%, 15% and 75%. The smallest class has ten members at N = 200, and every criterion struggles to find it.',
+    'The same eight items with unequal classes of 5%, 10%, 15% and 75% as printed, which add up to 105%, so taken as proportions: 4.8%, 9.5%, 14.3% and 71.4%. The smallest class has ten members at N = 200, and every criterion struggles to find it.',
   lca15:
     'Three equal classes, each with five of fifteen binary items endorsed with probability .85: well separated classes.',
   'lca10-complex':
-    'The complex structure from an ADHD example: a large normative class (75%) endorsing nothing, two classes (15% and 10%) high on half of the ten items each, and a small class (5%) high on all of them. No item singles out one class.',
+    'The complex structure from an ADHD example: a large normative class (71%) endorsing nothing, two classes (14% and 10%) high on half of the ten items each, and a small class (5%) high on all of them. No item singles out one class.',
   lpa8: 'The eight-item population with continuous items: class means of 2 where the binary population had .85, 0 elsewhere, variance 1. Fitted with Mplus’s default latent profile model (variances equal across classes, no covariances); 100 replications.',
   lpa15:
     'The fifteen-item population with continuous items (means 2 and 0, variance 1); 100 replications.',
