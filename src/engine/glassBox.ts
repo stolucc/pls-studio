@@ -63,6 +63,8 @@ export interface GlassBox {
   trace: CbIteration[];
   converged: boolean;
   Sigma: Mat;
+  /** the factors' variances and covariances the model implies, (I − B)⁻¹ Ψ (I − B)⁻ᵀ */
+  factorCov: Mat;
   residual: Mat;
   /** F_ML at the estimates, term by term */
   fml: { logDetSigma: number; trace: number; logDetS: number; p: number; F: number };
@@ -252,6 +254,17 @@ export function glassBox(data: Dataset, spec: ModelSpec, missing: MissingTreatme
     };
   });
 
+  const IB = X.B.map((r, i) => r.map((v, j) => (i === j ? 1 : 0) - v));
+  const IBinv = invert(IB);
+  const factorCov = IBinv.map((_, i) =>
+    IBinv.map((_, j) => {
+      let v = 0;
+      for (let a = 0; a < k; a++)
+        for (let b = 0; b < k; b++) v += IBinv[i][a] * X.Psi[a][b] * IBinv[j][b];
+      return v;
+    }),
+  );
+
   const logDetS = logDetPD(cholesky(S)!);
   let trSSi = 0;
   for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) trSSi += S[i][j] * SigmaInv[j][i];
@@ -281,6 +294,7 @@ export function glassBox(data: Dataset, spec: ModelSpec, missing: MissingTreatme
     trace: core.trace ?? [],
     converged: core.converged,
     Sigma: X.Sigma,
+    factorCov,
     residual: S.map((r, i) => r.map((v, j) => v - X.Sigma[i][j])),
     fml,
     chisq,
@@ -292,5 +306,56 @@ export function glassBox(data: Dataset, spec: ModelSpec, missing: MissingTreatme
     information,
     cov,
     result,
+  };
+}
+
+/** One term of an implied covariance: loading of the row variable × covariance of two factors × loading of the column variable. */
+export interface EntryTerm {
+  rowFactor: number;
+  colFactor: number;
+  rowLoading: number;
+  factorCov: number;
+  colLoading: number;
+  value: number;
+}
+
+/** How Σ̂[i][j] is built from the diagram: its loading × factor (co)variance × loading terms, and the error (co)variance. */
+export interface EntryExplanation {
+  terms: EntryTerm[];
+  error: number;
+  implied: number;
+  sample: number;
+  residual: number;
+}
+
+/**
+ * Σ̂[i][j] = Σ_a Σ_b Λ[i][a] · C[a][b] · Λ[j][b] + Θ[i][j], with C the factors' implied covariance matrix: the terms that
+ * are not zero (a loading fixed at 0 drops its terms), for reading one entry of Σ̂ as path tracing.
+ */
+export function explainEntry(g: GlassBox, i: number, j: number): EntryExplanation {
+  const L = g.matrices.Lambda.cells;
+  const terms: EntryTerm[] = [];
+  for (let a = 0; a < g.constructs.length; a++) {
+    if (L[i][a].value === 0) continue;
+    for (let b = 0; b < g.constructs.length; b++) {
+      if (L[j][b].value === 0) continue;
+      const value = L[i][a].value * g.factorCov[a][b] * L[j][b].value;
+      terms.push({
+        rowFactor: a,
+        colFactor: b,
+        rowLoading: L[i][a].value,
+        factorCov: g.factorCov[a][b],
+        colLoading: L[j][b].value,
+        value,
+      });
+    }
+  }
+  const error = g.matrices.Theta.cells[i][j].value;
+  return {
+    terms,
+    error,
+    implied: g.Sigma[i][j],
+    sample: g.S[i][j],
+    residual: g.residual[i][j],
   };
 }

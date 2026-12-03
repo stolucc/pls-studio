@@ -36,3 +36,43 @@
   cursor: pointer;
   margin: 6px 0;
 }
+.glass-notation dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+}
+.glass-notation dl > div {
+  display: contents;
+}
+.glass-notation dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.glass-notation dd {
+  margin: 0;
+}
+.glass-read li,
+.glass-terms li {
+  margin: 0 0 6px;
+}
+.glass-explain {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--surface, #f6f7f9);
+}
+.glass-explain-pick select {
+  margin: 0 2px;
+}
+.glass-terms {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .glass-notation dl {
+    grid-template-columns: 1fr;
+  }
+  .glass-notation dt {
+    white-space: normal;
+  }
+}

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from './dataset';
-import { glassBox, glassBoxBlocked } from './glassBox';
+import { explainEntry, glassBox, glassBoxBlocked } from './glassBox';
 import { cholesky, invert, logDetPD, type Mat } from './linalg';
 import type { ModelSpec } from './types';
 
@@ -75,6 +75,28 @@ describe('the glass box of an ML fit', () => {
     g.residual.forEach((r, i) =>
       r.forEach((v, j) => expect(v).toBeCloseTo(g.S[i][j] - g.Sigma[i][j], 12)),
     );
+  });
+
+  it('gives the factors’ implied covariances, (I − B)⁻¹Ψ(I − B)⁻ᵀ, and builds every Σ̂ entry from them term by term', () => {
+    const B = values(g.matrices.B);
+    const IBinv = invert(B.map((r, i) => r.map((v, j) => (i === j ? 1 : 0) - v)));
+    const C = mul(mul(IBinv, values(g.matrices.Psi)), tp(IBinv));
+    C.forEach((r, i) => r.forEach((v, j) => expect(g.factorCov[i][j]).toBeCloseTo(v, 12)));
+    // Image and Quality are exogenous: their covariances are Ψ's own
+    expect(g.factorCov[0][1]).toBeCloseTo(values(g.matrices.Psi)[0][1], 12);
+    for (let i = 0; i < g.p; i++)
+      for (let j = 0; j < g.p; j++) {
+        const e = explainEntry(g, i, j);
+        const sum = e.terms.reduce((a, t) => a + t.value, 0) + e.error;
+        expect(sum).toBeCloseTo(g.Sigma[i][j], 10);
+        expect(e.residual).toBeCloseTo(e.sample - e.implied, 12);
+      }
+    // IMAG1 and CUSA1 (both markers) load on one factor each: one term, Cov(Image, Satisfaction)
+    const e = explainEntry(g, 0, 7);
+    expect(e.terms).toHaveLength(1);
+    expect(e.terms[0].value).toBeCloseTo(g.factorCov[0][2], 12);
+    // IMAG1 with IMAG2: the same factor, and their errors covary
+    expect(explainEntry(g, 0, 1).error).not.toBe(0);
   });
 
   it('adds up F_ML term by term, and N·F_ML, RMSEA, CFI and TLI are the results’ own', () => {

@@ -2,8 +2,14 @@
 // to the standard errors, each step with its formula, its numbers for this model, and what it means. For learning
 // SEM from the inside, on one's own model; every number ties to one in the other tabs.
 
-import { useMemo, type ReactNode } from 'react';
-import { glassBox, glassBoxBlocked, type GlassBox, type GlassMatrix } from '../../engine/glassBox';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  explainEntry,
+  glassBox,
+  glassBoxBlocked,
+  type GlassBox,
+  type GlassMatrix,
+} from '../../engine/glassBox';
 import { toSpec } from '../../model/project';
 import { useStore } from '../../store';
 import { fmt } from '../../format';
@@ -22,13 +28,16 @@ const STARTS: Record<GlassBox['start'], string> = {
 /** A square or rectangular matrix as a table: row names, then the columns. */
 function matrixRows(
   rows: string[],
-  values: (i: number, j: number) => number,
+  values: (i: number, j: number) => number | null,
   cols: number,
   d = 3,
 ): Row[] {
   return rows.map((name, i) => [
     c(name),
-    ...Array.from({ length: cols }, (_, j) => c(values(i, j), undefined, d)),
+    ...Array.from({ length: cols }, (_, j) => {
+      const x = values(i, j);
+      return x === null ? c('') : c(x, undefined, d);
+    }),
   ]);
 }
 
@@ -44,6 +53,222 @@ function modelMatrixRows(m: GlassMatrix, g: GlassBox, lowerOnly = false): Row[] 
         : c(`${g.params[cell.free].symbol} = ${fmt(cell.value, 3)}`, 'glass-free');
     }),
   ]);
+}
+
+/** The symbols the steps use, in words. */
+function Notation() {
+  const rows: [string, string][] = [
+    ['S', 'the variances and covariances computed from your data'],
+    ['Σ (sigma)', 'the variances and covariances the model says there should be'],
+    [
+      'θ (small theta)',
+      'all the free parameters (loadings, paths, variances) in one list; Σ(θ) is “Σ worked out from θ”. Not Θ (capital theta), the matrix of error variances',
+    ],
+    ['θ̂, Σ̂ (a hat)', 'estimated: the values at the parameters that fit the data best'],
+    ['matrix', 'a table of numbers; an entry is named by its row and column'],
+    ['Aᵀ (transpose)', 'the table flipped over its diagonal: rows become columns'],
+    ['I', 'the identity matrix: 1 on the diagonal, 0 elsewhere; it plays the part of the number 1'],
+    ['A⁻¹ (inverse)', 'the matrix version of 1/a: A times A⁻¹ gives I'],
+    [
+      '|A| (determinant)',
+      'one number for the overall spread of a covariance matrix (the “generalised variance”); log is the natural logarithm',
+    ],
+    ['tr(A) (trace)', 'the sum of the diagonal entries'],
+    ['p, N', 'the number of observed variables, and of cases'],
+  ];
+  return (
+    <details className="glass-more glass-notation" open>
+      <summary>The symbols, in words</summary>
+      <dl>
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+const corr = (cov: number, va: number, vb: number) => cov / Math.sqrt(va * vb);
+
+/** How to read Λ, B, Ψ and Θ, each with one entry of this model said in words. */
+function ReadMatrices({ g }: { g: GlassBox }) {
+  const { indicators: obs, constructs: lv, matrices: m } = g;
+  const freeLoading = g.params.find((q) => q.matrix === 'Λ');
+  const loadingAt = (() => {
+    for (let i = 0; i < obs.length; i++)
+      for (let j = 0; j < lv.length; j++) if (m.Lambda.cells[i][j].free !== null) return [i, j];
+    return null;
+  })();
+  const markerAt = (() => {
+    for (let i = 0; i < obs.length; i++)
+      for (let j = 0; j < lv.length; j++)
+        if (m.Lambda.cells[i][j].free === null && m.Lambda.cells[i][j].value === 1) return [i, j];
+    return null;
+  })();
+  const pathAt = (() => {
+    for (let i = 0; i < lv.length; i++)
+      for (let j = 0; j < lv.length; j++) if (m.B.cells[i][j].free !== null) return [i, j];
+    return null;
+  })();
+  const covAt = (() => {
+    for (let i = 0; i < lv.length; i++)
+      for (let j = 0; j < i; j++) if (m.Psi.cells[i][j].free !== null) return [i, j];
+    return null;
+  })();
+  const errorCovAt = (() => {
+    for (let i = 0; i < obs.length; i++)
+      for (let j = 0; j < i; j++) if (m.Theta.cells[i][j].free !== null) return [i, j];
+    return null;
+  })();
+  const v = (x: number) => fmt(x, 3);
+  return (
+    <ul className="glass-read">
+      <li>
+        <b>Λ, loadings.</b> Each row is an indicator, each column a factor.{' '}
+        {loadingAt && freeLoading && (
+          <>
+            Row {obs[loadingAt[0]]}, column {lv[loadingAt[1]]}:{' '}
+            {v(m.Lambda.cells[loadingAt[0]][loadingAt[1]].value)}. If {lv[loadingAt[1]]} were one
+            unit higher, {obs[loadingAt[0]]} would be expected to be{' '}
+            {v(m.Lambda.cells[loadingAt[0]][loadingAt[1]].value)} units higher.{' '}
+          </>
+        )}
+        {markerAt && (
+          <>
+            The 1 for {obs[markerAt[0]]} is fixed, not estimated: a factor has no unit of its own,
+            so it borrows {obs[markerAt[0]]}’s.{' '}
+          </>
+        )}
+        The zeros are loadings the diagram does not draw. They are fixed at 0 too: fixing them is
+        what makes the model confirmatory, and what lets the data test it.
+      </li>
+      <li>
+        <b>B, paths between factors.</b> Row = the factor an arrow points to, column = the factor it
+        comes from.{' '}
+        {pathAt ? (
+          <>
+            Row {lv[pathAt[0]]}, column {lv[pathAt[1]]}: {v(m.B.cells[pathAt[0]][pathAt[1]].value)}.
+            One unit more {lv[pathAt[1]]} goes with {v(m.B.cells[pathAt[0]][pathAt[1]].value)} more{' '}
+            {lv[pathAt[0]]}, the other factors held equal.
+          </>
+        ) : (
+          <>
+            This model draws no arrows between factors, so B is all zeros: the factors only covary.
+          </>
+        )}
+      </li>
+      <li>
+        <b>Ψ, factor variances and covariances.</b> The diagonal holds each factor’s variance; for a
+        factor with arrows into it, the variance of its <em>disturbance</em>, the part the arrows do
+        not explain. Below the diagonal are covariances (the upper half would repeat them).{' '}
+        {covAt && (
+          <>
+            {lv[covAt[0]]} with {lv[covAt[1]]}: {v(m.Psi.cells[covAt[0]][covAt[1]].value)}, a
+            correlation of{' '}
+            {fmt(
+              corr(
+                m.Psi.cells[covAt[0]][covAt[1]].value,
+                m.Psi.cells[covAt[0]][covAt[0]].value,
+                m.Psi.cells[covAt[1]][covAt[1]].value,
+              ),
+              2,
+            )}{' '}
+            (covariance ÷ √(variance × variance)).
+          </>
+        )}
+      </li>
+      <li>
+        <b>Θ, error variances.</b> The diagonal holds the part of each indicator’s variance that its
+        factors do not explain. {obs[0]}: {v(m.Theta.cells[0][0].value)} of an implied variance of{' '}
+        {v(g.Sigma[0][0])}, so its factors explain 1 − {v(m.Theta.cells[0][0].value)} /{' '}
+        {v(g.Sigma[0][0])} = {fmt(1 - m.Theta.cells[0][0].value / g.Sigma[0][0], 2)} of it (its R²).{' '}
+        {errorCovAt ? (
+          <>
+            Off the diagonal: the errors of {obs[errorCovAt[0]]} and {obs[errorCovAt[1]]} covary (
+            {v(m.Theta.cells[errorCovAt[0]][errorCovAt[1]].value)}), the curve between them in the
+            diagram: they share something the factors do not.
+          </>
+        ) : (
+          <>The zeros off the diagonal say no two errors are related.</>
+        )}
+      </li>
+    </ul>
+  );
+}
+
+/** One entry of Σ̂ worked out from the diagram, for two indicators the reader picks. */
+function EntryExplainer({ g }: { g: GlassBox }) {
+  const { indicators: obs, constructs: lv } = g;
+  const L = g.matrices.Lambda.cells;
+  const factorOf = (i: number) => L[i].findIndex((c) => c.value !== 0);
+  const other = obs.findIndex((_, j) => factorOf(j) !== factorOf(0));
+  const [i, setI] = useState(0);
+  const [j, setJ] = useState(other >= 0 ? other : Math.min(1, obs.length - 1));
+  const e = explainEntry(g, i, j);
+  const v = (x: number) => fmt(x, 3);
+  const covName = (a: number, b: number) => (a === b ? `Var(${lv[a]})` : `Cov(${lv[a]}, ${lv[b]})`);
+  const what =
+    i === j
+      ? `${obs[i]}’s variance is the part its factor brings (loading × factor variance × loading) plus its error variance.`
+      : e.terms.every((t) => t.rowFactor === t.colFactor)
+        ? `${obs[i]} and ${obs[j]} covary because both reflect ${lv[e.terms[0]?.rowFactor ?? 0]}: its variance, scaled by the two loadings.`
+        : `${obs[i]} and ${obs[j]} covary only through their factors: the covariance of the factors, scaled by each indicator’s loading.`;
+  return (
+    <div className="glass-explain">
+      <div className="glass-explain-pick">
+        Explain the entry for{' '}
+        <select aria-label="row variable" value={i} onChange={(x) => setI(Number(x.target.value))}>
+          {obs.map((o, k) => (
+            <option key={o} value={k}>
+              {o}
+            </option>
+          ))}
+        </select>{' '}
+        and{' '}
+        <select
+          aria-label="column variable"
+          value={j}
+          onChange={(x) => setJ(Number(x.target.value))}
+        >
+          {obs.map((o, k) => (
+            <option key={o} value={k}>
+              {o}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p>{what}</p>
+      <ul className="glass-terms">
+        {e.terms.map((t) => (
+          <li key={`${t.rowFactor} ${t.colFactor}`}>
+            loading {obs[i]} ← {lv[t.rowFactor]} ({v(t.rowLoading)}) ×{' '}
+            {covName(t.rowFactor, t.colFactor)} ({v(t.factorCov)}) × loading {obs[j]} ←{' '}
+            {lv[t.colFactor]} ({v(t.colLoading)}) = {v(t.value)}
+          </li>
+        ))}
+        {e.error !== 0 && (
+          <li>
+            +{' '}
+            {i === j
+              ? `error variance of ${obs[i]}`
+              : `error covariance of ${obs[i]} and ${obs[j]}`}{' '}
+            = {v(e.error)}
+          </li>
+        )}
+      </ul>
+      <p className="glass-total">
+        The model says {v(e.implied)}; the data say {v(e.sample)}; the residual is {v(e.residual)}
+        {e.residual > 0
+          ? ' (the data covary more than the model allows).'
+          : e.residual < 0
+            ? ' (the data covary less than the model says).'
+            : '.'}
+      </p>
+    </div>
+  );
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -91,6 +316,7 @@ export function GlassBoxView() {
         numbers are those of the built-in engine, which the other tabs report. Free parameters are{' '}
         {free('highlighted')} with their symbols; fixed entries are dimmed.
       </p>
+      <Notation />
 
       <Step n={1} title="The data: the sample covariance matrix S">
         <p>
@@ -98,6 +324,13 @@ export function GlassBoxView() {
           observed variables (N = {g.n}, divided by N rather than N − 1, as maximum likelihood
           estimates it). It has p(p + 1)/2 = {g.moments} distinct elements, the <em>moments</em> the
           model has to reproduce.
+        </p>
+        <p>
+          How to read it: the diagonal holds variances ({obs[0]}: {fmt(g.S[0][0], 3)}), everything
+          else covariances ({obs[0]} with {obs[1]}: {fmt(g.S[0][1], 3)}). The table is symmetric:
+          row {obs[1]}, column {obs[0]} holds the same number. A covariance divided by the square
+          root of the two variances is a correlation: here{' '}
+          {fmt(corr(g.S[0][1], g.S[0][0], g.S[1][1]), 2)}.
         </p>
         <Table
           title="S"
@@ -139,6 +372,7 @@ export function GlassBoxView() {
           columns={['', ...obs]}
           rows={modelMatrixRows(g.matrices.Theta, g, true)}
         />
+        <ReadMatrices g={g} />
         <p>
           The model has t = {g.t} free parameters. A model can only be identified when t is at most
           the number of moments (the t-rule, a necessary condition): here {g.moments} − {g.t} ={' '}
@@ -154,6 +388,25 @@ export function GlassBoxView() {
           from S the model does not reproduce the data, and S − Σ̂ are the residuals (the Residuals
           tab shows them standardised).
         </p>
+        <p>
+          Multiplying matrices works like tracing paths: entry [row i, column j] of a product takes
+          row i of the first matrix and column j of the second, multiplies them entry by entry and
+          adds up. The formula does it in two moves. First the factors: their variances and
+          covariances. For a factor with no arrows into it these are Ψ’s own; for one with arrows
+          in, its variance is what the arrows carry in plus its disturbance, and (I − B)⁻¹ keeps
+          that bookkeeping, through chains of arrows too:
+        </p>
+        <Table
+          title="The factors’ variances and covariances, (I − B)⁻¹ Ψ (I − B)⁻ᵀ"
+          file="glass-factor-cov"
+          columns={['', ...lv]}
+          rows={matrixRows(lv, (i, j) => (j > i ? null : g.factorCov[i][j]), lv.length)}
+        />
+        <p>
+          Then each pair of indicators: their covariance is what their factors share, scaled by
+          their loadings, plus any error covariance. Pick a pair to see one entry worked out:
+        </p>
+        <EntryExplainer g={g} />
         <Table
           title="Σ̂ = Σ(θ̂)"
           file="glass-sigma"
