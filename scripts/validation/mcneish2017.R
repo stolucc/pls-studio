@@ -22,6 +22,10 @@ g <- glm(f, binomial, d)
 se <- sqrt(diag(vcovCL(g, cluster = ~COUNTRY)))
 naive <- sqrt(diag(vcov(g)))
 gee <- lapply(names(coef(g)), function(k) list(term = k, est = unname(coef(g)[k]), se = unname(se[k]), naive = unname(naive[k])))
+# The AUC of the fitted probabilities, by another route than the card's ranks: Wilcoxon's W over n1 n0 (in doubles)
+p1 <- fitted(g)[g$y == 1]
+p0 <- fitted(g)[g$y == 0]
+auc <- unname(wilcox.test(p1, p0, exact = FALSE)$statistic) / (as.numeric(length(p1)) * length(p0))
 h <- lme4::glmer(
   update(f, . ~ . + (1 | COUNTRY) + (0 + FEMALE | COUNTRY) + (0 + income | COUNTRY)), data = d, family = binomial,
   nAGQ = 1, control = lme4::glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e5, rhoend = 1e-10))
@@ -31,6 +35,7 @@ hlm <- lapply(seq_len(nrow(hc)), function(i) list(term = rownames(hc)[i], est = 
 out <- list(
   n = nrow(d), clusters = length(unique(d$COUNTRY)),
   gee = gee,
+  auc = auc,
   hlm = list(fixed = hlm, D = as.data.frame(lme4::VarCorr(h))$vcov, logLik = as.numeric(logLik(h))),
   versions = list(
     R = R.version.string, sandwich = as.character(packageVersion("sandwich")),

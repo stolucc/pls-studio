@@ -315,11 +315,13 @@ export type CardPanelKind =
   | 'semtree'
   | 'alignment'
   | 'mnlfa'
+  | 'mnlfacont'
   | 'lsem'
   | 'dmacs'
   | 'guidedinvariance'
   | 'dominance'
   | 'maihda'
+  | 'twin'
   | 'dsep'
   | 'tvem'
   | 'dpm'
@@ -2533,6 +2535,13 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     ],
     design: { strata: 'stype', weights: 'pw' },
     tags: ['Survey data'],
+    expectedMessages: [
+      {
+        pattern: 'The survey design is taken into account by MLM',
+        level: 'note',
+        why: 'The example’s survey design (strata and weights) is used: the note says how, it is not a problem.',
+      },
+    ],
     settings: CB('ML'),
   },
   {
@@ -2640,8 +2649,10 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
   {
     id: 'mcneish2017-religion-gee',
     package: 'stats',
-    title: 'Religious attendance in 59 countries: logistic regression with cluster-robust standard errors',
-    source: 'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
+    title:
+      'Religious attendance in 59 countries: logistic regression with cluster-robust standard errors',
+    source:
+      'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
     links: [
       { label: 'McNeish, Stapleton & Silverman (2017)', url: 'https://doi.org/10.1037/met0000078' },
       {
@@ -2657,7 +2668,11 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       '135,508 people in 59 countries (World Values Survey and European Values Study, as Ruiter & van Tubergen 2009 and Snijders & Bosker 2012 use them; Turkey’s 1,103 left out, as in McNeish et al.’s N): whether a person attends religious services at least weekly, by sex, income, education (the age at which the person left school), marital status and their country’s Gini index, tertiary enrolment and urbanisation, with two interactions of sex. The predictors but sex, income and marital status are grand-mean centred (the _c columns). The data are not distributed with the app (no licence stated): they are downloaded from the book’s site when the example opens. glm(binomial) with the standard errors clustered by country (sandwich’s vcovCL): the estimates of a GEE with an independent working correlation, population-averaged. Opens its card on the Analyses tab.',
     shows:
       'Table 7’s GEE column to its printed decimals: the intercept −1.46 (SE .148 printed, .149 here), female .39, divorced −.63, widowed .29, education −.05 with SE .022; the clustered SEs are 2.5 to 5.5 times the naive ones for the person-level predictors (female .040 against .014). Widowed is .283, printed .29. The coefficients are population-averaged, so they are smaller than the HLM example’s cluster-specific ones (female .39 against .46).',
-    data: { package: 'stats', name: 'Snijders & Bosker (2012), religious attendance', remote: RELIGION_DATA },
+    data: {
+      package: 'stats',
+      name: 'Snijders & Bosker (2012), religious attendance',
+      remote: RELIGION_DATA,
+    },
     constructs: [],
     paths: [],
     panel: {
@@ -2665,7 +2680,17 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       family: 'binomial',
       link: 'logit',
       outcome: 'religiousattendance',
-      predictors: ['FEMALE', 'gini_c', 'tertiaryschoolenrollment_c', 'urbanization_c', 'educationallevel_c', 'income', 'SINGLE', 'DIVORCED', 'widowed'],
+      predictors: [
+        'FEMALE',
+        'gini_c',
+        'tertiaryschoolenrollment_c',
+        'urbanization_c',
+        'educationallevel_c',
+        'income',
+        'SINGLE',
+        'DIVORCED',
+        'widowed',
+      ],
       categorical: [],
       interactions: [
         ['FEMALE', 'gini_c'],
@@ -2683,7 +2708,8 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     id: 'mcneish2017-religion-hlm',
     package: 'GLMMadaptive',
     title: 'Religious attendance in 59 countries: multilevel logistic regression',
-    source: 'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
+    source:
+      'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7; data of Snijders & Bosker (2012)',
     links: [
       { label: 'McNeish, Stapleton & Silverman (2017)', url: 'https://doi.org/10.1037/met0000078' },
       {
@@ -2699,7 +2725,11 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       '135,508 people in 59 countries (World Values Survey and European Values Study, as Ruiter & van Tubergen 2009 and Snijders & Bosker 2012 use them; Turkey’s 1,103 left out, as in McNeish et al.’s N): whether a person attends religious services at least weekly, by sex, income, education (the age at which the person left school), marital status and their country’s Gini index, tertiary enrolment and urbanisation, with two interactions of sex. The predictors but sex, income and marital status are grand-mean centred (the _c columns). The data are not distributed with the app (no licence stated): they are downloaded from the book’s site when the example opens. A random intercept and random slopes of sex and income per country, uncorrelated (SAS’s TYPE = VC, as McNeish et al. chose), by maximum likelihood with the Laplace approximation (lme4’s glmer): cluster-specific coefficients. Opens its card on the Analyses tab.',
     shows:
       'Table 7’s HLM column by the Laplace approximation: every slope and its SE to the printed decimals (female .46, SE .044; widowed .46; female × education −.04) and the slope variances of sex and income (.088 and .014). Not reproduced: the intercept, −1.73 against −1.81, and its variance, 1.59 against 1.49 (10-point quadrature gives −1.70 and 1.64). The coefficients are cluster-specific, larger than the GEE example’s population-averaged ones.',
-    data: { package: 'GLMMadaptive', name: 'Snijders & Bosker (2012), religious attendance', remote: RELIGION_DATA },
+    data: {
+      package: 'GLMMadaptive',
+      name: 'Snijders & Bosker (2012), religious attendance',
+      remote: RELIGION_DATA,
+    },
     constructs: [],
     paths: [],
     panel: {
@@ -2709,7 +2739,17 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       cluster: 'COUNTRY',
       occasions: [],
       times: [],
-      predictors: ['FEMALE', 'gini_c', 'tertiaryschoolenrollment_c', 'urbanization_c', 'educationallevel_c', 'income', 'SINGLE', 'DIVORCED', 'widowed'],
+      predictors: [
+        'FEMALE',
+        'gini_c',
+        'tertiaryschoolenrollment_c',
+        'urbanization_c',
+        'educationallevel_c',
+        'income',
+        'SINGLE',
+        'DIVORCED',
+        'widowed',
+      ],
       categorical: [],
       interactions: [
         ['FEMALE', 'gini_c'],
@@ -3511,7 +3551,8 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       'Evans, Leckie, Subramanian, Bell & Merlo (2024), SSM - Population Health 26, 101664, Tables 2–4; their simulated tutorial data (OSF)',
     links: [
       {
-        label: 'Evans, Leckie, Subramanian, Bell & Merlo (2024), a tutorial for intersectional MAIHDA',
+        label:
+          'Evans, Leckie, Subramanian, Bell & Merlo (2024), a tutorial for intersectional MAIHDA',
         url: 'https://doi.org/10.1016/j.ssmph.2024.101664',
       },
       { label: 'The data and Stata code (OSF)', url: 'https://osf.io/dtvc3/' },
@@ -3519,14 +3560,21 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
         label: 'Evans, Williams, Onnela & Subramanian (2018), Social Science & Medicine 203',
         url: 'https://doi.org/10.1016/j.socscimed.2017.11.011',
       },
-      { label: 'Merlo (2018), Social Science & Medicine 203', url: 'https://doi.org/10.1016/j.socscimed.2017.12.026' },
+      {
+        label: 'Merlo (2018), Social Science & Medicine 203',
+        url: 'https://doi.org/10.1016/j.socscimed.2017.12.026',
+      },
       { label: 'Quantitude: MAIHDA', url: 'https://quantitude.org/episodes/' },
     ],
     description:
       '33,000 simulated adults in 384 intersectional strata (2 genders × 3 races × 4 education × 4 income × 4 age groups): HbA1c (continuous) and diabetes (binary). Each stratum is a level-2 unit of a random-intercept model, first alone (the null model), then with the five variables’ main effects. The data are not distributed with the app (no licence stated): they are downloaded from OSF when the example opens. Opens two cards on the Analyses tab: HbA1c (linear, maximum likelihood) and diabetes (logistic, adaptive quadrature), as the tutorial’s Stata mixed and melogit fit them.',
     shows:
       'Table 3 to the printed decimals: 9.4% of the variance in HbA1c lies between strata (VPC), 0.9% once the main effects are in; they explain 91.4% of the between-stratum variance (PCV). For diabetes the VPC is 10.7% and 0.9%, the PCV 92.2%, and the strata discriminate modestly (AUC 0.68, 0.67 with the main effects). Black adults’ odds of diabetes are 2.36 times White adults’. Table 4’s five lowest and highest strata match, e.g. male, White, college-plus, high-income 18–29-year-olds: HbA1c 34.7 [33.4, 36.1].',
-    data: { package: 'lme4', name: 'Evans et al. (2024), MAIHDA tutorial data', remote: EVANS_MAIHDA_DATA },
+    data: {
+      package: 'lme4',
+      name: 'Evans et al. (2024), MAIHDA tutorial data',
+      remote: EVANS_MAIHDA_DATA,
+    },
     labels: {
       sex: ['Male', 'Female'],
       race: ['White', 'Black', 'Hispanic'],
@@ -3551,6 +3599,78 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       },
     ],
     tags: ['Multilevel', 'Intersectionality'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'openmx-twindata-ace',
+    package: 'stats',
+    title: 'How heritable is BMI? ACE and ADE twin models of Australian twins',
+    source:
+      'OpenMx’s twinData (Martin & Jardine 1986) and its demos, which hold the classic Mx answers (demo/UnivariateTwinAnalysis_MatrixRaw.R, models/passing/TwinAnalysis_Multivariate_Matrix_Raw.R)',
+    links: [
+      { label: '?twinData (OpenMx)', url: 'https://rdrr.io/cran/OpenMx/man/twinData.html' },
+      { label: 'OpenMx', url: 'https://openmx.ssri.psu.edu/' },
+    ],
+    description:
+      'Height, weight and body mass index of 3,808 Australian twin pairs, one row per pair: bmi1 and bmi2 are 7 × ln(BMI) of twin 1 and twin 2, ht1 and ht2 the heights in metres; zyg codes zygosity and cohort (1 MZ female pairs, 3 DZ female pairs, …). As OpenMx’s demos, the cards use the younger cohort’s female pairs: 566 MZ (zyg 1) against 349 DZ pairs (zyg 3) with a BMI value. Three cards: the ACE model of BMI with its nested models AE, CE and E; height and BMI together (a Cholesky ACE, with the genetic and environmental correlations); and an ADE model of BMI with age regressing the means. twinData is part of OpenMx (Apache-2.0), shipped with the app. Opens its cards on the Analyses tab.',
+    shows:
+      'The classic Mx answers of OpenMx’s demos: BMI −2 log L = 4067.663, A = 0.6173, C = 0, E = 0.1730; a² = 78.1% [71.0, 81.0] and e² = 21.9% [19.0, 25.2] (likelihood-based 95% CIs); AE fits as well as ACE, CE and E do not. Height and BMI: −2 log L = −1500.460 and the demo’s standardised Cholesky paths; genetic correlation −0.03 [−0.11, 0.05], environmental −0.31 [−0.38, −0.23]. ADE with age: a² = 48.2% [9.1, 79.3], d² = 29.6% [0, 68.8], as OpenMx’s exact profile gives them.',
+    data: { package: 'stats', name: 'twinData (OpenMx)', file: 'examples/twin/twinData.csv' },
+    labels: {
+      zyg: [
+        'MZ female (younger)',
+        'MZ male (younger)',
+        'DZ female (younger)',
+        'DZ male (younger)',
+        'DZ opposite sex (younger)',
+        'MZ female (older)',
+        'MZ male (older)',
+        'DZ female (older)',
+        'DZ male (older)',
+        'DZ opposite sex (older)',
+      ],
+    },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'twin',
+      traits: [{ name: 'bmi', twin1: 'bmi1', twin2: 'bmi2' }],
+      zygosity: 'zyg',
+      mz: [1],
+      dz: [3],
+      model: 'ACE',
+      covariates: [],
+      level: 0.95,
+      intervals: true,
+    },
+    morePanels: [
+      {
+        kind: 'twin',
+        traits: [
+          { name: 'ht', twin1: 'ht1', twin2: 'ht2' },
+          { name: 'bmi', twin1: 'bmi1', twin2: 'bmi2' },
+        ],
+        zygosity: 'zyg',
+        mz: [1],
+        dz: [3],
+        model: 'ACE',
+        covariates: [],
+        level: 0.95,
+        intervals: true,
+      },
+      {
+        kind: 'twin',
+        traits: [{ name: 'bmi', twin1: 'bmi1', twin2: 'bmi2' }],
+        zygosity: 'zyg',
+        mz: [1],
+        dz: [3],
+        model: 'ADE',
+        covariates: ['age'],
+        level: 0.95,
+        intervals: true,
+      },
+    ],
+    tags: ['Behaviour genetics', 'Twins', 'Heritability'],
     settings: CB('ML'),
   },
   {
@@ -4181,6 +4301,86 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       ['Complaints', 'Loyalty'],
     ],
     settings: SEMINR(1000),
+  },
+  {
+    id: 'rigdon-determinacy',
+    package: 'lavaan',
+    title: 'Factor indeterminacy: how well can any score stand in for a factor?',
+    source:
+      'Rigdon, Becker & Sarstedt (2019), Multivariate Behavioral Research 54(3); Guttman (1955); on seminr’s mobi data',
+    links: [
+      {
+        label: 'Rigdon, Becker & Sarstedt (2019), factor indeterminacy as metrological uncertainty',
+        url: 'https://doi.org/10.1080/00273171.2018.1535420',
+      },
+      {
+        label: 'Guttman (1955), British Journal of Statistical Psychology 8(2)',
+        url: 'https://doi.org/10.1111/j.2044-8317.1955.tb00321.x',
+      },
+      { label: '?mobi', url: 'https://rdrr.io/cran/seminr/man/mobi.html' },
+    ],
+    description:
+      'Image (IMAG1–5), satisfaction (CUSA1–3) and loyalty (CUSL1–3) as common factors, satisfaction regressed on image, loyalty on both, ML (χ² = 71.65 on 41 df, CFI .964). A common factor is not determined by its indicators: infinitely many scores fit the model equally well. Rigdon, Becker & Sarstedt read that as uncertainty about what the factor is. The Reliability tab’s table “How well scores stand in for each factor” gives the best score’s correlation with the factor (determinacy), the lowest correlation two equally valid scores can have (Guttman’s 2ρ² − 1), and the plain sum score’s correlation with the factor. Checked against lavaan’s fs.determinacy in desktop R.',
+    shows:
+      'Determinacy .913 for image, .937 for satisfaction and .918 for loyalty: even the best scores leave some doubt. Two equally valid image scores may correlate only .668 (Guttman’s minimum), so “the” image score is not one thing. The sum scores correlate .854, .881 and .765 with their factors: loyalty’s is lowest because CUSL2 loads weakly (.12 standardised) yet counts as much as the others in the sum.',
+    data: { package: 'seminr', name: 'mobi' },
+    tags: ['Reliability', 'Factor scores'],
+    constructs: [],
+    paths: [],
+    syntax: [
+      'Image =~ IMAG1 + IMAG2 + IMAG3 + IMAG4 + IMAG5',
+      'Satisfaction =~ CUSA1 + CUSA2 + CUSA3',
+      'Loyalty =~ CUSL1 + CUSL2 + CUSL3',
+      'Satisfaction ~ Image',
+      'Loyalty ~ Satisfaction + Image',
+    ].join('\n'),
+    settings: CB('ML'),
+  },
+  {
+    id: 'rigdon-sum-scores',
+    package: 'cSEM',
+    title: 'Is PLS better than sum scores? A benchmark on the ECSI model',
+    source:
+      'Rigdon (2012), Long Range Planning 45(5–6); Henseler et al. (2014), Organizational Research Methods 17(2); on seminr’s mobi data',
+    links: [
+      {
+        label: 'Rigdon (2012), rethinking partial least squares path modeling',
+        url: 'https://doi.org/10.1016/j.lrp.2012.09.010',
+      },
+      {
+        label:
+          'Henseler, Dijkstra, Sarstedt, Ringle, Diamantopoulos, Straub, Ketchen, Hair, Hult & Calantone (2014)',
+        url: 'https://doi.org/10.1177/1094428114526928',
+      },
+      { label: '?mobi', url: 'https://rdrr.io/cran/seminr/man/mobi.html' },
+    ],
+    description:
+      'The ECSI model without complaints (six composites, Mode A, path scheme). Rigdon (2012) asked PLS users to show that the weights earn their keep: refit the same model with equal (unit) weights, sum scores, and compare. The Sum-score benchmark tab sets the paths and R² of both side by side and gives each construct’s correlation between its PLS score and its sum score. Checked against cSEM with .approach_weights = "unit" in desktop R.',
+    shows:
+      'The PLS and sum scores correlate above .997 for five of the six constructs, and the paths barely move (quality → satisfaction .513 either way), so for them the weighting adds little. Loyalty is the exception: its scores correlate .924, and its R² drops from .452 to .360 with sum scores (satisfaction → loyalty .508 against .439): there, PLS’s weights do matter.',
+    data: { package: 'seminr', name: 'mobi' },
+    tags: ['Composites'],
+    constructs: [
+      c('Image', items('IMAG', 5), 'A'),
+      c('Expectation', items('CUEX', 3), 'A'),
+      c('Quality', items('PERQ', 7), 'A'),
+      c('Value', items('PERV', 2), 'A'),
+      c('Satisfaction', items('CUSA', 3), 'A'),
+      c('Loyalty', items('CUSL', 3), 'A'),
+    ],
+    paths: [
+      ['Image', 'Expectation'],
+      ['Expectation', 'Quality'],
+      ['Expectation', 'Value'],
+      ['Quality', 'Value'],
+      ['Image', 'Satisfaction'],
+      ['Expectation', 'Satisfaction'],
+      ['Quality', 'Satisfaction'],
+      ['Value', 'Satisfaction'],
+      ['Image', 'Loyalty'],
+      ['Satisfaction', 'Loyalty'],
+    ],
+    settings: PLS('cSEM', false),
   },
   {
     id: 'sample-bifactor',
@@ -4895,6 +5095,18 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
     // (local SEM fits the diagram along a moderator: that column)
     case 'lsem':
       return [String(panelPreset(p).moderator ?? '')].filter(Boolean);
+    // (MNLFA of continuous items fits the diagram's factors too: its columns of its own are the moderators)
+    case 'mnlfacont':
+      return (panelPreset(p).moderators as string[] | undefined) ?? [];
+    // (twin models: the zygosity, the covariates and both twins' column of each trait)
+    case 'twin': {
+      const o = panelPreset(p) as {
+        zygosity: string;
+        covariates: string[];
+        traits: { twin1: string; twin2: string }[];
+      };
+      return [o.zygosity, ...o.covariates, ...o.traits.flatMap((t) => [t.twin1, t.twin2])];
+    }
     // (the custom likelihood: the outcomes, and the data columns its expressions use, which are not its parameters)
     case 'customml': {
       const o = panelPreset(p) as {

@@ -783,8 +783,9 @@ ps_regression <- function(req_json, export = FALSE) {
     yy <- fit$y
     diag$accuracy <- mean((pr >= 0.5) == (yy == 1))
     r <- rank(pr)
-    n1 <- sum(yy == 1)
-    n0 <- sum(yy == 0)
+    # (as doubles: n1 * n0 overflows R's integers beyond about 46,000 of each)
+    n1 <- as.numeric(sum(yy == 1))
+    n0 <- as.numeric(sum(yy == 0))
     diag$auc <- if (n1 > 0 && n0 > 0) (sum(r[yy == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0) else NULL
     # Hosmer-Lemeshow with ten groups of fitted probability.
     g <- cut(pr, unique(quantile(pr, seq(0, 1, 0.1))), include.lowest = TRUE)

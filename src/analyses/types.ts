@@ -59,6 +59,7 @@ export type AnalysisGroup =
   | 'PLS-SEM model'
   | 'Regression and causal inference'
   | 'Longitudinal'
+  | 'Behaviour genetics'
   | 'Networks'
   | 'Necessary conditions'
   | 'Set-theoretic methods'

@@ -678,9 +678,10 @@ describe('local SEM card', () => {
     settings: { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ML', missing: 'casewise' },
   };
   const d = lsemAnalysis.defaults(cb);
-  it('is in the Add menu under Measurement, beside MNLFA, and parses its options', () => {
+  it('is in the Add menu under Measurement, beside the two MNLFA cards, and parses its options', () => {
     const ids = ANALYSIS_TYPES.map((t) => t.id);
-    expect(ids.indexOf('lsem')).toBe(ids.indexOf('mnlfa') + 1);
+    expect(ids.indexOf('mnlfacont')).toBe(ids.indexOf('mnlfa') + 1);
+    expect(ids.indexOf('lsem')).toBe(ids.indexOf('mnlfacont') + 1);
     expect(lsemAnalysis.group).toBe('Measurement');
     expect(lsemAnalysis.parseOptions(d)).toEqual(d);
     expect(lsemAnalysis.parseOptions(null)).toBeNull();

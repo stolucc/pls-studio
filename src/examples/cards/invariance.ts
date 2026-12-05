@@ -1,5 +1,5 @@
 // Examples that open the measurement invariance cards: sirt's alignment help-page example (four groups of
-// data.inv4gr), mnlfa's model 4 (data.mnlfa01), sirt's local SEM example (data.lsem01), and dMACS of the lavaan
+// data.inv4gr), mnlfa's model 4 (data.mnlfa01), Kolbe et al.'s (2024) MNLFA of DS14 (cards/mnlfaContinuous.webr.test.ts), sirt's local SEM example (data.lsem01), and dMACS of the lavaan
 // tutorial's partial invariance model (HolzingerSwineford1939), checked against the packages run natively in
 // cards/invariance.webr.test.ts (scripts/validation/invariance_cards.R, lsem.R, dmacs.R).
 
@@ -85,6 +85,51 @@ export const CARD_INVARIANCE: PackageExample[] = [
       mean: ['female', 'age'],
       sd: [],
       moderated: ['I4', 'I5', 'I6', 'I7'],
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'kolbe2024-ds14-mnlfa',
+    package: 'stats',
+    title: 'MNLFA of the Type D Scale-14 by gender and age: finding the items with DIF',
+    source:
+      'Kolbe, Molenaar, Jak & Jorgensen (2024), Psychological Methods 29(2), Tables 1–2 and the final model (Mplus output on OSF); DS14 data of the mokken package',
+    links: [
+      {
+        label: 'Kolbe, Molenaar, Jak & Jorgensen (2024), Psychological Methods 29(2)',
+        url: 'https://doi.org/10.1037/met0000501',
+      },
+      { label: 'Their materials (OSF)', url: 'https://osf.io/6cyxt/' },
+      { label: '?DS14 (mokken)', url: 'https://rdrr.io/cran/mokken/man/DS14.html' },
+      {
+        label: 'Bauer (2017), Psychological Methods 22(3)',
+        url: 'https://doi.org/10.1037/met0000077',
+      },
+    ],
+    description:
+      'The Type D Scale-14 of 541 Dutch cardiac patients: seven items of social inhibition (Si) and seven of negative affectivity (Na), answered 0–4 and treated as continuous, moderated by gender (Male, 0/1) and standardised age (Age_z). Si1 and Si3 are reverse-worded: the example reverses them (Si1 = reverse(Si1raw, 0, 4)), as Kolbe et al. do. Every item’s intercept and loading may depend on both moderators (DIF), every residual variance does, and so do the factors’ means, variances and correlation (impact). The card runs Kolbe et al.’s steps: configural against scalar, each item moderated alone to choose two anchors per factor, each other item tested against the anchors-only model with Benjamini–Hochberg p-values, and the final model. DS14 is from mokken (GPL ≥ 2), shipped with the app. Opens its card on the Analyses tab beside the diagram.',
+    shows:
+      'DIF overall: χ²(48) = 112.52. The anchors are Si10 and Si11, Na2 and Na4 (Table 1’s smallest statistics); against them Si14 (χ² = 14.44) and Na12 (15.27) keep a BH-adjusted p below .05 (Table 2). In the final model men score 0.40 SD lower on negative affectivity (SE 0.13) with a smaller variance (log ratio −0.55), and Na falls with age (−0.12 per SD); Si14’s loading grows with age (0.143, SE 0.047), as Mplus gives them.',
+    data: { package: 'stats', name: 'DS14 (mokken)', file: 'examples/mnlfa/ds14.csv' },
+    computed: [
+      { name: 'Si1', expr: 'reverse(Si1raw, 0, 4)' },
+      { name: 'Si3', expr: 'reverse(Si3raw, 0, 4)' },
+      { name: 'Age_z', expr: 'z(Age)' },
+    ],
+    constructs: [
+      f('Si', ['Si1', 'Si3', 'Si6', 'Si8', 'Si10', 'Si11', 'Si14']),
+      f('Na', ['Na2', 'Na4', 'Na5', 'Na7', 'Na9', 'Na12', 'Na13']),
+    ],
+    paths: [],
+    panel: {
+      kind: 'mnlfacont',
+      constructs: [],
+      moderators: ['Male', 'Age_z'],
+      procedure: 'steps',
+      anchors: [],
+      dif: [],
+      adjust: 'BH',
+      alpha: 0.05,
     },
     settings: CB('ML'),
   },

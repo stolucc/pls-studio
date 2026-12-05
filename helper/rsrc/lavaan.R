@@ -2405,22 +2405,31 @@ ps_cb <- function(req_json, export = FALSE) {
 matrix_groups_nacov <- function(inputs) is.list(inputs$S) && !is.null(inputs$NACOV)
 
 #' One group's value of a per-group lavInspect result (a plain number with one group).
-#' How well scores stand in for each factor (src/engine/proxy.ts): lavaan's factor score determinacy, Guttman's
-#' minimum correlation 2 rho^2 - 1, and the correlation of the sum of the factor's standardised indicators (divided by
-#' their model-implied standard deviations) with the factor, from lavaan's Lambda, factor covariances and implied
-#' covariance matrix. One entry per construct (lavaan names `lv`), NULL for one with fewer than two indicators.
+#' How well scores stand in for each factor (src/engine/proxy.ts): the factor score determinacy
+#' rho = sqrt([Phi Lambda' Sigma^-1 Lambda Phi]_kk / Phi_kk) (what lavaan's fs.determinacy gives, here from the
+#' model-implied Sigma, so a fit to summary statistics has it too), Guttman's minimum correlation 2 rho^2 - 1, and the
+#' correlation of the sum of the factor's standardised indicators (divided by their model-implied standard deviations)
+#' with the factor. One entry per construct (lavaan names `lv`), NULL for one with fewer than two indicators or that
+#' is not a factor of lavaan's Lambda (an observed variable in the structural part).
 ps_cb_proxies <- function(fit, lv) {
   L <- lavaan::lavInspect(fit, "est")$lambda
   Phi <- lavaan::lavInspect(fit, "cov.lv")
-  Sigma <- lavaan::lavInspect(fit, "implied")$cov[rownames(L), rownames(L)]
-  det <- lavaan::lavInspect(fit, "fs.determinacy")
+  Sigma <- lavaan::lavInspect(fit, "implied")$cov
+  if (!is.matrix(L) || !is.matrix(Phi) || !is.matrix(Sigma)) return(lapply(lv, function(f) NULL))
+  # (only the factors and indicators all three matrices name)
+  lvs <- intersect(colnames(L), rownames(Phi))
+  ov <- intersect(rownames(L), rownames(Sigma))
+  L <- L[ov, lvs, drop = FALSE]
+  Phi <- Phi[lvs, lvs, drop = FALSE]
+  Sigma <- Sigma[ov, ov, drop = FALSE]
+  Si <- tryCatch(solve(Sigma), error = function(e) NULL)
   LP <- L %*% Phi
   lapply(lv, function(f) {
-    if (!(f %in% colnames(L)) || sum(L[, f] != 0) < 2 || !(f %in% names(det))) {
+    if (is.null(Si) || !(f %in% lvs) || sum(L[, f] != 0) < 2 || !(Phi[f, f] > 0)) {
       return(NULL)
     }
+    rho <- sqrt(drop(t(LP[, f]) %*% Si %*% LP[, f]) / Phi[f, f])
     w <- ifelse(L[, f] != 0, 1 / sqrt(diag(Sigma)), 0)
-    rho <- unname(det[[f]])
     list(
       determinacy = rho,
       guttman = 2 * rho^2 - 1,

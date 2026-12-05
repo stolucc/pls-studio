@@ -62,6 +62,8 @@ import metaR from './R/meta.R?raw';
 import rocR from './R/roc.R?raw';
 import ggplotR from './R/ggplot.R?raw';
 import maihdaR from './R/maihda.R?raw';
+import mnlfacontR from './R/mnlfacont.R?raw';
+import twinR from './R/twin.R?raw';
 import { useCompute } from './compute';
 import {
   helperBatch,
@@ -137,6 +139,8 @@ export const SOURCES = {
   roc: rocR,
   ggplot: ggplotR,
   maihda: maihdaR,
+  mnlfacont: mnlfacontR,
+  twin: twinR,
 };
 
 export const R_PACKAGES = {

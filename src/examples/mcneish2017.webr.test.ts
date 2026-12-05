@@ -25,6 +25,7 @@ const REF = JSON.parse(
   n: number;
   clusters: number;
   gee: { term: string; est: number; se: number; naive: number }[];
+  auc: number;
   hlm: {
     fixed: { term: string; est: number; se: number; p: number }[];
     D: number[];
@@ -90,6 +91,8 @@ it('religious attendance, GEE (independent) as glm with cluster-robust standard 
     near(`${label(w.term)}`, coef(w.term).est, w.est, 1e-6);
     near(`cluster-robust SE of ${label(w.term)}`, coef(w.term).se, w.se, 1e-6);
   }
+  // (135,508 people: the number of pairs, n1 × n0, is beyond R's integers, so the card counts in doubles)
+  near('AUC of the fitted probabilities', r.diagnostics!.auc!, REF.auc, 1e-9);
   against(TABLE_7);
   same('people (135,508: Turkey left out)', r.fit.n, 135508);
   for (const [t, est, se, p] of GEE) {

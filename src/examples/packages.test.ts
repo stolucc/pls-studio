@@ -139,6 +139,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
     // (cards about the model open beside the example's diagram: Bayesian SEM, Bollen–Stine, PLSpredict, simulation, …)
     // (a card on the diagram's factors by a grouping column or covariate names that column only)
     const BY_COLUMN: Record<string, string> = {
+      mnlfacont: 'moderators',
       alignment: 'group',
       guidedinvariance: 'group',
       scoretest: 'covariate',
@@ -171,7 +172,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
     ) {
       expect(e.constructs.length || (e.syntax ? 1 : 0), e.id).toBeGreaterThan(0);
       const by = BY_COLUMN[e.panel!.kind];
-      expect(panelColumns(e.panel!)).toEqual(by ? [panelPreset(e.panel!)[by]] : []);
+      expect(panelColumns(e.panel!)).toEqual(by ? [panelPreset(e.panel!)[by]].flat() : []);
       continue;
     }
     if (
@@ -553,6 +554,8 @@ describe('the messages an example is expected to raise', () => {
       // (loadings equal across levels: lavaan has no level-specific fit)
       'lavaan-twolevel-cfa-invariant': ['warning: level-specific fit measures are not available'],
       'lavaan-twolevel-cfa-partial': ['warning: level-specific fit measures are not available'],
+      // (the note says how the survey design enters the fit)
+      'survey-apistrat-strata': ['note: The survey design is taken into account by MLM'],
     });
   });
 

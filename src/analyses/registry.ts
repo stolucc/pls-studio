@@ -75,6 +75,8 @@ import {
   mnlfaAnalysis,
 } from './invariance';
 import { guidedInvarianceAnalysis } from './guidedInvariance';
+import { mnlfacAnalysis } from './mnlfaContinuous';
+import { twinAnalysis } from './twin';
 import type { AnalysisType } from './types';
 import { withSplit } from './split';
 import { rmseaSmallDfAnalysis } from './rmseaSmallDf';
@@ -98,6 +100,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   regressionAnalysis,
   dominanceAnalysis,
   maihdaAnalysis,
+  twinAnalysis,
   kmAnalysis,
   customMlAnalysis,
   bmvregAnalysis,
@@ -111,6 +114,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   alignmentAnalysis,
   dmacsAnalysis,
   mnlfaAnalysis,
+  mnlfacAnalysis,
   lsemAnalysis,
   mimicDifAnalysis,
   irtAnalysis,

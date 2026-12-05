@@ -533,6 +533,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   alignment: ex('sirt-inv4gr-alignment'),
   mnlfa: ex('mnlfa-mnlfa01-dif'),
+  mnlfacont: {
+    examples: ['kolbe2024-ds14-mnlfa'],
+    note: 'Kolbe, Molenaar, Jak & Jorgensen’s (2024) steps on DS14: Tables 1 and 2 and the configural–scalar test to the printed decimals, the final model’s 89 estimates, SEs and log-likelihood against their Mplus 7.31 output, and every model against OpenMx in desktop R (scripts/validation/mnlfa_continuous.R).',
+  },
+  twin: {
+    examples: ['openmx-twindata-ace'],
+    note: 'The classic Mx answers that OpenMx’s demos hold (BMI: −2 log L, A, C, E and the mean; height and BMI: −2 log L and the standardised Cholesky paths), and every model, nested model and likelihood-based interval against OpenMx in desktop R (scripts/validation/twin_ace.R).',
+  },
   lsem: ex('sirt-lsem01-age'),
   dmacs: ex('lavaan-hs-dmacs'),
   guidedinvariance: {},
