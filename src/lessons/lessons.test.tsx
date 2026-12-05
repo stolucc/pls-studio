@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
-// exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel.
+// exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
+// statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
+// optional stopping with Pocock's correction (the numbers themselves: inference.test.ts).
 
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HelpMenu } from '../components/tour/TourEntry';
-import { LESSONS, Lessons } from './Lessons';
+import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -131,6 +133,68 @@ describe('the lessons', () => {
     expect(host.textContent).toContain('This lesson is being written');
     click(button(host, 'Variance and covariance'));
     expect(host.querySelector('h2')?.textContent).toBe('Variance and covariance');
+    unmount();
+  });
+
+  it('lists the lessons by track, numbered within each, with previous and next inside the track', () => {
+    act(() => openLessons('pvalues'));
+    const { host, unmount } = mount(<Lessons />);
+    const tracks = host.querySelectorAll('.lessons-nav section');
+    expect([...tracks].map((t) => t.getAttribute('aria-label'))).toEqual(
+      TRACKS.map((t) => t.title),
+    );
+    expect(host.querySelector('.lessons-kicker')?.textContent).toBe(
+      'Statistical inference (after Lakens) · Lesson 1',
+    );
+    // (no way back into the SEM track from its first lesson)
+    expect(button(host, '← ')).toBeUndefined();
+    click(button(host, 'Next: Error control'));
+    expect(host.querySelector('h2')?.textContent).toBe('Error control');
+    unmount();
+  });
+
+  it('opens the inference track from the Help menu, on its first lesson', () => {
+    const { host, unmount } = mount(
+      <>
+        <HelpMenu />
+        <Lessons />
+      </>,
+    );
+    click(host.querySelector('[aria-label="Help"]')!);
+    click(button(host, 'Learn statistical inference'));
+    expect(host.querySelector('h2')?.textContent).toBe('p-values');
+    unmount();
+  });
+
+  it('p-values: the friends’ t-test by hand, recomputed as a rating changes; a question answered', () => {
+    act(() => openLessons('pvalues'));
+    const { host, unmount } = mount(<Lessons />);
+    expect(host.textContent).toContain('p = 0.02151');
+    type(host.querySelector<HTMLInputElement>('[aria-label="Kyra’s friend 2"]')!, '9');
+    expect(host.textContent).not.toContain('p = 0.02151');
+    const q = [...host.querySelectorAll('.lesson-exercise')].find((e) =>
+      e.textContent?.includes('correct definition of a p-value'),
+    )!;
+    const options = q.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    click(options[0]);
+    expect(q.textContent).toContain('Not quite.');
+    click(options[3]);
+    expect(q.textContent).toContain('Right.');
+    unmount();
+  });
+
+  it('error control: Lakens’s 200 studies, and optional stopping with and without Pocock', () => {
+    act(() => openLessons('errors'));
+    const { host, unmount } = mount(<Lessons />);
+    expect(host.textContent).toContain('80 true positives');
+    expect(host.textContent).toContain('5 false positives');
+    const share = () => host.querySelector('.lesson-hist figcaption')?.textContent ?? '';
+    const before = share();
+    const pocock = [...host.querySelectorAll('label.check')].find((l) =>
+      l.textContent?.includes('Pocock'),
+    )!;
+    click(pocock.querySelector('input')!);
+    expect(share()).not.toBe(before);
     unmount();
   });
 });

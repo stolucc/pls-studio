@@ -7,7 +7,7 @@ import { useTour } from './engine';
 import { startTour, TOUR } from './index';
 import { dismissInvitation, loadProgress } from './progress';
 import './tour.css';
-import { openLessons } from '../../lessons/store';
+import { openTrack } from '../../lessons/Lessons';
 
 /** The top bar's "?" menu: the tour (whole or a chapter) and the user guide. */
 export function HelpMenu() {
@@ -70,13 +70,27 @@ export function HelpMenu() {
             className="menu-item"
             onClick={() => {
               setOpen(false);
-              openLessons();
+              openTrack('sem');
             }}
           >
             <span>
               Learn SEM from scratch
               <br />
               <span className="sub">Lessons from variance to maximum likelihood</span>
+            </span>
+          </button>
+          <button
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false);
+              openTrack('inference');
+            }}
+          >
+            <span>
+              Learn statistical inference
+              <br />
+              <span className="sub">p-values, error control and more, after Lakens</span>
             </span>
           </button>
           <div className="menu-sep" role="separator" />

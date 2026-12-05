@@ -267,3 +267,65 @@
 .lesson-compare th {
   white-space: nowrap;
 }
+/* Histograms (Histogram), multiple-choice questions (MultipleChoice) and the source note of adapted lessons */
+.lesson-hist {
+  flex: 1 1 420px;
+  max-width: 520px;
+}
+.lesson-hist .bar {
+  fill: var(--accent);
+  fill-opacity: 0.45;
+}
+.lesson-hist .bar.hot {
+  fill-opacity: 0.9;
+}
+.lesson-hist .reference {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.lesson-options {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.lesson-options label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lesson-options label.right {
+  border-color: var(--good);
+}
+.lesson-options label.wrong {
+  border-color: var(--warn);
+}
+.lesson-source {
+  margin-top: 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.lessons-track {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  padding: 14px 8px 6px;
+}
+.lesson-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  margin: 8px 0;
+}
+.lesson-outcomes td.lesson-key {
+  font-weight: 600;
+}

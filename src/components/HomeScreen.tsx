@@ -28,7 +28,7 @@ import { AboutDialog } from './AboutDialog';
 import { EvidenceBadge } from './validation/EvidenceBadge';
 import { IconLogo, IconNew, IconOpen, IconTrash, IconUpload } from './icons';
 import { HomeTour, TourInvitation } from './tour/TourEntry';
-import { openLessons } from '../lessons/store';
+import { openTrack } from '../lessons/Lessons';
 
 export const EXAMPLES = [
   {
@@ -1224,10 +1224,17 @@ export function HomeScreen() {
           </a>
           <button
             className="btn ghost"
-            onClick={() => openLessons()}
+            onClick={() => openTrack('sem')}
             title="Lessons from variance to maximum likelihood"
           >
             Learn SEM
+          </button>
+          <button
+            className="btn ghost"
+            onClick={() => openTrack('inference')}
+            title="p-values, error control and more, after Lakens’s Improving Your Statistical Inferences"
+          >
+            Learn inference
           </button>
           <a
             className="btn ghost"

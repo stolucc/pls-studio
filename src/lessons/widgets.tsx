@@ -14,6 +14,7 @@ export function Slider({
   min,
   max,
   step,
+  digits = 2,
   onChange,
 }: {
   label: ReactNode;
@@ -21,6 +22,8 @@ export function Slider({
   min: number;
   max: number;
   step: number;
+  /** Decimals shown beside the slider (0 for a count). */
+  digits?: number;
   onChange: (v: number) => void;
 }) {
   const id = useId();
@@ -36,7 +39,7 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <output htmlFor={id}>{fmt(value, 2)}</output>
+      <output htmlFor={id}>{fmt(value, digits)}</output>
     </div>
   );
 }
@@ -164,3 +167,129 @@ export function Scatter({
     </figure>
   );
 }
+
+/**
+ * A multiple-choice question: the reader picks an option and sees whether it is right, with the explanation once
+ * answered.
+ */
+export function MultipleChoice({
+  n,
+  question,
+  options,
+  correct,
+  explanation,
+}: {
+  n: number;
+  question: ReactNode;
+  options: ReactNode[];
+  /** Index of the right option. */
+  correct: number;
+  explanation: ReactNode;
+}) {
+  const name = useId();
+  const [picked, setPicked] = useState<number | null>(null);
+  return (
+    <div className="lesson-exercise">
+      <div className="lesson-exercise-q">
+        <span className="lesson-exercise-n">Question {n}</span> {question}
+      </div>
+      <div className="lesson-options" role="radiogroup">
+        {options.map((o, i) => (
+          <label
+            key={i}
+            className={picked === null ? '' : i === correct ? 'right' : i === picked ? 'wrong' : ''}
+          >
+            <input type="radio" name={name} checked={picked === i} onChange={() => setPicked(i)} />
+            <span>{o}</span>
+          </label>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className={`lesson-verdict ${picked === correct ? 'right' : 'wrong'}`}>
+          {picked === correct ? 'Right. ' : 'Not quite. '}
+          {explanation}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A histogram of counts in equal bins of [0, 1], with an optional reference line (what H0 alone would give). */
+export function Histogram({
+  counts,
+  reference,
+  highlight = 0,
+  title,
+  xLabel,
+  lo = 0,
+  hi = 1,
+}: {
+  counts: number[];
+  /** Height of the reference line, in counts. */
+  reference?: number;
+  /** Number of bars from the left drawn in the highlight colour (e.g. those below alpha). */
+  highlight?: number;
+  title: string;
+  xLabel: string;
+  lo?: number;
+  hi?: number;
+}) {
+  const W = 420;
+  const H = 220;
+  const pad = { l: 44, r: 22, t: 10, b: 34 };
+  const top = Math.max(...counts, reference ?? 0) * 1.08 || 1;
+  const bw = (W - pad.l - pad.r) / counts.length;
+  const sy = (v: number) => H - pad.b - (v / top) * (H - pad.t - pad.b);
+  const ticks = [lo, (lo + hi) / 2, hi];
+  return (
+    <figure className="lesson-scatter lesson-hist">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        {counts.map((c, i) => (
+          <rect
+            key={i}
+            className={i < highlight ? 'bar hot' : 'bar'}
+            x={pad.l + i * bw + 1}
+            y={sy(c)}
+            width={Math.max(bw - 2, 1)}
+            height={H - pad.b - sy(c)}
+          >
+            <title>
+              {fmt(lo + (i * (hi - lo)) / counts.length, 3)}–
+              {fmt(lo + ((i + 1) * (hi - lo)) / counts.length, 3)}: {c}
+            </title>
+          </rect>
+        ))}
+        {reference !== undefined && (
+          <line
+            className="reference"
+            x1={pad.l}
+            x2={W - pad.r}
+            y1={sy(reference)}
+            y2={sy(reference)}
+          />
+        )}
+        <line className="axis" x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} />
+        {ticks.map((t) => (
+          <text
+            key={t}
+            className="axis-label"
+            x={pad.l + ((t - lo) / (hi - lo)) * (W - pad.l - pad.r)}
+            y={H - pad.b + 14}
+            textAnchor="middle"
+          >
+            {fmt(t, 3)}
+          </text>
+        ))}
+        <text className="axis-label" x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle">
+          {xLabel}
+        </text>
+      </svg>
+      <figcaption>{title}</figcaption>
+    </figure>
+  );
+}
+
+/** Where a lesson comes from: the chapter it adapts, with the licence. */
+export const Source = ({ children }: { children: ReactNode }) => (
+  <p className="lesson-source">{children}</p>
+);

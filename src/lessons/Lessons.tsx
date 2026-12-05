@@ -1,15 +1,20 @@
-// Learn SEM from scratch: short lessons from variance to maximum likelihood, each with a widget to play with and
-// exercises to check, leading up to the results' Mathematics tab. Opened from the Help menu; a full-screen panel
-// over the app, closed with Escape or the close button.
+// The lessons, in two tracks: learn SEM from scratch (from variance to maximum likelihood, leading up to the
+// results' Mathematics tab) and statistical inference after Lakens's Improving Your Statistical Inferences (p-values,
+// error control, ...). Each lesson has widgets to play with and exercises to check. Opened from the home screen; a
+// full-screen panel over the app, closed with Escape or the close button.
 
 import { useEffect, useRef, type ComponentType } from 'react';
 import { Lesson1 } from './lesson1';
 import { Lesson2 } from './lesson2';
+import { Inference1 } from './inference1';
+import { Inference2 } from './inference2';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
 interface LessonDef {
   id: string;
+  /** The track it belongs to (TRACKS). */
+  track: string;
   title: string;
   summary: string;
   /** null: announced, not written yet */
@@ -19,35 +24,117 @@ interface LessonDef {
 export const LESSONS: LessonDef[] = [
   {
     id: 'variance',
+    track: 'sem',
     title: 'Variance and covariance',
     summary: 'The two numbers everything is built from, by hand',
     Body: Lesson1,
   },
   {
     id: 'implied',
+    track: 'sem',
     title: 'What a model implies',
     summary: 'Five rules, regression, and Σ(θ) in miniature',
     Body: Lesson2,
   },
   {
     id: 'factor',
+    track: 'sem',
     title: 'A factor',
     summary: 'What one factor implies for its indicators; fit it by hand',
     Body: null,
   },
   {
     id: 'identification',
+    track: 'sem',
     title: 'Identification',
     summary: 'Why a factor needs a marker; counting what can be known',
     Body: null,
   },
   {
     id: 'estimation',
+    track: 'sem',
     title: 'Estimation and χ²',
     summary: 'How far Σ(θ) is from S, the minimum, and the test',
     Body: null,
   },
+  {
+    id: 'pvalues',
+    track: 'inference',
+    title: 'p-values',
+    summary: 'What a p-value is, which ones to expect, five misconceptions',
+    Body: Inference1,
+  },
+  {
+    id: 'errors',
+    track: 'inference',
+    title: 'Error control',
+    summary: 'What 200 studies give, many tests, optional stopping',
+    Body: Inference2,
+  },
+  {
+    id: 'likelihoods',
+    track: 'inference',
+    title: 'Likelihoods',
+    summary: 'How much more likely the data are under one hypothesis than another',
+    Body: null,
+  },
+  {
+    id: 'bayes',
+    track: 'inference',
+    title: 'Bayesian statistics',
+    summary: 'Priors, Bayes factors and updating beliefs',
+    Body: null,
+  },
+  {
+    id: 'effectsizes',
+    track: 'inference',
+    title: 'Effect sizes',
+    summary: 'Cohen’s d, r and η², and what they mean',
+    Body: null,
+  },
+  {
+    id: 'cis',
+    track: 'inference',
+    title: 'Confidence intervals',
+    summary: 'What 95% means, and the dance of the intervals',
+    Body: null,
+  },
+  {
+    id: 'samplesize',
+    track: 'inference',
+    title: 'Sample size justification',
+    summary: 'Power analysis and the other five ways to justify N',
+    Body: null,
+  },
+  {
+    id: 'equivalence',
+    track: 'inference',
+    title: 'Equivalence tests',
+    summary: 'Showing that an effect is too small to matter (TOST)',
+    Body: null,
+  },
+  {
+    id: 'sequential',
+    track: 'inference',
+    title: 'Sequential analysis',
+    summary: 'Planned looks at the data with alpha spending',
+    Body: null,
+  },
 ];
+
+/** The tracks, in the order the navigation lists them; lessons are numbered within their track. */
+export const TRACKS = [
+  { id: 'sem', title: 'Learn SEM from scratch' },
+  { id: 'inference', title: 'Statistical inference (after Lakens)' },
+];
+
+const inTrack = (track: string) => LESSONS.filter((l) => l.track === track);
+
+/** Open a track: on the lesson last read if it is in that track, else on the track's first lesson. */
+export function openTrack(track: string) {
+  const current = LESSONS.find((l) => l.id === useLessons.getState().lesson);
+  openLessons(current?.track === track ? current.id : inTrack(track)[0].id);
+}
 
 export function Lessons() {
   const open = useLessons((s) => s.open);
@@ -70,34 +157,45 @@ export function Lessons() {
     LESSONS.findIndex((l) => l.id === current),
   );
   const lesson = LESSONS[index];
-  const next = LESSONS[index + 1];
-  const prev = LESSONS[index - 1];
+  // (previous and next stay within the lesson's track; the number is its place in the track)
+  const track = inTrack(lesson.track);
+  const at = track.indexOf(lesson);
+  const next = track[at + 1];
+  const prev = track[at - 1];
+  const trackTitle = TRACKS.find((t) => t.id === lesson.track)?.title ?? '';
   const Body = lesson.Body;
   return (
     <div className="lessons" role="dialog" aria-modal="true" aria-label="Lessons">
       <nav className="lessons-nav" aria-label="Lessons">
-        <div className="lessons-brand">Learn SEM from scratch</div>
-        <ol>
-          {LESSONS.map((l, i) => (
-            <li key={l.id}>
-              <button
-                className={l.id === lesson.id ? 'active' : ''}
-                aria-current={l.id === lesson.id ? 'page' : undefined}
-                onClick={() => openLessons(l.id)}
-              >
-                <span className="lessons-n">{i + 1}</span>
-                <span>
-                  {l.title}
-                  <span className="sub">{l.Body ? l.summary : 'Coming next'}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <div className="lessons-brand">Lessons</div>
+        {TRACKS.map((t) => (
+          <section key={t.id} aria-label={t.title}>
+            <div className="lessons-track">{t.title}</div>
+            <ol>
+              {inTrack(t.id).map((l, i) => (
+                <li key={l.id}>
+                  <button
+                    className={l.id === lesson.id ? 'active' : ''}
+                    aria-current={l.id === lesson.id ? 'page' : undefined}
+                    onClick={() => openLessons(l.id)}
+                  >
+                    <span className="lessons-n">{i + 1}</span>
+                    <span>
+                      {l.title}
+                      <span className="sub">{l.Body ? l.summary : 'Coming next'}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
       </nav>
       <article className="lessons-body" ref={body}>
         <header>
-          <span className="lessons-kicker">Lesson {index + 1}</span>
+          <span className="lessons-kicker">
+            {trackTitle} · Lesson {at + 1}
+          </span>
           <h2>{lesson.title}</h2>
           <button
             className="btn ghost lessons-close"
