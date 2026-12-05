@@ -2,7 +2,7 @@
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
 // exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
 // statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
-// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates, the effect sizes, the confidence intervals (the
+// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates, the effect sizes, the confidence intervals, sample size justification (the
 // numbers themselves:
 // inference.test.ts).
 
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HelpMenu } from '../components/tour/TourEntry';
 import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
-import { Histogram, niceTicks, percentTicks, rangeTicks, towering } from './widgets';
+import { Curves, Histogram, niceTicks, percentTicks, rangeTicks, towering } from './widgets';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -321,6 +321,54 @@ describe('the lessons', () => {
     expect(has('ds = -0.41, 95% CI [-0.72, -0.09]')).toBe(true);
     unmount();
   });
+
+  it('sample size: power, precision, η² and BUCSS, the interval around d, compromise, within designs', () => {
+    act(() => openLessons('samplesize'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    const caption = (text: string) =>
+      [...host.querySelectorAll('figcaption')].some((f) => f.textContent?.includes(text));
+    // d = .5, 90% power: 86 per group
+    expect(caption('86 per group give d = 0.50 at least 90% power')).toBe(true);
+    // the IQ example: 216.1, so 217; 219 with t
+    expect(has('N = 216.1 with z, so 217; with t: 219')).toBe(true);
+    // r = .3, n = 50: [0.024, 0.534]; a width of 0.2 needs 320: [0.197, 0.397]
+    expect(has('[0.024, 0.534]')).toBe(true);
+    expect(has('needs n = 320: [0.197, 0.397]')).toBe(true);
+    // three groups of 25, η²p = .0588: power 46.0%
+    expect(caption('Power 46.0%')).toBe(true);
+    // F(2, 42) = 4.5: 17 per group at face value, 73 corrected (BUCSS)
+    expect(
+      has('at face value 17 per group for 80% power; corrected for publication bias 73 per group'),
+    ).toBe(true);
+    // n = 15, d = 0: [-0.716, 0.716]; at the critical d the interval starts at 0
+    expect(has('95% CI [-0.716, 0.716]')).toBe(true);
+    click(button(host, 'Set d to the critical d'));
+    expect(has('95% CI [0.000, 1.484]')).toBe(true);
+    // sensitivity, n = 15: 90% power at d = 1.23
+    expect(host.textContent).toContain('90%: d = 1.23');
+    // compromise: n = 50, d = .5 → α = β = 0.149, 85.14% power; 2000 employees → 0.0179
+    expect(has('α = 0.1486, β = 0.1486, power 85.14%')).toBe(true);
+    click(button(host, '2000 employees'));
+    expect(has('α = 0.0179, β = 0.0179')).toBe(true);
+    // within: 128 between → 64 within at ρ = 0, SD of differences 21.21
+    expect(has('N within = 64.0; with SD 15 per measure the difference scores have SD 21.21')).toBe(
+      true,
+    );
+    // question 12 accepts both a one-sided test and a higher alpha
+    const q12 = [...host.querySelectorAll('.lesson-exercise')].find((q) =>
+      q.textContent?.includes('Question 12'),
+    )!;
+    click(q12.querySelectorAll('input')[0]);
+    expect(q12.querySelector('.lesson-verdict')?.textContent).toContain('Right.');
+    click(q12.querySelectorAll('input')[1]);
+    expect(q12.querySelector('.lesson-verdict')?.textContent).toContain('Right.');
+    click(q12.querySelectorAll('input')[3]);
+    expect(q12.querySelector('.lesson-verdict')?.textContent).toContain('Not quite.');
+    unmount();
+  });
 });
 
 describe('histogram axis and label', () => {
@@ -352,6 +400,20 @@ describe('histogram axis and label', () => {
 });
 
 describe('curve axes', () => {
+  it('runs a power axis to 1 when asked, whatever the curve reaches', () => {
+    const curve = { label: 'power', x: [0, 0.45, 0.9], y: [0.05, 0.4, 0.7] };
+    const ticks = (yMax?: number) => {
+      const m = mount(
+        <Curves series={[curve]} lo={0} hi={0.9} xLabel="d" yLabel="power" title="t" yMax={yMax} />,
+      );
+      const out = [...m.host.querySelectorAll('.axis-label')].map((t) => t.textContent);
+      m.unmount();
+      return out;
+    };
+    expect(ticks(1)).toContain('1');
+    expect(ticks()).not.toContain('1');
+  });
+
   it('puts round ticks on both axes', () => {
     expect(rangeTicks(0, 1)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
     expect(rangeTicks(-0.891, 1.839)).toEqual([-0.5, 0, 0.5, 1, 1.5]);

@@ -12,6 +12,7 @@ import { Inference3 } from './inference3';
 import { Inference4 } from './inference4';
 import { Inference5 } from './inference5';
 import { Inference6 } from './inference6';
+import { Inference7 } from './inference7';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -108,7 +109,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Sample size justification',
     summary: 'Power analysis and the other five ways to justify N',
-    Body: null,
+    Body: Inference7,
   },
   {
     id: 'equivalence',

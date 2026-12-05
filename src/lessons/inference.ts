@@ -15,6 +15,9 @@
 //   and the inflation of effect sizes selected for significance.
 // - Confidence intervals (chapter 7): intervals for a mean, a prediction, a standard deviation and Cohen's d (by
 //   the noncentral t), capture percentages, and t-test power.
+// - Sample size justification (chapter 8): power and sample size for t-tests and one-way ANOVAs (the noncentral F,
+//   written on the η² scale as a Poisson mixture of beta distributions), planning for precision, the distribution
+//   of η²_p, Anderson et al.'s bias-corrected power (BUCSS), compromise and post-hoc power.
 
 import {
   bisect,
@@ -494,4 +497,176 @@ export function sampleIntervals(
     out.push({ mean: m, lo: m - h, hi: m + h });
   }
   return out;
+}
+
+/** Power of a two-sided one-sample (or paired) t-test of n observations for a true d (power.t.test, one.sample). */
+export function oneSamplePower(n: number, d: number, alpha = 0.05): number {
+  const df = n - 1;
+  const tc = tCrit(alpha, df);
+  const ncp = d * Math.sqrt(n);
+  return 1 - ptNoncentral(tc, df, ncp) + ptNoncentral(-tc, df, ncp);
+}
+
+/** Share of `sims` simulated one-sample t-tests (n draws from N(d, 1)) with p below alpha: power by simulation. */
+export function simulatedPower(
+  n: number,
+  d: number,
+  sims: number,
+  seed: number,
+  alpha = 0.05,
+): number {
+  const r = randomSource(seed);
+  let hits = 0;
+  for (let s = 0; s < sims; s++) {
+    let sum = 0;
+    let sq = 0;
+    for (let i = 0; i < n; i++) {
+      const x = d + r.normal();
+      sum += x;
+      sq += x * x;
+    }
+    const m = sum / n;
+    const sd = Math.sqrt((sq - n * m * m) / (n - 1));
+    if (tTestP(m / (sd / Math.sqrt(n)), n - 1) < alpha) hits++;
+  }
+  return hits / sims;
+}
+
+/** The d a two-sample design of n per group detects with the given power (pwr.t.test solved for d). */
+export const sensitivityD = (n: number, power: number, alpha = 0.05) =>
+  bisect((d) => tTestPower(n, d, alpha) - power, 0, 20, 1e-9);
+
+/** Density of Cohen's d_s for two groups of n under a true δ: the noncentral t density rescaled by √(n / 2). */
+export const dDensity = (x: number, n: number, delta: number) =>
+  dtNoncentral(x * Math.sqrt(n / 2), 2 * n - 2, delta * Math.sqrt(n / 2)) * Math.sqrt(n / 2);
+
+/** Observations for a mean within ± error with the given confidence: (z · SD / error)², and the t version. */
+export function precisionN(sd: number, error: number, level = 0.95): { z: number; t: number } {
+  const z = (qnorm(1 - (1 - level) / 2) * sd) / error;
+  let n = 2;
+  while ((tCrit(1 - level, n - 1) * sd) / Math.sqrt(n) > error) n++;
+  return { z: z * z, t: n };
+}
+
+/** Confidence interval for a correlation by Fisher's z. */
+export function correlationInterval(r: number, n: number, level = 0.95): [number, number] {
+  const z = Math.atanh(r);
+  const h = qnorm(1 - (1 - level) / 2) / Math.sqrt(n - 3);
+  return [Math.tanh(z - h), Math.tanh(z + h)];
+}
+
+/** Smallest n whose interval around r is no wider than `width`. */
+export function correlationSampleSize(r: number, width: number, level = 0.95): number {
+  let n = 4;
+  while (n < 1e6) {
+    const [lo, hi] = correlationInterval(r, n, level);
+    if (hi - lo <= width) return n;
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Poisson weights of the noncentral F (or χ²) mixture: the k-th term has weight e^(−λ/2) (λ/2)^k / k!. Summed until
+ * the tail is negligible.
+ */
+function poissonTerms(ncp: number, term: (k: number) => number): number {
+  const m = ncp / 2;
+  if (m === 0) return term(0);
+  const last = Math.ceil(m + 12 * Math.sqrt(m) + 30);
+  let sum = 0;
+  for (let k = 0; k <= last; k++) {
+    sum += Math.exp(-m + k * Math.log(m) - lnGamma(k + 1)) * term(k);
+  }
+  return sum;
+}
+
+/** η² (= df1·F / (df1·F + df2)) of an F statistic, and the F of an η². */
+export const etaFromF = (F: number, df1: number, df2: number) => (df1 * F) / (df1 * F + df2);
+export const fFromEta = (eta: number, df1: number, df2: number) => (eta * df2) / (df1 * (1 - eta));
+
+/**
+ * Density of the observed η²_p when F has noncentrality λ: under the null η² is Beta(df1/2, df2/2), and a
+ * noncentral F makes it a Poisson(λ/2) mixture of Beta(df1/2 + k, df2/2).
+ */
+export const etaDensity = (eta: number, df1: number, df2: number, ncp: number) =>
+  poissonTerms(ncp, (k) => dbeta(eta, df1 / 2 + k, df2 / 2));
+
+/** Distribution function of the noncentral F (R's pf(F, df1, df2, ncp)). */
+export function pfNoncentral(F: number, df1: number, df2: number, ncp: number): number {
+  if (F <= 0) return 0;
+  const eta = etaFromF(F, df1, df2);
+  return poissonTerms(ncp, (k) => incBeta(eta, df1 / 2 + k, df2 / 2));
+}
+
+/** F quantile (R's qf). */
+export const qf = (p: number, df1: number, df2: number) =>
+  bisect((F) => pfNoncentral(F, df1, df2, 0) - p, 0, 1e4, 1e-10);
+
+/** Power of a one-way ANOVA of k groups of n for Cohen's f (pwr.anova.test): noncentrality λ = k · n · f². */
+export function anovaPower(k: number, n: number, f: number, alpha = 0.05): number {
+  const df1 = k - 1;
+  const df2 = k * (n - 1);
+  return 1 - pfNoncentral(qf(1 - alpha, df1, df2), df1, df2, k * n * f * f);
+}
+
+/** Smallest whole n per group of a one-way ANOVA with at least the given power. */
+export function anovaSampleSize(k: number, f: number, power: number, alpha = 0.05): number {
+  let n = 2;
+  while (anovaPower(k, n, f, alpha) < power && n < 1e6) n++;
+  return n;
+}
+
+/**
+ * Anderson, Kelley and Maxwell's (2017) bias-corrected power for a one-way ANOVA (BUCSS's ss.power.ba): if only
+ * significant results get published, an observed F comes from a truncated noncentral F. The λ at which the observed F
+ * is the (1 − assurance) quantile of that truncated distribution is the corrected estimate, scaled to the new sample
+ * size. Returns n per group, or null when no positive λ fits (the bias-corrected effect is zero).
+ */
+export function bucssSampleSize(
+  Fobs: number,
+  N: number,
+  k: number,
+  power: number,
+  assurance = 0.5,
+  alpha = 0.05,
+): number | null {
+  const df1 = k - 1;
+  const df2 = N - k;
+  const Fc = qf(1 - alpha, df1, df2);
+  const above = (ncp: number) =>
+    (1 - pfNoncentral(Fobs, df1, df2, ncp)) / (1 - pfNoncentral(Fc, df1, df2, ncp));
+  if (above(1e-9) >= 1 - assurance) return null;
+  const ncp = bisect((x) => above(x) - (1 - assurance), 1e-9, 200, 1e-10);
+  const powerAt = (n: number) => {
+    const d2 = k * n - k;
+    return 1 - pfNoncentral(qf(1 - alpha, df1, d2), df1, d2, (ncp * k * n) / N);
+  };
+  // power grows with n: double until it is reached, then bisect for the first whole n
+  let lo = 1;
+  let hi = 2;
+  while (powerAt(hi) < power) {
+    if (hi > 1e6) return null;
+    lo = hi;
+    hi *= 2;
+  }
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (powerAt(mid) >= power) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/**
+ * Compromise power analysis (G*Power): with n per group and d fixed, the alpha at which the Type II error is `ratio`
+ * times the Type I error.
+ */
+export const compromiseAlpha = (d: number, n: number, ratio = 1) =>
+  bisect((a) => ratio * a - (1 - tTestPower(n, d, a)), 1e-9, 0.999, 1e-12);
+
+/** Post-hoc ("observed") power of a two-sample t-test with n per group that gave two-sided p (Lakens's figure). */
+export function observedPower(p: number, n: number, alpha = 0.05): number {
+  const df = 2 * n - 2;
+  return 1 - ptNoncentral(tCrit(alpha, df), df, tCrit(p, df));
 }

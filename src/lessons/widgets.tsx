@@ -182,12 +182,13 @@ export function MultipleChoice({
   n: number;
   question: ReactNode;
   options: ReactNode[];
-  /** Index of the right option. */
-  correct: number;
+  /** Index of the right option, or the indices when more than one is right. */
+  correct: number | number[];
   explanation: ReactNode;
 }) {
   const name = useId();
   const [picked, setPicked] = useState<number | null>(null);
+  const right = (i: number) => (Array.isArray(correct) ? correct.includes(i) : i === correct);
   return (
     <div className="lesson-exercise">
       <div className="lesson-exercise-q">
@@ -197,7 +198,7 @@ export function MultipleChoice({
         {options.map((o, i) => (
           <label
             key={i}
-            className={picked === null ? '' : i === correct ? 'right' : i === picked ? 'wrong' : ''}
+            className={picked === null ? '' : right(i) ? 'right' : i === picked ? 'wrong' : ''}
           >
             <input type="radio" name={name} checked={picked === i} onChange={() => setPicked(i)} />
             <span>{o}</span>
@@ -205,8 +206,8 @@ export function MultipleChoice({
         ))}
       </div>
       {picked !== null && (
-        <div className={`lesson-verdict ${picked === correct ? 'right' : 'wrong'}`}>
-          {picked === correct ? 'Right. ' : 'Not quite. '}
+        <div className={`lesson-verdict ${right(picked) ? 'right' : 'wrong'}`}>
+          {right(picked) ? 'Right. ' : 'Not quite. '}
           {explanation}
         </div>
       )}
@@ -372,6 +373,7 @@ export function Curves({
   lo,
   hi,
   yCap,
+  yMax: yFixed,
 }: {
   series: CurveSeries[];
   markers?: CurveMarker[];
@@ -382,6 +384,8 @@ export function Curves({
   hi: number;
   /** Top of the y-axis, clipping taller curves (a beta density unbounded at an edge); default the tallest value. */
   yCap?: number;
+  /** A fixed top for the y-axis whatever the curves reach (1 for power and probabilities). */
+  yMax?: number;
 }) {
   const W = 420;
   const H = 230;
@@ -389,6 +393,7 @@ export function Curves({
   let yMax = 0;
   for (const c of series) for (const v of c.y) if (Number.isFinite(v)) yMax = Math.max(yMax, v);
   if (yCap !== undefined) yMax = Math.min(yMax, yCap);
+  if (yFixed !== undefined) yMax = yFixed;
   const top = yMax * 1.1 || 1;
   const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
   const sy = (v: number) => H - pad.b - (Math.min(v, top) / top) * (H - pad.t - pad.b);

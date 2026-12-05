@@ -8,6 +8,22 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  anovaPower,
+  anovaSampleSize,
+  bucssSampleSize,
+  compromiseAlpha,
+  correlationInterval,
+  correlationSampleSize,
+  dDensity,
+  etaDensity,
+  fFromEta,
+  observedPower,
+  oneSamplePower,
+  pfNoncentral,
+  precisionN,
+  qf,
+  sensitivityD,
+  simulatedPower,
   betaUpdate,
   capture,
   dInterval,
@@ -430,5 +446,80 @@ describe('confidence intervals (lesson 6)', () => {
     // the average capture of t intervals with n = 20 (R, 200,000 samples: 0.8447; for z, and large n, 0.8342)
     const mean = ints.reduce((a, c) => a + capture(c.lo, c.hi, 100, 15, 20), 0) / ints.length;
     expect(Math.abs(mean - 0.8447)).toBeLessThan(0.004);
+  });
+});
+
+describe('sample size justification (lesson 7)', () => {
+  it('gives R’s noncentral F and one-way ANOVA power', () => {
+    // pf(3, 2, 40, 5), qf(.95, 2, 72)
+    expect(pfNoncentral(3, 2, 40, 5)).toBeCloseTo(0.4904611149, 8);
+    expect(qf(0.95, 2, 72)).toBeCloseTo(3.123907449, 7);
+    // Lakens's figure: 3 groups of 25, η²p = 0.0588, λ = 75 / (1 / 0.0588 − 1); density of η² by F density · Jacobian
+    const ncp = 75 / (1 / 0.0588 - 1);
+    expect(etaDensity(0.05, 2, 72, ncp)).toBeCloseTo(7.742839716, 6);
+    expect(etaDensity(0.05, 2, 72, 0)).toBeCloseTo(5.979001824, 6);
+    expect(etaDensity(0.2, 2, 72, ncp)).toBeCloseTo(0.9807337998, 6);
+    expect(pfNoncentral(fFromEta(0.01, 2, 72), 2, 72, ncp)).toBeCloseTo(0.042910515, 7);
+    // pwr.anova.test(k = 3, n = 25, f = √(.0588 / .9412)) = 0.4599
+    expect(anovaPower(3, 25, Math.sqrt(0.0588 / 0.9412))).toBeCloseTo(0.4599102342, 7);
+    // the text: η²p = .176 (f = 0.4621604) needs 17 per group; η²p = .01 needs 319 per group, 957 in total
+    expect(anovaSampleSize(3, 0.4621604, 0.8)).toBe(17);
+    expect(anovaSampleSize(3, Math.sqrt(0.01 / 0.99), 0.8)).toBe(319);
+  });
+
+  it('reproduces BUCSS’s bias-corrected 73 per group for F(2, 42) = 4.5', () => {
+    // BUCSS::ss.power.ba(F.observed = 4.5, N = 45, levels.A = 3, assurance = .5, power = .8): 73
+    expect(bucssSampleSize(4.5, 45, 3, 0.8)).toBe(73);
+    // a barely significant F leaves no positive λ: no correction possible
+    expect(bucssSampleSize(3.25, 45, 3, 0.8)).toBeNull();
+  });
+
+  it('gives the chapter’s power, sensitivity and precision numbers', () => {
+    // power.t.test(sig.level = .05, power = .9, delta = .4): 132.3, so 133
+    expect(tTestSampleSize(0.4, 0.9)).toBe(133);
+    // 90 per group gives d = .5 more than 90% power (0.9156)
+    expect(tTestPower(90, 0.5)).toBeCloseTo(0.9155872, 6);
+    // Bonferroni over four tests: pwr.t.test(d = .5, power = .8, sig.level = .0125) = 90.8
+    expect(tTestSampleSize(0.5, 0.8, 0.0125)).toBe(91);
+    // the one-sample simulation: power.t.test(n = 20, delta = .5, type = "one.sample", strict = TRUE) = 0.5645
+    expect(oneSamplePower(20, 0.5)).toBeCloseTo(0.5645044184, 8);
+    expect(Math.abs(simulatedPower(20, 0.5, 10000, 1) - 0.5645)).toBeLessThan(0.015);
+    // power.t.test(n = 15, power = .9, strict = TRUE, tol = 1e-12)$delta = 1.23 (pwr's looser root: 1.226452); at 50% power, n = 15: 0.741, n = 150: 0.227
+    expect(sensitivityD(15, 0.9)).toBeCloseTo(1.22644357, 7);
+    expect(sensitivityD(15, 0.5)).toBeCloseTo(0.7411271941, 7);
+    expect(sensitivityD(150, 0.5)).toBeCloseTo(0.2270362111, 7);
+    // IQ within ± 2, SD 15: (1.96 · 15 / 2)² = 216.1, and 219 with t
+    const iq = precisionN(15, 2);
+    expect(iq.z).toBeCloseTo(216.0821, 3);
+    expect(iq.t).toBe(219);
+    // r = .3, n = 50: [0.024, 0.534]; width 0.2 first at n = 320: [0.197, 0.397]
+    const r50 = correlationInterval(0.3, 50);
+    expect(r50[0]).toBeCloseTo(0.02362508, 7);
+    expect(r50[1]).toBeCloseTo(0.5337752, 6);
+    expect(correlationSampleSize(0.3, 0.2)).toBe(320);
+    expect(correlationInterval(0.3, 320)[0]).toBeCloseTo(0.1968343, 6);
+    expect(correlationInterval(0.5, 100, 0.9)[1]).toBeCloseTo(0.6146219911, 8);
+  });
+
+  it('gives the distribution of d, compromise alphas and observed power', () => {
+    // dt(x · √(n/2), 2n − 2, δ √(n/2)) · √(n/2), n = 15
+    expect(dDensity(0.3, 15, 0.5)).toBeCloseTo(
+      dtNoncentral(0.3 * Math.sqrt(7.5), 28, 0.5 * Math.sqrt(7.5)) * Math.sqrt(7.5),
+      10,
+    );
+    // the critical d for n = 15 is 0.748; d = .57 needs 50 per group, whose critical d is 0.397
+    expect(criticalDifference(15, 0.05)).toBeCloseTo(0.7479725, 6);
+    expect(tTestSampleSize(0.57, 0.8)).toBe(50);
+    expect(criticalDifference(50, 0.05)).toBeCloseTo(0.3968935, 6);
+    // compromise: n = 1000, d = .2 gives α = β = 0.0179; n = 50, d = .5: 0.149; β/α = 4: 0.0655
+    expect(compromiseAlpha(0.2, 1000)).toBeCloseTo(0.0178511, 6);
+    expect(compromiseAlpha(0.5, 50)).toBeCloseTo(0.1486166, 6);
+    expect(compromiseAlpha(0.5, 50, 4)).toBeCloseTo(0.0655362736, 7);
+    // and at α = .05 the 2000 employees have power 0.994, a Type I error 8.3 times as likely as a Type II error
+    expect(tTestPower(1000, 0.2)).toBeCloseTo(0.9939638, 6);
+    // observed power, n = 10: p = .05 gives 0.511 (not exactly 50%: the noncentral t is skewed); p = .2, 0.242
+    expect(observedPower(0.05, 10)).toBeCloseTo(0.5113185, 6);
+    expect(observedPower(0.2, 10)).toBeCloseTo(0.241986341, 6);
+    expect(observedPower(0.5, 10)).toBeCloseTo(0.09550491, 6);
   });
 });
