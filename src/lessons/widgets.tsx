@@ -316,6 +316,147 @@ export function Histogram({
   );
 }
 
+export interface CurveSeries {
+  label: string;
+  x: number[];
+  y: number[];
+  /** Line pattern, so curves differ by more than colour. */
+  pattern?: 'solid' | 'dash' | 'dot';
+}
+
+export interface CurveMarker {
+  x: number;
+  y: number;
+  label: string;
+}
+
+/** Round gridline values for an axis from 0 to `max`: steps of 1, 2 or 5 times a power of ten, at most four lines. */
+export function niceTicks(max: number): number[] {
+  if (!(max > 0) || !Number.isFinite(max)) return [];
+  const mag = 10 ** Math.floor(Math.log10(max));
+  const step = [0.1, 0.2, 0.5, 1, 2, 5].map((m) => m * mag).find((s) => max / s <= 4) ?? 10 * mag;
+  const out: number[] = [];
+  for (let k = 1; k * step <= max * (1 + 1e-9); k++) out.push(Number((k * step).toPrecision(6)));
+  return out;
+}
+
+/** Round tick values inside [lo, hi]: a step of 1, 2 or 5 times a power of ten, three to six ticks. */
+export function rangeTicks(lo: number, hi: number): number[] {
+  if (!(hi > lo)) return [lo];
+  const span = hi - lo;
+  const mag = 10 ** Math.floor(Math.log10(span));
+  const step = [0.1, 0.2, 0.5, 1, 2, 5].map((m) => m * mag).find((st) => span / st <= 6)!;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9 * span; v += step) {
+    out.push(Number(v.toPrecision(6)) || 0);
+  }
+  return out;
+}
+
+/**
+ * Line curves over a common x range (likelihood functions), with labelled points on them (the hypotheses compared)
+ * and a legend when there is more than one curve.
+ */
+export function Curves({
+  series,
+  markers = [],
+  xLabel,
+  yLabel,
+  title,
+  lo,
+  hi,
+}: {
+  series: CurveSeries[];
+  markers?: CurveMarker[];
+  xLabel: string;
+  yLabel: string;
+  title: string;
+  lo: number;
+  hi: number;
+}) {
+  const W = 420;
+  const H = 230;
+  const pad = { l: 52, r: 22, t: 22, b: 34 };
+  let yMax = 0;
+  for (const c of series) for (const v of c.y) if (Number.isFinite(v)) yMax = Math.max(yMax, v);
+  const top = yMax * 1.1 || 1;
+  const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
+  const sy = (v: number) => H - pad.b - (v / top) * (H - pad.t - pad.b);
+  const path = (c: CurveSeries) =>
+    c.x
+      .map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(v).toFixed(1)},${sy(c.y[i]).toFixed(1)}`)
+      .join('');
+  const sorted = [...markers].sort((a, b) => a.x - b.x);
+  return (
+    <figure className="lesson-scatter lesson-curves">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        {niceTicks(yMax).map((v) => (
+          <g key={v}>
+            <line className="grid" x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} />
+            <text className="axis-label" x={pad.l - 4} y={sy(v) + 4} textAnchor="end">
+              {Number(v.toPrecision(3))}
+            </text>
+          </g>
+        ))}
+        <line className="axis" x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} />
+        {series.map((c, i) => (
+          <path key={c.label} className={`curve s${i} ${c.pattern ?? 'solid'}`} d={path(c)} />
+        ))}
+        {sorted.map((m, i) => (
+          <g key={m.label} className="marker">
+            <line className="guide" x1={sx(m.x)} x2={sx(m.x)} y1={sy(m.y)} y2={H - pad.b} />
+            <circle cx={sx(m.x)} cy={sy(m.y)} r={4.5} />
+            <text
+              className="marker-label"
+              x={sx(m.x) + (i === 0 && sorted.length > 1 ? -7 : 7)}
+              y={Math.max(sy(m.y) - 6, 12)}
+              textAnchor={i === 0 && sorted.length > 1 ? 'end' : 'start'}
+            >
+              {m.label}
+            </text>
+          </g>
+        ))}
+        {rangeTicks(lo, hi).map((t) => (
+          <text key={t} className="axis-label" x={sx(t)} y={H - pad.b + 14} textAnchor="middle">
+            {short(t)}
+          </text>
+        ))}
+        <text className="axis-label" x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle">
+          {xLabel}
+        </text>
+        <text
+          className="axis-label"
+          x={12}
+          y={(pad.t + H - pad.b) / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 12 ${(pad.t + H - pad.b) / 2})`}
+        >
+          {yLabel}
+        </text>
+      </svg>
+      {series.length > 1 && (
+        <div className="lesson-legend">
+          {series.map((c, i) => (
+            <span key={c.label}>
+              <svg width="26" height="10" aria-hidden="true">
+                <line
+                  className={`curve s${i} ${c.pattern ?? 'solid'}`}
+                  x1="1"
+                  x2="25"
+                  y1="5"
+                  y2="5"
+                />
+              </svg>
+              {c.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <figcaption>{title}</figcaption>
+    </figure>
+  );
+}
+
 /** A bin edge without trailing zeros: 0, 0.05, 0.25. */
 const short = (v: number) => String(Number(v.toFixed(3)));
 

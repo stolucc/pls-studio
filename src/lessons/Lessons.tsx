@@ -8,6 +8,7 @@ import { Lesson1 } from './lesson1';
 import { Lesson2 } from './lesson2';
 import { Inference1 } from './inference1';
 import { Inference2 } from './inference2';
+import { Inference3 } from './inference3';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -76,7 +77,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Likelihoods',
     summary: 'How much more likely the data are under one hypothesis than another',
-    Body: null,
+    Body: Inference3,
   },
   {
     id: 'bayes',

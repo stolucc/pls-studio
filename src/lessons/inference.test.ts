@@ -2,11 +2,17 @@
 // against exact values: R's t.test and power.t.test, the critical differences of Lakens's chapter 1, the outcomes of
 // his 200 studies, Ioannidis's (2005) PPV with bias, and the Type 1 error of optional stopping with and without
 // Pocock's correction (mvtnorm::pmvnorm on the looks' correlated z statistics: 0.0831 for two looks, 0.1416 for five;
-// 0.0500, 0.0498, 0.0505 and 0.0494 with Pocock's alphas).
+// 0.0500, 0.0498, 0.0505 and 0.0494 with Pocock's alphas), and the likelihoods of chapter 3 (R's dbinom and dt
+// with ncp; Lakens & Etz 2017).
 
 import { describe, expect, it } from 'vitest';
 import {
   criticalDifference,
+  dbinom,
+  dtNoncentral,
+  mixedResults,
+  royall,
+  tLikelihood,
   histogram,
   optionalStopping,
   POCOCK_05,
@@ -121,5 +127,68 @@ describe('error control (lesson 2)', () => {
     const bars = histogram(five.reported, 20);
     expect(bars[0]).toBeGreaterThan(2000);
     expect(bars[1]).toBeLessThan(1000);
+  });
+});
+
+describe('likelihoods (lesson 3)', () => {
+  it('gives the coin likelihoods and ratios of the chapter', () => {
+    // dbinom(8, 10, .5), dbinom(8, 10, .8): ratio 6.87
+    expect(dbinom(8, 10, 0.5)).toBeCloseTo(0.0439453125, 12);
+    expect(dbinom(8, 10, 0.8)).toBeCloseTo(0.301989888, 9);
+    expect(dbinom(8, 10, 0.8) / dbinom(8, 10, 0.5)).toBeCloseTo(6.871947674, 7);
+    // 4 heads: 37.25 for a fair coin over p = .8
+    expect(dbinom(4, 10, 0.5) / dbinom(4, 10, 0.8)).toBeCloseTo(37.25290298, 6);
+    // 50 of 100, p = .3 against .8: 803462
+    expect(dbinom(50, 100, 0.3) / dbinom(50, 100, 0.8)).toBeCloseTo(803462.4855, 1);
+    // 5/10, 50/100, 500/1000: p = .5 against .4
+    expect(dbinom(5, 10, 0.5) / dbinom(5, 10, 0.4)).toBeCloseTo(1.22643302, 7);
+    expect(dbinom(50, 100, 0.5) / dbinom(50, 100, 0.4)).toBeCloseTo(7.699071414, 7);
+    expect(dbinom(500, 1000, 0.5) / dbinom(500, 1000, 0.4) / 731784961.4).toBeCloseTo(1, 7);
+    // the edges: 0 heads is most likely at p = 0
+    expect(dbinom(0, 10, 0)).toBe(1);
+    expect(dbinom(3, 10, 0)).toBe(0);
+    expect(dbinom(10, 10, 1)).toBe(1);
+  });
+
+  it('combines likelihoods: 4/10 times 8/10 is proportional to 12/20', () => {
+    const ratio = (p: number) => (dbinom(4, 10, p) * dbinom(8, 10, p)) / dbinom(12, 20, p);
+    expect(ratio(0.3) / ratio(0.7)).toBeCloseTo(1, 12);
+  });
+
+  it('gives Lakens & Etz’s likelihood ratios for mixed results', () => {
+    const two = mixedResults(3, 2, 0.05, 0.8);
+    expect(two.h0).toBeCloseTo(0.007125, 12);
+    expect(two.h1).toBeCloseTo(0.384, 12);
+    expect(two.lr).toBeCloseTo(53.89473684, 7);
+    expect(mixedResults(6, 3, 0.05, 0.8).lr).toBeCloseTo(38.21898236, 7);
+    expect(mixedResults(4, 3, 0.05, 0.5).lr).toBeCloseTo(526.3157895, 6);
+    // question 11: the power at which 3 of 4 gives 32 (R's uniroot: 0.1657672722)
+    expect(mixedResults(4, 3, 0.05, 0.1657672722).lr).toBeCloseTo(32, 6);
+    // question 12: alpha .20 caps 2 of 3 at 4.63 (at power 2/3)
+    expect(mixedResults(3, 2, 0.2, 2 / 3).lr).toBeCloseTo(4.62962963, 7);
+    expect(mixedResults(3, 2, 0.2, 0.5).lr).toBeLessThan(4.63);
+  });
+
+  it('labels likelihood ratios by Royall’s benchmarks, either way round', () => {
+    expect(royall(6.87)).toBe('weak');
+    expect(royall(8)).toBe('moderate');
+    expect(royall(1 / 37.25)).toBe('strong');
+    expect(royall(1)).toBe('no');
+    expect(royall(Infinity)).toBe('strong');
+  });
+
+  it('gives R’s noncentral t density', () => {
+    // dt(1.5, 38, .5 * sqrt(10)), dt(2.1, 18, 1), dt(-0.7, 5, 2), dt(3, 98, 2.5), dt(0.2, 2, 0.3)
+    expect(dtNoncentral(1.5, 38, 0.5 * Math.sqrt(10))).toBeCloseTo(0.3896541909, 9);
+    expect(dtNoncentral(2.1, 18, 1)).toBeCloseTo(0.2107977308, 9);
+    expect(dtNoncentral(-0.7, 5, 2)).toBeCloseTo(0.01034105873, 9);
+    expect(dtNoncentral(3, 98, 2.5)).toBeCloseTo(0.3440565413, 9);
+    expect(dtNoncentral(0.2, 2, 0.3)).toBeCloseTo(0.3509937019, 9);
+  });
+
+  it('shows a nonsignificant t that favours an effect', () => {
+    // n = 20 per group, t = 1.5 (p = .142): d = .5 is 3.02 times as likely as d = 0; at n = 50, t = 2.1: 8.10
+    expect(tLikelihood(1.5, 20, 0.5) / tLikelihood(1.5, 20, 0)).toBeCloseTo(3.018427678, 6);
+    expect(tLikelihood(2.1, 50, 0.5) / tLikelihood(2.1, 50, 0)).toBeCloseTo(8.097341288, 6);
   });
 });

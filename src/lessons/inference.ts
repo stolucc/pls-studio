@@ -7,8 +7,10 @@
 // - What happens to 200 studies (chapter 2): the four outcomes and the positive predictive value, with Ioannidis's
 //   (2005) bias.
 // - Optional stopping (chapter 2): looking at the data after every batch and stopping at the first p below alpha.
+// - Likelihoods (chapter 3): the binomial likelihood of a coin or of a set of studies, and the likelihood of a true
+//   difference given an observed t (the noncentral t density).
 
-import { bisect, mulberry32, tTestP } from '../engine/stats';
+import { bisect, lnGamma, mulberry32, tTestP } from '../engine/stats';
 
 /** A seeded source of standard normal and gamma draws. */
 export function randomSource(seed: number) {
@@ -182,3 +184,66 @@ export function optionalStopping(
 
 /** Pocock's (1977) constant nominal alpha per look that keeps the overall two-sided Type 1 error at 0.05. */
 export const POCOCK_05: Record<number, number> = { 2: 0.0294, 3: 0.0221, 4: 0.0182, 5: 0.0158 };
+
+/** Binomial probability of k successes in n trials with success probability p (R's dbinom). */
+export function dbinom(k: number, n: number, p: number): number {
+  if (k < 0 || k > n) return 0;
+  // (0^0 = 1: at p = 0 or 1 only all failures or all successes are possible)
+  if (p <= 0) return k === 0 ? 1 : 0;
+  if (p >= 1) return k === n ? 1 : 0;
+  const logChoose = lnGamma(n + 1) - lnGamma(k + 1) - lnGamma(n - k + 1);
+  return Math.exp(logChoose + k * Math.log(p) + (n - k) * Math.log(1 - p));
+}
+
+export interface MixedResults {
+  /** Probability of exactly k significant results under H0 (each study significant with probability alpha). */
+  h0: number;
+  /** The same under H1 (each study significant with probability equal to the power). */
+  h1: number;
+  /** h1 / h0: how much more likely the set of results is under H1. */
+  lr: number;
+}
+
+/** Lakens & Etz (2017): k significant results in a set of `studies`, under H0 and under H1. */
+export function mixedResults(
+  studies: number,
+  k: number,
+  alpha: number,
+  power: number,
+): MixedResults {
+  const h0 = dbinom(k, studies, alpha);
+  const h1 = dbinom(k, studies, power);
+  return { h0, h1, lr: h1 / h0 };
+}
+
+/** Royall's (1997) benchmarks for a likelihood ratio (either way round): 8 moderately strong, 32 strong. */
+export function royall(lr: number): 'no' | 'weak' | 'moderate' | 'strong' {
+  const r = lr >= 1 ? lr : 1 / lr;
+  if (!Number.isFinite(r) || r >= 32) return 'strong';
+  if (r >= 8) return 'moderate';
+  return r > 1 ? 'weak' : 'no';
+}
+
+/**
+ * Density of the noncentral t distribution (R's dt(t, df, ncp)). T = (Z + ncp) / S with S² = χ²(df) / df, so the
+ * density is the normal density of t·s − ncp, times s, averaged over the distribution of S: one integral over s,
+ * by Simpson's rule on the range where S has its mass.
+ */
+export function dtNoncentral(t: number, df: number, ncp: number): number {
+  const logC = Math.LN2 + (df / 2) * Math.log(df / 2) - lnGamma(df / 2);
+  const densityS = (s: number) =>
+    s <= 0 ? 0 : Math.exp(logC + (df - 1) * Math.log(s) - (df * s * s) / 2);
+  const phi = (z: number) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  const f = (s: number) => densityS(s) * s * phi(t * s - ncp);
+  // S is near 1 with SD about 1 / √(2 df); a long upper range for few degrees of freedom
+  const hi = Math.max(6, 1 + 15 / Math.sqrt(2 * df));
+  const steps = 4000;
+  const h = hi / steps;
+  let sum = f(0) + f(hi);
+  for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(i * h);
+  return (sum * h) / 3;
+}
+
+/** Likelihood of a true standardised difference d, given t observed in two groups of n (the noncentral t density). */
+export const tLikelihood = (t: number, n: number, d: number) =>
+  dtNoncentral(t, 2 * n - 2, d * Math.sqrt(n / 2));

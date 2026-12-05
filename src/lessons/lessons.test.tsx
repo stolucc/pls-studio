@@ -2,7 +2,8 @@
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
 // exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
 // statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
-// optional stopping with Pocock's correction (the numbers themselves: inference.test.ts).
+// optional stopping with Pocock's correction, the likelihood lesson's ratios (the numbers themselves:
+// inference.test.ts).
 
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HelpMenu } from '../components/tour/TourEntry';
 import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
-import { Histogram, percentTicks, towering } from './widgets';
+import { Histogram, niceTicks, percentTicks, rangeTicks, towering } from './widgets';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -198,6 +199,32 @@ describe('the lessons', () => {
     expect(share()).not.toBe(before);
     unmount();
   });
+
+  it('likelihoods: the coin examples, mixed results with honest and inflated alpha, and a t-value', () => {
+    act(() => openLessons('likelihoods'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () => [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent);
+    const slider = (label: string) => {
+      const l = [...host.querySelectorAll('.lesson-slider label')].find(
+        (e) => e.textContent === label,
+      )!;
+      return host.querySelector<HTMLInputElement>(`[id="${l.getAttribute('for')}"]`)!;
+    };
+    // 8 of 10: 6.87 for p = .8 over a fair coin
+    expect(formulas().some((f) => f?.includes('= 6.87;'))).toBe(true);
+    click(button(host, '4 of 10'));
+    expect(formulas().some((f) => f?.includes('L(H0) / L(H1) = 37.3'))).toBe(true);
+    click(button(host, '50 of 100'));
+    expect(formulas().some((f) => f?.includes('L(H0) / L(H1) = 803,462'))).toBe(true);
+    // two of three studies: 53.9; with alpha .20 at power .67, 4.63
+    expect(formulas().some((f) => f?.includes('= 53.9 (strong evidence)'))).toBe(true);
+    type(slider('Alpha'), '0.2');
+    type(slider('Power'), '0.67');
+    expect(formulas().some((f) => f?.includes('= 4.63 (weak evidence)'))).toBe(true);
+    // t = 1.5 with 20 per group: d = .5 three times as likely as d = 0
+    expect(formulas().some((f) => f?.includes('L(d = 0.50) / L(d = 0) = 3.02'))).toBe(true);
+    unmount();
+  });
 });
 
 describe('histogram axis and label', () => {
@@ -225,5 +252,15 @@ describe('histogram axis and label', () => {
     expect(ticks).not.toContain('60%');
     expect(ticks).toContain('0.5');
     m.unmount();
+  });
+});
+
+describe('curve axes', () => {
+  it('puts round ticks on both axes', () => {
+    expect(rangeTicks(0, 1)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(rangeTicks(-0.891, 1.839)).toEqual([-0.5, 0, 0.5, 1, 1.5]);
+    expect(niceTicks(0.302)).toEqual([0.1, 0.2, 0.3]);
+    expect(niceTicks(1)).toEqual([0.5, 1]);
+    expect(niceTicks(0)).toEqual([]);
   });
 });
