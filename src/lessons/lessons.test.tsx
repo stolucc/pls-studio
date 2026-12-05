@@ -2,7 +2,8 @@
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
 // exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
 // statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
-// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates (the numbers themselves:
+// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates, the effect sizes (the numbers
+// themselves:
 // inference.test.ts).
 
 import { act } from 'react';
@@ -248,6 +249,44 @@ describe('the lessons', () => {
       )!,
     );
     expect(has('posterior P(H1 | D) = 1.4%')).toBe(true);
+    unmount();
+  });
+
+  it('effect sizes: superiority of the chapter’s examples, d from t, the r family, interactions, inflation', () => {
+    act(() => openLessons('effectsizes'));
+    const { host, unmount } = mount(<Lessons />);
+    const has = (text: string) =>
+      [...host.querySelectorAll('.lesson-formula, .lesson-outcomes td')].some((f) =>
+        f.textContent?.includes(text),
+      );
+    // d = .43: 61.95%; Facebook's .001: 50.03%, 3,570 at CER 20%; Dutch heights 92.14%
+    expect(has('61.95%')).toBe(true);
+    click(button(host, 'Facebook, 0.001'));
+    expect(has('50.03%')).toBe(true);
+    expect(has('3,570')).toBe(true);
+    click(button(host, 'Dutch heights, 2'));
+    expect(has('92.14%')).toBe(true);
+    // question 7's t(36) = 2.14: d = 0.694
+    expect(has('= 0.694; J')).toBe(true);
+    // r = .21: d = .430, 4.4%; F(2, 122) = 4.13: .063, .048, .048
+    expect(has('d = 0.430, r² = 4.4%')).toBe(true);
+    expect(has('ηp² = 0.063')).toBe(true);
+    expect(has('εp² = 0.048')).toBe(true);
+    expect(has('ωp² = 0.048')).toBe(true);
+    // the cross-over interaction 0.25; the ordinal 0.125
+    expect(has('interaction = 0.250')).toBe(true);
+    click(button(host, 'Ordinal'));
+    expect(has('interaction = 0.125')).toBe(true);
+    // a cell edited
+    type(host.querySelector<HTMLInputElement>('[aria-label="Mean A2 B2"]')!, '1');
+    expect(has('interaction = 0.250')).toBe(true);
+    // the significance filter: significant studies average more than all studies
+    const means = [...host.querySelectorAll('.lesson-formula')]
+      .map((f) => f.textContent ?? '')
+      .find((f) => f.startsWith('mean observed d'))!;
+    const [allMean, sigMean] = [...means.matchAll(/(\d+\.\d+)/g)].map((m) => Number(m[1]));
+    expect(Math.abs(allMean - 0.504)).toBeLessThan(0.01);
+    expect(Math.abs(sigMean - 0.606)).toBeLessThan(0.01);
     unmount();
   });
 });

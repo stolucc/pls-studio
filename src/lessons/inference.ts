@@ -11,8 +11,10 @@
 //   difference given an observed t (the noncentral t density).
 // - Bayesian statistics (chapter 4): beta priors and posteriors of a binomial probability, the Savage–Dickey Bayes
 //   factor, credible intervals, and prior odds times Bayes factor.
+// - Effect sizes (chapter 6): the d and r families, their conversions and bias corrections, interaction effects,
+//   and the inflation of effect sizes selected for significance.
 
-import { bisect, incBeta, lnGamma, mulberry32, tTestP } from '../engine/stats';
+import { bisect, incBeta, lnGamma, mulberry32, pnorm, qnorm, tTestP } from '../engine/stats';
 
 /** A seeded source of standard normal and gamma draws. */
 export function randomSource(seed: number) {
@@ -297,4 +299,76 @@ export function betaUpdate(a: number, b: number, n: number, x: number, p0: numbe
 export function posteriorProbability(prior: number, bf10: number): number {
   const odds = (prior / (1 - prior)) * bf10;
   return odds / (1 + odds);
+}
+
+/** Probability of superiority (McGraw & Wong's common language effect size): Φ(d / √2). */
+export const superiority = (d: number) => pnorm(d / Math.SQRT2);
+
+/** Cohen's U3: the share of the higher group above the lower group's mean, Φ(d). */
+export const cohenU3 = (d: number) => pnorm(d);
+
+/** Overlap of two normal distributions d standard deviations apart: 2 Φ(−|d| / 2). */
+export const overlap = (d: number) => 2 * pnorm(-Math.abs(d) / 2);
+
+/** Number needed to treat at control event rate `cer` (Furukawa & Leucht 2011, as in Magnusson's visualisation). */
+export const numberNeeded = (d: number, cer: number) => 1 / (pnorm(d + qnorm(cer)) - cer);
+
+/** A correlation as Cohen's d for two equal groups: 2r / √(1 − r²). */
+export const rToD = (r: number) => (2 * r) / Math.sqrt(1 - r * r);
+
+/** Cohen's d of two equal groups as a (point-biserial) correlation: d / √(d² + 4). */
+export const dToR = (d: number) => d / Math.sqrt(d * d + 4);
+
+/** Cohen's d_s from an independent-samples t: t √(1/n1 + 1/n2). */
+export const dFromT = (t: number, n1: number, n2: number) => t * Math.sqrt(1 / n1 + 1 / n2);
+
+/** Hedges's exact small-sample correction J(df) = Γ(df/2) / (√(df/2) Γ((df − 1)/2)); g = J · d. */
+export const hedgesJ = (df: number) =>
+  Math.exp(lnGamma(df / 2) - 0.5 * Math.log(df / 2) - lnGamma((df - 1) / 2));
+
+/** Partial eta squared from F and its degrees of freedom (fixed factors). */
+export const etaPartial = (F: number, df1: number, df2: number) => (F * df1) / (F * df1 + df2);
+
+/** Partial epsilon squared: (F − 1) / (F + df2 / df1). */
+export const epsilonPartial = (F: number, df1: number, df2: number) => (F - 1) / (F + df2 / df1);
+
+/** Partial omega squared: (F − 1) / (F + (df2 + 1) / df1). */
+export const omegaPartial = (F: number, df1: number, df2: number) =>
+  (F - 1) / (F + (df2 + 1) / df1);
+
+/**
+ * Cohen's f of the interaction in a 2 × 2 design of cell means m[a][b] with common SD σ: the SD of the cells' interaction
+ * effects (cell mean minus grand mean, minus the two marginal effects) divided by σ (Maxwell & Delaney 2004).
+ */
+export function interactionF(m: number[][], sd: number): number {
+  const grand = (m[0][0] + m[0][1] + m[1][0] + m[1][1]) / 4;
+  const row = [0, 1].map((a) => (m[a][0] + m[a][1]) / 2);
+  const col = [0, 1].map((b) => (m[0][b] + m[1][b]) / 2);
+  let ss = 0;
+  for (const a of [0, 1]) {
+    for (const b of [0, 1]) {
+      const e = m[a][b] - (grand + (row[a] - grand) + (col[b] - grand));
+      ss += e * e;
+    }
+  }
+  return Math.sqrt(ss / 4) / sd;
+}
+
+/** Observed Cohen's d_s of `sims` two-group studies (n per group, true δ), drawn as simulatePValues draws its t. */
+export function simulateEffects(
+  n: number,
+  delta: number,
+  sims: number,
+  seed: number,
+): Float64Array {
+  const r = randomSource(seed);
+  const df = 2 * n - 2;
+  const se = Math.sqrt(2 / n);
+  const out = new Float64Array(sims);
+  for (let i = 0; i < sims; i++) {
+    const diff = delta + se * r.normal();
+    const s2 = (2 * r.gamma(df / 2)) / df;
+    out[i] = diff / Math.sqrt(s2);
+  }
+  return out;
 }

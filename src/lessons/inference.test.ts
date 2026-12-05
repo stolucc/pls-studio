@@ -3,11 +3,24 @@
 // his 200 studies, Ioannidis's (2005) PPV with bias, and the Type 1 error of optional stopping with and without
 // Pocock's correction (mvtnorm::pmvnorm on the looks' correlated z statistics: 0.0831 for two looks, 0.1416 for five;
 // 0.0500, 0.0498, 0.0505 and 0.0494 with Pocock's alphas), and the likelihoods of chapter 3 (R's dbinom and dt
-// with ncp; Lakens & Etz 2017), and the beta updating of chapter 4 (dbeta, qbeta, binom::binom.bayes).
+// with ncp; Lakens & Etz 2017), and the beta updating of chapter 4 (dbeta, qbeta, binom::binom.bayes), and the effect sizes of chapter 6.
 
 import { describe, expect, it } from 'vitest';
 import {
   betaUpdate,
+  cohenU3,
+  dFromT,
+  dToR,
+  epsilonPartial,
+  etaPartial,
+  hedgesJ,
+  interactionF,
+  numberNeeded,
+  omegaPartial,
+  overlap,
+  rToD,
+  simulateEffects,
+  superiority,
   criticalDifference,
   dbeta,
   dbinom,
@@ -244,5 +257,102 @@ describe('Bayesian statistics (lesson 4)', () => {
     expect(posteriorProbability(0.1, 10)).toBeCloseTo(0.5263157895, 10);
     // telepathy: a prior of 1 in 1000 and BF 14 leave 1.4%
     expect(posteriorProbability(0.001, 14)).toBeCloseTo(0.01382033564, 10);
+  });
+});
+
+describe('effect sizes (lesson 5)', () => {
+  it('expresses d as the chapter’s probabilities of superiority and numbers needed to treat', () => {
+    // pnorm(d / sqrt(2)): 50.03% (Facebook), 61.9% (median), 92.1% (Dutch heights), 89.3% (question 1)
+    expect(superiority(0.001)).toBeCloseTo(0.5002821, 7);
+    expect(superiority(0.43)).toBeCloseTo(0.6194574, 7);
+    expect(superiority(2)).toBeCloseTo(0.9213504, 7);
+    expect(superiority(1.76)).toBeCloseTo(0.8933437, 7);
+    // 1 / (pnorm(d + qnorm(CER)) - CER): 3,570 at CER 20%, 20,632 at 2%
+    expect(numberNeeded(0.001, 0.2)).toBeCloseTo(3570.412, 1);
+    expect(numberNeeded(0.001, 0.02)).toBeCloseTo(20632.22, 0);
+    expect(cohenU3(0.43)).toBeCloseTo(0.6664022, 7);
+    expect(overlap(0.43)).toBeCloseTo(0.8297673, 7);
+  });
+
+  it('converts between r and d as the chapter and effectsize do', () => {
+    // r = .63, .66, .6, .62, .21, .1 and d = .8, .2, .5
+    const d = [0.63, 0.66, 0.6, 0.62, 0.21, 0.1].map(rToD);
+    const want = [1.622467, 1.757035, 1.5, 1.580419, 0.429579, 0.2010076];
+    d.forEach((v, i) => expect(v).toBeCloseTo(want[i], 6));
+    expect(dToR(0.8)).toBeCloseTo(0.3713907, 7);
+    expect(dToR(0.2)).toBeCloseTo(0.09950372, 8);
+    expect(dToR(0.5)).toBeCloseTo(0.2425356, 7);
+    expect(dToR(rToD(0.37))).toBeCloseTo(0.37, 12);
+  });
+
+  it('gives d from t, Hedges’s correction, and the F-based r family of the questions', () => {
+    // question 7 (19 per group): t sqrt(2/19) = 0.694; MOTE's 2t / sqrt(df) = 0.713
+    expect(dFromT(2.14, 19, 19)).toBeCloseTo(0.6943077, 7);
+    // exact J (gamma functions) and the familiar approximation 1 - 3 / (4 df - 1)
+    expect(hedgesJ(18)).toBeCloseTo(0.9576464, 7);
+    expect(hedgesJ(38)).toBeCloseTo(0.9801104, 7);
+    expect(hedgesJ(18)).toBeCloseTo(1 - 3 / (4 * 18 - 1), 3);
+    // F(1, 38) = 7.21: 0.16; F(2, 122) = 4.13: 0.063 (question 8), omega 0.048 (question 9), epsilon 0.048
+    expect(etaPartial(7.21, 1, 38)).toBeCloseTo(0.159478, 6);
+    expect(etaPartial(4.13, 2, 122)).toBeCloseTo(0.06341164, 8);
+    expect(omegaPartial(4.13, 2, 122)).toBeCloseTo(0.0476916, 7);
+    expect(epsilonPartial(4.13, 2, 122)).toBeCloseTo(0.04805773, 8);
+  });
+
+  it('gives the chapter’s interaction effects: cross-over twice the ordinal', () => {
+    expect(
+      interactionF(
+        [
+          [1, 0],
+          [0, 1],
+        ],
+        2,
+      ),
+    ).toBeCloseTo(0.25, 12);
+    expect(
+      interactionF(
+        [
+          [1, 0],
+          [0, 0],
+        ],
+        2,
+      ),
+    ).toBeCloseTo(0.125, 12);
+    // and a main effect alone has no interaction
+    expect(
+      interactionF(
+        [
+          [1, 1],
+          [0, 0],
+        ],
+        2,
+      ),
+    ).toBeCloseTo(0, 12);
+  });
+
+  it('inflates effect sizes selected for significance, as the truncated noncentral t says', () => {
+    // R: E[d | t > t_crit] by integrating the noncentral t: n = 50, δ = .5: 0.6059 (all studies: 0.5039);
+    // n = 20, δ = .3: 0.8206
+    const tc = (n: number) => tCrit(0.05, 2 * n - 2) * Math.sqrt(2 / n);
+    const sigMean = (n: number, delta: number, seed: number) => {
+      const d = simulateEffects(n, delta, 40000, seed);
+      let sum = 0;
+      let k = 0;
+      let all = 0;
+      for (const v of d) {
+        all += v;
+        if (v > tc(n)) {
+          sum += v;
+          k++;
+        }
+      }
+      return { sig: sum / k, all: all / d.length, power: k / d.length };
+    };
+    const a = sigMean(50, 0.5, 5);
+    expect(Math.abs(a.sig - 0.6059057)).toBeLessThan(0.005);
+    expect(Math.abs(a.all - 0.5038676)).toBeLessThan(0.005);
+    expect(Math.abs(a.power - 0.6968888)).toBeLessThan(0.01);
+    const b = sigMean(20, 0.3, 6);
+    expect(Math.abs(b.sig - 0.8205609)).toBeLessThan(0.01);
   });
 });

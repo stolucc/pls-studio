@@ -223,6 +223,8 @@ export function Histogram({
   xLabel,
   lo = 0,
   hi = 1,
+  hot,
+  labelPeak = true,
 }: {
   counts: number[];
   /** Height of the reference line, in counts. */
@@ -233,6 +235,10 @@ export function Histogram({
   xLabel: string;
   lo?: number;
   hi?: number;
+  /** Bars drawn in the highlight colour, in place of `highlight` (e.g. the significant effect sizes). */
+  hot?: boolean[];
+  /** Label a towering bar with its share of p-values (off for histograms of other quantities). */
+  labelPeak?: boolean;
 }) {
   const W = 420;
   const H = 220;
@@ -244,7 +250,7 @@ export function Histogram({
   const ticks = [lo, (lo + hi) / 2, hi];
   const total = counts.reduce((a, b) => a + b, 0) || 1;
   const yTicks = percentTicks((100 * Math.max(...counts, reference ?? 0)) / total);
-  const peak = towering(counts);
+  const peak = labelPeak ? towering(counts) : -1;
   return (
     <figure className="lesson-scatter lesson-hist">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
@@ -262,7 +268,7 @@ export function Histogram({
         {counts.map((c, i) => (
           <rect
             key={i}
-            className={i < highlight ? 'bar hot' : 'bar'}
+            className={(hot ? hot[i] : i < highlight) ? 'bar hot' : 'bar'}
             x={pad.l + i * bw + 1}
             y={sy(c)}
             width={Math.max(bw - 2, 1)}

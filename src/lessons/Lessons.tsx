@@ -10,6 +10,7 @@ import { Inference1 } from './inference1';
 import { Inference2 } from './inference2';
 import { Inference3 } from './inference3';
 import { Inference4 } from './inference4';
+import { Inference5 } from './inference5';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -92,7 +93,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Effect sizes',
     summary: 'Cohen’s d, r and η², and what they mean',
-    Body: null,
+    Body: Inference5,
   },
   {
     id: 'cis',
