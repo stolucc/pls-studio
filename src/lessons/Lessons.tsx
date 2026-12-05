@@ -11,6 +11,7 @@ import { Inference2 } from './inference2';
 import { Inference3 } from './inference3';
 import { Inference4 } from './inference4';
 import { Inference5 } from './inference5';
+import { Inference6 } from './inference6';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -100,7 +101,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Confidence intervals',
     summary: 'What 95% means, and the dance of the intervals',
-    Body: null,
+    Body: Inference6,
   },
   {
     id: 'samplesize',

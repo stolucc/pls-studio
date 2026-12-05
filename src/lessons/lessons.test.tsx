@@ -2,8 +2,8 @@
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
 // exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
 // statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
-// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates, the effect sizes (the numbers
-// themselves:
+// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates, the effect sizes, the confidence intervals (the
+// numbers themselves:
 // inference.test.ts).
 
 import { act } from 'react';
@@ -287,6 +287,38 @@ describe('the lessons', () => {
     const [allMean, sigMean] = [...means.matchAll(/(\d+\.\d+)/g)].map((m) => Number(m[1]));
     expect(Math.abs(allMean - 0.504)).toBeLessThan(0.01);
     expect(Math.abs(sigMean - 0.606)).toBeLessThan(0.01);
+    unmount();
+  });
+
+  it('confidence intervals: coverage, the calculator, overlap, capture, the SD and d intervals', () => {
+    act(() => openLessons('cis'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    const captions = () => [...host.querySelectorAll('figcaption')].map((f) => f.textContent ?? '');
+    // the long run covers about 95%; new samples change the shown ones
+    const cover = captions().find((c) => c.includes('intervals contain'))!;
+    const share = Number(cover.match(/samples, (\d+\.\d)%/)![1]);
+    expect(Math.abs(share - 95)).toBeLessThan(0.5);
+    click(button(host, 'New samples'));
+    // question 5: upper limit 10.45
+    expect(has(', 10.45]; 95% prediction')).toBe(true);
+    // Lakens's overlap example: difference 2.6, [0.49, 4.68], p = 0.016
+    expect(
+      captions().some((c) => c.includes('Difference 2.58, 95% CI [0.49, 4.68], p = 0.016')),
+    ).toBe(true);
+    // the set.seed(1000) sample captures 42.1%
+    expect(has('[89.19, 99.34] captures 42.1%')).toBe(true);
+    // the pilot SD table: 86, 123, 189 per group
+    const table = [...host.querySelectorAll('.lesson-outcomes')].find((t) =>
+      t.textContent?.includes('90% power'),
+    )!;
+    expect([...table.querySelectorAll('tbody tr td:last-child')].map((c) => c.textContent)).toEqual(
+      ['86', '123', '189'],
+    );
+    // MOTE's d_s = -0.41 [-0.72, -0.09]
+    expect(has('ds = -0.41, 95% CI [-0.72, -0.09]')).toBe(true);
     unmount();
   });
 });

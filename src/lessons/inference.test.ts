@@ -3,11 +3,22 @@
 // his 200 studies, Ioannidis's (2005) PPV with bias, and the Type 1 error of optional stopping with and without
 // Pocock's correction (mvtnorm::pmvnorm on the looks' correlated z statistics: 0.0831 for two looks, 0.1416 for five;
 // 0.0500, 0.0498, 0.0505 and 0.0494 with Pocock's alphas), and the likelihoods of chapter 3 (R's dbinom and dt
-// with ncp; Lakens & Etz 2017), and the beta updating of chapter 4 (dbeta, qbeta, binom::binom.bayes), and the effect sizes of chapter 6.
+// with ncp; Lakens & Etz 2017), and the beta updating of chapter 4 (dbeta, qbeta, binom::binom.bayes), the effect sizes of chapter 6, and
+// the confidence intervals of chapter 7 (Lakens's own chunks run in R: MOTE/MBESS, pwr, qchisq, his capture script).
 
 import { describe, expect, it } from 'vitest';
 import {
   betaUpdate,
+  capture,
+  dInterval,
+  meanInterval,
+  predictionInterval,
+  ptNoncentral,
+  qchisq,
+  sampleIntervals,
+  sdInterval,
+  tTestPower,
+  tTestSampleSize,
   cohenU3,
   dFromT,
   dToR,
@@ -354,5 +365,70 @@ describe('effect sizes (lesson 5)', () => {
     expect(Math.abs(a.power - 0.6968888)).toBeLessThan(0.01);
     const b = sigMean(20, 0.3, 6);
     expect(Math.abs(b.sig - 0.8205609)).toBeLessThan(0.01);
+  });
+});
+
+describe('confidence intervals (lesson 6)', () => {
+  it('gives R’s noncentral t distribution, chi-square quantiles and t-test power', () => {
+    // pt(2.1, 18, 1), pt(-0.7, 5, 2), pt(3, 98, 2.5), pt(1.5, 38, 1.58), pt(0.2, 2, 0.3)
+    expect(ptNoncentral(2.1, 18, 1)).toBeCloseTo(0.8441666587, 9);
+    expect(ptNoncentral(-0.7, 5, 2)).toBeCloseTo(0.004533338058, 10);
+    expect(ptNoncentral(3, 98, 2.5)).toBeCloseTo(0.6848733669, 9);
+    expect(ptNoncentral(1.5, 38, 1.58)).toBeCloseTo(0.464685791, 9);
+    expect(ptNoncentral(0.2, 2, 0.3)).toBeCloseTo(0.4513256522, 9);
+    // qchisq(.025, 19), qchisq(.975, 99), qchisq(.5, 3)
+    expect(qchisq(0.025, 19)).toBeCloseTo(8.906516482, 8);
+    expect(qchisq(0.975, 99)).toBeCloseTo(128.4219886, 7);
+    expect(qchisq(0.5, 3)).toBeCloseTo(2.365973884, 8);
+    // power.t.test(n = 50, delta = .5, strict = TRUE), n = 20, delta = .8
+    expect(tTestPower(50, 0.5)).toBeCloseTo(0.6968934055, 8);
+    expect(tTestPower(20, 0.8)).toBeCloseTo(0.6934041966, 8);
+  });
+
+  it('gives the chapter’s intervals for a mean, a prediction and Cohen’s d', () => {
+    // question 5: 7.5 ± 2.093 · 6.3 / √20, upper 10.45
+    expect(meanInterval(7.5, 6.3, 20)[1]).toBeCloseTo(7.5 + 2.093024 * (6.3 / Math.sqrt(20)), 5);
+    expect(predictionInterval(100, 15, 20)[1]).toBeCloseTo(
+      100 + 2.093024 * 15 * Math.sqrt(1.05),
+      4,
+    );
+    // MOTE::d_ind_t(1.7, 2.1, 1.01, 0.96, 77, 78): d = -0.41, 95% CI [-0.72, -0.09] (the noncentral t, as MBESS)
+    const sp = Math.sqrt((76 * 1.01 ** 2 + 77 * 0.96 ** 2) / 153);
+    const d = (1.7 - 2.1) / sp;
+    expect(d).toBeCloseTo(-0.406028, 6);
+    const [lo, hi] = dInterval(d, 77, 78);
+    expect(lo).toBeCloseTo(-0.7235049, 6);
+    expect(hi).toBeCloseTo(-0.08725143, 6);
+  });
+
+  it('gives the standard deviation intervals and the power analyses of questions 9 to 14', () => {
+    // Lakens's chunk: n = 100, SD 1: [0.878, 1.162]; SD 2: [1.76, 2.32]; n = 20: [0.76, 1.46]; n = 50, SD 1.2: [1.002, 1.495]
+    const close = (got: [number, number], want: [number, number]) => {
+      expect(got[0]).toBeCloseTo(want[0], 6);
+      expect(got[1]).toBeCloseTo(want[1], 6);
+    };
+    close(sdInterval(1, 100), [0.8780068, 1.161675]);
+    close(sdInterval(2, 100), [1.756014, 2.323351]);
+    close(sdInterval(1, 20), [0.7604904, 1.460572]);
+    close(sdInterval(1.2, 50), [1.002401, 1.49536]);
+    // question 11: the upper limit first falls below 1.05 at n = 849
+    expect(sdInterval(1, 848)[1]).toBeGreaterThan(1.05);
+    expect(sdInterval(1, 849)[1]).toBeLessThan(1.05);
+    // question 14: pwr.t.test(power = .9) with d from the SD limits: 86 and 189 per group; the true SD: 123
+    const [l, u] = sdInterval(1.2, 50);
+    expect(tTestSampleSize(0.5 / l, 0.9)).toBe(86);
+    expect(tTestSampleSize(0.5 / u, 0.9)).toBe(189);
+    expect(tTestSampleSize(0.5 / 1.2, 0.9)).toBe(123);
+  });
+
+  it('covers the true mean 95% of the time, and captures 83.4% of future means on average', () => {
+    const ints = sampleIntervals(20, 100, 15, 20000, 3);
+    const covered = ints.filter((c) => c.lo < 100 && c.hi > 100).length / ints.length;
+    expect(Math.abs(covered - 0.95)).toBeLessThan(0.005);
+    // Lakens's question 8 (set.seed(1000)): the interval [89.19, 99.34] captures 42.1% of future means
+    expect(capture(89.19448, 99.33544, 100, 15, 20)).toBeCloseTo(0.4208334, 5);
+    // the average capture of t intervals with n = 20 (R, 200,000 samples: 0.8447; for z, and large n, 0.8342)
+    const mean = ints.reduce((a, c) => a + capture(c.lo, c.hi, 100, 15, 20), 0) / ints.length;
+    expect(Math.abs(mean - 0.8447)).toBeLessThan(0.004);
   });
 });

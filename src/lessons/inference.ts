@@ -13,8 +13,19 @@
 //   factor, credible intervals, and prior odds times Bayes factor.
 // - Effect sizes (chapter 6): the d and r families, their conversions and bias corrections, interaction effects,
 //   and the inflation of effect sizes selected for significance.
+// - Confidence intervals (chapter 7): intervals for a mean, a prediction, a standard deviation and Cohen's d (by
+//   the noncentral t), capture percentages, and t-test power.
 
-import { bisect, incBeta, lnGamma, mulberry32, pnorm, qnorm, tTestP } from '../engine/stats';
+import {
+  bisect,
+  chisqCdf,
+  incBeta,
+  lnGamma,
+  mulberry32,
+  pnorm,
+  qnorm,
+  tTestP,
+} from '../engine/stats';
 
 /** A seeded source of standard normal and gamma draws. */
 export function randomSource(seed: number) {
@@ -369,6 +380,118 @@ export function simulateEffects(
     const diff = delta + se * r.normal();
     const s2 = (2 * r.gamma(df / 2)) / df;
     out[i] = diff / Math.sqrt(s2);
+  }
+  return out;
+}
+
+/**
+ * Distribution function of the noncentral t (R's pt(t, df, ncp)): P(T ≤ t) = E[Φ(t·S − ncp)] over S² = χ²(df) / df, one
+ * integral by Simpson's rule as in dtNoncentral.
+ */
+export function ptNoncentral(t: number, df: number, ncp: number): number {
+  const logC = Math.LN2 + (df / 2) * Math.log(df / 2) - lnGamma(df / 2);
+  const f = (s: number) =>
+    s <= 0 ? 0 : Math.exp(logC + (df - 1) * Math.log(s) - (df * s * s) / 2) * pnorm(t * s - ncp);
+  const hi = Math.max(6, 1 + 15 / Math.sqrt(2 * df));
+  const steps = 4000;
+  const h = hi / steps;
+  let sum = f(0) + f(hi);
+  for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(i * h);
+  return Math.min(1, Math.max(0, (sum * h) / 3));
+}
+
+/** Confidence interval for Cohen's d_s of two groups, by inverting the noncentral t in its noncentrality (as MBESS). */
+export function dInterval(d: number, n1: number, n2: number, level = 0.95): [number, number] {
+  const df = n1 + n2 - 2;
+  const k = Math.sqrt(1 / n1 + 1 / n2);
+  const t = d / k;
+  const a = (1 - level) / 2;
+  const span = Math.abs(t) + 40;
+  const lower = bisect((ncp) => ptNoncentral(t, df, ncp) - (1 - a), t - span, t + span, 1e-9);
+  const upper = bisect((ncp) => ptNoncentral(t, df, ncp) - a, t - span, t + span, 1e-9);
+  return [lower * k, upper * k];
+}
+
+/** Power of a two-sided two-sample t-test with n per group for a true d (R's power.t.test, strict = TRUE). */
+export function tTestPower(n: number, d: number, alpha = 0.05): number {
+  const df = 2 * n - 2;
+  const tc = tCrit(alpha, df);
+  const ncp = d * Math.sqrt(n / 2);
+  return 1 - ptNoncentral(tc, df, ncp) + ptNoncentral(-tc, df, ncp);
+}
+
+/** Smallest whole n per group with at least the given power (pwr.t.test's n, rounded up). */
+export function tTestSampleSize(d: number, power: number, alpha = 0.05): number {
+  // pwr solves for a continuous n; its rounding up is the first whole n reaching the power, found by bisection
+  let lo = 2;
+  let hi = 2;
+  while (tTestPower(hi, d, alpha) < power) hi *= 2;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (tTestPower(mid, d, alpha) >= power) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/** Chi-square quantile (R's qchisq), by bisection on the regularised incomplete gamma. */
+export const qchisq = (p: number, df: number) =>
+  bisect((x) => chisqCdf(x, df) - p, 0, df + 50 * Math.sqrt(2 * df) + 100, 1e-12);
+
+/** Confidence interval for a standard deviation from n observations (the chi-square interval of Lakens's chunk). */
+export function sdInterval(sd: number, n: number, level = 0.95): [number, number] {
+  const a = (1 - level) / 2;
+  return [
+    sd * Math.sqrt((n - 1) / qchisq(1 - a, n - 1)),
+    sd * Math.sqrt((n - 1) / qchisq(a, n - 1)),
+  ];
+}
+
+/** Confidence interval for a mean: M ± t(df, 1 − α/2) · SD / √n. */
+export function meanInterval(m: number, sd: number, n: number, level = 0.95): [number, number] {
+  const h = tCrit(1 - level, n - 1) * (sd / Math.sqrt(n));
+  return [m - h, m + h];
+}
+
+/** Prediction interval for one future observation: M ± t(df, 1 − α/2) · SD · √(1 + 1/n). */
+export function predictionInterval(
+  m: number,
+  sd: number,
+  n: number,
+  level = 0.95,
+): [number, number] {
+  const h = tCrit(1 - level, n - 1) * sd * Math.sqrt(1 + 1 / n);
+  return [m - h, m + h];
+}
+
+/** Share of future sample means (true μ, σ, n) inside the interval [lo, hi]: the capture percentage of one interval. */
+export const capture = (lo: number, hi: number, mu: number, sigma: number, n: number) =>
+  pnorm((hi - mu) / (sigma / Math.sqrt(n))) - pnorm((lo - mu) / (sigma / Math.sqrt(n)));
+
+/** Means of `sims` samples of n from N(μ, σ) with their 95% (or `level`) t intervals. */
+export function sampleIntervals(
+  n: number,
+  mu: number,
+  sigma: number,
+  sims: number,
+  seed: number,
+  level = 0.95,
+): { mean: number; lo: number; hi: number }[] {
+  const r = randomSource(seed);
+  const tc = tCrit(1 - level, n - 1);
+  const out: { mean: number; lo: number; hi: number }[] = [];
+  for (let s = 0; s < sims; s++) {
+    let sum = 0;
+    let sq = 0;
+    for (let i = 0; i < n; i++) {
+      const x = mu + sigma * r.normal();
+      sum += x;
+      sq += x * x;
+    }
+    const m = sum / n;
+    const sd = Math.sqrt((sq - n * m * m) / (n - 1));
+    const h = (tc * sd) / Math.sqrt(n);
+    out.push({ mean: m, lo: m - h, hi: m + h });
   }
   return out;
 }

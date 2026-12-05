@@ -467,6 +467,93 @@ export function Curves({
   );
 }
 
+export interface IntervalRow {
+  label?: string;
+  est: number;
+  lo: number;
+  hi: number;
+  /** A row that misses the reference value (drawn dashed and hollow), or a summary drawn as a diamond. */
+  kind?: 'miss' | 'summary';
+}
+
+/**
+ * Estimates with intervals, one row each (a forest plot, or many simulated confidence intervals), with a vertical line
+ * at a reference value.
+ */
+export function Intervals({
+  rows,
+  reference,
+  lo,
+  hi,
+  xLabel,
+  title,
+  rowHeight = 18,
+}: {
+  rows: IntervalRow[];
+  reference?: number;
+  lo: number;
+  hi: number;
+  xLabel: string;
+  title: string;
+  rowHeight?: number;
+}) {
+  const labelled = rows.some((r) => r.label);
+  const W = 420;
+  const pad = { l: labelled ? 90 : 16, r: 16, t: 8, b: 34 };
+  const H = pad.t + pad.b + rows.length * rowHeight;
+  const sx = (v: number) =>
+    pad.l + ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * (W - pad.l - pad.r);
+  const cy = (i: number) => pad.t + (i + 0.5) * rowHeight;
+  return (
+    <figure className="lesson-scatter lesson-intervals">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        {reference !== undefined && (
+          <line
+            className="reference"
+            x1={sx(reference)}
+            x2={sx(reference)}
+            y1={pad.t}
+            y2={H - pad.b}
+          />
+        )}
+        {rows.map((r, i) => (
+          <g key={i} className={r.kind ?? 'hit'}>
+            <title>
+              {r.label ? `${r.label}: ` : ''}
+              {fmt(r.est, 2)} [{fmt(r.lo, 2)}, {fmt(r.hi, 2)}]
+            </title>
+            {r.label && (
+              <text className="axis-label" x={pad.l - 6} y={cy(i) + 4} textAnchor="end">
+                {r.label}
+              </text>
+            )}
+            {r.kind === 'summary' ? (
+              <polygon
+                points={`${sx(r.lo)},${cy(i)} ${sx(r.est)},${cy(i) - rowHeight * 0.35} ${sx(r.hi)},${cy(i)} ${sx(r.est)},${cy(i) + rowHeight * 0.35}`}
+              />
+            ) : (
+              <>
+                <line x1={sx(r.lo)} x2={sx(r.hi)} y1={cy(i)} y2={cy(i)} />
+                <circle cx={sx(r.est)} cy={cy(i)} r={Math.min(4, rowHeight * 0.3)} />
+              </>
+            )}
+          </g>
+        ))}
+        <line className="axis" x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} />
+        {rangeTicks(lo, hi).map((t) => (
+          <text key={t} className="axis-label" x={sx(t)} y={H - pad.b + 14} textAnchor="middle">
+            {short(t)}
+          </text>
+        ))}
+        <text className="axis-label" x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle">
+          {xLabel}
+        </text>
+      </svg>
+      <figcaption>{title}</figcaption>
+    </figure>
+  );
+}
+
 /** A bin edge without trailing zeros: 0, 0.05, 0.25. */
 const short = (v: number) => String(Number(v.toFixed(3)));
 

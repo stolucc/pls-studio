@@ -396,3 +396,31 @@
   align-items: center;
   gap: 5px;
 }
+
+.lesson-intervals {
+  flex: 1 1 420px;
+  max-width: 520px;
+}
+.lesson-intervals .reference {
+  stroke: var(--text-2);
+  stroke-dasharray: 4 3;
+}
+.lesson-intervals line:not(.reference):not(.axis) {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.lesson-intervals circle {
+  fill: var(--accent);
+}
+.lesson-intervals .miss line {
+  stroke: var(--warn);
+  stroke-dasharray: 3 2;
+}
+.lesson-intervals .miss circle {
+  fill: var(--surface, #fff);
+  stroke: var(--warn);
+  stroke-width: 1.5;
+}
+.lesson-intervals .summary polygon {
+  fill: var(--text);
+}
