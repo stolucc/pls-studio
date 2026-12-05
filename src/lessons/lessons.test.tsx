@@ -2,7 +2,7 @@
 // The lessons (Lessons.tsx): opened from the Help menu, lesson 1's table recomputes as the reader edits it, the
 // exercises check answers, lesson 2's sliders move what the model implies, and Escape closes the panel. The
 // statistical-inference track: its own menu entry, the p-value computed by hand, the questions, the 200 studies and
-// optional stopping with Pocock's correction, the likelihood lesson's ratios (the numbers themselves:
+// optional stopping with Pocock's correction, the likelihood lesson's ratios, the Bayes lesson's updates (the numbers themselves:
 // inference.test.ts).
 
 import { act } from 'react';
@@ -223,6 +223,31 @@ describe('the lessons', () => {
     expect(formulas().some((f) => f?.includes('= 4.63 (weak evidence)'))).toBe(true);
     // t = 1.5 with 20 per group: d = .5 three times as likely as d = 0
     expect(formulas().some((f) => f?.includes('L(d = 0.50) / L(d = 0) = 3.02'))).toBe(true);
+    unmount();
+  });
+
+  it('Bayesian statistics: the four buyers’ updates, the skeptic’s 90 heads, and prior times Bayes factor', () => {
+    act(() => openLessons('bayes'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () => [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent);
+    const has = (text: string) => formulas().some((f) => f?.includes(text));
+    const caption = () => host.querySelector('.lesson-curves figcaption')?.textContent;
+    // the newborn: Beta(11, 11), Savage–Dickey 3.70 at p = .5, credible interval as binom.bayes
+    expect(has('= 3.7 (BF₀₁')).toBe(true);
+    expect(caption()).toBe('Posterior mean 0.500, 95% credible interval [0.298, 0.702]');
+    click(button(host, 'True believer'));
+    expect(has('= 5.14 (BF₀₁')).toBe(true);
+    click(button(host, 'Extreme skeptic, 90 of 100'));
+    expect(caption()).toBe('Posterior mean 0.633, 95% credible interval [0.578, 0.687]');
+    expect(has('BF₁₀ = 41,384, strong')).toBe(true);
+    // telepathy: 1 in 1000, BF 14
+    click(button(host, '0.001'));
+    click(
+      [...host.querySelectorAll('[aria-label="Bayes factor"] button')].find(
+        (e) => e.textContent === '14',
+      )!,
+    );
+    expect(has('posterior P(H1 | D) = 1.4%')).toBe(true);
     unmount();
   });
 });

@@ -9,8 +9,10 @@
 // - Optional stopping (chapter 2): looking at the data after every batch and stopping at the first p below alpha.
 // - Likelihoods (chapter 3): the binomial likelihood of a coin or of a set of studies, and the likelihood of a true
 //   difference given an observed t (the noncentral t density).
+// - Bayesian statistics (chapter 4): beta priors and posteriors of a binomial probability, the Savage–Dickey Bayes
+//   factor, credible intervals, and prior odds times Bayes factor.
 
-import { bisect, lnGamma, mulberry32, tTestP } from '../engine/stats';
+import { bisect, incBeta, lnGamma, mulberry32, tTestP } from '../engine/stats';
 
 /** A seeded source of standard normal and gamma draws. */
 export function randomSource(seed: number) {
@@ -247,3 +249,52 @@ export function dtNoncentral(t: number, df: number, ncp: number): number {
 /** Likelihood of a true standardised difference d, given t observed in two groups of n (the noncentral t density). */
 export const tLikelihood = (t: number, n: number, d: number) =>
   dtNoncentral(t, 2 * n - 2, d * Math.sqrt(n / 2));
+
+/** Beta density (R's dbeta); Infinity at an edge where a shape below 1 makes it unbounded. */
+export function dbeta(x: number, a: number, b: number): number {
+  if (x < 0 || x > 1) return 0;
+  const logB = lnGamma(a) + lnGamma(b) - lnGamma(a + b);
+  // (x^0 = 1 at the edges, as in R)
+  const left = a === 1 ? 0 : (a - 1) * Math.log(x);
+  const right = b === 1 ? 0 : (b - 1) * Math.log(1 - x);
+  return Math.exp(left + right - logB);
+}
+
+/** Beta quantile (R's qbeta), by bisection on the regularised incomplete beta. */
+export const qbeta = (q: number, a: number, b: number) =>
+  bisect((x) => incBeta(x, a, b) - q, 0, 1, 1e-13);
+
+export interface BetaUpdate {
+  /** Posterior shapes: prior α plus heads, prior β plus tails. */
+  a: number;
+  b: number;
+  mean: number;
+  /** Central 95% credible interval. */
+  lower: number;
+  upper: number;
+  /**
+   * Savage–Dickey: posterior density over prior density at p0, how much more (above 1) or less (below 1) one believes
+   * in the point hypothesis p = p0 after the data. As a Bayes factor of p = p0 against the prior model, BF01.
+   */
+  bf01: number;
+}
+
+/** Updates a Beta(a, b) prior with x heads in n flips. */
+export function betaUpdate(a: number, b: number, n: number, x: number, p0: number): BetaUpdate {
+  const pa = a + x;
+  const pb = b + n - x;
+  return {
+    a: pa,
+    b: pb,
+    mean: pa / (pa + pb),
+    lower: qbeta(0.025, pa, pb),
+    upper: qbeta(0.975, pa, pb),
+    bf01: dbeta(p0, pa, pb) / dbeta(p0, a, b),
+  };
+}
+
+/** Posterior probability of H1 from its prior probability and BF10 (posterior odds = BF10 × prior odds). */
+export function posteriorProbability(prior: number, bf10: number): number {
+  const odds = (prior / (1 - prior)) * bf10;
+  return odds / (1 + odds);
+}

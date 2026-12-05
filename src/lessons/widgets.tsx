@@ -365,6 +365,7 @@ export function Curves({
   title,
   lo,
   hi,
+  yCap,
 }: {
   series: CurveSeries[];
   markers?: CurveMarker[];
@@ -373,15 +374,18 @@ export function Curves({
   title: string;
   lo: number;
   hi: number;
+  /** Top of the y-axis, clipping taller curves (a beta density unbounded at an edge); default the tallest value. */
+  yCap?: number;
 }) {
   const W = 420;
   const H = 230;
   const pad = { l: 52, r: 22, t: 22, b: 34 };
   let yMax = 0;
   for (const c of series) for (const v of c.y) if (Number.isFinite(v)) yMax = Math.max(yMax, v);
+  if (yCap !== undefined) yMax = Math.min(yMax, yCap);
   const top = yMax * 1.1 || 1;
   const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
-  const sy = (v: number) => H - pad.b - (v / top) * (H - pad.t - pad.b);
+  const sy = (v: number) => H - pad.b - (Math.min(v, top) / top) * (H - pad.t - pad.b);
   const path = (c: CurveSeries) =>
     c.x
       .map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(v).toFixed(1)},${sy(c.y[i]).toFixed(1)}`)

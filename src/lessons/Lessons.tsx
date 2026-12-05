@@ -9,6 +9,7 @@ import { Lesson2 } from './lesson2';
 import { Inference1 } from './inference1';
 import { Inference2 } from './inference2';
 import { Inference3 } from './inference3';
+import { Inference4 } from './inference4';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -84,7 +85,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Bayesian statistics',
     summary: 'Priors, Bayes factors and updating beliefs',
-    Body: null,
+    Body: Inference4,
   },
   {
     id: 'effectsizes',

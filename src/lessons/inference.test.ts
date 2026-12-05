@@ -3,11 +3,13 @@
 // his 200 studies, Ioannidis's (2005) PPV with bias, and the Type 1 error of optional stopping with and without
 // Pocock's correction (mvtnorm::pmvnorm on the looks' correlated z statistics: 0.0831 for two looks, 0.1416 for five;
 // 0.0500, 0.0498, 0.0505 and 0.0494 with Pocock's alphas), and the likelihoods of chapter 3 (R's dbinom and dt
-// with ncp; Lakens & Etz 2017).
+// with ncp; Lakens & Etz 2017), and the beta updating of chapter 4 (dbeta, qbeta, binom::binom.bayes).
 
 import { describe, expect, it } from 'vitest';
 import {
+  betaUpdate,
   criticalDifference,
+  dbeta,
   dbinom,
   dtNoncentral,
   mixedResults,
@@ -16,6 +18,8 @@ import {
   histogram,
   optionalStopping,
   POCOCK_05,
+  posteriorProbability,
+  qbeta,
   shareBelow,
   simulatePValues,
   studyOutcomes,
@@ -190,5 +194,55 @@ describe('likelihoods (lesson 3)', () => {
     // n = 20 per group, t = 1.5 (p = .142): d = .5 is 3.02 times as likely as d = 0; at n = 50, t = 2.1: 8.10
     expect(tLikelihood(1.5, 20, 0.5) / tLikelihood(1.5, 20, 0)).toBeCloseTo(3.018427678, 6);
     expect(tLikelihood(2.1, 50, 0.5) / tLikelihood(2.1, 50, 0)).toBeCloseTo(8.097341288, 6);
+  });
+});
+
+describe('Bayesian statistics (lesson 4)', () => {
+  it('gives R’s beta density and quantiles', () => {
+    // dbeta(.3, 2.5, 4), dbeta(.62, 190, 110), dbeta(.1, 1, .5), dbeta(.9, 190, 110)
+    expect(dbeta(0.3, 2.5, 4)).toBeCloseTo(2.034267253, 8);
+    expect(dbeta(0.62, 190, 110)).toBeCloseTo(12.60265196, 7);
+    expect(dbeta(0.1, 1, 0.5)).toBeCloseTo(0.5270462767, 9);
+    expect(dbeta(0.9, 190, 110) / 3.11784758e-32).toBeCloseTo(1, 6);
+    expect(dbeta(0.4, 1, 1)).toBeCloseTo(1, 14);
+    expect(dbeta(1, 1, 0.5)).toBe(Infinity);
+    // qbeta(.025, 1, .5), qbeta(.975, 11, 10.5), qbeta(.5, 4, 4)
+    expect(qbeta(0.025, 1, 0.5)).toBeCloseTo(0.049375, 10);
+    expect(qbeta(0.975, 11, 10.5)).toBeCloseTo(0.714918161, 8);
+    expect(qbeta(0.5, 4, 4)).toBeCloseTo(0.5, 10);
+  });
+
+  it('updates the newborn’s uniform prior as binom.bayes does, with Savage–Dickey 3.70 at p = .5', () => {
+    const u = betaUpdate(1, 1, 20, 10, 0.5);
+    expect([u.a, u.b, u.mean]).toEqual([11, 11, 0.5]);
+    // binom.bayes(10, 20, type = "central"): 0.2978068, 0.7021932
+    expect(u.lower).toBeCloseTo(0.2978068388, 9);
+    expect(u.upper).toBeCloseTo(0.7021931612, 9);
+    expect(u.bf01).toBeCloseTo(3.700138092, 8);
+  });
+
+  it('gives the chapter’s other priors and questions', () => {
+    // question 1: the believer's Beta(1, .5) becomes Beta(11, 10.5); question 2: Beta(150, 150)
+    expect(betaUpdate(1, 0.5, 20, 10, 0.5)).toMatchObject({ a: 11, b: 10.5 });
+    expect(betaUpdate(100, 100, 100, 50, 0.5)).toMatchObject({ a: 150, b: 150 });
+    // question 3: at p = .675 the newborn's belief hardly changes; question 4: the skeptic's 1.05
+    expect(betaUpdate(1, 1, 20, 10, 0.675).bf01).toBeCloseTo(1.001588165, 8);
+    expect(betaUpdate(100, 100, 20, 10, 0.5).bf01).toBeCloseTo(1.048928036, 8);
+    // the skeptic seeing 90 of 100: belief in a fair coin all but gone, posterior mean .633
+    const s = betaUpdate(100, 100, 100, 90, 0.5);
+    expect(s.bf01 / 2.416404829e-5).toBeCloseTo(1, 6);
+    expect(s.mean).toBeCloseTo(0.6333333333, 10);
+    expect(s.lower).toBeCloseTo(0.5780948055, 8);
+    expect(s.upper).toBeCloseTo(0.686887845, 8);
+    // question 5: 18 of 20 with a uniform prior, posterior mean 19/22 below the observed .9
+    expect(betaUpdate(1, 1, 20, 18, 0.5).mean).toBeCloseTo(0.8636363636, 10);
+  });
+
+  it('turns prior odds into posterior odds with the Bayes factor', () => {
+    expect(posteriorProbability(0.5, 3)).toBeCloseTo(0.75, 12);
+    expect(posteriorProbability(0.5, 10)).toBeCloseTo(0.9090909091, 10);
+    expect(posteriorProbability(0.1, 10)).toBeCloseTo(0.5263157895, 10);
+    // telepathy: a prior of 1 in 1000 and BF 14 leave 1.4%
+    expect(posteriorProbability(0.001, 14)).toBeCloseTo(0.01382033564, 10);
   });
 });
