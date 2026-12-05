@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HelpMenu } from '../components/tour/TourEntry';
 import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
+import { Histogram, percentTicks, towering } from './widgets';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -196,5 +197,33 @@ describe('the lessons', () => {
     click(pocock.querySelector('input')!);
     expect(share()).not.toBe(before);
     unmount();
+  });
+});
+
+describe('histogram axis and label', () => {
+  it('puts round percent gridlines on the y-axis', () => {
+    expect(percentTicks(57.5)).toEqual([20, 40]);
+    expect(percentTicks(5.75)).toEqual([2, 4]);
+    expect(percentTicks(3)).toEqual([1, 2, 3]);
+    expect(percentTicks(115)).toEqual([50, 100]);
+  });
+
+  it('labels a towering bar, and no bar of a flat histogram', () => {
+    expect(towering([12000, 1800, 900, 5300])).toBe(0);
+    expect(towering([1000, 980, 1020, 1000])).toBe(-1);
+    expect(towering([0, 0, 0])).toBe(-1);
+  });
+
+  it('draws the label with the bar’s share of all studies', () => {
+    const counts = [10000, ...new Array<number>(19).fill(10000 / 19)];
+    const m = mount(<Histogram counts={counts} title="t" xLabel="p" />);
+    const label = m.host.querySelector('.bar-label');
+    expect(label?.textContent).toBe('50.0% of studies: p 0–0.05');
+    const ticks = [...m.host.querySelectorAll('.axis-label')].map((t) => t.textContent);
+    expect(ticks).toContain('20%');
+    expect(ticks).toContain('40%');
+    expect(ticks).not.toContain('60%');
+    expect(ticks).toContain('0.5');
+    m.unmount();
   });
 });

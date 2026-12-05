@@ -237,13 +237,28 @@ export function Histogram({
   const W = 420;
   const H = 220;
   const pad = { l: 44, r: 22, t: 10, b: 34 };
-  const top = Math.max(...counts, reference ?? 0) * 1.08 || 1;
+  // (headroom above the tallest bar for its label)
+  const top = Math.max(...counts, reference ?? 0) * 1.15 || 1;
   const bw = (W - pad.l - pad.r) / counts.length;
   const sy = (v: number) => H - pad.b - (v / top) * (H - pad.t - pad.b);
   const ticks = [lo, (lo + hi) / 2, hi];
+  const total = counts.reduce((a, b) => a + b, 0) || 1;
+  const yTicks = percentTicks((100 * Math.max(...counts, reference ?? 0)) / total);
+  const peak = towering(counts);
   return (
     <figure className="lesson-scatter lesson-hist">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        {yTicks.map((pct) => {
+          const y = sy((pct / 100) * total);
+          return (
+            <g key={pct}>
+              <line className="grid" x1={pad.l} x2={W - pad.r} y1={y} y2={y} />
+              <text className="axis-label" x={pad.l - 4} y={y + 4} textAnchor="end">
+                {pct}%
+              </text>
+            </g>
+          );
+        })}
         {counts.map((c, i) => (
           <rect
             key={i}
@@ -259,6 +274,18 @@ export function Histogram({
             </title>
           </rect>
         ))}
+        {peak >= 0 && (
+          <text
+            className="bar-label"
+            x={peak < counts.length / 2 ? pad.l + peak * bw + 2 : pad.l + (peak + 1) * bw - 2}
+            y={sy(counts[peak]) - 4}
+            textAnchor={peak < counts.length / 2 ? 'start' : 'end'}
+          >
+            {fmt((100 * counts[peak]) / total, 1)}% of studies: p{' '}
+            {short(lo + (peak * (hi - lo)) / counts.length)}–
+            {short(lo + ((peak + 1) * (hi - lo)) / counts.length)}
+          </text>
+        )}
         {reference !== undefined && (
           <line
             className="reference"
@@ -277,7 +304,7 @@ export function Histogram({
             y={H - pad.b + 14}
             textAnchor="middle"
           >
-            {fmt(t, 3)}
+            {short(t)}
           </text>
         ))}
         <text className="axis-label" x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle">
@@ -287,6 +314,28 @@ export function Histogram({
       <figcaption>{title}</figcaption>
     </figure>
   );
+}
+
+/** A bin edge without trailing zeros: 0, 0.05, 0.25. */
+const short = (v: number) => String(Number(v.toFixed(3)));
+
+/** Gridline values in percent for an axis running from 0 to `max` percent: a round step, at most four lines. */
+export function percentTicks(max: number): number[] {
+  const step = [1, 2, 5, 10, 20, 25, 50].find((s) => max / s <= 4) ?? 100;
+  const out: number[] = [];
+  for (let v = step; v <= max; v += step) out.push(v);
+  return out;
+}
+
+/**
+ * The bar worth labelling: the tallest, when it is more than twice the height of a flat histogram (so a flat one, as
+ * without an effect, has no label). -1 when there is none.
+ */
+export function towering(counts: number[]): number {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total === 0) return -1;
+  const i = counts.indexOf(Math.max(...counts));
+  return counts[i] > (2 * total) / counts.length ? i : -1;
 }
 
 /** Where a lesson comes from: the chapter it adapts, with the licence. */

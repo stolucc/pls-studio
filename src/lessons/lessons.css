@@ -279,6 +279,14 @@
 .lesson-hist .bar.hot {
   fill-opacity: 0.9;
 }
+.lesson-hist .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.lesson-hist .bar-label {
+  fill: var(--text);
+  font-size: 11px;
+}
 .lesson-hist .reference {
   stroke: var(--warn);
   stroke-width: 1.5;
