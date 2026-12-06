@@ -405,7 +405,15 @@
   stroke: var(--text-2);
   stroke-dasharray: 4 3;
 }
-.lesson-intervals line:not(.reference):not(.axis) {
+.lesson-intervals .bound {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+.lesson-intervals .band {
+  fill: var(--accent);
+  opacity: 0.08;
+}
+.lesson-intervals line:not(.reference):not(.axis):not(.bound) {
   stroke: var(--accent);
   stroke-width: 2;
 }

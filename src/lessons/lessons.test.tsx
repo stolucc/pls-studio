@@ -12,7 +12,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HelpMenu } from '../components/tour/TourEntry';
 import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
-import { Curves, Histogram, niceTicks, percentTicks, rangeTicks, towering } from './widgets';
+import {
+  Curves,
+  Histogram,
+  Intervals,
+  niceTicks,
+  percentTicks,
+  rangeTicks,
+  towering,
+} from './widgets';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -369,6 +377,33 @@ describe('the lessons', () => {
     expect(q12.querySelector('.lesson-verdict')?.textContent).toContain('Not quite.');
     unmount();
   });
+
+  it('equivalence: TOST of the mood example, the presets, power and the small telescopes', () => {
+    act(() => openLessons('equivalence'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    const caption = (text: string) =>
+      [...host.querySelectorAll('figcaption')].some((f) => f.textContent?.includes(text));
+    // mood, 15 per group: 90% CI [-0.99, 0.35], inconclusive; Welch t = -0.81, p = .424
+    expect(caption('Difference -0.32, 90% CI [-0.99, 0.35]')).toBe(true);
+    expect(has('Inconclusive')).toBe(true);
+    expect(host.textContent).toContain('-0.81');
+    // 200 per group: different from zero, too small to matter
+    click(button(host, 'Mood, 200 per group'));
+    expect(caption('90% CI [-0.50, -0.14]')).toBe(true);
+    expect(has('Statistically different from zero, but too small to matter.')).toBe(true);
+    click(button(host, 'Minimum effect test'));
+    expect(has('Minimum effect test significant')).toBe(true);
+    // power: bounds ±0.5, δ = 0, SD 1, 90%: 87.3, so 88
+    expect(caption('n = 87.3 per group, so 88')).toBe(true);
+    // small telescopes, one sample of 20 at power .33: d = 0.358; a replication of 50 has 80.2% power (R: pt(qt(.05, 49), 49, ncp = -0.35775 * sqrt(50)) = 0.80225)
+    expect(has('= 0.358; a replication of 50 has 80.2% power')).toBe(true);
+    // critical d for 50 per group: 0.3969; three groups of 50: critical η²p 0.040
+    expect(has('critical d = 0.397; for three groups of 50, critical η²p = 0.040')).toBe(true);
+    unmount();
+  });
 });
 
 describe('histogram axis and label', () => {
@@ -412,6 +447,24 @@ describe('curve axes', () => {
     };
     expect(ticks(1)).toContain('1');
     expect(ticks()).not.toContain('1');
+  });
+
+  it('draws equivalence bounds as two lines over a shaded band', () => {
+    const m = mount(
+      <Intervals
+        rows={[{ est: -0.32, lo: -0.99, hi: 0.35 }]}
+        bounds={[-0.5, 0.5]}
+        lo={-1}
+        hi={1}
+        xLabel="difference"
+        title="t"
+      />,
+    );
+    expect(m.host.querySelectorAll('line.bound')).toHaveLength(2);
+    const band = m.host.querySelector('rect.band')!;
+    // the band runs from −0.5 to 0.5: half of the plotting width (420 − 16 − 16)
+    expect(Number(band.getAttribute('width'))).toBeCloseTo(194, 5);
+    m.unmount();
   });
 
   it('puts round ticks on both axes', () => {

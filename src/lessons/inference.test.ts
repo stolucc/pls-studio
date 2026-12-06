@@ -8,6 +8,14 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  correlationPower,
+  dtCentral,
+  metaTost,
+  smallTelescopeD,
+  smallTelescopeR,
+  tostPower,
+  tostSampleSize,
+  welchTost,
   anovaPower,
   anovaSampleSize,
   bucssSampleSize,
@@ -521,5 +529,77 @@ describe('sample size justification (lesson 7)', () => {
     expect(observedPower(0.05, 10)).toBeCloseTo(0.5113185, 6);
     expect(observedPower(0.2, 10)).toBeCloseTo(0.241986341, 6);
     expect(observedPower(0.5, 10)).toBeCloseTo(0.09550491, 6);
+  });
+});
+
+describe('equivalence tests (lesson 8)', () => {
+  it('gives TOSTER’s Welch two one-sided tests and the minimum effect test', () => {
+    // tsum_TOST(m1 = 4.55, m2 = 4.87, sd1 = 1.05, sd2 = 1.11, n1 = n2 = 15, bounds ±0.5)
+    const small = welchTost(4.55, 1.05, 15, 4.87, 1.11, 15, -0.5, 0.5);
+    expect(small.df).toBeCloseTo(27.91397855, 7);
+    expect(small.nhst.t).toBeCloseTo(-0.8111279511, 8);
+    expect(small.nhst.p).toBeCloseTo(0.42415466788, 8);
+    expect(small.lower.p).toBeCloseTo(0.32586680323, 8);
+    expect(small.upper.t).toBeCloseTo(-2.0785153747, 8);
+    expect(small.upper.p).toBeCloseTo(0.02348581507, 8);
+    expect(small.ci[0]).toBeCloseTo(-0.9911879153, 8);
+    expect(small.ci[1]).toBeCloseTo(0.3511879153, 8);
+    expect(small.significant).toBe(false);
+    // the same data from 200 per group: the lower test just significant
+    const big = welchTost(4.55, 1.05, 200, 4.87, 1.11, 200, -0.5, 0.5);
+    expect(big.lower.p).toBeCloseTo(0.04824892666, 8);
+    expect(big.nhst.p).toBeCloseTo(0.003242189726, 8);
+    expect(big.significant).toBe(true);
+    // hypothesis = "MET" with m1 = 5.73: lower p = 1, upper p = 0.000471
+    const met = welchTost(5.73, 1.05, 200, 4.87, 1.11, 200, -0.5, 0.5, 0.05, 'MET');
+    expect(met.lower.p).toBeCloseTo(1, 8);
+    expect(met.upper.p).toBeCloseTo(0.0004714941195, 10);
+    expect(met.ci[0]).toBeCloseTo(0.6818713903, 8);
+    expect(met.significant).toBe(true);
+  });
+
+  it('answers the textbook questions Q3 to Q5 as TOSTER does', () => {
+    const q = (n: number) => welchTost(7.35, 1.15, n, 7.13, 1.21, n, -0.5, 0.5);
+    expect(q(50).upper.p).toBeCloseTo(0.11923732, 6);
+    expect([q(50).nhst.p < 0.05, q(50).significant]).toEqual([false, false]);
+    expect(q(150).upper.p).toBeCloseTo(0.0204099, 6);
+    expect([q(150).nhst.p < 0.05, q(150).significant]).toEqual([false, true]);
+    expect(q(500).nhst.p).toBeCloseTo(0.00328426, 6);
+    expect([q(500).nhst.p < 0.05, q(500).significant]).toEqual([true, true]);
+  });
+
+  it('gives power_t_TOST’s exact power and sample sizes', () => {
+    // power = .9, bounds ±0.5, sd 1: 87.26 (delta 0), 108.92 (delta 0.1), 69.20 (one-sided, lower bound −5)
+    expect(tostSampleSize(0.9, 0, 1, -0.5, 0.5)).toBeCloseTo(87.26262, 3);
+    expect(tostSampleSize(0.9, 0.1, 1, -0.5, 0.5)).toBeCloseTo(108.9187, 3);
+    expect(tostSampleSize(0.9, 0, 1, -5, 0.5)).toBeCloseTo(69.19784, 3);
+    // chapter 8's 136 per group to reject d = ±0.4: 135.96
+    expect(tostSampleSize(0.9, 0, 1, -0.4, 0.4)).toBeCloseTo(135.9591984, 3);
+    // Q6, Q7: sd 1.2, n = 50 and 15; Q9–Q11: 125.35, 156.54, 3117.46
+    expect(tostPower(50, 0, 1.2, -0.5, 0.5)).toBeCloseTo(0.3284872163, 8);
+    expect(tostPower(15, 0, 1.2, -0.5, 0.5)).toBeCloseTo(0.0002661742892, 10);
+    expect(tostSampleSize(0.9, 0, 1.2, -0.5, 0.5)).toBeCloseTo(125.3539472, 3);
+    expect(tostSampleSize(0.9, 0.1, 1.2, -0.5, 0.5)).toBeCloseTo(156.5402547, 3);
+    expect(tostSampleSize(0.9, 0, 1.2, -0.1, 0.1)).toBeCloseTo(3117.462692, 2);
+  });
+
+  it('gives TOSTmeta’s interval and the small telescopes', () => {
+    // TOSTmeta(ES = .06, se = .003, bounds ±0.1, alpha = .01): 98% CI [0.053, 0.067]
+    const m = metaTost(0.06, 0.003, -0.1, 0.1, 0.01);
+    expect(m.ci[0]).toBeCloseTo(0.05302096, 7);
+    expect(m.upper.t).toBeCloseTo(-13.33333, 5);
+    expect(m.significant).toBe(true);
+    // power.t.test(..., strict = TRUE, tol = 1e-12): one sample n = 20 at .33 power 0.3578 (Lakens: 0.358);
+    // two groups of 30 at 1/3: 0.4013; groups of 20 at .33 and 1/3: 0.4929 and 0.4959 (Q13)
+    expect(smallTelescopeD(20, 0.33, 'one')).toBeCloseTo(0.3577541216, 7);
+    expect(smallTelescopeD(30, 1 / 3)).toBeCloseTo(0.4013134223, 7);
+    expect(smallTelescopeD(20, 0.33)).toBeCloseTo(0.492899699, 7);
+    expect(smallTelescopeD(20, 1 / 3)).toBeCloseTo(0.495889199, 7);
+    // pwr.r.test's power at the solved r is .33; uniroot to 1e-12 gives r = 0.01240576 for n = 15000 (Q14, Q15)
+    expect(correlationPower(15000, 0.012405761214)).toBeCloseTo(0.33, 8);
+    expect(smallTelescopeR(15000, 0.33)).toBeCloseTo(0.01240576124, 8);
+    expect(smallTelescopeR(150, 0.33)).toBeCloseTo(0.1243, 4);
+    expect(smallTelescopeR(150, 1 / 3)).toBeCloseTo(0.1251, 4);
+    expect(dtCentral(0.7, 7.5)).toBeCloseTo(0.2948914383, 9);
   });
 });

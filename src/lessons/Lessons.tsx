@@ -13,6 +13,7 @@ import { Inference4 } from './inference4';
 import { Inference5 } from './inference5';
 import { Inference6 } from './inference6';
 import { Inference7 } from './inference7';
+import { Inference8 } from './inference8';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -116,7 +117,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Equivalence tests',
     summary: 'Showing that an effect is too small to matter (TOST)',
-    Body: null,
+    Body: Inference8,
   },
   {
     id: 'sequential',

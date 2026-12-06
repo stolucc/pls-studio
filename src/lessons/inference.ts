@@ -18,6 +18,8 @@
 // - Sample size justification (chapter 8): power and sample size for t-tests and one-way ANOVAs (the noncentral F,
 //   written on the η² scale as a Poisson mixture of beta distributions), planning for precision, the distribution
 //   of η²_p, Anderson et al.'s bias-corrected power (BUCSS), compromise and post-hoc power.
+// - Equivalence tests (chapter 9): Welch's two one-sided tests and the minimum effect test (TOSTER's tsum_TOST), the
+//   exact power of TOST (TOSTER's power_t_TOST), the z-test version for a meta-analysis, and the small telescopes.
 
 import {
   bisect,
@@ -670,3 +672,179 @@ export function observedPower(p: number, n: number, alpha = 0.05): number {
   const df = 2 * n - 2;
   return 1 - ptNoncentral(tCrit(alpha, df), df, tCrit(p, df));
 }
+
+/** Density of the central t distribution (R's dt), in closed form. */
+export function dtCentral(t: number, df: number): number {
+  const logC = lnGamma((df + 1) / 2) - lnGamma(df / 2) - 0.5 * Math.log(df * Math.PI);
+  return Math.exp(logC - ((df + 1) / 2) * Math.log(1 + (t * t) / df));
+}
+
+/** Upper-tail probability P(T ≥ t) of a central t with `df` (not necessarily whole) degrees of freedom. */
+const tUpper = (t: number, df: number) => (t >= 0 ? tTestP(t, df) / 2 : 1 - tTestP(t, df) / 2);
+
+export interface OneTest {
+  t: number;
+  p: number;
+}
+
+export interface TostResult {
+  diff: number;
+  se: number;
+  df: number;
+  /** The ordinary two-sided test against 0. */
+  nhst: OneTest;
+  /** The one-sided tests against the lower and the upper bound. */
+  lower: OneTest;
+  upper: OneTest;
+  /** The 1 − 2α interval that the decision reads from. */
+  ci: [number, number];
+  /** Both one-sided tests significant (equivalence), or one of them (a minimum effect test). */
+  significant: boolean;
+}
+
+/**
+ * Two one-sided Welch t-tests of a mean difference m1 − m2 against equivalence bounds, from summary statistics, as
+ * TOSTER's tsum_TOST. For an equivalence test the lower test asks whether the difference is above `low` and the upper
+ * test whether it is below `high`, and both must be significant; a minimum effect test ('MET') reverses both tails and
+ * needs one.
+ */
+export function welchTost(
+  m1: number,
+  sd1: number,
+  n1: number,
+  m2: number,
+  sd2: number,
+  n2: number,
+  low: number,
+  high: number,
+  alpha = 0.05,
+  hypothesis: 'equivalence' | 'MET' = 'equivalence',
+): TostResult {
+  const v1 = (sd1 * sd1) / n1;
+  const v2 = (sd2 * sd2) / n2;
+  const se = Math.sqrt(v1 + v2);
+  const df = (v1 + v2) ** 2 / ((v1 * v1) / (n1 - 1) + (v2 * v2) / (n2 - 1));
+  const diff = m1 - m2;
+  const tL = (diff - low) / se;
+  const tU = (diff - high) / se;
+  const met = hypothesis === 'MET';
+  const lower = { t: tL, p: met ? 1 - tUpper(tL, df) : tUpper(tL, df) };
+  const upper = { t: tU, p: met ? tUpper(tU, df) : 1 - tUpper(tU, df) };
+  const tc = tCrit(2 * alpha, df);
+  return {
+    diff,
+    se,
+    df,
+    nhst: { t: diff / se, p: tTestP(diff / se, df) },
+    lower,
+    upper,
+    ci: [diff - tc * se, diff + tc * se],
+    significant: met ? Math.min(lower.p, upper.p) < alpha : Math.max(lower.p, upper.p) < alpha,
+  };
+}
+
+/**
+ * Exact power of the two one-sided tests (TOSTER's power_t_TOST, Owen's Q): with n per group (type 'two') or n
+ * observations ('one'), true difference δ and SD σ, equivalence is declared when the interval δ̂ ± t_crit · SE·S lies
+ * inside the bounds, S² = χ²(df) / df. Given S that has a normal probability; the power is its average over S, one
+ * integral by Simpson's rule, cut where the interval becomes wider than the bounds.
+ */
+export function tostPower(
+  n: number,
+  delta: number,
+  sd: number,
+  low: number,
+  high: number,
+  alpha = 0.05,
+  type: 'two' | 'one' = 'two',
+): number {
+  const df = type === 'two' ? 2 * n - 2 : n - 1;
+  const se = sd * Math.sqrt(type === 'two' ? 2 / n : 1 / n);
+  const tc = tCrit(2 * alpha, df);
+  const logC = Math.LN2 + (df / 2) * Math.log(df / 2) - lnGamma(df / 2);
+  const f = (s: number) => {
+    if (s <= 0) return 0;
+    const inside = pnorm((high - delta) / se - tc * s) - pnorm((low - delta) / se + tc * s);
+    return inside <= 0 ? 0 : Math.exp(logC + (df - 1) * Math.log(s) - (df * s * s) / 2) * inside;
+  };
+  // S has SD about 1 / √(2 df): with many degrees of freedom integrate only around 1, or the grid misses the peak
+  const spread = 15 / Math.sqrt(2 * df);
+  const lo = df < 50 ? 0 : 1 - spread;
+  const hi = Math.min(df < 50 ? Math.max(6, 1 + spread) : 1 + spread, (high - low) / (2 * tc * se));
+  if (hi <= lo) return 0;
+  const steps = 4000;
+  const h = (hi - lo) / steps;
+  let sum = f(lo) + f(hi);
+  for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * f(lo + i * h);
+  return Math.min(1, Math.max(0, (sum * h) / 3));
+}
+
+/** The (continuous) n per group at which TOST reaches the given power, as power_t_TOST solves it; round it up. */
+export const tostSampleSize = (
+  power: number,
+  delta: number,
+  sd: number,
+  low: number,
+  high: number,
+  alpha = 0.05,
+  type: 'two' | 'one' = 'two',
+) => bisect((n) => tostPower(n, delta, sd, low, high, alpha, type) - power, 2.0001, 1e7, 1e-7);
+
+export interface MetaTost {
+  /** z-tests against the lower and upper bound, and against 0. */
+  lower: OneTest;
+  upper: OneTest;
+  nhst: OneTest;
+  ci: [number, number];
+  significant: boolean;
+}
+
+/** Equivalence test of a meta-analytic effect with a known standard error, by z-tests (TOSTER's TOSTmeta). */
+export function metaTost(
+  es: number,
+  se: number,
+  low: number,
+  high: number,
+  alpha = 0.05,
+): MetaTost {
+  const zL = (es - low) / se;
+  const zU = (es - high) / se;
+  const z = qnorm(1 - alpha);
+  const lower = { t: zL, p: pnorm(-zL) };
+  const upper = { t: zU, p: pnorm(zU) };
+  return {
+    lower,
+    upper,
+    nhst: { t: es / se, p: 2 * pnorm(-Math.abs(es / se)) },
+    ci: [es - z * se, es + z * se],
+    significant: Math.max(lower.p, upper.p) < alpha,
+  };
+}
+
+/**
+ * Simonsohn's small telescopes: the d (two groups of n, or one sample of n) that the original study had the given
+ * power to detect in a two-sided test (pwr.t.test solved for d).
+ */
+export const smallTelescopeD = (
+  n: number,
+  power: number,
+  type: 'two' | 'one' = 'two',
+  alpha = 0.05,
+) =>
+  type === 'two'
+    ? sensitivityD(n, power, alpha)
+    : bisect((d) => oneSamplePower(n, d, alpha) - power, 0, 20, 1e-9);
+
+/** Power of a two-sided test of a correlation r with n observations, by pwr.r.test's bias-adjusted Fisher z. */
+export function correlationPower(n: number, r: number, alpha = 0.05): number {
+  const t = tCrit(alpha, n - 2);
+  const rc = Math.sqrt((t * t) / (t * t + n - 2));
+  const zr = Math.atanh(r) + r / (2 * (n - 1));
+  const zrc = Math.atanh(rc);
+  const k = Math.sqrt(n - 3);
+  return pnorm((zr - zrc) * k) + pnorm((-zr - zrc) * k);
+}
+
+/** The correlation the original study of n had the given power to detect (pwr.r.test solved for r). */
+export const smallTelescopeR = (n: number, power: number, alpha = 0.05) =>
+  bisect((r) => correlationPower(n, r, alpha) - power, 1e-9, 0.999, 1e-10);

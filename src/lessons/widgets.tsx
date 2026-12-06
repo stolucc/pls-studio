@@ -493,6 +493,7 @@ export function Intervals({
   xLabel,
   title,
   rowHeight = 18,
+  bounds,
 }: {
   rows: IntervalRow[];
   reference?: number;
@@ -501,6 +502,8 @@ export function Intervals({
   xLabel: string;
   title: string;
   rowHeight?: number;
+  /** Equivalence bounds (or any other values tested against), drawn as solid vertical lines with a shaded band. */
+  bounds?: number[];
 }) {
   const labelled = rows.some((r) => r.label);
   const W = 420;
@@ -512,6 +515,18 @@ export function Intervals({
   return (
     <figure className="lesson-scatter lesson-intervals">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        {bounds && bounds.length === 2 && (
+          <rect
+            className="band"
+            x={sx(Math.min(...bounds))}
+            width={sx(Math.max(...bounds)) - sx(Math.min(...bounds))}
+            y={pad.t}
+            height={H - pad.b - pad.t}
+          />
+        )}
+        {bounds?.map((b) => (
+          <line key={b} className="bound" x1={sx(b)} x2={sx(b)} y1={pad.t} y2={H - pad.b} />
+        ))}
         {reference !== undefined && (
           <line
             className="reference"
