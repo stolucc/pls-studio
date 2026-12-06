@@ -469,6 +469,24 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('preregistration: Bonferroni for Bem, Bakan, the Pitt and Norton plan and its evaluation', () => {
+    act(() => openLessons('prereg'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    expect(has('α = 0.05 / 5 = 0.0100: p = .013 is not significant')).toBe(true);
+    expect(
+      has('direction chosen after seeing the data 0.100; only in the predicted direction 0.075'),
+    ).toBe(true);
+    // G*Power: d = 0.2947141, δ = 1.4420104, critical t = 1.4507883
+    expect(has('d = 0.2947, δ = 1.4420, tcrit = 1.4508')).toBe(true);
+    // power_t_TOST(n = c(62, 39), delta = 0.1, sd = 0.9, eqb = 0.5, alpha = 0.15) = 0.8579
+    expect(has('Equivalence-test power 85.8%; combined error (1 − power) + α = 29.2%')).toBe(true);
+    expect(has('the prediction is corroborated')).toBe(true);
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);

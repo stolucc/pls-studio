@@ -18,6 +18,7 @@ import { Inference8 } from './inference8';
 import { Inference9 } from './inference9';
 import { Inference10 } from './inference10';
 import { Inference11 } from './inference11';
+import { Inference12 } from './inference12';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -150,6 +151,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Bias detection',
     summary: 'GRIM, funnel plots, trim-and-fill, PET-PEESE, p-curve and z-curve',
     Body: Inference11,
+  },
+  {
+    id: 'prereg',
+    track: 'inference',
+    title: 'Preregistration',
+    summary: 'Severity, JARS, deviations, and a worked preregistration',
+    Body: Inference12,
   },
 ];
 

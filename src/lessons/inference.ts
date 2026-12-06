@@ -761,6 +761,29 @@ export function tostPower(
 ): number {
   const df = type === 'two' ? 2 * n - 2 : n - 1;
   const se = sd * Math.sqrt(type === 'two' ? 2 / n : 1 / n);
+  return tostPowerAt(df, se, delta, low, high, alpha);
+}
+
+/** TOST power for two groups of unequal size n₁ and n₂ (power_t_TOST with n = c(n₁, n₂)). */
+export const tostPowerUnequal = (
+  n1: number,
+  n2: number,
+  delta: number,
+  sd: number,
+  low: number,
+  high: number,
+  alpha = 0.05,
+) => tostPowerAt(n1 + n2 - 2, sd * Math.sqrt(1 / n1 + 1 / n2), delta, low, high, alpha);
+
+/** The integral behind tostPower, for any degrees of freedom and standard error of the difference. */
+function tostPowerAt(
+  df: number,
+  se: number,
+  delta: number,
+  low: number,
+  high: number,
+  alpha: number,
+): number {
   const tc = tCrit(2 * alpha, df);
   const logC = Math.LN2 + (df / 2) * Math.log(df / 2) - lnGamma(df / 2);
   const f = (s: number) => {
