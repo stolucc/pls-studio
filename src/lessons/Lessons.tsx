@@ -14,6 +14,7 @@ import { Inference5 } from './inference5';
 import { Inference6 } from './inference6';
 import { Inference7 } from './inference7';
 import { Inference8 } from './inference8';
+import { Inference9 } from './inference9';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -124,7 +125,7 @@ export const LESSONS: LessonDef[] = [
     track: 'inference',
     title: 'Sequential analysis',
     summary: 'Planned looks at the data with alpha spending',
-    Body: null,
+    Body: Inference9,
   },
 ];
 

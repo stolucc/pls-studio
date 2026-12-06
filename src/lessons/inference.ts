@@ -680,7 +680,8 @@ export function dtCentral(t: number, df: number): number {
 }
 
 /** Upper-tail probability P(T ≥ t) of a central t with `df` (not necessarily whole) degrees of freedom. */
-const tUpper = (t: number, df: number) => (t >= 0 ? tTestP(t, df) / 2 : 1 - tTestP(t, df) / 2);
+export const tUpper = (t: number, df: number) =>
+  t >= 0 ? tTestP(t, df) / 2 : 1 - tTestP(t, df) / 2;
 
 export interface OneTest {
   t: number;
@@ -848,3 +849,7 @@ export function correlationPower(n: number, r: number, alpha = 0.05): number {
 /** The correlation the original study of n had the given power to detect (pwr.r.test solved for r). */
 export const smallTelescopeR = (n: number, power: number, alpha = 0.05) =>
   bisect((r) => correlationPower(n, r, alpha) - power, 1e-9, 0.999, 1e-10);
+
+/** The continuous n per group at which a two-sided two-sample t-test reaches the power (pwr.t.test's n, unrounded). */
+export const tTestSampleSizeExact = (d: number, power: number, alpha = 0.05) =>
+  bisect((n) => tTestPower(n, d, alpha) - power, 2.0001, 1e7, 1e-9);

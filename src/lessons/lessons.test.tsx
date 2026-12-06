@@ -378,6 +378,33 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('sequential: inflation without correction, boundaries, spending updates, sample size, reporting', () => {
+    act(() => openLessons('sequential'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    // five uncorrected looks: 0.142 (Armitage et al.)
+    expect(has('5 looks at an uncorrected .05: overall Type 1 error rate 0.142')).toBe(true);
+    // three Pocock looks: critical z 2.2895, alpha 0.0221 each
+    expect(host.textContent).toContain('2.2895');
+    // the late first look (76 of 198) and the overshoot to 206 (rpact: 0.0253, 0.0204, 0.0216; 0.0210)
+    expect(
+      has(
+        'alphas 0.0253, 0.0204, 0.0216; spent 0.0253 and 0.0382; last look at N = 206: alpha 0.0210',
+      ),
+    ).toBe(true);
+    // two looks, Pocock-like, d = .5, 90%: 85.03 fixed, looks at 47.24 and 94.47, 190 at most, 132.1 expected
+    expect(has('fixed design 85.03 per group (172 in total)')).toBe(true);
+    expect(
+      has('looks at 47.24, 94.47 per group, at most 190 in total; expected under H1 132.1'),
+    ).toBe(true);
+    // the reported example is not significant at look 2: p = .0477 against .0277
+    expect(host.textContent).toContain('0.0477');
+    expect(host.textContent).toContain('0.0277');
+    unmount();
+  });
+
   it('equivalence: TOST of the mood example, the presets, power and the small telescopes', () => {
     act(() => openLessons('equivalence'));
     const { host, unmount } = mount(<Lessons />);
@@ -447,6 +474,21 @@ describe('curve axes', () => {
     };
     expect(ticks(1)).toContain('1');
     expect(ticks()).not.toContain('1');
+  });
+
+  it('runs the y-axis below 0 when asked, with ticks on both sides', () => {
+    const curve = { label: 'z', x: [0, 0.5, 1], y: [-1.26, 0.61, 1.69] };
+    const m = mount(
+      <Curves series={[curve]} lo={0} hi={1} xLabel="t" yLabel="z" title="t" yMin={-2} />,
+    );
+    const labels = [...m.host.querySelectorAll('.axis-label')].map((t) => t.textContent);
+    expect(labels).toContain('-1');
+    expect(labels).toContain('1');
+    // the lowest point (-1.26) sits inside the plot, above the axis line
+    const axisY = Number(m.host.querySelector('line.axis')!.getAttribute('y1'));
+    const first = m.host.querySelector('path.curve')!.getAttribute('d')!;
+    expect(Number(first.split(',')[1].split('L')[0])).toBeLessThan(axisY);
+    m.unmount();
   });
 
   it('draws equivalence bounds as two lines over a shaded band', () => {

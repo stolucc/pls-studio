@@ -374,6 +374,7 @@ export function Curves({
   hi,
   yCap,
   yMax: yFixed,
+  yMin = 0,
 }: {
   series: CurveSeries[];
   markers?: CurveMarker[];
@@ -386,6 +387,8 @@ export function Curves({
   yCap?: number;
   /** A fixed top for the y-axis whatever the curves reach (1 for power and probabilities). */
   yMax?: number;
+  /** Bottom of the y-axis, for curves that go below 0 (z boundaries); default 0. */
+  yMin?: number;
 }) {
   const W = 420;
   const H = 230;
@@ -394,9 +397,11 @@ export function Curves({
   for (const c of series) for (const v of c.y) if (Number.isFinite(v)) yMax = Math.max(yMax, v);
   if (yCap !== undefined) yMax = Math.min(yMax, yCap);
   if (yFixed !== undefined) yMax = yFixed;
-  const top = yMax * 1.1 || 1;
+  const top = yMax + 0.1 * (yMax - yMin) || 1;
   const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
-  const sy = (v: number) => H - pad.b - (Math.min(v, top) / top) * (H - pad.t - pad.b);
+  const sy = (v: number) =>
+    H - pad.b - ((Math.min(Math.max(v, yMin), top) - yMin) / (top - yMin)) * (H - pad.t - pad.b);
+  const yTicks = yMin < 0 ? rangeTicks(yMin, yMax) : niceTicks(yMax);
   const path = (c: CurveSeries) =>
     c.x
       .map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(v).toFixed(1)},${sy(c.y[i]).toFixed(1)}`)
@@ -405,7 +410,7 @@ export function Curves({
   return (
     <figure className="lesson-scatter lesson-curves">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
-        {niceTicks(yMax).map((v) => (
+        {yTicks.map((v) => (
           <g key={v}>
             <line className="grid" x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} />
             <text className="axis-label" x={pad.l - 4} y={sy(v) + 4} textAnchor="end">
