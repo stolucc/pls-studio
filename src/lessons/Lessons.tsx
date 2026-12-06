@@ -23,6 +23,7 @@ import { Inference13 } from './inference13';
 import { Inference14 } from './inference14';
 import { Inference15 } from './inference15';
 import { Inference16 } from './inference16';
+import { Inference17 } from './inference17';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -190,6 +191,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Replication studies',
     summary: 'Original versus replication, small telescopes, and one study or two',
     Body: Inference16,
+  },
+  {
+    id: 'fair',
+    track: 'inference',
+    title: 'FAIR data and code',
+    summary: 'Repositories after the OSF, the GDPR, and machine-readable files',
+    Body: Inference17,
   },
 ];
 

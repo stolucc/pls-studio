@@ -597,6 +597,41 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('FAIR data: repository advice and the file and column checks', () => {
+    act(() => openLessons('fair'));
+    const { host, unmount } = mount(<Lessons />);
+    expect(host.querySelectorAll('.lesson-compare tbody tr')).toHaveLength(5);
+    const report = () => host.querySelector('.lesson-report')!.textContent;
+    expect(report()).toContain('Zenodo with a GitHub release');
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    click(boxes[2]); // pseudonymised
+    expect(report()).toContain(
+      'PsychArchives, or DataverseNL, or a local institutional repository',
+    );
+    click(boxes[2]);
+    click(boxes[0]); // point and click, no R
+    expect(report()).toContain('ResearchBox, or PsychArchives');
+    const advice = () =>
+      [...host.querySelectorAll('.lesson-advice li')].map((li) => li.textContent);
+    expect(advice()[0]).toBe('study-01_data.csv: fine');
+    expect(advice()[1]).toContain('export spreadsheets to .csv');
+    const files = host.querySelector('textarea[aria-label="File names"]') as HTMLTextAreaElement;
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      set.call(files, 'study-2_data.txt');
+      files.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(advice()[0]).toBe(
+      'study-2_data.txt: use leading zeroes for numbered files (study-02, not study-2); store data as .csv rather than .txt',
+    );
+    // the header row: participant_id and SE1 pass the rules, "Self Esteem 2" does not
+    expect(advice()).toContain('participant_id: fine');
+    expect(advice()).toContain('Self Esteem 2: use only letters, digits and underscores');
+    type(host.querySelector('input[aria-label="Header row"]') as HTMLInputElement, 'a,,b');
+    expect(advice()).toContain('(empty): no column should be empty');
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);
