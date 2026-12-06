@@ -22,6 +22,7 @@ import { Inference12 } from './inference12';
 import { Inference13 } from './inference13';
 import { Inference14 } from './inference14';
 import { Inference15 } from './inference15';
+import { Inference16 } from './inference16';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -182,6 +183,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Confirmation bias',
     summary: 'Wason’s task, pathological science, and organised scepticism',
     Body: Inference15,
+  },
+  {
+    id: 'replication',
+    track: 'inference',
+    title: 'Replication studies',
+    summary: 'Original versus replication, small telescopes, and one study or two',
+    Body: Inference16,
   },
 ];
 

@@ -562,6 +562,41 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('replication studies: the difference test, small telescopes, correlations, one study or two', () => {
+    act(() => openLessons('replication'));
+    const { host, unmount } = mount(<Lessons />);
+    // Lakens's example: g = 0.5922, p = .048 for the difference, d33 = 0.399 rejected
+    expect(host.textContent).toContain('Zdiff = 1.979, p = 0.048');
+    expect(host.textContent).toContain('Q = 3.915');
+    expect(host.textContent).toContain(
+      'not replicated: not significant, and smaller than the original',
+    );
+    expect(host.textContent).toContain('here 0.399 for 30 per group');
+    expect(host.textContent).toContain('95% interval ends at 0.277 and its 90% interval at 0.233');
+    expect(host.textContent).toContain('so d33 is rejected');
+    // a replication estimate of 0.2 leaves both tests non-significant
+    const sliders = [...host.querySelectorAll<HTMLInputElement>('input[type="range"]')];
+    type(sliders[2], '0.2');
+    expect(host.textContent).toContain('inconclusive: neither test is significant');
+    // Fisher's correlations
+    expect(host.textContent).toContain('z = -1.256, p = 0.209; 90% power needs 131 per group');
+    type(host.querySelector('input[aria-label="n₂"]') as HTMLInputElement, '2');
+    expect(host.textContent).toContain('more than 3 pairs each');
+    // d = 0.5, 80% power: 244 against 2 × 128 two-sided, 218 against 2 × 102 one-sided
+    expect(host.textContent).toContain(
+      'One study at 0.0025: 244 in total; two at 0.05: 2 × 128 = 256',
+    );
+    expect(host.textContent).toContain('the single study saves 12');
+    const oneSided = host.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1];
+    click(oneSided);
+    expect(host.textContent).toContain(
+      'One study at 0.0025: 218 in total; two at 0.05: 2 × 102 = 204',
+    );
+    expect(host.textContent).toContain('two studies save 14');
+    expect(host.querySelectorAll('.lesson-curves path.curve')).toHaveLength(4);
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);
