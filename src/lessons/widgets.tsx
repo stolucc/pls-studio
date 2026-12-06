@@ -501,6 +501,7 @@ export function Intervals({
   title,
   rowHeight = 18,
   bounds,
+  labelWidth = 90,
 }: {
   rows: IntervalRow[];
   reference?: number;
@@ -511,10 +512,12 @@ export function Intervals({
   rowHeight?: number;
   /** Equivalence bounds (or any other values tested against), drawn as solid vertical lines with a shaded band. */
   bounds?: number[];
+  /** Room for the row labels, for labels longer than "Study 12". */
+  labelWidth?: number;
 }) {
   const labelled = rows.some((r) => r.label);
   const W = 420;
-  const pad = { l: labelled ? 90 : 16, r: 16, t: 8, b: 34 };
+  const pad = { l: labelled ? labelWidth : 16, r: 16, t: 8, b: 34 };
   const H = pad.t + pad.b + rows.length * rowHeight;
   const sx = (v: number) =>
     pad.l + ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * (W - pad.l - pad.r);

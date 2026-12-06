@@ -20,6 +20,7 @@ import { Inference10 } from './inference10';
 import { Inference11 } from './inference11';
 import { Inference12 } from './inference12';
 import { Inference13 } from './inference13';
+import { Inference14 } from './inference14';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -166,6 +167,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Computational reproducibility',
     summary: 'Same data, same code, same results: a report computed from raw data',
     Body: Inference13,
+  },
+  {
+    id: 'integrity',
+    track: 'inference',
+    title: 'Research integrity',
+    summary: 'Codes of conduct, questionable practices, fabrication, consent and ethics',
+    Body: Inference14,
   },
 ];
 

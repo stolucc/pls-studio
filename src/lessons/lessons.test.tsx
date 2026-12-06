@@ -515,6 +515,25 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('research integrity: survey rates per practice, the file drawer, suggested answers', () => {
+    act(() => openLessons('integrity'));
+    const { host, unmount } = mount(<Lessons />);
+    const caption = () => host.querySelector('.lesson-intervals figcaption')!.textContent ?? '';
+    // selectively reporting what worked: 19 surveys, 15.2% (Brachem) to 84% (Motyl)
+    expect(caption()).toContain('19 surveys, from 15.2% to 84.0%');
+    const select = host.querySelector('select[aria-label="Practice"]') as HTMLSelectElement;
+    act(() => {
+      select.value = '6';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(caption()).toContain('Selectively including covariates: 5 surveys, from 32.0% to 64.1%');
+    // Franco et al.: 31 of 48 null results never written up (65%)
+    expect(host.textContent).toContain('31 (65%)');
+    expect(host.textContent).toContain('the other 82 with mixed results');
+    expect(host.querySelectorAll('details')).toHaveLength(4);
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);
@@ -662,6 +681,22 @@ describe('curve axes', () => {
     const axisY = Number(m.host.querySelector('line.axis')!.getAttribute('y1'));
     const first = m.host.querySelector('path.curve')!.getAttribute('d')!;
     expect(Number(first.split(',')[1].split('L')[0])).toBeLessThan(axisY);
+    m.unmount();
+  });
+
+  it('makes room for long row labels when asked', () => {
+    const m = mount(
+      <Intervals
+        rows={[{ label: 'Schneider 2023 (Int)', est: 48, lo: 0, hi: 48 }]}
+        lo={0}
+        hi={100}
+        labelWidth={130}
+        xLabel="%"
+        title="t"
+      />,
+    );
+    // the row starts at the label margin
+    expect(Number(m.host.querySelector('line:not(.axis)')!.getAttribute('x1'))).toBeCloseTo(130, 5);
     m.unmount();
   });
 
