@@ -429,6 +429,46 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('asking statistical questions: lucky forecasts, risky circles, one-sided n, t² = F, crud, Type S', () => {
+    act(() => openLessons('questions'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    // R: 1 - (23/30)^30, dbinom(7, 30, 7/30), choose(30, 7)
+    expect(host.textContent).toContain('0.9997');
+    expect(host.textContent).toContain('0.170');
+    expect(host.textContent).toContain('1 in 2,035,800');
+    // the circles: switch to the range prediction
+    expect(host.querySelector('.lesson-circles figcaption')!.textContent).toContain(
+      'almost no outcomes forbidden',
+    );
+    // the ratio chart is zoomed in on 0.6 to 0.9, with ticks inside that range
+    const ratioTicks = [...host.querySelectorAll('.lesson-curves .axis-label')].map(
+      (t) => t.textContent,
+    );
+    expect(ratioTicks).toContain('0.6');
+    expect(ratioTicks).toContain('0.7');
+    expect(ratioTicks).toContain('0.8');
+    click(button(host, 'Range prediction'));
+    expect(host.querySelector('.lesson-circles figcaption')!.textContent).toContain(
+      '95% of outcomes forbidden',
+    );
+    // pwr.t.test one-sample, d = 0.5, 80%: 33.37 two-sided, 26.14 one-sided
+    expect(has('n two-sided = 33.37, one-sided = 26.14: ratio 0.783')).toBe(true);
+    // qt(.975, 100)^2 = qf(.95, 1, 100) = 3.9361
+    expect(has('squared 3.9361; Fcrit(1, 100) = 3.9361')).toBe(true);
+    // pwr.r.test(n = 1000, r = .05): 0.352
+    expect(has('with n = 1,000: 0.352')).toBe(true);
+    // five studies at 60%: 0.6^5 = 0.078
+    expect(has('P(all 5 significant) = 0.078')).toBe(true);
+    // d = 0.1, 20 per group: power 0.061, 19.1% wrong sign
+    expect(has('Power 0.061; of the significant results, 19.1% are in the wrong direction')).toBe(
+      true,
+    );
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);

@@ -387,7 +387,7 @@ export function Curves({
   yCap?: number;
   /** A fixed top for the y-axis whatever the curves reach (1 for power and probabilities). */
   yMax?: number;
-  /** Bottom of the y-axis, for curves that go below 0 (z boundaries); default 0. */
+  /** Bottom of the y-axis: below 0 for curves that go negative (z boundaries), above 0 to zoom in; default 0. */
   yMin?: number;
 }) {
   const W = 420;
@@ -401,7 +401,7 @@ export function Curves({
   const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
   const sy = (v: number) =>
     H - pad.b - ((Math.min(Math.max(v, yMin), top) - yMin) / (top - yMin)) * (H - pad.t - pad.b);
-  const yTicks = yMin < 0 ? rangeTicks(yMin, yMax) : niceTicks(yMax);
+  const yTicks = yMin !== 0 ? rangeTicks(yMin, yMax) : niceTicks(yMax);
   const path = (c: CurveSeries) =>
     c.x
       .map((v, i) => `${i === 0 ? 'M' : 'L'}${sx(v).toFixed(1)},${sy(c.y[i]).toFixed(1)}`)

@@ -10,6 +10,7 @@ import { Inference1 } from './inference1';
 import { Inference2 } from './inference2';
 import { Inference3 } from './inference3';
 import { Inference4 } from './inference4';
+import { InferenceQuestions } from './inferenceQuestions';
 import { Inference5 } from './inference5';
 import { Inference6 } from './inference6';
 import { Inference7 } from './inference7';
@@ -93,6 +94,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Bayesian statistics',
     summary: 'Priors, Bayes factors and updating beliefs',
     Body: Inference4,
+  },
+  {
+    id: 'questions',
+    track: 'inference',
+    title: 'Asking statistical questions',
+    summary: 'Description, prediction, explanation; risky predictions, one-sided tests, crud',
+    Body: InferenceQuestions,
   },
   {
     id: 'effectsizes',

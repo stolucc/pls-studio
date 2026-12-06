@@ -465,3 +465,29 @@
   border-left: 3px solid var(--border-strong);
   color: var(--text-2);
 }
+
+.lesson-circles {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 12px;
+}
+.lesson-circles .forbidden {
+  fill: var(--text);
+}
+.lesson-circles .allowed {
+  fill: var(--surface, #fff);
+}
+.lesson-circles .rim {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.lesson-circles .observed {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.lesson-circles figcaption {
+  color: var(--text-2);
+  font-size: 13px;
+}
