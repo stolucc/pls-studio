@@ -484,6 +484,8 @@ export interface IntervalRow {
   hi: number;
   /** A row that misses the reference value (drawn dashed and hollow), or a summary drawn as a diamond. */
   kind?: 'miss' | 'summary';
+  /** The study's weight relative to the heaviest (0–1): the estimate becomes a square of that relative size. */
+  weight?: number;
 }
 
 /**
@@ -559,7 +561,17 @@ export function Intervals({
             ) : (
               <>
                 <line x1={sx(r.lo)} x2={sx(r.hi)} y1={cy(i)} y2={cy(i)} />
-                <circle cx={sx(r.est)} cy={cy(i)} r={Math.min(4, rowHeight * 0.3)} />
+                {r.weight === undefined ? (
+                  <circle cx={sx(r.est)} cy={cy(i)} r={Math.min(4, rowHeight * 0.3)} />
+                ) : (
+                  <rect
+                    className="weight"
+                    x={sx(r.est) - squareSide(r.weight, rowHeight) / 2}
+                    y={cy(i) - squareSide(r.weight, rowHeight) / 2}
+                    width={squareSide(r.weight, rowHeight)}
+                    height={squareSide(r.weight, rowHeight)}
+                  />
+                )}
               </>
             )}
           </g>
@@ -578,6 +590,10 @@ export function Intervals({
     </figure>
   );
 }
+
+/** Side of a forest-plot square: its area grows with the weight, the heaviest study filling most of the row. */
+const squareSide = (weight: number, rowHeight: number) =>
+  Math.max(3, Math.sqrt(Math.min(Math.max(weight, 0), 1)) * rowHeight * 0.75);
 
 /** A bin edge without trailing zeros: 0, 0.05, 0.25. */
 const short = (v: number) => String(Number(v.toFixed(3)));

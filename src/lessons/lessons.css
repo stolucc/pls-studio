@@ -417,7 +417,8 @@
   stroke: var(--accent);
   stroke-width: 2;
 }
-.lesson-intervals circle {
+.lesson-intervals circle,
+.lesson-intervals rect.weight {
   fill: var(--accent);
 }
 .lesson-intervals .miss line {

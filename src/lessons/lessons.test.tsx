@@ -405,6 +405,29 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('meta-analysis: the single study, a forest plot with weights, odds ratio, subgroups', () => {
+    act(() => openLessons('meta'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    // metafor: g = 0.5553, v = 0.0415, z = 2.724, p = .0064, [0.16, 0.95]; t-test 2.798
+    expect(
+      has(
+        'g = 0.5553, variance 0.0415: z = 2.724, p = 0.0064, 95% CI [0.16, 0.95]; t-test t = 2.798',
+      ),
+    ).toBe(true);
+    // 12 studies plus fixed and random summaries, with weighted squares
+    const forest = host.querySelector('.lesson-intervals')!;
+    expect(forest.querySelectorAll('rect.weight')).toHaveLength(12);
+    expect(forest.querySelectorAll('.summary')).toHaveLength(2);
+    // spaced learning: OR 1.714, log OR 0.539, variance 0.1101
+    expect(has('= 1.714; log OR = 0.539, variance 0.1101')).toBe(true);
+    // the 30-study set has a moderator test
+    expect(has('manipulation as moderator: QM(1)')).toBe(true);
+    unmount();
+  });
+
   it('equivalence: TOST of the mood example, the presets, power and the small telescopes', () => {
     act(() => openLessons('equivalence'));
     const { host, unmount } = mount(<Lessons />);
@@ -474,6 +497,29 @@ describe('curve axes', () => {
     };
     expect(ticks(1)).toContain('1');
     expect(ticks()).not.toContain('1');
+  });
+
+  it('sizes forest-plot squares by weight', () => {
+    const m = mount(
+      <Intervals
+        rows={[
+          { est: 0.3, lo: 0, hi: 0.6, weight: 1 },
+          { est: 0.4, lo: 0, hi: 0.8, weight: 0.25 },
+        ]}
+        lo={-1}
+        hi={1}
+        xLabel="g"
+        title="t"
+        rowHeight={20}
+      />,
+    );
+    const sides = [...m.host.querySelectorAll('rect.weight')].map((r) =>
+      Number(r.getAttribute('width')),
+    );
+    // area proportional to weight: a quarter of the weight, half the side
+    expect(sides[0]).toBeCloseTo(15, 5);
+    expect(sides[1]).toBeCloseTo(7.5, 5);
+    m.unmount();
   });
 
   it('runs the y-axis below 0 when asked, with ticks on both sides', () => {

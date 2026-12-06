@@ -15,6 +15,7 @@ import { Inference6 } from './inference6';
 import { Inference7 } from './inference7';
 import { Inference8 } from './inference8';
 import { Inference9 } from './inference9';
+import { Inference10 } from './inference10';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -126,6 +127,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Sequential analysis',
     summary: 'Planned looks at the data with alpha spending',
     Body: Inference9,
+  },
+  {
+    id: 'meta',
+    track: 'inference',
+    title: 'Meta-analysis',
+    summary: 'Pooling studies: forest plots, random effects, heterogeneity',
+    Body: Inference10,
   },
 ];
 
