@@ -180,10 +180,9 @@ export function Inference15() {
         only with “False-positive psychology” (2011). <strong>Citation bias</strong> amplifies
         publication bias: significant results are cited more, criticism is left out, and friends and
         oneself are cited over rivals. The Hawthorne effect is cited despite the criticism of it; a
-        five-sentence 1980 letter on rare addiction was cited as evidence that opioids are safe.
-        Read what you cite, search systematically, and watch for persuasion tricks (Corneille and
-        colleagues): citing weak work, overgeneralising, quoting out of context, downplaying
-        limitations.
+        short 1980 letter on rare addiction was cited as evidence that opioids are safe. Read what
+        you cite, search systematically, and watch for persuasion tricks (Corneille and colleagues):
+        citing weak work, overgeneralising, quoting out of context, downplaying limitations.
       </p>
 
       <h3>Organised scepticism</h3>
