@@ -14,6 +14,7 @@ import { LESSONS, Lessons, TRACKS } from './Lessons';
 import { closeLessons, openLessons, useLessons } from './store';
 import {
   Curves,
+  Funnel,
   Histogram,
   Intervals,
   niceTicks,
@@ -428,6 +429,47 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
+    act(() => openLessons('bias'));
+    const { host, unmount } = mount(<Lessons />);
+    const formulas = () =>
+      [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
+    const has = (text: string) => formulas().some((f) => f.includes(text));
+    const caption = (text: string) =>
+      [...host.querySelectorAll('figcaption')].some((f) => f.textContent?.includes(text));
+    // t(28) = 2.20: R 2 * pt(-2.2, 28) = 0.03623, so a reported .03 is inconsistent
+    expect(has('recomputed p = 0.0362 — inconsistent')).toBe(true);
+    // Festinger and Carlsmith: 20 per condition, means must be multiples of 0.05
+    expect(has('impossible with these whole-number answers')).toBe(true);
+    // four studies at 80% power: .8^4 = .410
+    expect(has('= 0.410')).toBe(true);
+    // Lakens's seed-5 literature: 100 studies, metafor RE 0.2667, PET 0.0034 [-0.081, 0.088], PEESE 0.157
+    expect(caption('100 studies, 96 significant')).toBe(true);
+    expect(host.textContent).toContain('0.267 [');
+    expect(host.textContent).toContain('0.003 [-0.081, 0.088]');
+    expect(host.textContent).toContain('0.157');
+    // trimfill: 37 on the left, 0.2295; ODR 0.96 [0.89, 0.99] as prop.test
+    expect(host.textContent).toContain('0.230, 37 filled on the left');
+    expect(host.textContent).toContain('0.96 [0.89, 0.99]');
+    // filled studies appear only when asked
+    const funnel = host.querySelector('.lesson-funnel')!;
+    expect(funnel.querySelectorAll('circle.imputed')).toHaveLength(0);
+    click(
+      [...host.querySelectorAll('label.check')]
+        .find((l) => l.textContent?.includes('Trim'))!
+        .querySelector('input')!,
+    );
+    expect(host.querySelector('.lesson-funnel')!.querySelectorAll('circle.imputed').length).toBe(
+      37 + 1,
+    );
+    // the test-yourself set: 10 significant studies, PET cannot reject 0
+    click(button(host, 'Lakens: test-yourself set (10)'));
+    expect(caption('10 studies, 10 significant')).toBe(true);
+    expect(caption('PET 0.08 [-0.27, 0.43], PEESE 0.23')).toBe(true);
+    expect(host.textContent).toContain('right skew p = 0.7130; flatness p = 0.0123');
+    unmount();
+  });
+
   it('equivalence: TOST of the mood example, the presets, power and the small telescopes', () => {
     act(() => openLessons('equivalence'));
     const { host, unmount } = mount(<Lessons />);
@@ -552,6 +594,39 @@ describe('curve axes', () => {
     const band = m.host.querySelector('rect.band')!;
     // the band runs from −0.5 to 0.5: half of the plotting width (420 − 16 − 16)
     expect(Number(band.getAttribute('width'))).toBeCloseTo(194, 5);
+    m.unmount();
+  });
+
+  it('draws a funnel with the non-significant triangle, regression lines and hollow imputed studies', () => {
+    const m = mount(
+      <Funnel
+        points={[
+          { yi: 0.4, se: 0.2 },
+          { yi: 0.1, se: 0.05 },
+          { yi: -0.2, se: 0.2, imputed: true },
+        ]}
+        estimate={{ value: 0.2, label: 'RE' }}
+        lines={[{ label: 'PET', b0: 0, b1: 2, power: 1, pattern: 'solid' }]}
+        title="t"
+      />,
+    );
+    expect(m.host.querySelectorAll('svg[role="img"] circle')).toHaveLength(3);
+    expect(m.host.querySelectorAll('circle.imputed')).toHaveLength(2); // the point and its legend key
+    // standard error 0 at the top: the precise study sits above the imprecise ones
+    const cy = [...m.host.querySelectorAll('svg[role="img"] circle')].map((c) =>
+      Number(c.getAttribute('cy')),
+    );
+    expect(cy[1]).toBeLessThan(cy[0]);
+    // the triangle's apex is at effect 0, SE 0, on the zero line
+    const apex = m.host.querySelector('polygon.nonsig')!.getAttribute('points')!.split(' ')[0];
+    expect(Number(apex.split(',')[0])).toBeCloseTo(
+      Number(m.host.querySelector('line.zero')!.getAttribute('x1')),
+      5,
+    );
+    // PET: effect 0 at SE 0, so the line starts at the apex
+    const d = m.host.querySelector('path.curve')!.getAttribute('d')!;
+    expect(d.startsWith(`M${Number(apex.split(',')[0]).toFixed(1)}`)).toBe(true);
+    expect(m.host.textContent).toContain('Imputed by trim-and-fill');
     m.unmount();
   });
 

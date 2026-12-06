@@ -16,6 +16,7 @@ import { Inference7 } from './inference7';
 import { Inference8 } from './inference8';
 import { Inference9 } from './inference9';
 import { Inference10 } from './inference10';
+import { Inference11 } from './inference11';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -134,6 +135,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Meta-analysis',
     summary: 'Pooling studies: forest plots, random effects, heterogeneity',
     Body: Inference10,
+  },
+  {
+    id: 'bias',
+    track: 'inference',
+    title: 'Bias detection',
+    summary: 'GRIM, funnel plots, trim-and-fill, PET-PEESE, p-curve and z-curve',
+    Body: Inference11,
   },
 ];
 

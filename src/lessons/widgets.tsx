@@ -621,3 +621,152 @@ export function towering(counts: number[]): number {
 export const Source = ({ children }: { children: ReactNode }) => (
   <p className="lesson-source">{children}</p>
 );
+
+export interface FunnelPoint {
+  /** Effect size and its standard error. */
+  yi: number;
+  se: number;
+  /** An imputed study (trim-and-fill), drawn hollow. */
+  imputed?: boolean;
+}
+
+/** A line through the funnel: effect = b0 + b1 · se^power (PET: power 1, PEESE: power 2). */
+export interface FunnelLine {
+  label: string;
+  b0: number;
+  b1: number;
+  power: 1 | 2;
+  pattern: 'solid' | 'dash';
+}
+
+/**
+ * A contour-enhanced funnel plot: effect sizes against their standard error (0 at the top), the region where a study
+ * is not significant (|effect| < 1.96 se) drawn as a light triangle around 0, the pooled estimate as a vertical line,
+ * and optional meta-regression lines.
+ */
+export function Funnel({
+  points,
+  estimate,
+  lines = [],
+  title,
+}: {
+  points: FunnelPoint[];
+  estimate?: { value: number; label: string };
+  lines?: FunnelLine[];
+  title: string;
+}) {
+  const W = 420;
+  const H = 260;
+  const pad = { l: 52, r: 22, t: 14, b: 34 };
+  const seMax = Math.max(...points.map((p) => p.se)) * 1.05;
+  const reach = Math.max(1.96 * seMax, ...points.map((p) => Math.abs(p.yi))) * 1.05;
+  const lo = -reach;
+  const hi = reach;
+  const sx = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (W - pad.l - pad.r);
+  const sy = (se: number) => pad.t + (se / seMax) * (H - pad.t - pad.b);
+  const z = 1.96;
+  const bottom = H - pad.b;
+  const steps = 40;
+  const linePath = (l: FunnelLine) =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const se = (seMax * i) / steps;
+      const x = l.b0 + l.b1 * se ** l.power;
+      return `${i === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy(se).toFixed(1)}`;
+    }).join('');
+  const seTicks = niceTicks(seMax).filter((v) => v <= seMax);
+  return (
+    <figure className="lesson-scatter lesson-curves lesson-funnel">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
+        <polygon
+          className="nonsig"
+          points={`${sx(0)},${sy(0)} ${sx(-z * seMax)},${bottom} ${sx(z * seMax)},${bottom}`}
+        />
+        {seTicks.map((v) => (
+          <g key={v}>
+            <line className="grid" x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} />
+            <text className="axis-label" x={pad.l - 4} y={sy(v) + 4} textAnchor="end">
+              {Number(v.toPrecision(3))}
+            </text>
+          </g>
+        ))}
+        <line className="axis" x1={pad.l} x2={W - pad.r} y1={bottom} y2={bottom} />
+        <line className="zero" x1={sx(0)} x2={sx(0)} y1={pad.t} y2={bottom} />
+        {estimate && (
+          <line
+            className="estimate"
+            x1={sx(estimate.value)}
+            x2={sx(estimate.value)}
+            y1={pad.t}
+            y2={bottom}
+          />
+        )}
+        {lines.map((l, i) => (
+          <path key={l.label} className={`curve s${i + 1} ${l.pattern}`} d={linePath(l)} />
+        ))}
+        {points.map((p, i) => (
+          <circle
+            key={i}
+            className={p.imputed ? 'imputed' : undefined}
+            cx={sx(p.yi)}
+            cy={sy(p.se)}
+            r={4}
+          >
+            <title>
+              {p.imputed ? 'Imputed study: ' : ''}effect {fmt(p.yi, 2)}, SE {fmt(p.se, 3)}
+            </title>
+          </circle>
+        ))}
+        {rangeTicks(lo, hi).map((t) => (
+          <text key={t} className="axis-label" x={sx(t)} y={bottom + 14} textAnchor="middle">
+            {short(t)}
+          </text>
+        ))}
+        <text className="axis-label" x={(pad.l + W - pad.r) / 2} y={H - 4} textAnchor="middle">
+          Effect size (Hedges’ g)
+        </text>
+        <text
+          className="axis-label"
+          x={12}
+          y={(pad.t + bottom) / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 12 ${(pad.t + bottom) / 2})`}
+        >
+          Standard error
+        </text>
+      </svg>
+      <div className="lesson-legend">
+        <span>
+          <svg width="14" height="10" aria-hidden="true">
+            <rect className="nonsig-key" x="1" y="1" width="12" height="8" />
+          </svg>
+          Not significant
+        </span>
+        {estimate && (
+          <span>
+            <svg width="26" height="10" aria-hidden="true">
+              <line className="estimate" x1="1" x2="25" y1="5" y2="5" />
+            </svg>
+            {estimate.label}
+          </span>
+        )}
+        {lines.map((l, i) => (
+          <span key={l.label}>
+            <svg width="26" height="10" aria-hidden="true">
+              <line className={`curve s${i + 1} ${l.pattern}`} x1="1" x2="25" y1="5" y2="5" />
+            </svg>
+            {l.label}
+          </span>
+        ))}
+        {points.some((p) => p.imputed) && (
+          <span>
+            <svg width="12" height="12" aria-hidden="true">
+              <circle className="imputed" cx="6" cy="6" r="4" />
+            </svg>
+            Imputed by trim-and-fill
+          </span>
+        )}
+      </div>
+      <figcaption>{title}</figcaption>
+    </figure>
+  );
+}

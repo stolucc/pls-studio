@@ -433,3 +433,35 @@
 .lesson-intervals .summary polygon {
   fill: var(--text);
 }
+
+.lesson-funnel .nonsig,
+.lesson-funnel .nonsig-key {
+  fill: var(--surface-2, #f1f1f1);
+  stroke: var(--border);
+}
+.lesson-funnel .zero {
+  stroke: var(--border-strong);
+}
+.lesson-funnel .estimate {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.lesson-funnel circle {
+  fill: var(--accent);
+  fill-opacity: 0.6;
+  stroke: var(--surface, #fff);
+  stroke-width: 1;
+}
+.lesson-funnel circle.imputed {
+  fill: var(--surface, #fff);
+  fill-opacity: 1;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.lessons blockquote {
+  margin: 0 0 12px;
+  padding: 4px 14px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-2);
+}
