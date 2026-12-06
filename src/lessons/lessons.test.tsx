@@ -487,6 +487,34 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('computational reproducibility: the Stroop report follows the choices; file names', () => {
+    act(() => openLessons('reproducibility'));
+    const { host, unmount } = mount(<Lessons />);
+    const report = () => host.querySelector('.lesson-report')!.textContent ?? '';
+    // R on stroop.txt: M 15.10 (4.10), 23.00 (4.78), r .37, t(130) = 18.04, g_av 1.76
+    expect(report()).toContain('M = 15.10, SD = 4.10');
+    expect(report()).toContain('M = 23.00, SD = 4.78, r = 0.37');
+    expect(report()).toContain('t(130) = 18.04, p < 0.001');
+    expect(report()).toContain('= 1.76');
+    expect(host.querySelectorAll('.lesson-scatter circle')).toHaveLength(131);
+    // 2014 only: 48 students, t(47) = 13.68, g_av 1.83
+    click(button(host, '2014'));
+    expect(report()).toContain('t(47) = 13.68');
+    expect(report()).toContain('= 1.83');
+    expect(host.querySelectorAll('.lesson-scatter circle')).toHaveLength(48);
+    // both years without the one difference beyond 3 SD: t(129) = 18.88
+    click(button(host, 'Both years'));
+    click(button(host, 'Exclude beyond 3 SD'));
+    expect(report()).toContain('t(129) = 18.88');
+    expect(host.textContent).toContain('1 excluded as outliers');
+    // file names
+    const input = host.querySelector('input[aria-label="File name"]') as HTMLInputElement;
+    expect(host.querySelector('.lesson-advice')!.textContent).toContain('No spaces');
+    type(input, '01_analysis.R');
+    expect(host.querySelector('.lesson-advice')!.textContent).toBe('A good name.');
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);

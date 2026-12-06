@@ -19,6 +19,7 @@ import { Inference9 } from './inference9';
 import { Inference10 } from './inference10';
 import { Inference11 } from './inference11';
 import { Inference12 } from './inference12';
+import { Inference13 } from './inference13';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -158,6 +159,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Preregistration',
     summary: 'Severity, JARS, deviations, and a worked preregistration',
     Body: Inference12,
+  },
+  {
+    id: 'reproducibility',
+    track: 'inference',
+    title: 'Computational reproducibility',
+    summary: 'Same data, same code, same results: a report computed from raw data',
+    Body: Inference13,
   },
 ];
 

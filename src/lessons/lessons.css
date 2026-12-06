@@ -491,3 +491,26 @@
   color: var(--text-2);
   font-size: 13px;
 }
+
+.lessons blockquote.lesson-report {
+  color: var(--text);
+  font-family: Georgia, serif;
+}
+.lesson-text {
+  min-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.lesson-advice {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+.lesson-figure-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
