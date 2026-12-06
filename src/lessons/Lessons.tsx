@@ -21,6 +21,7 @@ import { Inference11 } from './inference11';
 import { Inference12 } from './inference12';
 import { Inference13 } from './inference13';
 import { Inference14 } from './inference14';
+import { Inference15 } from './inference15';
 import { closeLessons, openLessons, useLessons } from './store';
 import './lessons.css';
 
@@ -174,6 +175,13 @@ export const LESSONS: LessonDef[] = [
     title: 'Research integrity',
     summary: 'Codes of conduct, questionable practices, fabrication, consent and ethics',
     Body: Inference14,
+  },
+  {
+    id: 'confirmation',
+    track: 'inference',
+    title: 'Confirmation bias',
+    summary: 'Wason’s task, pathological science, and organised scepticism',
+    Body: Inference15,
   },
 ];
 

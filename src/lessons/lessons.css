@@ -514,3 +514,7 @@
   flex-wrap: wrap;
   gap: 16px;
 }
+.lesson-text.lesson-number {
+  min-width: 0;
+  width: 70px;
+}

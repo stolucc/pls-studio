@@ -534,6 +534,34 @@ describe('the lessons', () => {
     unmount();
   });
 
+  it('confirmation bias: the Wason task and Kish’s shotgun', () => {
+    act(() => openLessons('confirmation'));
+    const { host, unmount } = mount(<Lessons />);
+    // 3, 6, 12 follows the rule but cannot falsify doubling
+    click(button(host, 'Test'));
+    const n = (i: number) =>
+      host.querySelector(`input[aria-label="Number ${i}"]`) as HTMLInputElement;
+    type(n(1), '1');
+    type(n(2), '2');
+    type(n(3), '3');
+    click(button(host, 'Test'));
+    type(n(1), '9');
+    click(button(host, 'Test'));
+    const items = [...host.querySelectorAll('.lesson-advice li')].map((li) => li.textContent);
+    expect(items).toEqual([
+      '3, 6, 12: yes, follows the rule',
+      '1, 2, 3: yes, follows the rule',
+      '9, 2, 3: no',
+    ]);
+    click(button(host, 'Show the rule'));
+    expect(host.textContent).toContain('Of your 3 tests, 2 could have shown a doubling rule wrong');
+    // 1000 tests at .05: 50 expected
+    expect(host.textContent).toContain(
+      'Expected significant at .05: 50.0; chance of at least one: 1.0000',
+    );
+    unmount();
+  });
+
   it('bias detection: statcheck, GRIM, the biased literatures and their analyses', () => {
     act(() => openLessons('bias'));
     const { host, unmount } = mount(<Lessons />);
