@@ -1,7 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { FitTestResult } from '../../engine/bootstrap';
 import { binaryModeration, originalScaleCoefficients } from '../../engine/pls';
-import type { BootstrapResult, BootstrapStat, Discrepancies, PlsResult } from '../../engine/types';
+import type {
+  BootstrapResult,
+  BootstrapStat,
+  Discrepancies,
+  PlsDefinitions,
+  PlsResult,
+} from '../../engine/types';
+import { BUILTIN_PLS_DEFINITIONS, PLS_DEFINITION_NOTES } from '../../engine/types';
 import { toSpec, type Construct } from '../../model/project';
 import { rhoADefined } from '../../reporting/thresholds';
 import { mediationPairs } from '../../reporting/mediation';
@@ -225,8 +232,9 @@ function Paths({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | null }) 
       rows={rows}
       note={
         <>
-          f²: 0.02 small, 0.15 medium, 0.35 large (model re-estimated without the path). Inner VIF
-          above 3 suggests collinearity.
+          f²: 0.02 small, 0.15 medium, 0.35 large.{' '}
+          {PLS_DEFINITION_NOTES.fSquare[definitionsOf(pls).fSquare]} Inner VIF above 3 suggests
+          collinearity.
           {!boot && ' Run bootstrapping for standard errors and p-values.'} * p&lt;.05 ** p&lt;.01
           *** p&lt;.001
         </>
@@ -518,6 +526,11 @@ function verdict(obs: number, hi95: number | undefined, hi99: number | undefined
 
 const DISCREPANCY_LABEL = { srmr: 'SRMR', dULS: 'd_ULS', dG: 'd_G' } as const;
 
+/** Which definitions the result's d_G and f² follow; results without the field come from the built-in engine. */
+export function definitionsOf(pls: PlsResult): PlsDefinitions {
+  return pls.definitions ?? BUILTIN_PLS_DEFINITIONS;
+}
+
 /** Why a model has no overall fit. */
 function fitUnavailableReason(pls: PlsResult): string {
   if (pls.hocApproach === 'repeated')
@@ -580,8 +593,7 @@ function Fit({ pls, test }: { pls: PlsResult; test: FitTestResult | null }) {
         and tests the measurement model; the <b>estimated</b> model imposes the structural model.
         HI95/HI99 are bootstrap quantiles under the null of exact fit (data rotated to the
         model-implied matrix). Composites leave within-block correlations unrestricted; common
-        factors impose λλ′. d_G uses the natural logarithm, as Dijkstra &amp; Henseler define it;
-        cSEM prints it with base-10 logarithms, ln(10)² ≈ 5.30 times smaller. SRMR below 0.08 is a
+        factors impose λλ′. {PLS_DEFINITION_NOTES.dG[definitionsOf(pls).dG]} SRMR below 0.08 is a
         common approximate-fit heuristic.
       </div>
     </>

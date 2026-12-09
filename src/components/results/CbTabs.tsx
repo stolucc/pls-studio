@@ -284,7 +284,7 @@ function Paths({ cb, boot }: { cb: CbResult; boot: BootstrapResult | null }) {
         file="cb-regressions"
         columns={['Path', ...estCols(cb)]}
         rows={regs.map((e) => estRow(e, `${e.rhs} → ${e.lhs}`))}
-        note={`${cb.estimator} estimates; standardised = std.all.${cb.estimator === 'ULS' ? ' ULS standard errors are not robust to misspecification or non-normality; prefer bootstrap intervals.' : ''}`}
+        note={`${cb.estimator} estimates; standardised = std.all.`}
       />
       <Table
         title="R²"

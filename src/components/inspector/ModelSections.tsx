@@ -91,7 +91,7 @@ const ESTIMATORS: { id: Settings['estimator']; label: string; hint: string }[] =
   {
     id: 'ULS',
     label: 'unweighted least squares',
-    hint: 'Unweighted residuals; no χ² p-value. Standard errors are not robust: prefer bootstrapping.',
+    hint: 'Unweighted residuals. As lavaan: sandwich standard errors under normal theory (robust.sem.nt) and Browne’s residual-based χ² with its p-value (browne.residual.nt).',
   },
   {
     id: '2SLS',
@@ -861,6 +861,13 @@ export function MissingValues() {
               </option>
             )}
         </select>
+        {settings.method === 'cbsem' && settings.missing === 'mean' && (
+          <div className="hint" style={{ marginTop: 6 }}>
+            CB-SEM does not use mean replacement, which shrinks variances and covariances:
+            incomplete cases are deleted casewise (the results say how many). Choose FIML to use
+            every observed value.
+          </div>
+        )}
         {settings.method === 'cbsem' && settings.missing === 'fiml' && (
           <div className="hint" style={{ marginTop: 6 }}>
             Full-information maximum likelihood uses all observed values of every case (missing at
