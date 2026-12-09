@@ -4,7 +4,7 @@
 // p-curve, and the observed discovery rate that z-curve compares with its expected discovery rate.
 
 import { useMemo, useState } from 'react';
-import { fmt } from '../format';
+import { fmt, pIs } from '../format';
 import { qnorm, tTestP } from '../engine/stats';
 import {
   allSignificant,
@@ -14,6 +14,7 @@ import {
   pCurveBins,
   petPeese,
   simulateLiterature,
+  statcheck,
   testsFromEffects,
   trimFill,
 } from './bias';
@@ -40,8 +41,6 @@ const toStudies = (data: { yi: number[]; vi: number[] }): EffectSize[] =>
 const Z_BIN = 1.96 / 8;
 
 /** A p-value for the table: four decimals, or "< 0.0001". */
-const pText = (p: number) => (p < 0.0001 ? '< 0.0001' : `= ${fmt(p, 4)}`);
-
 /** Number of decimals in a reported p-value such as 0.03 or 0.031. */
 const decimalsOf = (p: number) => (String(p).split('.')[1] ?? '').length;
 
@@ -55,10 +54,7 @@ export function Inference11() {
   const [showPet, setShowPet] = useState(true);
 
   // statcheck: recompute p from t and df, and compare at the reported precision
-  const recomputed = tTestP(check.t, check.df);
-  const places = Math.max(2, decimalsOf(check.p));
-  const consistent = Number(recomputed.toFixed(places)) === check.p;
-  const decisionError = recomputed < 0.05 !== check.p < 0.05;
+  const checked = statcheck(check.t, check.df, check.p, 2, decimalsOf(check.p));
 
   const grimOk = grim(mean.m, mean.n, 2, mean.items);
   const step = 1 / (mean.n * mean.items);
@@ -66,14 +62,18 @@ export function Inference11() {
   const lit = useMemo(() => {
     if (source === 'seed5') {
       const studies = toStudies(LAKENS_SEED5);
-      return { studies, tests: testsFromEffects(studies) };
+      return { studies, tests: testsFromEffects(studies), missing: 0 };
     }
     if (source === 'q2') {
       const studies = toStudies(LAKENS_Q2);
-      return { studies, tests: testsFromEffects(studies) };
+      return { studies, tests: testsFromEffects(studies), missing: 0 };
     }
     const sim = simulateLiterature(own.k, own.d, own.bias, own.seed);
-    return { studies: sim as EffectSize[], tests: sim.map((s) => ({ t: s.t, df: s.df })) };
+    return {
+      studies: sim.studies as EffectSize[],
+      tests: sim.studies.map((s) => ({ t: s.t, df: s.df })),
+      missing: sim.missing,
+    };
   }, [source, own.k, own.d, own.bias, own.seed]);
 
   const analysis = useMemo(() => {
@@ -167,10 +167,11 @@ export function Inference11() {
       </div>
       <Formula>
         t({check.df}) = {fmt(check.t, 2)}, reported p = {check.p}: recomputed p ={' '}
-        {fmt(recomputed, 4)} —{' '}
-        {consistent
+        {fmt(checked.p, 4)} (from {fmt(checked.range[0], 4)} to {fmt(checked.range[1], 4)} for the t
+        values that round to {fmt(check.t, 2)}) —{' '}
+        {checked.consistent
           ? 'consistent'
-          : decisionError
+          : checked.decisionError
             ? 'a decision error: the recomputed p is on the other side of .05'
             : 'inconsistent'}
       </Formula>
@@ -321,6 +322,13 @@ export function Inference11() {
           </button>
         </div>
       )}
+      {lit.missing > 0 && (
+        <p className="lesson-report">
+          {lit.missing} of the {own.k} studies could not be drawn: with a true effect of {own.d}, a
+          non-significant result is practically impossible at these sample sizes, so the literature
+          below has {lit.studies.length} studies. Lower the effect or raise the share significant.
+        </p>
+      )}
       <div className="lesson-controls">
         <label className="check">
           <input type="checkbox" checked={showPet} onChange={(e) => setShowPet(e.target.checked)} />
@@ -356,7 +364,7 @@ export function Inference11() {
               <td>
                 {fmt(re.b[0], 3)} [{fmt(re.ci[0][0], 3)}, {fmt(re.ci[0][1], 3)}]
               </td>
-              <td>p {pText(re.p[0])}; uncorrected for bias</td>
+              <td>p {pIs(re.p[0])}; uncorrected for bias</td>
             </tr>
             <tr>
               <td>PET</td>
@@ -378,6 +386,7 @@ export function Inference11() {
               <td>Trim-and-fill</td>
               <td>
                 {fmt(tf.b, 3)}, {tf.k0} filled on the {tf.side}
+                {tf.converged ? '' : ' (did not converge: metafor would stop with an error)'}
               </td>
               <td>a sensitivity analysis, not a corrected estimate</td>
             </tr>
@@ -392,7 +401,7 @@ export function Inference11() {
               <tr>
                 <td>p-curve</td>
                 <td>
-                  right skew p {pText(pc.rightP)}; flatness p {pText(pc.flatP)}
+                  right skew p {pIs(pc.rightP)}; flatness p {pIs(pc.flatP)}
                 </td>
                 <td>
                   {pc.rightP < 0.05
@@ -635,7 +644,7 @@ export function Inference11() {
           'The distribution is flatter than 33% power, so the data were fabricated',
         ]}
         correct={0}
-        explanation="Computed here: Z = 0.56, p = .713, and Z = −2.25, p = .012. A flat curve says nothing about the theory or about fraud."
+        explanation="Computed here: Z = 0.56, p = .713, and Z = −2.24, p = .012 (the app’s two-sided 33% power). A flat curve says nothing about the theory or about fraud."
       />
       <MultipleChoice
         n={6}

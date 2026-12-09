@@ -10,12 +10,17 @@ export const fitsDoubling = (a: number, b: number, c: number) => b === 2 * a && 
 export interface WasonTest {
   triple: [number, number, number];
   follows: boolean;
-  /** Could this test have shown the doubling idea wrong? Only a triple that does not double can. */
-  couldFalsify: boolean;
+  /**
+   * Did the answer show the doubling idea wrong? Doubling predicts "yes" for a doubling triple and "no" otherwise, so
+   * it is refuted by a triple that does not double but follows the rule (1, 2, 3), or by one that doubles but does not
+   * (0, 0, 0 or −2, −4, −8). An increasing doubling triple (3, 6, 12) can only agree with it.
+   */
+  falsifies: boolean;
 }
 
 export function wasonTest(a: number, b: number, c: number): WasonTest {
-  return { triple: [a, b, c], follows: followsRule(a, b, c), couldFalsify: !fitsDoubling(a, b, c) };
+  const follows = followsRule(a, b, c);
+  return { triple: [a, b, c], follows, falsifies: follows !== fitsDoubling(a, b, c) };
 }
 
 /** Kish's coin tosses: k tests of true null hypotheses at level alpha. */

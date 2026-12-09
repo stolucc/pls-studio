@@ -31,6 +31,13 @@ describe('FAIR data', () => {
     expect(recommend({ ...base, programmatic: true })).toEqual(['Zenodo', 'Dataverse', 'GitHub']);
     expect(recommend({ ...base, programmatic: true, code: true })).toEqual([
       'Zenodo with a GitHub release',
+      'Dataverse',
+    ]);
+    // anonymised data with code: Zenodo with a GitHub release for point-and-click users too
+    expect(recommend({ ...base, code: true })).toEqual([
+      'Zenodo with a GitHub release',
+      'ResearchBox',
+      'PsychArchives',
     ]);
     // pseudonymised data rule out Zenodo whatever the workflow
     expect(recommend({ programmatic: true, pseudonymised: true, code: true })).toEqual([

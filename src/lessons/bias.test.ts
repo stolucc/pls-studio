@@ -1,6 +1,7 @@
 // The bias-detection methods of inference lesson 11 against R: metafor's PET-PEESE and trimfill on Lakens's
 // seed-5 biased literature (100 studies, 96 significant) and his seed-27988 test-yourself set, prop.test's interval for the observed discovery rate, and
-// the p-curve Stouffer tests computed with pt and uniroot.
+// the p-curve Stouffer tests as the p-curve app (4.06) computes them (dmetar's port of its code, run in R), and
+// statcheck's rounding rule.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   pCurveBins,
   petPeese,
   simulateLiterature,
+  statcheck,
   testsFromEffects,
   trimFill,
 } from './bias';
@@ -73,7 +75,7 @@ describe('bias detection', () => {
     expect(discoveryRate(3, 10).ci[1]).toBeCloseTo(0.6463292765, 9);
   });
 
-  it('p-curve Stouffer tests match the computation in R', () => {
+  it('p-curve Stouffer tests match the p-curve app', () => {
     const tests = [
       { t: 2.3, df: 38 },
       { t: 3.1, df: 58 },
@@ -86,18 +88,20 @@ describe('bias detection', () => {
     expect(pc.k).toBe(5);
     expect(pc.rightZ).toBeCloseTo(-1.7744075392, 6);
     expect(pc.rightP).toBeCloseTo(0.0379978818, 6);
-    expect(pc.flatZ).toBeCloseTo(0.3482013198, 5);
-    expect(pc.flatP).toBeCloseTo(0.6361555017, 5);
+    // the app's flatness test uses the two-sided (F) power of 33%
+    expect(pc.flatZ).toBeCloseTo(0.3502566579, 5);
+    expect(pc.flatP).toBeCloseTo(0.6369269552, 5);
   });
 
   it('a biased null literature has a flat p-curve, a powered one a right-skewed curve', () => {
-    const nullLit = simulateLiterature(100, 0, 0.96, 3);
+    const { studies: nullLit, missing } = simulateLiterature(100, 0, 0.96, 3);
+    expect(missing).toBe(0);
     expect(nullLit.filter((s) => s.p < 0.05 && s.t > 0)).toHaveLength(96);
     expect(nullLit.slice(96).every((s) => s.p >= 0.05)).toBe(true);
     const flat = pCurve(nullLit);
     expect(flat.rightP).toBeGreaterThan(0.05);
     expect(flat.flatP).toBeLessThan(0.001);
-    const real = pCurve(simulateLiterature(100, 0.5, 1, 4));
+    const real = pCurve(simulateLiterature(100, 0.5, 1, 4).studies);
     expect(real.rightP).toBeLessThan(0.001);
   });
 
@@ -130,12 +134,59 @@ describe('bias detection', () => {
     const pc = pCurve(tests);
     expect(pc.rightZ).toBeCloseTo(0.5622101719, 6);
     expect(pc.rightP).toBeCloseTo(0.7130135841, 6);
-    expect(pc.flatZ).toBeCloseTo(-2.2476935991, 5);
-    expect(pc.flatP).toBeCloseTo(0.0122978672, 5);
+    // Lakens's screenshot of the app: Z = −2.24, p = .0124
+    expect(pc.flatZ).toBeCloseTo(-2.2444913739, 5);
+    expect(pc.flatP).toBeCloseTo(0.0124004017, 6);
     const bins = pCurveBins(tests);
     expect(bins.observed).toEqual([10, 30, 0, 40, 20]);
-    [43.68134055, 19.69079311, 14.60016705, 11.89030649, 10.13739279].forEach((v, i) =>
-      expect(bins.power33[i]).toBeCloseTo(v, 5),
+    // the app's prop33 line, computed in R with pf/qf
+    [43.64216, 19.68997, 14.6082, 11.90405, 10.15563].forEach((v, i) =>
+      expect(bins.power33[i]).toBeCloseTo(v, 4),
     );
+  });
+
+  it('the seed-5 literature: p-curve as the app computes it on Lakens’s current script', () => {
+    // his chunk re-run with set.seed(5), t-values passed to the app's formulas: 96 significant, 51 below .025
+    const pc = pCurve(testsFromEffects(SEED5));
+    expect(pc.k).toBe(96);
+    expect(pc.rightZ).toBeCloseTo(-0.3095349, 5);
+    expect(pc.rightP).toBeCloseTo(0.3784573, 5);
+    expect(pc.flatZ).toBeCloseTo(-5.241488, 4);
+  });
+
+  it('reports studies that cannot be drawn instead of dropping them silently', () => {
+    // d = 0.8 with at least 20 per group: non-significant results are practically impossible
+    const lit = simulateLiterature(20, 0.8, 0.05, 1);
+    expect(lit.studies.length + lit.missing).toBe(20);
+    expect(lit.missing).toBeGreaterThan(0);
+    expect(lit.studies.filter((s) => s.p < 0.05)).toHaveLength(1);
+  });
+
+  it('statcheck allows for the rounding of t, as statcheck does', () => {
+    // t(10) = 2.20 covers t in [2.195, 2.205]: p from 0.051999 to 0.052887 (R), so .053 is a correct report
+    const ok = statcheck(2.2, 10, 0.053, 2, 3);
+    expect(ok.range[0]).toBeCloseTo(0.051999, 6);
+    expect(ok.range[1]).toBeCloseTo(0.052887, 6);
+    expect(ok.consistent).toBe(true);
+    expect(statcheck(2.2, 10, 0.054, 2, 3).consistent).toBe(false);
+    // t(28) = 2.20: p from 0.0358 to 0.0366, so ".03" is wrong and ".04" right
+    expect(statcheck(2.2, 28, 0.03, 2, 2).consistent).toBe(false);
+    expect(statcheck(2.2, 28, 0.04, 2, 2).consistent).toBe(true);
+    // t(40) = 2.02: p from 0.0496 to 0.0507; ".04" is inconsistent but some t in the range is significant
+    const near = statcheck(2.02, 40, 0.04, 2, 2);
+    expect(near.consistent).toBe(false);
+    expect(near.decisionError).toBe(false);
+    // t(30) = 2.05: every p in the range is below .05, so a reported .06 is a decision error
+    expect(statcheck(2.05, 30, 0.06, 2, 2).decisionError).toBe(true);
+  });
+
+  it('refuses a discovery rate of no studies', () => {
+    expect(() => discoveryRate(0, 0)).toThrow(RangeError);
+    expect(() => discoveryRate(5, 4)).toThrow(RangeError);
+  });
+
+  it('trim-and-fill reports convergence', () => {
+    expect(trimFill(SEED5).converged).toBe(true);
+    expect(trimFill(Q2).converged).toBe(true);
   });
 });

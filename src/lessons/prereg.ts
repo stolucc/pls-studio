@@ -3,7 +3,7 @@
 // comparison of Brad Pitt's 62 and Edward Norton's 39 films, and the evaluation rule a preregistration spells out.
 
 import { bisect } from '../engine/stats';
-import { ptNoncentral, tCrit } from './inference';
+import { tCrit, tTestPowerUnequal } from './inference';
 
 /**
  * Bakan's flexible test: a two-sided p below `window` but above alpha is reported one-sided (halved). If the
@@ -15,14 +15,6 @@ export function flexibleOneSided(
   window = 0.1,
 ): { anyDirection: number; predicted: number } {
   return { anyDirection: window, predicted: alpha + (window - alpha) / 2 };
-}
-
-/** Power of a two-sided Student t-test with groups of n₁ and n₂ for a true d (G*Power's two-group t-test). */
-export function tTestPowerUnequal(n1: number, n2: number, d: number, alpha = 0.05): number {
-  const df = n1 + n2 - 2;
-  const tc = tCrit(alpha, df);
-  const ncp = d / Math.sqrt(1 / n1 + 1 / n2);
-  return 1 - ptNoncentral(tc, df, ncp) + ptNoncentral(-tc, df, ncp);
 }
 
 /** G*Power's sensitivity analysis: the d detected with the given power, with its noncentrality and critical t. */

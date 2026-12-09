@@ -5,7 +5,7 @@
 // here are our own.
 
 import { useMemo, useState } from 'react';
-import { fmt } from '../format';
+import { fmt, pIs } from '../format';
 import { pnorm } from '../engine/stats';
 import { smallTelescopeD } from './inference';
 import {
@@ -21,8 +21,6 @@ import {
   smdFromD,
 } from './replication';
 import { Curves, Formula, Intervals, MultipleChoice, Slider, Source } from './widgets';
-
-const pText = (p: number) => (p < 0.001 ? 'p < .001' : `p = ${fmt(p, 3)}`);
 
 const POWERS = ['70', '80', '90', '95'] as const;
 type PowerKey = (typeof POWERS)[number];
@@ -157,12 +155,12 @@ export function Inference16() {
       />
       <Formula>
         g₁ = {fmt(original.yi, 4)} (V {fmt(original.vi, 4)}), g₂ = {fmt(replication.yi, 4)} (V{' '}
-        {fmt(replication.vi, 4)}); Z<sub>diff</sub> = {fmt(difference.z, 3)}, {pText(difference.p)}
+        {fmt(replication.vi, 4)}); Z<sub>diff</sub> = {fmt(difference.z, 3)}, p {pIs(difference.p)}
       </Formula>
       <p className="lesson-report">
-        Difference test: {pText(difference.p)} (metafor’s heterogeneity test, Q ={' '}
-        {fmt(difference.z * difference.z, 3)}, gives the same <em>p</em>). Replication against 0:{' '}
-        {pText(repP)}. Reading: <strong>{verdict(repP < 0.05, difference.p < 0.05)}</strong>.
+        Difference test: p {pIs(difference.p)} (metafor’s heterogeneity test, Q ={' '}
+        {fmt(difference.z * difference.z, 3)}, gives the same <em>p</em>). Replication against 0: p{' '}
+        {pIs(repP)}. Reading: <strong>{verdict(repP < 0.05, difference.p < 0.05)}</strong>.
       </p>
       <p>
         In the example the difference is only just significant (<em>p</em> = .048) despite a large
@@ -228,7 +226,7 @@ export function Inference16() {
       {corTest ? (
         <Formula>
           z₁ = {fmt(corTest.z1, 4)}, z₂ = {fmt(corTest.z2, 4)}, σ = {fmt(corTest.se, 4)}; z ={' '}
-          {fmt(corTest.z, 3)}, {pText(corTest.p)}; 90% power needs {Math.ceil(corN)} per group
+          {fmt(corTest.z, 3)}, p {pIs(corTest.p)}; 90% power needs {Math.ceil(corN)} per group
         </Formula>
       ) : (
         <p>Enter correlations between −1 and 1 that differ, and more than 3 pairs each.</p>
@@ -360,7 +358,7 @@ export function Inference16() {
         question="A replication of d = 0.6 (30 per group) finds d = 0.1 with 100 per group. Is the difference significant?"
         options={['Yes', 'No']}
         correct={1}
-        explanation={`Z = ${fmt(effectDifference(smdFromD(0.6, 30, 30), smdFromD(0.1, 100, 100)).z, 3)}, ${pText(effectDifference(smdFromD(0.6, 30, 30), smdFromD(0.1, 100, 100)).p)}: the original’s large variance keeps the test weak.`}
+        explanation={`Z = ${fmt(effectDifference(smdFromD(0.6, 30, 30), smdFromD(0.1, 100, 100)).z, 3)}, p ${pIs(effectDifference(smdFromD(0.6, 30, 30), smdFromD(0.1, 100, 100)).p)}: the original’s large variance keeps the test weak.`}
       />
       <MultipleChoice
         n={2}

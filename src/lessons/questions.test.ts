@@ -3,7 +3,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { qf, tCrit } from './inference';
-import { directionalRatio, luckyHits, oneSampleN, typeS } from './questions';
+import {
+  DIRECTIONAL_RATIOS,
+  RATIO_DS,
+  directionalRatio,
+  luckyHits,
+  oneSampleN,
+  typeS,
+} from './questions';
 
 describe('asking statistical questions', () => {
   it('one- and two-sided one-sample sample sizes match pwr.t.test', () => {
@@ -49,5 +56,14 @@ describe('asking statistical questions', () => {
     expect(h.someRain).toBeCloseTo(0.999654699316, 10);
     expect(h.sevenDays).toBeCloseTo(0.170029382249, 10);
     expect(h.namedDays).toBeCloseTo(4.91207387759e-7, 15);
+  });
+
+  it('the figure’s table agrees with the solver', () => {
+    expect(RATIO_DS).toHaveLength(15);
+    for (const i of [0, 4, 9, 14]) {
+      expect(directionalRatio(RATIO_DS[i], 0.5)).toBeCloseTo(DIRECTIONAL_RATIOS['50'][i], 4);
+      expect(directionalRatio(RATIO_DS[i], 0.95)).toBeCloseTo(DIRECTIONAL_RATIOS['95'][i], 4);
+    }
+    expect(directionalRatio(RATIO_DS[7], 0.8)).toBeCloseTo(DIRECTIONAL_RATIOS['80'][7], 4);
   });
 });

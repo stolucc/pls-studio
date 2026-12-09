@@ -2,13 +2,8 @@
 // films (reproduced with pt and uniroot) and TOSTER's power_t_TOST with n = c(62, 39).
 
 import { describe, expect, it } from 'vitest';
-import { tostPowerUnequal } from './inference';
-import {
-  evaluateEquivalence,
-  flexibleOneSided,
-  sensitivityUnequal,
-  tTestPowerUnequal,
-} from './prereg';
+import { tostPowerUnequal, tTestPowerUnequal } from './inference';
+import { evaluateEquivalence, flexibleOneSided, sensitivityUnequal } from './prereg';
 
 describe('preregistration', () => {
   it('a test chosen after the data inflates alpha', () => {

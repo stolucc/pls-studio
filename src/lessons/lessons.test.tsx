@@ -46,8 +46,17 @@ const type = (el: HTMLInputElement, value: string) =>
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
 const click = (el: Element) => act(() => (el as HTMLElement).click());
-const button = (host: HTMLElement, text: string) =>
-  [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+/**
+ * A button of the open lesson whose text contains `text`. The navigation is left out, so that a lesson title or
+ * summary (one began "Testing…") cannot shadow a button of the lesson under test.
+ */
+const button = (host: HTMLElement, text: string) => {
+  const scope = host.querySelector('.lessons-body') ?? host;
+  return [...scope.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!;
+};
+/** An entry of the lesson navigation whose text contains `text`. */
+const navButton = (host: HTMLElement, text: string) =>
+  [...host.querySelectorAll('.lessons-nav button')].find((b) => b.textContent?.includes(text))!;
 
 afterEach(() => {
   act(() => closeLessons());
@@ -143,7 +152,7 @@ describe('the lessons', () => {
     const { host, unmount } = mount(<Lessons />);
     expect(host.querySelectorAll('.lessons-nav li')).toHaveLength(LESSONS.length);
     expect(host.textContent).toContain('This lesson is being written');
-    click(button(host, 'Variance and covariance'));
+    click(navButton(host, 'Variance and covariance'));
     expect(host.querySelector('h2')?.textContent).toBe('Variance and covariance');
     unmount();
   });
@@ -431,7 +440,10 @@ describe('the lessons', () => {
 
   it('asking statistical questions: lucky forecasts, risky circles, one-sided n, t² = F, crud, Type S', () => {
     act(() => openLessons('questions'));
+    // the lesson used to solve 90 sample sizes on mounting (over 2 s); its figure now comes from a table
+    const started = performance.now();
     const { host, unmount } = mount(<Lessons />);
+    expect(performance.now() - started).toBeLessThan(1500);
     const formulas = () =>
       [...host.querySelectorAll('.lesson-formula')].map((f) => f.textContent ?? '');
     const has = (text: string) => formulas().some((f) => f.includes(text));
@@ -537,6 +549,8 @@ describe('the lessons', () => {
   it('confirmation bias: the Wason task and Kish’s shotgun', () => {
     act(() => openLessons('confirmation'));
     const { host, unmount } = mount(<Lessons />);
+    // the lesson's Test button, not a navigation entry that mentions testing
+    expect(button(host, 'Test').closest('.lessons-body')).not.toBeNull();
     // 3, 6, 12 follows the rule but cannot falsify doubling
     click(button(host, 'Test'));
     const n = (i: number) =>
@@ -554,7 +568,8 @@ describe('the lessons', () => {
       '9, 2, 3: no',
     ]);
     click(button(host, 'Show the rule'));
-    expect(host.textContent).toContain('Of your 3 tests, 2 could have shown a doubling rule wrong');
+    // only 1, 2, 3 contradicted doubling; 9, 2, 3 got the "no" doubling predicts
+    expect(host.textContent).toContain('Of your 3 tests, 1 showed that doubling is not the rule');
     // 1000 tests at .05: 50 expected
     expect(host.textContent).toContain(
       'Expected significant at .05: 50.0; chance of at least one: 1.0000',
@@ -640,8 +655,9 @@ describe('the lessons', () => {
     const has = (text: string) => formulas().some((f) => f.includes(text));
     const caption = (text: string) =>
       [...host.querySelectorAll('figcaption')].some((f) => f.textContent?.includes(text));
-    // t(28) = 2.20: R 2 * pt(-2.2, 28) = 0.03623, so a reported .03 is inconsistent
-    expect(has('recomputed p = 0.0362 — inconsistent')).toBe(true);
+    // t(28) = 2.20: R 2 * pt(-2.2, 28) = 0.03623, and t in [2.195, 2.205] gives 0.0358 to 0.0366, so .03 is inconsistent
+    expect(has('recomputed p = 0.0362 (from 0.0358 to 0.0366')).toBe(true);
+    expect(has('— inconsistent')).toBe(true);
     // Festinger and Carlsmith: 20 per condition, means must be multiples of 0.05
     expect(has('impossible with these whole-number answers')).toBe(true);
     // four studies at 80% power: .8^4 = .410
@@ -669,7 +685,16 @@ describe('the lessons', () => {
     click(button(host, 'Lakens: test-yourself set (10)'));
     expect(caption('10 studies, 10 significant')).toBe(true);
     expect(caption('PET 0.08 [-0.27, 0.43], PEESE 0.23')).toBe(true);
-    expect(host.textContent).toContain('right skew p = 0.7130; flatness p = 0.0123');
+    // the p-curve app (Lakens's screenshot): right skew p = .713, flatness p = .0124
+    expect(host.textContent).toContain('right skew p = 0.713; flatness p = 0.012');
+    // an own literature with d = 0.8 and 5% significant cannot be drawn in full, and says so
+    click(button(host, 'Simulate your own'));
+    const sliders = [...host.querySelectorAll<HTMLInputElement>('input[type="range"]')];
+    const effect = sliders.find((s) => s.max === '0.8')!;
+    const share = sliders.find((s) => s.min === '0.05' && s.max === '1')!;
+    type(effect, '0.8');
+    type(share, '0.05');
+    expect(host.textContent).toMatch(/\d+ of the 100 studies could not be drawn/);
     unmount();
   });
 

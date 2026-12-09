@@ -417,13 +417,28 @@ export function dInterval(d: number, n1: number, n2: number, level = 0.95): [num
   return [lower * k, upper * k];
 }
 
-/** Power of a two-sided two-sample t-test with n per group for a true d (R's power.t.test, strict = TRUE). */
-export function tTestPower(n: number, d: number, alpha = 0.05): number {
-  const df = 2 * n - 2;
+/**
+ * Power of a t-test with df degrees of freedom and noncentrality ncp: two-sided (both tails, as power.t.test with
+ * strict = TRUE and pwr.t.test) or one-sided in the predicted direction (alternative = "greater"). Every t-test power
+ * in the lessons goes through here.
+ */
+export function tPower(df: number, ncp: number, alpha: number, sides: 1 | 2): number {
+  if (sides === 1) return 1 - ptNoncentral(tCrit(2 * alpha, df), df, ncp);
   const tc = tCrit(alpha, df);
-  const ncp = d * Math.sqrt(n / 2);
   return 1 - ptNoncentral(tc, df, ncp) + ptNoncentral(-tc, df, ncp);
 }
+
+/** Power of a two-sided two-sample t-test with n per group for a true d (R's power.t.test, strict = TRUE). */
+export const tTestPower = (n: number, d: number, alpha = 0.05) =>
+  tPower(2 * n - 2, d * Math.sqrt(n / 2), alpha, 2);
+
+/** Power of a one-sided (greater) two-sample t-test with n per group (pwr.t.test, alternative = "greater"). */
+export const tTestPowerOneSided = (n: number, d: number, alpha = 0.05) =>
+  tPower(2 * n - 2, d * Math.sqrt(n / 2), alpha, 1);
+
+/** Power of a two-sided Student t-test with groups of n₁ and n₂ for a true d (G*Power's two-group t-test). */
+export const tTestPowerUnequal = (n1: number, n2: number, d: number, alpha = 0.05) =>
+  tPower(n1 + n2 - 2, d / Math.sqrt(1 / n1 + 1 / n2), alpha, 2);
 
 /** Smallest whole n per group with at least the given power (pwr.t.test's n, rounded up). */
 export function tTestSampleSize(d: number, power: number, alpha = 0.05): number {
@@ -502,12 +517,12 @@ export function sampleIntervals(
 }
 
 /** Power of a two-sided one-sample (or paired) t-test of n observations for a true d (power.t.test, one.sample). */
-export function oneSamplePower(n: number, d: number, alpha = 0.05): number {
-  const df = n - 1;
-  const tc = tCrit(alpha, df);
-  const ncp = d * Math.sqrt(n);
-  return 1 - ptNoncentral(tc, df, ncp) + ptNoncentral(-tc, df, ncp);
-}
+export const oneSamplePower = (n: number, d: number, alpha = 0.05) =>
+  tPower(n - 1, d * Math.sqrt(n), alpha, 2);
+
+/** Power of a one-sided one-sample t-test (pwr.t.test, alternative = "greater"). */
+export const oneSamplePowerOneSided = (n: number, d: number, alpha = 0.05) =>
+  tPower(n - 1, d * Math.sqrt(n), alpha, 1);
 
 /** Share of `sims` simulated one-sample t-tests (n draws from N(d, 1)) with p below alpha: power by simulation. */
 export function simulatedPower(
@@ -873,6 +888,12 @@ export function correlationPower(n: number, r: number, alpha = 0.05): number {
 export const smallTelescopeR = (n: number, power: number, alpha = 0.05) =>
   bisect((r) => correlationPower(n, r, alpha) - power, 1e-9, 0.999, 1e-10);
 
-/** The continuous n per group at which a two-sided two-sample t-test reaches the power (pwr.t.test's n, unrounded). */
-export const tTestSampleSizeExact = (d: number, power: number, alpha = 0.05) =>
-  bisect((n) => tTestPower(n, d, alpha) - power, 2.0001, 1e7, 1e-9);
+/** The continuous n per group at which a two-sample t-test, two-sided or one-sided, reaches the power (pwr.t.test's n, unrounded). */
+export function tTestSampleSizeExact(d: number, power: number, alpha = 0.05, sides: 1 | 2 = 2) {
+  const powerAt = sides === 2 ? tTestPower : tTestPowerOneSided;
+  // start from the normal approximation and widen until the bracket holds the root
+  const z = qnorm(1 - alpha / sides) + qnorm(power);
+  let hi = 2 * (z / d) ** 2 + 10;
+  while (powerAt(hi, d, alpha) < power) hi *= 2;
+  return bisect((n) => powerAt(n, d, alpha) - power, 2.0001, hi, 1e-9);
+}

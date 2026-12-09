@@ -3,13 +3,14 @@
 // how risky a prediction is, as the chance that it comes true by luck.
 
 import { bisect } from '../engine/stats';
-import { dbinom, oneSamplePower, ptNoncentral, tCrit, tTestPower } from './inference';
-
-/** Power of a one-sided one-sample t-test (pwr.t.test, alternative = "greater"). */
-export function oneSamplePowerOneSided(n: number, d: number, alpha = 0.05): number {
-  const df = n - 1;
-  return 1 - ptNoncentral(tCrit(2 * alpha, df), df, d * Math.sqrt(n));
-}
+import {
+  dbinom,
+  oneSamplePower,
+  oneSamplePowerOneSided,
+  ptNoncentral,
+  tCrit,
+  tTestPower,
+} from './inference';
 
 /** The continuous n at which a one-sample t-test reaches the power, as pwr.t.test solves it. */
 export function oneSampleN(d: number, power: number, sides: 1 | 2, alpha = 0.05): number {
@@ -48,3 +49,24 @@ export function luckyHits(): { someRain: number; sevenDays: number; namedDays: n
     namedDays: 1 / ways,
   };
 }
+
+/**
+ * Lakens's figure 5.4 as drawn in the lesson: directionalRatio at d = 0.1 to 3.0 in 15 steps, from pwr.t.test in R
+ * (solving the 90 sample sizes takes seconds in the browser; the tests recompute points of the table).
+ */
+export const RATIO_DS = Array.from({ length: 15 }, (_, i) => 0.1 + (i * 2.9) / 14);
+
+export const DIRECTIONAL_RATIOS: Record<'50' | '80' | '95', number[]> = {
+  '50': [
+    0.7044, 0.7048, 0.7072, 0.7132, 0.7227, 0.7342, 0.746, 0.757, 0.7669, 0.7756, 0.7833, 0.79,
+    0.7959, 0.8012, 0.8058,
+  ],
+  '80': [
+    0.7875, 0.7859, 0.7831, 0.7801, 0.778, 0.7775, 0.7788, 0.7817, 0.7857, 0.7902, 0.7949, 0.7994,
+    0.8038, 0.808, 0.8118,
+  ],
+  '95': [
+    0.8326, 0.8311, 0.8281, 0.824, 0.8195, 0.8151, 0.8114, 0.8089, 0.8077, 0.8077, 0.8085, 0.8101,
+    0.8121, 0.8143, 0.8167,
+  ],
+};

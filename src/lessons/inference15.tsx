@@ -70,7 +70,7 @@ export function Inference15() {
     parsed.every((v) => Number.isFinite(v)) &&
     [triple.a, triple.b, triple.c].every((v) => v.trim() !== '');
   const shot = shotgun(k);
-  const falsifying = tests.filter((t) => t.couldFalsify).length;
+  const falsifying = tests.filter((t) => t.falsifies).length;
 
   return (
     <>
@@ -149,10 +149,11 @@ export function Inference15() {
       {revealed && (
         <p>
           The rule is: <strong>any three numbers in increasing order</strong>. Of your{' '}
-          {tests.length} tests, {falsifying} could have shown a doubling rule wrong; the others
-          (like 3, 6, 12) could only confirm it. Most people test triples that confirm the rule they
-          have in mind; a triple such as 1, 2, 3, predicted to fail, tells you for certain that
-          doubling is not the rule when it is accepted.
+          {tests.length} tests, {falsifying} showed that doubling is not the rule: a triple that
+          does not double but was accepted, or one that doubles but was not. An increasing doubling
+          triple such as 3, 6, 12 can only confirm doubling. Most people test such triples,
+          confirming the rule they have in mind; a triple such as 1, 2, 3, predicted to fail, tells
+          you for certain that doubling is not the rule when it is accepted.
         </p>
       )}
 

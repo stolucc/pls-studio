@@ -43,6 +43,11 @@ describe('computational reproducibility', () => {
     expect(fileNameAdvice('my analysis.R')).toContain(
       'No spaces: use underscores, camelCase or dashes',
     );
+    // the same numbering rule as the FAIR lesson: study-2 also needs a leading zero
+    expect(fileNameAdvice('study-2_data.csv')).toEqual([
+      'Number with leading zeroes (01, 02, …) so files sort in order',
+    ]);
+    expect(fileNameAdvice('study-02_data.csv')).toEqual([]);
     expect(fileNameAdvice('1_start.R')).toContain(
       'Number with leading zeroes (01, 02, …) so files sort in order',
     );

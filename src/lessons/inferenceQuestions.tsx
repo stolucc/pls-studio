@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { fmt } from '../format';
 import { correlationPower, dbinom, qf, tCrit } from './inference';
-import { directionalRatio, luckyHits, oneSampleN, typeS } from './questions';
+import { DIRECTIONAL_RATIOS, luckyHits, oneSampleN, RATIO_DS, typeS } from './questions';
 import { Curves, Formula, MultipleChoice, Slider, Source } from './widgets';
 
 /** Lakens's three circles: the share of possible outcomes a prediction forbids. */
@@ -51,8 +51,6 @@ function OutcomeCircle({ forbidden, observed }: { forbidden: number; observed: n
   );
 }
 
-const DS = Array.from({ length: 15 }, (_, i) => 0.1 + (i * 2.9) / 14);
-
 export function InferenceQuestions() {
   const [risk, setRisk] = useState(0);
   const [plan, setPlan] = useState({ d: 0.5, power: 0.8 });
@@ -61,21 +59,20 @@ export function InferenceQuestions() {
   const [mixed, setMixed] = useState({ k: 5, power: 0.6 });
   const [sErr, setSErr] = useState({ d: 0.1, n: 20 });
 
-  const ratios = useMemo(
-    () =>
-      [0.5, 0.8, 0.95].map((power) => ({
-        label: `${Math.round(power * 100)}% power`,
-        x: DS,
-        y: DS.map((d) => directionalRatio(d, power)),
-        pattern: (power === 0.5 ? 'dot' : power === 0.8 ? 'solid' : 'dash') as
-          | 'dot'
-          | 'solid'
-          | 'dash',
-      })),
-    [],
+  const ratios = (['50', '80', '95'] as const).map((power) => ({
+    label: `${power}% power`,
+    x: RATIO_DS,
+    y: DIRECTIONAL_RATIOS[power],
+    pattern: (power === '50' ? 'dot' : power === '80' ? 'solid' : 'dash') as
+      | 'dot'
+      | 'solid'
+      | 'dash',
+  }));
+  // solved only when the plan changes, not on every render of the lesson
+  const { two, one } = useMemo(
+    () => ({ two: oneSampleN(plan.d, plan.power, 2), one: oneSampleN(plan.d, plan.power, 1) }),
+    [plan.d, plan.power],
   );
-  const two = oneSampleN(plan.d, plan.power, 2);
-  const one = oneSampleN(plan.d, plan.power, 1);
   const hits = luckyHits();
   const crudPower = correlationPower(crud.n, crud.r);
   const allSig = dbinom(mixed.k, mixed.k, mixed.power);

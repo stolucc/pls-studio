@@ -12,16 +12,17 @@ describe('confirmation bias', () => {
     expect(followsRule(3, 3, 3)).toBe(false);
   });
 
-  it('only a triple that does not double can falsify the doubling idea', () => {
+  it('an answer falsifies doubling only when it contradicts what doubling predicts', () => {
     expect(fitsDoubling(5, 10, 20)).toBe(true);
-    expect(wasonTest(5, 10, 20)).toEqual({
-      triple: [5, 10, 20],
-      follows: true,
-      couldFalsify: false,
-    });
+    // an increasing doubling triple can only confirm
+    expect(wasonTest(5, 10, 20)).toEqual({ triple: [5, 10, 20], follows: true, falsifies: false });
     // 1, 2, 3 follows the rule but does not double: the doubling idea is wrong
-    expect(wasonTest(1, 2, 3).couldFalsify).toBe(true);
-    expect(wasonTest(1, 2, 3).follows).toBe(true);
+    expect(wasonTest(1, 2, 3)).toEqual({ triple: [1, 2, 3], follows: true, falsifies: true });
+    // 9, 2, 3 gets the "no" that doubling predicts, so it does not refute it
+    expect(wasonTest(9, 2, 3).falsifies).toBe(false);
+    // doubling triples that are not increasing get a "no": doubling is refuted
+    expect(wasonTest(0, 0, 0).falsifies).toBe(true);
+    expect(wasonTest(-2, -4, -8).falsifies).toBe(true);
   });
 
   it('a thousand tests of nothing give about fifty significant results', () => {

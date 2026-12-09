@@ -2,6 +2,8 @@
 // repositories, the repository his summary recommends for a workflow, and his rules for machine-readable file names,
 // column names and repository sizes, as checks a reader can run on their own names.
 
+import { hasUnpaddedNumber, stemOf } from './naming';
+
 export interface Repository {
   name: string;
   /** Who runs it, and since when, as Lakens gives it. */
@@ -61,12 +63,21 @@ export interface Workflow {
   code: boolean;
 }
 
-/** The repositories Lakens's summary recommends for a workflow; pseudonymised data overrides everything else. */
+/**
+ * The repositories Lakens's summary recommends for a workflow. Pseudonymised data overrides everything else; for
+ * anonymised data with code he names Zenodo with a GitHub release whatever the workflow, so it comes first, followed
+ * by the defaults for programmatic or point-and-click users.
+ */
 export function recommend(w: Workflow): string[] {
   if (w.pseudonymised) return ['PsychArchives', 'DataverseNL', 'a local institutional repository'];
-  if (w.code && w.programmatic) return ['Zenodo with a GitHub release'];
-  if (w.programmatic) return ['Zenodo', 'Dataverse', 'GitHub'];
-  return ['ResearchBox', 'PsychArchives'];
+  const byWorkflow = w.programmatic
+    ? ['Zenodo', 'Dataverse', 'GitHub']
+    : ['ResearchBox', 'PsychArchives'];
+  if (!w.code) return byWorkflow;
+  return [
+    'Zenodo with a GitHub release',
+    ...byWorkflow.filter((r) => r !== 'Zenodo' && r !== 'GitHub'),
+  ];
 }
 
 const KEYWORDS = ['data', 'code', 'codebook', 'output'];
@@ -83,17 +94,15 @@ const CLOSED_FORMATS: Record<string, string> = {
 /** Problems with a file name under Lakens's rules (an empty list: the name is fine). */
 export function fileNameProblems(fileName: string): string[] {
   const problems: string[] = [];
-  const dot = fileName.lastIndexOf('.');
-  const stem = dot > 0 ? fileName.slice(0, dot) : fileName;
-  const ext = dot > 0 ? fileName.slice(dot + 1) : '';
+  const stem = stemOf(fileName);
+  const ext = stem === fileName ? '' : fileName.slice(stem.length + 1);
   if (!/^[a-z0-9_-]+$/.test(stem)) {
     problems.push('use only lowercase letters, digits, underscores and dashes');
   }
   if (!KEYWORDS.some((k) => stem.toLowerCase().includes(k))) {
     problems.push('include a keyword: data, code, codebook or output');
   }
-  // a lone digit after a letter or separator, as in study-2, sorts after study-10
-  if (/(^|[^0-9])[0-9]($|[^0-9])/.test(stem)) {
+  if (hasUnpaddedNumber(stem)) {
     problems.push('use leading zeroes for numbered files (study-02, not study-2)');
   }
   const lower = ext.toLowerCase();

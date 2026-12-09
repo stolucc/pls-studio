@@ -13,10 +13,9 @@ import {
   sampleSizePerGroup,
   smallTelescopes,
   smdFromD,
-  tTestPowerOneSided,
 } from './replication';
 import { rma } from './meta';
-import { smallTelescopeD } from './inference';
+import { smallTelescopeD, tTestPowerOneSided } from './inference';
 
 describe('replication analysis', () => {
   const original = smdFromD(0.6, 30, 30);
@@ -84,6 +83,19 @@ describe('replication analysis', () => {
     expect(oneOrTwoStudies(0.5, 0.95, 2).ratio).toBeCloseTo(0.8417, 4);
     expect(oneOrTwoStudies(0.5, 0.7, 1).ratio).toBeCloseTo(1.1838, 4);
   });
+
+  it('agrees with the R table across every series of the figure', () => {
+    // every fifth effect size of all eight curves (two- and one-sided, 70 to 95% power) recomputed
+    for (const sides of [1, 2] as const) {
+      for (const power of ['70', '80', '90', '95'] as const) {
+        for (const i of [0, 5, 10, 15, 20, 25, 29]) {
+          const ratio = oneOrTwoStudies(RATIO_D[i], Number(power) / 100, sides).ratio;
+          // the table holds R's ratios rounded to four decimals
+          expect(Math.abs(ratio - ALPHA_RATIOS[sides][power][i])).toBeLessThan(6e-5);
+        }
+      }
+    }
+  }, 60000);
 
   it('agrees with the R table the figure is drawn from', () => {
     expect(RATIO_D[2]).toBeCloseTo(0.3, 12);

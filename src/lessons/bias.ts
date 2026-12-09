@@ -17,6 +17,42 @@ export function grim(mean: number, n: number, decimals: number, items = 1): bool
   return [k - 1, k, k + 1].some((v) => Math.abs(v / total - mean) <= tol);
 }
 
+export interface Statcheck {
+  /** p recomputed from t as reported. */
+  p: number;
+  /** The range of p for every t that rounds to the reported t. */
+  range: [number, number];
+  consistent: boolean;
+  /** Inconsistent, and no t in the range agrees with the reported p on significance at .05. */
+  decisionError: boolean;
+}
+
+/**
+ * statcheck's check of a reported t-test: the reported t is rounded, so any t within half a unit of its last decimal
+ * could have produced it, and the reported p is consistent when it lies within the range of those p-values rounded to
+ * the reported p's decimals (at least two, as statcheck reads "p = .05" as .05).
+ */
+export function statcheck(
+  t: number,
+  df: number,
+  reportedP: number,
+  tDecimals: number,
+  pDecimals: number,
+): Statcheck {
+  const half = 0.5 * 10 ** -tDecimals;
+  const low = tTestP(Math.abs(t) + half, df);
+  const high = tTestP(Math.max(0, Math.abs(t) - half), df);
+  const places = Math.max(2, pDecimals);
+  const round = (v: number) => Number(v.toFixed(places));
+  const eps = 1e-12;
+  const consistent = reportedP >= round(low) - eps && reportedP <= round(high) + eps;
+  const reportedSig = reportedP < 0.05;
+  const someSig = low < 0.05;
+  const someNonSig = high >= 0.05;
+  const decisionError = !consistent && (reportedSig ? !someSig : !someNonSig);
+  return { p: tTestP(t, df), range: [low, high], consistent, decisionError };
+}
+
 /** The probability that k studies with the given power are all significant (Ioannidis and Trikalinos; Francis). */
 export const allSignificant = (power: number, k: number) => power ** k;
 
@@ -28,6 +64,18 @@ export interface PublishedStudy extends EffectSize {
   p: number;
 }
 
+export interface Literature {
+  studies: PublishedStudy[];
+  /**
+   * Studies that could not be drawn: for a large true effect, a non-significant result (or, for a negative one, a
+   * significant one in the predicted direction) can be practically impossible, where Lakens's script loops forever.
+   */
+  missing: number;
+}
+
+/** Redraws allowed per study; a study that qualifies with a smaller chance than 1 / MAX_TRIES is not attempted. */
+const MAX_TRIES = 100000;
+
 /**
  * k two-group studies of true effect d, a share `pubBias` of them significant in the predicted direction (one-sided p
  * < .025) and the rest non-significant (two-sided p ≥ .05), each redrawn until it qualifies, as in Lakens's script.
@@ -38,17 +86,28 @@ export function simulateLiterature(
   d: number,
   pubBias: number,
   seed: number,
-): PublishedStudy[] {
+): Literature {
   const r = randomSource(seed);
   const nSig = Math.round(k * pubBias);
-  const out: PublishedStudy[] = [];
+  const studies: PublishedStudy[] = [];
+  let missing = 0;
   for (let i = 0; i < k; i++) {
     let n = 0;
     while (n < 20 || n > 1000) n = 100 + 100 * r.normal();
     n = Math.round(n);
     const df = 2 * n - 2;
     const wantSig = i < nSig;
-    for (let tries = 0; tries < 100000; tries++) {
+    // the chance that one draw qualifies: the upper tail beyond the critical t, or the region between the tails
+    const tc = tCrit(0.05, df);
+    const ncp = d * Math.sqrt(n / 2);
+    const upper = 1 - ptNoncentral(tc, df, ncp);
+    const chance = wantSig ? upper : ptNoncentral(tc, df, ncp) - ptNoncentral(-tc, df, ncp);
+    if (chance * MAX_TRIES < 1) {
+      missing++;
+      continue;
+    }
+    let drawn = false;
+    for (let tries = 0; tries < MAX_TRIES && !drawn; tries++) {
       const m1 = d + r.normal() / Math.sqrt(n);
       const m2 = r.normal() / Math.sqrt(n);
       const sd1 = Math.sqrt((2 * r.gamma((n - 1) / 2)) / (n - 1));
@@ -58,12 +117,13 @@ export function simulateLiterature(
       const p = tTestP(t, df);
       const ok = wantSig ? t > 0 && p / 2 < 0.025 : p >= 0.05;
       if (ok) {
-        out.push({ ...hedgesG(m1, sd1, n, m2, sd2, n), n, t, df, p });
-        break;
+        studies.push({ ...hedgesG(m1, sd1, n, m2, sd2, n), n, t, df, p });
+        drawn = true;
       }
     }
+    if (!drawn) missing++;
   }
-  return out;
+  return { studies, missing };
 }
 
 export interface PetPeese {
@@ -97,6 +157,8 @@ export interface TrimFill {
   filled: EffectSize[];
   b: number;
   se: number;
+  /** False when k0 had not settled after 100 iterations (metafor stops with an error then). */
+  converged: boolean;
 }
 
 /**
@@ -129,9 +191,10 @@ export function trimFill(studies: EffectSize[], method: 'REML' | 'FE' = 'REML'):
     const Sr = dev.reduce((s, v, i) => (v > 0 ? s + rank[i] : s), 0);
     k0 = Math.max(0, Math.round((4 * Sr - k * (k + 1)) / (2 * k - 1)));
   }
+  const converged = k0 === previous;
   const filled = sorted.slice(k - k0).map((s) => ({ yi: flip * (2 * b - s.yi), vi: s.vi }));
   const fit = rma([...studies, ...filled], method);
-  return { k0, side, filled, b: fit.b[0], se: fit.se[0] };
+  return { k0, side, filled, b: fit.b[0], se: fit.se[0], converged };
 }
 
 export interface PCurve {
@@ -146,39 +209,45 @@ export interface PCurve {
 }
 
 /**
- * Simonsohn, Nelson and Simmons's p-curve on two-sided t-tests (full p-curve, continuous Stouffer tests). Under H0 a
- * significant p is uniform on (0, .05), so p / .05 is uniform; under 33% power, the chance of a result at least as
- * extreme, given significance, is uniform too.
+ * Simonsohn, Nelson and Simmons's p-curve on two-sided t-tests (full p-curve, continuous Stouffer tests), computed as
+ * the p-curve app (4.06) computes it: t enters as F(1, df) = t², so "33% power" is the power of the two-sided test
+ * (both tails), found for the noncentral F. Under H0 a significant p is uniform on (0, .05), so p / .05 is uniform;
+ * under 33% power the pp-value 3 · (P(F ≤ t² | 33% power) − 2/3) is uniform.
  */
 export function pCurve(tests: { t: number; df: number }[]): PCurve {
   const sig = tests.filter((s) => tTestP(s.t, s.df) < 0.05);
-  const clamp = (v: number) => Math.min(1 - 1e-12, Math.max(1e-12, v));
-  const right = sig.map((s) => clamp(tTestP(s.t, s.df) / 0.05));
+  // the app bounds pp-values to [2.2e-16, 1 − 2.2e-16] before taking normal quantiles
+  const bound = (v: number) => Math.min(1 - 2.2e-16, Math.max(2.2e-16, v));
+  const right = sig.map((s) => bound(tTestP(s.t, s.df) / 0.05));
   const flat = sig.map((s) => {
-    const tc = tCrit(0.05, s.df);
-    const ncp = ncpForPower(s.df, tc, 1 / 3);
-    // P(T ≥ |t| | 33% power) / P(T ≥ t_crit | 33% power)
-    return clamp((1 - ptNoncentral(Math.abs(s.t), s.df, ncp)) / (1 / 3));
+    const ncp = ncpForPower(s.df, 1 / 3);
+    return bound(3 * (fCdf(s.t, s.df, ncp) - 2 / 3));
   });
   const stouffer = (pp: number[]) => pp.reduce((a, v) => a + qnorm(v), 0) / Math.sqrt(pp.length);
   const rightZ = stouffer(right);
-  // under 33% power the flat-test pp-values are uniform; a flat curve has large pp (results not extreme enough)
-  const flatZ = stouffer(flat.map((v) => 1 - v));
+  const flatZ = stouffer(flat);
   return { k: sig.length, rightZ, rightP: pnorm(rightZ), flatZ, flatP: pnorm(flatZ) };
+}
+
+/** P(F ≤ t²) for F(1, df) with noncentrality ncp², that is P(|T| ≤ |t|) for a noncentral t with noncentrality ncp. */
+function fCdf(t: number, df: number, ncp: number): number {
+  const a = Math.abs(t);
+  return ptNoncentral(a, df, ncp) - ptNoncentral(-a, df, ncp);
 }
 
 const ncpCache = new Map<string, number>();
 
-/** Noncentrality at which a t-test with critical value tc has the given (upper-tail) power. */
-function ncpForPower(df: number, tc: number, power: number): number {
+/** Noncentrality at which the two-sided t-test at .05 (the F-test of t²) has the given power. */
+function ncpForPower(df: number, power: number): number {
   const key = `${df}:${power}`;
   const cached = ncpCache.get(key);
   if (cached !== undefined) return cached;
+  const tc = tCrit(0.05, df);
   let lo = 0;
   let hi = 20;
   for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
-    if (1 - ptNoncentral(tc, df, mid) < power) lo = mid;
+    if (1 - fCdf(tc, df, mid) < power) lo = mid;
     else hi = mid;
   }
   ncpCache.set(key, (lo + hi) / 2);
@@ -193,6 +262,11 @@ export function discoveryRate(
   significant: number,
   k: number,
 ): { odr: number; ci: [number, number] } {
+  if (!(k > 0) || significant < 0 || significant > k) {
+    throw new RangeError(
+      'The discovery rate needs at least one study and 0 to k significant results.',
+    );
+  }
   const p = significant / k;
   const z = qnorm(0.975);
   const z2 = z * z;
@@ -211,7 +285,7 @@ export function discoveryRate(
 export interface PCurveBins {
   /** Percentage of the significant p-values in (0, .01], (.01, .02], …, (.04, .05). */
   observed: number[];
-  /** Expected percentages if every study had 33% power (uniform under H0 is 20% each). */
+  /** Expected percentages if every study had 33% power, as the app draws them (uniform under H0 is 20% each). */
   power33: number[];
 }
 
@@ -228,10 +302,10 @@ export function pCurveBins(tests: { t: number; df: number }[]): PCurveBins {
   });
   const power33 = edges.slice(1).map((_, b) => {
     const share = sig.map((s) => {
-      const ncp = ncpForPower(s.df, tCrit(0.05, s.df), 1 / 3);
-      // |t| beyond the critical value of a two-sided p, in the predicted direction
-      const above = (p: number) => (p === 0 ? 0 : 1 - ptNoncentral(tCrit(p, s.df), s.df, ncp));
-      return (above(edges[b + 1]) - above(edges[b])) / (1 / 3);
+      const ncp = ncpForPower(s.df, 1 / 3);
+      // the app's prop33: the chance of a two-sided p below pc under 33% power, as a share of the 1/3 significant
+      const below = (pc: number) => (pc === 0 ? 0 : 1 - fCdf(tCrit(pc, s.df), s.df, ncp));
+      return (below(edges[b + 1]) - below(edges[b])) / (1 / 3);
     });
     return (100 * share.reduce((a, v) => a + v, 0)) / share.length;
   });

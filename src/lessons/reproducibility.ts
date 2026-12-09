@@ -3,6 +3,7 @@
 // choice (which year, which outliers) visibly changes the report; and his advice on naming files.
 
 import { tTestP } from '../engine/stats';
+import { hasUnpaddedNumber, stemOf } from './naming';
 
 export interface StroopChoices {
   /** Analyse one year, or both (null). */
@@ -75,7 +76,7 @@ export const reportP = (p: number) => (p > 0.001 ? `= ${p.toFixed(3)}` : '< 0.00
 export function fileNameAdvice(name: string): string[] {
   const advice: string[] = [];
   if (/\s/.test(name)) advice.push('No spaces: use underscores, camelCase or dashes');
-  if (/^\d_/.test(name) || /_\d(\.|_|$)/.test(name)) {
+  if (hasUnpaddedNumber(stemOf(name))) {
     advice.push('Number with leading zeroes (01, 02, …) so files sort in order');
   }
   if (/[^A-Za-z0-9_.-]/.test(name.replace(/\s/g, ''))) {

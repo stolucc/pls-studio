@@ -3,8 +3,8 @@
 // Fisher's test of two independent correlations, the small-telescopes inferiority test, and the sample size of one
 // study at an alpha of 0.0025 against two studies at 0.05 (pwr.t.test's continuous n).
 
-import { bisect, pnorm, qnorm } from '../engine/stats';
-import { hedgesJ, ptNoncentral, tCrit, tTestPower } from './inference';
+import { pnorm, qnorm } from '../engine/stats';
+import { hedgesJ, tTestSampleSizeExact } from './inference';
 import type { EffectSize } from './meta';
 
 /** escalc(measure = "SMD", di, n1i, n2i): Hedges' g from a reported Cohen's d, with metafor's variance. */
@@ -68,22 +68,9 @@ export function smallTelescopes(replication: EffectSize, d33: number) {
   return { upper, rejected: upper < d33 };
 }
 
-/** Power of a one-sided (greater) two-sample t-test with n per group (pwr.t.test, alternative = "greater"). */
-export function tTestPowerOneSided(n: number, d: number, alpha = 0.05): number {
-  const df = 2 * n - 2;
-  return 1 - ptNoncentral(tCrit(2 * alpha, df), df, d * Math.sqrt(n / 2));
-}
-
-/** pwr.t.test's continuous n per group for a two-sample t-test, two-sided or one-sided. */
-export function sampleSizePerGroup(d: number, power: number, alpha: number, sides: 1 | 2) {
-  const powerAt = sides === 2 ? tTestPower : tTestPowerOneSided;
-  // start from the normal approximation and widen until the bracket holds the root
-  const z = qnorm(1 - alpha / sides) + qnorm(power);
-  const guess = 2 * (z / d) ** 2;
-  let hi = guess + 10;
-  while (powerAt(hi, d, alpha) < power) hi *= 2;
-  return bisect((n) => powerAt(n, d, alpha) - power, 2.0001, hi, 1e-7);
-}
+/** pwr.t.test's continuous n per group for a two-sample t-test, two-sided or one-sided (the lessons' shared solver). */
+export const sampleSizePerGroup = (d: number, power: number, alpha: number, sides: 1 | 2) =>
+  tTestSampleSizeExact(d, power, alpha, sides);
 
 export interface AlphaComparison {
   /** Total sample size of one study at the low alpha (both groups, unrounded). */
