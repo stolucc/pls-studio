@@ -290,11 +290,12 @@ func (s *server) handleCall(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	if !s.jobs.register(req.ID, cancel) {
+	job, ok := s.jobs.register(req.ID, cancel)
+	if !ok {
 		http.Error(w, "duplicate id", http.StatusConflict)
 		return
 	}
-	defer s.jobs.deregister(req.ID)
+	defer s.jobs.deregister(req.ID, job)
 	rep, err := s.pool.call(ctx, &req)
 	switch {
 	case errors.Is(err, errCancelled):
@@ -371,13 +372,15 @@ func (s *server) handleBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	cancels := make([]context.CancelFunc, len(body.Calls))
 	ctxs := make([]context.Context, len(body.Calls))
+	jobs := make([]*job, len(body.Calls))
 	for i := range body.Calls {
 		ctxs[i], cancels[i] = context.WithCancel(r.Context())
-		if !s.jobs.register(body.Calls[i].ID, cancels[i]) {
+		var ok bool
+		if jobs[i], ok = s.jobs.register(body.Calls[i].ID, cancels[i]); !ok {
 			for j := 0; j <= i; j++ {
 				cancels[j]()
 				if j < i {
-					s.jobs.deregister(body.Calls[j].ID)
+					s.jobs.deregister(body.Calls[j].ID, jobs[j])
 				}
 			}
 			http.Error(w, "duplicate id", http.StatusConflict)
@@ -396,7 +399,7 @@ func (s *server) handleBatch(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			defer s.jobs.deregister(body.Calls[i].ID)
+			defer s.jobs.deregister(body.Calls[i].ID, jobs[i])
 			defer cancels[i]()
 			c := &body.Calls[i]
 			var rep *callReply
@@ -444,36 +447,47 @@ func (s *server) handleCancel(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// jobRegistry — call id → cancel func.
+// jobRegistry — call id → the running call (its cancel func).
 type jobRegistry struct {
 	mu   sync.Mutex
-	jobs map[string]context.CancelFunc
+	jobs map[string]*job
 }
 
-func newJobRegistry() *jobRegistry { return &jobRegistry{jobs: map[string]context.CancelFunc{}} }
+// job is one registered call. Its address identifies the registration: /cancel frees the id at once, so a new
+// call may register the same id while the cancelled one unwinds, and that one's deregister must leave it alone.
+type job struct {
+	cancel context.CancelFunc
+}
 
-func (j *jobRegistry) register(id string, c context.CancelFunc) bool {
+func newJobRegistry() *jobRegistry { return &jobRegistry{jobs: map[string]*job{}} }
+
+// register lists a call under id; false if a call with that id runs. The job returned is what deregister takes.
+func (j *jobRegistry) register(id string, c context.CancelFunc) (*job, bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if _, dup := j.jobs[id]; dup {
-		return false
+		return nil, false
 	}
-	j.jobs[id] = c
-	return true
+	jb := &job{cancel: c}
+	j.jobs[id] = jb
+	return jb, true
 }
 
-func (j *jobRegistry) deregister(id string) {
+// deregister removes the call's own registration (not a later call's that reuses the id).
+func (j *jobRegistry) deregister(id string, jb *job) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	delete(j.jobs, id)
+	if j.jobs[id] == jb {
+		delete(j.jobs, id)
+	}
 }
 
 func (j *jobRegistry) cancel(id string) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	c, ok := j.jobs[id]
+	jb, ok := j.jobs[id]
 	if ok {
-		c()
+		jb.cancel()
 		delete(j.jobs, id)
 	}
 	return ok

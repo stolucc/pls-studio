@@ -30,6 +30,22 @@ func installBinary(exe string, data []byte) error {
 	return nil
 }
 
+// previousBinary is where installBinary moves the binary it replaces.
+func previousBinary(exe string) (string, error) { return exe + ".old", nil }
+
+// restoreBinary puts back the binary the last installBinary moved aside (the
+// new one is not running: it can be removed).
+func restoreBinary(exe string) error {
+	old, _ := previousBinary(exe)
+	if _, err := os.Stat(old); err != nil {
+		return err
+	}
+	if err := os.Remove(exe); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return os.Rename(old, exe)
+}
+
 // restartInto starts the new binary with the same arguments; main then exits.
 func restartInto(path string) error {
 	cmd := exec.Command(path, os.Args[1:]...)

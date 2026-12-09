@@ -12,12 +12,14 @@ local({
 })
 MARK <- "\x1ePSH\x1e"
 out <- stdout()
+# Each reply starts on a line of its own: output of a child process or of compiled
+# code that did not end its line would otherwise come first and hide the mark.
 reply <- function(x) {
-  cat(MARK, as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA)), "\n", sep = "", file = out)
+  cat("\n", MARK, as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA)), "\n", sep = "", file = out)
   flush(out)
 }
 if (!requireNamespace("jsonlite", quietly = TRUE)) {
-  cat(MARK, "{\"ready\":false,\"message\":\"The R package jsonlite is not installed.\"}\n", sep = "", file = out)
+  cat("\n", MARK, "{\"ready\":false,\"message\":\"The R package jsonlite is not installed.\"}\n", sep = "", file = out)
   quit(save = "no", status = 1)
 }
 `%||%` <- function(a, b) if (is.null(a)) b else a

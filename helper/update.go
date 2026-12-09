@@ -408,13 +408,41 @@ func performUpdate(ctx context.Context) (updateInfo, string, error) {
 	if err != nil {
 		return info, "", err
 	}
-	if err := installBinary(exe, bin); err != nil {
-		return info, "", fmt.Errorf("could not replace %s: %w", exe, err)
-	}
-	if runtime.GOOS == "darwin" {
-		resignMac(exe)
+	if err := installVerified(exe, bin, runtime.GOOS); err != nil {
+		return info, "", err
 	}
 	return info, exe, nil
+}
+
+// installVerified puts a verified binary in place of exe, keeping the previous one (installBinary), and on
+// macOS signs the app again. If signing fails, the previous binary is put back: an app whose signature does not
+// cover its binary does not open, which would leave no working helper.
+func installVerified(exe string, bin []byte, goos string) error {
+	if err := installBinary(exe, bin); err != nil {
+		return fmt.Errorf("could not replace %s: %w", exe, err)
+	}
+	if goos != "darwin" {
+		return nil
+	}
+	if err := resignMac(exe); err != nil {
+		if rerr := restorePrevious(exe, goos); rerr != nil {
+			return fmt.Errorf("%w; putting the previous helper back failed too (%v): download the helper from the releases page", err, rerr)
+		}
+		return fmt.Errorf("%w (the previous helper was put back)", err)
+	}
+	return nil
+}
+
+// restorePrevious puts back the binary the last update replaced (restoreBinary) and, on macOS, signs the app
+// again, now over the previous binary (best effort: that binary's own signature is intact either way).
+func restorePrevious(exe, goos string) error {
+	if err := restoreBinary(exe); err != nil {
+		return err
+	}
+	if goos == "darwin" {
+		_ = resignMac(exe)
+	}
+	return nil
 }
 
 // writeBeside writes data to a new executable file in dir (for an atomic rename).
@@ -443,12 +471,29 @@ func writeBeside(dir string, data []byte) (string, error) {
 // resignMac: the release binary is ad-hoc signed; inside the app bundle the
 // bundle's ad-hoc signature has to cover the new binary again, or macOS
 // refuses to open the app.
-func resignMac(exe string) {
+func resignMac(exe string) error {
 	target := exe
-	if i := strings.Index(exe, ".app/Contents/MacOS/"); i >= 0 {
-		target = exe[:i+len(".app")]
+	if bundle := appBundle(exe); bundle != "" {
+		target = bundle
 	}
-	_ = exec.Command("codesign", "--force", "--deep", "--sign", "-", target).Run()
+	if out, err := codesignRun(target); err != nil {
+		return fmt.Errorf("could not sign %s again (%v): %s", target, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// codesignRun signs target ad hoc; an error when codesign fails or exits non-zero. (A variable: tests use a
+// fake, never codesign on a real app.)
+var codesignRun = func(target string) ([]byte, error) {
+	return exec.Command("codesign", "--force", "--deep", "--sign", "-", target).CombinedOutput()
+}
+
+// appBundle is the macOS app bundle exe runs in ("…/X.app"), or "".
+func appBundle(exe string) string {
+	if i := strings.Index(exe, ".app/Contents/MacOS/"); i >= 0 {
+		return exe[:i+len(".app")]
+	}
+	return ""
 }
 
 // Restart after an update: main shuts the server and the R workers down,
@@ -468,6 +513,26 @@ func pendingRestart() string {
 	restartMu.Lock()
 	defer restartMu.Unlock()
 	return restartPath
+}
+
+// restartIntoFn is restartInto (a variable, for tests).
+var restartIntoFn = restartInto
+
+// restartAfterUpdate starts the updated binary at path. If that fails, the previous binary is put back and
+// started instead, so that a failed update still leaves a working helper.
+func restartAfterUpdate(path string, logf func(format string, v ...any)) {
+	err := restartIntoFn(path)
+	if err == nil {
+		return
+	}
+	logf("starting the updated helper failed (%v); putting the previous one back", err)
+	if rerr := restorePrevious(path, runtime.GOOS); rerr != nil {
+		logf("putting the previous helper back failed (%v): download the helper from the releases page", rerr)
+		return
+	}
+	if err := restartIntoFn(path); err != nil {
+		logf("restart failed (%v): start the helper again", err)
+	}
 }
 
 // runUpdate is `pls-studio-helper update` (--check: only report).

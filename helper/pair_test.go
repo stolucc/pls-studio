@@ -5,6 +5,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -134,6 +137,72 @@ func TestPairStore_LoadFromFile_NewCodeResetsAttempts(t *testing.T) {
 	}
 	if path, _ := pairLockPath(); fileExists(path) {
 		t.Fatal("lock file should be removed after a successful pairing")
+	}
+}
+
+// The poller reads the lock file while /pair consumes the code (which removes the file). A read that started
+// before the consume must not store the window again afterwards: the used code would work a second time.
+// (Before the file was read under the store's lock, this accepted a code twice in about 2% of the windows.)
+func TestPairStore_PollerNeverReopensAConsumedWindow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	p := newPairStore()
+	replays := 0
+	for i := 0; i < 2000; i++ {
+		code := startPairingWindow(nil)
+		p.loadFromFile()
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() { // the 1 Hz poller, much faster
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					p.loadFromFile()
+				}
+			}
+		}()
+		accepted := p.consume(code)
+		again := false
+		for j := 0; j < 200 && accepted && !again; j++ {
+			again = p.consume(code)
+		}
+		close(stop)
+		<-done
+		if !accepted {
+			t.Fatalf("window %d: the code was not accepted", i)
+		}
+		if again {
+			replays++
+		}
+	}
+	if replays > 0 {
+		t.Fatalf("a pairing code was accepted twice in %d of 2000 windows", replays)
+	}
+}
+
+// A window closed by pairing stays closed even when its lock file cannot be removed.
+func TestPairStore_EndedWindowStaysClosedWhenItsFileRemains(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory the test cannot remove files from (unix, not root)")
+	}
+	t.Setenv("HOME", t.TempDir())
+	p := newPairStore()
+	code := startPairingWindow(nil)
+	p.loadFromFile()
+	dir := filepath.Join(os.Getenv("HOME"), ".pls-studio-helper")
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if !p.consume(code) {
+		t.Fatal("the code was not accepted")
+	}
+	p.loadFromFile() // (the file is still there)
+	if p.consume(code) {
+		t.Fatal("the used code was accepted again from the lock file left behind")
 	}
 }
 

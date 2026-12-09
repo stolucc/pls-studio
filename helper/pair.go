@@ -87,7 +87,9 @@ func startPairingWindow(_ *config) string {
 		// but we still want to show one to the user.
 		return code
 	}
-	_ = os.WriteFile(path, data, 0o600)
+	// Written under a temporary name and renamed: the running helper polls the
+	// file and removes one it cannot parse, so it must never see half of it.
+	_ = writeFileAtomic(filepath.Dir(path), filepath.Base(path), data)
 	return code
 }
 
@@ -100,17 +102,26 @@ type pairStore struct {
 	code     string
 	until    time.Time
 	attempts int // count of wrong-code submissions inside the current window
+	// ended is the last window closed by a pairing or by too many wrong codes. Its lock file is removed then,
+	// but if that fails the file still holds it: it must not open the window again.
+	ended pairingState
 }
 
 func newPairStore() *pairStore { return &pairStore{} }
 
 // loadFromFile reads the lock file if present and updates the store.
 // Idempotent — caller invokes from a 1Hz ticker.
+//
+// The file is read under p.mu: consume closes a window and removes its file
+// under the same lock, so a read cannot start before a consume and store
+// what it read after it (the used code would work a second time).
 func (p *pairStore) loadFromFile() {
 	path, err := pairLockPath()
 	if err != nil {
 		return
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return
@@ -123,8 +134,10 @@ func (p *pairStore) loadFromFile() {
 		_ = os.Remove(path)
 		return
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	if st == p.ended {
+		_ = os.Remove(path) // (a closed window whose file could not be removed before)
+		return
+	}
 	// Reset attempts whenever we load a (new) window. Without this a
 	// previous window's failures would carry into a fresh `pair` and
 	// instantly slam the new window shut.
@@ -154,12 +167,7 @@ func (p *pairStore) consume(code string) bool {
 	if ok {
 		// Single-use: clear the window AND the lock file so we don't
 		// honour the same code twice.
-		p.code = ""
-		p.until = time.Time{}
-		p.attempts = 0
-		if path, err := pairLockPath(); err == nil {
-			_ = os.Remove(path)
-		}
+		p.endWindow()
 		return true
 	}
 	// Wrong code. Bump the attempt counter and, if we've hit the
@@ -167,14 +175,20 @@ func (p *pairStore) consume(code string) bool {
 	// hammering. The user can re-open with another `pls-studio-helper pair`.
 	p.attempts++
 	if p.attempts >= maxPairAttempts {
-		p.code = ""
-		p.until = time.Time{}
-		p.attempts = 0
-		if path, err := pairLockPath(); err == nil {
-			_ = os.Remove(path)
-		}
+		p.endWindow()
 	}
 	return false
+}
+
+// endWindow closes the current window for good: remembered as ended, its lock file removed. Called under p.mu.
+func (p *pairStore) endWindow() {
+	p.ended = pairingState{Code: p.code, Expires: p.until.Unix()}
+	p.code = ""
+	p.until = time.Time{}
+	p.attempts = 0
+	if path, err := pairLockPath(); err == nil {
+		_ = os.Remove(path)
+	}
 }
 
 // generatePairCode produces a 6-digit code (zero-padded) drawn from

@@ -69,7 +69,8 @@ def finite_or_null(v):
 
 
 def reply(obj):
-    sys.stdout.write(REPLY_MARK + json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n")
+    # On a line of its own: output of compiled code that did not end its line would otherwise hide the mark.
+    sys.stdout.write("\n" + REPLY_MARK + json.dumps(obj, separators=(",", ":"), allow_nan=False) + "\n")
     sys.stdout.flush()
 
 

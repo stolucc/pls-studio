@@ -37,6 +37,10 @@ import (
 // the current user FullControl. Inheritance from the parent dir is
 // removed so the file's permissions can't be widened by adding ACEs
 // to the parent later.
+// tightenMode: the file mode means little on Windows; the ACLs (secureFileACL,
+// secureDirACL) protect the config there.
+func tightenMode(_ string, _ os.FileMode) error { return nil }
+
 func secureFileACL(path string) error {
 	return icaclsLockdown(path, false)
 }

@@ -90,11 +90,12 @@ func (s *server) handleGPUBootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	if !s.jobs.register(req.ID, cancel) {
+	job, ok := s.jobs.register(req.ID, cancel)
+	if !ok {
 		http.Error(w, "duplicate id", http.StatusConflict)
 		return
 	}
-	defer s.jobs.deregister(req.ID)
+	defer s.jobs.deregister(req.ID, job)
 	out, err := s.gpu.call(ctx, "bootstrap", req.Req, precision)
 	switch {
 	case errors.Is(err, errCancelled):

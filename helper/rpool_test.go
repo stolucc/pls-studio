@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -386,4 +387,199 @@ func TestRPool_ReplacementWorkerSurvivesTempCleanup(t *testing.T) {
 	if err != nil || !rep.OK {
 		t.Fatalf("after the cleanup: %v %+v", err, rep)
 	}
+}
+
+// fakeRWorker speaks the R worker's protocol (r/worker.R) without R. Its
+// replies do not start a new line: ps_noisy writes text without a newline
+// before its reply, as a child process or compiled code may; ps_mute never
+// answers; ps_slowdie ends the process. While the file named by
+// FAKE_R_BROKEN exists, a worker does not start.
+const fakeRWorker = `import json, os, sys, time
+MARK = "\x1ePSH\x1e"
+def reply(o):
+    sys.stdout.write(MARK + json.dumps(o) + "\n"); sys.stdout.flush()
+broken = os.environ.get("FAKE_R_BROKEN", "")
+if broken and os.path.exists(broken):
+    reply({"ready": False, "message": "R is broken"}); sys.exit(1)
+reply({"ready": True, "r": "fake R"})
+for line in sys.stdin:
+    req = json.loads(line)
+    fn = req.get("fn")
+    if fn == "ps_mute":
+        continue
+    if fn == "ps_slowdie":
+        time.sleep(0.3)
+        sys.exit(3)
+    if fn == "ps_noisy":
+        sys.stdout.write("output without a newline ")
+    reply({"id": req["id"], "ok": True, "result": "{}"})
+`
+
+// fakeRPool starts a pool of `workers` fake R workers (the configured "Rscript" runs fakeRWorker).
+func fakeRPool(t *testing.T, workers int) *rPool {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake Rscript is a shell script")
+	}
+	py := python3(t)
+	dir := t.TempDir()
+	worker := filepath.Join(dir, "fake_worker.py")
+	if err := os.WriteFile(worker, []byte(fakeRWorker), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "Rscript")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec '"+py+"' -I '"+worker+"' \"$@\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := newRPool(&config{Rscript: script, RWorkers: workers}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := p.status(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.close)
+	return p
+}
+
+func TestReplyIn(t *testing.T) {
+	for _, c := range []struct {
+		line, reply string
+		ok          bool
+	}{
+		{replyMark + `{"id":"a"}`, `{"id":"a"}`, true},
+		{`child output` + replyMark + `{"id":"a"}`, `{"id":"a"}`, true},
+		{`stray ` + replyMark + ` more` + replyMark + `{"id":"a"}`, `{"id":"a"}`, true},
+		{`ordinary output`, ``, false},
+		{``, ``, false},
+	} {
+		reply, ok := replyIn(c.line)
+		if reply != c.reply || ok != c.ok {
+			t.Errorf("replyIn(%q) = %q, %v; want %q, %v", c.line, reply, ok, c.reply, c.ok)
+		}
+	}
+}
+
+// A reply after output that did not end its line is still read (it used to be dropped, and the call waited forever).
+func TestRPool_ReadsAReplyAfterUnterminatedOutput(t *testing.T) {
+	p := fakeRPool(t, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	rep, err := p.call(ctx, &callRequest{ID: "n1", Fn: "ps_noisy", Req: "{}"})
+	if err != nil || !rep.OK || rep.ID != "n1" {
+		t.Fatalf("noisy call: %+v %v", rep, err)
+	}
+}
+
+// A worker that stops answering does not hold the call (and its worker) forever.
+func TestRPool_GivesUpOnAWorkerThatStopsAnswering(t *testing.T) {
+	p := fakeRPool(t, 1)
+	p.callTimeout = 300 * time.Millisecond
+	done := make(chan error, 1)
+	go func() {
+		_, err := p.call(context.Background(), &callRequest{ID: "m1", Fn: "ps_mute", Req: "{}"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errNoReply) {
+			t.Fatalf("want errNoReply, got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the call still waits for a worker that does not answer")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if rep, err := p.call(ctx, &callRequest{ID: "m2", Fn: "ps_ok", Req: "{}"}); err != nil || !rep.OK {
+		t.Fatalf("after the replacement: %+v %v", rep, err)
+	}
+}
+
+// When the last worker dies and cannot be restarted, the calls waiting for a worker get an error instead of
+// waiting forever; once R works again, a later call starts a worker.
+func TestRPool_WaitersWakeWhenThePoolEmptiesAndItRecovers(t *testing.T) {
+	broken := filepath.Join(t.TempDir(), "broken")
+	t.Setenv("FAKE_R_BROKEN", broken)
+	p := fakeRPool(t, 1)
+	p.restartBackoff = 10 * time.Millisecond
+	p.recoveryInterval = 200 * time.Millisecond
+	if err := os.WriteFile(broken, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dying := make(chan error, 1)
+	go func() {
+		_, err := p.call(context.Background(), &callRequest{ID: "d1", Fn: "ps_slowdie", Req: "{}"})
+		dying <- err
+	}()
+	time.Sleep(100 * time.Millisecond) // (the worker is busy: the next call waits for it)
+	waiting := make(chan error, 1)
+	go func() {
+		_, err := p.call(context.Background(), &callRequest{ID: "w1", Fn: "ps_ok", Req: "{}"})
+		waiting <- err
+	}()
+	if err := <-dying; err == nil {
+		t.Fatal("the dying call succeeded")
+	}
+	select {
+	case err := <-waiting:
+		if err == nil || !strings.Contains(err.Error(), "R is broken") {
+			t.Fatalf("want the start error, got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the waiting call still waits although no worker is left")
+	}
+	if _, live, err := p.status(); live != 0 || err == nil {
+		t.Fatalf("status: %d workers, %v", live, err)
+	}
+	if err := os.Remove(broken); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(p.recoveryInterval)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if rep, err := p.call(ctx, &callRequest{ID: "r1", Fn: "ps_ok", Req: "{}"}); err != nil || !rep.OK {
+		t.Fatalf("after R works again: %+v %v", rep, err)
+	}
+	if _, live, err := p.status(); live != 1 || err != nil {
+		t.Fatalf("status after recovering: %d workers, %v", live, err)
+	}
+}
+
+// worker.R starts each reply on a line of its own, so output a child process wrote without a newline does not
+// hide the reply's mark (for readers that look for it at the start of a line).
+func TestWorkerR_ReplyStartsOnItsOwnLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("printf: unix")
+	}
+	if _, err := exec.LookPath("Rscript"); err != nil {
+		t.Skip("Rscript not available")
+	}
+	if exec.Command("Rscript", "-e", "stopifnot(requireNamespace('jsonlite', quietly = TRUE))").Run() != nil {
+		t.Skip("jsonlite not installed")
+	}
+	dir := t.TempDir()
+	bridge := `ps_call <- function(fn, req_json, export = FALSE) get(fn)(req_json)
+ps_noisy <- function(req_json) { system("printf 'child output'"); "{}" }
+`
+	if err := os.WriteFile(filepath.Join(dir, "common.R"), []byte(bridge), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "worker.R.txt"), workerR, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("Rscript", "--vanilla", filepath.Join(dir, "worker.R.txt"), dir)
+	cmd.Stdin = strings.NewReader(`{"id":"n1","fn":"ps_noisy","req":"{}"}` + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("worker: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "child output") {
+		t.Fatalf("the child's output is missing (the test checks nothing): %q", out)
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if strings.HasPrefix(line, replyMark) && strings.Contains(line, `"id":"n1"`) {
+			return
+		}
+	}
+	t.Fatalf("no reply line starts with the mark: %q", out)
 }

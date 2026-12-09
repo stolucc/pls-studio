@@ -7,8 +7,10 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +18,9 @@ import (
 
 // fakeWorker speaks the worker protocol without torch: it advertises the
 // precisions given on the command line (the "device" argument), echoes
-// bootstrap requests, sleeps on "slow" and exits on "die".
+// bootstrap requests, sleeps on "slow" and exits on "die". Its replies do not
+// start a new line: "noisy" writes text without a newline before one, as
+// compiled code may, and "mute" never answers.
 const fakeWorker = `import json, sys, time
 MARK = "\x1ePSH\x1e"
 def reply(o):
@@ -33,6 +37,10 @@ for line in sys.stdin:
         sys.exit(3)
     if op == "slow":
         time.sleep(5)
+    if op == "mute":
+        continue
+    if op == "noisy":
+        sys.stdout.write("output without a newline ")
     if op == "bootstrap":
         r = req.get("req") or {}
         reply({"id": req["id"], "ok": True, "result": {"start": r.get("start", 0), "draws": [[1.5, None]], "precision": precisions[0] if r.get("precision", "auto") == "auto" else {"single": "float32", "double": "float64"}[r["precision"]]}})
@@ -128,6 +136,65 @@ func TestAccelPool_ReplacesAWorkerThatDies(t *testing.T) {
 	}
 	if _, err := p.call(context.Background(), "probe", nil, "auto"); err != nil {
 		t.Fatalf("after replacement: %v", err)
+	}
+}
+
+// A reply after output that did not end its line is still read (it used to be dropped, and the call waited forever).
+func TestAccelPool_ReadsAReplyAfterUnterminatedOutput(t *testing.T) {
+	p := fakePool(t, "cpu")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := p.call(ctx, "noisy", nil, "auto")
+	if err != nil || !strings.Contains(string(out), `"device"`) {
+		t.Fatalf("noisy call: %s %v", out, err)
+	}
+}
+
+// A worker that stops answering does not hold the call forever: it is given up after the call timeout and replaced.
+func TestAccelPool_GivesUpOnAWorkerThatStopsAnswering(t *testing.T) {
+	p := fakePool(t, "cpu")
+	p.mu.Lock()
+	p.accels[0].(*localAccelerator).callTimeout = 300 * time.Millisecond
+	p.mu.Unlock()
+	done := make(chan error, 1)
+	go func() {
+		_, err := p.call(context.Background(), "mute", nil, "auto")
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errAccelNoReply) {
+			t.Fatalf("want errAccelNoReply, got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the call still waits for a worker that does not answer")
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) && len(p.status().Accelerators) == 0 {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, err := p.call(context.Background(), "probe", nil, "auto"); err != nil {
+		t.Fatalf("after the replacement: %v", err)
+	}
+}
+
+// macOS cleans its temporary folder of files not used for a few days: the replacement of a worker that died
+// writes the worker's files again instead of starting from a directory without them.
+func TestAccelPool_ReplacementSurvivesTempCleanup(t *testing.T) {
+	p := fakePool(t, "cpu")
+	if err := os.RemoveAll(p.dir); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = p.call(context.Background(), "die", nil, "auto")
+	p.waitReady()
+	if st := p.status(); len(st.Accelerators) != 1 {
+		t.Fatalf("no replacement worker: %+v", st)
+	}
+	if _, err := p.call(context.Background(), "probe", nil, "auto"); err != nil {
+		t.Fatalf("after the cleanup: %v", err)
+	}
+	if fi, err := os.Stat(p.dir); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+		t.Fatalf("worker directory: %v %v", fi, err)
 	}
 }
 

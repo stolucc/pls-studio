@@ -117,13 +117,33 @@ func TestPair_RotatesTokenOnlyWithTheCode(t *testing.T) {
 
 func TestJobRegistry_RejectsDuplicateIDs(t *testing.T) {
 	j := newJobRegistry()
-	if !j.register("a", func() {}) || j.register("a", func() {}) {
+	_, first := j.register("a", func() {})
+	_, second := j.register("a", func() {})
+	if !first || second {
 		t.Fatal("duplicate id accepted")
 	}
 	called := false
 	j.register("b", func() { called = true })
 	if !j.cancel("b") || !called || j.cancel("b") {
 		t.Fatal("cancel")
+	}
+}
+
+// /cancel frees the id at once, so a new call can register it while the cancelled one unwinds; the cancelled
+// call's deregister must not remove the new call's registration (it could then no longer be cancelled).
+func TestJobRegistry_ReusedIDStaysCancellable(t *testing.T) {
+	j := newJobRegistry()
+	oldJob, _ := j.register("x", func() {})
+	if !j.cancel("x") {
+		t.Fatal("cancel")
+	}
+	cancelled := false
+	if _, ok := j.register("x", func() { cancelled = true }); !ok {
+		t.Fatal("the id of a cancelled call cannot be used again")
+	}
+	j.deregister("x", oldJob) // (the cancelled call returns)
+	if !j.cancel("x") || !cancelled {
+		t.Fatal("the new call with the reused id can no longer be cancelled")
 	}
 }
 

@@ -166,9 +166,7 @@ func main() {
 	if path := pendingRestart(); path != "" {
 		pool.close()
 		logger.Printf("restarting into the updated helper")
-		if err := restartInto(path); err != nil {
-			logger.Printf("restart failed (%v): start the helper again", err)
-		}
+		restartAfterUpdate(path, logger.Printf)
 	}
 }
 

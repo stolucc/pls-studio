@@ -19,7 +19,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 )
@@ -77,6 +76,9 @@ type accelerator interface {
 // errAccelDied marks a worker that ended during a call (the pool replaces it and retries elsewhere).
 var errAccelDied = errors.New("the GPU worker stopped")
 
+// errAccelNoReply: a worker gave no reply within maxCallDuration (the pool replaces it).
+var errAccelNoReply = errors.New("the GPU worker did not answer within the time a calculation may take; it was restarted")
+
 type workerReply struct {
 	ID      string          `json:"id"`
 	OK      bool            `json:"ok"`
@@ -105,6 +107,8 @@ type localAccelerator struct {
 	exited chan struct{}
 	meta   accelInfo
 	seq    int
+	// callTimeout bounds the wait for one reply (maxCallDuration, as the R workers'; tests shorten it).
+	callTimeout time.Duration
 }
 
 // accelStartTimeout: importing torch the first time can take a while on a slow disk.
@@ -114,7 +118,12 @@ func startLocalAccelerator(python, dir, device string, logger *log.Logger) (*loc
 	if device == "" {
 		device = "auto"
 	}
-	a := &localAccelerator{python: python, dir: dir, device: device, logger: logger}
+	a := &localAccelerator{python: python, dir: dir, device: device, logger: logger, callTimeout: maxCallDuration}
+	// Written again for every worker (as the R pool's sources): the directory lives in the system's temporary
+	// folder, which macOS cleans of files not used for a few days, and a replacement starts from the same directory.
+	if err := writeGPUWorkerFiles(dir); err != nil {
+		return nil, fmt.Errorf("write the GPU worker: %w", err)
+	}
 	// -I: isolated mode — no PYTHON* environment variables, no user site-packages, the script's
 	// directory not on sys.path (the worker adds its own 0700 directory itself).
 	cmd := exec.Command(python, "-I", filepath.Join(dir, "worker.py"), device)
@@ -161,8 +170,8 @@ func startLocalAccelerator(python, dir, device string, logger *log.Logger) (*loc
 				killTree(cmd)
 				break
 			}
-			if strings.HasPrefix(line, replyMark) {
-				a.lines <- strings.TrimPrefix(line, replyMark)
+			if reply, ok := replyIn(line); ok {
+				a.lines <- reply
 			}
 		}
 		_ = cmd.Wait()
@@ -186,6 +195,20 @@ func startLocalAccelerator(python, dir, device string, logger *log.Logger) (*loc
 		a.close()
 		return nil, errors.New("the GPU worker did not start within 120 s")
 	}
+}
+
+// writeGPUWorkerFiles puts the worker's Python files into dir (made again if it is gone), each under a temporary
+// name and renamed.
+func writeGPUWorkerFiles(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	for name, data := range gpuWorkerFiles {
+		if err := writeFileAtomic(dir, name, data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *localAccelerator) info() accelInfo { return a.meta }
@@ -212,6 +235,8 @@ func (a *localAccelerator) call(ctx context.Context, op string, req json.RawMess
 		a.close()
 		return nil, errAccelDied
 	}
+	timeout := time.NewTimer(a.callTimeout)
+	defer timeout.Stop()
 	select {
 	case out := <-a.lines:
 		var rep workerReply
@@ -228,6 +253,10 @@ func (a *localAccelerator) call(ctx context.Context, op string, req json.RawMess
 	case <-ctx.Done():
 		a.close()
 		return nil, errCancelled
+	case <-timeout.C:
+		// (a worker that stopped answering: replaced like one that died, but not retried)
+		a.close()
+		return nil, errAccelNoReply
 	}
 }
 
@@ -297,12 +326,6 @@ func newAccelPool(cfg *config, logger *log.Logger) *accelPool {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		p.startErr = err
 		return p
-	}
-	for name, data := range gpuWorkerFiles {
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
-			p.startErr = err
-			return p
-		}
 	}
 	p.dir = dir
 	p.starting = true
@@ -457,7 +480,7 @@ func (p *accelPool) call(ctx context.Context, op string, req json.RawMessage, pr
 		}
 		out, err := a.call(ctx, op, req)
 		switch {
-		case errors.Is(err, errCancelled):
+		case errors.Is(err, errCancelled), errors.Is(err, errAccelNoReply):
 			// (the worker was killed to stop the calculation: replaced like one that died)
 			p.replace(a)
 			return nil, err

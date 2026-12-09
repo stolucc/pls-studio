@@ -152,3 +152,51 @@ func TestPortOverride_NotPersisted(t *testing.T) {
 		t.Fatalf("override persisted: %+v %v", again, err)
 	}
 }
+
+// A config file (and directory) that already exists with loose permissions, e.g. copied or made by hand, is made
+// private when the helper reads it: the bearer token is in there.
+func TestLoadConfig_TightensLoosePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes: unix (Windows uses ACLs)")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".pls-studio-helper")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, configFileName)
+	if err := os.WriteFile(path, []byte(`{"version":1,"port":9878,"bearer_token":"deadbeef"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BearerToken != "deadbeef" {
+		t.Fatalf("token %q", cfg.BearerToken)
+	}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+		t.Errorf("config file mode %v, want 0600", st.Mode().Perm())
+	}
+	if st, _ := os.Stat(dir); st.Mode().Perm() != 0o700 {
+		t.Errorf("config directory mode %v, want 0700", st.Mode().Perm())
+	}
+	// A file loosened while the helper runs is tightened again when it is reloaded.
+	if err := os.Chmod(path, 0o664); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"version":1,"port":9878,"bearer_token":"cafe"}`), 0o664); err != nil {
+		t.Fatal(err)
+	}
+	cfg.refresh()
+	if st, _ := os.Stat(path); cfg.BearerToken != "cafe" || st.Mode().Perm() != 0o600 {
+		t.Errorf("after reload: token %q, mode %v", cfg.BearerToken, st.Mode().Perm())
+	}
+}

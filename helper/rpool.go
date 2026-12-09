@@ -44,6 +44,26 @@ const replyMark = "\x1ePSH\x1e"
 // with the data embedded).
 const maxReplyBytes = 512 << 20
 
+// replyIn finds a worker's reply in a line of its stdout. The mark need not
+// start the line: output of a child process or of compiled code that did not
+// end its line comes first, and that text is ordinary output (ignored, as any
+// unmarked line). The reply is JSON, which never contains the mark's raw
+// control characters, so the reply starts after the last mark.
+func replyIn(line string) (string, bool) {
+	i := strings.LastIndex(line, replyMark)
+	if i < 0 {
+		return "", false
+	}
+	return line[i+len(replyMark):], true
+}
+
+// maxCallDuration bounds the wait for one reply. Calculations can run for hours (simulations), and the
+// browser or /cancel can stop one at any time; this only ensures that a worker that stopped answering (a reply
+// lost on the way) does not hold a call, and its worker, forever.
+const maxCallDuration = 48 * time.Hour
+
+var errNoReply = errors.New("R did not answer within the time a calculation may take; the R worker was restarted")
+
 var (
 	fnPattern      = regexp.MustCompile(`^ps_[a-z0-9_]{1,64}$`)
 	idPattern      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -132,15 +152,30 @@ type rPool struct {
 	waiting chan struct{} // bounded queue of requests waiting for a worker
 
 	mu       sync.Mutex
-	running  map[string]*rWorker // call id -> worker
-	live     int                 // workers alive (free or busy)
+	running  map[*rWorker]bool // workers running a call
+	live     int               // workers alive (free or busy)
 	rVersion string
 	startErr error // the last start failure; reported only while no worker is alive
 	closed   bool
+	// empty is closed when the last worker is gone (live drops to 0), waking the calls waiting for a free one;
+	// a new channel replaces it when a worker is started again (ensureWorker).
+	empty chan struct{}
+	// recoveredAt: when the pool last tried to start a worker again after losing all of them.
+	recoveredAt time.Time
+
+	// The pool's timings: maxCallDuration, restartBackoff and recoveryInterval (tests shorten them).
+	callTimeout, restartBackoff, recoveryInterval time.Duration
 }
 
 // maxWaiting bounds requests queued for a worker (bootstrap chunks queue here).
 const maxWaiting = 512
+
+// restartBackoff spaces the attempts to restart a worker; recoveryInterval spaces the pool's attempts to start
+// a worker again once all are gone (each attempt makes the calls arriving meanwhile wait for it).
+const (
+	restartBackoff   = 2 * time.Second
+	recoveryInterval = time.Minute
+)
 
 func findRscript(configured string) (string, error) {
 	if configured != "" {
@@ -184,20 +219,24 @@ func newRPool(cfg *config, logger *log.Logger) (*rPool, error) {
 		return nil, err
 	}
 	p := &rPool{library: cfg.RLibrary, dir: dir, logger: logger, size: cfg.workers(),
-		running: map[string]*rWorker{}, waiting: make(chan struct{}, maxWaiting)}
+		running: map[*rWorker]bool{}, waiting: make(chan struct{}, maxWaiting), empty: make(chan struct{}),
+		callTimeout: maxCallDuration, restartBackoff: restartBackoff, recoveryInterval: recoveryInterval}
 	p.free = make(chan *rWorker, p.size)
 	p.rscript, p.startErr = findRscript(cfg.Rscript)
-	if p.startErr != nil {
-		return p, nil // the helper still runs; /version reports the problem
-	}
-	for i := 0; i < p.size; i++ {
-		w, err := p.spawn()
-		if err != nil {
-			p.startErr = err
-			return p, nil
+	if p.startErr == nil {
+		for i := 0; i < p.size; i++ {
+			w, err := p.spawn()
+			if err != nil {
+				p.startErr = err
+				break
+			}
+			p.live++
+			p.free <- w
 		}
-		p.live++
-		p.free <- w
+	}
+	if p.live == 0 {
+		close(p.empty) // the helper still runs; /version reports the problem
+		p.recoveredAt = time.Now()
 	}
 	return p, nil
 }
@@ -212,20 +251,22 @@ func writeSources(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	put := func(name string, data []byte) error {
-		tmp := filepath.Join(dir, "."+name+".tmp")
-		if err := os.WriteFile(tmp, data, 0o600); err != nil {
-			return err
-		}
-		return os.Rename(tmp, filepath.Join(dir, name))
-	}
 	for _, f := range bridgeFiles() {
 		data, _ := bridgeFS.ReadFile("rsrc/" + f)
-		if err := put(f, data); err != nil {
+		if err := writeFileAtomic(dir, f, data); err != nil {
 			return err
 		}
 	}
-	return put("worker.R.txt", workerR)
+	return writeFileAtomic(dir, "worker.R.txt", workerR)
+}
+
+// writeFileAtomic writes dir/name (mode 0600) under a temporary name and renames it into place.
+func writeFileAtomic(dir, name string, data []byte) error {
+	tmp := filepath.Join(dir, "."+name+".tmp")
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, name))
 }
 
 // rMaxDLLs is the R_MAX_NUM_DLLS given to every R worker (see spawn).
@@ -282,8 +323,8 @@ func (p *rPool) spawn() (*rWorker, error) {
 				killTree(cmd)
 				break
 			}
-			if strings.HasPrefix(line, replyMark) {
-				w.lines <- strings.TrimPrefix(line, replyMark)
+			if reply, ok := replyIn(line); ok {
+				w.lines <- reply
 			}
 		}
 		_ = cmd.Wait()
@@ -360,11 +401,43 @@ func (p *rPool) replace() {
 		if p.logger != nil {
 			p.logger.Printf("restart R worker: %v", err)
 		}
-		time.Sleep(time.Duration(attempt+1) * 2 * time.Second)
+		time.Sleep(time.Duration(attempt+1) * p.restartBackoff)
 	}
 	p.mu.Lock()
 	p.live--
+	if p.live == 0 {
+		close(p.empty) // (the calls waiting for a worker get the start error)
+	}
 	p.mu.Unlock()
+}
+
+// ensureWorker starts a worker again once all are gone (a restart that kept failing: R updated meanwhile, a full
+// disk), at most once per recoveryInterval: the slot counts as alive while replace starts it, so calls wait for
+// it. It reports whether an attempt started.
+func (p *rPool) ensureWorker() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.live > 0 {
+		return true // (another call started one)
+	}
+	if p.closed || p.rscript == "" || time.Since(p.recoveredAt) < p.recoveryInterval {
+		return false
+	}
+	p.recoveredAt = time.Now()
+	p.live++
+	p.empty = make(chan struct{})
+	go p.replace()
+	return true
+}
+
+// noWorkerError: why no worker is running.
+func (p *rPool) noWorkerError() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.startErr != nil {
+		return p.startErr
+	}
+	return errors.New("no R worker is running")
 }
 
 var errCancelled = errors.New("cancelled")
@@ -373,15 +446,12 @@ var errBusy = errors.New("too many waiting calculations")
 // call runs one request on a free worker. Cancelling ctx (client gone, or
 // /cancel) kills the worker's process.
 func (p *rPool) call(ctx context.Context, req *callRequest) (*callReply, error) {
-	p.mu.Lock()
-	err, live := p.startErr, p.live
-	p.mu.Unlock()
-	if live == 0 {
-		if err == nil {
-			err = errors.New("no R worker is running")
-		}
-		return nil, err
+	if !p.ensureWorker() {
+		return nil, p.noWorkerError()
 	}
+	p.mu.Lock()
+	empty := p.empty
+	p.mu.Unlock()
 	select {
 	case p.waiting <- struct{}{}:
 	default:
@@ -391,6 +461,9 @@ func (p *rPool) call(ctx context.Context, req *callRequest) (*callReply, error) 
 	select {
 	case w = <-p.free:
 		<-p.waiting
+	case <-empty:
+		<-p.waiting
+		return nil, p.noWorkerError()
 	case <-ctx.Done():
 		<-p.waiting
 		return nil, errCancelled
@@ -400,12 +473,13 @@ func (p *rPool) call(ctx context.Context, req *callRequest) (*callReply, error) 
 		p.free <- w
 		return nil, err
 	}
+	// (by worker, not by call id: an id reused while its first call unwinds must not unlist the other's worker)
 	p.mu.Lock()
-	p.running[req.ID] = w
+	p.running[w] = true
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
-		delete(p.running, req.ID)
+		delete(p.running, w)
 		p.mu.Unlock()
 	}()
 	if _, err := w.stdin.Write(append(line, '\n')); err != nil {
@@ -413,6 +487,8 @@ func (p *rPool) call(ctx context.Context, req *callRequest) (*callReply, error) 
 		go p.replace()
 		return nil, errors.New("R stopped")
 	}
+	timeout := time.NewTimer(p.callTimeout)
+	defer timeout.Stop()
 	select {
 	case out := <-w.lines:
 		var rep callReply
@@ -430,6 +506,10 @@ func (p *rPool) call(ctx context.Context, req *callRequest) (*callReply, error) 
 		p.kill(w)
 		go p.replace()
 		return nil, errCancelled
+	case <-timeout.C:
+		p.kill(w)
+		go p.replace()
+		return nil, errNoReply
 	}
 }
 
@@ -456,7 +536,7 @@ func (p *rPool) close() {
 			p.kill(w)
 		default:
 			p.mu.Lock()
-			for _, w := range p.running {
+			for w := range p.running {
 				p.kill(w)
 			}
 			p.mu.Unlock()

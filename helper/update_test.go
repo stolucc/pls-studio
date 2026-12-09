@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -359,6 +360,103 @@ func TestInstallBinary(t *testing.T) {
 	left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".pls-studio-helper-update-*"))
 	if len(left) != 0 {
 		t.Errorf("temporary files left: %v", left)
+	}
+}
+
+// fakeCodesign replaces codesign for the test: it records the targets and fails while fail is set.
+func fakeCodesign(t *testing.T, fail *bool) *[]string {
+	t.Helper()
+	var targets []string
+	saved := codesignRun
+	codesignRun = func(target string) ([]byte, error) {
+		targets = append(targets, target)
+		if *fail {
+			return []byte("resource fork, Finder information, or similar detritus not allowed"), errors.New("exit status 1")
+		}
+		return nil, nil
+	}
+	t.Cleanup(func() { codesignRun = saved })
+	return &targets
+}
+
+// A bundle in a temporary directory with the binary "old".
+func fakeAppBundle(t *testing.T) (exe, bundle string) {
+	t.Helper()
+	bundle = filepath.Join(t.TempDir(), "PLS Studio Helper.app")
+	exe = filepath.Join(bundle, "Contents", "MacOS", "pls-studio-helper")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return exe, bundle
+}
+
+// codesign failing (its exit status used to be ignored) leaves the previous binary in place: an app whose
+// signature does not cover its binary does not open.
+func TestInstallVerified_PutsThePreviousBinaryBackWhenSigningFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("macOS app bundles")
+	}
+	fail := true
+	targets := fakeCodesign(t, &fail)
+	exe, bundle := fakeAppBundle(t)
+	err := installVerified(exe, []byte("new"), "darwin")
+	if err == nil || !strings.Contains(err.Error(), "could not sign") || !strings.Contains(err.Error(), "put back") {
+		t.Fatalf("want a signing error, got %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary after a failed signing: %q, want the previous one", got)
+	}
+	if len(*targets) == 0 || (*targets)[0] != bundle {
+		t.Fatalf("codesign targets %v, want the bundle %s", *targets, bundle)
+	}
+	// Signing works: the new binary stays, the previous one is kept outside the bundle (until the next start).
+	fail = false
+	if err := installVerified(exe, []byte("new"), "darwin"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "new" {
+		t.Fatalf("binary after the update: %q", got)
+	}
+	old, err := previousBinary(exe)
+	if err != nil || strings.HasPrefix(old, bundle) {
+		t.Fatalf("previous binary kept at %s (%v), want outside the bundle", old, err)
+	}
+	if got, _ := os.ReadFile(old); string(got) != "old" {
+		t.Fatalf("kept previous binary: %q", got)
+	}
+}
+
+// Starting the updated binary failing puts the previous one back and starts that.
+func TestRestartAfterUpdate_StartsThePreviousBinaryWhenTheNewOneFails(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "pls-studio-helper")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := installBinary(exe, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	fail := false
+	fakeCodesign(t, &fail)
+	var started []string
+	saved := restartIntoFn
+	restartIntoFn = func(path string) error {
+		data, _ := os.ReadFile(path)
+		started = append(started, string(data))
+		if string(data) == "new" {
+			return errors.New("exec format error")
+		}
+		return nil
+	}
+	t.Cleanup(func() { restartIntoFn = saved })
+	restartAfterUpdate(exe, t.Logf)
+	if fmt.Sprint(started) != "[new old]" {
+		t.Fatalf("started %v, want the new binary, then the previous one", started)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("binary after the failed restart: %q", got)
 	}
 }
 

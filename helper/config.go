@@ -145,6 +145,10 @@ func configDir() (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
+	// (an existing directory keeps its mode: made private again; no-op on Windows)
+	if err := tightenMode(dir, 0o700); err != nil {
+		return "", err
+	}
 	// Windows: os.MkdirAll only sets the read-only bit, not a proper
 	// NTFS DACL. secureDirACL drops inherited ACEs and grants only the
 	// current user FullControl. No-op on Unix. Best-effort.
@@ -212,6 +216,11 @@ func readConfigFile(path string) (configFile, os.FileInfo, error) {
 	var f configFile
 	info, err := os.Stat(path)
 	if err != nil {
+		return f, nil, err
+	}
+	// The token is in there: a file readable by others (made by hand, copied, or by an
+	// older helper) is made private again (unix; on Windows the ACLs set on save do that).
+	if err := tightenMode(path, 0o600); err != nil {
 		return f, nil, err
 	}
 	data, err := readFile(path)
