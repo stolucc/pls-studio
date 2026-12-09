@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { establishSession, h, requireUser, requireVerified, type AppDeps } from '../app.ts';
@@ -10,6 +10,8 @@ import { googleRoutes } from './google.ts';
 const email = z.string().trim().toLowerCase().email().max(254);
 const password = z.string().min(1).max(256);
 const name = z.string().trim().min(1).max(80);
+/** Password links mailed per account within a link's lifetime (see sendReset). */
+export const RESET_EMAILS_PER_WINDOW = 3;
 /** How long the code step after Google sign-in stays open. */
 export const PENDING_TOTP_MS = 5 * 60_000;
 const code = z
@@ -36,7 +38,7 @@ export function authRoutes(deps: AppDeps) {
       const user = req.session.userId ? await users.getUser(db, req.session.userId) : null;
       res.json({
         user,
-        csrfToken: req.session.csrfToken,
+        csrfToken: res.locals.csrfToken as string,
         googleEnabled: !!deps.google,
         pendingTotp: !!req.session.pendingTotpUser,
         pendingGoogleLink: req.session.pendingGoogle
@@ -66,7 +68,14 @@ export function authRoutes(deps: AppDeps) {
       console.error(`Verification email to ${user.email} failed: ${(err as Error).message}`);
     }
   };
+  // At most RESET_EMAILS_PER_WINDOW password links per account and window, whoever asks: past
+  // that nothing is issued (and the answer does not change). The window is the links' lifetime,
+  // so the last link mailed still works: asking again on someone's behalf neither floods their
+  // inbox nor takes their working link away.
   const sendReset = async (user: users.User) => {
+    const windowMinutes = users.TOKEN_HOURS.reset * 60;
+    if ((await users.issuedCount(db, user.id, 'reset', windowMinutes)) >= RESET_EMAILS_PER_WINDOW)
+      return;
     const token = await users.issueToken(db, user.id, 'reset');
     try {
       await mailer.send({
@@ -140,16 +149,18 @@ export function authRoutes(deps: AppDeps) {
   );
 
   // ---- password reset (also how a Google-only account sets a password) ----
-  // The answer never says whether the address has an account.
+  // The answer never says whether the address has an account. Requests per client and address
+  // (keyed by both: keyed by the address alone, anyone could use up the victim's allowance);
+  // the emails an address receives are capped in sendReset.
   const perEmail = rateLimit({
     windowMs: 60 * 60_000,
-    limit: config.NODE_ENV === 'test' ? 1000 : 3,
+    limit: config.NODE_ENV === 'test' ? 1000 : 5,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: (req) =>
-      String((req.body as { email?: unknown })?.email ?? '')
+      `${ipKeyGenerator(req.ip ?? '')}|${String((req.body as { email?: unknown })?.email ?? '')
         .trim()
-        .toLowerCase(),
+        .toLowerCase()}`,
     message: { error: 'Too many emails requested for this address. Try again later.' },
   });
   r.post(

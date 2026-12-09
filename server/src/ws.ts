@@ -11,6 +11,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
+import type { PoolClient } from 'pg';
 import type { Db } from './db.ts';
 import { roleOf, type Role } from './services/projects.ts';
 
@@ -48,6 +49,12 @@ export const STEP1_BURST = 3;
 const STEP1_REFILL_MS = 10_000;
 /** Presence (awareness) client ids per connection: one per open document in a tab; a few spare. */
 export const MAX_AWARENESS_CLIENTS = 4;
+/**
+ * Saving an empty room (compaction) that fails while some changes are only in
+ * memory (their INSERT failed): attempts in all, the n-th retry after n times
+ * the retry delay (CollabOptions.saveRetryMs).
+ */
+export const SAVE_ATTEMPTS = 10;
 
 /** A message the server refuses: the connection is closed with this code and reason. */
 export class Refused extends Error {
@@ -71,6 +78,12 @@ interface Conn {
   /** The HTTP session the socket was opened with (closed when that session ends). */
   sessionId: string;
   role: Role;
+  /**
+   * Access removed or the session ended: the socket is being closed. Set before
+   * the close frame goes out, since `ws` still delivers the peer's messages while
+   * it waits (up to 30 s) for the closing handshake.
+   */
+  revoked: boolean;
   clientIds: Set<number>;
   tokens: number;
   last: number;
@@ -181,6 +194,18 @@ class Room {
   /** Bytes the document takes as stored (an upper bound: state + updates since compaction). */
   bytes = 0;
   private pending = 0;
+  /**
+   * Document updates waiting to be written, and the write in flight (at most
+   * one per room): updates that arrive while a write runs go out together in
+   * the next one, merged into one row. One query per message would let a
+   * single editor (RATE messages a second, on several sockets) queue thousands
+   * of queries against the shared pool.
+   */
+  private queue: Uint8Array[] = [];
+  private flushing: Promise<void> | null = null;
+  /** Writes that failed, and how many of them the last compaction covered (see unsaved). */
+  private failures = 0;
+  private savedFailures = 0;
   private closeTimer: NodeJS.Timeout | null = null;
   /**
    * Set (for good) when the close timer fires: the room is being saved and
@@ -204,7 +229,7 @@ class Room {
       if (origin === 'load') return;
       this.bytes += update.length;
       this.broadcast(this.syncUpdate(update), origin as Conn | undefined);
-      void this.persist(update);
+      this.persist(update);
     });
     this.awareness.on(
       'update',
@@ -252,22 +277,63 @@ class Room {
     for (const c of this.conns) if (c !== except) sendOrDrop(c.ws, msg);
   }
 
-  private async persist(update: Uint8Array) {
+  /** Queue an update for writing (see queue). */
+  private persist(update: Uint8Array) {
+    this.queue.push(update);
+    this.flushing ??= this.flush();
+  }
+
+  private async flush() {
     try {
-      await this.db.query('INSERT INTO project_updates (project_id, update) VALUES ($1, $2)', [
-        this.projectId,
-        Buffer.from(update),
-      ]);
-      await this.db.query('UPDATE projects SET updated_at = now() WHERE id = $1', [this.projectId]);
-      if (++this.pending >= COMPACT_AFTER) await this.compact();
-    } catch (err) {
-      console.error('persist failed', err);
+      while (this.queue.length > 0) {
+        const batch = this.queue;
+        this.queue = [];
+        const update = batch.length === 1 ? batch[0] : Y.mergeUpdates(batch);
+        try {
+          await this.db.query('INSERT INTO project_updates (project_id, update) VALUES ($1, $2)', [
+            this.projectId,
+            Buffer.from(update),
+          ]);
+          await this.db.query('UPDATE projects SET updated_at = now() WHERE id = $1', [
+            this.projectId,
+          ]);
+          if (++this.pending >= COMPACT_AFTER) await this.compact();
+        } catch (err) {
+          // The changes are still in the document: the next compaction (at the latest
+          // when the room empties, see attachCollab) writes them with the whole state.
+          this.failures += 1;
+          console.error(`persist failed (project ${this.projectId})`, err);
+        }
+      }
+    } finally {
+      this.flushing = null;
     }
   }
 
-  /** Fold all updates into the snapshot (state covers every update written so far). */
-  async compact() {
-    const client = await this.db.connect();
+  /** Wait until every queued update has been written (or its write has failed). */
+  async settle() {
+    while (this.flushing) await this.flushing;
+  }
+
+  /** Whether some changes are only in memory: their write failed and no compaction has covered them yet. */
+  get unsaved(): boolean {
+    return this.failures > this.savedFailures;
+  }
+
+  /**
+   * Fold all updates into the snapshot (state covers every update written so far).
+   * Never throws: returns whether it succeeded (a failure is logged).
+   */
+  async compact(): Promise<boolean> {
+    let client: PoolClient;
+    try {
+      client = await this.db.connect();
+    } catch (err) {
+      console.error(`compaction failed (project ${this.projectId}): no database connection`, err);
+      return false;
+    }
+    // (an error from ROLLBACK: the connection is broken, so it is discarded rather than reused)
+    let broken: Error | undefined;
     try {
       await client.query('BEGIN');
       const maxId = (
@@ -275,6 +341,8 @@ class Room {
           this.projectId,
         ])
       ).rows[0].m;
+      // (a write that fails from here on is of an update already in this state)
+      const failures = this.failures;
       const state = Y.encodeStateAsUpdate(this.doc);
       await client.query('UPDATE projects SET yjs_state = $2 WHERE id = $1', [
         this.projectId,
@@ -288,11 +356,16 @@ class Room {
       await client.query('COMMIT');
       this.pending = 0;
       this.bytes = state.length;
+      this.savedFailures = failures;
+      return true;
     } catch (err) {
-      await client.query('ROLLBACK');
-      console.error('compaction failed', err);
+      await client.query('ROLLBACK').catch((e: Error) => {
+        broken = e;
+      });
+      console.error(`compaction failed (project ${this.projectId})`, err);
+      return false;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 
@@ -323,6 +396,7 @@ class Room {
   }
 
   message(conn: Conn, data: Uint8Array) {
+    if (conn.revoked) return;
     const dec = decoding.createDecoder(data);
     const type = decoding.readVarUint(dec);
     if (type === MSG_SYNC) {
@@ -439,6 +513,8 @@ export interface Collab {
 export interface CollabOptions {
   /** How long an empty room stays in memory before it is saved and dropped. */
   closeAfterMs?: number;
+  /** Delay before the first retry of a failed save of an empty room (see SAVE_ATTEMPTS). */
+  saveRetryMs?: number;
 }
 
 /** The display name of a user, or null when the account is gone. */
@@ -458,6 +534,7 @@ export function attachCollab(
   options: CollabOptions = {},
 ): Collab {
   const closeAfterMs = options.closeAfterMs ?? 30_000;
+  const saveRetryMs = options.saveRetryMs ?? 5_000;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
   const rooms = new Map<string, Promise<Room>>();
   /** Rooms being saved after their last member left, by project: a new room loads only after. */
@@ -475,10 +552,12 @@ export function attachCollab(
     // a joiner waits (below) rather than loading a half-compacted state.
     const onIdle = (room: Room) => {
       if (rooms.get(id) === entry) rooms.delete(id);
-      const done = room.compact().finally(() => {
-        room.destroy();
-        if (closing.get(id) === done) closing.delete(id);
-      });
+      const done = saveRoom(id, room)
+        .catch((err) => console.error(`saving project ${id} failed`, err))
+        .finally(() => {
+          room.destroy();
+          if (closing.get(id) === done) closing.delete(id);
+        });
       closing.set(id, done);
     };
     const room = new Room(id, db, onIdle, closeAfterMs);
@@ -489,6 +568,27 @@ export function attachCollab(
       if (rooms.get(id) === entry) rooms.delete(id);
     });
     return entry;
+  };
+
+  /**
+   * Write an empty room's state before it is dropped. A failed compaction loses
+   * nothing while every update is in project_updates (a fresh room replays
+   * them); when some are only in memory (their INSERT failed) it is retried,
+   * and a joiner waits for it, rather than loading a state without them.
+   */
+  const saveRoom = async (id: string, room: Room) => {
+    await room.settle();
+    for (let attempt = 1; ; attempt++) {
+      if (await room.compact()) return;
+      if (!room.unsaved) return;
+      if (attempt >= SAVE_ATTEMPTS) {
+        console.error(
+          `project ${id}: changes made since the last save could not be written to the database and are lost`,
+        );
+        return;
+      }
+      await new Promise((r) => setTimeout(r, saveRetryMs * attempt));
+    }
   };
 
   const reject = (socket: Duplex, code: number, text: string) => {
@@ -514,6 +614,10 @@ export function attachCollab(
   };
 
   const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    // Node's HTTP server stops handling errors on an upgraded socket: a client
+    // resetting the connection while we wait for the database (ECONNRESET) would
+    // otherwise be an uncaught 'error' event and end the process.
+    socket.on('error', () => socket.destroy());
     const m = /^\/ws\/projects\/([^/?]+)/.exec(req.url ?? '');
     if (!m) return reject(socket, 404, 'Not Found');
     if (req.headers.origin !== appOrigin) return reject(socket, 403, 'Forbidden');
@@ -544,6 +648,7 @@ export function attachCollab(
             name,
             sessionId,
             role,
+            revoked: false,
             clientIds: new Set(),
             tokens: RATE,
             last: now,
@@ -557,7 +662,8 @@ export function attachCollab(
           }
           conns.add(conn);
           ws.on('message', (data, isBinary) => {
-            if (!isBinary) return;
+            // (a socket being closed — refused, access removed, signed out — takes nothing more)
+            if (!isBinary || ws.readyState !== WebSocket.OPEN || conn.revoked) return;
             const t = Date.now();
             conn.tokens = Math.min(RATE, conn.tokens + ((t - conn.last) / 1000) * RATE);
             conn.last = t;
@@ -583,6 +689,13 @@ export function attachCollab(
   };
   server.on('upgrade', onUpgrade);
 
+  /** Close a connection whose access ended; nothing it sends from now on is applied. */
+  const revoke = (c: Conn, code: number, reason: string) => {
+    c.revoked = true;
+    c.role = 'viewer';
+    c.ws.close(code, reason);
+  };
+
   return {
     rooms,
     async membershipChanged(projectId, userId) {
@@ -592,7 +705,7 @@ export function attachCollab(
       for (const c of [...room.conns]) {
         if (userId && c.userId !== userId) continue;
         const role = await roleOf(db, projectId, c.userId);
-        if (!role) c.ws.close(4403, 'Access removed');
+        if (!role) revoke(c, 4403, 'Access removed');
         else c.role = role;
       }
     },
@@ -601,7 +714,7 @@ export function attachCollab(
         if (c.userId !== userId) continue;
         if (opts.only !== undefined && c.sessionId !== opts.only) continue;
         if (opts.keep !== undefined && c.sessionId === opts.keep) continue;
-        c.ws.close(4401, 'Signed out');
+        revoke(c, 4401, 'Signed out');
       }
     },
     async close() {
@@ -609,6 +722,7 @@ export function attachCollab(
       for (const r of rooms.values()) {
         const room = await r;
         for (const c of room.conns) c.ws.terminate();
+        await room.settle();
         await room.compact();
         room.destroy();
       }

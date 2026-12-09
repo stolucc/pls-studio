@@ -1,6 +1,6 @@
 import * as OTPAuth from 'otpauth';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PENDING_TOTP_MS } from '../src/routes/auth.ts';
+import { PENDING_TOTP_MS, RESET_EMAILS_PER_WINDOW } from '../src/routes/auth.ts';
 import type { GoogleClient, GoogleIdentity } from '../src/routes/google.ts';
 import { agent, lastToken, ORIGIN, signedUp, startEnv, type TestEnv } from './helpers.ts';
 
@@ -605,6 +605,83 @@ describe('password reset', () => {
     ).post('/api/auth/login', { email: 'gonly@example.org', password: 'a password at last 1' });
     expect(login.status).toBe(200);
     expect(login.body.user).toMatchObject({ has_password: true, google_linked: true });
+  });
+
+  it('mails a capped number of links per address, and the last one mailed keeps working', async () => {
+    await signedUp(env, 'capped@example.org');
+    const mailsTo = () => env.deps.mailer.outbox.filter((m) => m.to === 'capped@example.org');
+    for (let i = 0; i < RESET_EMAILS_PER_WINDOW; i++)
+      await (await agent(env)).post('/api/auth/password/forgot', { email: 'capped@example.org' });
+    expect(mailsTo().filter((m) => m.subject.includes('Reset')).length).toBe(
+      RESET_EMAILS_PER_WINDOW,
+    );
+    const last = /reset=([^\s&]+)/.exec(mailsTo().at(-1)!.text)![1];
+    // someone else asking again: the same answer, but no mail and no new link
+    const again = await (
+      await agent(env)
+    ).post('/api/auth/password/forgot', { email: 'capped@example.org' });
+    expect(again.status).toBe(200);
+    expect(mailsTo().filter((m) => m.subject.includes('Reset')).length).toBe(
+      RESET_EMAILS_PER_WINDOW,
+    );
+    const reset = await (
+      await agent(env)
+    ).post('/api/auth/password/reset', {
+      token: decodeURIComponent(last),
+      password: 'the capped new password',
+    });
+    expect(reset.status).toBe(200);
+  });
+
+  it('counts wrong current passwords towards the lockout when changing the password', async () => {
+    const a = await signedUp(env, 'changelock@example.org');
+    for (let i = 0; i < 5; i++) {
+      const r = await a.post('/api/auth/password/change', {
+        current: 'wrong password!!',
+        password: 'new password number 1',
+      });
+      expect(r.status).toBe(400);
+    }
+    const locked = await a.post('/api/auth/password/change', {
+      current: 'correct horse battery',
+      password: 'new password number 1',
+    });
+    expect(locked.status).toBe(429);
+    const login = await (
+      await agent(env)
+    ).post('/api/auth/login', {
+      email: 'changelock@example.org',
+      password: 'correct horse battery',
+    });
+    expect(login.status).toBe(429);
+  });
+
+  it('counts wrong passwords towards the lockout when turning two-factor authentication off', async () => {
+    const a = await signedUp(env, 'totplock@example.org');
+    for (let i = 0; i < 5; i++)
+      expect(
+        (await a.post('/api/auth/totp/disable', { password: 'wrong password!!' })).status,
+      ).toBe(400);
+    const locked = await a.post('/api/auth/totp/disable', { password: 'correct horse battery' });
+    expect(locked.status).toBe(429);
+  });
+
+  it('a right password clears earlier failures when changing the password', async () => {
+    const a = await signedUp(env, 'changeclear@example.org');
+    for (let i = 0; i < 4; i++)
+      await a.post('/api/auth/password/change', { current: 'wrong password!!', password: 'x' });
+    expect(
+      (
+        await a.post('/api/auth/password/change', {
+          current: 'correct horse battery',
+          password: 'new password number 2',
+        })
+      ).status,
+    ).toBe(200);
+    const failed = (
+      await env.db.query("SELECT failed_logins FROM users WHERE email = 'changeclear@example.org'")
+    ).rows[0].failed_logins;
+    expect(failed).toBe(0);
   });
 
   it('changes the password of a signed-in account and ends its other sessions', async () => {

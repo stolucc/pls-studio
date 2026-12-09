@@ -57,6 +57,47 @@ describe('IndexedDB backend', () => {
     expect(await getRecent('a')).toBeNull();
     expect((await listRecent()).map((e) => e.id)).toEqual(['b']);
   });
+  it('closes its connection for another tab upgrading the database, and opens it again when needed', async () => {
+    const factory = new IDBFactory();
+    Object.defineProperty(globalThis, 'indexedDB', {
+      value: factory,
+      configurable: true,
+      writable: true,
+    });
+    resetRecentForTests(true);
+    await saveRecent(entry('a', 1));
+    // (a newer release in another tab: its upgrade waits until this connection closes)
+    const upgraded = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = factory.open('pls-studio', 2);
+      req.onblocked = () => reject(new Error('blocked by the open connection'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    expect(upgraded.version).toBe(2);
+    upgraded.close();
+    await saveRecent(entry('b', 2));
+    expect((await listRecent()).map((e) => e.id).sort()).toEqual(['a', 'b']);
+  });
+
+  it('opens the connection again when it was found closed', async () => {
+    Object.defineProperty(globalThis, 'indexedDB', {
+      value: new IDBFactory(),
+      configurable: true,
+      writable: true,
+    });
+    resetRecentForTests(true);
+    await saveRecent(entry('a', 1));
+    const spy = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementationOnce(() => {
+      throw new DOMException('The database connection is closing.', 'InvalidStateError');
+    });
+    try {
+      expect(await saveRecent(entry('b', 2))).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await listRecent()).map((e) => e.id).sort()).toEqual(['a', 'b']);
+  });
+
   it('reports a write that the transaction aborts after the request succeeded (quota on commit)', async () => {
     Object.defineProperty(globalThis, 'indexedDB', {
       value: new IDBFactory(),

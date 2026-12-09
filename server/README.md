@@ -45,14 +45,18 @@ safe: without it, stored datasets cannot be decrypted.
   with that address replaces it, and a Google sign-in with that address claims it.
   Accounts from before verification existed count as verified.
 - **Password reset**: `POST /api/auth/password/forgot` always answers 200 and emails a
-  1-hour single-use link when the address has an account (3 per address per hour).
-  Using it sets the password, marks the address verified, clears the lockout and ends
-  every session; TOTP stays on. Google-only accounts set a password the same way.
-  `POST /api/auth/password/change` (current + new) ends the other sessions.
+  1-hour single-use link when the address has an account (at most 3 links per address
+  per hour, whoever asks: past that nothing new is issued, so the last link mailed keeps
+  working). Using it sets the password, marks the address verified, clears the lockout and
+  ends every session; TOTP stays on. Google-only accounts set a password the same way.
+  `POST /api/auth/password/change` (current + new) ends the other sessions; a wrong
+  current password there (or when turning TOTP off) counts towards the lockout.
 - **Sessions**: PostgreSQL-backed, `HttpOnly`, `SameSite=Lax`, `Secure` in production,
   24 h rolling; id regenerated at sign-in (no fixation).
-- **CSRF**: per-session token required in `X-CSRF-Token` on every state-changing request
-  (login included); the Origin header must match `APP_ORIGIN`.
+- **CSRF**: token required in `X-CSRF-Token` on every state-changing request (login
+  included); the Origin header must match `APP_ORIGIN`. A session's token is kept in the
+  session; a visitor without one gets an HMAC-signed token checked against the
+  `csrf-token` cookie, so anonymous requests write no session rows.
 - **TOTP**: RFC 6238, secrets encrypted at rest; also enforced after Google sign-in.
 - **Google**: OIDC authorization code with PKCE, state and nonce; verified emails only;
   an existing password account is linked only after its password is confirmed.

@@ -144,10 +144,24 @@ async function clearFailures(db: Db, id: string) {
   await db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1', [id]);
 }
 
+/**
+ * Confirm a signed-in user's password (changing it, turning TOTP off). Counts
+ * like a sign-in: a wrong password is a failure towards the lockout, and a
+ * locked account is refused before the password is looked at (else whoever
+ * holds a session, e.g. on a shared computer, could guess it without limit).
+ */
 export async function verifyPassword(db: Db, id: string, password: string): Promise<boolean> {
-  const r = await db.query('SELECT password_hash FROM users WHERE id = $1', [id]);
-  const h = r.rows[0]?.password_hash;
-  return h ? argon2.verify(h, password) : false;
+  const r = await db.query('SELECT password_hash, locked_until FROM users WHERE id = $1', [id]);
+  const row = r.rows[0];
+  if (!row?.password_hash) return false;
+  if (row.locked_until && new Date(row.locked_until) > new Date())
+    throw new AuthError('Too many failed attempts. Try again later.', 'locked');
+  if (!(await argon2.verify(row.password_hash, password))) {
+    await recordFailure(db, id);
+    return false;
+  }
+  await clearFailures(db, id);
+  return true;
 }
 
 /** End every session of a user (all devices), or all but `keep`. */
@@ -177,6 +191,20 @@ export async function issueToken(db: Db, userId: string, kind: TokenKind): Promi
     );
   });
   return token;
+}
+
+/** How many tokens of this kind were issued for the user in the last `minutes`. */
+export async function issuedCount(
+  db: Db,
+  userId: string,
+  kind: TokenKind,
+  minutes: number,
+): Promise<number> {
+  const r = await db.query(
+    'SELECT count(*)::int AS n FROM auth_tokens WHERE user_id = $1 AND kind = $2 AND created_at > now() - make_interval(mins => $3)',
+    [userId, kind, minutes],
+  );
+  return r.rows[0].n as number;
 }
 
 /** Whether a token of this kind was issued for the user in the last `minutes`. */

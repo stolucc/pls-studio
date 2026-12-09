@@ -41,6 +41,12 @@ export function workerCount(): number {
   return Math.max(1, Math.min(16, cores - 1));
 }
 
+/**
+ * A worker's message that could not be deserialised (onmessageerror): without a handler it is
+ * dropped silently and the job waits for that worker for ever.
+ */
+const UNREADABLE_RESULT = 'Calculation failed: a worker’s result could not be read.';
+
 function spawn(): Worker {
   const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   pool.push(w);
@@ -479,7 +485,12 @@ export function run(kind: JobKind) {
         cbToast(msg.result, 'Built-in engine');
       }
     };
-    w.onerror = (e) => fail(`Calculation failed: ${e.message}`);
+    w.onerror = (e) => {
+      if (pool.includes(w)) fail(`Calculation failed: ${e.message}`);
+    };
+    w.onmessageerror = () => {
+      if (pool.includes(w)) fail(UNREADABLE_RESULT);
+    };
     const est = s.settings.estimator;
     let req: WorkerRequest;
     if (!cb) req = { kind: 'pls', data, spec, options };
@@ -633,7 +644,12 @@ export function run(kind: JobKind) {
           st.toast('error', err instanceof Error ? err.message : String(err));
         }
       };
-      w.onerror = (e) => fail(`Calculation failed: ${e.message}`);
+      w.onerror = (e) => {
+        if (pool.includes(w)) fail(`Calculation failed: ${e.message}`);
+      };
+      w.onmessageerror = () => {
+        if (pool.includes(w)) fail(UNREADABLE_RESULT);
+      };
       const req: WorkerRequest = {
         kind: 'range',
         // BCa: the first worker also runs the jackknife (the fit test has no intervals).
@@ -750,6 +766,8 @@ async function simulateBuiltIn(design: McDesign, progress: SimProgress): Promise
       if (next >= tasks.length) return;
       const ti = next++;
       w.onmessage = (e: MessageEvent<WorkerResponse>) => {
+        // (a message from a worker of a simulation already ended — finished, failed or cancelled — is stale)
+        if (!simPool.includes(w)) return;
         const msg = e.data;
         if (msg.kind === 'progress') {
           doneBy.set(ti, msg.done);
@@ -776,7 +794,13 @@ async function simulateBuiltIn(design: McDesign, progress: SimProgress): Promise
     };
     simPool = Array.from({ length: Math.min(workers, tasks.length) }, () => {
       const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      w.onerror = (e) => fail(e.message);
+      // (a stale worker's error must not end the simulation running now)
+      w.onerror = (e) => {
+        if (simPool.includes(w)) fail(e.message);
+      };
+      w.onmessageerror = () => {
+        if (simPool.includes(w)) fail(UNREADABLE_RESULT);
+      };
       return w;
     });
     simPool.forEach(feed);

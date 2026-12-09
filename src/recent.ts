@@ -47,21 +47,53 @@ function memoryBackend(): Backend {
 
 function idbBackend(): Backend | null {
   if (typeof indexedDB === 'undefined') return null;
+  // (no version: a page of a newer release may have upgraded the database; created at version 1)
   const open = () =>
     new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open(DB, 1);
+      const req = indexedDB.open(DB);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const d = req.result;
+        // Another tab upgrading the database waits until every connection closes: close this
+        // one (opened again when next needed). A connection the browser closes (storage
+        // cleared) is opened again too.
+        d.onversionchange = () => {
+          d.close();
+          forget(d);
+        };
+        d.onclose = () => forget(d);
+        resolve(d);
+      };
       req.onerror = () => reject(req.error);
     });
   let db: Promise<IDBDatabase> | null = null;
+  let current: IDBDatabase | null = null;
+  const forget = (d: IDBDatabase) => {
+    if (current === d) {
+      current = null;
+      db = null;
+    }
+  };
+  const connection = async () => {
+    db ??= open().then((d) => (current = d));
+    return db;
+  };
+  /** A transaction; a connection found closed (InvalidStateError) is opened again, once. */
+  const begin = async (mode: IDBTransactionMode) => {
+    const d = await connection();
+    try {
+      return d.transaction(STORE, mode);
+    } catch (err) {
+      if ((err as DOMException).name !== 'InvalidStateError') throw err;
+      forget(d);
+      return (await connection()).transaction(STORE, mode);
+    }
+  };
   // Settled when the transaction completes, not when its request succeeds: a write can still be
   // aborted after that (quota exceeded on commit), and then nothing was stored.
   const tx = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => {
-    db ??= open();
-    const d = await db;
+    const transaction = await begin(mode);
     return new Promise<T>((resolve, reject) => {
-      const transaction = d.transaction(STORE, mode);
       const req = fn(transaction.objectStore(STORE));
       transaction.oncomplete = () => resolve(req.result);
       transaction.onerror = () => reject(transaction.error ?? req.error);

@@ -53,17 +53,17 @@ export async function audit(
   );
 }
 
-export async function createProject(
-  db: Db,
-  userId: string,
-  name: string,
-  yjsState: Buffer | null,
-): Promise<string> {
+/**
+ * A new, empty project (its document is filled through the collaboration socket, where
+ * every change is applied to the server's copy first: a state handed in here unchecked
+ * could leave the project impossible to open).
+ */
+export async function createProject(db: Db, userId: string, name: string): Promise<string> {
   return tx(db, async (c) => {
-    const r = await c.query(
-      'INSERT INTO projects (name, owner_id, yjs_state) VALUES ($1, $2, $3) RETURNING id',
-      [name, userId, yjsState],
-    );
+    const r = await c.query('INSERT INTO projects (name, owner_id) VALUES ($1, $2) RETURNING id', [
+      name,
+      userId,
+    ]);
     const id = r.rows[0].id as string;
     await c.query(
       "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, 'owner')",

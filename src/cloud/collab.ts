@@ -374,6 +374,21 @@ export const usePresence = create<{ peers: Peer[] }>(() => ({ peers: [] }));
 
 // ---------- session ----------
 
+/**
+ * Close codes for a message the server refused (server/src/ws.ts): what they mean to the user.
+ * The client does not reconnect after them (CollabSession.refused).
+ */
+export const REFUSED_CLOSE_CODES: Record<number, string> = {
+  1007: 'it could not be read',
+  1008: 'too many changes in a short time',
+  1009: 'the project would be larger than the server allows',
+};
+
+/** The project was created on the server, but its dataset could not be shared (shareCurrentProject). */
+export class DatasetNotShared extends Error {
+  override name = 'DatasetNotShared';
+}
+
 export class CollabSession {
   readonly doc = new Y.Doc();
   readonly provider: WebsocketProvider;
@@ -390,6 +405,14 @@ export class CollabSession {
   private reportedDrop = '';
   private unsubs: (() => void)[] = [];
   private lastCursor = 0;
+  /**
+   * The dataset upload in flight. One at a time: each is conditional on the revision the one
+   * before it made (If-Match), so a second upload started before the first returns would be
+   * refused as if a collaborator had changed the dataset.
+   */
+  private uploading: Promise<boolean> | null = null;
+  /** The data changed again while an upload ran: upload the latest once it ends. */
+  private uploadAgain = false;
   /**
    * Settles after the first sync: for a project seeded from this browser, once the server has
    * applied the seeded model (awaitServerEcho); rejects when that fails or the session ends first.
@@ -455,9 +478,12 @@ export class CollabSession {
       void this.fetchData();
     });
     // Close codes 4403 (access removed) and 4401 (this sign-in ended: logout,
-    // password reset or change elsewhere): leave the project.
+    // password reset or change elsewhere): leave the project. A refused message
+    // (REFUSED_CLOSE_CODES): stop reconnecting, which would only send it again.
     this.provider.on('connection-close', (ev: CloseEvent | null) => {
-      if (ev?.code === 4403) {
+      if (ev && REFUSED_CLOSE_CODES[ev.code]) {
+        this.refused(ev);
+      } else if (ev?.code === 4403) {
         this.settleReady(new Error('Access to the project was removed.'));
         useStore.getState().toast('error', 'Your access to this shared project was removed.');
         closeSession();
@@ -549,6 +575,24 @@ export class CollabSession {
       usePresence.setState({ peers });
     };
     this.provider.awareness.on('change', onAwareness);
+  }
+
+  /**
+   * The server closed the connection over something this browser sent. Reconnecting would
+   * replay the same changes and be refused again, in a loop the user never sees: stay
+   * disconnected, keep everything here, and say what to do.
+   */
+  private refused(ev: CloseEvent) {
+    this.provider.shouldConnect = false;
+    const what = REFUSED_CLOSE_CODES[ev.code];
+    const reason = ev.reason ? ` (${ev.reason})` : '';
+    this.settleReady(new Error(`The server refused a change: ${what}${reason}.`));
+    useStore
+      .getState()
+      .toast(
+        'error',
+        `The server refused a change from this browser: ${what}${reason}. Your changes are no longer sent, but everything is kept here: save a copy to a file, then reopen the project.`,
+      );
   }
 
   private push() {
@@ -659,9 +703,34 @@ export class CollabSession {
     }
   }
 
+  /** Upload the dataset in the store (after the upload in flight, if any: see uploading). */
   private async uploadData() {
+    if (this.uploading) {
+      this.uploadAgain = true;
+      await this.uploading;
+      return;
+    }
+    this.uploading = (async () => {
+      try {
+        let conflict = false;
+        do {
+          this.uploadAgain = false;
+          conflict = await this.uploadOnce();
+        } while (this.uploadAgain && !conflict);
+        return conflict;
+      } finally {
+        this.uploading = null;
+        this.uploadAgain = false;
+      }
+    })();
+    // (refused: the collaborator's version replaces the local one, edits queued meanwhile included)
+    if (await this.uploading) await this.fetchData();
+  }
+
+  /** One upload of the dataset in the store; true when refused because the shared one changed. */
+  private async uploadOnce(): Promise<boolean> {
     const s = useStore.getState();
-    if (!s.data || !s.dataInfo) return;
+    if (!s.data || !s.dataInfo) return false;
     try {
       const { revision } = await api.put<{ revision: number }>(
         `/api/projects/${this.projectId}/dataset`,
@@ -677,11 +746,11 @@ export class CollabSession {
           'error',
           'A collaborator changed the shared dataset at the same time, so your change was not shared. Their version is loaded now; make your change again.',
         );
-        await this.fetchData();
-        return;
+        return true;
       }
       s.toast('error', `Could not share the dataset: ${(err as Error).message}`);
     }
+    return false;
   }
 
   /** Throttled cursor broadcast (flow coordinates). */
@@ -753,7 +822,9 @@ export async function openCloudProject(
  * Turn the open local project into a shared one (owner = you). Returns the project id once the
  * server has the model (the first sync and push have completed), so the caller may then drop a
  * local copy; rejects when that does not happen within SEED_TIMEOUT_MS (the session goes on and
- * may still sync later).
+ * may still sync later), and with DatasetNotShared when the model is shared but the dataset could
+ * not be uploaded. Once the server has created the project, the open project is that one, even
+ * when a later step fails.
  */
 export async function shareCurrentProject(user: {
   id: string;
@@ -762,14 +833,27 @@ export async function shareCurrentProject(user: {
   const s = useStore.getState();
   if (s.cloud) return s.cloud.projectId;
   const { id } = await api.post<{ id: string }>('/api/projects', { name: s.projectName });
-  if (s.data && s.dataInfo)
-    await api.put(
-      `/api/projects/${id}/dataset`,
-      JSON.stringify(serializeDataSection(s.data, s.dataInfo)),
-      // (a new project: no one else can have uploaded one)
-      { 'If-Match': '"0"' },
-    );
+  // The open project is this one from now on, whatever fails next: trying again would create
+  // another project on the server each time.
   useStore.setState({ projectId: `cloud:${id}` });
+  let notShared: DatasetNotShared | null = null;
+  if (s.data && s.dataInfo) {
+    try {
+      await api.put(
+        `/api/projects/${id}/dataset`,
+        JSON.stringify(serializeDataSection(s.data, s.dataInfo)),
+        // (a new project: no one else can have uploaded one)
+        { 'If-Match': '"0"' },
+      );
+    } catch (err) {
+      notShared = new DatasetNotShared(
+        (err as { status?: number }).status === 413
+          ? 'the dataset is larger than the server accepts'
+          : `the dataset could not be uploaded: ${(err as Error).message}`,
+      );
+    }
+  }
+  // (the model is shared even when the dataset is not: the session keeps it in sync from here)
   const session = startSession(id, 'owner', user, true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -783,6 +867,7 @@ export async function shareCurrentProject(user: {
   } finally {
     clearTimeout(timer);
   }
+  if (notShared) throw notShared;
   return id;
 }
 

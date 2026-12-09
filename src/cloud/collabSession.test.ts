@@ -31,7 +31,7 @@ class FakeSocket extends EventTarget {
 }
 
 const providers = vi.hoisted(
-  () => [] as { emit: (n: string, a: unknown[]) => void; ws: unknown }[],
+  () => [] as { emit: (n: string, a: unknown[]) => void; ws: unknown; shouldConnect: boolean }[],
 );
 vi.mock('y-websocket', async () => {
   const { Awareness } = await import('y-protocols/awareness');
@@ -39,6 +39,7 @@ vi.mock('y-websocket', async () => {
   class FakeProvider extends Observable<string> {
     awareness: InstanceType<typeof Awareness>;
     ws = new FakeSocket();
+    shouldConnect = true;
     constructor(_url: string, _room: string, doc: Y.Doc) {
       super();
       this.awareness = new Awareness(doc);
@@ -142,6 +143,36 @@ describe('sharing the open project', () => {
     expect(await shared).toBe('p1');
   });
 
+  it('switches to the new project before uploading the dataset, so a refused upload creates no second project', async () => {
+    const put = vi.mocked(api.put);
+    const post = vi.mocked(api.post);
+    put.mockReset();
+    post.mockClear();
+    put.mockRejectedValue(Object.assign(new Error('Upload too large.'), { status: 413 }));
+    useStore.getState().addConstruct(0, 0, ['x1']);
+    useStore
+      .getState()
+      .setData(
+        { names: ['q1'], cols: [Float64Array.from([1, 2, 3])] },
+        { fileName: 'd.csv', rows: 3, missingCells: 0, excluded: [] },
+      );
+    const shared = shareCurrentProject(user);
+    await flush();
+    expect(useStore.getState().projectId).toBe('cloud:p1');
+    providers.at(-1)!.emit('sync', [true]);
+    lastSocket().answer(currentSession()!.doc);
+    // the model is shared; the dataset is not, and the error says why
+    await expect(shared).rejects.toMatchObject({
+      name: 'DatasetNotShared',
+      message: expect.stringMatching(/larger than the server accepts/),
+    });
+    expect(currentSession()!.doc.getMap('constructs').size).toBe(1);
+    expect(useStore.getState().projectId).toBe('cloud:p1');
+    expect(post).toHaveBeenCalledTimes(1);
+    put.mockReset();
+    put.mockResolvedValue({ revision: 1 });
+  });
+
   it('rejects when the connection closes before the server has the model', async () => {
     useStore.getState().addConstruct(0, 0, ['x1']);
     const shared = shareCurrentProject(user);
@@ -149,6 +180,27 @@ describe('sharing the open project', () => {
     providers.at(-1)!.emit('sync', [true]);
     lastSocket().close();
     await expect(shared).rejects.toThrow(/closed/);
+  });
+});
+
+describe('a change the server refuses', () => {
+  for (const code of [1007, 1008, 1009])
+    it(`stops reconnecting after close code ${code}, keeps the work here and says so`, async () => {
+      await openCloudProject('p1', user);
+      providers.at(-1)!.emit('sync', [true]);
+      useStore.getState().addConstruct(0, 0, ['x1']);
+      providers.at(-1)!.emit('connection-close', [{ code, reason: 'Document too big' }]);
+      expect(providers.at(-1)!.shouldConnect).toBe(false);
+      expect(currentSession()).not.toBeNull();
+      expect(useStore.getState().model.constructs).toHaveLength(1);
+      expect(useStore.getState().toasts.at(-1)).toMatchObject({ kind: 'error' });
+      expect(useStore.getState().toasts.at(-1)!.text).toMatch(/refused.*Document too big.*kept/);
+    });
+
+  it('reconnects after an ordinary disconnect', async () => {
+    await openCloudProject('p1', user);
+    providers.at(-1)!.emit('connection-close', [{ code: 1006, reason: '' }]);
+    expect(providers.at(-1)!.shouldConnect).toBe(true);
   });
 });
 
@@ -205,6 +257,35 @@ describe('the shared dataset', () => {
     );
     expect(getText).toHaveBeenCalledTimes(2);
     expect(Array.from(useStore.getState().data!.cols[0])).toEqual([1, 2, 3]);
+  });
+
+  it('uploads two quick edits one after the other, each from the revision the one before made', async () => {
+    getText.mockResolvedValue(text);
+    // (the server: each upload takes a moment, and is refused unless made from the current revision)
+    let revision = 3;
+    const bodies: string[] = [];
+    put.mockImplementation(async (_url, body, headers) => {
+      await new Promise((r) => setTimeout(r, 20));
+      if (headers?.['If-Match'] !== `"${revision}"`)
+        throw Object.assign(new Error('changed'), { status: 409 });
+      revision += 1;
+      bodies.push(body as string);
+      return { revision };
+    });
+    await openCloudProject('p1', user);
+    providers.at(-1)!.emit('sync', [true]);
+    await flush();
+    await flush();
+    const second = { names: ['q1'], cols: [Float64Array.from([9, 9, 9])] };
+    useStore.getState().setData(local, info);
+    useStore.getState().setData(second, info);
+    await vi.waitFor(() => expect(bodies).toHaveLength(2), { timeout: 2000 });
+    expect(put.mock.calls.map((c) => c[2])).toEqual([{ 'If-Match': '"3"' }, { 'If-Match': '"4"' }]);
+    expect(bodies[1]).toBe(JSON.stringify(serializeDataSection(second, info)));
+    expect(useStore.getState().toasts.some((t) => /changed the shared dataset/.test(t.text))).toBe(
+      false,
+    );
+    expect(Array.from(useStore.getState().data!.cols[0])).toEqual([9, 9, 9]);
   });
 
   it('keeps a local edit made while the dataset loads, and uploads it from its revision', async () => {

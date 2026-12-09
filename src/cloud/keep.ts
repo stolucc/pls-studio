@@ -3,7 +3,8 @@
 // turns it into a cloud project (shareCurrentProject: created on the server,
 // the dataset uploaded encrypted, a live session that syncs every change), so
 // it is on the home screen of every computer they sign in on. Signing in with
-// such a project open keeps it at once.
+// such a project open keeps it at once, unless the sign-in was to accept an
+// invitation (see markInviteSignIn).
 
 import { removeRecent } from '../recent';
 import { useStore } from '../store';
@@ -17,6 +18,21 @@ let inFlight: Promise<boolean> | null = null;
 /** The user whose account refused (unverified): no more attempts for them this session. */
 let blockedFor: string | null = null;
 let lastFailure = 0;
+/** The next sign-in is to accept an invitation (invites.ts): it does not keep the open project. */
+let inviteSignIn = false;
+/**
+ * The local project that was open at such a sign-in, as it was then: not kept automatically
+ * until it changes (then autosave keeps it, as any change of a signed-in person's project).
+ */
+let spared: { projectId: string; model: unknown; data: unknown } | null = null;
+
+/**
+ * The person is asked to sign in to accept an invitation. They came for someone else's
+ * project: uploading the one that happens to be open here, unasked, is not what they meant.
+ */
+export function markInviteSignIn() {
+  inviteSignIn = true;
+}
 
 /** Whether the open project is one to keep now. */
 export function keepable(now = Date.now()): boolean {
@@ -24,6 +40,13 @@ export function keepable(now = Date.now()): boolean {
   const user = useAuth.getState().user;
   if (!user || user.id === blockedFor || now - lastFailure < RETRY_MS) return false;
   if (s.cloud || s.projectId.startsWith('cloud:') || s.example) return false;
+  if (
+    spared &&
+    spared.projectId === s.projectId &&
+    spared.model === s.model &&
+    spared.data === s.data
+  )
+    return false;
   return s.model.constructs.length > 0 || s.data !== null;
 }
 
@@ -54,7 +77,16 @@ export function keepInAccount(
         );
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 403) {
+      if ((e as Error).name === 'DatasetNotShared') {
+        // (collab.ts: the project is in the account and syncs, but without its data; it is not
+        //  tried again, so the local copy, which has them, stays)
+        useStore
+          .getState()
+          .toast(
+            'info',
+            `“${name}” is saved to your account without its dataset: ${(e as Error).message}. Its copy with the data stays in Recent projects in this browser.`,
+          );
+      } else if (e instanceof ApiError && e.status === 403) {
         blockedFor = user.id;
         useStore
           .getState()
@@ -82,9 +114,19 @@ export function resetKeepForTests() {
   inFlight = null;
   blockedFor = null;
   lastFailure = 0;
+  inviteSignIn = false;
+  spared = null;
 }
 
-// Signing in keeps the project that is open; every later change goes through autosave (io.ts).
+// Signing in keeps the project that is open (not when it was to accept an invitation);
+// every later change goes through autosave (io.ts).
 useAuth.subscribe((s, prev) => {
-  if (s.user && !prev.user) void keepInAccount();
+  if (!s.user || prev.user) return;
+  if (inviteSignIn) {
+    inviteSignIn = false;
+    const st = useStore.getState();
+    spared = { projectId: st.projectId, model: st.model, data: st.data };
+    return;
+  }
+  void keepInAccount();
 });

@@ -137,6 +137,18 @@ describe('projects and roles', () => {
       expect.arrayContaining(['project.create', 'invite.create', 'invite.accept', 'member.role']),
     );
   });
+
+  it('creates an empty project, ignoring a document state sent with it', async () => {
+    // (unchecked, a malformed state made the project impossible to open: every load threw)
+    const r = await owner.post('/api/projects', {
+      name: 'Seeded',
+      yjsState: Buffer.from('not a Y.js update').toString('base64'),
+    });
+    expect(r.status).toBe(201);
+    const row = (await env.db.query('SELECT yjs_state FROM projects WHERE id = $1', [r.body.id]))
+      .rows[0];
+    expect(row.yjs_state).toBeNull();
+  });
 });
 
 describe('invitations', () => {

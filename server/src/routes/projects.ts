@@ -53,11 +53,9 @@ export function projectRoutes(deps: AppDeps) {
     json,
     h(async (req, res) => {
       const userId = await requireVerified(db, req);
-      const body = z
-        .object({ name: projectName, yjsState: z.string().max(2_000_000).optional() })
-        .parse(req.body);
-      const state = body.yjsState ? Buffer.from(body.yjsState, 'base64') : null;
-      const id = await P.createProject(db, userId, oneLine(body.name), state);
+      // (only the name: the document arrives through the collaboration socket, see createProject)
+      const body = z.object({ name: projectName }).parse(req.body);
+      const id = await P.createProject(db, userId, oneLine(body.name));
       res.status(201).json({ id });
     }),
   );

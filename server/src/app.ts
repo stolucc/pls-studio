@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import connectPg from 'connect-pg-simple';
+import { parse as parseCookie } from 'cookie';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import session from 'express-session';
@@ -124,12 +125,25 @@ export function createApp(deps: AppDeps) {
   (app as unknown as { sessionMiddleware: typeof sessionMiddleware }).sessionMiddleware =
     sessionMiddleware;
 
-  // CSRF: a per-session token, delivered by GET /api/auth/session (and the csrf-token
-  // cookie), required in X-CSRF-Token on every state-changing request — login included.
+  // CSRF: a token delivered by GET /api/auth/session (and the csrf-token cookie), required in
+  // X-CSRF-Token on every state-changing request — login included. A session's token lives in
+  // the session. A visitor without one gets a token of its own instead (a random nonce and its
+  // HMAC, checked against the cookie, see anonymousCsrf): a session row is only written once
+  // there is something to keep (sign-in), so anonymous requests cannot fill the session table.
+  const anonymousCsrf = anonymousCsrfTokens(config.SESSION_SECRET);
   app.use('/api', (req, res, next) => {
+    const cookieToken = parseCookie(req.headers.cookie ?? '')['csrf-token'];
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
-      if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
-      res.cookie('csrf-token', req.session.csrfToken, {
+      let token = req.session.csrfToken;
+      if (!token && hasSessionData(req.session)) {
+        // (a session already in the store, e.g. a Google sign-in half-way: the token goes in it)
+        token = req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+      } else if (!token) {
+        token =
+          cookieToken && anonymousCsrf.valid(cookieToken) ? cookieToken : anonymousCsrf.issue();
+      }
+      res.locals.csrfToken = token;
+      res.cookie('csrf-token', token, {
         sameSite: 'lax',
         secure: prod,
         httpOnly: false,
@@ -140,7 +154,13 @@ export function createApp(deps: AppDeps) {
     if (origin && origin !== config.APP_ORIGIN)
       return res.status(403).json({ error: 'Cross-origin request refused.' });
     const sent = req.get('x-csrf-token');
-    if (!sent || !req.session.csrfToken || !safeEqual(sent, req.session.csrfToken)) {
+    const expected = req.session.csrfToken;
+    const ok =
+      !!sent &&
+      (expected
+        ? safeEqual(sent, expected)
+        : !!cookieToken && safeEqual(sent, cookieToken) && anonymousCsrf.valid(sent));
+    if (!ok) {
       return res
         .status(403)
         .json({ error: 'Missing or invalid CSRF token. Reload the page and try again.' });
@@ -207,6 +227,32 @@ export function createApp(deps: AppDeps) {
     res.status(500).json({ error: 'Internal error.' });
   });
   return app;
+}
+
+/**
+ * CSRF tokens for visitors without a session: a random nonce and its HMAC under the session
+ * secret, so the server can tell its own tokens without storing them. Like a session's token it
+ * must come back both in the csrf-token cookie and in the X-CSRF-Token header, which another
+ * site can neither read nor set; sign-in replaces it by a session token (establishSession).
+ */
+export function anonymousCsrfTokens(secret: string) {
+  const mac = (nonce: string) =>
+    crypto.createHmac('sha256', secret).update(`csrf-anonymous:${nonce}`).digest('hex');
+  return {
+    issue() {
+      const nonce = crypto.randomBytes(16).toString('hex');
+      return `${nonce}.${mac(nonce)}`;
+    },
+    valid(token: string) {
+      const m = /^([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(token);
+      return !!m && safeEqual(m[2], mac(m[1]));
+    },
+  };
+}
+
+/** Whether a session holds anything (then it is, or is about to be, in the store). */
+function hasSessionData(sess: Request['session']): boolean {
+  return Object.keys(sess).some((k) => k !== 'cookie');
 }
 
 /** Express handler wrapper for async routes. */

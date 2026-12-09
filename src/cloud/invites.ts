@@ -1,6 +1,7 @@
 import { api } from './api';
 import { useAuth } from './auth';
 import { openCloudProject } from './collab';
+import { markInviteSignIn } from './keep';
 import { useStore } from '../store';
 
 let pendingInvite: string | null = null;
@@ -69,6 +70,7 @@ export async function acceptPendingInvite() {
     return;
   }
   if (!user) {
+    markInviteSignIn();
     openDialog(
       'signin',
       `${preview.inviterName} invited you to “${preview.projectName}”. Sign in or create an account with ${preview.email} to join.`,

@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { listRecent, resetRecentForTests, saveRecent } from '../recent';
 import { useStore } from '../store';
 import { ApiError } from './api';
 import { useAuth, type CloudUser } from './auth';
-import { keepable, keepInAccount, resetKeepForTests, RETRY_MS } from './keep';
+import { keepable, keepInAccount, markInviteSignIn, resetKeepForTests, RETRY_MS } from './keep';
 
 const user: CloudUser = {
   id: 'u1',
@@ -77,8 +77,11 @@ describe('keeping projects in the account', () => {
       { fileName: 'd.csv', rows: 3, missingCells: 0, excluded: [] },
     );
     expect(keepable()).toBe(false);
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }));
     useAuth.setState({ user });
     expect(keepable()).toBe(true); // (the subscription then calls keepInAccount with the real share)
+    await keepInAccount(); // (that attempt, refused by the stub: settled within this test)
+    vi.unstubAllGlobals();
   });
 
   it('stops for an account that may not create projects (unverified), and waits a minute after other failures', async () => {
@@ -122,5 +125,52 @@ describe('keeping projects in the account', () => {
     expect(await keepInAccount(failing)).toBe(false);
     expect((await listRecent()).map((r) => r.id)).toContain(local);
     expect(s().toasts.at(-1)!.text).toMatch(/could not be confirmed.*copy in Recent projects/);
+  });
+
+  it('keeps the local copy and stops trying when the project is shared without its dataset', async () => {
+    useAuth.setState({ user });
+    s().addConstruct(0, 0, ['x1']);
+    const local = s().projectId;
+    await saveRecent({
+      id: local,
+      name: 'Mine',
+      method: 'pls',
+      updated: 1,
+      constructs: 1,
+      dataLabel: 'd.csv',
+      text: '{}',
+    });
+    const tooBig = async (u: CloudUser) => {
+      await share(u);
+      throw Object.assign(new Error('the dataset is larger than the server accepts'), {
+        name: 'DatasetNotShared',
+      });
+    };
+    expect(await keepInAccount(tooBig)).toBe(false);
+    expect((await listRecent()).map((r) => r.id)).toContain(local);
+    expect(s().toasts.at(-1)!.text).toMatch(/without its dataset: the dataset is larger/);
+    // (the open project is the shared one now: no further attempt, so no second project)
+    expect(keepable(Date.now() + RETRY_MS + 1)).toBe(false);
+  });
+
+  it('does not keep the open project when the sign-in was to accept an invitation, until it changes', async () => {
+    // (the sign-in subscription uses the real share: record what it would send)
+    const requests: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      requests.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response('{}', { status: 500, headers: { 'content-type': 'application/json' } });
+    });
+    s().addConstruct(0, 0, ['x1']);
+    markInviteSignIn();
+    useAuth.setState({ user });
+    await vi.dynamicImportSettled();
+    await new Promise((r) => setTimeout(r, 50));
+    vi.unstubAllGlobals();
+    expect(requests).toEqual([]);
+    expect(s().projectId.startsWith('cloud:')).toBe(false);
+    expect(keepable()).toBe(false);
+    // an edit afterwards: kept as any change of a signed-in person's project
+    s().addConstruct(100, 0, ['y1']);
+    expect(keepable()).toBe(true);
   });
 });

@@ -14,13 +14,22 @@ const estimatePlsR = vi.hoisted(() => vi.fn());
 vi.mock('./rengine/pls', () => ({ estimatePlsR }));
 vi.mock('./rengine/runtime', () => ({ interruptR: vi.fn() }));
 vi.mock('./analyses/runs', () => ({ logCurrentRun: vi.fn() }));
+// (a simulation: one task per worker, its summary the parts it was given)
+vi.mock('./engine/montecarlo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./engine/montecarlo')>()),
+  mcTasks: (_design: unknown, chunks: number) =>
+    Array.from({ length: chunks / 2 }, (_, i) => ({ n: 100, start: i, end: i + 1 })),
+  summariseMc: (_design: unknown, parts: unknown[]) => parts,
+}));
 
-import { cancelJob, run } from './runner';
+import type { McDesign, McPart } from './engine/montecarlo';
+import { cancelJob, cancelSimulation, run, simulate } from './runner';
 
 class FakeWorker {
   static all: FakeWorker[] = [];
   onmessage: ((e: MessageEvent<WorkerResponse>) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
+  onmessageerror: ((e: MessageEvent) => void) | null = null;
   posted: WorkerRequest[] = [];
   terminated = false;
   constructor() {
@@ -168,6 +177,58 @@ describe('the bootstrap on the workers', () => {
     workers[2].reply({ kind: 'range', part: part(20, 30) });
     expect(s().results).toBeNull();
     expect(s().toasts.at(-1)?.text).toBe('singular matrix');
+  });
+});
+
+describe('messages that cannot be read', () => {
+  it('a bootstrap part that cannot be deserialised ends the job instead of leaving it waiting', () => {
+    run('boot');
+    const workers = [...FakeWorker.all];
+    workers[1].onmessageerror?.({} as MessageEvent);
+    expect(s().job).toBeNull();
+    expect(workers.every((w) => w.terminated)).toBe(true);
+    expect(s().toasts.at(-1)?.text).toMatch(/could not be read/);
+  });
+
+  it('the point estimates: likewise', () => {
+    run('estimate');
+    FakeWorker.all[0].onmessageerror?.({} as MessageEvent);
+    expect(s().job).toBeNull();
+    expect(s().toasts.at(-1)?.text).toMatch(/could not be read/);
+  });
+
+  it('a simulation fails instead of hanging', async () => {
+    const study = simulate(
+      { replications: 3, sampleSizes: [100] } as McDesign,
+      'builtin',
+      () => {},
+    );
+    await vi.waitFor(() => expect(FakeWorker.all.length).toBeGreaterThan(0));
+    FakeWorker.all[0].onmessageerror?.({} as MessageEvent);
+    await expect(study).rejects.toThrow(/could not be read/);
+  });
+});
+
+describe('simulations on the workers', () => {
+  const design = { replications: 3, sampleSizes: [100] } as McDesign;
+  const part = (i: number) => ({ i }) as unknown as McPart;
+
+  it('ignores a late message from a worker of a cancelled simulation', async () => {
+    const first = simulate(design, 'builtin', () => {});
+    await vi.waitFor(() => expect(FakeWorker.all).toHaveLength(3));
+    const old = [...FakeWorker.all];
+    cancelSimulation();
+    await expect(first).rejects.toThrow();
+    const second = simulate(design, 'builtin', () => {});
+    await vi.waitFor(() => expect(FakeWorker.all).toHaveLength(6));
+    const now = FakeWorker.all.slice(3);
+    // the old workers answer late: their error and their parts change nothing
+    old[0].reply({ kind: 'error', message: 'stale failure' });
+    old[1].onerror?.({ message: 'stale crash' } as ErrorEvent);
+    old.forEach((w, i) => w.reply({ kind: 'mc', part: part(100 + i) }));
+    expect(now.some((w) => w.terminated)).toBe(false);
+    now.forEach((w, i) => w.reply({ kind: 'mc', part: part(i) }));
+    expect(await second).toEqual([part(0), part(1), part(2)]);
   });
 });
 
