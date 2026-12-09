@@ -725,6 +725,10 @@ ps_pls_out <- function(req, b, env) {
     # Ordinal indicators (OrdPLS/OrdPLSc: polychoric and polyserial correlations), by the user's names.
     ordinal = if (length(b$ord)) as.list(b$ord) else NULL,
     fSquare = fsq, vifInner = vif, vifOuter = vif_outer,
+    # Which definitions d_G and f² follow (the app's PlsDefinitions): d_G in natural logs (cSEM's log10 value
+    # converted above; seminr reports none); f² as cSEM's calculatef2 computes it (regression on the other
+    # predictors' scores, no re-estimation) or as seminr does (the model re-estimated without the path).
+    definitions = list(dG = "ln", fSquare = if (b$pkg == "cSEM") "regression" else "reestimate"),
     scores = lapply(seq_len(K), function(j) unname(scores[, j])),
     # (cSEM's two-stage approach always corrects a second-order common factor in stage 2 and says so; the script explains it.)
     droppedRows = nrow(b$inputs$data) - nrow(env$data), warnings = ps_quiet_2ndorder(env$.warnings),

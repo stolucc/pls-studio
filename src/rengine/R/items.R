@@ -292,7 +292,7 @@ ps_irt <- function(req_json, export = FALSE) {
     "theta <- seq(-4, 4, by = 0.1)",
     "info <- plot(fit, type = \"IIC\", z = theta, plot = FALSE)",
     "# Reliability of the trait estimates (marginal), from the expected a posteriori scores.",
-    "scores <- factor.scores(fit, method = \"EAP\")$score.dat"
+    "scores <- ltm::factor.scores(fit, method = \"EAP\")$score.dat"
   )
   inputs <- list(data = fr$data)
   if (export) {

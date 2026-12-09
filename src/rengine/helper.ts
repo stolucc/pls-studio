@@ -7,6 +7,7 @@
 // same as its own (bridge hash).
 
 import { create } from 'zustand';
+import { Cancelled } from '../cancellable';
 import { onRJobCancelled, rCallOwner, type RJob } from './jobs';
 
 const HELPER_PORT = 9878;
@@ -463,7 +464,7 @@ type Reply = HelperReply;
 function resultOf(rep: Reply): string {
   if (rep.ok) return rep.result ?? '';
   if (rep.kind === 'missing_packages') throw new HelperMissingPackages(rep.packages ?? []);
-  if (rep.kind === 'cancelled') throw new Error('Cancelled.');
+  if (rep.kind === 'cancelled') throw new Cancelled();
   if (rep.kind === 'helper_error')
     throw new HelperUnavailable(rep.message ?? 'The helper could not run R.');
   throw new Error(rep.message ?? 'R error');
@@ -539,7 +540,7 @@ export async function helperGpuBootstrap(req: object): Promise<Record<string, un
     message?: string;
   };
   if (rep.ok && rep.result) return rep.result;
-  if (rep.kind === 'cancelled') throw new Error('Cancelled.');
+  if (rep.kind === 'cancelled') throw new Cancelled();
   throw new GpuError(rep.message ?? 'The GPU worker failed.');
 }
 

@@ -72,21 +72,128 @@ ps_long_estimates <- function(fit, back, lvs, also = NULL) {
 }
 
 #' The model syntax of a growth model as written: lavaan syntax with variable names, numbers, operators and the
-#' modifiers c() and start() only. lavaan turns constraints (==, <, >, :=) into R code, so no other function call
-#' (and no quote, $, @, [ or {) may reach it. Comments are dropped.
+#' modifiers c() and start() only. lavaan evaluates modifiers and turns constraints (==, <, >, :=) into R code, so
+#' every statement is checked on its parse tree (no function can be called in any spelling, (f)(x) included):
+#' formulas (=~ ~ ~~ ~*~ <~ |) whose terms are a variable (or 1, or a:b) after modifiers that are numbers, NA,
+#' labels or c() / start() of those; constraints whose sides are arithmetic over labels (ps_expr). Comments are
+#' dropped; the statements are returned one per line, as checked.
 ps_growth_syntax_text <- function(x) {
-  if (!is.character(x) || length(x) != 1 || nchar(x) > 20000) {
+  if (!is.character(x) || length(x) != 1 || is.na(x) || nchar(x) > 20000) {
     stop("Invalid model syntax in the request.")
   }
   body <- gsub("[#!][^\n]*", "", x)
   if (!grepl("^[-A-Za-z0-9_ .+*/^()=~|:,;<>\n\r\t]*$", body)) {
     stop("The model syntax may contain only variable names, numbers, lavaan operators and the modifiers c() and start().")
   }
-  calls <- sub("[[:space:]]*\\($", "", regmatches(body, gregexpr("[A-Za-z0-9_.]+[[:space:]]*\\(", body))[[1]])
-  if (length(setdiff(calls, c("c", "start")))) {
-    stop("The model syntax may call no function other than the modifiers c() and start().")
+  statements <- ps_growth_statements(body)
+  if (!length(statements)) stop("The model syntax is empty.")
+  for (k in seq_along(statements)) {
+    if (!ps_growth_statement_ok(statements[k])) {
+      stop(sprintf(
+        "Statement %d of the model syntax (%s) cannot be used: write formulas of variables with numbers, labels, c() and start() as modifiers, and constraints as arithmetic of labels and numbers (no other function).",
+        k, substr(statements[k], 1, 80)
+      ))
+    }
   }
-  trimws(gsub("\n[[:space:]]*\n+", "\n", body))
+  paste(statements, collapse = "\n")
+}
+
+#' The statements of model syntax (comments already dropped): split at line ends and ;, a line that ends with an
+#' operator (or a line that starts with one) joined to the next, as lavaan reads them.
+ps_growth_statements <- function(body) {
+  pieces <- trimws(gsub("[\t\r]", " ", strsplit(body, "[\n;]")[[1]]))
+  pieces <- pieces[nzchar(pieces)]
+  out <- character(0)
+  for (p in pieces) {
+    joins <- length(out) && (grepl("[-+*/^~=<>|:,(]$", out[length(out)]) || grepl("^[+*/^~=<>|:,)]", p))
+    if (joins) {
+      out[length(out)] <- paste(out[length(out)], p)
+    } else {
+      out <- c(out, p)
+    }
+  }
+  out
+}
+
+#' A variable name in growth model syntax (lavaan reads it as a name, never evaluates it).
+PS_GROWTH_NAME <- "^[A-Za-z][A-Za-z0-9_.]{0,99}$"
+
+#' Whether one statement of growth model syntax is a formula or constraint of the allowed shape (see
+#' ps_growth_syntax_text).
+ps_growth_statement_ok <- function(st) {
+  arith <- function(side) !inherits(try(ps_expr(trimws(side)), silent = TRUE), "try-error")
+  sides <- function(op) strsplit(st, op, fixed = TRUE)[[1]]
+  if (grepl(":=", st, fixed = TRUE)) {
+    s <- sides(":=")
+    return(length(s) == 2 && grepl("^[A-Za-z][A-Za-z0-9_]{0,30}$", trimws(s[1])) && arith(s[2]))
+  }
+  if (grepl("==", st, fixed = TRUE)) {
+    s <- sides("==")
+    return(length(s) == 2 && arith(s[1]) && arith(s[2]))
+  }
+  at <- regexpr("=~|~~|~\\*~|<~|~|\\|", st)
+  if (at < 0) {
+    # an inequality constraint
+    for (op in c("<", ">")) {
+      if (grepl(op, st, fixed = TRUE)) {
+        s <- sides(op)
+        return(length(s) == 2 && arith(s[1]) && arith(s[2]))
+      }
+    }
+    return(FALSE)
+  }
+  lhs <- trimws(strsplit(substr(st, 1, at - 1), "+", fixed = TRUE)[[1]])
+  rhs <- trimws(substr(st, at + attr(at, "match.length"), nchar(st)))
+  if (!length(lhs) || !all(grepl(PS_GROWTH_NAME, lhs)) || !nzchar(rhs)) {
+    return(FALSE)
+  }
+  e <- tryCatch(str2lang(rhs), error = function(err) NULL)
+  !is.null(e) && all(vapply(ps_growth_split(e, "+"), ps_growth_term_ok, TRUE))
+}
+
+#' The operands of a chain of binary `op` calls (a + b + c, a*b*x), left to right.
+ps_growth_split <- function(e, op) {
+  if (is.call(e) && identical(e[[1]], as.name(op)) && length(e) == 3) {
+    return(c(ps_growth_split(e[[2]], op), list(e[[3]])))
+  }
+  list(e)
+}
+
+#' One term of a formula's right-hand side: modifiers * ... * a variable (or a number: 1 for intercepts, or a:b).
+ps_growth_term_ok <- function(e) {
+  factors <- ps_growth_split(e, "*")
+  last <- factors[[length(factors)]]
+  name_ok <- function(z) is.name(z) && grepl(PS_GROWTH_NAME, as.character(z))
+  last_ok <- name_ok(last) ||
+    (is.numeric(last) && length(last) == 1 && is.finite(last)) ||
+    (is.call(last) && identical(last[[1]], as.name(":")) && length(last) == 3 && name_ok(last[[2]]) && name_ok(last[[3]]))
+  last_ok && all(vapply(factors[-length(factors)], ps_growth_modifier_ok, TRUE))
+}
+
+#' A modifier: a number, NA, a label, c() of those (one per group) or start() of numbers, called by their own
+#' name. (`inner`: inside c() or start(); `labels`: whether a label may stand there.)
+ps_growth_modifier_ok <- function(e, inner = FALSE, labels = TRUE) {
+  if (is.numeric(e)) {
+    return(length(e) == 1 && is.finite(e))
+  }
+  if (is.logical(e)) {
+    return(length(e) == 1 && is.na(e))
+  }
+  if (is.name(e)) {
+    return(labels && grepl(PS_GROWTH_NAME, as.character(e)))
+  }
+  if (!is.call(e) || !is.name(e[[1]])) {
+    return(FALSE)
+  }
+  f <- as.character(e[[1]])
+  args <- as.list(e)[-1]
+  if (f == "-") {
+    return(length(args) == 1 && is.numeric(args[[1]]) && length(args[[1]]) == 1 && is.finite(args[[1]]))
+  }
+  if (inner || !f %in% c("c", "start") || !length(args) || !is.null(names(args))) {
+    return(FALSE)
+  }
+  all(vapply(args, ps_growth_modifier_ok, TRUE, inner = TRUE, labels = f == "c"))
 }
 
 #' A growth model written as lavaan syntax, estimated by lavaan::growth() (growth factor means free, the
@@ -106,7 +213,7 @@ ps_growth_syntax <- function(req, export) {
   times <- as.numeric(unlist(req$times))
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     "# Latent growth model as written (lavaan syntax in `model`)",
     sprintf(
       "fit <- growth(model, data = data, estimator = \"%s\"%s%s%s)", o$est, ps_lavaan_missing(req$missing),
@@ -200,7 +307,7 @@ ps_growth <- function(req_json, export = FALSE) {
   )
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf("# Latent growth curve (%s), time scores %s", shape, paste(format(times), collapse = ", ")),
     "model <- '", paste0("  ", lines), "'",
     sprintf("fit <- growth(model, data = data, estimator = \"%s\"%s%s)", o$est, ps_lavaan_missing(req$missing), o$extra)
@@ -305,7 +412,7 @@ ps_riclpm <- function(req_json, export = FALSE) {
   body <- if (growth) {
     c(
       "suppressPackageStartupMessages(library(lavaan))",
-      if (!o$fiml) ps_missing_code(req$missing),
+      if (!o$fiml) ps_cb_missing_code(req$missing),
       "# LCM-SR (Curran et al. 2014): each person's linear trajectory on both variables (growth factors Ix, Sx, Iy, Sy)",
       "# separated from the deviations from it (wx, wy), which carry the autoregressive and cross-lagged effects.",
       "lcmsr <- '", paste0("  ", c(trajectories, spec(FALSE))), "'",
@@ -317,7 +424,7 @@ ps_riclpm <- function(req_json, export = FALSE) {
   } else {
     c(
       "suppressPackageStartupMessages(library(lavaan))",
-      if (!o$fiml) ps_missing_code(req$missing),
+      if (!o$fiml) ps_cb_missing_code(req$missing),
       ri_lines,
       "# The traditional cross-lagged panel model: the same without random intercepts.",
       "clpm <- '", paste0("  ", spec(FALSE)), "'",
@@ -464,7 +571,7 @@ ps_lcs <- function(req_json, export = FALSE) {
     "suppressPackageStartupMessages(library(lavaan))",
     sprintf("# The occasions as x1 ... x%d: %s", T, ps_comment(paste(xs, collapse = ", "))),
     if (bi) sprintf("# and y1 ... y%d: %s", T, ps_comment(paste(ys, collapse = ", "))),
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf(
       "# %s latent change score model (McArdle; the specification of lcsm::specify_%s_lcsm)",
       if (bi) "Bivariate" else "Univariate",
@@ -667,7 +774,7 @@ ps_dpm <- function(req_json, export = FALSE) {
   )
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     "model <- '", paste0("  ", lines), "'",
     sprintf("fit <- sem(model, data = data, estimator = \"%s\"%s%s)", o$est, ps_lavaan_missing(req$missing), o$extra)
   )

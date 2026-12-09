@@ -89,6 +89,17 @@ describe('ordinal PLS (OrdPLS/OrdPLSc)', () => {
     expect(parsePlsOutput({ ...raw, ordinal: ['y11', 'y12'] }).ordinal).toEqual(['y11', 'y12']);
     expect(parsePlsOutput(raw).ordinal).toBeUndefined();
   });
+  it('keeps the definitions of d_G and f² R reports, only known ones', () => {
+    const raw = JSON.parse(
+      readFileSync(join(__dirname, '__fixtures__', 'plsc_csem_threecommonfactors.r.json'), 'utf8'),
+    );
+    const definitions = { dG: 'ln', fSquare: 'regression' };
+    expect(parsePlsOutput({ ...raw, definitions }).definitions).toEqual(definitions);
+    expect(
+      parsePlsOutput({ ...raw, definitions: { dG: 'ln', fSquare: 'x' } }).definitions,
+    ).toBeUndefined();
+    expect(parsePlsOutput(raw).definitions).toBeUndefined();
+  });
 });
 
 describe('one-element vectors from R (auto_unbox sends them as scalars)', () => {

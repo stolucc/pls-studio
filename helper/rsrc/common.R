@@ -5,7 +5,8 @@
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
 
-ps_parse <- function(req_json) ps_validate(jsonlite::fromJSON(req_json, simplifyVector = TRUE, simplifyDataFrame = FALSE, simplifyMatrix = TRUE))
+#' (Its argument is not named req_json: only bridge entry points are, and only they can be called, ps_call.)
+ps_parse <- function(json) ps_validate(jsonlite::fromJSON(json, simplifyVector = TRUE, simplifyDataFrame = FALSE, simplifyMatrix = TRUE))
 
 #' Fields that are written into R code as they are must be one of their known
 #' values: requests can come from imported or shared project files.
@@ -130,9 +131,10 @@ ps_call <- function(fn, req, export = FALSE) {
   .ps_state$warnings <- character(0)
   .ps_state$notes <- character(0)
   # (an analysis that sets options(warn = 2) and leaves it set must not turn the next call's warnings into errors;
-  # one that sets the contrasts, as the type III ANOVA does, must not change how the next call codes its factors)
-  old_options <- options(warn = getOption("warn"), contrasts = getOption("contrasts"))
-  on.exit(options(old_options), add = TRUE)
+  # one that sets the contrasts, as the type III ANOVA does, must not change how the next call codes its factors;
+  # one that sets mc.cores must not run the next call's resampling in parallel: every option back, ps_restore_options)
+  old_options <- options()
+  on.exit(ps_restore_options(old_options), add = TRUE)
   withCallingHandlers(if (isTRUE(export)) f(req, export = TRUE) else f(req),
     warning = function(w) {
       if (ps_warn_is_error()) {
@@ -143,6 +145,26 @@ ps_call <- function(fn, req, export = FALSE) {
       invokeRestart("muffleWarning")
     }
   )
+}
+
+#' Options a call may set that did not exist before it and that change how later calls run (the desktop helper's
+#' R workers serve many calls): removed again after the call. (Other new options are kept: packages set their own
+#' when they load, and expect them.)
+PS_SESSION_OPTIONS <- c("mc.cores", "survey.lonely.psu", "contrasts", "warn")
+
+#' Options as they were before a call (`old`, from options()): every option the call changed set back, and the
+#' session options it added (PS_SESSION_OPTIONS) removed.
+ps_restore_options <- function(old) {
+  now <- options()
+  changed <- names(old)[!vapply(names(old), function(k) identical(old[[k]], now[[k]]), TRUE)]
+  for (k in changed) {
+    tryCatch(options(old[k]), error = function(e) NULL)
+  }
+  added <- intersect(setdiff(names(now), names(old)), PS_SESSION_OPTIONS)
+  for (k in added) {
+    options(setNames(list(NULL), k))
+  }
+  invisible(NULL)
 }
 
 #' A number that may be infinite where infinity means something (the open end of a one-sided interval): +-Inf as
@@ -165,15 +187,23 @@ ps_json <- function(x) {
   jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, na = "null", null = "null", matrix = "rowmajor")
 }
 
+#' R's reserved words: names of that spelling are not names in R code (a column TRUE would make lm(y ~ TRUE)).
+PS_RESERVED <- c(
+  "if", "else", "repeat", "while", "function", "for", "next", "break", "in",
+  "TRUE", "FALSE", "NULL", "Inf", "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_", "NA_complex_"
+)
+
 #' A syntactic name with underscores only: "Service quality" -> Service_quality.
-#' (Dots are avoided because cSEM reads "A.B" as an interaction term.)
+#' (Dots are avoided because cSEM reads "A.B" as an interaction term.) Empty names, names that start with a
+#' digit or _, and R's reserved words get the prefix v_.
 ps_ident <- function(x) {
   ascii <- suppressWarnings(iconv(x, "UTF-8", "ASCII//TRANSLIT"))
   # Some iconv builds transliterate accents as separate marks ("o for ö): drop those.
   ascii <- gsub("[\"'`^~]", "", ascii)
   y <- gsub("[^A-Za-z0-9_]+", "_", ifelse(is.na(ascii), x, ascii))
   y <- gsub("^_+|_+$", "", y)
-  y[y == "" | grepl("^[0-9_]", y)] <- paste0("v_", y[y == "" | grepl("^[0-9_]", y)])
+  prefix <- y == "" | grepl("^[0-9_]", y) | y %in% PS_RESERVED
+  y[prefix] <- paste0("v_", y[prefix])
   make.unique(y, sep = "_")
 }
 
@@ -281,6 +311,23 @@ ps_missing_code <- function(missing) {
   } else {
     c("# Missing values: casewise (listwise) deletion", "data <- data[complete.cases(data), , drop = FALSE]")
   }
+}
+
+#' Script lines for missing values of a CB-SEM model (lavaan): as ps_missing_code, except that mean replacement,
+#' which shrinks the variances and covariances lavaan fits (and has no lavaan option), becomes casewise deletion,
+#' with a warning that suggests FIML when rows are dropped. (PLS keeps mean replacement, as cSEM and seminr do.)
+ps_cb_missing_code <- function(missing) {
+  if (!identical(missing, "mean")) {
+    return(ps_missing_code(missing))
+  }
+  c(
+    "# Missing values: casewise (listwise) deletion (mean replacement would shrink the variances; FIML uses every row)",
+    paste0(
+      "if (anyNA(data)) warning(\"Mean replacement is not used for CB-SEM: it shrinks the variances and covariances ",
+      "the model is fitted to. Rows with missing values were dropped instead (casewise deletion); choose FIML to use every row.\")"
+    ),
+    "data <- data[complete.cases(data), , drop = FALSE]"
+  )
 }
 
 #' lavaan's missing-data options for the app's choices (CB-SEM): FIML, pairwise

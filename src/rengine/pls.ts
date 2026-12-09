@@ -2,7 +2,14 @@
 // estimated by R/pls.R; this module builds the request and turns the
 // package's output into the app's PlsResult, so every view works unchanged.
 
-import type { Dataset, MissingTreatment, ModelSpec, PlsOptions, PlsResult } from '../engine/types';
+import type {
+  Dataset,
+  MissingTreatment,
+  ModelSpec,
+  PlsDefinitions,
+  PlsOptions,
+  PlsResult,
+} from '../engine/types';
 import type { REngineInfo } from './lavaan';
 import { expandCategorical } from '../engine/categorical';
 import { rCall, rScript, rStrings } from './bridge';
@@ -82,6 +89,15 @@ const objects = (v: unknown) => rList<any>(v);
 
 export type PlsResultR = PlsResult & { engine: REngineInfo; warnings: string[] };
 
+/** The definitions of d_G and f² R reports (R/pls.R), when they are ones the app knows. */
+function plsDefinitions(d: any): { definitions?: PlsDefinitions } {
+  const dG = d?.dG;
+  const fSquare = d?.fSquare;
+  if ((dG === 'ln' || dG === 'log10') && (fSquare === 'reestimate' || fSquare === 'regression'))
+    return { definitions: { dG, fSquare } };
+  return {};
+}
+
 /** Shape ps_pls()'s JSON into a PlsResult (null → NaN for numbers; null kept where the type allows). */
 export function parsePlsOutput(raw: Record<string, any>): PlsResultR {
   const disc = (d: any) => ({ srmr: num(d?.srmr), dULS: num(d?.dULS), dG: num(d?.dG) });
@@ -120,6 +136,7 @@ export function parsePlsOutput(raw: Record<string, any>): PlsResultR {
       ? { hocApproach: raw.hocApproach }
       : {}),
     fSquare: nmat(raw.fSquare),
+    ...plsDefinitions(raw.definitions),
     vifInner: nmat(raw.vifInner),
     vifOuter: nums(raw.vifOuter),
     scores: rList<unknown>(raw.scores).map((c) => Float64Array.from(nums(c))),

@@ -400,7 +400,7 @@ ps_mc_body <- function(req) {
     } else {
       on_parcels <- !is.null(parcel_runs[[ei]])
       sprintf(
-        "  res[%d] <- list(tryCatch(cb_stats(sem(%s, data = %s, estimator = \"%s\", missing = cb_missing%s), mc_seed, boot_seed), error = function(e) { mc_errors <<- c(mc_errors, conditionMessage(e)); NULL }))",
+        "  res[%d] <- list(tryCatch(cb_stats(lavaan::sem(%s, data = %s, estimator = \"%s\", missing = cb_missing%s), mc_seed, boot_seed), error = function(e) { mc_errors <<- c(mc_errors, conditionMessage(e)); NULL }))",
         ei,
         if (on_parcels) sprintf("cb_model_%d", ei) else "cb_model",
         if (on_parcels) sprintf("parcel_data(data, parcels_%d)", ei) else "data",

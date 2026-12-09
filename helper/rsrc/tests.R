@@ -1466,9 +1466,9 @@ ps_reliability <- function(req_json, export = FALSE) {
   body <- c(body, switch(type,
     scale = c(
       "suppressPackageStartupMessages(library(psych))",
-      "a <- alpha(X, check.keys = FALSE)  # Cronbach's alpha, item statistics, alpha if an item is dropped",
+      "a <- psych::alpha(X, check.keys = FALSE)  # Cronbach's alpha, item statistics, alpha if an item is dropped",
       "# Omega total of one factor (omega hierarchical is not reported: its one-factor warnings do not concern omega total).",
-      "o <- suppressWarnings(suppressMessages(omega(X, nfactors = 1, plot = FALSE)))",
+      "o <- suppressWarnings(suppressMessages(psych::omega(X, nfactors = 1, plot = FALSE)))",
       "g <- glb.fa(cor(X))  # greatest lower bound (psych's factor-analytic estimate)",
       "# Standard error of measurement of the scale score (the item mean, as psych scores it): SD * sqrt(1 - reliability).",
       "scoreSd <- sd(rowMeans(X))",

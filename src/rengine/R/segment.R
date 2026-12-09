@@ -328,7 +328,7 @@ ps_fimix <- function(req_json, export = FALSE) {
     "# Fit criteria (Sarstedt et al. 2011): AIC3 and CAIC together, BIC; EN: normed entropy (separation of the segments).",
     "criteria <- function(m) {",
     "  ll <- as.numeric(logLik(m)); p <- attr(logLik(m), \"df\"); n <- nrow(scores); k <- m@k",
-    "  post <- posterior(m); en <- if (k > 1) 1 - sum(-post * log(pmax(post, 1e-300))) / (n * log(k)) else NA",
+    "  post <- flexmix::posterior(m); en <- if (k > 1) 1 - sum(-post * log(pmax(post, 1e-300))) / (n * log(k)) else NA",
     "  c(k = k, logLik = ll, npar = p, AIC = -2 * ll + 2 * p, AIC3 = -2 * ll + 3 * p, AIC4 = -2 * ll + 4 * p, BIC = -2 * ll + log(n) * p,",
     "    CAIC = -2 * ll + (log(n) + 1) * p, HQ = -2 * ll + 2 * log(log(n)) * p, MDL5 = -2 * ll + 5 * log(n) * p, EN = en)",
     "}",

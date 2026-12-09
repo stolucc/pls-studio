@@ -82,7 +82,7 @@ ps_did <- function(req_json, export = FALSE) {
           "# Pre-trends: are the pre-treatment deviations jointly zero?",
           sprintf("evn <- grep(\"^%s::\", names(coef(es)), value = TRUE)", TM),
           sprintf("pre <- evn[as.numeric(sub(\"^%s::([^:]+):.*$\", \"\\\\1\", evn)) < ref]", TM),
-          "pretrend <- if (length(pre)) wald(es, keep = paste0(\"^\", gsub(\"([.|()\\\\^{}+$*?]|\\\\[|\\\\])\", \"\\\\\\\\\\\\1\", pre), \"$\"), print = FALSE) else NULL"
+          "pretrend <- if (length(pre)) fixest::wald(es, keep = paste0(\"^\", gsub(\"([.|()\\\\^{}+$*?]|\\\\[|\\\\])\", \"\\\\\\\\\\\\1\", pre), \"$\"), print = FALSE) else NULL"
         )
       }
     )

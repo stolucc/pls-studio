@@ -443,9 +443,9 @@ it('qca-cvr-calibrate: the direct method with the ?CV anchors reproduces the pac
   cleanRun(r.warnings.length);
   const s = await script();
   expect(s).toContain(
-    'cal$DEMOC <- calibrate(data$DEMOC, type = "fuzzy", thresholds = "e=2, c=7, i=9.5")',
+    'cal$DEMOC <- QCA::calibrate(data$DEMOC, type = "fuzzy", thresholds = "e=2, c=7, i=9.5")',
   );
   expect(s).toContain(
-    'cal$ETHFRACT <- calibrate(data$ETHFRACT, type = "fuzzy", thresholds = "e=0, c=0.495, i=0.8")',
+    'cal$ETHFRACT <- QCA::calibrate(data$ETHFRACT, type = "fuzzy", thresholds = "e=0, c=0.495, i=0.8")',
   );
 }, 900_000);

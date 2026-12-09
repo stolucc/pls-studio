@@ -56,8 +56,8 @@ ps_maihda <- function(req_json, export = FALSE) {
   if (!binary) {
     body <- c(
       body,
-      "null <- lmer(as.formula(paste(y, \"~ 1 + (1 | stratum)\")), data = data, REML = FALSE)",
-      "main <- lmer(as.formula(paste(y, \"~\", main_rhs, \"+ (1 | stratum)\")), data = data, REML = FALSE)",
+      "null <- lme4::lmer(as.formula(paste(y, \"~ 1 + (1 | stratum)\")), data = data, REML = FALSE)",
+      "main <- lme4::lmer(as.formula(paste(y, \"~\", main_rhs, \"+ (1 | stratum)\")), data = data, REML = FALSE)",
       "# The log-likelihood in (log sd between strata, log sd within), the fixed effects profiled out by GLS:",
       "# its curvature gives the Wald intervals of both variances on the log-SD scale (as Stata's mixed)",
       "variance_ci <- function(m) {",

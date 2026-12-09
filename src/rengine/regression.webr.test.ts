@@ -687,3 +687,36 @@ it('hierarchical blocks, standardised coefficients, part and partial correlation
   expect(logit.blocks).toBeUndefined();
   expect(logit.cases).toBeUndefined();
 }, 900_000);
+
+it('columns named as R reserved words (TRUE, NULL, if, Inf) are fitted as predictors under the user’s names', async () => {
+  // (a column TRUE used to reach the code as lm(y ~ TRUE): an intercept-only model, silently)
+  const rows = 80;
+  let seed = 11;
+  const unif = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const predictors = ['TRUE', 'NULL', 'if', 'Inf'];
+  const slopes = [2, -1, 0.5, 1.5];
+  const xs = predictors.map(() => Float64Array.from({ length: rows }, () => unif() * 4 - 2));
+  const y = Float64Array.from(
+    { length: rows },
+    (_v, k) => 1 + slopes.reduce((s, b, j) => s + b * xs[j][k], 0) + (unif() - 0.5) * 0.2,
+  );
+  const data: Dataset = { names: ['y', ...predictors], cols: [y, ...xs] };
+  const r = await regressionR(data, {
+    outcome: 'y',
+    predictors,
+    categorical: [],
+    interactions: [],
+    family: 'gaussian',
+    link: 'identity',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  });
+  for (const [j, name] of predictors.entries()) {
+    const c = r.coefficients.find((e) => e.term === name);
+    expect(c, `${name} (have ${r.coefficients.map((e) => e.term).join(', ')})`).toBeTruthy();
+    expect(c!.est, name).toBeCloseTo(slopes[j], 1);
+  }
+}, 300_000);

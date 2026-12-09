@@ -32,6 +32,18 @@ describe.each(plsCases)('$source in webR: $name', (c) => {
   }, 600_000);
 });
 
+it('says which definitions of d_G and f² each package’s results follow', async () => {
+  // (cSEM's log10 d_G is reported in natural logs; f² as each package computes it: PlsResult.definitions)
+  const c = plsCases.find((k) => k.source === 'cSEM')!;
+  for (const [pkg, fSquare] of [
+    ['cSEM', 'regression'],
+    ['seminr', 'reestimate'],
+  ] as const) {
+    const res = await estimatePlsR(loadData(c), toSpec(c), optionsOf(pkg, c.options), pkg);
+    expect(res.definitions, pkg).toEqual({ dG: 'ln', fSquare });
+  }
+}, 600_000);
+
 it('exports the cSEM script it runs', async () => {
   const c = plsCases.find((k) => k.name === 'plsc_csem_mobi_mixed')!;
   const script = await plsScriptR(loadData(c), toSpec(c), optionsOf('cSEM', c.options), 'cSEM');

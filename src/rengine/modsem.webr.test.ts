@@ -11,7 +11,8 @@ import { parseCsv } from '../engine/dataset';
 import { johnsonNeyman } from '../engine/jn';
 import type { ModelSpec } from '../engine/types';
 import commonR from './R/common.R?raw';
-import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
+import { R_PACKAGES, SOURCES } from './bridge';
+import { cbRequest, cbScriptLavaan, estimateCbLavaan, parseCbOutput } from './lavaan';
 import { callJson, withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -89,3 +90,24 @@ describe.each(['lms', 'qml'] as const)('%s Johnson–Neyman', (method) => {
     expect(jn.se(0)).toBeGreaterThan(0);
   }, 900_000);
 });
+
+it('an LMS fit stopped at its iteration limit is reported as not converged, with modsem’s iteration count', async () => {
+  // (the bridge used to report every modsem fit as converged in 0 iterations; Troubleshoot reads both)
+  // modsem() capped at 2 EM iterations for this one call, in this test's R session only.
+  const raw = (await withR([...R_PACKAGES.modsem], SOURCES, (webR) =>
+    callJson(
+      webR,
+      `
+      assign("modsem", function(...) modsem::modsem(..., max.iter = 2), envir = globalenv())
+      tryCatch(ps_call("ps_cb", req), finally = rm("modsem", envir = globalenv()))`,
+      cbRequest(data, spec, 'casewise', 'ML', 'lms'),
+    ),
+  )) as Record<string, any>;
+  const r = parseCbOutput(raw);
+  expect(r.converged).toBe(false);
+  expect(r.iterations).toBe(2);
+  // and a fit run to the end converged, in modsem's own count of iterations
+  const full = await estimateCbLavaan(data, spec, 'casewise', 'ML', 'qml');
+  expect(full.converged).toBe(true);
+  expect(full.iterations).toBeGreaterThan(2);
+}, 900_000);

@@ -485,7 +485,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       strata_var <- ps_ident(c(taken, scol))[length(taken) + 1]
       inputs$data[[strata_var]] <- sv
     }
-    body <- c(body, ps_missing_code(req$missing))
+    body <- c(body, ps_cb_missing_code(req$missing))
   }
 
   lines <- character(0)
@@ -2747,8 +2747,9 @@ ps_cb_modsem <- function(req, b, export) {
     estimator = "ML",
     interaction = b$modsem,
     n = nrow(env$data),
-    iterations = 0L,
-    converged = TRUE,
+    # (modsem's own count and flag: an LMS / QML fit that stopped at max.iter has not converged)
+    iterations = as.integer(fit$iterations %||% NA_integer_),
+    converged = isTRUE(fit$convergence),
     constructs = I(constructs),
     indicators = lapply(seq_along(indicators), function(i) list(name = indicators[i], construct = ind_con[i])),
     estimates = est,

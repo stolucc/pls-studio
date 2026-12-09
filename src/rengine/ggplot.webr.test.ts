@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CHART_STYLE } from '../figure/chartStyle';
 import { ggplotFile, ggplotScript, type FigureSpec } from '../figure/ggplot';
 import { rCall } from './bridge';
+import { reliabilityR } from './tests';
 import { helperLibrary } from './nativeR';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -168,3 +169,21 @@ describe('charts drawn by ggplot2', () => {
     ).rejects.toThrow('Invalid axis labels');
   }, 120_000);
 });
+
+it('reliability after a chart: psych’s alpha, not ggplot2’s (attached later in the same R session)', async () => {
+  // (ggplot2::alpha masked psych::alpha once a chart had loaded ggplot2: "unused argument (check.keys = FALSE)")
+  const rows = 60;
+  let seed = 3;
+  const unif = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const t = Array.from({ length: rows }, () => unif());
+  const data = {
+    names: ['a', 'b', 'c'],
+    cols: [0, 1, 2].map(() => Float64Array.from(t, (v) => v + unif() * 0.5)),
+  };
+  const input = { type: 'scale' as const, vars: ['a', 'b', 'c'], confidence: 0.95 };
+  const before = await reliabilityR(data, input);
+  expect(before.alpha).toBeGreaterThan(0.5);
+  await ggplotFile(spec, style, 'png');
+  const after = await reliabilityR(data, input);
+  expect(after.alpha).toBeCloseTo(before.alpha!, 10);
+}, 600_000);

@@ -232,7 +232,7 @@ ps_medsens <- function(req_json, export = FALSE) {
     "# medsens() computes its curves and their confidence intervals analytically, not from these simulations)",
     sprintf("set.seed(%d)", seed),
     sprintf(
-      "med <- mediate(fit_m, fit_y, treat = %s, mediator = %s, sims = 100, conf.level = %s)",
+      "med <- mediation::mediate(fit_m, fit_y, treat = %s, mediator = %s, sims = 100, conf.level = %s)",
       encodeString(x, quote = '"'),
       encodeString(m, quote = '"'),
       format(level)

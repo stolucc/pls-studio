@@ -194,6 +194,38 @@ describe('bridge routing', () => {
     expect(calls).toEqual(['ps_pls']);
     expect(computeLocation('cSEM')).toEqual({ where: 'desktop', version: '0.6.1' });
   });
+  it('verifies a ready helper again after a minute: a restarted helper with other R code is refused', async () => {
+    const hash = await ready();
+    let bridge = hash;
+    const calls: string[] = [];
+    handler = (p, init) => {
+      if (p === '/health') return { body: { ok: true } };
+      if (p === '/version') return { body: { bridge, r: 'R version 4.4.1', workers: 3 } };
+      if (p === '/packages') return { body: { versions: { cSEM: '0.6.1' } } };
+      calls.push(JSON.parse(String(init.body)).fn);
+      return { body: { ok: true, result: JSON.stringify({ n: 5 }) } };
+    };
+    const now = vi.spyOn(Date, 'now');
+    try {
+      now.mockReturnValue(1_000_000);
+      const { rCall } = await import('./bridge');
+      const { useHelper } = await import('./helper');
+      expect((await rCall<{ n: number }>('ps_pls', {}, 'cSEM')).n).toBe(5);
+      expect(useHelper.getState().state).toBe('ready');
+      // the helper restarts as another version; within the minute the last check stands
+      bridge = 'f'.repeat(64);
+      now.mockReturnValue(1_030_000);
+      await rCall('ps_pls', {}, 'cSEM');
+      expect(calls).toEqual(['ps_pls', 'ps_pls']);
+      // after it, the next call checks again, finds the other bridge and uses the browser's R
+      now.mockReturnValue(1_070_000);
+      await expect(rCall('ps_pls', {}, 'cSEM')).rejects.toThrow('browser R used');
+      expect(useHelper.getState().state).toBe('mismatch');
+      expect(calls).toEqual(['ps_pls', 'ps_pls']);
+    } finally {
+      now.mockRestore();
+    }
+  });
   it('falls back to the browser’s R (with a notice) when packages are missing or the helper is gone', async () => {
     const hash = await ready();
     handler = (p) => {
@@ -492,6 +524,8 @@ describe('helper client edge cases', () => {
     const c = await helperCall('ps_pls', '{}', []).catch((e) => e);
     expect(c).not.toBeInstanceOf(HelperUnavailable);
     expect(c.message).toBe('Cancelled.');
+    // (the app's Cancelled, which panels skip quietly, not a plain Error shown as a failure)
+    expect((await import('../cancellable')).isCancelled(c)).toBe(true);
     handler = () => ({ body: { ok: false, kind: 'helper_error' } });
     await expect(helperCall('ps_pls', '{}', [])).rejects.toThrow('The helper could not run R.');
     handler = () => ({ body: { ok: false, kind: 'r_error' } });
@@ -794,6 +828,9 @@ describe('GPU worker status and calls', () => {
       await expect(h.helperGpuBootstrap({})).rejects.toBeInstanceOf(h.GpuError);
       reply = { id: 'x', ok: false, kind: 'cancelled', message: 'Cancelled.' };
       await expect(h.helperGpuBootstrap({})).rejects.toThrow('Cancelled.');
+      await expect(h.helperGpuBootstrap({})).rejects.toBeInstanceOf(
+        (await import('../cancellable')).Cancelled,
+      );
     } finally {
       vi.unstubAllGlobals();
     }

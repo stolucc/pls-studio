@@ -66,6 +66,12 @@ it('reports warnings outside ps_run and failed optional computations, per call',
       callJson(webR, 'ps_call("system", req)', {}),
     ),
   ).rejects.toThrow(/Invalid bridge function/);
+  // (nor the request parser, though it reads a request too)
+  await expect(
+    withR(['jsonlite'], { common: commonR, probe }, (webR) =>
+      callJson(webR, 'ps_call("ps_parse", req)', {}),
+    ),
+  ).rejects.toThrow(/Invalid bridge function/);
 }, 300_000);
 
 // Labels from R carry the model's syntactic names; ps_back_names puts the
@@ -159,4 +165,26 @@ it('evaluates calls with several statements or a trailing comment', async () => 
       callJson(webR, 'stop("no such thing") # failing', null),
     ),
   ).rejects.toThrow(/no such thing/);
+}, 300_000);
+
+// The desktop helper's R workers serve many calls: options a call sets (mc.cores for parallel resampling, the
+// contrasts of a type III ANOVA, digits) are set back after it, so the next call runs as it would on its own.
+it('sets back every option a call changed', async () => {
+  const probeOptions = `
+ps_zz_options <- function(req_json, export = FALSE) {
+  env <- ps_run(c("options(mc.cores = 3, digits = 3)", "options(contrasts = c(\\"contr.sum\\", \\"contr.poly\\"))"), list())
+  ps_json(list(inside = getOption("mc.cores")))
+}`;
+  const r = (await withR(['jsonlite'], { common: commonR, probeOptions }, (webR) =>
+    callJson(
+      webR,
+      `before <- list(cores = getOption("mc.cores"), digits = getOption("digits"), contrasts = getOption("contrasts"))
+      inside <- jsonlite::fromJSON(ps_call("ps_zz_options", req))$inside
+      ps_json(list(inside = inside, same = identical(before, list(cores = getOption("mc.cores"),
+        digits = getOption("digits"), contrasts = getOption("contrasts")))))`,
+      {},
+    ),
+  )) as { inside: number; same: boolean };
+  expect(r.inside).toBe(3);
+  expect(r.same).toBe(true);
 }, 300_000);

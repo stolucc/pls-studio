@@ -78,7 +78,7 @@ ps_alignment <- function(req_json, export = FALSE) {
   gv <- unname(f$fr$v[group])
   body <- c(
     "suppressPackageStartupMessages({ library(lavaan); library(sirt) })",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf("data <- data[!is.na(data$%s), , drop = FALSE]  # (cases without a group are left out)", gv),
     "model <- '", f$lines, "'",
     "# Configural model: loadings and intercepts free in every group, each factor standardised within each group",
@@ -371,7 +371,7 @@ ps_long_invariance <- function(req_json, export = FALSE) {
   opts <- sprintf("estimator = \"%s\"%s%s", o$est, ps_lavaan_missing(req$missing), o$extra)
   body <- c(
     "suppressPackageStartupMessages({ library(lavaan); library(semTools) })",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     "# The factor at each occasion (configural: nothing held equal)",
     "model <- '", sprintf("  %s =~ %s", fv, vapply(iv, paste, "", collapse = " + ")), "'",
     sprintf("longFacNames <- list(%s = %s)  # the same factor at each occasion", base, ps_q(fv)),
@@ -473,7 +473,7 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
   call <- function(model) sprintf("sem(%s, data = data, estimator = \"%s\"%s%s)", model, o$est, ps_lavaan_missing(req$missing), o$extra)
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
-    if (!o$fiml) ps_missing_code(req$missing),
+    if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf("data <- data[!is.na(data$%s), , drop = FALSE]  # (cases without the covariate are left out)", x),
     "# MIMIC model: the factor regressed on the covariate, no direct effects on the items",
     "base <- '",
@@ -1115,7 +1115,7 @@ ps_guided_invariance <- function(req_json, export = FALSE) {
   }
   body <- c(
     "suppressPackageStartupMessages({ library(lavaan); library(semTools) })",
-    ps_missing_code(missing),
+    ps_cb_missing_code(missing),
     sprintf("data <- data[!is.na(data$%s), , drop = FALSE]  # (cases without a group are left out)", gv),
     "model <- '", f$lines, "'",
     if (ordinal) sprintf("ordered <- %s", ps_q(ov)),

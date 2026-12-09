@@ -453,7 +453,7 @@ ps_efa_schmid_lines <- function(fm, rotation) {
     "# Schmid-Leiman: one general factor behind the factors, then general and group factors made orthogonal;",
     "# omega hierarchical / total and the explained common variance (psych::omega; three or more factors).",
     sprintf(
-      "sl <- if (k >= 3) omega(R, nfactors = k, fm = \"%s\", rotate = \"%s\", n.obs = n, plot = FALSE) else NULL",
+      "sl <- if (k >= 3) psych::omega(R, nfactors = k, fm = \"%s\", rotate = \"%s\", n.obs = n, plot = FALSE) else NULL",
       fm, rotation
     )
   )

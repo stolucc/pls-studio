@@ -13,6 +13,15 @@
 # only parses): the code must parse, and PWNED_CANARY must not appear in it
 # as code (inside a string it is harmless). Nothing is executed.
 #
+# Strings a package evaluates later are not code in the script: model syntax
+# handed to lavaan (which evaluates c() / start() modifiers and turns
+# constraints into R functions) is a string input of ps_run. So every
+# string is also replaced by model
+# syntax that calls PWNED_CANARY in modifiers and constraints; that payload
+# must never reach a string input of ps_run, which is how the bridges hand
+# text to a package (a bridge that takes model syntax must refuse it, as
+# ps_growth does; the exported script embeds the same inputs).
+#
 #   R_LIBS=<lib with the packages> Rscript scripts/security/replay-injection.R calls.jsonl [max per function] [function regex]
 
 suppressPackageStartupMessages(library(jsonlite))
@@ -24,6 +33,8 @@ for (f in sort(list.files("src/rengine/R", "\\.R$", full.names = TRUE))) sys.sou
 
 STRING_PAYLOAD <- "a\"'`); PWNED_CANARY(); #\nPWNED_CANARY() ;(\"'` \\\"); PWNED_CANARY(); (\\\""
 NUMBER_PAYLOAD <- "1); PWNED_CANARY(); (1"
+SYNTAX_PAYLOAD <- "y1 ~ c((PWNED_CANARY)(1))*x1\nd := 0*(PWNED_CANARY)(1)"
+SYNTAX_MARK <- "(PWNED_CANARY)("
 
 #' Does the code contain PWNED_CANARY as code? NA when it does not parse.
 injected <- function(code) {
@@ -32,9 +43,26 @@ injected <- function(code) {
   "PWNED_CANARY" %in% all.names(ex)
 }
 
-# ps_run replaced by a stub that hands its code back instead of running it.
+#' The top-level string inputs of ps_run (what the bridge hands a package as text: model syntax). Left out: data
+#' frames and nested lists, whose values and names are data, and JSON (inputs named *_json, which the script
+#' reads with jsonlite::fromJSON, never as syntax).
+input_strings <- function(inputs) {
+  text <- inputs[!grepl("_json$", names(inputs))]
+  unlist(Filter(is.character, text))
+}
+
+# ps_run replaced by a stub that hands its code (and its string inputs) back instead of running it.
 generated <- NULL
-ps_run <- function(lines, inputs) { generated <<- c(generated, paste(lines, collapse = "\n")); stop("__stub__") }
+reached <- NULL
+ps_run <- function(lines, inputs) {
+  generated <<- c(generated, paste(lines, collapse = "\n"))
+  reached <<- c(reached, input_strings(inputs))
+  stop("__stub__")
+}
+
+#' Does the syntax payload reach a package: a string input of ps_run (the code that hands it on is checked as
+#' code above)?
+syntax_reached <- function(strings) any(grepl(SYNTAX_MARK, strings, fixed = TRUE))
 
 #' Every leaf path of a parsed request; long numeric vectors (data columns) by their first element only.
 leaves <- function(x, path = list()) {
@@ -62,8 +90,9 @@ check <- function(fn, req_json) {
   s <- tryCatch(f(req_json, export = TRUE), error = function(e) NULL)
   if (is.character(s)) out <- c(out, paste(s, collapse = "\n"))
   generated <<- NULL
+  reached <<- NULL
   tryCatch(f(req_json), error = function(e) NULL)
-  c(out, generated)
+  structure(c(out, generated), strings = reached)
 }
 
 calls <- lapply(readLines(args[1]), fromJSON, simplifyVector = FALSE)
@@ -79,13 +108,23 @@ one_fn <- function(fn) {
     rj <- toJSON(base, auto_unbox = TRUE, digits = NA, null = "null")
     if (!length(check(fn, rj))) { no_code <- TRUE; next }
     for (lf in leaves(base)) {
+      field <- paste(c(unlist(lf$path), lf$i), collapse = "/")
       variant <- set_leaf(base, lf$path, lf$i, if (lf$kind == "string") STRING_PAYLOAD else NUMBER_PAYLOAD)
       vj <- toJSON(variant, auto_unbox = TRUE, digits = NA, null = "null")
       for (code in check(fn, vj)) {
         tested <- tested + 1
         bad <- injected(code)
-        if (is.na(bad) || bad) findings[[length(findings) + 1]] <- data.frame(fn = fn, field = paste(c(unlist(lf$path), lf$i), collapse = "/"),
+        if (is.na(bad) || bad) findings[[length(findings) + 1]] <- data.frame(fn = fn, field = field,
           kind = if (is.na(bad)) "does not parse" else "INJECTED")
+      }
+      if (lf$kind == "string") {
+        # the same field as model syntax that calls PWNED_CANARY when a package evaluates it
+        variant <- set_leaf(base, lf$path, lf$i, SYNTAX_PAYLOAD)
+        out <- check(fn, toJSON(variant, auto_unbox = TRUE, digits = NA, null = "null"))
+        tested <- tested + 1
+        if (syntax_reached(attr(out, "strings"))) {
+          findings[[length(findings) + 1]] <- data.frame(fn = fn, field = field, kind = "SYNTAX REACHES A PACKAGE")
+        }
       }
     }
   }

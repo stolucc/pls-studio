@@ -103,7 +103,7 @@ ps_qca <- function(req_json, export = FALSE) {
       cal_lines <- c(
         cal_lines,
         sprintf(
-          "cal$%s <- calibrate(data$%s, type = \"fuzzy\", thresholds = \"e=%s, c=%s, i=%s\")",
+          "cal$%s <- QCA::calibrate(data$%s, type = \"fuzzy\", thresholds = \"e=%s, c=%s, i=%s\")",
           v[[nm]],
           v[[nm]],
           format(e, digits = 15),

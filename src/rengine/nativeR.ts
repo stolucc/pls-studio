@@ -6,7 +6,7 @@
 // validation record is still produced with webR, which is what the browser computes (setup.ts refuses the pair).
 
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { HelperReply, HelperRequest, HelperTransport } from './helper';
@@ -117,7 +117,12 @@ export async function startNativePool(root: string, size: number): Promise<Nativ
     w.busy = false;
     queue.shift()?.();
   };
+  // PS_RECORD_REQUESTS=<file>: record every bridge call, as webrTestRuntime.ts does for webR, so that the
+  // desktop-only functions (metaSEM, semtree, plssem, blavaan…) reach the injection corpus too.
+  const record = process.env.PS_RECORD_REQUESTS;
   const call = async (req: HelperRequest) => {
+    if (record && /^ps_[a-z0-9_]+$/.test(req.fn) && !req.fn.startsWith('ps_helper'))
+      appendFileSync(record, `${JSON.stringify({ call: `${req.fn}(req)`, req: req.req })}\n`);
     const w = await acquire();
     try {
       return await w.call(req);

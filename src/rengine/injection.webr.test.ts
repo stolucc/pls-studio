@@ -239,4 +239,85 @@ describe('request values never become R code', () => {
       /Invalid reference level/,
     );
   }, 900_000);
+
+  it('growth model syntax: modifiers and constraints call no function in any spelling', async () => {
+    // lavaan evaluates c() / start() modifiers and turns constraints (:= == < >) into R functions, so a text
+    // check for `name(` let `(f)(x)` through. The check is on the parse tree, before lavaan runs: every
+    // payload is refused with its message (the canary text, written as character codes, appears only if
+    // the payload runs).
+    const rows = 120;
+    let seed = 7;
+    const unif = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const normal = () => Math.sqrt(-2 * Math.log(unif() + 1e-12)) * Math.cos(2 * Math.PI * unif());
+    const cols: number[][] = [[], [], [], []];
+    for (let k = 0; k < rows; k++) {
+      const x = normal();
+      const i = 1 + 0.5 * x + normal();
+      const sl = 0.5 + 0.4 * normal();
+      for (let t = 0; t < 3; t++) cols[t].push(i + t * sl + 0.5 * normal());
+      cols[3].push(x);
+    }
+    const growth = (syntax: string) =>
+      rCall<Record<string, any>>(
+        'ps_growth',
+        {
+          kind: 'growth',
+          syntax,
+          measures: ['y1', 'y2', 'y3'],
+          times: [0, 1, 2],
+          shape: 'linear',
+          covariates: [],
+          estimator: 'ML',
+          missing: 'casewise',
+          data: { names: ['y1', 'y2', 'y3', 'x'], cols },
+        },
+        'lavaan',
+      );
+    const codes = (code: string) => [...code].map((c) => c.charCodeAt(0)).join(', ');
+    const CANARY = 'PWNED_CANARY_RAN';
+    const run = `stop("${CANARY}")`;
+    const head = 'i =~ 1*y1 + 1*y2 + 1*y3\ns =~ 0*y1 + 1*y2 + 2*y3\ni ~ a*1\n';
+    const payloads = [
+      `y1 ~ c((eval)((str2lang)((rawToChar)((as.raw)(c(${codes(run)}))))))*x`,
+      `d := a + 0*(stop)((intToUtf8)(c(${codes(CANARY)})))`,
+      `y1 ~ c((((stop)))((intToUtf8)(c(${codes(CANARY)}))))*x`,
+      `y1 ~ c(\n  ( stop )\t((intToUtf8)(c(${codes(CANARY)}))))*x`,
+      `y1 ~ start((stop)((intToUtf8)(c(${codes(CANARY)}))))*x`,
+      `y1 ~ c(1, (stop)((intToUtf8)(c(${codes(CANARY)}))))*x`,
+      `a == (stop)((intToUtf8)(c(${codes(CANARY)})))`,
+      `a < 0*(stop)((intToUtf8)(c(${codes(CANARY)})))`,
+      `a > (stop)((intToUtf8)(c(${codes(CANARY)})))`,
+      `a == a; d := (eval)((str2lang)((intToUtf8)(c(${codes(run)}))))`,
+      // (a Cyrillic ѕ for the s of stop: refused as a character)
+      `y1 ~ c(ѕtop(1))*x`,
+    ];
+    for (const p of payloads) {
+      const e = await growth(head + p).then(
+        () => 'fitted',
+        (err: Error) => err.message,
+      );
+      expect(e, p).not.toContain(CANARY);
+      expect(e, p).toMatch(/of the model syntax .*cannot be used|model syntax may contain only/);
+    }
+    // Growth syntax as written still fits: labels, c() and start() modifiers, equal residual variances,
+    // a defined parameter and an inequality on a label.
+    const r = await growth(
+      [
+        'i =~ 1*y1 + 1*y2 + 1*y3',
+        's =~ 0*y1 + 1*y2 + l3*y3 + start(2)*y3',
+        'i ~ c(b)*x + mi*1',
+        'y1 ~~ v*y1; y2 ~~ v*y2',
+        'y3 ~~ v*y3',
+        'l3 > 0.5',
+        'd := l3 - 1  # the change after the first step',
+      ].join('\n'),
+    );
+    const est = (lhs: string, op: string, rhs: string) =>
+      r.estimates.find((e: any) => e.lhs === lhs && e.op === op && e.rhs === rhs);
+    const l3 = est('s', '=~', 'y3');
+    expect(l3.label).toBe('l3');
+    expect(est('d', ':=', 'l3-1').est).toBeCloseTo(l3.est - 1, 6);
+    expect(est('y1', '~~', 'y1').est).toBeCloseTo(est('y3', '~~', 'y3').est, 6);
+    expect(est('i', '~', 'x').label).toBe('b');
+  }, 900_000);
 });

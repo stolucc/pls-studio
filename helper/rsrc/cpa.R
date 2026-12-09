@@ -156,7 +156,7 @@ ps_cpa_build <- function(req) {
     observed_mods <- setdiff(mods, latent)
     body <- c(
       "suppressPackageStartupMessages({ library(manymome); library(lavaan) })",
-      ps_missing_code(req$missing),
+      ps_cb_missing_code(req$missing),
       if (length(scoring)) c("# Scale scores: the mean of each scale's items", scoring),
       sprintf("level <- %s", format(ps_number(req$confidence %||% 0.95, "confidence level"))),
       "# Latent variables (measurement) and one equation per outcome (structure)",

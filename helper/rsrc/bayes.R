@@ -121,7 +121,7 @@ ps_bttest <- function(req_json, export = FALSE) {
     }
     body <- c(
       body,
-      sprintf("post%d <- posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
+      sprintf("post%d <- BayesFactor::posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
       sprintf(
         "delta%d <- quantile(as.numeric(post%d[, \"delta\"]), %s)",
         k,
@@ -226,7 +226,7 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
       ps_bayes_interval(alt, "1")
     ),
     sprintf(
-      "rho <- lapply(bfs, function(b) quantile(as.numeric(posterior(b[1], iterations = %d, progress = FALSE)[, \"rho\"]), %s))",
+      "rho <- lapply(bfs, function(b) quantile(as.numeric(BayesFactor::posterior(b[1], iterations = %d, progress = FALSE)[, \"rho\"]), %s))",
       iter,
       paste0("c(", paste(format(q, digits = 15), collapse = ", "), ")")
     ),
@@ -372,7 +372,7 @@ ps_bbinomial_logistic <- function(req, fr, x, alt, conf, p0, export) {
     ),
     "bf10 <- exp(vapply(bfs, function(b) extractBF(b, logbf = TRUE)$bf[1], 0))",
     sprintf(
-      "cri <- t(vapply(bfs, function(b) quantile(as.numeric(suppressMessages(posterior(b[1], iterations = %d, progress = FALSE))[, \"p\"]), c(%s, 0.5, %s)), numeric(3)))  # posterior median and central interval of the proportion",
+      "cri <- t(vapply(bfs, function(b) quantile(as.numeric(suppressMessages(BayesFactor::posterior(b[1], iterations = %d, progress = FALSE))[, \"p\"]), c(%s, 0.5, %s)), numeric(3)))  # posterior median and central interval of the proportion",
       iter,
       format((1 - conf) / 2, digits = 15),
       format(1 - (1 - conf) / 2, digits = 15)
@@ -725,7 +725,7 @@ ps_bregression <- function(req_json, export = FALSE) {
       if (mp == "uniform") "rep(1 / length(lbf), length(lbf))" else sprintf("1 / ((%d + 1) * choose(%d, sizes))  # beta-binomial(1, 1): each model size equally likely", length(preds), length(preds))
     ),
     "best <- which.max(lbf + log(prior))",
-    sprintf("post <- if (best > 1) posterior(bf[best - 1], iterations = %d, progress = FALSE)", iter)
+    sprintf("post <- if (best > 1) BayesFactor::posterior(bf[best - 1], iterations = %d, progress = FALSE)", iter)
   )
   inputs <- list(data = fr$data)
   if (export) {
@@ -1368,13 +1368,13 @@ ps_bsem_inla <- function(s, export) {
     "fm <- fitMeasures(fit)   # PPP, DIC, the marginal log-likelihood, Bayesian fit indices (against the independence model)",
     "dg <- diagnostics(fit); dgp <- diagnostics(fit, type = \"param\")",
     "# WAIC and leave-one-out from the single fit (INLAvaan's approximations; no refitting)",
-    "ic_waic <- tryCatch(waic(fit), error = function(e) NULL)",
-    "ic_loo <- tryCatch(loo(fit), error = function(e) NULL)",
+    "ic_waic <- tryCatch(INLAvaan::waic(fit), error = function(e) NULL)",
+    "ic_loo <- tryCatch(INLAvaan::loo(fit), error = function(e) NULL)",
     if (!marg || !is.null(loop)) {
       c(
         sprintf("set.seed(%d)", seed),
         sprintf(
-          "draws <- as.data.frame(sampling(fit, nsamp = %d))   # posterior draws of the free parameters (a labelled one by its label)",
+          "draws <- as.data.frame(INLAvaan::sampling(fit, nsamp = %d))   # posterior draws of the free parameters (a labelled one by its label)",
           nsamp
         ),
         "for (k in which(pt$op == \":=\")) draws[[pt$lhs[k]]] <- eval(parse(text = pt$rhs[k]), draws)   # the defined parameters, draw by draw"

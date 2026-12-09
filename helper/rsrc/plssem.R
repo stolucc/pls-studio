@@ -233,7 +233,7 @@ ps_plssem <- function(req_json, export = FALSE) {
     "# MC-PLSc is a Monte Carlo estimator: its estimates depend on the seed, set here",
     sprintf("set.seed(%d)", seed),
     sprintf("fit <- pls(model, data = data, %s)", paste(args, collapse = ", ")),
-    "est <- parameter_estimates(fit)",
+    "est <- plssem::parameter_estimates(fit)",
     "# Fit measures (plssem: under development for MC-PLSc models; simulated, so after the fit with the same seed stream)",
     "fm <- fit_measures(fit)",
     "r2 <- summary(fit, fit = FALSE)$levels"

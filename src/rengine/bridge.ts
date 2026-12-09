@@ -349,13 +349,15 @@ const desktopOnly = (pkg: RPackage, why: string) =>
 const ALL_R_PACKAGES = [...new Set(Object.values(R_PACKAGES).flat())].sort();
 
 let probed: { at: number; p: Promise<unknown> } | null = null;
-/** Probe the helper (again after 30 s when it was not ready). */
+/**
+ * How long a ready helper is trusted before checkHelper verifies it again: it may have been restarted since, or
+ * replaced by another version whose R code differs from this site's (the probe compares the bridge's hash).
+ */
+const READY_RECHECK_MS = 60_000;
+/** Probe the helper (again after 30 s when it was not ready, after READY_RECHECK_MS when it was). */
 export function checkHelper(force = false): Promise<unknown> {
-  if (
-    force ||
-    !probed ||
-    (useHelper.getState().state !== 'ready' && Date.now() - probed.at > 30_000)
-  ) {
+  const ready = useHelper.getState().state === 'ready';
+  if (force || !probed || Date.now() - probed.at > (ready ? READY_RECHECK_MS : 30_000)) {
     probed = { at: Date.now(), p: probeHelper(SOURCES, ALL_R_PACKAGES) };
   }
   return probed.p;

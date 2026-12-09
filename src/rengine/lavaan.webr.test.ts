@@ -42,3 +42,27 @@ it('exports the script it runs, with the data embedded', async () => {
 webrOnlyIt('reports the package versions it ran', () => {
   expect(useR.getState().versions.lavaan).toMatch(/^\d/);
 });
+
+it('CB-SEM with the mean-replacement setting drops incomplete rows instead (and says so); FIML keeps them', async () => {
+  // (mean replacement shrinks the variances and covariances lavaan fits; the built-in engine does the same)
+  const rows = 150;
+  let seed = 5;
+  const unif = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const normal = () => Math.sqrt(-2 * Math.log(unif() + 1e-12)) * Math.cos(2 * Math.PI * unif());
+  const f = Array.from({ length: rows }, () => normal());
+  const names = ['a1', 'a2', 'a3', 'a4'];
+  const cols = names.map((_n, j) =>
+    Float64Array.from(f, (v, k) => (j === 0 && k % 10 === 0 ? NaN : v + 0.6 * normal())),
+  );
+  const data = { names, cols };
+  const spec = {
+    constructs: [{ name: 'A', type: 'factor' as const, mode: 'A' as const, indicators: names }],
+    paths: [],
+  };
+  const mean = await estimateCbLavaan(data, spec, 'mean', 'ML');
+  expect(mean.n).toBe(rows - 15);
+  expect(mean.warnings.join(' ')).toMatch(/Mean replacement is not used for CB-SEM.*FIML/);
+  const fiml = await estimateCbLavaan(data, spec, 'fiml', 'ML');
+  expect(fiml.n).toBe(rows);
+  expect(fiml.warnings.join(' ')).not.toMatch(/Mean replacement/);
+}, 600_000);

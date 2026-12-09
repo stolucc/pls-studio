@@ -239,7 +239,7 @@ describe('exploratory factor analysis (psych)', () => {
     );
     const script = await efaScriptR(d, design, 1);
     expect(script).toContain(
-      'sl <- if (k >= 3) omega(R, nfactors = k, fm = "minres", rotate = "oblimin", n.obs = n, plot = FALSE) else NULL',
+      'sl <- if (k >= 3) psych::omega(R, nfactors = k, fm = "minres", rotate = "oblimin", n.obs = n, plot = FALSE) else NULL',
     );
     // Fewer than three factors retained by a criterion: no solution, said so.
     const two = await efaR(d, { ...design, vars: d.names.slice(0, 10), criterion: 'kaiser' }, 1);
