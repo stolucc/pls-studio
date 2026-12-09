@@ -232,6 +232,10 @@ function plsJob(
   const prep = preparePls(data, spec, opts);
   const first = prep.estimate(prep.cols);
   const params = plsParameters(prep.m, first.st);
+  // cSEM's verify() checks the model-implied indicator correlations of linear models only.
+  const linear = !hasNonlinearTerms(spec);
+  const Rof = (X: Float64Array[]) =>
+    linear ? X.map((a) => X.map((b) => corStd(a, b))) : undefined;
   return {
     n: prep.cols[0].length,
     params,
@@ -245,7 +249,11 @@ function plsJob(
       if (!eb.core.converged) throw new Error('not converged');
       // An inadmissible PLSc draw is dropped, as cSEM does by default; it counts as failed. Kept on request
       // (as matrixpls does by default), with |ρA| where ρA is negative (opts.absRhoA).
-      if (!keepInadmissible && opts.consistent && plscProblems(eb.m, eb.st).problems.length)
+      if (
+        !keepInadmissible &&
+        opts.consistent &&
+        plscProblems(eb.m, eb.st, Rof(eb.X)).problems.length
+      )
         throw new Error('inadmissible');
       return params.map((p) => p.get(eb.st, eb.core.w));
     },

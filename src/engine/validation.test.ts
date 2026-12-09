@@ -68,14 +68,32 @@ function checkMcci(c: RawCase) {
   }
 }
 
+/**
+ * Pairs whose items correlate with mixed signs. semTools takes the geometric mean of absolute correlations there; the
+ * app, as cSEM and the R bridge, does not report HTMT2 for them (Roemer, Schuberth & Henseler 2021) and says why.
+ */
+const HTMT2_MIXED_SIGNS: Record<string, string[]> = {
+  emse_htmt: ['js-expertise', 'js-participation'],
+};
+
 function checkHtmt(c: RawCase) {
   const res = estimateCb(loadData(c), toSpec(c));
+  const mixed = HTMT2_MIXED_SIGNS[c.name] ?? [];
   for (const key of ['htmt', 'htmt2'] as const) {
     for (const h of (c.expected as Record<string, { a: string; b: string; v: number }[]>)[key]) {
       const a = res.constructs.indexOf(h.a),
         b = res.constructs.indexOf(h.b);
-      close(a > b ? res[key][a][b] : res[key][b][a], h.v, c.tolerance, `${key} ${h.a}-${h.b}`);
+      const mine = a > b ? res[key][a][b] : res[key][b][a];
+      if (key === 'htmt2' && mixed.includes(`${h.a}-${h.b}`)) {
+        expect(mine, `${key} ${h.a}-${h.b}`).toBeNull();
+        continue;
+      }
+      close(mine, h.v, c.tolerance, `${key} ${h.a}-${h.b}`);
     }
+  }
+  for (const pair of mixed) {
+    const [x, y] = pair.split('-');
+    expect(res.notes?.join(' '), pair).toMatch(new RegExp(`(${x} and ${y}|${y} and ${x})`));
   }
 }
 

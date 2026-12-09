@@ -4,7 +4,7 @@
 // least-squares (GLS, ULS) estimators in cbsem.ts.
 
 import type { Mat } from './linalg';
-import { zeros } from './linalg';
+import { invert, zeros } from './linalg';
 
 export type Pairs = [number, number][];
 
@@ -72,6 +72,71 @@ export function gammaADF(centred: Float64Array[], pairs: Pairs): { Gamma: Mat; s
     }
   }
   return { Gamma: G, s };
+}
+
+/**
+ * Γ under fixed.x (lavaan ≥ 0.6.17, lav_samp_gamma_zc with fixed_x = TRUE):
+ * each case contributes dᵢ = vech(zᵢzᵢᵀ) − vech(ẑᵢẑᵢᵀ), where ẑ keeps the
+ * centred covariates and replaces every other variable by its fitted value
+ * from the regression on the covariates (with intercept). The rows of the
+ * covariate (co)variances are then zero, and Γ is the covariance (divisor N)
+ * of dᵢ: the fourth moments of the y-residuals given x, as the model treats
+ * x as fixed. Columns must be centred at their means.
+ */
+export function gammaFixedX(centred: Float64Array[], xIdx: number[], pairs: Pairs): Mat {
+  if (xIdx.length === 0) return gammaADF(centred, pairs).Gamma;
+  const n = centred[0].length;
+  const isX = new Set(xIdx);
+  // Slopes Sxx⁻¹ Sxy of every variable on the covariates (centred, so no intercept term).
+  const Sxx = xIdx.map((a) => xIdx.map((b) => crossMean(centred[a], centred[b], n)));
+  const SxxInv = invert(Sxx);
+  const fitted = centred.map((col, v) => {
+    if (isX.has(v)) return col;
+    const sxy = xIdx.map((a) => crossMean(centred[a], col, n));
+    const slope = SxxInv.map((row) => row.reduce((s, w, b) => s + w * sxy[b], 0));
+    const out = new Float64Array(n);
+    for (let r = 0; r < n; r++) {
+      let s = 0;
+      for (let a = 0; a < xIdx.length; a++) s += slope[a] * centred[xIdx[a]][r];
+      out[r] = s;
+    }
+    return out;
+  });
+  const q = pairs.length;
+  const d = pairs.map(([i, j]) => {
+    const out = new Float64Array(n);
+    const a = centred[i],
+      b = centred[j],
+      ha = fitted[i],
+      hb = fitted[j];
+    for (let r = 0; r < n; r++) out[r] = a[r] * b[r] - ha[r] * hb[r];
+    return out;
+  });
+  const s = d.map((col) => col.reduce((acc, v) => acc + v, 0) / n);
+  const G = zeros(q, q);
+  for (let a = 0; a < q; a++)
+    for (let b = a; b < q; b++) {
+      let acc = 0;
+      for (let r = 0; r < n; r++) acc += (d[a][r] - s[a]) * (d[b][r] - s[b]);
+      G[a][b] = acc / n;
+      G[b][a] = acc / n;
+    }
+  return G;
+}
+
+const crossMean = (a: Float64Array, b: Float64Array, n: number) => {
+  let s = 0;
+  for (let r = 0; r < n; r++) s += a[r] * b[r];
+  return s / n;
+};
+
+/**
+ * Normal-theory Γ of vech(S), 2 D⁺(S ⊗ S)D⁺ᵀ: element (ij, kl) is
+ * s_ik s_jl + s_il s_jk. lavaan's se = "robust.sem.nt" (the ULS default)
+ * plugs it into the sandwich in place of the ADF Γ.
+ */
+export function gammaNT(S: Mat, pairs: Pairs): Mat {
+  return pairs.map(([i, j]) => pairs.map(([k, l]) => S[i][k] * S[j][l] + S[i][l] * S[j][k]));
 }
 
 /** Δ (p* × q) from symmetric outer-product derivatives c(uvᵀ + vuᵀ). */

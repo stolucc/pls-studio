@@ -49,7 +49,8 @@ for (name in names(models)) {
     fit = list(
       srmr = calculateSRMR(r), dL = calculateDL(r), dG_log10 = calculateDG(r),
       srmr_sat = calculateSRMR(r, .saturated = TRUE), dL_sat = calculateDL(r, .saturated = TRUE),
-      dG_log10_sat = calculateDG(r, .saturated = TRUE)))
+      dG_log10_sat = calculateDG(r, .saturated = TRUE)),
+    versions = list(cSEM = as.character(packageVersion("cSEM")), R = paste(R.version$major, R.version$minor, sep = ".")))
   jsonlite::write_json(res, file.path(out, paste0("csem_", name, ".json")), digits = NA, auto_unbox = TRUE, pretty = TRUE)
   cat(name, "SRMR", res$fit$srmr, "dL", res$fit$dL, "\n")
 }

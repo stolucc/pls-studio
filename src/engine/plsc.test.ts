@@ -91,7 +91,7 @@ function compare(res: PlsResult, ref: Record<string, unknown>) {
   expect(res.fit.saturated.dG / LN10_SQ).toBeCloseTo(f.dG_log10_sat, 6);
 }
 
-describe('consistent PLS and composite models vs cSEM 0.5.0', () => {
+describe('consistent PLS and composite models vs cSEM 0.7.1', () => {
   it('PLSc with common factors and a Mode B composite', () => {
     const ref = JSON.parse(readFileSync(fx('csem_plsc_mixed.json'), 'utf8'));
     const res = estimatePls(data, model({ ...all('factor'), Quality: 'composite' }), {

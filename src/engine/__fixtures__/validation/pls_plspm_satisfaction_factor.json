@@ -169,7 +169,7 @@
       {
         "construct": "IMAG",
         "indicator": "imag5",
-        "est": 0.693674840523638
+        "est": 0.693674840523639
       },
       {
         "construct": "EXPE",
@@ -189,7 +189,7 @@
       {
         "construct": "EXPE",
         "indicator": "expe4",
-        "est": 0.772044334307332
+        "est": 0.772044334307333
       },
       {
         "construct": "EXPE",
@@ -239,7 +239,7 @@
       {
         "construct": "VAL",
         "indicator": "val4",
-        "est": 0.820212920428125
+        "est": 0.820212920428124
       },
       {
         "construct": "SAT",
@@ -292,10 +292,10 @@
   },
   "tolerance": 1e-05,
   "versions": {
-    "lavaan": "0.6.16",
-    "seminr": "2.3.2",
-    "cSEM": "0.5.0",
-    "plspm": "0.5.1",
-    "R": "4.3.1"
+    "lavaan": "0.7.3",
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "plspm": "0.6.0",
+    "R": "4.6.2"
   }
 }

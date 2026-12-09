@@ -346,9 +346,40 @@ export interface Discrepancies {
   srmr: number;
   /** Unweighted least squares distance ½‖S − Σ̂‖². */
   dULS: number;
-  /** Geodesic distance ½ Σ (ln φ)², φ the eigenvalues of S⁻¹Σ̂. */
+  /**
+   * Geodesic distance ½ Σ (ln φ)², φ the eigenvalues of S⁻¹Σ̂ (Dijkstra & Henseler 2015). cSEM's
+   * calculateDG() uses log10 instead, a value (ln 10)² ≈ 5.30 times smaller (PlsResult.definitions).
+   */
   dG: number;
 }
+
+/**
+ * Which definition a PLS result's quantities follow where the reference packages differ, so the
+ * report can label them. dG: 'ln' (natural log, Dijkstra & Henseler 2015) or 'log10' (cSEM's
+ * calculateDG). fSquare: 'reestimate' (seminr, Hair et al.: R² of the whole model re-estimated without
+ * the path) or 'regression' (cSEM's calculatef2: R² of the endogenous construct regressed on the other
+ * predictors' scores from the full model, no re-estimation).
+ */
+export interface PlsDefinitions {
+  dG: 'ln' | 'log10';
+  fSquare: 'reestimate' | 'regression';
+}
+
+/** The built-in engine's definitions, with the text the reports show. */
+export const BUILTIN_PLS_DEFINITIONS: PlsDefinitions = { dG: 'ln', fSquare: 'reestimate' };
+export const PLS_DEFINITION_NOTES = {
+  dG: {
+    ln: 'd_G uses the natural logarithm (Dijkstra & Henseler 2015); cSEM uses log10, which gives a value (ln 10)² ≈ 5.30 times smaller.',
+    log10:
+      'd_G uses log10 (cSEM); with the natural logarithm (Dijkstra & Henseler 2015) it is (ln 10)² ≈ 5.30 times larger.',
+  },
+  fSquare: {
+    reestimate:
+      'f² follows seminr (Hair et al.): R² excluded comes from re-estimating the whole model without the path; cSEM instead regresses on the remaining predictors without re-estimating.',
+    regression:
+      'f² follows cSEM: R² excluded comes from regressing on the remaining predictors without re-estimating; seminr re-estimates the whole model without the path.',
+  },
+} as const;
 
 /** Overall model fit after Dijkstra & Henseler (2015). */
 export interface ModelFit {
@@ -401,8 +432,10 @@ export interface PlsResult {
   approach?: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit';
   /** With second-order constructs: how they were estimated. */
   hocApproach?: 'two_stage' | 'embedded' | 'repeated';
-  /** fSquare[from][to]; null where no path. */
+  /** fSquare[from][to]; null where no path. Its definition: definitions.fSquare. */
   fSquare: (number | null)[][];
+  /** Definitions where seminr and cSEM differ (d_G's logarithm, f²); absent in results from before. */
+  definitions?: PlsDefinitions;
   /** vifInner[from][to]; null where no path. */
   vifInner: (number | null)[][];
   vifOuter: number[];

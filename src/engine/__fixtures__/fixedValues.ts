@@ -1,5 +1,5 @@
 // A CB-SEM model with parameters fixed at values (lavaan's value*name), and
-// lavaan 0.6-16's chi-square for it (ML, Holzinger & Swineford 1939):
+// lavaan's chi-square for it (0.6-16; unchanged in 0.7.3) (ML, Holzinger & Swineford 1939):
 //   visual =~ x1 + 0.6*x2 + x3; textual =~ x4 + x5 + x6; speed =~ 0.9*x7 + x8 + x9
 //   speed ~ 0.3*visual + textual; visual ~~ 0.2*textual; x7 ~~ 0.1*x8
 

@@ -42,7 +42,8 @@ for (name in names(models)) {
     fit = lapply(fm, as.numeric),
     r2 = as.list(inspect(fit, "r2")),
     iterations = lavInspect(fit, "iterations"),
-    n = lavInspect(fit, "nobs"))
+    n = lavInspect(fit, "nobs"),
+    versions = list(lavaan = as.character(packageVersion("lavaan")), R = paste(R.version$major, R.version$minor, sep = ".")))
   jsonlite::write_json(res, file.path(out, paste0(name, ".json")), digits = NA, auto_unbox = TRUE, pretty = TRUE)
   cat(name, "chisq", fm$chisq, "df", fm$df, "cfi", fm$cfi, "\n")
 }

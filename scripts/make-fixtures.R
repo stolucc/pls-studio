@@ -31,7 +31,8 @@ dump <- function(model, name) {
     totalEffects = m2l(s$total_effects),
     vifItems = lapply(s$validity$vif_items, as.list),
     vifAntecedents = lapply(s$vif_antecedents, as.list),
-    iterations = model$iterations)
+    iterations = model$iterations,
+    versions = list(seminr = as.character(packageVersion("seminr")), R = paste(R.version$major, R.version$minor, sep = ".")))
   jsonlite::write_json(res, file.path(out, paste0(name, ".json")), digits = NA, auto_unbox = TRUE, pretty = TRUE)
 }
 dump(estimate_pls(mobi, mk(mode_A), sm), "mobi_modeA")

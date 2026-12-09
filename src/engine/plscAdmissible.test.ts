@@ -1,13 +1,43 @@
-// PLSc solutions outside the admissible region: ρA not in (0, 1] or a
-// disattenuated correlation beyond ±1. The main estimate stops (ρA ≤ 0, where
-// the corrections do not exist) or warns; the bootstrap drops such draws, as
-// cSEM does by default, and reports them among the failed ones.
+// PLSc solutions outside the admissible region, by cSEM's verify(): a loading
+// beyond ±1, a construct correlation matrix that is not positive semi-definite
+// (e.g. a disattenuated correlation beyond ±1), ρA not in (0, 1], a model-
+// implied indicator correlation matrix that is not positive semi-definite. The
+// main estimate stops (ρA ≤ 0, where the corrections do not exist) or warns;
+// the bootstrap drops such draws, as cSEM does by default, and reports them
+// among the failed ones. References: cSEM 0.7.1 (scripts/validation/pls_checks.R).
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bootstrapPls } from './bootstrap';
+import { parseCsv } from './dataset';
 import { estimatePls } from './pls';
 import { mulberry32 } from './stats';
 import type { Dataset, ModelSpec } from './types';
+
+const CHECKS = join(__dirname, '__fixtures__', 'plsChecks');
+const mobiCc = parseCsv(readFileSync(join(CHECKS, 'mobi_cc.csv'), 'utf8')).dataset;
+const verifyRef = JSON.parse(readFileSync(join(CHECKS, 'csem_verify.json'), 'utf8'));
+const items = (p: string, k: number) => Array.from({ length: k }, (_, i) => `${p}${i + 1}`);
+const mobiFactors: ModelSpec = {
+  constructs: [
+    { name: 'Image', mode: 'A', type: 'factor', indicators: items('IMAG', 5) },
+    { name: 'Expectation', mode: 'A', type: 'factor', indicators: items('CUEX', 3) },
+    { name: 'Quality', mode: 'A', type: 'factor', indicators: items('PERQ', 7) },
+    { name: 'Satisfaction', mode: 'A', type: 'factor', indicators: items('CUSA', 3) },
+    { name: 'Loyalty', mode: 'A', type: 'factor', indicators: items('CUSL', 3) },
+  ],
+  paths: [
+    ['Image', 'Expectation'],
+    ['Expectation', 'Quality'],
+    ['Image', 'Satisfaction'],
+    ['Expectation', 'Satisfaction'],
+    ['Quality', 'Satisfaction'],
+    ['Image', 'Loyalty'],
+    ['Satisfaction', 'Loyalty'],
+  ].map(([from, to]) => ({ from, to })),
+};
+const SCHEME = { path: 'path', factorial: 'factor', centroid: 'centroid' } as const;
 
 function gaussian(seed: number) {
   const rnd = mulberry32(seed);
@@ -88,5 +118,50 @@ describe('PLSc admissibility', () => {
     expect(bootstrapPls(data, spec, {}, { samples: 200, seed: 1, confidence: 0.95 }).failed).toBe(
       0,
     );
+  });
+
+  it('flags what cSEM verify() flags on mobi, for every scheme, with and without PLSc', () => {
+    for (const c of verifyRef.cases as {
+      scheme: keyof typeof SCHEME;
+      disattenuate: boolean;
+      verify: boolean[];
+    }[]) {
+      const r = estimatePls(mobiCc, mobiFactors, {
+        scheme: SCHEME[c.scheme],
+        consistent: c.disattenuate,
+        tolerance: 1e-10,
+        maxIter: 1000,
+      });
+      const text = (r.warnings ?? []).join(' ');
+      const label = `${c.scheme} ${c.disattenuate ? 'PLSc' : 'PLS'}`;
+      // [1] convergence, [2] |loading| > 1, [3] construct VCV not PSD, [4] reliability > 1, [5] implied indicator VCV not PSD
+      expect(!r.converged, `${label} convergence`).toBe(c.verify[0]);
+      expect(/loading of .* beyond ±1/.test(text), `${label} loading`).toBe(c.verify[1]);
+      expect(
+        /construct correlation matrix is not positive|correlation of .* beyond ±1/.test(text),
+        `${label} constructs`,
+      ).toBe(c.verify[2]);
+      expect(/ρA of .* above 1/.test(text), `${label} reliability`).toBe(c.verify[3]);
+      expect(
+        /model-implied indicator correlation matrix is not positive/.test(text),
+        `${label} implied`,
+      ).toBe(c.verify[4]);
+    }
+    // (the mobi PLSc solutions: a construct correlation matrix and an implied indicator matrix with negative eigenvalues)
+    expect(verifyRef.cases[0].verify).toEqual([false, false, true, false, true]);
+    expect(verifyRef.cases[0].minEigenConstructVCV).toBeLessThan(-1e-8);
+  });
+
+  it('drops bootstrap draws whose matrices are not positive semi-definite, as cSEM does', () => {
+    const boot = bootstrapPls(
+      mobiCc,
+      mobiFactors,
+      { consistent: true },
+      { samples: 40, seed: 3, confidence: 0.95 },
+    );
+    // 38 of these 40 draws are inadmissible by cSEM's rules; checking only ρA and the correlations
+    // within ±1 (before cSEM's PSD checks were added) dropped 25.
+    expect(boot.failed).toBe(38);
+    expect(boot.samples + boot.failed).toBe(40);
   });
 });

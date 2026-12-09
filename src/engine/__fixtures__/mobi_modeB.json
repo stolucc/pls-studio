@@ -5,16 +5,16 @@
       "Expectation": 0.504270232708537,
       "Quality": 0,
       "Value": 0,
-      "Satisfaction": 0.161038478764254,
+      "Satisfaction": 0.161038478764255,
       "Complaints": 0,
-      "Loyalty": 0.195956782543724
+      "Loyalty": 0.195956782543725
     },
     "Expectation": {
       "Image": 0,
       "Expectation": 0,
       "Quality": 0.556732672149252,
-      "Value": 0.0394089177768612,
-      "Satisfaction": 0.0523772463516766,
+      "Value": 0.0394089177768614,
+      "Satisfaction": 0.0523772463516767,
       "Complaints": 0,
       "Loyalty": 0
     },
@@ -23,7 +23,7 @@
       "Expectation": 0,
       "Quality": 0,
       "Value": 0.579171087077398,
-      "Satisfaction": 0.562006474133368,
+      "Satisfaction": 0.562006474133367,
       "Complaints": 0,
       "Loyalty": 0
     },
@@ -43,7 +43,7 @@
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0.528124869719252,
-      "Loyalty": 0.485273996374697
+      "Loyalty": 0.485273996374696
     },
     "Complaints": {
       "Image": 0,
@@ -52,7 +52,7 @@
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
-      "Loyalty": 0.0669071348612683
+      "Loyalty": 0.0669071348612685
     },
     "Loyalty": {
       "Image": 0,
@@ -279,7 +279,7 @@
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
-      "Loyalty": 0.915420388681674
+      "Loyalty": 0.915420388681673
     }
   },
   "weights": {
@@ -385,7 +385,7 @@
     "PERQ4": {
       "Image": 0,
       "Expectation": 0,
-      "Quality": 0.135147697632883,
+      "Quality": 0.135147697632884,
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
@@ -403,7 +403,7 @@
     "PERQ6": {
       "Image": 0,
       "Expectation": 0,
-      "Quality": 0.0718874516733812,
+      "Quality": 0.0718874516733809,
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
@@ -504,62 +504,62 @@
     "Rsq": {
       "Expectation": 0.254288467595921,
       "Satisfaction": 0.698438935566298,
-      "Loyalty": 0.45686163010901,
-      "Quality": 0.309951268238448,
-      "Value": 0.362406507059423,
+      "Loyalty": 0.456861630109011,
+      "Quality": 0.309951268238447,
+      "Value": 0.362406507059422,
       "Complaints": 0.278915878015977
     },
     "AdjRsq": {
       "Expectation": 0.251281566255582,
       "Satisfaction": 0.69351548961636,
-      "Loyalty": 0.450237991451803,
-      "Quality": 0.307168813674893,
-      "Value": 0.357243806711726,
+      "Loyalty": 0.450237991451804,
+      "Quality": 0.307168813674892,
+      "Value": 0.357243806711725,
       "Complaints": 0.276008280749912
     }
   },
   "reliability": {
     "Image": {
       "alpha": 0.722834595427083,
+      "rhoA": 0.740293021602183,
       "rhoC": 0.818879597729093,
-      "AVE": 0.478352666736949,
-      "rhoA": 0.740293021602183
+      "AVE": 0.478352666736949
     },
     "Expectation": {
       "alpha": 0.451902555978064,
+      "rhoA": 0.460602324801433,
       "rhoC": 0.733220287705494,
-      "AVE": 0.480175516632632,
-      "rhoA": 0.460602324801433
+      "AVE": 0.480175516632632
     },
     "Quality": {
       "alpha": 0.877010245240235,
+      "rhoA": 1,
       "rhoC": 0.895292122045271,
-      "AVE": 0.553518419553549,
-      "rhoA": 1
+      "AVE": 0.553518419553549
     },
     "Value": {
       "alpha": 0.823631979352573,
+      "rhoA": 0.854924593912902,
       "rhoC": 0.917977629446652,
-      "AVE": 0.848443555344963,
-      "rhoA": 0.854924593912901
+      "AVE": 0.848443555344963
     },
     "Satisfaction": {
       "alpha": 0.779195021918597,
+      "rhoA": 0.789239591442585,
       "rhoC": 0.871251426484045,
-      "AVE": 0.693100551611252,
-      "rhoA": 0.789239591442586
+      "AVE": 0.693100551611252
     },
     "Complaints": {
       "alpha": 1,
+      "rhoA": 1,
       "rhoC": 1,
-      "AVE": 1,
-      "rhoA": 1
+      "AVE": 1
     },
     "Loyalty": {
       "alpha": 0.47239896289838,
+      "rhoA": 0.74567234061971,
       "rhoC": 0.721715171765693,
-      "AVE": 0.517307327832002,
-      "rhoA": 0.74567234061971
+      "AVE": 0.517307327832001
     }
   },
   "htmt": {
@@ -674,9 +674,9 @@
       "Loyalty": "NA"
     },
     "Complaints": {
-      "Image": 0.475272469739479,
+      "Image": 0.475272469739478,
       "Expectation": 0.257178589384603,
-      "Quality": 0.528410227942231,
+      "Quality": 0.52841022794223,
       "Value": 0.355111524394009,
       "Satisfaction": 0.528124869719252,
       "Complaints": 1,
@@ -685,7 +685,7 @@
     "Loyalty": {
       "Image": 0.563896400743737,
       "Expectation": 0.379030634165745,
-      "Quality": 0.550505023333556,
+      "Quality": 0.550505023333555,
       "Value": 0.529463269557436,
       "Satisfaction": 0.656345028707064,
       "Complaints": 0.416325264976554,
@@ -698,16 +698,16 @@
       "Expectation": 0.341001119797796,
       "Quality": 0,
       "Value": 0,
-      "Satisfaction": 0.0370027431136974,
+      "Satisfaction": 0.0370027431136978,
       "Complaints": 0,
       "Loyalty": 0.0308372901617205
     },
     "Expectation": {
       "Image": 0,
       "Expectation": 0,
-      "Quality": 0.449173013400381,
-      "Value": 0.00146513912584064,
-      "Satisfaction": 0.00591572968940415,
+      "Quality": 0.44917301340038,
+      "Value": 0.00146513912584029,
+      "Satisfaction": 0.00591572968940673,
       "Complaints": 0,
       "Loyalty": 0
     },
@@ -716,7 +716,7 @@
       "Expectation": 0,
       "Quality": 0,
       "Value": 0.363024691222959,
-      "Satisfaction": 0.359057649201855,
+      "Satisfaction": 0.359057649201858,
       "Complaints": 0,
       "Loyalty": 0
     },
@@ -725,7 +725,7 @@
       "Expectation": 0,
       "Quality": 0,
       "Value": 0,
-      "Satisfaction": 0.0600286426239392,
+      "Satisfaction": 0.0600286426239404,
       "Complaints": 0,
       "Loyalty": 0
     },
@@ -745,7 +745,7 @@
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
-      "Loyalty": 0.00700904780935356
+      "Loyalty": 0.00700904780935438
     },
     "Loyalty": {
       "Image": 0,
@@ -763,7 +763,7 @@
       "Expectation": 0.504270232708537,
       "Quality": 0.280743714141149,
       "Value": 0.182471386247405,
-      "Satisfaction": 0.376198507109424,
+      "Satisfaction": 0.376198507109425,
       "Complaints": 0.198679787555742,
       "Loyalty": 0.39180923085911
     },
@@ -772,7 +772,7 @@
       "Expectation": 0,
       "Quality": 0.556732672149252,
       "Value": 0.361852384717048,
-      "Satisfaction": 0.426676044686403,
+      "Satisfaction": 0.426676044686402,
       "Complaints": 0.225338230512332,
       "Loyalty": 0.222131524740607
     },
@@ -781,9 +781,9 @@
       "Expectation": 0,
       "Quality": 0,
       "Value": 0.579171087077398,
-      "Satisfaction": 0.660299942583785,
-      "Complaints": 0.348720821152691,
-      "Loyalty": 0.343758302953411
+      "Satisfaction": 0.660299942583784,
+      "Complaints": 0.34872082115269,
+      "Loyalty": 0.34375830295341
     },
     "Value": {
       "Image": 0,
@@ -791,8 +791,8 @@
       "Quality": 0,
       "Value": 0,
       "Satisfaction": 0.169714045890003,
-      "Complaints": 0.0896302083751849,
-      "Loyalty": 0.0883547137293625
+      "Complaints": 0.0896302083751848,
+      "Loyalty": 0.0883547137293623
     },
     "Satisfaction": {
       "Image": 0,
@@ -810,7 +810,7 @@
       "Value": 0,
       "Satisfaction": 0,
       "Complaints": 0,
-      "Loyalty": 0.0669071348612683
+      "Loyalty": 0.0669071348612685
     },
     "Loyalty": {
       "Image": 0,
@@ -888,5 +888,9 @@
       "Satisfaction": null
     }
   },
-  "iterations": 8
+  "iterations": 8,
+  "versions": {
+    "seminr": "2.6.0",
+    "R": "4.6.2"
+  }
 }

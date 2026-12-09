@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "scheme": "path",
+      "disattenuate": true,
+      "verify": [false, false, true, false, true],
+      "minEigenConstructVCV": -0.0122997045091582,
+      "minEigenImplied": -8.23276654804515,
+      "maxLoading": 0.882564221107942,
+      "maxReliability": 0.881839096584804
+    },
+    {
+      "scheme": "path",
+      "disattenuate": false,
+      "verify": [false, false, false, false, false],
+      "minEigenConstructVCV": 0.15511007399822,
+      "minEigenImplied": 0.235276527964069,
+      "maxLoading": 0.917629161261697,
+      "maxReliability": 1
+    },
+    {
+      "scheme": "factorial",
+      "disattenuate": true,
+      "verify": [false, false, true, false, true],
+      "minEigenConstructVCV": -0.0129927574016142,
+      "minEigenImplied": -7.82199071597195,
+      "maxLoading": 0.874653736156299,
+      "maxReliability": 0.881818247419821
+    },
+    {
+      "scheme": "factorial",
+      "disattenuate": false,
+      "verify": [false, false, false, false, false],
+      "minEigenConstructVCV": 0.155024241178852,
+      "minEigenImplied": 0.235157364132379,
+      "maxLoading": 0.915849349979137,
+      "maxReliability": 1
+    },
+    {
+      "scheme": "centroid",
+      "disattenuate": true,
+      "verify": [false, false, true, false, true],
+      "minEigenConstructVCV": -0.0130177653238585,
+      "minEigenImplied": -15.7541488785284,
+      "maxLoading": 0.873053462566632,
+      "maxReliability": 0.88178271655037
+    },
+    {
+      "scheme": "centroid",
+      "disattenuate": false,
+      "verify": [false, false, false, false, false],
+      "minEigenConstructVCV": 0.155042806568915,
+      "minEigenImplied": 0.235153433250133,
+      "maxLoading": 0.915485060885394,
+      "maxReliability": 1
+    }
+  ],
+  "n": 183,
+  "versions": {
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "R": "4.6.2"
+  }
+}

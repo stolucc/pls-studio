@@ -37,7 +37,7 @@ import {
   validityValues,
   type McValidityRule,
 } from './mcValidity';
-import { plscProblems, preparePls } from './pls';
+import { hasNonlinearTerms, plscProblems, preparePls } from './pls';
 import {
   buildPopulation,
   compositeReliability,
@@ -890,9 +890,11 @@ export function runMcTask(
               for (const t of MC_TESTS) tests[t][ei][pi][k] = res.reject[t];
             });
           }
-          // PLSc: the rule the bootstrap drops draws by (ρA in (0, 1], correlations within ±1).
+          // PLSc: the rule the bootstrap drops draws by (cSEM's verify(): ρA in (0, 1], loadings within ±1,
+          // positive semi-definite construct and model-implied indicator correlations).
           // PLS composites are always admissible.
-          proper[ei][k] = e.consistent && plscProblems(m, st).problems.length ? 0 : 1;
+          const R = hasNonlinearTerms(spec) ? undefined : X.map((a) => X.map((b) => corStd(a, b)));
+          proper[ei][k] = e.consistent && plscProblems(m, st, R).problems.length ? 0 : 1;
         } else if (e.method === 'regression') {
           const fit = regressionFit(data, plsSpec, miss?.pls ?? 'mean', e.dr);
           const indirect = indirectOf(fit.paths);

@@ -26,6 +26,7 @@ import type {
   PlsResult,
 } from './types';
 import {
+  BUILTIN_PLS_DEFINITIONS,
   copulaName,
   DEFAULT_OPTIONS,
   interactionName,
@@ -135,6 +136,52 @@ export function extractColumns(
   return { cols, dropped: 0 };
 }
 
+/**
+ * Mode B weights are the coefficients of a multiple regression of the inner proxy on the block's
+ * indicators, so they need the block's correlation matrix inverted. Below this smallest eigenvalue the
+ * matrix is numerically singular (as notPositiveDefinite() in cbsem.ts) and the weights are arbitrary
+ * (a duplicated item gave weights of ±383766); below MODE_B_UNSTABLE they are estimable but unstable.
+ */
+const MODE_B_SINGULAR = 1e-10;
+export const MODE_B_UNSTABLE = 1e-4;
+
+/** The indicators carrying the (nearly) constant combination of a block: weight > 0.1 in the smallest eigenvector. */
+function collinearItems(R: Mat, names: string[]): { smallest: number; involved: string[] } {
+  const { values, vectors } = symEigen(R);
+  const smallest = Math.min(...values);
+  const k = values.indexOf(smallest);
+  return { smallest, involved: names.filter((_, i) => Math.abs(vectors[i][k]) > 0.1) };
+}
+
+/** Why a Mode B block's correlation matrix cannot be inverted, or null. */
+function modeBSingular(R: Mat, names: string[]): string | null {
+  const { smallest, involved } = collinearItems(R, names);
+  if (smallest > MODE_B_SINGULAR && cholesky(R)) return null;
+  return (
+    `its indicators ${involved.join(', ')} are (nearly) linearly dependent (smallest eigenvalue of their ` +
+    `correlation matrix ${smallest.toExponential(1)}), for instance duplicated items or a sum score next to ` +
+    'its own items. Remove one of them, or use Mode A.'
+  );
+}
+
+/** Warnings for Mode B blocks whose weights are estimable but unstable (correlation matrix nearly singular). */
+export function modeBCollinearityWarnings(m: CompiledModel, R: Mat): string[] {
+  const out: string[] = [];
+  m.blocks.forEach((b, j) => {
+    if (m.modes[j] !== 'B' || b.length < 2 || m.predefined[j]) return;
+    const { smallest, involved } = collinearItems(
+      b.map((k) => b.map((l) => R[k][l])),
+      b.map((k) => m.indicatorNames[k]),
+    );
+    if (smallest < MODE_B_UNSTABLE)
+      out.push(
+        `The Mode B weights of ${m.constructs[j]} are unstable: ${involved.join(', ')} are nearly collinear ` +
+          `(smallest eigenvalue of their correlation matrix ${smallest.toExponential(1)}). Check the outer VIFs.`,
+      );
+  });
+  return out;
+}
+
 interface CoreResult {
   w: Float64Array;
   scores: Float64Array[];
@@ -158,6 +205,12 @@ export function plsCore(
   const blockInv: (Mat | null)[] = m.blocks.map((b, j) => {
     if (m.modes[j] !== 'B' || b.length < 2 || m.predefined[j]) return null;
     const R = b.map((k) => b.map((l) => corStd(X[k], X[l])));
+    const singular = modeBSingular(
+      R,
+      b.map((k) => m.indicatorNames[k]),
+    );
+    if (singular)
+      throw new Error(`Mode B weights of ${m.constructs[j]} cannot be estimated: ${singular}`);
     return invert(R);
   });
 
@@ -314,15 +367,38 @@ const isCommonFactor = (m: CompiledModel, j: number) =>
 const isModeAComposite = (m: CompiledModel, j: number) =>
   m.types[j] === 'composite' && m.modes[j] === 'A' && m.blocks[j].length > 1 && !m.predefined[j];
 
+/** cSEM's isPositiveSemiDefinite(): no eigenvalue below −1e-8 (and all finite). */
+const PSD_TOLERANCE = 1e-8;
+function smallestEigenvalue(M: Mat): number {
+  const values = symEigen(M).values;
+  return values.some((v) => !Number.isFinite(v)) ? NaN : Math.min(...values);
+}
+const notPSD = (ev: number) => !(ev >= -PSD_TOLERANCE);
+
 /**
- * Why a PLSc solution is not admissible (cSEM's verify(): a construct
- * reliability outside (0, 1], a construct correlation beyond ±1), as readable
- * problems. `undefined`: some ρA is not positive, so the disattenuated
- * correlations, paths and R² do not exist (they come out NaN).
+ * Why a PLSc solution is not admissible, as readable problems: cSEM's verify()
+ * checks 2–5 (check 1, convergence, is handled by the callers), with cSEM's
+ * definitions and tolerances:
+ *   2. a loading beyond ±1 (max |λ| > 1);
+ *   3. the construct correlation matrix (disattenuated) not positive semi-definite
+ *      (an eigenvalue below −1e-8), which includes a correlation beyond ±1;
+ *   4. a construct reliability ρA above 1 (and, here, one that is not positive);
+ *   5. the model-implied indicator correlation matrix (cSEM's fit(), .saturated = FALSE)
+ *      not positive semi-definite; checked for linear models only, as cSEM does, and
+ *      only when the indicator correlations `R` are given.
+ * `undefined`: some ρA is not positive, so the disattenuated correlations, paths and
+ * R² do not exist (they come out NaN); the other checks are then skipped.
  */
 export function plscProblems(
   m: CompiledModel,
-  st: { rhoA: number[]; C: Mat },
+  st: {
+    rhoA: number[];
+    C: Mat;
+    loadings?: number[];
+    pathCoef?: Mat;
+    rSquared?: (number | null)[];
+  },
+  R?: Mat,
 ): { problems: string[]; undefined: boolean } {
   const problems: string[] = [];
   let undefinedRho = false;
@@ -334,16 +410,46 @@ export function plscProblems(
       problems.push(
         `ρA of ${name} is ${Number.isFinite(r) ? r.toFixed(3) : 'not defined'}, not positive: its items do not measure one common factor (check for reverse-coded items).`,
       );
-    } else if (r > 1 + 1e-10) problems.push(`ρA of ${name} is ${r.toFixed(3)}, above 1.`);
+    } else if (r > 1) problems.push(`ρA of ${name} is ${r.toFixed(3)}, above 1.`);
   });
-  if (!undefinedRho)
+  if (undefinedRho) return { problems, undefined: true };
+  (st.loadings ?? []).forEach((l, k) => {
+    if (Math.abs(l) > 1)
+      problems.push(
+        `The loading of ${m.indicatorNames[k]} on ${m.constructs[m.indicatorConstruct[k]]} is ${l.toFixed(3)}, beyond ±1.`,
+      );
+  });
+  const evC = smallestEigenvalue(st.C);
+  if (notPSD(evC)) {
+    const beyond: string[] = [];
     for (let i = 0; i < m.constructs.length; i++)
       for (let j = i + 1; j < m.constructs.length; j++)
-        if (Math.abs(st.C[i][j]) > 1 + 1e-10)
-          problems.push(
+        if (Math.abs(st.C[i][j]) > 1)
+          beyond.push(
             `The disattenuated correlation of ${m.constructs[i]} and ${m.constructs[j]} is ${st.C[i][j].toFixed(3)}, beyond ±1.`,
           );
-  return { problems, undefined: undefinedRho };
+    problems.push(
+      ...(beyond.length
+        ? beyond
+        : [
+            `The disattenuated construct correlation matrix is not positive semi-definite (smallest eigenvalue ${evC.toFixed(4)}).`,
+          ]),
+    );
+  }
+  if (R && st.loadings && st.pathCoef && st.rSquared) {
+    const implied = impliedIndicatorCor(
+      m,
+      R,
+      st.loadings,
+      impliedConstructCor(m, st.C, st.pathCoef, st.rSquared),
+    );
+    const ev = smallestEigenvalue(implied);
+    if (notPSD(ev))
+      problems.push(
+        `The model-implied indicator correlation matrix is not positive semi-definite (smallest eigenvalue ${ev.toFixed(4)}).`,
+      );
+  }
+  return { problems, undefined: false };
 }
 
 /**
@@ -472,6 +578,69 @@ export function htmt2Of(m: CompiledModel, R: number[][]): (number | null)[][] {
 }
 
 /**
+ * HTMT and HTMT2 with the sign checks of the R bridge (src/rengine/R/pls.R). Both assume that a construct's items
+ * correlate positively with each other and that the items of two constructs correlate with one sign; absolute values
+ * hide a reverse-coded item instead of exposing it. Checked on common-factor blocks, as cSEM's HTMT covers them: a
+ * pair whose cross correlations have mixed signs has no HTMT2 (a geometric mean of mixed signs), and no HTMT either
+ * when one of its blocks has a negative within-block correlation; the notes name the constructs.
+ */
+export function htmtChecked(
+  m: CompiledModel,
+  R: number[][],
+): { htmt: (number | null)[][]; htmt2: (number | null)[][]; notes: string[] } {
+  const htmt = htmtOf(m, R);
+  const htmt2 = htmt2Of(m, R);
+  const factors = m.constructs
+    .map((_, j) => j)
+    .filter((j) => m.types[j] === 'factor' && m.blocks[j].length > 0);
+  const within = new Set<number>();
+  for (const j of factors) {
+    const b = m.blocks[j];
+    for (let a = 0; a < b.length; a++)
+      for (let d = a + 1; d < b.length; d++) if (R[b[a]][b[d]] < 0) within.add(j);
+  }
+  const undefinedPairs: string[] = [];
+  const mixedPairs: string[] = [];
+  for (const i of factors)
+    for (const j of factors) {
+      if (j >= i) continue;
+      let positive = false;
+      let negative = false;
+      for (const a of m.blocks[i])
+        for (const b of m.blocks[j]) {
+          if (R[a][b] > 0) positive = true;
+          if (R[a][b] < 0) negative = true;
+        }
+      if (!(positive && negative)) continue;
+      htmt2[i][j] = null;
+      if (within.has(i) || within.has(j)) {
+        undefinedPairs.push(`${m.constructs[j]} – ${m.constructs[i]}`);
+        htmt[i][j] = null;
+      } else {
+        mixedPairs.push(`${m.constructs[j]} and ${m.constructs[i]}`);
+      }
+    }
+  const notes: string[] = [];
+  if (within.size)
+    notes.push(
+      `Some items of ${[...within].map((j) => m.constructs[j]).join(', ')} correlate negatively with the others: ` +
+        'is an item reverse-coded? Recode it (Data tab) before interpreting loadings, reliability and HTMT.',
+    );
+  if (undefinedPairs.length)
+    notes.push(
+      `The HTMT of ${undefinedPairs.join('; ')} is not reported: it assumes same-sign item correlations, ` +
+        'which a reverse-coded item breaks.',
+    );
+  if (mixedPairs.length)
+    notes.push(
+      `The items of ${mixedPairs.join('; of ')} correlate with mixed signs: these constructs are nearly ` +
+        'uncorrelated, so their HTMT is close to zero and their HTMT2, a geometric mean, is not defined ' +
+        '(Roemer, Schuberth & Henseler, 2021).',
+    );
+  return { htmt, htmt2, notes };
+}
+
+/**
  * Construct correlations implied by the structural model: exogenous
  * correlations as estimated, endogenous disturbances uncorrelated with
  * variance 1 − R² (as in cSEM's fit()).
@@ -518,7 +687,7 @@ export function impliedIndicatorCor(m: CompiledModel, S: Mat, loadings: number[]
   return Sig;
 }
 
-/** SRMR, d_ULS and d_G (natural log) between two correlation matrices. */
+/** SRMR, d_ULS and d_G (natural log; cSEM's calculateDG uses log10) between two correlation matrices. */
 export function discrepancies(S: Mat, Sig: Mat): { srmr: number; dULS: number; dG: number } {
   const p = S.length;
   let ss = 0,
@@ -572,8 +741,8 @@ function vifDiag(R: number[][]): number[] {
 }
 
 /**
- * R² of `to` when the path from→to is dropped. Following Hair et al. (and
- * seminr), the whole model is re-estimated without that path. If dropping it
+ * R² of `to` when the path from→to is dropped (f², definitions.fSquare = 'reestimate'). Following Hair et
+ * al. (and seminr), the whole model is re-estimated without that path; cSEM's calculatef2 does not. If dropping it
  * isolates a construct the model is no longer estimable, so we fall back to
  * regressing on the remaining predictors' current scores.
  */
@@ -1111,15 +1280,44 @@ export function estimatePls(
   if (n < 3) throw new Error('Not enough complete observations to estimate the model.');
   const { m, X, core, st, scores: shown } = prep.estimate(prep.cols);
   const scores = shown ?? core.scores;
-  const plsc = opts.consistent ? plscProblems(m, st) : { problems: [], undefined: false };
+  const R = X.map((a) => X.map((b) => corStd(a, b)));
+  // (cSEM's verify() checks the model-implied indicator correlations of linear models only)
+  const plsc = opts.consistent
+    ? plscProblems(m, st, hasNonlinearTerms(spec) ? undefined : R)
+    : { problems: [], undefined: false };
   if (plsc.undefined)
     throw new Error(`Consistent PLS cannot correct this model: ${plsc.problems.join(' ')}`);
   const { C, pathCoef, rSquared, loadings, totalEffects } = st;
   const J = m.constructs.length;
 
-  const adjRSquared = rSquared.map((r2, j) =>
-    r2 === null ? null : 1 - ((1 - r2) * (n - 1)) / (n - m.preds[j].length - 1),
-  );
+  const warnings: string[] = [];
+  if (!core.converged)
+    warnings.push(
+      `The PLS algorithm did not converge in ${opts.maxIter} iteration${opts.maxIter === 1 ? '' : 's'} (tolerance ${opts.tolerance}): ` +
+        'the weights, and everything computed from them, are not a solution. Raise the iteration limit or check the model.',
+    );
+  // Very small samples: with no more cases than indicators the indicator correlation matrix is singular
+  // (rank ≤ n − 1), so the model-implied fit and any regression-based weights rest on a degenerate matrix;
+  // with no residual degrees of freedom (n ≤ k + 1) an R² is 1 by construction and adjusted R² undefined.
+  if (n <= m.indicatorNames.length)
+    warnings.push(
+      `Only ${n} cases for ${m.indicatorNames.length} indicators: the indicator correlation matrix is singular, ` +
+        'so the estimates, R² and fit measures are not interpretable. Collect more data.',
+    );
+  const noResidualDf = m.constructs.filter((_, j) => {
+    const k = m.preds[j].length;
+    return k > 0 && n - k - 1 <= 0;
+  });
+  if (noResidualDf.length)
+    warnings.push(
+      `${noResidualDf.join(', ')}: no residual degrees of freedom (n ≤ predictors + 1), so R² is not ` +
+        'informative and adjusted R² is undefined.',
+    );
+  const adjRSquared = rSquared.map((r2, j) => {
+    if (r2 === null) return null;
+    const dfRes = n - m.preds[j].length - 1;
+    return dfRes > 0 ? 1 - ((1 - r2) * (n - 1)) / dfRes : NaN;
+  });
   const indirectEffects = totalEffects.map((row, i) => row.map((v, j) => v - pathCoef[i][j]));
 
   const fSquare: (number | null)[][] = Array.from({ length: J }, () => new Array(J).fill(null));
@@ -1136,7 +1334,12 @@ export function estimatePls(
     });
   }
 
-  const R = X.map((a) => X.map((b) => corStd(a, b)));
+  warnings.push(...modeBCollinearityWarnings(m, R));
+  if (plsc.problems.length)
+    warnings.push(
+      `The PLSc solution is not admissible: ${plsc.problems.join(' ')} cSEM drops such solutions from its bootstrap.`,
+    );
+  const htmtChecks = htmtChecked(m, R);
   const vifOuter = new Array<number>(X.length).fill(1);
   m.blocks.forEach((b) => {
     const v = vifDiag(b.map((a) => b.map((c) => R[a][c])));
@@ -1159,8 +1362,8 @@ export function estimatePls(
     adjRSquared,
     constructCor: C,
     quality: quality(m, R, st.rhoA, loadings, core.w),
-    htmt: htmtOf(m, R),
-    htmt2: htmt2Of(m, R),
+    htmt: htmtChecks.htmt,
+    htmt2: htmtChecks.htmt2,
     fit: hasNonlinearTerms(spec)
       ? { saturated: NO_DISCREPANCIES, estimated: NO_DISCREPANCIES }
       : modelFit(m, R, st),
@@ -1173,17 +1376,13 @@ export function estimatePls(
       normality: cramerVonMises(scores[m.constructs.indexOf(k.from)]),
     })),
     fSquare,
+    definitions: BUILTIN_PLS_DEFINITIONS,
     vifInner,
     vifOuter,
     scores,
     droppedRows: dropped,
     ...(spec.weights ? { samplingWeights: spec.weights } : {}),
-    ...(plsc.problems.length
-      ? {
-          warnings: [
-            `The PLSc solution is not admissible: ${plsc.problems.join(' ')} cSEM drops such solutions from its bootstrap.`,
-          ],
-        }
-      : {}),
+    ...(warnings.length ? { warnings } : {}),
+    ...(htmtChecks.notes.length ? { notes: htmtChecks.notes } : {}),
   };
 }

@@ -54,17 +54,17 @@
       {
         "from": "Image",
         "to": "Satisfaction",
-        "est": 0.594327895705084
+        "est": 0.594327895705083
       },
       {
         "from": "Expectation",
         "to": "Satisfaction",
-        "est": 0.214089923404855
+        "est": 0.214089923404856
       },
       {
         "from": "Image²",
         "to": "Satisfaction",
-        "est": 0.016360978792128
+        "est": 0.0163609787921279
       }
     ],
     "loadings": [
@@ -128,7 +128,7 @@
       {
         "construct": "Image",
         "indicator": "IMAG1",
-        "est": 0.33133954146383
+        "est": 0.331339541463829
       },
       {
         "construct": "Image",
@@ -182,20 +182,36 @@
       }
     ],
     "r2": {
-      "Satisfaction": 0.520305137755053
+      "Satisfaction": 0.520305137755052
     },
-    "alpha": null,
-    "rhoC": null,
-    "ave": null,
-    "rhoA": null,
+    "alpha": {
+      "Image": 0.722834595427083,
+      "Expectation": 0.451902555978064,
+      "Satisfaction": 0.779195021918597
+    },
+    "rhoC": {
+      "Image": 0.818300220005065,
+      "Expectation": 0.733185786473585,
+      "Satisfaction": 0.871435344553055
+    },
+    "ave": {
+      "Image": 0.477941324286313,
+      "Expectation": 0.48045304816388,
+      "Satisfaction": 0.693225608919912
+    },
+    "rhoA": {
+      "Image": 0.745192362831138,
+      "Expectation": 0.461187954938139,
+      "Satisfaction": 0.781369569198842
+    },
     "htmt": null
   },
   "tolerance": 1e-05,
   "versions": {
-    "lavaan": "0.6.16",
-    "seminr": "2.3.4",
-    "cSEM": "0.5.0",
-    "plspm": "0.5.1",
-    "R": "4.3.1"
+    "lavaan": "0.7.3",
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "plspm": "0.6.0",
+    "R": "4.6.2"
   }
 }

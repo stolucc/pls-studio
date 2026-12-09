@@ -6,11 +6,13 @@
 
 import type { MisfitResult } from '../rengine/misfit';
 import { cholesky, invert, invertPD, logDetPD, symEigen, zeros, type Mat } from './linalg';
-import { compileModel, extractColumns, htmt2Of, htmtOf, type CompiledModel } from './pls';
+import { compileModel, extractColumns, htmtChecked, type CompiledModel } from './pls';
 import { bisect, chisqCdf, mean, ncChisqCdf, normalP } from './stats';
 import {
   deltaMatrix,
   gammaADF,
+  gammaFixedX,
+  gammaNT,
   mm,
   quad,
   t as tp,
@@ -256,6 +258,11 @@ interface CbModel {
   covariates: number[];
   /** Ψ entries fixed at sample values (covariates), set per sample by bindSample(). */
   fixedPsi: { i: number; j: number; value: number }[];
+  /**
+   * fixed.x = FALSE (lavaan's choice for GLS and ULS): the covariates' variances and their covariances among
+   * themselves are free parameters instead of being held at the sample values (freeCovariates()).
+   */
+  freeX?: boolean;
   /** Loadings / regressions held at given values instead of estimated (user-fixed values; MIIV-2SLS variance step). */
   fixedCoef?: (ParamDef & { value: number })[];
   /** Measurement-error covariances held at given values. */
@@ -461,7 +468,7 @@ function addCovariances(
 
 /** Fix covariate (co)variances at the values of this sample covariance matrix. */
 export function bindSample(cm: CbModel, S: Mat): CbModel {
-  if (cm.covariates.length === 0) return cm;
+  if (cm.covariates.length === 0 || cm.freeX) return cm;
   // User-fixed covariances stay; covariate (co)variances take this sample's values.
   const fixedPsi: CbModel['fixedPsi'] = cm.fixedPsi.filter(
     (f) => !(cm.covariates.includes(f.i) && cm.covariates.includes(f.j)),
@@ -472,6 +479,29 @@ export function bindSample(cm: CbModel, S: Mat): CbModel {
       fixedPsi.push({ i: a, j: b, value: S[cm.m.blocks[a][0]][cm.m.blocks[b][0]] });
     }
   return { ...cm, fixedPsi };
+}
+
+/**
+ * fixed.x = FALSE: estimate the covariates' variances and the covariances among the covariates (they still do
+ * not covary with exogenous latent variables), as lavaan does for GLS and ULS. Idempotent.
+ */
+export function freeCovariates(cm: CbModel): CbModel {
+  if (cm.covariates.length === 0 || cm.freeX) return cm;
+  const isCovPair = (f: { i: number; j: number }) =>
+    cm.covariates.includes(f.i) && cm.covariates.includes(f.j);
+  const params = cm.params.slice();
+  const xs = [...cm.covariates].sort((a, b) => a - b);
+  for (let a = 0; a < xs.length; a++)
+    for (let b = a; b < xs.length; b++) params.push({ kind: 'lvcov', i: xs[a], j: xs[b] });
+  return { ...cm, params, fixedPsi: cm.fixedPsi.filter((f) => !isCovPair(f)), freeX: true };
+}
+
+/** Least-squares estimators treat covariates as random (fixed.x = FALSE); the ML family holds them at the sample values. */
+export const fixedXFor = (estimator: CbEstimator) => estimator !== 'GLS' && estimator !== 'ULS';
+
+/** The model as the estimator fits it to this sample: covariates bound to S (fixed.x) or freed. */
+export function modelFor(cm: CbModel, S: Mat, estimator: CbEstimator): CbModel {
+  return fixedXFor(estimator) ? bindSample(cm, S) : freeCovariates(cm);
 }
 
 interface Matrices {
@@ -680,7 +710,12 @@ function startValues(cm: CbModel, S: Mat, strategy: StartStrategy = 'fabin'): nu
     if (d.kind === 'loading') return lambda.get(d.i) ?? 1;
     if (d.kind === 'hoLoading') return 1;
     if (d.kind === 'regression') return 0;
-    if (d.kind === 'lvcov') return d.i === d.j ? scale[d.i] : 0;
+    if (d.kind === 'lvcov') {
+      if (d.i === d.j) return scale[d.i];
+      // fixed.x = FALSE: two covariates start at their sample covariance.
+      const xs = cm.freeX ? cm.covariates : [];
+      return xs.includes(d.i) && xs.includes(d.j) ? S[m.blocks[d.i][0]][m.blocks[d.j][0]] : 0;
+    }
     if (d.kind === 'rescov') return 0;
     if (strategy === 'simple') return 0.5 * S[d.i][d.i];
     const l = lambda.get(d.i) ?? 1;
@@ -741,7 +776,10 @@ export function fitCb(cm: CbModel, S: Mat, init?: number[], maxIter = 500): CbCo
   const attempts: CbCore[] = [];
   const tryStart = (th: number[] | undefined, strategy: StartStrategy) => {
     try {
-      const c = { ...fitCbFrom(cm, S, th ?? startValues(cm, S, strategy), maxIter), start: strategy };
+      const c = {
+        ...fitCbFrom(cm, S, th ?? startValues(cm, S, strategy), maxIter),
+        start: strategy,
+      };
       attempts.push(c);
       return c.converged && proper(c);
     } catch {
@@ -985,7 +1023,7 @@ export function fitEstimator(
   init?: number[],
   maxIter = 500,
 ): CbCore {
-  const cm = bindSample(cm0, S);
+  const cm = modelFor(cm0, S, estimator);
   if (estimator !== 'GLS' && estimator !== 'ULS') return fitCb(cm, S, init, maxIter);
   const pairs = vechPairs(cm.p);
   const V =
@@ -1022,9 +1060,24 @@ export interface CbModeration {
  * mean-centred items (Marsh, Wen & Hau 2004): the i-th indicator of the
  * predictor times the i-th indicator of the moderator, in listed order.
  */
-export function prepareCb(data: Dataset, spec: ModelSpec, missing: MissingTreatment) {
-  const mods = spec.moderations ?? [];
+export function prepareCb(data: Dataset, spec: ModelSpec, missing: MissingTreatment): CbInput {
   if (data.moments && data.cols.length === 0) return matrixInput(data, spec);
+  // Mean replacement shrinks every variance and covariance of an indicator with missing values
+  // (lavaan has no such option): CB-SEM deletes incomplete cases instead, as lavaan's default.
+  const input = prepareRaw(data, spec, missing === 'mean' ? 'casewise' : missing);
+  if (missing === 'mean' && input.dropped > 0)
+    input.warnings.push(meanReplacementNote(input.dropped));
+  return input;
+}
+
+/** The warning when a CB-SEM run with mean replacement chosen deleted incomplete cases instead. */
+export const meanReplacementNote = (dropped: number) =>
+  `Mean replacement is not used for CB-SEM (it shrinks the variances and covariances of the indicators with ` +
+  `missing values, and lavaan has no such option): ${dropped} incomplete ${dropped === 1 ? 'case was' : 'cases were'} ` +
+  'deleted (casewise, as lavaan’s default). For all the observed values choose FIML (R engine) under Missing values.';
+
+function prepareRaw(data: Dataset, spec: ModelSpec, missing: MissingTreatment): CbInput {
+  const mods = spec.moderations ?? [];
   if (mods.length === 0) {
     const cm = buildCbModel(spec);
     const { cols, dropped } = extractColumns(data, cm.m, missing);
@@ -1095,10 +1148,17 @@ export interface CbInput {
   /** Covariance matrix with divisor N, in model indicator order. */
   SN: Mat;
   n: number;
-  /** ADF Γ in model vech order, or null when unavailable (matrix input without NACOV). */
+  /**
+   * ADF Γ in model vech order, or null when unavailable (matrix input without NACOV). With observed
+   * covariates (fixed.x) this is lavaan's conditional Γ (gammaFixedX), used by MLM / MLMV and MLR's h1 trace.
+   */
   gamma: () => Mat | null;
+  /** The unconditional ADF Γ (raw data only): MLR's first-order meat is built from the cases' full scores. */
+  gammaFull?: () => Mat;
   dropped: number;
   moderations: CbModeration[];
+  /** Warnings about the data step (mean replacement refused). */
+  warnings: string[];
 }
 
 function rawInput(
@@ -1108,6 +1168,19 @@ function rawInput(
   moderations: CbModeration[],
 ): CbInput {
   let cache: Mat | null = null;
+  let cacheFull: Mat | null = null;
+  const centred = () =>
+    cols.map((c) => {
+      const m = mean(c);
+      return c.map((v) => v - m);
+    });
+  const xIdx = cm.covariates.map((j) => cm.m.blocks[j][0]);
+  // Observed covariates (fixed.x): lavaan 0.7 uses Γ of the y-residuals given x,
+  // with zero rows for the covariate moments (gammaFixedX).
+  const gamma = () => {
+    if (!cache) cache = gammaFixedX(centred(), xIdx, vechPairs(cols.length));
+    return cache;
+  };
   return {
     cm,
     cols,
@@ -1115,15 +1188,12 @@ function rawInput(
     n: cols[0]?.length ?? 0,
     dropped,
     moderations,
-    gamma: () => {
-      if (!cache) {
-        const centred = cols.map((c) => {
-          const m = mean(c);
-          return c.map((v) => v - m);
-        });
-        cache = gammaADF(centred, vechPairs(cols.length)).Gamma;
-      }
-      return cache;
+    warnings: [],
+    gamma,
+    gammaFull: () => {
+      if (xIdx.length === 0) return gamma();
+      if (!cacheFull) cacheFull = gammaADF(centred(), vechPairs(cols.length)).Gamma;
+      return cacheFull;
     },
   };
 }
@@ -1160,7 +1230,7 @@ function matrixInput(data: Dataset, spec: ModelSpec): CbInput {
         pairs.map(([c, d]) => mom.nacov![pos(idx[a], idx[b])][pos(idx[c], idx[d])]),
       )
     : null;
-  return { cm, cols: null, SN, n, gamma: () => G, dropped: 0, moderations: [] };
+  return { cm, cols: null, SN, n, gamma: () => G, dropped: 0, moderations: [], warnings: [] };
 }
 
 // ---------- test statistics and fit indices ----------
@@ -1168,6 +1238,8 @@ function matrixInput(data: Dataset, spec: ModelSpec): CbInput {
 interface TestStats {
   chisq: number;
   baselineChisq: number;
+  /** ULS: lavaan's "standard" statistic (N − 1)·F_ULS, which has no reference distribution. */
+  ulsChisq?: number;
   /** Robust traces (MLM/MLMV/MLR): tr(UΓ), tr((UΓ)²) for model and baseline. */
   trU?: number;
   trU2?: number;
@@ -1200,12 +1272,14 @@ function fitIndices(
 ): CbFit {
   const p = cm.p;
   const npar = cm.params.length;
-  // fixed.x: covariate (co)variances are not data moments for the model.
-  const kx = cm.covariates.length;
+  // fixed.x: covariate (co)variances are not data moments for the model (fixed.x = FALSE: they are).
+  const kx = cm.freeX ? 0 : cm.covariates.length;
+  // The baseline model keeps the covariates' (co)variances free (lavaan, either fixed.x).
+  const kxB = cm.covariates.length;
   const pstar = (p * (p + 1)) / 2 - (kx * (kx + 1)) / 2;
   const df = pstar - npar;
   const { chisq, baselineChisq } = ts;
-  const baselineDf = pstar - (p - kx);
+  const baselineDf = (p * (p + 1)) / 2 - (kxB * (kxB + 1)) / 2 - (p - kxB);
   const cfi = cfiOf(chisq, df, baselineChisq, baselineDf);
   const tli = tliOf(chisq, df, baselineChisq, baselineDf);
   // Least-squares estimators work with N − 1 throughout (as lavaan).
@@ -1249,10 +1323,9 @@ function fitIndices(
     }
   }
   const fit: CbFit = {
-    // ULS χ² has no reference distribution (lavaan reports no p-value).
     chisq,
     df,
-    pvalue: df > 0 && estimator !== 'ULS' ? 1 - chisqCdf(chisq, df) : NaN,
+    pvalue: df > 0 ? 1 - chisqCdf(chisq, df) : NaN,
     baselineChisq,
     baselineDf,
     cfi,
@@ -1311,6 +1384,28 @@ function fitIndices(
 
 // ---------- inference per estimator ----------
 
+/**
+ * Browne's (1984) residual-based statistic with the normal-theory weight W = ½Dᵀ(S⁻¹⊗S⁻¹)D (lavaan's
+ * lav_test_browne, adf = FALSE, with N − 1): (N − 1)·[rᵀWr − rᵀWΔ(ΔᵀWΔ)⁻¹ΔᵀWr]. The residuals r are
+ * projected off the columns of Δ, so for a model linear in its parameters (the baseline) any r = s − Δψ
+ * gives the same value, and r = s may be passed.
+ */
+function browneNT(W: Mat, r: number[], Delta: Mat, n: number): number {
+  const Wr = W.map((row) => dot(row, r));
+  const DtWr = tp(Delta).map((col) => dot(col, Wr));
+  const A = quad(Delta, W);
+  let projected: number;
+  try {
+    projected = dot(DtWr, solveSym(A, DtWr));
+  } catch {
+    return NaN;
+  }
+  const stat = (n - 1) * (dot(r, Wr) - projected);
+  return stat < 0 && stat > -1e-8 ? 0 : stat;
+}
+
+const solveSym = (A: Mat, b: number[]) => invert(A).map((row) => dot(row, b));
+
 interface Inference {
   cov: Mat | null;
   ts: TestStats;
@@ -1323,6 +1418,7 @@ function inference(
   core: CbCore,
   n: number,
   estimator: CbEstimator,
+  gammaFullOf?: () => Mat,
 ): Inference {
   const p = cm.p;
   const pairs = vechPairs(p);
@@ -1339,44 +1435,49 @@ function inference(
       return null;
     }
   };
-  const sandwichCov = (Ainv: Mat, B: Mat) => mm(mm(Ainv, B), Ainv).map((r) => r.map((v) => v / n));
+  const sandwichCov = (Ainv: Mat, B: Mat, divisor = n) =>
+    mm(mm(Ainv, B), Ainv).map((r) => r.map((v) => v / divisor));
 
   // Independence (baseline) model: Σ_b = diag(ψ) for outcomes; covariates keep their
   // sample (co)variances (fixed.x). Δ_b has one column per free variance.
   const xInd = new Set(cm.covariates.map((j) => cm.m.blocks[j][0]));
   const yInd = Array.from({ length: p }, (_, i) => i).filter((i) => !xInd.has(i));
   const Db: Mat = pairs.map(([i, j]) => yInd.map((k) => (i === j && i === k ? 1 : 0)));
-  const fixedB = pairs.map(([i, j]) => (xInd.has(i) && xInd.has(j) ? S[i][j] : 0));
 
   if (estimator === 'GLS' || estimator === 'ULS') {
+    // (fixed.x = FALSE: the covariates are random, so their (co)variances are data moments with
+    // free parameters, in the model and in the baseline.)
+    const Wnt = weightNT(Sinv, pairs);
     const V =
-      estimator === 'GLS'
-        ? weightNT(Sinv, pairs)
-        : pairs.map((_, a) => pairs.map((__, b) => (a === b ? 1 : 0)));
+      estimator === 'GLS' ? Wnt : pairs.map((_, a) => pairs.map((__, b) => (a === b ? 1 : 0)));
     const E = quad(Delta, V);
     const Einv = inv(E);
-    let cov: Mat | null = null;
-    if (Einv) {
-      // lavaan's "standard" SEs for both least-squares estimators: (ΔᵀVΔ)⁻¹ / (N − 1).
-      // For ULS this is not a sampling variance; use bootstrapping for inference.
-      cov = Einv.map((r) => r.map((v) => v / (n - 1)));
+    // Baseline: free variances of the outcomes and a free covariance block of the covariates.
+    const xBlock = pairs.flatMap(([i, j], a) => (xInd.has(i) && xInd.has(j) ? [a] : []));
+    const DbLS: Mat = pairs.map(([i, j], a) => [
+      ...yInd.map((k) => (i === j && i === k ? 1 : 0)),
+      ...xBlock.map((b) => (a === b ? 1 : 0)),
+    ]);
+    if (estimator === 'GLS') {
+      // lavaan's GLS defaults (se = "standard", test = "standard"): (ΔᵀVΔ)⁻¹ / (N − 1) and (N − 1)·F_GLS.
+      const cov = Einv && Einv.map((r) => r.map((v) => v / (n - 1)));
+      return { cov, ts: { chisq: (n - 1) * core.F, baselineChisq: browneNT(Wnt, s, DbLS, n) } };
     }
-    const sAdj = s.map((v, a) => v - fixedB[a]);
-    const psiB = inv(quad(Db, V))!.map((row) =>
-      dot(
-        row,
-        tp(Db).map((col) =>
-          dot(
-            col,
-            V.map((r) => dot(r, sAdj)),
-          ),
-        ),
-      ),
-    );
-    const rB = sAdj.map((v, a) => v - dot(Db[a], psiB));
-    const fB = rB.reduce((acc, v, a) => acc + v * dot(V[a], rB), 0);
-    // Test statistic (N − 1)·F with F = rᵀVr on the unbiased covariance matrix.
-    return { cov, ts: { chisq: (n - 1) * core.F, baselineChisq: (n - 1) * fB } };
+    // ULS, lavaan ≥ 0.6.17 defaults: se = "robust.sem.nt", the sandwich
+    // (ΔᵀΔ)⁻¹ Δᵀ Γ_NT Δ (ΔᵀΔ)⁻¹ / (N − 1) with the normal-theory Γ of the (unbiased) S,
+    // and test = "browne.residual.nt", Browne's (1984) residual-based statistic
+    // with the normal-theory weight, (N − 1)·[rᵀWr − rᵀWΔ(ΔᵀWΔ)⁻¹ΔᵀWr],
+    // for the model and for the baseline (fit indices use it, as fitMeasures does).
+    const cov = Einv && sandwichCov(Einv, quad(Delta, gammaNT(S, pairs)), n - 1);
+    const r = s.map((v, a) => v - sigma[a]);
+    return {
+      cov,
+      ts: {
+        chisq: browneNT(Wnt, r, Delta, n),
+        baselineChisq: browneNT(Wnt, s, DbLS, n),
+        ulsChisq: (n - 1) * core.F,
+      },
+    };
   }
 
   // ML family
@@ -1440,8 +1541,11 @@ function inference(
   const Esym = Eobs.map((r, a) => r.map((v, b) => (v + Eobs[b][a]) / 2));
   const EobsInv = inv(Esym);
   const r = s.map((v, a) => v - sigma[a]);
+  // The first-order meat is the cross-product of the cases' scores at the model: built from the
+  // unconditional Γ (with covariates, the h1 trace below still uses the conditional Γ, as lavaan does).
+  const GammaFull = gammaFullOf ? gammaFullOf() : Gamma;
   const meatOf = (Wm: Mat, Dm: Mat, resid: number[]) => {
-    const G2 = Gamma.map((row, a) => row.map((v, b) => v + resid[a] * resid[b]));
+    const G2 = GammaFull.map((row, a) => row.map((v, b) => v + resid[a] * resid[b]));
     return quad(mm(Wm, Dm), G2);
   };
   const B0 = meatOf(W, Delta, r);
@@ -1554,8 +1658,8 @@ export function estimateCb(
   const S = covForEstimator(input.SN, n, estimator);
   const singular = notPositiveDefinite(S, input.cm.m.indicatorNames);
   if (singular) throw new Error(singular);
-  const cm = bindSample(input.cm, S);
-  const kx = cm.covariates.length;
+  const cm = modelFor(input.cm, S, estimator);
+  const kx = cm.freeX ? 0 : cm.covariates.length;
   const df = (cm.p * (cm.p + 1)) / 2 - (kx * (kx + 1)) / 2 - cm.params.length;
   if (df < 0)
     throw new Error(
@@ -1577,12 +1681,24 @@ export function estimateCb(
   const X = core.X;
   const st = standardized(cm, X);
   const { m } = cm;
-  const warnings: string[] = [];
+  const warnings: string[] = [...input.warnings];
   if (!core.converged)
     warnings.push(`The optimizer did not converge after ${core.iterations} iterations.`);
 
-  const { cov, ts } = inference(cm, S, input.gamma, core, n, estimator);
+  const { cov, ts } = inference(cm, S, input.gamma, core, n, estimator, input.gammaFull);
   if (!cov) warnings.push('Standard errors are unavailable: the information matrix is singular.');
+  const notes: string[] = [];
+  if (estimator === 'ULS')
+    notes.push(
+      `ULS (as lavaan ≥ 0.6.17): standard errors are robust (sandwich with the normal-theory Γ, se = "robust.sem.nt"); ` +
+        `χ² and the fit indices use Browne's residual-based test (test = "browne.residual.nt"). ` +
+        `The plain ULS statistic (N − 1)·F = ${ts.ulsChisq!.toFixed(3)} has no reference distribution.`,
+    );
+  if (cm.freeX)
+    notes.push(
+      `${estimator} treats the covariates as random (lavaan's fixed.x = FALSE for least squares): their variances ` +
+        'and covariances are estimated.',
+    );
 
   const name = (i: number) => m.indicatorNames[i];
   const lv = (j: number) => m.constructs[j];
@@ -1779,6 +1895,8 @@ export function estimateCb(
   const proxyAll = scoreProxies(X.L, X.C, X.Sigma, m.blocks);
   const proxies = m.blocks.map((b, j) => (b.length >= 2 ? proxyAll[j] : null));
   const Sc = S.map((r, i) => r.map((v, j) => v / Math.sqrt(S[i][i] * S[j][j])));
+  const htmtChecks = htmtChecked(m, Sc);
+  notes.push(...htmtChecks.notes);
   const residualCor = S.map((r, i) =>
     r.map(
       (v, j) =>
@@ -1806,12 +1924,13 @@ export function estimateCb(
     reliability,
     proxies,
     residualCor,
-    htmt: htmtOf(m, Sc),
-    htmt2: htmt2Of(m, Sc),
+    htmt: htmtChecks.htmt,
+    htmt2: htmtChecks.htmt2,
     vcov: cov,
     moderations,
     warnings,
     droppedRows: dropped,
+    ...(notes.length ? { notes } : {}),
   };
 }
 

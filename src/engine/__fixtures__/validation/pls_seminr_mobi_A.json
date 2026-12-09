@@ -137,7 +137,7 @@
       {
         "from": "Expectation",
         "to": "Satisfaction",
-        "est": 0.0625228695392279
+        "est": 0.0625228695392276
       },
       {
         "from": "Quality",
@@ -167,14 +167,14 @@
       {
         "from": "Complaints",
         "to": "Loyalty",
-        "est": 0.0669260690288725
+        "est": 0.0669260690288726
       }
     ],
     "loadings": [
       {
         "construct": "Image",
         "indicator": "IMAG1",
-        "est": 0.745208072912949
+        "est": 0.74520807291295
       },
       {
         "construct": "Image",
@@ -194,7 +194,7 @@
       {
         "construct": "Image",
         "indicator": "IMAG5",
-        "est": 0.744452429374381
+        "est": 0.744452429374382
       },
       {
         "construct": "Expectation",
@@ -249,7 +249,7 @@
       {
         "construct": "Value",
         "indicator": "PERV1",
-        "est": 0.9022112012067
+        "est": 0.902211201206701
       },
       {
         "construct": "Value",
@@ -264,7 +264,7 @@
       {
         "construct": "Satisfaction",
         "indicator": "CUSA2",
-        "est": 0.84702145983508
+        "est": 0.847021459835081
       },
       {
         "construct": "Satisfaction",
@@ -336,7 +336,7 @@
       {
         "construct": "Quality",
         "indicator": "PERQ1",
-        "est": 0.213175042168098
+        "est": 0.213175042168097
       },
       {
         "construct": "Quality",
@@ -432,19 +432,19 @@
       "Loyalty": 0.47239896289838
     },
     "rhoC": {
-      "Image": 0.818878673073352,
+      "Image": 0.818878673073353,
       "Expectation": 0.733235558500388,
       "Quality": 0.904692421911212,
       "Value": 0.917975411373379,
       "Satisfaction": 0.871253232708246,
       "Complaints": 1,
-      "Loyalty": 0.721705555704493
+      "Loyalty": 0.721705555704492
     },
     "ave": {
       "Image": 0.478353944254275,
       "Expectation": 0.480446180089243,
       "Quality": 0.576650002533362,
-      "Value": 0.848439886703621,
+      "Value": 0.848439886703622,
       "Satisfaction": 0.693095056441265,
       "Complaints": 1,
       "Loyalty": 0.517304726174129
@@ -453,7 +453,7 @@
       "Image": 0.740328516388614,
       "Expectation": 0.462054887723249,
       "Quality": 0.884246470668523,
-      "Value": 0.854996336790827,
+      "Value": 0.854996336790828,
       "Satisfaction": 0.78910157619656,
       "Complaints": 1,
       "Loyalty": 0.745733723579514
@@ -568,10 +568,10 @@
   },
   "tolerance": 1e-05,
   "versions": {
-    "lavaan": "0.6.16",
-    "seminr": "2.3.2",
-    "cSEM": "0.5.0",
-    "plspm": "0.5.1",
-    "R": "4.3.1"
+    "lavaan": "0.7.3",
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "plspm": "0.6.0",
+    "R": "4.6.2"
   }
 }

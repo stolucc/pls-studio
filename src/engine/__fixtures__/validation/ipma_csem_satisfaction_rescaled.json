@@ -105,7 +105,7 @@
       },
       {
         "name": "EXPE",
-        "importance": 0.310253613177039,
+        "importance": 0.31025361317704,
         "performance": 75.4012240557192
       },
       {
@@ -143,7 +143,7 @@
       },
       {
         "name": "imag4",
-        "importance": 0.087248770024206,
+        "importance": 0.0872487700242061,
         "performance": 69.6571428571429
       },
       {
@@ -158,7 +158,7 @@
       },
       {
         "name": "expe2",
-        "importance": 0.0651208967004938,
+        "importance": 0.0651208967004939,
         "performance": 75.96
       },
       {
@@ -203,22 +203,22 @@
       },
       {
         "name": "val1",
-        "importance": 0.0907677070329242,
+        "importance": 0.090767707032924,
         "performance": 70.52
       },
       {
         "name": "val2",
-        "importance": 0.0909048924439683,
+        "importance": 0.0909048924439681,
         "performance": 76.92
       },
       {
         "name": "val3",
-        "importance": 0.0659236500011776,
+        "importance": 0.0659236500011774,
         "performance": 71.16
       },
       {
         "name": "val4",
-        "importance": 0.0816745491968621,
+        "importance": 0.0816745491968619,
         "performance": 64.68
       },
       {
@@ -265,11 +265,11 @@
   },
   "tolerance": 1e-05,
   "versions": {
-    "lavaan": "0.6.16",
-    "seminr": "2.3.2",
-    "cSEM": "0.5.0",
-    "plspm": "0.5.1",
-    "R": "4.3.1",
+    "lavaan": "0.7.3",
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "plspm": "0.6.0",
+    "R": "4.6.2",
     "MIIVsem": "0.5.8"
   }
 }

@@ -108,7 +108,7 @@ function compare(res: PlsResult, ref: Record<string, Ref | number>) {
     }
 }
 
-describe('estimatePls vs seminr 2.3.2 (mobi data)', () => {
+describe('estimatePls vs seminr 2.6.0 (mobi data)', () => {
   it('matches all Mode A results', () => {
     const ref = JSON.parse(readFileSync(fx('mobi_modeA.json'), 'utf8'));
     const res = estimatePls(data, mobiModel('A'));

@@ -70,7 +70,7 @@ interface LavParam {
   'std.all': number;
 }
 
-describe.each(Object.keys(MODELS))('estimateCb vs lavaan 0.6 (%s)', (name) => {
+describe.each(Object.keys(MODELS))('estimateCb vs lavaan 0.7.3 (%s)', (name) => {
   const ref = JSON.parse(readFileSync(fx(`${name}.json`), 'utf8'));
   const res = estimateCb(data, MODELS[name]);
 
@@ -98,10 +98,14 @@ describe.each(Object.keys(MODELS))('estimateCb vs lavaan 0.6 (%s)', (name) => {
       // slightly short of the optimum we reach (see the chi-square check), so
       // parameters are compared loosely. small_cb is well conditioned: strict.
       const tol = name === 'mobi_cb' ? 2e-3 : 5e-5;
-      near(`est ${label}`, mine!.est, p.est, tol);
+      // mobi_cb's Value and Satisfaction regressions lie on a nearly flat ridge (SE ≈ 24): lavaan 0.7.3 stops
+      // a little further along it than 0.6.16 did (its χ² is higher than ours, checked below), so those
+      // estimates are compared to a thousandth of their standard error.
+      const estTol = name === 'mobi_cb' ? Math.max(tol, 1e-3 * p.se) : tol;
+      near(`est ${label}`, mine!.est, p.est, estTol);
       near(`std ${label}`, mine!.std, p['std.all'], tol);
       if (p.se > 0) {
-        near(`se ${label}`, mine!.se!, p.se, (name === 'mobi_cb' ? 2e-3 : 1e-4) * p.se);
+        near(`se ${label}`, mine!.se!, p.se, (name === 'mobi_cb' ? 5e-3 : 1e-4) * p.se);
         near(`z ${label}`, mine!.z!, p.z!, name === 'mobi_cb' ? 2e-2 : 5e-3);
         near(`p ${label}`, mine!.p!, p.pvalue!, tol);
       }

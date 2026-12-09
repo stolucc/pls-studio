@@ -69,12 +69,12 @@
       {
         "from": "Expectation",
         "to": "Satisfaction",
-        "est": 0.168475120598775
+        "est": 0.168475120598774
       },
       {
         "from": "Value",
         "to": "Satisfaction",
-        "est": 0.316338741148844
+        "est": 0.316338741148845
       },
       {
         "from": "Image × Expectation",
@@ -86,7 +86,7 @@
       {
         "construct": "Image",
         "indicator": "IMAG1",
-        "est": 0.763198107155366
+        "est": 0.763198107155365
       },
       {
         "construct": "Image",
@@ -183,7 +183,7 @@
       {
         "construct": "Expectation",
         "indicator": "CUEX2",
-        "est": 0.498695592062774
+        "est": 0.498695592062773
       },
       {
         "construct": "Expectation",
@@ -217,7 +217,7 @@
       }
     ],
     "r2": {
-      "Satisfaction": 0.593503065829677
+      "Satisfaction": 0.593503065829678
     },
     "alpha": {
       "Image": 0.722834595427083,
@@ -247,10 +247,10 @@
   },
   "tolerance": 1e-05,
   "versions": {
-    "lavaan": "0.6.16",
-    "seminr": "2.3.2",
-    "cSEM": "0.5.0",
-    "plspm": "0.5.1",
-    "R": "4.3.1"
+    "lavaan": "0.7.3",
+    "seminr": "2.6.0",
+    "cSEM": "0.7.1",
+    "plspm": "0.6.0",
+    "R": "4.6.2"
   }
 }
