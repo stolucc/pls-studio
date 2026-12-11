@@ -8,9 +8,10 @@
 #   - NCA 5.x (current): the outlier lists (nca_outliers changed in 5.0: it now
 #     also lists CR-FDH corner points that do not move the scope).
 #   - NCA 4.0.2: the effect sizes and p-values with a case removed. NCA 5 draws
-#     its permutations from a random offset (not reproducible) and counts
-#     p = (k + 1) / (R + 1); the card follows NCA 4.0.2's reproducible test
-#     (sample i after set.seed(i)), as the card's main fixture reference.json.
+#     its permutations from a random offset (not reproducible); the card draws
+#     NCA 4.0.2's reproducible samples (sample i after set.seed(i)) and counts
+#     p = (b + 1) / (R + 1) as NCA 5 does, computed here from 4.0.2's
+#     permutation distribution (as the card's main fixture reference.json).
 #   R_LIBS=/path/to/nca5:/path/to/lib Rscript scripts/validation/nca-outliers.R
 #   R_LIBS=/path/to/nca4.0.2:/path/to/lib Rscript scripts/validation/nca-outliers.R
 
@@ -19,6 +20,11 @@ suppressPackageStartupMessages({
   library(NCA)
 })
 data(nca.example)
+
+# The permutation p-value as the card computes it, (b + 1) / (R + 1) with b the permuted effect sizes at least as
+# large as the observed one (Phipson & Smyth 2010; NCA 5 counts it so too). From NCA 4.0.2's reproducible permutation
+# distribution (sample i drawn after set.seed(i)), whose own p-value is b / R with a floor of 1 / R.
+p_plus_one <- function(test) (sum(!(test$data < test$observed)) + 1) / (length(test$data) + 1)
 
 rep <- 100
 ceilings <- c("ce_fdh", "cr_fdh")
@@ -30,9 +36,9 @@ effects <- function(d, j) {
   list(
     n = nrow(d),
     ce = p["Effect size", "ce_fdh"],
-    pce = p["p-value", "ce_fdh"],
+    pce = p_plus_one(m$tests[[1]]$ce_fdh),
     cr = p["Effect size", "cr_fdh"],
-    pcr = p["p-value", "cr_fdh"]
+    pcr = p_plus_one(m$tests[[1]]$cr_fdh)
   )
 }
 

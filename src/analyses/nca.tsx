@@ -319,7 +319,7 @@ export function NcaView({ r }: { r: NcaResult }) {
           c(effectLabel(k.crFdh)),
           c(k.accuracy === null ? null : `${fmt(k.accuracy, 1)}%`),
         ])}
-        note={`Dul (2016): X is necessary for ${r.y} in degree when there is an empty space in the upper left of the scatter. Effect size d = ceiling zone / scope (0.1 medium, 0.3 large); ${r.permutations ? `p from ${r.permutations} permutations (Dul et al. 2020; p < .05 and d ≥ 0.1 are the usual criteria)` : 'no permutation test'}. CE-FDH: step-function ceiling; CR-FDH: a regression through its corner points.`}
+        note={`Dul (2016): X is necessary for ${r.y} in degree when there is an empty space in the upper left of the scatter. Effect size d = ceiling zone / scope (0.1 medium, 0.3 large); ${r.permutations ? `p = (b + 1) / (R + 1) from R = ${r.permutations} permutations, b of them at least as large as the observed effect (Dul et al. 2020; Phipson & Smyth 2010, as NCA 5; p < .05 and d ≥ 0.1 are the usual criteria)` : 'no permutation test'}. CE-FDH: step-function ceiling; CR-FDH: a regression through its corner points.`}
       />
       <div className="mc-grid">
         {r.conditions.map((k) => (

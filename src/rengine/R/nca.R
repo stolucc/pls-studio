@@ -8,13 +8,21 @@
 # in desktop R. Default corner (upper left), empirical scope.
 
 PS_NCA_FUNCTIONS <- c(
-  "# CE-FDH corner points (peers): moving right, every point higher than all before it.",
+  "# CE-FDH corner points (peers), as NCA's p_peers: the cases sorted by x, then y; moving right, every case higher",
+  "# than the last peer is one, replacing peers at practically the same x; a case equal to the last peer is kept too",
+  "# (tied cases count once each in the CR-FDH regression).",
+  "nca_equal <- function(a, b) abs(a - b) <= min(abs(a), abs(b)) / 1e6",
   "nca_peers <- function(x, y) {",
-  "  o <- order(x); xs <- x[o]; ys <- y[o]",
+  "  o <- order(x, y); xs <- x[o]; ys <- y[o]",
   "  px <- xs[1]; py <- ys[1]",
-  "  for (i in seq_along(xs)[-1]) if (ys[i] > py[length(py)]) {",
-  "    # (NCA: a point at practically the same x as the previous corner replaces it)",
-  "    if (abs(xs[i] - px[length(px)]) <= min(abs(xs[i]), abs(px[length(px)])) / 1e6) { px <- px[-length(px)]; py <- py[-length(py)] }",
+  "  for (i in seq_along(xs)[-1]) {",
+  "    k <- length(px)",
+  "    x_eq <- nca_equal(px[k], xs[i]); y_eq <- nca_equal(py[k], ys[i])",
+  "    if (!(ys[i] > py[k] || (x_eq && y_eq))) next",
+  "    while (k > 0 && x_eq && !y_eq) {",
+  "      px <- px[-k]; py <- py[-k]; k <- k - 1",
+  "      if (k > 0) { x_eq <- nca_equal(px[k], xs[i]); y_eq <- nca_equal(py[k], ys[i]) }",
+  "    }",
   "    px <- c(px, xs[i]); py <- c(py, ys[i])",
   "  }",
   "  cbind(X = px, Y = py)",
@@ -35,7 +43,8 @@ PS_NCA_FUNCTIONS <- c(
   "  s <- c(min(x), max(x), min(y), max(y)); area <- (s[2] - s[1]) * (s[4] - s[3])",
   "  p <- nca_peers(x, y)",
   "  ce <- if (nrow(p) > 1) sum((p[-1, 1] - s[1]) * (p[-1, 2] - p[-nrow(p), 2])) else 0",
-  "  if (nrow(p) > 2) { f <- coef(lm(p[, 2] ~ p[, 1])); a <- unname(f[1]); b <- unname(f[2]); cr <- nca_area_above(a, b, s)",
+  "  # (CR-FDH: OLS through the peers, tied ones included, once there are two distinct peers, as NCA's p_nca_cr_fdh)",
+  "  if (nrow(unique(p)) > 1) { f <- coef(lm(p[, 2] ~ p[, 1])); a <- unname(f[1]); b <- unname(f[2]); cr <- nca_area_above(a, b, s)",
   "    above <- if (is.na(b) || b < 0) NaN else sum(y - (b * x + a) > 1e-7) } else { a <- NA; b <- NA; cr <- 0; above <- 0 }",
   "  list(scope = s, area = area, peers = p, ce = ce / area, cr = cr / area, intercept = a, slope = b, above = above)",
   "}",
@@ -45,7 +54,9 @@ PS_NCA_FUNCTIONS <- c(
   "  if (rep <= 720) { while (length(unique(s)) < rep) { set.seed(length(s)); s[[length(s) + 1]] <- sample(1:h, h, replace = FALSE) }; s <- unique(s) }",
   "  s",
   "}",
-  "nca_p <- function(obs, sims, rep) max(1 - mean(sims < obs), 1 / rep)",
+  "# p = (b + 1) / (R + 1), b the permuted effect sizes at least as large as the observed one (Phipson & Smyth 2010,",
+  "# as NCA 5 counts it): the observed data are one of the arrangements, so p is never 0 and the test keeps its level.",
+  "nca_p <- function(obs, sims) (sum(!(sims < obs)) + 1) / (length(sims) + 1)",
   "# Bottleneck table: the X level (percentage of its range) needed for Y levels 0, 10, ..., 100% of its range.",
   "nca_bottleneck <- function(r) {",
   "  s <- r$scope; yl <- s[3] + (0:10) / 10 * (s[4] - s[3])",
@@ -107,8 +118,8 @@ PS_NCA_OUTLIER_FUNCTIONS <- c(
   "      c(s$ce, s$cr)",
   "    })",
   "    sims <- do.call(rbind, sims)",
-  "    out[\"p_ce_fdh\"] <- nca_p(q$ce, sims[, 1][!is.na(sims[, 1])], rep)",
-  "    out[\"p_cr_fdh\"] <- nca_p(q$cr, sims[, 2][!is.na(sims[, 2])], rep)",
+  "    out[\"p_ce_fdh\"] <- nca_p(q$ce, sims[, 1][!is.na(sims[, 1])])",
+  "    out[\"p_cr_fdh\"] <- nca_p(q$cr, sims[, 2][!is.na(sims[, 2])])",
   "  }",
   "  out",
   "}"
@@ -142,11 +153,7 @@ ps_nca <- function(req_json, export = FALSE) {
           rep
         ),
         "  sims <- do.call(rbind, sims)",
-        sprintf(
-          "  r$p <- c(ce_fdh = nca_p(r$ce, sims[, 1][!is.na(sims[, 1])], %d), cr_fdh = nca_p(r$cr, sims[, 2][!is.na(sims[, 2])], %d))",
-          rep,
-          rep
-        )
+        "  r$p <- c(ce_fdh = nca_p(r$ce, sims[, 1][!is.na(sims[, 1])]), cr_fdh = nca_p(r$cr, sims[, 2][!is.na(sims[, 2])]))"
       )
     },
     "  r$bottleneck <- nca_bottleneck(r); r$n <- length(y); r$x <- x; r$y <- y",

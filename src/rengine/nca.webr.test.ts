@@ -1,6 +1,6 @@
 // Necessary condition analysis in webR against the NCA package in desktop R
 // (scripts/validation/nca.R; NCA itself cannot load in the browser's R):
-// effect sizes, permutation p-values, accuracy, the CR-FDH line and the
+// effect sizes, permutation p-values ((b + 1) / (R + 1), from NCA 4.0.2's reproducible permutations), accuracy, the CR-FDH line and the
 // bottleneck tables on NCA's own example. Run with npm run test:webr.
 
 import { readFileSync } from 'node:fs';
@@ -42,6 +42,41 @@ it('equals the NCA package (CE-FDH, CR-FDH, permutation test, bottlenecks)', asy
   expect(await ncaScriptR(data, ['Individualism'], 'Innovation performance', 100)).toContain(
     'nca_peers <- function(x, y)',
   );
+}, 900_000);
+
+// scripts/validation/nca_discrete.R (NCA 5.0.2): discrete data with tied corner points, which NCA keeps in the CR-FDH
+// regression (X1), and a condition with exactly two distinct peers, through which NCA still draws the line (X2).
+const discreteRef = JSON.parse(
+  readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'discrete.json'), 'utf8'),
+);
+it('the permutation p-value is (b + 1) / (R + 1), so never 0: no permutation reaches a perfect ceiling', async () => {
+  // y never above x (an empty upper-left triangle); shuffling y breaks that in every permutation, so b = 0
+  const n = 40;
+  const x = Float64Array.from({ length: n }, (_, i) => i / (n - 1));
+  const y = Float64Array.from(x, (v, i) => v * (0.3 + (0.7 * ((i * 7) % 10)) / 9));
+  const r = await ncaR({ names: ['x', 'y'], cols: [x, y] }, ['x'], 'y', 99);
+  expect(r.conditions[0].p!.ce_fdh).toBeCloseTo(1 / 100, 12);
+  expect(r.conditions[0].p!.cr_fdh).toBeCloseTo(1 / 100, 12);
+});
+
+it('discrete data: tied peers and two peers as the NCA package', async () => {
+  const d = discreteRef.data as { names: string[]; cols: number[][] };
+  const discrete = { names: d.names, cols: d.cols.map((c) => Float64Array.from(c)) };
+  for (const c of discreteRef.conditions) {
+    const [o] = (await ncaR(discrete, [c.x], c.y, 100)).conditions;
+    expect(o.ceFdh, c.x).toBeCloseTo(c.ce[0], 10);
+    expect(o.crFdh, c.x).toBeCloseTo(c.cr[0], 10);
+    expect(o.slope!, c.x).toBeCloseTo(c.slope[0], 10);
+    expect(o.intercept!, c.x).toBeCloseTo(c.intercept[0], 10);
+    expect(o.accuracy!, c.x).toBeCloseTo(c.accuracy[0], 10);
+    expect(o.peers.x, c.x).toHaveLength(c.peers);
+    // (p from NCA 5's effect sizes of the card's reproducible permutations, scripts/validation/nca_discrete.R:
+    // NCA 5's own test draws them from a random offset)
+    expect(o.p!.ce_fdh, `${c.x} ${c.y}: p CE-FDH`).toBeCloseTo(c.pce, 12);
+    expect(o.p!.cr_fdh, `${c.x} ${c.y}: p CR-FDH`).toBeCloseTo(c.pcr, 12);
+    expect(o.bottleneck.map((b) => bottleneckText(b.crFdh))).toEqual(c.bottleneckCr);
+    expect(o.bottleneck.map((b) => bottleneckText(b.ceFdh))).toEqual(c.bottleneckCe);
+  }
 }, 900_000);
 
 // scripts/validation/nca-outliers.R: the lists from nca_outliers() (NCA 5), the
