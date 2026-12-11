@@ -11,6 +11,7 @@ export default tseslint.config(
       'public/**',
       'reports/**',
       '.stryker-tmp/**',
+      '**/.venv/**',
       'server/**',
       'src/generated/**',
       'scripts/webr/**',

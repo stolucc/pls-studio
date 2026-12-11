@@ -2,7 +2,7 @@ module github.com/stolucc/pls-studio/helper
 
 go 1.27.0
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 // Single-binary helper that runs PLS Studio's calculations in desktop R.
 // External dependencies: the tray library (macOS / Windows builds) and, on
