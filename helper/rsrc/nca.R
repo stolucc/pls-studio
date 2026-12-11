@@ -164,7 +164,7 @@ ps_nca <- function(req_json, export = FALSE) {
   )
   inputs <- list(data = fr$data)
   report <- c(
-    "t(sapply(res, function(r) c(d_ce_fdh = r$ce, d_cr_fdh = r$cr, p = if (is.null(r$p)) NA else r$p)))",
+    "t(sapply(res, function(r) c(d_ce_fdh = r$ce, d_cr_fdh = r$cr, p = if (is.null(r[[\"p\"]])) NA else r[[\"p\"]])))",
     "lapply(res, `[[`, \"bottleneck\")"
   )
   if (outliers) {
@@ -185,7 +185,8 @@ ps_nca <- function(req_json, export = FALSE) {
       intercept = if (is.na(r$intercept)) NULL else r$intercept,
       slope = if (is.na(r$slope)) NULL else r$slope,
       accuracy = if (is.nan(r$above)) NULL else 100 * (r$n - r$above) / r$n,
-      p = if (is.null(r$p)) NULL else as.list(r$p),
+      # (r[["p"]]: without permutations there is no p, and r$p would match r$peers by partial name)
+      p = if (is.null(r[["p"]])) NULL else as.list(r[["p"]]),
       peers = list(x = unname(r$peers[, 1]), y = unname(r$peers[, 2])),
       points = list(x = utils::head(r$x, 3000), y = utils::head(r$y, 3000)),
       bottleneck = lapply(
