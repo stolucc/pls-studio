@@ -17,8 +17,8 @@ import {
   serializeProject,
   type Settings,
   toSpec,
-  validateModel,
 } from './project';
+import { validateModel } from './validate';
 
 const data = {
   names: ['a1', 'a2', 'b1', 'c1'],

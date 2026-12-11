@@ -8,12 +8,8 @@ import type { FigureInput } from '../../figure/render';
 import { buildFigureInput } from '../../figure/build';
 import { canvasLabelSize, placeFigureLabels } from '../../figure/labels';
 import { setFigureSource } from '../../figure/source';
-import {
-  constantDrawn,
-  impliedIntercepts,
-  validateModel,
-  type ModelState,
-} from '../../model/project';
+import { constantDrawn, impliedIntercepts, type ModelState } from '../../model/project';
+import { validateModel } from '../../model/validate';
 import type { PlacedModel } from '../../placement';
 import { useStore, type Results, type Selection, type Tool } from '../../store';
 import { indicatorLabels } from '../../diagramLabels';

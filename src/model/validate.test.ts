@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_SETTINGS,
-  validateModel,
-  type Construct,
-  type ModelState,
-  type Settings,
-} from './project';
+import { DEFAULT_SETTINGS, type Construct, type ModelState, type Settings } from './project';
+import { validateModel } from './validate';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
 import type { Dataset } from '../engine/types';
 

@@ -14,10 +14,10 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type Construct,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import { plsRequest } from '../rengine/pls';
 import { useStore } from '../store';
 import { menuFor } from './canvasMenu';

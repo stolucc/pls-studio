@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { categoriesOf } from '../io';
 import { withGroupNames, type CbResultR } from '../rengine/lavaan';
-import {
-  DEFAULT_SETTINGS,
-  parseProject,
-  serializeProject,
-  validateModel,
-  type ModelState,
-} from './project';
+import { DEFAULT_SETTINGS, parseProject, serializeProject, type ModelState } from './project';
+import { validateModel } from './validate';
 
 const data = {
   names: ['a1', 'a2', 'a3', 'school'],

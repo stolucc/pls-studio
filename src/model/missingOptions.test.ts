@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MissingTreatment } from '../engine/types';
-import {
-  DEFAULT_SETTINGS,
-  parseProject,
-  serializeProject,
-  validateModel,
-  type ModelState,
-} from './project';
+import { DEFAULT_SETTINGS, parseProject, serializeProject, type ModelState } from './project';
+import { validateModel } from './validate';
 
 const col = () => Float64Array.from({ length: 100 }, (_, i) => (i * 7919) % 13);
 const data = { names: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'], cols: Array.from({ length: 6 }, col) };

@@ -4,7 +4,8 @@ import type { McDesign, McEstimator, McParceling } from '../engine/montecarlo';
 import type { PopulationSpec } from '../engine/population';
 import type { CbResult } from '../engine/cbsem';
 import type { PlsResult } from '../engine/types';
-import { impliedMainEffects, type ModelState } from './project';
+import { impliedMainEffects } from './impliedMainEffects';
+import type { ModelState } from './project';
 
 export const ESTIMATOR_CHOICES: McEstimator[] = [
   // PLS with each construct in its model mode (factors mode A, composites mode B), path weighting.

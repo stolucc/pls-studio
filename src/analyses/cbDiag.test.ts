@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_SETTINGS,
-  parseModelState,
-  toSpec,
-  validateModel,
-  type ModelState,
-} from '../model/project';
+import { DEFAULT_SETTINGS, parseModelState, toSpec, type ModelState } from '../model/project';
+import { validateModel } from '../model/validate';
 import { cbRequest } from '../rengine/lavaan';
 import { compareModelsRequest, epcCounts, epcVerdict, type EpcRow } from '../rengine/cbDiag';
 import { dvClass, dvClassChi2, LOCALFIT_TESTS } from '../rengine/cbDiag';

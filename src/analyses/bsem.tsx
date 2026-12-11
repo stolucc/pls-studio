@@ -12,7 +12,8 @@ import { ChartFrame } from '../components/ChartFrame';
 import { c, Table, type Row } from '../components/results/Table';
 import { fmt } from '../format';
 import { namesIn, parseExpr } from '../model/expr';
-import { labelUses, toSpec, validateModel } from '../model/project';
+import { labelUses, toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import { useCompute } from '../rengine/compute';
 import type {
   BsemLoop,

@@ -10,11 +10,11 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type DataInfo,
   type ModelState,
   type Settings,
 } from './model/project';
+import { validateModel } from './model/validate';
 import { covarianceDataset } from './data/covariance';
 import { datasetCsv } from './data/datasetCsv';
 import type { Dataset } from './engine/types';

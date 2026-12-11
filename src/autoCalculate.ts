@@ -1,6 +1,6 @@
 // Recalculate by itself: shortly after the model changes, when the setting is on and the model can be estimated.
 
-import { validateModel } from './model/project';
+import { validateModel } from './model/validate';
 import { resultsKey, useStore, type State } from './store';
 
 /** Whether a run is due for this state; `tried` is the last model it ran for, so a failure is not repeated. */

@@ -9,9 +9,9 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import {
   AIR_S,
   DEM_S,

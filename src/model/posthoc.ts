@@ -5,7 +5,8 @@
 
 import type { CbResult } from '../engine/cbsem';
 import type { MisfitMi, SarisDecision } from '../rengine/misfit';
-import { newId, type Correlation, type ModelState, type Path } from './project';
+import { newId } from './newId';
+import type { Correlation, ModelState, Path } from './project';
 
 export interface PostHocModification {
   id: string;

@@ -1,6 +1,7 @@
 import { ComputeSettings, GpuSettings } from '../ComputeSettings';
 import { KEEP_INADMISSIBLE_NOTE, STUDENTIZED_INNER } from '../../engine/bootstrap';
-import { validateModel, type Settings } from '../../model/project';
+import { type Settings } from '../../model/project';
+import { validateModel } from '../../model/validate';
 import { useStore } from '../../store';
 import { OrderedPicker } from '../OrderedPicker';
 import { OrdinalSuggestion } from './OrdinalSuggestion';

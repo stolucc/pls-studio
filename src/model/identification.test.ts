@@ -5,13 +5,8 @@ import {
   isolatedTwoIndicatorFactor,
   parameterCount,
 } from './identification';
-import {
-  DEFAULT_SETTINGS,
-  validateModel,
-  type Construct,
-  type ModelState,
-  type Settings,
-} from './project';
+import { DEFAULT_SETTINGS, type Construct, type ModelState, type Settings } from './project';
+import { validateModel } from './validate';
 
 const C = (id: string, indicators: string[], extra: Partial<Construct> = {}): Construct => ({
   id,

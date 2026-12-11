@@ -3,9 +3,9 @@ import {
   DEFAULT_SETTINGS,
   parseProject,
   serializeProject,
-  validateModel,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import { estimateMiiv } from './miiv';
 import {
   buildPopulation,

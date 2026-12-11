@@ -5,7 +5,8 @@
 import { useState } from 'react';
 import type { CbEstimator } from '../engine/cbsem';
 import { extent, fmt } from '../format';
-import { toSpec, validateModel } from '../model/project';
+import { toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import {
   farOut,
   flaggedCases,

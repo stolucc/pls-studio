@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCb } from '../engine/cbsem';
-import { DEFAULT_SETTINGS, toSpec, validateModel } from '../model/project';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import { makeMimicExample } from './mimic';
 
 describe('MIMIC example (social participation; Jöreskog & Sörbom, Schumacker & Lomax)', () => {

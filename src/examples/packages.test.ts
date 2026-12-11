@@ -5,10 +5,10 @@ import { factorCodes } from '../io';
 import {
   DEFAULT_SETTINGS,
   toSpec,
-  validateModel,
   unconfirmedUncorrelated,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import { processGraph } from '../process/fromModel';
 import { R_PACKAGES } from '../rengine/bridge';
 import {

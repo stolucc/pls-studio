@@ -38,7 +38,8 @@ describe('held and labelled parameter values typed in the dialogs', () => {
 
 describe('values per group in the model check', () => {
   it('need groups, and one entry per group', async () => {
-    const { DEFAULT_SETTINGS, validateModel } = await import('./project');
+    const { DEFAULT_SETTINGS } = await import('./project');
+    const { validateModel } = await import('./validate');
     const { parseLavaanSyntax } = await import('./syntax');
     const { model } = parseLavaanSyntax('f =~ y1 + y2 + y3');
     const f = model.constructs[0].id;

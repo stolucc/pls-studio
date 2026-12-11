@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { fmt } from '../format';
 import type { ModelSpec, PlsOptions } from '../engine/types';
 import { layoutCcaDiagram } from '../model/ccaDiagram';
-import { toSpec, validateModel, type Settings } from '../model/project';
+import { toSpec, type Settings } from '../model/project';
+import { validateModel } from '../model/validate';
 import { BOX_RX, hexagonVertices } from '../geometry';
 import {
   blindfoldTargets,
