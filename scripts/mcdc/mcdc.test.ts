@@ -3,6 +3,8 @@
 // (Chilenski & Miller 1994; Hayhurst et al. 2001, NASA/TM-2001-210876).
 
 import { transformSync } from '@babel/core';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { analyseDecision, mergeRecords, pct, summarise } from './analyse.mjs';
 import { babelOptions, collectDecisions, inScope } from './plugin.mjs';
@@ -188,5 +190,78 @@ describe('the analysis', () => {
     expect(inScope('src/engine/pls.test.ts', inc, exc)).toBe(false);
     expect(inScope('src/engine/__fixtures__/x.ts', inc, exc)).toBe(false);
     expect(inScope('src/components/App.tsx', inc, exc)).toBe(false);
+  });
+});
+
+// The R side (scripts/mcdc/r/runtime.R), run in desktop R when there is one: the same records for the same code.
+const hasR = spawnSync('Rscript', ['--version']).status === 0;
+
+/** Runs `body` in R after loading the R recorder; returns what it printed. */
+function inR(body: string): string {
+  const runtime = JSON.stringify(join(__dirname, 'r', 'runtime.R'));
+  const r = spawnSync('Rscript', ['--vanilla', '-e', `source(${runtime})\n${body}`], {
+    encoding: 'utf8',
+  });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stdout;
+}
+const printEvaluations =
+  'for (k in sort(ls(.mcdc$evaluations))) cat(k, sort(.mcdc$evaluations[[k]]), "\\n")';
+
+describe.runIf(hasR)('the R instrumentation', () => {
+  it('keeps the results and short-circuiting, records conditions under &&, || and !, and counts while loops', () => {
+    const out = inR(
+      [
+        'f <- tempfile(fileext = ".R")',
+        'writeLines(c(',
+        '  "f <- function(a, b, c = NULL) {",',
+        '  "  m <- matrix(1:4, 2); x <- m[, 1]",',
+        "  \"  if (a && (b || !is.null(c))) 'yes' else 'no'\",",
+        '  "}",',
+        '  "g <- function(n) { i <- 0; while (i < n && i < 3) i <- i + 1; q <- quote(a && b); fm <- y ~ a; list(i, q) }"',
+        '), f)',
+        'mcdc_source(f, "t.R")',
+        'cat(f(TRUE, TRUE), f(TRUE, FALSE), f(FALSE, TRUE), f(TRUE, FALSE, 1), "\\n")',
+        'r <- g(5); cat(r[[1]], deparse(r[[2]]), "\\n")',
+        'cat(vapply(.mcdc$decisions[["t.R"]], function(d) paste(d$line, d$conditions, d$source), ""), sep = "\\n")',
+        printEvaluations,
+      ].join('\n'),
+    );
+    expect(out.trim().split('\n')).toEqual([
+      'yes no no yes ',
+      // (quoted code is left as written)
+      '3 a && b ',
+      '3 3 a && (b || !is.null(c))',
+      '5 2 i < n && i < 3',
+      't.R:0 0--:0 100:1 101:0 11-:1 ',
+      // (i < n never false for g(5): the loop ends on i < 3)
+      't.R:1 10:0 11:1',
+    ]);
+  });
+
+  it("records code kept as text when ps_run runs it, in the script's own environment", () => {
+    const out = inR(
+      [
+        'PS_T_FUNCTIONS <- c("t_pos <- function(x) {", "  if (x > k || is.na(x)) 1 else 0", "}")',
+        '.mcdc$origin$PS_T_FUNCTIONS <- "src/rengine/R/t.R"',
+        'mcdc_text("PS_T_FUNCTIONS", PS_T_FUNCTIONS)',
+        'lines <- mcdc_lines(c("k <- 2", PS_T_FUNCTIONS, "r <- c(t_pos(3), t_pos(1))"))',
+        'cat(lines, sep = "\\n")',
+        'env <- new.env(); eval(parse(text = lines), env); cat(env$r, "\\n")',
+        printEvaluations,
+      ].join('\n'),
+    );
+    expect(out.trim().split('\n')).toEqual([
+      'k <- 2',
+      '.mcdcDefine("PS_T_FUNCTIONS", environment())',
+      'r <- c(t_pos(3), t_pos(1))',
+      '1 0 ',
+      'src/rengine/R/t.R#PS_T_FUNCTIONS:0 00:0 1-:1',
+    ]);
+  });
+
+  it('leaves alone a vector that is not only function definitions', () => {
+    const out = inR('cat(is.null(mcdc_text("PS_X", c("x <- 1", "if (x > 0) print(x)"))), "\\n")');
+    expect(out.trim()).toBe('TRUE');
   });
 });

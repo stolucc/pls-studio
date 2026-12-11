@@ -16,6 +16,7 @@
     "test:server": "cd server && npm test",
     "test:coverage": "vitest run --coverage",
     "test:mcdc": "rm -rf reports/mcdc && vitest run --config vitest.mcdc.config.ts; node scripts/mcdc/report.mjs",
+    "test:mcdc:r": "node scripts/mcdc/r/run.mjs",
     "server": "cd server && npm run dev",
     "test:webr": "WEBR_TESTS=1 vitest run webr.test",
     "test:native": "WEBR_TESTS=1 PS_NATIVE_R=1 vitest run webr.test",

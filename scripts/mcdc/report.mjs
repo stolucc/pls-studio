@@ -2,9 +2,11 @@
 // (scripts/mcdc/scope.mjs), run or not, with the evaluations the tests recorded (MCDC_DIR, default
 // reports/mcdc/records). Prints coverage per area and in total, writes reports/mcdc/mcdc.json (every decision that
 // falls short, with the conditions whose independent effect no test showed), and with --min <percent> exits 1 when
-// the share of conditions shown independent is below it.
+// the share of conditions shown independent is below it. With --r, the report on the R bridge instead
+// (scripts/mcdc/r/run.mjs; records and report in reports/mcdc-r, per R file): its decision tables come with the
+// records, since the R workers register every file's decisions when they source it.
 //
-//   node scripts/mcdc/report.mjs [--records <dir>] [--min <percent>] [--gaps <file substring>]
+//   node scripts/mcdc/report.mjs [--r] [--records <dir>] [--min <percent>] [--gaps <file substring>]
 
 import { globSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,25 +18,29 @@ const arg = (name) => {
   const i = process.argv.indexOf(name);
   return i < 0 ? undefined : process.argv[i + 1];
 };
-const recordsDir = arg('--records') ?? process.env.MCDC_DIR ?? 'reports/mcdc/records';
+const rMode = process.argv.includes('--r');
+const outDir = rMode ? 'reports/mcdc-r' : 'reports/mcdc';
+const recordsDir = arg('--records') ?? process.env.MCDC_DIR ?? `${outDir}/records`;
 const min = arg('--min') === undefined ? undefined : Number(arg('--min'));
 const gapsFor = arg('--gaps');
 
-const files = [...new Set(MCDC_INCLUDE.flatMap((g) => globSync(g)))]
-  .filter((f) => inScope(f, MCDC_INCLUDE, MCDC_EXCLUDE))
-  .sort();
-const decisions = Object.fromEntries(
-  files.map((f) => [f, collectDecisions(readFileSync(f, 'utf8'), f)]),
-);
 const records = existsSync(recordsDir)
   ? readdirSync(recordsDir)
       .filter((f) => f.endsWith('.json'))
       .map((f) => JSON.parse(readFileSync(join(recordsDir, f), 'utf8')))
   : [];
-const { evaluations } = mergeRecords(records);
-const { files: perFile, total } = summarise(decisions, evaluations);
+const merged = mergeRecords(records);
 
-const area = (f) => f.split('/').slice(0, 2).join('/');
+function typeScriptDecisions() {
+  const files = [...new Set(MCDC_INCLUDE.flatMap((g) => globSync(g)))]
+    .filter((f) => inScope(f, MCDC_INCLUDE, MCDC_EXCLUDE))
+    .sort();
+  return Object.fromEntries(files.map((f) => [f, collectDecisions(readFileSync(f, 'utf8'), f)]));
+}
+const decisions = rMode ? merged.decisions : typeScriptDecisions();
+const { files: perFile, total } = summarise(decisions, merged.evaluations);
+
+const area = (f) => (rMode ? f.split('/').pop() : f.split('/').slice(0, 2).join('/'));
 const areas = {};
 for (const [f, s] of Object.entries(perFile)) {
   const a = (areas[area(f)] ??= {
@@ -59,7 +65,9 @@ console.log(
   '(both: decisions seen true and false; MC/DC: conditions shown to decide the outcome on their own; full: decisions with every condition shown)',
 );
 if (!records.length)
-  console.log(`No records in ${recordsDir}: run the instrumented tests first (npm run test:mcdc).`);
+  console.log(
+    `No records in ${recordsDir}: run the instrumented tests first (npm run ${rMode ? 'test:mcdc:r' : 'test:mcdc'}).`,
+  );
 
 if (gapsFor) {
   for (const [f, s] of Object.entries(perFile)) {
@@ -73,8 +81,8 @@ if (gapsFor) {
   }
 }
 
-mkdirSync('reports/mcdc', { recursive: true });
-writeFileSync('reports/mcdc/mcdc.json', JSON.stringify({ total, areas, files: perFile }, null, 1));
+mkdirSync(outDir, { recursive: true });
+writeFileSync(`${outDir}/mcdc.json`, JSON.stringify({ total, areas, files: perFile }, null, 1));
 
 if (min !== undefined && pct(total.conditionsCovered, total.conditions) < min) {
   console.error(

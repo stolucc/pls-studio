@@ -92,10 +92,14 @@ export function helperLibrary(): string {
   );
 }
 
-/** Start `size` R workers on the bridge in `root/src/rengine/R`; one call at a time per worker, calls queued across them. */
+/**
+ * Start `size` R workers on the bridge in `root/src/rengine/R`; one call at a time per worker, calls queued across them.
+ * MCDC_R_BRIDGE names another bridge directory: the one scripts/mcdc/r/run.mjs makes, which sources the same files
+ * with their decisions recorded.
+ */
 export async function startNativePool(root: string, size: number): Promise<NativePool> {
   const script = join(root, 'helper', 'r', 'worker.R');
-  const bridgeDir = join(root, 'src', 'rengine', 'R');
+  const bridgeDir = process.env.MCDC_R_BRIDGE || join(root, 'src', 'rengine', 'R');
   const library = helperLibrary();
   const workers = Array.from({ length: size }, () => new Worker(script, bridgeDir, library));
   const [{ r }] = await Promise.all(workers.map((w) => w.start()));
