@@ -24,12 +24,11 @@ import {
   settingChanges,
   type RunOptions,
 } from './runHash';
-import { METHOD_LABEL } from './runCard';
+import { METHOD_LABEL } from './methodLabel';
 import type { SnapshotResult } from './snapshot';
 import { addAnalysis, addFrozenCard, updateFrozenCard, useAnalyses } from './store';
 
 export { runCards, openedFromVersion, type RunCard, type RunOptions } from './runHash';
-export { runAnalysis } from './runCard';
 
 /** The version id of the model on the Model tab as it is now. */
 export function currentRunHash(): string {
