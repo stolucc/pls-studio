@@ -45,7 +45,8 @@ it('equals the NCA package (CE-FDH, CR-FDH, permutation test, bottlenecks)', asy
 }, 900_000);
 
 // scripts/validation/nca_discrete.R (NCA 5.0.2): discrete data with tied corner points, which NCA keeps in the CR-FDH
-// regression (X1), and a condition with exactly two distinct peers, through which NCA still draws the line (X2).
+// regression (X1), a condition with exactly two distinct peers, through which NCA still draws the line (X2), and a
+// steep CR-FDH line that leaves the scope at its bottom and its top, so the ceiling zone is cut at both ends (X3).
 const discreteRef = JSON.parse(
   readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'discrete.json'), 'utf8'),
 );

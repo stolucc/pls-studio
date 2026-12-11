@@ -26,7 +26,12 @@ y2[c(5, 11)] <- 7
 y3 <- ifelse(x2 < 5, pmin(y, 2), pmin(y, 6))
 y3[1] <- 3
 y3[5] <- 7
-d <- data.frame(X1 = x1, X2 = x2, Y = y, Y2 = y2, Y3 = y3)
+# (x3, y4: a steep CR-FDH line that leaves the scope at its bottom, left of the smallest x, and at its top, left of the
+# largest x: the ceiling zone is cut at both ends)
+set.seed(7)
+x3 <- round(runif(n) * 9) + 1
+y4 <- round(pmin(10, (x3 - 3) * 1.6 + 2) * runif(n)^0.4 + runif(n)) + 1
+d <- data.frame(X1 = x1, X2 = x2, Y = y, Y2 = y2, Y3 = y3, X3 = x3, Y4 = y4)
 stopifnot(packageVersion("NCA") >= "5.0.0")
 rep <- 100
 # NCA 4.0.2's permutation samples (p_test): sample i after set.seed(i); with rep <= 720, duplicates replaced
@@ -80,7 +85,7 @@ one <- function(x, outcome) {
 out <- list(
   version = as.character(packageVersion("NCA")),
   data = list(names = names(d), cols = unname(lapply(d, unname))),
-  conditions = list(one("X1", "Y"), one("X2", "Y2"), one("X2", "Y3"))
+  conditions = list(one("X1", "Y"), one("X2", "Y2"), one("X2", "Y3"), one("X3", "Y4"))
 )
 write(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "src/engine/__fixtures__/nca/discrete.json")
 cat("written: peers", vapply(out$conditions, `[[`, 0, "peers"), "distinct", vapply(out$conditions, `[[`, 0, "distinctPeers"), "\n")
