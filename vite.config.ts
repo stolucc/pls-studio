@@ -169,7 +169,37 @@ export default defineConfig({
   // The slow webR tests (src/rengine/webrSlow.ts: slowIt, and files named *.slow.webr.test.ts) run with WEBR_SLOW set
   // (npm run validate:evidence, npm run test:webr:all); the webR files start slowest first (src/validation/webrSequencer.ts).
   // The webR files of desktop-only packages (src/validation/evidenceRuns.json `desktop`) run only in desktop R (PS_NATIVE_R).
+  // Branch coverage (npm run test:coverage): every area held at least where it stands (measured 2026-12-09, rounded
+  // down), so coverage cannot fall; raise a minimum when tests are added. The statistical engine, the model and the R
+  // bridge's TypeScript side are held to MC/DC as well (npm run test:mcdc, scripts/mcdc).
+  // (rengine is measured without the webR tests, which need R: its R side is covered by them, not counted here.)
   test: {
+    coverage: {
+      provider: 'istanbul',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/*.test.*', '**/__fixtures__/**', '**/*.d.ts'],
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: 'reports/coverage',
+      thresholds: {
+        branches: 69,
+        'src/engine/**': { branches: 89 },
+        'src/model/**': { branches: 89 },
+        'src/process/**': { branches: 90 },
+        'src/measurement/**': { branches: 89 },
+        'src/data/**': { branches: 91 },
+        'src/figure/**': { branches: 90 },
+        'src/lessons/**': { branches: 88 },
+        'src/reporting/**': { branches: 79 },
+        'src/cloud/**': { branches: 75 },
+        'src/analyses/**': { branches: 68 },
+        'src/report/**': { branches: 70 },
+        'src/examples/**': { branches: 71 },
+        'src/components/**': { branches: 52 },
+        'src/rengine/**': { branches: 49 },
+        'src/validation/**': { branches: 50 },
+        'src/replication/**': { branches: 45 },
+      },
+    },
     environment: 'node',
     setupFiles: ['src/validation/setup.ts', 'src/testNetwork.ts'],
     testTimeout: process.env.STRYKER_SLOW ? 1_800_000 : 60_000,
