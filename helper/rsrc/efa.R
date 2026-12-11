@@ -120,7 +120,7 @@ ps_efa <- function(req_json, export = FALSE) {
     map = "k <- which.min(map)  # Velicer's minimum average partial"
   )
   call <- if (pca) {
-    sprintf("principal(X, nfactors = k, rotate = \"%s\"%s)", rotation, carg)
+    sprintf("principal(R, nfactors = k, rotate = \"%s\", n.obs = n%s)", rotation, if (listwise) "" else ", np.obs = n_pairs")
   } else if (lav) {
     sprintf(
       "lapply(seq(min(%d, k), k), function(m) efa(X, nfactors = m, rotation = list(\"%s\"%s), %s, output = \"lavaan\"))",
@@ -136,7 +136,7 @@ ps_efa <- function(req_json, export = FALSE) {
       ), collapse = ", ")
     )
   } else {
-    sprintf("fa(X, nfactors = k, fm = \"%s\", rotate = \"%s\"%s)", fm, rotation, carg)
+    sprintf("fa(R, nfactors = k, n.obs = n%s, fm = \"%s\", rotate = \"%s\")", if (listwise) "" else ", np.obs = n_pairs", fm, rotation)
   }
   what <- if (criterion == "fixed") {
     sprintf("%d %s", k, unit)
@@ -169,6 +169,16 @@ ps_efa <- function(req_json, export = FALSE) {
     } else {
       "R <- cor(X, use = \"pairwise.complete.obs\")"
     },
+    if (!listwise) {
+      c(
+        "# Pairwise deletion: each correlation rests on its own number of cases. The tests that need one N (Bartlett,",
+        "# the factor model's chi-square, RMSEA, TLI, BIC) take the harmonic mean of the pairwise sample sizes, the",
+        "# number of rows when nothing is missing; psych's default for raw data, all rows, would overstate it.",
+        "n_pairs <- pairwiseCount(X)",
+        "n <- 1 / mean(1 / n_pairs[lower.tri(n_pairs)])"
+      )
+    },
+    if (!lav) "# The solution is fitted to R (the correlations above), with that N.",
     "# Is the matrix suitable for factoring? Kaiser-Meyer-Olkin and Bartlett's test of sphericity.",
     "kmo <- KMO(R)",
     "bartlett <- cortest.bartlett(R, n = n)",
@@ -240,6 +250,7 @@ ps_efa <- function(req_json, export = FALSE) {
     rotation = rotation,
     oblique = rotation %in% PS_EFA_OBLIQUE,
     n = env$n,
+    rows = nrow(env$X),
     k = env$k,
     criterion = criterion,
     correlation = correlation,
@@ -264,7 +275,7 @@ ps_efa <- function(req_json, export = FALSE) {
       unname(E)
     }),
     kmo = list(overall = unname(env$kmo$MSA), items = unname(env$kmo$MSAi[rownames(L)])),
-    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value),
+    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = nrow(env$X)),
     eigenvalues = env$eigenvalues,
     parallel = if (is.null(par)) {
       NULL
@@ -384,7 +395,7 @@ ps_efa_lavaan <- function(env, back, method, rotation, criterion, correlation, p
     correlations = unname(R),
     residuals = unname(E),
     kmo = list(overall = unname(env$kmo$MSA), items = unname(env$kmo$MSAi[ov])),
-    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value),
+    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = nrow(env$X)),
     eigenvalues = eigen(R, symmetric = TRUE, only.values = TRUE)$values,
     parallel = if (is.null(par)) NULL else list(observed = unname(par$fa.values), simulated = unname(par$fa.sim), suggested = par$nfact, iterations = iter),
     map = list(values = unname(env$map), suggested = which.min(env$map)),

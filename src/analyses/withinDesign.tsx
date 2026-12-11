@@ -4,6 +4,7 @@
 // One-factor options keep their shape: `factors` and `cells` are present only with two or more factors.
 
 import { OrderedPicker } from '../components/OrderedPicker';
+import { ParsedTextInput } from '../components/ParsedTextInput';
 import type { WithinFactor } from '../rengine/tests';
 import { ColumnSelect, isObj, name, names } from './common';
 
@@ -17,6 +18,13 @@ export interface WithinDesign {
 
 export const MAX_WITHIN_FACTORS = 4;
 const FACTOR_NAME = /^[A-Za-z][A-Za-z0-9_.]{0,30}$/;
+
+/** A factor's level names as typed: separated by commas, each trimmed (at most 50; empty ones stay until named). */
+export const parseLevels = (text: string): string[] =>
+  text
+    .split(',')
+    .map((x) => x.trim())
+    .slice(0, 50);
 
 /** Several within factors (two or more)? */
 export const isMulti = (o: Pick<WithinDesign, 'factors'>): boolean => (o.factors?.length ?? 0) >= 2;
@@ -58,6 +66,9 @@ export function parseWithinDesign(raw: Record<string, unknown>): WithinDesign {
   };
 }
 
+/** Names no within-subject factor can take: the columns of the long data the model is fitted on (R/tests.R). */
+export const RM_RESERVED: readonly string[] = ['subject', 'y'];
+
 /** What the design still needs (null when it is complete); `reserved`: names a factor cannot take. */
 export function withinDesignBlocked(o: WithinDesign, reserved: string[] = []): string | null {
   if (!isMulti(o)) {
@@ -68,8 +79,9 @@ export function withinDesignBlocked(o: WithinDesign, reserved: string[] = []): s
   if (fs.length > MAX_WITHIN_FACTORS)
     return `At most ${MAX_WITHIN_FACTORS} within-subject factors.`;
   for (const f of fs) {
-    if (!FACTOR_NAME.test(f.name) || ['subject', 'y', ...reserved].includes(f.name))
-      return `Factor names must start with a letter, use letters, digits, _ or . only, and not be ${['subject', 'y', ...reserved].join(' or ')}.`;
+    const taken = [...RM_RESERVED, ...reserved];
+    if (!FACTOR_NAME.test(f.name) || taken.includes(f.name))
+      return `Factor names must start with a letter, use letters, digits, _ or . only, and not be ${taken.join(' or ')}.`;
     if (
       f.levels.length < 2 ||
       f.levels.some((l) => !l.trim()) ||
@@ -194,24 +206,14 @@ export function WithinDesignForm<T extends WithinDesign>({
             </div>
             <div className="field">
               <label htmlFor={`${id}-l${i}`}>Levels (comma-separated)</label>
-              <input
+              <ParsedTextInput
                 id={`${id}-l${i}`}
                 className="input"
-                value={f.levels.join(', ')}
-                onChange={(e) =>
-                  setFactors(
-                    fs.map((g, k) =>
-                      k === i
-                        ? {
-                            ...g,
-                            levels: e.target.value
-                              .split(',')
-                              .map((x) => x.trim())
-                              .slice(0, 50),
-                          }
-                        : g,
-                    ),
-                  )
+                value={f.levels}
+                parse={parseLevels}
+                print={(levels) => levels.join(', ')}
+                onChange={(levels) =>
+                  setFactors(fs.map((g, k) => (k === i ? { ...g, levels } : g)))
                 }
               />
             </div>

@@ -4,6 +4,7 @@
 
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
+import { WarningList } from '../components/results/Admissibility';
 import { c, pCell, Table } from '../components/results/Table';
 import type { GgLayer } from '../figure/ggplot';
 import { OTHER_COLOR, seriesColor } from '../figure/palette';
@@ -466,7 +467,7 @@ function ComparisonTable({ r, pct }: { r: Result; pct: number }) {
         `${pct}% CI of the difference`,
       ]}
       rows={[[c(k.aucs[0]), c(k.aucs[1]), c(stat), pCell(k.p), c(diff)]]}
-      note="DeLong, DeLong & Clarke-Pearson (1988): the difference of the two AUCs over its standard error; a small p means the curves differ in their AUC."
+      note={`DeLong, DeLong & Clarke-Pearson (1988): the difference of the two AUCs over its standard error; a small p means the curves differ in their AUC. Both curves take the main curve’s direction (${r.direction === '<' ? 'higher' : 'lower'} values mark cases), so an AUC below 0.5 means the ${paired ? 'predictor' : 'predictor in that group'} works the other way.`}
     />
   );
 }
@@ -534,6 +535,7 @@ function RocView({ r }: { r: Result }) {
         />
       )}
       <ComparisonTable r={r} pct={pct} />
+      <WarningList warnings={r.warnings} />
     </div>
   );
 }

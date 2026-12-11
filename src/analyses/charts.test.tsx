@@ -66,6 +66,15 @@ describe('chart statistics', () => {
     expect(histogram(Float64Array.from([NaN]))).toMatchObject({ bins: [], n: 0 });
     expect([0.3, 1.2, 2.2, 4, 7, 23].map(niceStep)).toEqual([0.5, 2, 2.5, 5, 10, 25]);
   });
+  it('bins a minimum that floating point puts just below the first edge (1.7 / 0.1 rounds up)', () => {
+    const h = histogram(Float64Array.from([1.7, 2.0, 2.2, 2.4, 2.5]), 8);
+    expect(h.bins.reduce((s, b) => s + b.count, 0)).toBe(5);
+    expect(h.bins[0].count).toBe(1);
+    // A value on an interior edge falls into the bin that starts there (2.2 into [2.2, 2.3), not [2.1, 2.2)).
+    const at = (from: number) => h.bins.find((b) => Math.abs(b.from - from) < 1e-9)!.count;
+    expect(at(2.2)).toBe(1);
+    expect(at(2.1)).toBe(0);
+  });
   it('computes quartiles as R does and Tukey whiskers', () => {
     const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 100];
     expect(quantileSorted(s, 0.5)).toBe(5.5);
@@ -203,6 +212,23 @@ describe('chart card', () => {
     expect(chartAnalysis.blocked(o({ kind: 'box', x: 'x', group: 'm' }), ctx(many))).toMatch(
       /group by/,
     );
+    // A text column with more than 12 categories is refused as a group (it was drawn ungrouped without a word);
+    // a bar chart counts up to 30 of its categories.
+    const letters = Array.from({ length: 31 }, (_, i) => `c${i + 1}`);
+    const text = {
+      names: ['x', 'k', 'w'],
+      cols: [
+        Float64Array.from({ length: 31 }, (_, i) => i),
+        Float64Array.from({ length: 31 }, (_, i) => (i % 13) + 1),
+        Float64Array.from({ length: 31 }, (_, i) => i + 1),
+      ],
+      categories: { k: letters.slice(0, 13), w: letters },
+    };
+    expect(chartAnalysis.blocked(o({ kind: 'box', x: 'x', group: 'k' }), ctx(text))).toMatch(
+      /group by \(at most 12\)/,
+    );
+    expect(chartAnalysis.blocked(o({ kind: 'bar', x: 'k' }), ctx(text))).toBeNull();
+    expect(chartAnalysis.blocked(o({ kind: 'bar', x: 'w' }), ctx(text))).toMatch(/at most 30/);
     expect(chartAnalysis.blocked(o({ x: 'gone' }), ctx())).toMatch(/gone/);
     expect(
       chartAnalysis.blocked(o({ kind: 'scatter', x: 'x', y: 'y', group: 't' }), ctx()),

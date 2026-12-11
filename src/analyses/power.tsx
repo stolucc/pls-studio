@@ -629,7 +629,7 @@ function PowerView({ r, o }: { r: PowerResult; o: PowerOptions }) {
           file="power-equivalence-cutoffs"
           columns={['Fit', 'T-size RMSEA', 'Conventional']}
           rows={bands}
-          note="Yuan et al.’s (2016) cutoffs, the counterparts of the conventional .01, .05, .08 and .10 adjusted for the model’s df and N (their regression equations; the same as McNeish & Wolf’s dynamic::equivTest). The CFI counterpart is on the Dynamic fit cutoffs card (equivTest)."
+          note="Yuan et al.’s (2016) cutoffs, the counterparts of the conventional .01, .05, .08 and .10 adjusted for the model’s df and N (their regression equations; the same as McNeish & Wolf’s dynamic::equivTest). N is the sample size, as in dynamic::equivTest and lavaan’s RMSEA; Yuan et al. write their formulas with n = N − 1, which moves the cutoffs and the T-size RMSEA only in the third decimal or later for N in the hundreds. The CFI counterpart is on the Dynamic fit cutoffs card (equivTest)."
         />
       </div>
     );

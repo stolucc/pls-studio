@@ -109,13 +109,14 @@ ps_glmm <- function(req_json, export = FALSE) {
     rs <- unname(fr$v[slopes])
     zf <- unname(fr$v[zif])
     prep <- c(
-      sprintf("d <- data[complete.cases(data), , drop = FALSE]  # cases with every variable"),
       if (length(categorical)) {
-        sprintf(
-          "for (v in %s) d[[v]] <- factor(d[[v]])  # categorical predictors: dummies against the first category",
-          ps_q(unname(fr$v[categorical]))
+        c(
+          "# Categorical predictors: factors with their category names, dummies against the first category",
+          vapply(categorical, function(n) ps_bt_factor_line(req, fr, n), "", USE.NAMES = FALSE)
         )
-      }
+      },
+      "d <- data[complete.cases(data), , drop = FALSE]  # cases with every variable",
+      if (length(categorical)) "d <- droplevels(d)  # (a category no complete case has gets no dummy)"
     )
   }
   if (family %in% c("poisson", "negbin", "zip", "zinb")) {
@@ -177,8 +178,12 @@ ps_glmm <- function(req_json, export = FALSE) {
       "# The random effects' variances (and covariances): lme4 gives no standard errors for them.",
       "vc <- as.data.frame(VarCorr(fit))",
       "re <- data.frame(a = vc$var1, b = ifelse(is.na(vc$var2), vc$var1, vc$var2), est = vc$vcov, se = NA_real_)",
-      "conv <- fit@optinfo$conv$lme4",
-      "converged <- is.null(conv$code) && !length(conv$messages)"
+      "# Convergence: the optimiser's code and lme4's convergence checks (a gradient or Hessian warning). A singular",
+      "# fit (a variance at 0, or a correlation of +-1) is a maximum on the boundary, reported apart (isSingular).",
+      "conv <- fit@optinfo$conv",
+      "conv_messages <- grep(\"singular\", conv$lme4$messages, value = TRUE, invert = TRUE)",
+      "converged <- identical(as.integer(conv$opt), 0L) && is.null(conv$lme4$code) && !length(conv_messages)",
+      "singular <- isSingular(fit)"
     )
   } else c(
     "suppressPackageStartupMessages(library(GLMMadaptive))", prep,
@@ -221,8 +226,8 @@ ps_glmm <- function(req_json, export = FALSE) {
     } else if (b %in% names(fr$back)) {
       unname(fr$back[b])
     } else {
-      m <- names(fr$back)[startsWith(b, names(fr$back))]
-      if (length(m)) paste0(fr$back[m[1]], " = ", substring(b, nchar(m[1]) + 1)) else b
+      d <- ps_dummy_term(b, env$d)
+      if (is.null(d)) b else paste0(fr$back[[d$variable]], " = ", d$level)
     }
   }
   tab <- function(beta, at) {
@@ -272,6 +277,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     aic = stats::AIC(fit),
     bic = stats::BIC(fit),
     converged = if (glmer) isTRUE(env$converged) else isTRUE(fit$converged),
+    singular = if (glmer) isTRUE(env$singular) else NULL,
     warnings = env$.warnings,
     engine = ps_engine(pkg)
   ))

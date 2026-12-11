@@ -183,3 +183,19 @@ it('Heckman two-step on Mroz87 equals sampleSelection', async () => {
   expect(r.coefficients.filter((x) => x.equation === 'selection')).toHaveLength(5);
   expect(r.selection).toEqual({ selected: 428, total: 753 });
 }, 900_000);
+
+it('reads only the columns of its own method: fields left from another method neither fail nor drop rows', async () => {
+  // The data hold the copula's columns only (endo.ts sends just those); instruments and a selection equation
+  // chosen under 2SLS and Heckman are still in the request.
+  const d = rendo('dataCopCont2');
+  const clean = await endoR(d, { ...base, method: 'copula', endogenous: ['P1', 'P2'] });
+  const stale = await endoR(d, {
+    ...base,
+    method: 'copula',
+    endogenous: ['P1', 'P2'],
+    instruments: ['Z_gone'],
+    selection: { outcome: 'S_gone', regressors: ['W_gone'] },
+  });
+  expect(stale.n).toBe(clean.n);
+  expect(stale.coefficients.map((x) => x.est)).toEqual(clean.coefficients.map((x) => x.est));
+}, 900_000);

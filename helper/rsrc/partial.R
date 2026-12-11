@@ -211,9 +211,14 @@ ps_dsep <- function(req_json, export = FALSE) {
   fr <- ps_long_frame(req, vars)
   v <- fr$v
   claim_lines <- vapply(claims, function(cl) {
+    # (label: the claim in the data's own column names, for a claim that cannot be tested)
+    label <- sprintf(
+      "%s _||_ %s | %s", cl$y, cl$x, if (length(cl$given)) paste(cl$given, collapse = ", ") else "(nothing)"
+    )
     sprintf(
-      "  list(x = %s, y = %s, given = %s)", ps_q(v[[cl$x]]), ps_q(v[[cl$y]]),
-      if (length(cl$given)) ps_q(unname(unlist(v[cl$given]))) else "character(0)"
+      "  list(x = %s, y = %s, given = %s, label = %s, xname = %s)", ps_q(v[[cl$x]]), ps_q(v[[cl$y]]),
+      if (length(cl$given)) ps_q(unname(unlist(v[cl$given]))) else "character(0)",
+      encodeString(label, quote = '"'), encodeString(cl$x, quote = '"')
     )
   }, "")
   body <- c(
@@ -225,7 +230,13 @@ ps_dsep <- function(req_json, export = FALSE) {
     "# Each claim: the t test of x in lm(y ~ x + given), the partial correlation and its Fisher-z 95% interval",
     "test_claim <- function(cl) {",
     "  fit <- lm(reformulate(sprintf(\"`%s`\", c(cl$x, cl$given)), response = sprintf(\"`%s`\", cl$y)), data = data)",
-    "  t <- summary(fit)$coefficients[2, \"t value\"]",
+    "  co <- summary(fit)$coefficients",
+    "  # (x by name: lm drops an aliased x, constant or collinear with the conditioning variables, and the second row",
+    "  # would then be another variable's test)",
+    "  if (!cl$x %in% rownames(co)) {",
+    "    stop(sprintf(\"The claim %s cannot be tested: %s is constant or collinear with the conditioning variables in the complete cases.\", cl$label, cl$xname))",
+    "  }",
+    "  t <- co[cl$x, \"t value\"]",
     "  df <- fit$df.residual",
     "  r <- t / sqrt(t^2 + df)",
     "  half <- qnorm(0.975) / sqrt(nrow(data) - length(cl$given) - 3)",

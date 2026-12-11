@@ -231,4 +231,68 @@ describe('bootstrap and permutation correlations and regression', () => {
     expect(rows.map((b) => b.term)).toEqual(['(Intercept)', 'wt', 'hp']);
     rows.forEach((b, i) => boot(`β ${b.term}`, b, ref.regression[i]));
   }, 600_000);
+
+  // scripts/validation/robust_levels.R: carb 6 and 8 (one car each) are missing from many resamples
+  it('linear regression: a rare level missing from some resamples, as boot on the aligned coefficients', async () => {
+    const levels = JSON.parse(
+      readFileSync(
+        join(__dirname, '..', 'engine', '__fixtures__', 'robust', 'levels.json'),
+        'utf8',
+      ),
+    );
+    const r = await regressionR(data(levels.data), {
+      outcome: 'mpg',
+      predictors: ['wt', 'carb'],
+      categorical: ['carb'],
+      interactions: [],
+      family: 'gaussian',
+      link: 'logit',
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      confidence: 0.95,
+      resampling: { ...ALL, trimmed: false, permutation: false, resamples: levels.resamples },
+      seed: levels.seed,
+    });
+    const rows = r.bootstrap!.rows;
+    expect(rows.map((b) => b.term)).toEqual([
+      '(Intercept)',
+      'wt',
+      'carb2',
+      'carb3',
+      'carb4',
+      'carb6',
+      'carb8',
+    ]);
+    rows.forEach((b, i) => boot(`β ${b.term}`, b, levels.rows[i]));
+    expect(r.warnings.some((w) => /missing from some resamples/.test(w))).toBe(true);
+  }, 600_000);
+
+  it('runs no permutation test it would mislabel: none for Kendall’s τ, none for the first of two factors', async () => {
+    // (coin's independence_test tests the linear association, not τ: ps_correlation does not offer it for Kendall)
+    const k = await correlationR(data(ref.mtcars), {
+      vars: ['mpg', 'wt'],
+      method: 'kendall',
+      alternative: 'two.sided',
+      deletion: 'pairwise',
+      confidence: 0.95,
+      resampling: { ...ALL, trimmed: false },
+      seed: ref.seed,
+    });
+    expect(k.pairs[0].permutation ?? null).toBeNull();
+    expect(k.pairs[0].bootstrap).toBeTruthy();
+    await expect(
+      anovaR(data(ref.toothgrowth), {
+        dependent: 'len',
+        covariates: [],
+        ssType: 'III' as const,
+        interactions: true,
+        confidence: 0.95,
+        seed: ref.seed,
+        factors: ['supp', 'dose'],
+        resampling: { ...ALL, trimmed: false, bootstrap: false },
+      }),
+    ).rejects.toThrow(/permutation test for one factor/);
+  }, 600_000);
 });

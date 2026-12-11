@@ -44,6 +44,7 @@ import {
   designColumns,
   isMulti,
   parseWithinDesign,
+  RM_RESERVED,
   withinDesignBlocked,
   WithinDesignForm,
   withinFingerprint,
@@ -566,6 +567,8 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
   fingerprint: (o, ctx) =>
     columnsFingerprint(ctx, btCols(o), [
       o.type,
+      // (the pairing: the columns alone, each once, do not tell [a, b], [a, c] from [a, b], [b, c])
+      o.type === 'paired' ? JSON.stringify(o.pairs) : '',
       o.testValue,
       o.alternative,
       o.priorWidth,
@@ -1431,10 +1434,7 @@ export const bayesRmAnovaAnalysis: AnalysisType<BRmAnovaOptions, BRmAnovaResult>
       if (b) return b;
     } else {
       if (o.levels.length < 2) return 'Choose at least two columns, one per level.';
-      if (
-        !/^[A-Za-z][A-Za-z0-9_.]{0,30}$/.test(o.factorName) ||
-        ['subject', 'y'].includes(o.factorName)
-      )
+      if (!/^[A-Za-z][A-Za-z0-9_.]{0,30}$/.test(o.factorName) || RM_RESERVED.includes(o.factorName))
         return 'The factor name must start with a letter, use letters, digits, _ or . only, and not be subject or y.';
       if (o.levels.includes(o.between)) return 'The between factor cannot be one of the levels.';
     }

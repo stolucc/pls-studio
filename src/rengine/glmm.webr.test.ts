@@ -146,4 +146,47 @@ describe('GLMM card (GLMMadaptive)', () => {
     expect(r.logLik, 'log-likelihood').toBeCloseTo(want.logLik, digits - 1);
     expect(r.aic, 'AIC').toBeCloseTo(want.aic, digits - 2);
   }, 900_000);
+
+  it('a singular glmer fit is converged and flagged as singular, not as a failure to converge', async () => {
+    // (every cluster has the same outcomes at the same x: the cluster variance is estimated at 0)
+    const g: number[] = [];
+    const x: number[] = [];
+    const y: number[] = [];
+    for (let c = 1; c <= 30; c++)
+      [-1, -0.5, 0.5, 1].forEach((v, i) => {
+        g.push(c);
+        x.push(v);
+        y.push(i % 2);
+      });
+    const flat = { names: ['g', 'x', 'y'], cols: [g, x, y].map((v) => Float64Array.from(v)) };
+    const r = await glmmR(flat, {
+      ...input('binomial', 'y'),
+      cluster: 'g',
+      predictors: ['x'],
+      engine: 'glmer',
+    });
+    expect(r.converged).toBe(true);
+    expect(r.singular).toBe(true);
+    expect(r.random[0].est).toBeCloseTo(0, 6);
+  }, 900_000);
+
+  it('labels a text predictor’s dummies by its column and category, also when another column’s name is a prefix', async () => {
+    const slopes = parseCsv(readFileSync(join(FX, 'slopes.csv'), 'utf8')).dataset;
+    const x = slopes.cols[slopes.names.indexOf('x')];
+    // w2: a text column (codes 1, 2: "low", "high") whose name starts with the numeric predictor w's
+    const w2 = Float64Array.from(x, (v) => (v > 0 ? 2 : 1));
+    const withText = {
+      ...slopes,
+      names: [...slopes.names, 'w2'],
+      cols: [...slopes.cols, w2],
+      categories: { w2: ['low', 'high'] },
+    };
+    const r = await glmmR(withText, {
+      ...input('binomial', 'y'),
+      cluster: 'g',
+      predictors: ['w', 'w2', 'x'],
+      categorical: ['w2'],
+    });
+    expect(r.fixed.map((f) => f.term)).toEqual(['Intercept', 'w', 'w2 = high', 'x']);
+  }, 900_000);
 });

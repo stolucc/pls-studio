@@ -6,7 +6,11 @@ suppressPackageStartupMessages({
   library(psych)
   library(GPArotation)
 })
-pa <- fa(bfi[, 1:25], 5, fm = "pa", rotate = "promax")
+# (bfi has missing values: the fit statistics take the harmonic mean of the pairwise sample sizes as N, as the
+# app does with pairwise deletion, rather than psych's default of all rows; the solution does not depend on N)
+b <- bfi[, 1:25]
+np <- pairwiseCount(b)
+pa <- fa(cor(b, use = "pairwise.complete.obs"), 5, n.obs = 1 / mean(1 / np[lower.tri(np)]), np.obs = np, fm = "pa", rotate = "promax")
 out <- list(
   psych = as.character(packageVersion("psych")),
   loadings = unname(unclass(pa$loadings)),

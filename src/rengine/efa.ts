@@ -11,7 +11,13 @@ export interface EfaResult {
   method: EfaDesign['method'];
   rotation: EfaDesign['rotation'];
   oblique: boolean;
+  /**
+   * The N of the tests (Bartlett, χ², RMSEA, TLI, BIC). psych extraction with pairwise deletion: the harmonic mean of
+   * the pairwise sample sizes (the rows when nothing is missing); listwise: the complete rows; lavaan: its N.
+   */
   n: number;
+  /** psych extraction: the rows read (pairwise deletion keeps every row; n is then below it with missing values). */
+  rows?: number;
   k: number;
   criterion: EfaDesign['criterion'];
   /** The correlations analysed; with polychoric, the variables treated as ordinal (at most 8 categories). */
@@ -32,7 +38,8 @@ export interface EfaResult {
   correlations: number[][];
   residuals: number[][];
   kmo: { overall: number; items: number[] };
-  bartlett: { chisq: number; df: number; p: number };
+  /** n: the N of the test (pairwise deletion: the harmonic mean of the pairwise sample sizes), of `rows` rows read. */
+  bartlett: { chisq: number; df: number; p: number; n?: number; rows?: number };
   eigenvalues: number[];
   parallel: {
     observed: number[];
@@ -215,6 +222,7 @@ export function parseEfa(raw: Record<string, any>): EfaResult {
     rotation: raw.rotation,
     oblique: !!raw.oblique,
     n: raw.n,
+    ...(typeof raw.rows === 'number' ? { rows: raw.rows } : {}),
     k,
     correlation: raw.correlation === 'polychoric' ? 'polychoric' : 'pearson',
     ...(raw.correlation === 'polychoric' ? { ordinal: rStrings(raw.ordinal) } : {}),
@@ -237,6 +245,8 @@ export function parseEfa(raw: Record<string, any>): EfaResult {
       chisq: Number(raw.bartlett?.chisq),
       df: Number(raw.bartlett?.df),
       p: Number(raw.bartlett?.p),
+      ...(typeof raw.bartlett?.n === 'number' ? { n: raw.bartlett.n } : {}),
+      ...(typeof raw.bartlett?.rows === 'number' ? { rows: raw.bartlett.rows } : {}),
     },
     eigenvalues: nums(raw.eigenvalues),
     parallel,

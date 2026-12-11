@@ -259,7 +259,8 @@ describe('multitrait-multimethod card', () => {
     );
     expect(html).toContain('CT-C(M−1): variance components');
     expect(html).toContain('Method loadings fixed at 1');
-    expect(html).toContain('Correlated uniqueness: correlated errors');
+    expect(html).toContain('Correlated uniqueness: residual covariances, completely standardised');
+    expect(html).toContain('not the correlation of the two residuals');
     // CT-C(M−1): the reference item has no method specificity or Con(T); the other's Con(T) is .64 / (.64 + .36)
     expect(html).toContain('0.640');
     expect(html).not.toContain('Correlated traits, correlated methods: trait correlations');

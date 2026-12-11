@@ -10,7 +10,9 @@
 # is computed from equations 7-9 written out instead, and every effect also from its closed form (a normal factor
 # and linear items: sqrt((dnu + dlambda kappa)^2 + dlambda^2 phi) / SD) as a second check.
 # Models: Holzinger & Swineford's three factors in the two schools, the lavaan tutorial's partial invariance
-# (group.equal loadings and intercepts, group.partial visual=~x2 and x7~1), and the configural model.
+# (group.equal loadings and intercepts, group.partial visual=~x2 and x7~1), and the configural model (kept as the
+# package computes it; the card refuses it: without anchor items its intercept differences hold the groups' factor
+# mean differences, since every group's factor means are fixed at 0).
 # Writes src/engine/__fixtures__/invariance/dmacs.json; cards/invariance.webr.test.ts compares the card with it.
 #   R_LIBS_USER=~/.pls-studio-helper/library Rscript scripts/validation/dmacs.R
 suppressPackageStartupMessages({

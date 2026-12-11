@@ -374,7 +374,7 @@ export function LmmView({ r }: { r: LmmResult }) {
   ];
   const top = r.levels?.length ? r.levels[r.levels.length - 1].name : 'cluster';
   let fixedNote =
-    'Degrees of freedom and p-values by Satterthwaite’s approximation (lmerTest); 95% Wald intervals. A “(cluster mean)” term is the between-cluster effect; the predictor itself is then the within-cluster effect.';
+    'Degrees of freedom and p-values by Satterthwaite’s approximation (lmerTest); 95% intervals from the same t distribution, so that they agree with the p-values. A “(cluster mean)” term is the between-cluster effect; the predictor itself is then the within-cluster effect.';
   if (r.robust)
     fixedNote = `Robust standard errors as Mplus’s MLR: the sandwich over the ${top} units with the observed information, for every parameter; z tests and 95% Wald intervals.`;
   else if (r.engine.package === 'nlme')

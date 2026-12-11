@@ -63,14 +63,18 @@ export function comparisonFigure(
   ).svg;
 }
 
+/**
+ * The model by both methods on the same cases: those complete on every indicator (casewise deletion). The built-in
+ * CB-SEM engine has no mean replacement (it shrinks the variances; lavaan has no such option), so the PLS column
+ * leaves out the incomplete cases as well, whatever the Model settings say, and the two columns compare like with like.
+ */
 export function compareMethods(
   data: Parameters<typeof estimatePls>[0],
   model: ModelState,
   style: FigureStyle,
-  missing: 'mean' | 'casewise',
 ): MethodCompareResult {
   const spec = toSpec(model);
-  const pls = estimatePls(data, spec, { missing });
+  const pls = estimatePls(data, spec, { missing: 'casewise' });
   // CB-SEM correlates the exogenous factors whose pairs are not confirmed as uncorrelated (lavaan's default, and what PLS
   // does with every pair of exogenous composites): otherwise the comparison would set their correlation to zero.
   const cbModel = makeCovariancesExplicit(model);
@@ -135,7 +139,7 @@ function View({ result: r }: { result: MethodCompareResult }) {
           file="compare-paths"
           columns={['Path', 'PLS-SEM', 'CB-SEM (std.)', 'Difference']}
           rows={rows(r.paths.map((p) => ({ label: `${p.from} → ${p.to}`, pls: p.pls, cb: p.cb })))}
-          note={`The composite estimates of PLS-SEM are typically attenuated for common factors, and CB-SEM’s common-factor estimates larger; PLSc corrects for that. N = ${r.n.pls} (PLS-SEM), ${r.n.cb} (CB-SEM).`}
+          note={`The composite estimates of PLS-SEM are typically attenuated for common factors, and CB-SEM’s common-factor estimates larger; PLSc corrects for that. Both on the same ${r.n.cb} cases complete on every indicator (casewise deletion).`}
         />
         <Table
           title="Loadings"
@@ -198,20 +202,9 @@ export const methodCompareAnalysis: AnalysisType<Record<string, never>, MethodCo
     );
     return (
       cols &&
-      fingerprint([
-        cols,
-        JSON.stringify(toSpec(ctx.model)),
-        ctx.settings.missing,
-        JSON.stringify(ctx.settings.figure),
-      ])
+      fingerprint([cols, JSON.stringify(toSpec(ctx.model)), JSON.stringify(ctx.settings.figure)])
     );
   },
-  run: async (_o, ctx) =>
-    compareMethods(
-      ctx.data!,
-      ctx.model!,
-      ctx.settings.figure,
-      ctx.settings.missing === 'casewise' ? 'casewise' : 'mean',
-    ),
+  run: async (_o, ctx) => compareMethods(ctx.data!, ctx.model!, ctx.settings.figure),
   summary: () => 'the model by both methods',
 };

@@ -57,7 +57,11 @@ describe('exploratory factor analysis (psych)', () => {
       },
       1,
     );
-    expect(r.n).toBe(ref.bfi.n);
+    // bfi has missing values: N is the harmonic mean of the pairwise sample sizes, not its 2800 rows.
+    expect(r.rows).toBe(ref.bfi.rows);
+    expect(r.n).toBeCloseTo(ref.bfi.n, 8);
+    expect(r.n).toBeLessThan(r.rows!);
+    expect(r.bartlett.n).toBeCloseTo(ref.bfi.n, 8);
     expect(r.kmo.overall).toBeCloseTo(ref.bfi.kmo, 8);
     expect(r.bartlett.chisq).toBeCloseTo(ref.bfi.bartlett, 4);
     r.eigenvalues.forEach((e, i) => expect(e).toBeCloseTo(ref.bfi.eigenvalues[i], 8));
@@ -101,7 +105,9 @@ describe('exploratory factor analysis (psych)', () => {
     expect(ml.phi).toBeNull();
     expect(
       await efaScriptR(d, { ...DEFAULT_EFA, criterion: 'fixed', vars, nfactors: 5 }, 1),
-    ).toContain('fit <- fa(X, nfactors = k, fm = "minres", rotate = "oblimin")');
+    ).toContain(
+      'fit <- fa(R, nfactors = k, n.obs = n, np.obs = n_pairs, fm = "minres", rotate = "oblimin")',
+    );
   }, 900_000);
 
   it('bfi: principal axis factoring (fm = "pa") with promax equals desktop psych', async () => {
@@ -275,7 +281,9 @@ describe('exploratory factor analysis (psych)', () => {
     expect(par.loadings[0]).toHaveLength(par.k);
     const script = await efaScriptR(d, { ...base, criterion: 'parallel' }, 1);
     expect(script).toContain('k <- parallel$ncomp  # retained by parallel analysis');
-    expect(script).toContain('principal(X, nfactors = k, rotate = "varimax")');
+    expect(script).toContain(
+      'principal(R, nfactors = k, rotate = "varimax", n.obs = n, np.obs = n_pairs)',
+    );
     await expect(efaR(d, { ...base, criterion: 'parallel', parallel: 0 }, 1)).rejects.toThrow(
       /Parallel analysis needs samples/,
     );
@@ -337,7 +345,9 @@ describe('exploratory factor analysis (psych)', () => {
           },
           1,
         ),
-      ).toContain('fa(X, nfactors = k, fm = "minres", rotate = "oblimin", cor = "mixed")');
+      ).toContain(
+        'fa(R, nfactors = k, n.obs = n, np.obs = n_pairs, fm = "minres", rotate = "oblimin")',
+      );
     },
     900_000,
   );

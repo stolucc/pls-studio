@@ -368,6 +368,7 @@ ps_regression <- function(req_json, export = FALSE) {
   body <- c(
     if (length(libs)) sprintf("suppressPackageStartupMessages({ %s })", paste(sprintf("library(%s)", libs), collapse = "; ")),
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[cols])))),
+    if (any(grepl("ps_labelled(", fac_lines, fixed = TRUE))) ps_labelled_lines(),
     if (length(fac_lines)) c("# Categorical variables as factors (the first level is the reference).", fac_lines),
     if (family %in% c("ordinal", "multinomial")) "options(contrasts = c(\"contr.treatment\", \"contr.poly\"))",
     call,
@@ -638,8 +639,9 @@ ps_regression <- function(req_json, export = FALSE) {
     }
   } else {
     ct <- if (se == "model") lmtest_free(fit) else env$ct
-    # (lm and Gamma estimate a dispersion: summary and coeftest test with t on the residual df; the interval uses the same quantile)
-    tdist <- family %in% c("gaussian", "gamma")
+    # (the interval uses the quantile of the test's distribution: t on the residual df for lm, and for Gamma with its
+    # own standard errors, as summary() tests them; coeftest tests a glm with sandwich standard errors by z)
+    tdist <- family == "gaussian" || (family == "gamma" && se == "model")
     q <- if (tdist) qt(1 - (1 - conf) / 2, df.residual(fit)) else z
     for (i in seq_len(nrow(ct))) {
       coefs[[length(coefs) + 1]] <- list(
@@ -1033,4 +1035,12 @@ ps_labelled <- function(x, labels) {
   }
   u <- sort(unique(x[!is.na(x)]))
   if (length(u) == k) factor(x, levels = u, labels = labels) else factor(x)
+}
+
+#' ps_labelled's definition as script lines, so an exported script that labels a coded column runs on its own.
+ps_labelled_lines <- function() {
+  c(
+    "# A coded column as a factor with its category names (codes 1..k, or a recoded column's sorted values)",
+    paste("ps_labelled <-", paste(deparse(ps_labelled, width.cutoff = 120L), collapse = "\n"))
+  )
 }

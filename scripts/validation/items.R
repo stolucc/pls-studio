@@ -22,11 +22,18 @@ write.csv(lsat, file.path(root, "lsat.csv"), row.names = FALSE)
 write.csv(sci, file.path(root, "science.csv"), row.names = FALSE)
 write.csv(values, file.path(root, "values.csv"), row.names = FALSE)
 # coef() rounds graded-response parameters to 3 decimals; IRT.parm() gives them unrounded.
-irt <- function(f) {
+# Marginal reliability from each person's EAP score and posterior SD (scored person by person: resp.patterns),
+# 1 - mean posterior variance / (variance of the EAP scores + that mean); mirt's empirical_rxx is the same quantity.
+irt <- function(f, data) {
   cf <- if (inherits(f, "grm")) do.call(rbind, ltm:::IRT.parm(f)$parms) else unclass(coef(f))
-  list(coef = cf, logLik = as.numeric(logLik(f)), aic = AIC(f), bic = BIC(f))
+  eap <- factor.scores(f, method = "EAP", resp.patterns = data)$score.dat
+  posterior_var <- mean(eap$se.z1^2)
+  list(
+    coef = cf, logLik = as.numeric(logLik(f)), aic = AIC(f), bic = BIC(f),
+    reliability = 1 - posterior_var / (var(eap$z1) + posterior_var)
+  )
 }
-fits <- list(rasch = irt(rasch(lsat)), twopl = irt(ltm(lsat ~ z1)), grm = irt(grm(sci)))
+fits <- list(rasch = irt(rasch(lsat), lsat), twopl = irt(ltm(lsat ~ z1), lsat), grm = irt(grm(sci), sci))
 lca <- lapply(2:3, function(k) {
   set.seed(20261029)
   m <- poLCA(cbind(A, B, C, D) ~ 1, values, nclass = k, nrep = 10, verbose = FALSE)

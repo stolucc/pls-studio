@@ -159,7 +159,7 @@ describe('the ROC card', () => {
         groups: null,
         curves: [points],
       },
-      warnings: [],
+      warnings: ['A warning from pROC about the comparison.'],
       engine: { package: 'pROC', version: '1.19.1' },
       input: rocInput({ ...base, compare: 'paired', predictor2: 'wfns', pauc: true }, ctx),
     };
@@ -170,6 +170,9 @@ describe('the ROC card', () => {
     expect(html).toContain('AUC wfns');
     expect(html).toContain('Z = -2.209');
     expect(html).toContain('Partial AUC over specificity 0.8 to 1');
+    // (the run's warnings are shown on the card, and the comparison says both curves share the direction)
+    expect(html).toContain('A warning from pROC about the comparison.');
+    expect(html).toContain('Both curves take the main curve’s direction');
     // (the key to both curves and the cut-point's dot, inside the chart's SVG)
     const from = html.indexOf('aria-label="ROC curve"');
     const svg = html.slice(from, html.indexOf('</svg>', from));

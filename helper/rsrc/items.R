@@ -291,14 +291,21 @@ ps_irt <- function(req_json, export = FALSE) {
     "# Item and test information over the latent trait (theta).",
     "theta <- seq(-4, 4, by = 0.1)",
     "info <- plot(fit, type = \"IIC\", z = theta, plot = FALSE)",
-    "# Reliability of the trait estimates (marginal), from the expected a posteriori scores.",
-    "scores <- ltm::factor.scores(fit, method = \"EAP\")$score.dat"
+    "# Reliability of the trait estimates (marginal), from the expected a posteriori (EAP) scores: 1 - the mean",
+    "# posterior variance / (the variance of the EAP scores + that mean), over the persons. (score.dat has one row",
+    "# per observed response pattern, with Obs persons each: every mean and variance is weighted by Obs.)",
+    "scores <- ltm::factor.scores(fit, method = \"EAP\")$score.dat",
+    "persons <- scores$Obs",
+    "posterior_var <- sum(persons * scores$se.z1^2) / sum(persons)",
+    "eap_mean <- sum(persons * scores$z1) / sum(persons)",
+    "eap_var <- sum(persons * (scores$z1 - eap_mean)^2) / (sum(persons) - 1)",
+    "reliability <- 1 - posterior_var / (eap_var + posterior_var)"
   )
   inputs <- list(data = fr$data)
   if (export) {
     return(ps_script(
       sprintf("Item response model (%s, ltm)", model), "ltm", inputs, body,
-      c("summary(fit)", "pars", "item.fit(fit)")
+      c("summary(fit)", "pars", "reliability", "item.fit(fit)")
     ))
   }
   env <- ps_run(body, inputs)
@@ -324,15 +331,7 @@ ps_irt <- function(req_json, export = FALSE) {
   } else {
     NULL
   }
-  sd <- env$scores
-  # Marginal reliability: 1 - mean posterior variance / variance of the EAP scores (+ posterior variance).
-  rel <- ps_try(
-    {
-      v <- mean(sd$se.z1^2)
-      1 - v / (stats::var(sd$z1) + v)
-    },
-    "Marginal reliability"
-  )
+  rel <- env$reliability
   # Loadings and thresholds (steps) in the logit metric, with standard errors (robust: Mplus's MLR).
   coefficients <- NULL
   if (model %in% c("twopl", "gpcm")) {

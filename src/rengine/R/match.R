@@ -2,8 +2,12 @@
 # Stuart 2011), balance by cobalt (Greifer), and the treatment effect as in
 # MatchIt's vignette "Estimating effects after matching": a regression of the
 # outcome on treatment in the matched data, weighted by the matching weights,
-# with cluster-robust standard errors by matched set (subclass), or HC3 when
-# matching is with replacement.
+# with cluster-robust standard errors by matched set (subclass) where the method
+# forms matched sets of a few units (nearest-neighbour and optimal pair matching
+# without replacement, full matching), and HC3 robust standard errors otherwise:
+# matching with replacement (no unique sets), and exact matching, coarsened exact
+# matching and subclassification, whose few large strata are no clusters for a
+# cluster-robust estimator (the vignette's "Adjustments to the Standard Case").
 
 ps_match <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
@@ -37,7 +41,12 @@ ps_match <- function(req_json, export = FALSE) {
   if (!is.null(caliper) && (!is.numeric(caliper) || caliper <= 0 || caliper > 5)) {
     stop("Invalid caliper.")
   }
+  if (!is.null(caliper) && method == "nearest" && distance == "mahalanobis") {
+    stop("A caliper is in standard deviations of the propensity score: choose the propensity score (glm) distance, or no caliper.")
+  }
   replace <- isTRUE(req$replace) && method == "nearest"
+  # Matched sets of a few units (pairs, k:1 sets, full matching's subclasses): cluster-robust standard errors by set.
+  paired <- method %in% c("nearest", "optimal", "full") && !replace
   seed <- as.integer(req$seed %||% 1)
   conf <- as.numeric(req$confidence %||% 0.95)
   cols <- unique(c(treat, covs, if (nzchar(outcome)) outcome))
@@ -72,13 +81,22 @@ ps_match <- function(req_json, export = FALSE) {
     if (replace) "replace = TRUE"
   )
   dr <- !is.null(Y) && match_effect == "dr"
+  se_text <- if (paired) {
+    "standard errors clustered by matched set"
+  } else if (replace) {
+    "HC3 robust standard errors (matching with replacement: no unique matched sets)"
+  } else {
+    "HC3 robust standard errors (strata, not matched sets: too few clusters for cluster-robust errors)"
+  }
   focal <- c(ATT = "md[md$%s == 1, ]", ATC = "md[md$%s == 0, ]", ATE = "md")[[estimand]]
   body <- c(
     sprintf(
       "suppressPackageStartupMessages({ library(MatchIt); library(cobalt); library(sandwich); library(lmtest)%s })",
       if (dr) "; library(marginaleffects)" else ""
     ),
-    sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(c(T, X))),
+    "# Cases with the treatment, the covariates and the outcome (a case without the outcome would be matched and",
+    "# then dropped from the outcome model, breaking its matched set)",
+    sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(c(T, X, Y))),
     sprintf("# Treatment: the higher of the two values of %s is \"treated\".", ps_comment(treat)),
     sprintf(
       "vals <- sort(unique(data$%s)); if (length(vals) != 2) stop(\"The treatment must have exactly two values.\")",
@@ -100,13 +118,13 @@ ps_match <- function(req_json, export = FALSE) {
         sprintf(
           "# averaged over the %s by g-computation; %s.",
           c(ATT = "treated", ATC = "controls", ATE = "whole matched sample")[[estimand]],
-          if (replace) "HC3 robust standard errors (matching with replacement)" else "standard errors clustered by matched set (HC3 without matched sets)"
+          se_text
         ),
         sprintf("fit <- lm(%s ~ %s * (%s), data = md, weights = weights)", Y, T, paste(X, collapse = " + ")),
         sprintf(
           "est <- avg_comparisons(fit, variables = \"%s\", vcov = %s, newdata = %s, conf_level = %s)",
           T,
-          if (replace) "\"HC3\"" else "if (\"subclass\" %in% names(md)) ~subclass else \"HC3\"",
+          if (paired) "~subclass" else "\"HC3\"",
           sprintf(focal, T),
           format(conf)
         ),
@@ -117,12 +135,12 @@ ps_match <- function(req_json, export = FALSE) {
         sprintf(
           "# Treatment effect (%s): weighted regression on the matched data; %s.",
           estimand,
-          if (replace) "HC3 robust standard errors (matching with replacement)" else "standard errors clustered by matched set (HC3 without matched sets)"
+          se_text
         ),
         sprintf("fit <- lm(%s ~ %s, data = md, weights = weights)", Y, T),
         sprintf(
           "vc <- %s",
-          if (replace) "vcovHC(fit, type = \"HC3\")" else "if (\"subclass\" %in% names(md)) vcovCL(fit, cluster = ~subclass) else vcovHC(fit, type = \"HC3\")"
+          if (paired) "vcovCL(fit, cluster = ~subclass)" else "vcovHC(fit, type = \"HC3\")"
         ),
         "effect <- coeftest(fit, vcov. = vc)",
         sprintf("effect_ci <- coefci(fit, vcov. = vc, level = %s)", format(conf))
@@ -173,6 +191,8 @@ ps_match <- function(req_json, export = FALSE) {
       )
     },
     matchEffect = match_effect, link = link,
+    # (how the effect's standard errors were computed: clustered by matched set, or HC3)
+    standardErrors = if (paired) "cluster" else "HC3",
     warnings = env$.warnings, engine = ps_engine("MatchIt")
   ))
 }

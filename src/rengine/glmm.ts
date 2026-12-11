@@ -87,6 +87,8 @@ export interface GlmmResult {
   aic: number;
   bic: number;
   converged: boolean;
+  /** glmer: a singular fit (a random-effect variance at 0 or a correlation of ±1; lme4's isSingular). */
+  singular?: boolean;
   /** 'mplus': fitted with Mplus's integration rule (absent: GLMMadaptive). */
   integration?: 'mplus';
   warnings: string[];
@@ -125,6 +127,12 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
           outcome: o.outcome,
           cluster: o.cluster,
           categorical: o.categorical.filter((c) => o.predictors.includes(c)),
+          // (the category names of text columns among them, for the dummies' labels)
+          categories: Object.fromEntries(
+            o.categorical
+              .filter((c) => o.predictors.includes(c) && data.categories?.[c])
+              .map((c) => [c, data.categories![c]]),
+          ),
           ...(o.interactions?.length ? { interactions: o.interactions } : {}),
           ...(o.family === 'binomial' && o.trials ? { trials: o.trials } : {}),
         }),
@@ -149,6 +157,7 @@ export async function glmmR(data: Dataset, o: GlmmInput): Promise<GlmmResult> {
       se: x.se ?? null,
     })),
     ...(raw.logPhi != null ? { logPhi: raw.logPhi } : {}),
+    singular: raw.singular === true,
     warnings: rStrings(raw.warnings),
   } as GlmmResult;
 }

@@ -14,6 +14,8 @@ import {
   dfiDefaultFn,
   dfiEmpirical,
   dfiLevels,
+  dfiMadProblem,
+  parseMad,
   dfiNumber,
   dfiShape,
   dfiVerdicts,
@@ -192,6 +194,10 @@ describe('the model’s shape and the dynamic function it calls for', () => {
     expect(card.blocked(opts('DDDFI', { scale: 'nonnormal' }), ctx(three, matrix))).toMatch(
       /non-normal scale needs raw data/,
     );
+    expect(card.blocked(opts('DDDFI', { mad: [0.06, 0.05] }), ctx(three))).toMatch(
+      /only some of its own levels/,
+    );
+    expect(card.blocked(opts('DDDFI', { mad: [0.06, 0.02] }), ctx(three))).toBeNull();
     expect(
       card.blocked(
         opts('DDDFI'),
@@ -439,6 +445,60 @@ describe('reading dynamic’s tables', () => {
   });
 });
 
+describe('DDDFI’s MAD levels', () => {
+  // dynamic::DDDFI's table with levels other than its own (.02 and .04, HS CFA, desktop R): every row
+  // "Misspecification", the correctly specified model's (MAD 0) first.
+  const CUSTOM: DfiTable = {
+    rows: [
+      'Misspecification',
+      'Specificity',
+      '',
+      'Misspecification',
+      'Sensitivity',
+      '',
+      'Misspecification',
+      'Sensitivity',
+    ],
+    columns: ['MAD', 'Sim. MAD', 'CFI', 'RMSEA', '90% CI'],
+    cells: [
+      ['0.00', '0.00', '0.989', '0.036', '0.063'],
+      ['', '', '95%', '95%', ''],
+      ['', '', '', '', ''],
+      ['0.02', '0.017', 'NONE', 'NONE', 'NONE'],
+      ['', '', '39%', '38%', ''],
+      ['', '', '', '', ''],
+      ['0.04', '0.038', '0.983', '0.047', '0.072'],
+      ['', '', '95%', '95%', ''],
+    ],
+  };
+  const fit = (cfi: string): DfiTable => ({
+    ...FIT7,
+    cells: [['85', '24', '0', '0.065', cfi, '0.092', '0.114']],
+  });
+  it('labels the levels by their MAD and keeps the correct model out of them', () => {
+    expect(dfiLevels(CUSTOM).map((l) => [l.label, l.kind])).toEqual([
+      ['Consistent (correct model)', 'true'],
+      ['MAD 0.02', 'misspec'],
+      ['MAD 0.04', 'misspec'],
+    ]);
+    const cfi = dfiVerdicts(result({ fn: 'DDDFI', cutoffs: CUSTOM, fit: fit('0.985') })).find(
+      (x) => x.index === 'CFI',
+    )!;
+    // .985 clears the MAD .04 cutoff (.983); MAD .02 has none: the mildest level with a cutoff.
+    expect(cfi.cutoffs.map((k) => k.label)).toEqual(['MAD 0.02', 'MAD 0.04']);
+    expect(cfi.ok).toBe(true);
+    expect(cfi.short).toBe('clears MAD 0.04');
+    expect(cfi.verdict).toMatch(/no cutoff could be derived at MAD 0\.02/);
+  });
+  it('orders the levels from the mildest and refuses the sets dynamic fails on', () => {
+    expect(parseMad([0.06, 0.02, 0.06, 0.7, 'x'])).toEqual([0.02, 0.06]);
+    expect(parseMad([])).toEqual([0.038, 0.05, 0.06]);
+    expect(dfiMadProblem([0.05, 0.06])).toMatch(/only some of its own levels/);
+    expect(dfiMadProblem([0.038, 0.05, 0.06])).toBeNull();
+    expect(dfiMadProblem([0.04, 0.05])).toBeNull();
+  });
+});
+
 describe('the verdicts', () => {
   it('say which level each index clears (Holzinger & Swineford clears none with cfaHB, as the vignette reads it)', () => {
     const v = dfiVerdicts(result({}));
@@ -467,18 +527,34 @@ describe('the verdicts', () => {
     expect(middle[0].short).toBe('clears Level 2, not Level 1');
     expect(middle[0].ok).toBeNull();
   });
-  it('skips levels without a cutoff and says so', () => {
+  it('reads the 95/5 and 90/10 rows of a level as two criteria for one misspecification (hier1HB)', () => {
     const v = dfiVerdicts(result({ fn: 'hier1HB', cutoffs: HIER, fit: FIT7 }));
     const rmsea = v.find((x) => x.index === 'RMSEA')!;
-    expect(rmsea.cutoffs.map((k) => k.value)).toEqual([null, 0.045, 0.096, null]);
+    // Level 1 has no 95/5 cutoff, so its 90/10 one; Level 2 its 95/5 one ("--": no 90/10 needed).
+    expect(rmsea.cutoffs).toEqual([
+      { label: 'Level 1 (90/10)', value: 0.045 },
+      { label: 'Level 2 (95/5)', value: 0.096 },
+    ]);
     expect(rmsea.short).toBe('clears Level 2 (95/5), not Level 1 (90/10)');
     expect(rmsea.verdict).toBe(
       'RMSEA .092 is on the good side of the Level 2 (95/5) cutoff (.096) but above Level 1 (90/10) .045: the fit is between those misspecifications',
     );
-    expect(v.find((x) => x.index === 'SRMR')!.verdict).toMatch(
-      /is above every cutoff .*: the fit is worse than even the Level 2 \(90\/10\) misspecification tested gives/,
+    const srmr = v.find((x) => x.index === 'SRMR')!;
+    expect(srmr.cutoffs.map((k) => k.label)).toEqual(['Level 1 (95/5)', 'Level 2 (95/5)']);
+    expect(srmr.verdict).toMatch(
+      /is above every cutoff .*: the fit is worse than even the Level 2 \(95\/5\) misspecification tested gives/,
     );
-    expect(dfiCutoffText(rmsea)).toBe('L1 NONE · L1 .045 · L2 .096 · L2 NONE');
+    expect(dfiCutoffText(rmsea)).toBe('L1 .045 · L2 .096');
+    // Clearing Level 1 by its 90/10 cutoff is clearing the mildest level, not missing a "Level 1 (95/5)".
+    const good = dfiVerdicts(
+      result({
+        fn: 'hier1HB',
+        cutoffs: HIER,
+        fit: { ...FIT7, cells: [['30', '24', '0.2', '0.03', '0.99', '0.03', '0.05']] },
+      }),
+    ).find((x) => x.index === 'RMSEA')!;
+    expect(good.ok).toBe(true);
+    expect(good.verdict).not.toMatch(/no cutoff could be derived/);
     const none = dfiVerdicts(
       result({
         cutoffs: { ...CFAHB, cells: CFAHB.cells.map((r) => r.map((x, j) => (j < 3 ? 'NONE' : x))) },

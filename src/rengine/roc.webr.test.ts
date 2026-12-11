@@ -140,6 +140,33 @@ describe('ROC analysis (pROC)', () => {
     expect(k.groups).toEqual([1, 2]);
   }, 600_000);
 
+  // scripts/validation/roc_direction.R: with ">" chosen for s100b, pROC's "auto" would give the comparison curves "<"
+  // (and AUCs above 0.5); they take the main curve's direction, as pROC called with it.
+  it('comparisons use the main curve’s direction, paired and between groups, as pROC', async () => {
+    const dir = JSON.parse(
+      readFileSync(
+        join(__dirname, '..', 'engine', '__fixtures__', 'roc', 'direction.json'),
+        'utf8',
+      ),
+    );
+    expect(dir.autoDirections).toEqual(['<', '<', '<']);
+    const p = (await rocR(data, { ...BASE, direction: '>', compare: 'paired', predictor2: 'wfns' }))
+      .comparison!;
+    rel('paired Z', p.statistic, dir.paired.statistic);
+    rel('paired p', p.p, dir.paired.p);
+    rel('paired AUC s100b', p.aucs[0], dir.paired.aucs[0]);
+    rel('paired AUC wfns', p.aucs[1], dir.paired.aucs[1]);
+    const r = await rocR(data, { ...BASE, direction: '>', compare: 'groups', group: 'gender' });
+    const g = r.comparison!;
+    rel('unpaired D', g.statistic, dir.unpaired.statistic);
+    rel('unpaired df', g.df, dir.unpaired.df);
+    rel('unpaired p', g.p, dir.unpaired.p);
+    rel('AUC male', g.aucs[0], dir.unpaired.aucs[0]);
+    rel('AUC female', g.aucs[1], dir.unpaired.aucs[1]);
+    // (same directions: pROC has nothing to warn about)
+    expect(r.warnings.filter((w) => w.includes('different direction'))).toEqual([]);
+  }, 600_000);
+
   it('a predictor whose low values mark cases, and the outcome’s levels reversed, equal pROC', async () => {
     compareCurve(
       'ndka (>)',

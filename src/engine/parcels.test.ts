@@ -15,6 +15,7 @@ import {
   parcelTargets,
   randomParcels,
   serpentine,
+  spread,
 } from './parcels';
 import { mulberry32 } from './stats';
 import type { Dataset, ModelSpec } from './types';
@@ -226,5 +227,26 @@ describe('allocation guards', () => {
       (e: Error) => e,
     );
     expect(r instanceof Error ? r.message : '').toMatch(/Too few allocations|not in the data/);
+  });
+});
+
+describe('the spread over allocations', () => {
+  it('leaves an allocation without a value out of every summary, the share significant included', () => {
+    const r = spread('β', 0.3, [
+      { value: 0.2, sig: true },
+      { value: NaN, sig: false },
+      { value: 0.4, sig: false },
+      { value: 0.3, sig: true },
+    ]);
+    expect(r.mean).toBeCloseTo(0.3, 12);
+    expect(r.sd).toBeCloseTo(0.1, 12);
+    expect([r.min, r.max]).toEqual([0.2, 0.4]);
+    expect(r.percentile).toBeCloseTo(2 / 3, 12);
+    expect(r.significant).toBeCloseTo(2 / 3, 12);
+    // a fit index missing in one allocation: the others still summarised, no share significant
+    const fit = spread('CFI', 0.95, [{ value: 0.9 }, { value: NaN }, { value: 1 }]);
+    expect(fit.mean).toBeCloseTo(0.95, 12);
+    expect(fit.significant).toBeUndefined();
+    expect(spread('x', 1, [{ value: NaN }]).mean).toBeNaN();
   });
 });

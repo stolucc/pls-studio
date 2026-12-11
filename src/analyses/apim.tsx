@@ -87,13 +87,13 @@ function pattern(e: ApimEstimate): string {
   return left.length ? left.join(', ') : 'none of the three';
 }
 
-function fitText(f: ApimResult['fit']) {
-  const parts = [`χ²(${f.df ?? '—'}) = ${fmt(f.chisq ?? NaN, 2)}`];
+function fitText(f: ApimResult['fit'], scaled: boolean) {
+  const parts = [`${scaled ? 'scaled ' : ''}χ²(${f.df ?? '—'}) = ${fmt(f.chisq ?? NaN, 2)}`];
   if (f.df)
     parts.push(
       `p = ${fmt(f.pvalue ?? NaN, 3)}`,
-      `CFI ${fmt(f.cfi ?? NaN, 3)}`,
-      `RMSEA ${fmt(f.rmsea ?? NaN, 3)}`,
+      `${scaled ? 'robust ' : ''}CFI ${fmt(f.cfi ?? NaN, 3)}`,
+      `${scaled ? 'robust ' : ''}RMSEA ${fmt(f.rmsea ?? NaN, 3)}`,
     );
   return parts.join(', ');
 }
@@ -143,7 +143,7 @@ function ApimView({ r }: { r: ApimResult }) {
         file="apim-effects"
         columns={estCols}
         rows={r.effects.map(effectRow)}
-        note={`N = ${r.n} dyads; ${measured}. Actor effect: a member’s X on their own Y; partner effect: the other member’s X on their Y. ${r.dyads === 'indistinguishable' ? 'Indistinguishable dyads: one actor and one partner effect, the members’ X means and variances and Y intercepts and residual variances held equal.' : 'Distinguishable dyads: each member has their own effects, means and variances.'} Latent variables are scaled by member 1’s variance (X) or residual variance (Y) of 1, the items’ loadings and intercepts equal across members (dySEM’s scriptAPIM). Model: ${fitText(r.fit)}.`}
+        note={`N = ${r.n} dyads; ${measured}. Actor effect: a member’s X on their own Y; partner effect: the other member’s X on their Y. ${r.dyads === 'indistinguishable' ? 'Indistinguishable dyads: one actor and one partner effect, the members’ X means and variances and Y intercepts and residual variances held equal.' : 'Distinguishable dyads: each member has their own effects, means and variances.'} Latent variables are scaled by member 1’s variance (X) or residual variance (Y) of 1, the items’ loadings and intercepts equal across members (dySEM’s scriptAPIM). Model: ${fitText(r.fit, t.scaled)}.`}
       />
       <Table
         title="k: partner relative to actor effect"
@@ -172,7 +172,11 @@ function ApimView({ r }: { r: ApimResult }) {
       <Table
         title="Test of distinguishability"
         file="apim-distinguishability"
-        columns={['Model', 'χ²', 'df', 'CFI', 'RMSEA']}
+        columns={
+          t.scaled
+            ? ['Model', 'χ² (scaled)', 'df', 'CFI (robust)', 'RMSEA (robust)']
+            : ['Model', 'χ²', 'df', 'CFI', 'RMSEA']
+        }
         rows={[
           [
             c('Distinguishable'),
@@ -189,14 +193,14 @@ function ApimView({ r }: { r: ApimResult }) {
             c(r.indistFit.rmsea),
           ],
           [
-            c('Difference (LR test)'),
+            c(t.scaled ? 'Difference (scaled LR test)' : 'Difference (LR test)'),
             c(t.chisqDiff, undefined, 2),
             c(t.dfDiff, undefined, 0),
             c(`p = ${fmt(t.p ?? NaN, 4)}`),
             c(''),
           ],
         ]}
-        note={`The omnibus test of distinguishability (Kenny et al. 2006, ch. 6): the indistinguishable model holds the members’ parameters equal. ${t.p !== null && t.p < 0.05 ? 'Significant: the members differ (by role, e.g. gender), so treat the dyads as distinguishable.' : 'Not significant: the data do not tell the members apart, and the simpler indistinguishable model is defensible.'} lavaan ${r.engine.version}.`}
+        note={`The omnibus test of distinguishability (Kenny et al. 2006, ch. 6): the indistinguishable model holds the members’ parameters equal. ${t.scaled ? 'MLR: each model’s Yuan–Bentler scaled χ² and robust CFI and RMSEA; the difference is the Satorra–Bentler (2001) scaled difference test, which is not the difference of the two scaled χ². ' : ''}${t.p !== null && t.p < 0.05 ? 'Significant: the members differ (by role, e.g. gender), so treat the dyads as distinguishable.' : 'Not significant: the data do not tell the members apart, and the simpler indistinguishable model is defensible.'} lavaan ${r.engine.version}.`}
       />
     </div>
   );
@@ -332,7 +336,9 @@ export const apimAnalysis: AnalysisType<ApimOptions, ApimResult> = {
   blocked: (o, ctx) => apimRolesError(o) ?? missingColumns(ctx, columnsOf(o), 'The APIM'),
   fingerprint: (o, ctx) => {
     const i = apimInput(o, ctx);
+    // (the roles too: the four lists can split the same columns differently, e.g. a latent X and an observed Y)
     return columnsFingerprint(ctx, columnsOf(o), [
+      JSON.stringify([o.x1, o.x2, o.y1, o.y2]),
       o.dyads,
       i.estimator,
       i.missing,

@@ -269,6 +269,8 @@ describe('power analysis card', () => {
     );
     expect(eh).toContain('RMSEA equivalence test: mediocre fit');
     expect(eh).toContain('0.103 – 0.122');
+    // (the sample-size convention: N, as dynamic::equivTest; the paper's n = N − 1 said)
+    expect(eh).toContain('Yuan et al. write their formulas with n = N − 1');
   });
 
   it('builds the RMSEA fit-test and n_max inputs, blocks εa on the wrong side, and reads them from files', () => {

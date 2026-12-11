@@ -66,7 +66,7 @@ it('compare-pls-cb: the PLS column equals seminr and the CB column lavaan’s st
       n: number;
     };
   };
-  const r = compareMethods(exampleTestData(ex)!, exampleModel(ex), DEFAULT_FIGURE_STYLE, 'mean');
+  const r = compareMethods(exampleTestData(ex)!, exampleModel(ex), DEFAULT_FIGURE_STYLE);
   for (const p of r.paths) {
     near(`PLS path ${p.from} → ${p.to}`, p.pls, ref.pls.paths[p.from], 1e-6);
     near(
@@ -91,9 +91,9 @@ it('compare-pls-cb: the PLS column equals seminr and the CB column lavaan’s st
 });
 
 describe('PLS-SEM and CB-SEM compared', () => {
-  const r = compareMethods(data, model, DEFAULT_FIGURE_STYLE, 'mean');
+  const r = compareMethods(data, model, DEFAULT_FIGURE_STYLE);
   it('reports what each engine estimates', () => {
-    const pls = estimatePls(data, toSpec(model), { missing: 'mean' });
+    const pls = estimatePls(data, toSpec(model), { missing: 'casewise' });
     const cb = estimateCb(data, toSpec(makeCovariancesExplicit(model)), 'casewise'); // (the exogenous factors correlated, as lavaan's default)
     const p = r.paths.find((x) => x.from === 'QUAL')!;
     expect(p.pls).toBeCloseTo(
@@ -115,8 +115,7 @@ describe('PLS-SEM and CB-SEM compared', () => {
     };
     const cb = estimateCb(data, toSpec(zero), 'casewise');
     expect(
-      compareMethods(data, zero, DEFAULT_FIGURE_STYLE, 'mean').paths.find((x) => x.from === 'QUAL')!
-        .cb,
+      compareMethods(data, zero, DEFAULT_FIGURE_STYLE).paths.find((x) => x.from === 'QUAL')!.cb,
     ).toBeCloseTo(
       cb.estimates.find((e) => e.op === '~' && e.lhs === 'SAT' && e.rhs === 'QUAL')!.std,
       10,
@@ -126,8 +125,24 @@ describe('PLS-SEM and CB-SEM compared', () => {
       3,
     );
   });
+  it('estimates both columns on the same cases: incomplete ones left out of PLS-SEM too', () => {
+    const gap = {
+      ...data,
+      cols: data.cols.map((c, j) =>
+        data.names[j] === 'CUEX1' ? Float64Array.from(c, (v, i) => (i < 5 ? NaN : v)) : c,
+      ),
+    };
+    const m = compareMethods(gap, model, DEFAULT_FIGURE_STYLE);
+    expect(m.n.pls).toBe(data.cols[0].length - 5);
+    expect(m.n.pls).toBe(m.n.cb);
+    const pls = estimatePls(gap, toSpec(model), { missing: 'casewise' });
+    expect(m.paths.find((x) => x.from === 'QUAL')!.pls).toBeCloseTo(
+      pls.pathCoef[pls.constructs.indexOf('QUAL')][pls.constructs.indexOf('SAT')],
+      10,
+    );
+  });
   it('draws the two diagrams differently under the PLS style', () => {
-    const f = compareMethods(data, model, FIGURE_PRESETS.pls.style, 'mean').figures;
+    const f = compareMethods(data, model, FIGURE_PRESETS.pls.style).figures;
     expect(f.pls).toContain('fill="#ffff00"');
     expect(f.pls).not.toContain('#855dc2');
     expect(f.cb).toContain('stroke="#c6c800"');

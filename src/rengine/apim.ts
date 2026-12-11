@@ -34,6 +34,7 @@ export interface ApimEstimate {
   bootHigh: number | null;
 }
 
+/** One model's fit: with MLR the Yuan–Bentler scaled χ² (its df and p) and the robust CFI and RMSEA. */
 export interface ApimFit {
   chisq: number | null;
   df: number | null;
@@ -56,7 +57,8 @@ export interface ApimResult {
   fit: ApimFit;
   distFit: ApimFit;
   indistFit: ApimFit;
-  test: { chisqDiff: number | null; dfDiff: number | null; p: number | null };
+  /** scaled: MLR, the Satorra–Bentler (2001) scaled difference; the fits are then the scaled χ² and robust indices. */
+  test: { chisqDiff: number | null; dfDiff: number | null; p: number | null; scaled: boolean };
   level: number;
   boot: number;
   warnings: string[];
@@ -104,7 +106,12 @@ export function parseApim(r: Record<string, any>): ApimResult {
     fit: fitOf(r.fit),
     distFit: fitOf(r.distFit),
     indistFit: fitOf(r.indistFit),
-    test: { chisqDiff: rNum(r.test?.chisqDiff), dfDiff: rNum(r.test?.dfDiff), p: rNum(r.test?.p) },
+    test: {
+      chisqDiff: rNum(r.test?.chisqDiff),
+      dfDiff: rNum(r.test?.dfDiff),
+      p: rNum(r.test?.p),
+      scaled: r.test?.scaled === true,
+    },
     level: rNum(r.level) ?? 0.95,
     boot: rNum(r.boot) ?? 0,
     warnings: rStrings(r.warnings),

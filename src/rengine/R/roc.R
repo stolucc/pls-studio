@@ -77,9 +77,10 @@ ps_roc <- function(req_json, export = FALSE) {
   } else {
     sprintf("lv <- c(values[values != %s], %s)  # controls, then cases", ps_num(positive), ps_num(positive))
   }
+  # (`dir`: R code for the direction, a quoted choice or the main curve's `curve$direction`)
   roc_call <- function(rows, pred, dir) {
     sprintf(
-      "roc(data$%s%s, data$%s%s, levels = lv, direction = \"%s\", quiet = TRUE)",
+      "roc(data$%s%s, data$%s%s, levels = lv, direction = %s, quiet = TRUE)",
       y,
       rows,
       pred,
@@ -87,6 +88,10 @@ ps_roc <- function(req_json, export = FALSE) {
       dir
     )
   }
+  # The comparisons' curves take the main curve's direction: with "auto" each would pick the direction giving an
+  # AUC above 0.5, so a predictor working the other way in one group (or a second predictor working the other way)
+  # would be reported with a flipped AUC, and DeLong's test would compare curves of different directions.
+  same_dir <- "curve$direction"
   ci_line <- if (ci_method == "delong") {
     sprintf("auc_ci <- ci.auc(curve, conf.level = %s, method = \"delong\")", ps_num(conf))
   } else {
@@ -133,7 +138,7 @@ ps_roc <- function(req_json, export = FALSE) {
   if (compare == "paired") {
     compare_lines <- c(
       "# The second predictor on the same cases: DeLong's test for two correlated ROC curves",
-      sprintf("curve2 <- %s", roc_call("", v[[predictor2]], "auto")),
+      sprintf("curve2 <- %s", roc_call("", v[[predictor2]], same_dir)),
       "test <- roc.test(curve, curve2, method = \"delong\", paired = TRUE)"
     )
   } else if (compare == "groups") {
@@ -142,8 +147,8 @@ ps_roc <- function(req_json, export = FALSE) {
       sprintf("groups <- sort(unique(data$%s))", v[[group]]),
       "if (length(groups) != 2) stop(\"The grouping column must have exactly two values.\")",
       sprintf("in_1 <- data$%s == groups[1]", v[[group]]),
-      sprintf("curve_1 <- %s", roc_call("[in_1]", x, "auto")),
-      sprintf("curve_2 <- %s", roc_call("[!in_1]", x, "auto")),
+      sprintf("curve_1 <- %s", roc_call("[in_1]", x, same_dir)),
+      sprintf("curve_2 <- %s", roc_call("[!in_1]", x, same_dir)),
       "test <- roc.test(curve_1, curve_2, method = \"delong\", paired = FALSE)"
     )
   }
@@ -165,7 +170,7 @@ ps_roc <- function(req_json, export = FALSE) {
       )
     },
     "# The ROC curve",
-    sprintf("curve <- %s", roc_call("", x, if (source == "logistic") "<" else direction)),
+    sprintf("curve <- %s", roc_call("", x, encodeString(if (source == "logistic") "<" else direction, quote = '"'))),
     ci_line,
     "auc_se <- sqrt(pROC::var(curve))  # DeLong's standard error of the AUC",
     sprintf(

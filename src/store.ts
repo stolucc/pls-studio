@@ -431,10 +431,13 @@ export function resultsKey(s: Pick<State, 'model' | 'settings' | 'dataVersion'>)
   }
   // Correlations only enter CB-SEM, so drawing one does not make PLS results stale.
   const { covariances: _k, ...plsSpec } = toSpec(s.model);
+  // (the seed also draws the imputations: with imputed missing values it changes the estimates)
+  const imputationSeed = s.settings.missing === 'mi' ? [s.settings.seed] : [];
   return JSON.stringify([
     s.settings.method === 'pls' ? plsSpec : toSpec(s.model),
     plsSettings,
     s.dataVersion,
+    ...imputationSeed,
   ]);
 }
 

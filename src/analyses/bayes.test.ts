@@ -204,4 +204,26 @@ describe('Bayesian cards', () => {
       bayesTtestAnalysis.fingerprint(o, { ...ctx, settings: { ...DEFAULT_SETTINGS, seed: 99 } }),
     ).not.toBe(f);
   });
+
+  it('a paired t-test is stale when the pairing changes, though the columns do not', () => {
+    type Pairs = [string, string][];
+    const paired = { ...bayesTtestAnalysis.defaults(ctx), type: 'paired' as const };
+    const ab_ac = {
+      ...paired,
+      pairs: [
+        ['y', 'x'],
+        ['y', 'g'],
+      ] as Pairs,
+    };
+    const ab_bc = {
+      ...paired,
+      pairs: [
+        ['y', 'x'],
+        ['x', 'g'],
+      ] as Pairs,
+    };
+    expect(bayesTtestAnalysis.fingerprint(ab_ac, ctx)).not.toBe(
+      bayesTtestAnalysis.fingerprint(ab_bc, ctx),
+    );
+  });
 });

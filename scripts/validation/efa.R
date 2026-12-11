@@ -1,7 +1,8 @@
 # Reference results for exploratory factor analysis / PCA (independent of PLS
 # Studio's code): psych called directly on its documented data.
 #   - bfi, the 25 Big Five items: minres with oblimin (5 factors), ML with
-#     varimax (5 factors, for the fit statistics), KMO, Bartlett, eigenvalues
+#     varimax (5 factors, for the fit statistics; N: the harmonic mean of the
+#     pairwise sample sizes, bfi having missing values), KMO, Bartlett, eigenvalues
 #     and Velicer's MAP; the numbers of components the retention criteria keep
 #     (eigenvalues > 1, MAP, parallel analysis with fa = "pc", 10 samples, seed 1)
 #   - Harman.5 (?principal): principal components, 2, varimax
@@ -14,8 +15,13 @@ suppressPackageStartupMessages({
 })
 b <- bfi[, 1:25]
 R <- cor(b, use = "pairwise.complete.obs")
-mr <- fa(b, 5, fm = "minres", rotate = "oblimin")
-ml <- fa(b, 5, fm = "ml", rotate = "varimax")
+# bfi has missing values: each correlation is pairwise, and the tests that need one N (Bartlett, chi-square,
+# RMSEA, TLI, BIC) take the harmonic mean of the pairwise sample sizes, not psych's default for raw data (all
+# 2800 rows). The solution is psych's own on R with that N (the loadings do not depend on it).
+np <- pairwiseCount(b)
+n_hm <- 1 / mean(1 / np[lower.tri(np)])
+mr <- fa(R, 5, n.obs = n_hm, np.obs = np, fm = "minres", rotate = "oblimin")
+ml <- fa(R, 5, n.obs = n_hm, np.obs = np, fm = "ml", rotate = "varimax")
 h <- as.data.frame(Harman.5)
 pc <- principal(h, 2, rotate = "varimax")
 set.seed(1)
@@ -25,9 +31,10 @@ L <- function(f) unname(unclass(f$loadings))
 out <- list(
   psych = as.character(packageVersion("psych")),
   bfi = list(
-    n = nrow(b),
+    rows = nrow(b),
+    n = n_hm,
     kmo = KMO(R)$MSA,
-    bartlett = cortest.bartlett(R, n = nrow(b))$chisq,
+    bartlett = cortest.bartlett(R, n = n_hm)$chisq,
     eigenvalues = eigen(R, symmetric = TRUE, only.values = TRUE)$values,
     map = map,
     kaiser = sum(eigen(R, symmetric = TRUE, only.values = TRUE)$values > 1),

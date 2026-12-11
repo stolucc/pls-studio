@@ -128,6 +128,25 @@ ps_apim_row <- function(pe, bc, lab) {
   )
 }
 
+#' The fit of one model on the basis the distinguishability test uses: with MLR the Yuan-Bentler scaled chi-square
+#' and the robust CFI and RMSEA (lavTestLRT then gives the Satorra-Bentler 2001 scaled difference), with ML the
+#' plain ones. The scaled difference is not the difference of the two scaled statistics, so the card says so.
+ps_apim_fit <- function(fit, scaled) {
+  fm <- lavaan::fitMeasures(fit)
+  pick <- function(robust, plain) {
+    v <- if (scaled && robust %in% names(fm)) fm[[robust]] else fm[[plain]]
+    as.numeric(v)
+  }
+  list(
+    chisq = pick("chisq.scaled", "chisq"),
+    df = pick("df.scaled", "df"),
+    pvalue = pick("pvalue.scaled", "pvalue"),
+    cfi = pick("cfi.robust", "cfi"),
+    rmsea = pick("rmsea.robust", "rmsea"),
+    srmr = as.numeric(fm[["srmr"]])
+  )
+}
+
 #' A covariance of the reported fit and its correlation (std.all).
 ps_apim_cor <- function(pe, a, b) {
   i <- which(pe$op == "~~" & ((pe$lhs == a & pe$rhs == b) | (pe$lhs == b & pe$rhs == a)))[1]
@@ -217,6 +236,8 @@ ps_apim <- function(req_json, export = FALSE) {
   effects <- if (dist) c("a1", "a2", "p1", "p2") else c("a", "p")
   ks <- if (dist) c("k1", "k2") else "k"
   cmp <- env$distinguishability
+  # (MLR: lavTestLRT's difference is scaled, Satorra & Bentler 2001; the models' rows are put on the same basis)
+  scaled <- identical(o$est, "MLR")
   ps_json(list(
     n = lavaan::lavInspect(env$fit, "nobs"),
     dyads = if (dist) "distinguishable" else "indistinguishable",
@@ -225,12 +246,13 @@ ps_apim <- function(req_json, export = FALSE) {
     k = lapply(ks, function(l) ps_apim_row(pe, bc, l)),
     xCor = ps_apim_cor(pe, v$lv$x[1], v$lv$x[2]),
     yCor = ps_apim_cor(pe, v$lv$y[1], v$lv$y[2]),
-    fit = ps_long_fit(env$fit),
-    distFit = ps_long_fit(env$fit_dist),
-    indistFit = ps_long_fit(env$fit_indist),
+    fit = ps_apim_fit(env$fit, scaled),
+    distFit = ps_apim_fit(env$fit_dist, scaled),
+    indistFit = ps_apim_fit(env$fit_indist, scaled),
     test = list(
       chisqDiff = unname(cmp[["Chisq diff"]][2]), dfDiff = unname(cmp[["Df diff"]][2]),
-      p = unname(cmp[["Pr(>Chisq)"]][2])
+      p = unname(cmp[["Pr(>Chisq)"]][2]),
+      scaled = scaled
     ),
     level = level, boot = B, warnings = env$.warnings, engine = ps_engine("lavaan")
   ))

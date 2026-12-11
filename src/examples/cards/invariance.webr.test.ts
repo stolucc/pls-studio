@@ -418,7 +418,7 @@ it('sirt-lsem01-age: the help page’s local SEM of data.lsem01, its bootstrap a
     );
 }, 900_000);
 
-it('lavaan-hs-dmacs: dMACS, signed dMACS and the mean and variance biases of the partial and configural models, as the dmacs package’s functions give them', async () => {
+it('lavaan-hs-dmacs: dMACS, signed dMACS and the mean and variance biases of the partial invariance model, as the dmacs package’s functions give them; the configural model refused', async () => {
   const e = ex('lavaan-hs-dmacs');
   example(e.id, { title: e.title, method: 'CB-SEM', packages: ['lavaan'], definition: e });
   const data = await load(e);
@@ -494,5 +494,10 @@ it('lavaan-hs-dmacs: dMACS, signed dMACS and the mean and variance biases of the
       multigroup: { ...ctx.model!.multigroup!, invariance: 'configural', free: [] },
     },
   };
-  check('configural', await run(conf), DMACS.configural);
+  // The configural model fixes every group's factor means at 0: its intercept differences hold the groups' mean
+  // differences, so dMACS (which needs anchor items for a common latent scale) is refused, not computed.
+  const o = t.parseOptions({ ...t.defaults(conf), ...panelPreset(panel) })!;
+  await expect(t.run(o, conf, () => {})).rejects.toThrow(
+    /each factor needs an anchor, an item whose loading and intercept are held equal across the groups/,
+  );
 }, 600_000);

@@ -31,7 +31,14 @@ lmm <- list(
   versions = c(lme4 = as.character(packageVersion("lme4")), lmerTest = as.character(packageVersion("lmerTest"))),
   fixed = lapply(
     seq_len(nrow(co)),
-    function(i) list(term = rownames(co)[i], est = co[i, 1], se = co[i, 2], df = co[i, 3], t = co[i, 4], p = co[i, 5])
+    function(i) {
+      # (95% interval with the Satterthwaite df, lmerTest's contest1D)
+      ci <- contest1D(fit, as.numeric(seq_len(nrow(co)) == i), confint = TRUE)
+      list(
+        term = rownames(co)[i], est = co[i, 1], se = co[i, 2], df = co[i, 3], t = co[i, 4], p = co[i, 5],
+        ciLow = ci$lower, ciHigh = ci$upper
+      )
+    }
   ),
   random = lapply(
     seq_len(nrow(vc)),

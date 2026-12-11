@@ -77,6 +77,38 @@ it('polychoric, polyserial and Pearson pairs with standard errors, intervals and
   );
 }, 900_000);
 
+it('one-sided alternatives give one-sided Wald intervals, the open end at ±1 (as cor.test for Pearson)', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'psych', name: 'bfi', na: [] },
+    'psych',
+  );
+  const data: Dataset = {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+  const input = {
+    vars: ref.vars,
+    method: 'polychoric' as const,
+    deletion: 'pairwise' as const,
+    confidence: 0.95,
+  };
+  // qnorm(0.95): the one-sided 95% bound lies 1.645 SE from the estimate (desktop lavaan's estimate and SE)
+  const z = 1.6448536269514722;
+  const greater = await correlationR(data, { ...input, alternative: 'greater' });
+  const less = await correlationR(data, { ...input, alternative: 'less' });
+  for (const want of ref.pairs) {
+    const pair = (x: typeof greater) => x.pairs.find((p) => p.a === want.a && p.b === want.b)!;
+    expect(pair(greater).ciLow!).toBeCloseTo(want.r - z * want.se, 5);
+    expect(pair(greater).ciHigh).toBe(1);
+    expect(pair(less).ciLow).toBe(-1);
+    expect(pair(less).ciHigh!).toBeCloseTo(want.r + z * want.se, 5);
+  }
+  expect(await correlationScriptR(data, { ...input, alternative: 'greater' })).toContain(
+    'est$ci.lower <- est$est.std - qnorm(0.95) * est$se',
+  );
+}, 900_000);
+
 it('refuses when no variable is ordinal', async () => {
   const data: Dataset = {
     names: ['x', 'y'],

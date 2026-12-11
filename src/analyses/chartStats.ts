@@ -50,9 +50,10 @@ export function histogram(
     count: 0,
   }));
   for (const x of v) {
-    let i = Math.floor((x - start) / step);
-    if (i >= count) i = count - 1;
-    out[i].count++;
+    // (the tolerance puts a value on an edge into the bin that starts there, whatever the rounding of
+    // start and step: 1.7 / 0.1 rounds up, so the first bin may start a hair above the minimum)
+    const at = Math.floor((x - start) / step + 1e-9);
+    out[Math.min(count - 1, Math.max(0, at))].count++;
   }
   return { bins: out, n, mean: m, sd: s };
 }

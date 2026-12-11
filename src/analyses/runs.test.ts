@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Dataset, PlsResult } from '../engine/types';
-import { parseProject, serializeProject, type Settings } from '../model/project';
+import { DEFAULT_SETTINGS, parseProject, serializeProject, type Settings } from '../model/project';
 import { resultsKey, useStore } from '../store';
 import { parseCards } from './persist';
 import {
@@ -12,7 +12,9 @@ import {
   describeChanges,
   latestRun,
   runData,
+  RUN_KEYS,
   runHash,
+  SETTING_ROLES,
   settingChanges,
   type RunCard,
 } from './runHash';
@@ -259,6 +261,45 @@ describe('versions and changes', () => {
         st.data,
       ),
     ).toBe(h); // layout is not the model
+  });
+
+  it('with imputed missing values, the imputation method, auxiliary and nominal variables and the seed change the version; in process analysis the bootstrap does', () => {
+    model();
+    const st = s();
+    const mi: Settings = { ...st.settings, missing: 'mi' };
+    const h = runHash(st.model, mi, st.data);
+    for (const change of [
+      { miMethod: 'amelia' },
+      { miAuxiliary: ['b2'] },
+      { miNominal: ['a1'] },
+      { seed: 7 },
+    ] as Partial<Settings>[])
+      expect(runHash(st.model, { ...mi, ...change }, st.data), JSON.stringify(change)).not.toBe(h);
+    // without imputation, they do not apply: the version stays
+    const plain = runHash(st.model, st.settings, st.data);
+    expect(runHash(st.model, { ...st.settings, miMethod: 'amelia', seed: 7 }, st.data)).toBe(plain);
+    // the results go stale with the imputations' seed too
+    expect(resultsKey({ ...st, settings: { ...mi, seed: 7 } })).not.toBe(
+      resultsKey({ ...st, settings: mi }),
+    );
+    expect(resultsKey({ ...st, settings: { ...st.settings, seed: 7 } })).toBe(resultsKey(st));
+    const process: Settings = { ...st.settings, method: 'process' };
+    const hp = runHash(st.model, process, st.data);
+    expect(runHash(st.model, { ...process, bootSamples: 99 }, st.data)).not.toBe(hp);
+    expect(runHash(st.model, { ...process, seed: 7 }, st.data)).not.toBe(hp);
+    expect(settingChanges(mi, { ...mi, miMethod: 'amelia' })).toEqual([
+      'imputation method mice → amelia',
+    ]);
+  });
+
+  it('classifies every setting (a new setting must say whether it changes the estimates)', () => {
+    const classified = Object.keys(SETTING_ROLES).sort();
+    // (efa is optional: absent from the defaults)
+    const settings = [...new Set([...Object.keys(DEFAULT_SETTINGS), 'efa'])].sort();
+    expect(classified).toEqual(settings);
+    expect([...RUN_KEYS].sort()).toEqual(
+      classified.filter((k) => SETTING_ROLES[k as keyof Settings] !== 'display'),
+    );
   });
 
   it('describe setting changes in words, inference options included', () => {

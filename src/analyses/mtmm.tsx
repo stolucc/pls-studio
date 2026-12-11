@@ -319,11 +319,11 @@ function Details({ m, r }: { m: MtmmModel; r: MtmmResult }) {
       )}
       {m.id === 'CTCU' && (
         <Table
-          title="Correlated uniqueness: correlated errors"
+          title="Correlated uniqueness: residual covariances, completely standardised"
           file="mtmm-CTCU-uniqueness"
-          columns={['Indicator', 'Indicator', 'r']}
+          columns={['Indicator', 'Indicator', 'Covariance / (SD × SD)']}
           rows={corRows(m.uniqueness)}
-          note="The residual covariance of two indicators of a method over their model-implied standard deviations, as LISREL reports it (Brown 2015, ch. 6, note 1); lavaan’s standardised solution divides by the residual variances instead, giving larger values."
+          note="The residual covariance of two indicators of a method over their model-implied standard deviations, as LISREL reports it (Brown 2015, ch. 6, note 1): not the correlation of the two residuals, which lavaan’s standardised solution gives by dividing by the residual standard deviations instead (larger values)."
         />
       )}
     </>

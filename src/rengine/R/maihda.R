@@ -207,9 +207,8 @@ ps_maihda <- function(req_json, export = FALSE) {
       if (rn[i] == "(Intercept)") {
         return(list(variable = NULL, level = NULL))
       }
-      hit <- Filter(function(xv) startsWith(rn[i], xv) && substring(rn[i], nchar(xv) + 1) %in% levels(env$data[[xv]]), env$x)
-      xv <- hit[[length(hit)]]
-      list(variable = back(xv), level = substring(rn[i], nchar(xv) + 1))
+      d <- ps_dummy_term(rn[i], env$data, env$x)
+      list(variable = back(d$variable), level = d$level)
     })
   }
   model_out <- function(fx, ci, which) {

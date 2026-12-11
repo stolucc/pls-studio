@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { EfaResult } from '../rengine/efa';
-import { CongruenceTables, SchmidTables } from './efa';
+import { CongruenceTables, efaNText, pairwiseNote, SchmidTables } from './efa';
 
 const result = {
   method: 'minres',
@@ -97,5 +97,23 @@ describe('Schmid–Leiman view', () => {
       <SchmidTables r={{ ...result, schmid: { available: false } } as EfaResult} />,
     );
     expect(html).toContain('needs three or more factors; the criterion retained 2');
+  });
+});
+
+describe('the N of the tests', () => {
+  it('says when it is the harmonic mean of the pairwise sample sizes', () => {
+    expect(efaNText({ n: 300, rows: 300 })).toBe('n = 300');
+    expect(efaNText({ n: 250 })).toBe('n = 250');
+    expect(efaNText({ n: 2761.1656, rows: 2800 })).toBe(
+      'n = 2761.2, the harmonic mean of the pairwise sample sizes (2800 rows, pairwise deletion)',
+    );
+  });
+
+  it('with pairwise deletion of missing values, says what it assumes and points to full-information ML', () => {
+    expect(pairwiseNote({ n: 300, rows: 300 })).toBe('');
+    expect(pairwiseNote({ n: 250 })).toBe('');
+    expect(pairwiseNote({ n: 2761.1656, rows: 2800 })).toMatch(
+      /missing completely at random; the lavaan method uses every case by full-information ML/,
+    );
   });
 });

@@ -135,4 +135,28 @@ describe('meta-analytic SEM (metaSEM, desktop R)', () => {
       metaSemR(noN, toSpec(model), { n: 'N', method: 'REM', reType: 'Diag' }),
     ).rejects.toThrow(/Study 5: N must be a whole number/);
   }, 600_000);
+
+  it('fixed effects refuse a missing correlation of two measured variables up front; random effects take it', async () => {
+    const lone = {
+      ...data,
+      cols: data.cols.map((col, k) =>
+        data.names[k] === 'A_C' ? Float64Array.from(col, (v, row) => (row === 1 ? NaN : v)) : col,
+      ),
+    };
+    await expect(
+      metaSemR(lone, toSpec(model), { n: 'N', method: 'FEM', reType: 'Diag' }),
+    ).rejects.toThrow(/Study 2 lacks a correlation between two variables it reports others for/);
+    const r = await metaSemR(lone, toSpec(model), { n: 'N', method: 'REM', reType: 'Diag' });
+    expect(r.stage1.studies).toBe(14);
+    // (a variable missing as a whole, its row and column empty, is what the fixed-effects model takes)
+    const I = ['A_I', 'C_I', 'ES_I', 'E_I'].map((c) => data.names.indexOf(c));
+    const miss = {
+      ...data,
+      cols: data.cols.map((col, k) =>
+        I.includes(k) ? Float64Array.from(col, (v, row) => (row === 0 ? NaN : v)) : col,
+      ),
+    };
+    const fem = await metaSemR(miss, toSpec(model), { n: 'N', method: 'FEM', reType: 'Diag' });
+    expect(fem.stage1.method).toBe('FEM');
+  }, 600_000);
 });

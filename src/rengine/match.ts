@@ -63,6 +63,8 @@ export interface MatchResult {
   weightMethod?: 'glm' | 'ebal';
   matchEffect?: 'difference' | 'dr';
   link?: 'logit' | 'probit';
+  /** Matching: the effect's standard errors clustered by matched set, or HC3 (with replacement; exact, CEM, subclasses). */
+  standardErrors?: 'cluster' | 'HC3';
   warnings: string[];
   engine: REngineInfo;
 }
@@ -106,6 +108,9 @@ export async function matchR(data: Dataset, input: MatchInput): Promise<MatchRes
     ...(raw.weightMethod === 'ebal' ? { weightMethod: 'ebal' as const } : {}),
     ...(raw.matchEffect === 'dr' ? { matchEffect: 'dr' as const } : {}),
     ...(raw.link === 'probit' ? { link: 'probit' as const } : {}),
+    ...(raw.standardErrors === 'cluster' || raw.standardErrors === 'HC3'
+      ? { standardErrors: raw.standardErrors }
+      : {}),
     balance: rList<any>(raw.balance).map((b) => ({
       ...b,
       ratioBefore: rNum(b.ratioBefore),

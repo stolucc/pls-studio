@@ -35,7 +35,9 @@ describe('item response theory (ltm)', () => {
       });
       expect(r.information).toHaveLength(d.names.length);
       expect(r.theta[0]).toBe(-4);
-      expect(r.reliability!).toBeGreaterThan(0);
+      // (marginal reliability over the persons, not over the distinct response patterns; for the 2PL on LSAT,
+      // mirt's empirical_rxx gives 0.30104 from its own fit, ltm's EAP scores 0.30108)
+      expect(r.reliability!).toBeCloseTo(theirs.reliability, 6);
       if (model === 'twopl')
         expect(await irtScriptR(d, d.names, 'twopl')).toContain('ltm(items ~ z1)');
     },

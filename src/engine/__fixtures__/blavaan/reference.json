@@ -1088,12 +1088,12 @@
     "identical": true
   },
   "sources": {
-    "src/rengine/R/common.R": "8e34a0b52b0e66293afa1a5cb275a805",
-    "src/rengine/R/longitudinal.R": "2c0404dcf6d4ad824aed98aaeccf7dd9",
-    "src/rengine/R/regression.R": "736ee27e2fb8c660926765412a091c42",
-    "src/rengine/R/tests.R": "0850904576c1b329d99a24feb2b14751",
-    "src/rengine/R/lavaan.R": "dd1cde83c2893c8002cef10b46827ef6",
-    "src/rengine/R/bayes.R": "6977a520bee94c4fa7462d69c05851bb"
+    "src/rengine/R/common.R": "d509d1145f4137dc45f9964375fbdfe1",
+    "src/rengine/R/longitudinal.R": "2ae0186cf1dbc26f99ce54fc4390a9f3",
+    "src/rengine/R/regression.R": "0960cade46a390983c4aad6e796a6220",
+    "src/rengine/R/tests.R": "abfc3c287ad6656b43c63aee055d2a3b",
+    "src/rengine/R/lavaan.R": "ca51c9fb7fdfab4ca89ed4a95e219366",
+    "src/rengine/R/bayes.R": "9b6b83db70241958a45ad4ef649501ea"
   },
   "versions": {
     "R": "R version 4.6.2 (2026-10-29)",

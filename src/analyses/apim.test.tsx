@@ -93,6 +93,17 @@ describe('the APIM card', () => {
     expect(ap.fingerprint(O, ctx())).not.toBe(
       ap.fingerprint({ ...O, dyads: 'indistinguishable' }, ctx()),
     );
+    // The same columns split into other roles (X latent with two items, Y observed; or the reverse) are another model.
+    const four = { ...O, x1: ['x1', 'x2'], x2: ['y1', 'y2'], y1: ['a'], y2: ['b'] };
+    const split = { ...O, x1: ['x1'], x2: ['x2'], y1: ['y1', 'y2'], y2: ['a', 'b'] };
+    const six = {
+      ...data,
+      names: [...names, 'a', 'b'],
+      cols: [...data.cols, ...data.cols.slice(0, 2)],
+    };
+    expect(ap.fingerprint(four, ctx({ data: six }))).not.toBe(
+      ap.fingerprint(split, ctx({ data: six })),
+    );
     expect(ap.summary({ ...O, bootstrap: true })).toBe('distinguishable dyads, bootstrap');
   });
 
@@ -108,7 +119,7 @@ describe('the APIM card', () => {
       fit,
       distFit: { ...fit, chisq: 0, df: 0 },
       indistFit: fit,
-      test: { chisqDiff: 10, dfDiff: 6, p: 0.12 },
+      test: { chisqDiff: 10, dfDiff: 6, p: 0.12, scaled: false },
       level: 0.95,
       boot: 1000,
       warnings: [],
@@ -130,6 +141,21 @@ describe('the APIM card', () => {
     ])
       expect(t, s).toContain(s);
     expect(t).not.toContain('actor-only (k = 0)');
+    expect(t).not.toContain('χ² (scaled)');
+    // MLR: the rows and the difference are labelled as scaled / robust.
+    act(() =>
+      root.render(
+        <ap.View result={{ ...r, test: { ...r.test, scaled: true } }} options={O} current />,
+      ),
+    );
+    const m = host.textContent!;
+    for (const s of [
+      'χ² (scaled)',
+      'CFI (robust)',
+      'Difference (scaled LR test)',
+      'Satorra–Bentler (2001)',
+    ])
+      expect(m, s).toContain(s);
     act(() => root.unmount());
   });
 });

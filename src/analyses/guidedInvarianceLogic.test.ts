@@ -211,6 +211,11 @@ describe('fit notes', () => {
   it('says nothing for ML, or for robust indices that worsen', () => {
     const steps = [{ ...configural, cfiKind: 'robust' as const }, step({ cfiChange: -0.001 })];
     expect(fitNotes({ estimator: 'MLR', steps })).toEqual([]);
+    // (Chen's cut-offs are for a total N above 300: a smaller sample gets a note, a larger one none)
+    const small = fitNotes({ estimator: 'MLR', steps, n: [150, 150] });
+    expect(small).toHaveLength(1);
+    expect(small[0]).toContain('total N above 300; with N = 300');
+    expect(fitNotes({ estimator: 'MLR', steps, n: [151, 150] })).toEqual([]);
     expect(fitNotes({ estimator: 'ML', steps: [configural, step({ cfiChange: 0.01 })] })).toEqual(
       [],
     );

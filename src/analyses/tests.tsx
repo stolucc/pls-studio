@@ -2,9 +2,9 @@
 // repeated-measures ANOVA, MANOVA, correlations, contingency tables, binomial
 // and multinomial tests. The confidence level is the project's (Settings).
 
-import { useState } from 'react';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
+import { ParsedTextInput } from '../components/ParsedTextInput';
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import { fmt, stars } from '../format';
 import type {
@@ -78,6 +78,7 @@ import {
   designColumns,
   isMulti,
   parseWithinDesign,
+  RM_RESERVED,
   withinDesignBlocked,
   WithinDesignForm,
   withinFingerprint,
@@ -176,11 +177,12 @@ export type TTestOptions = Omit<TTestInput, 'confidence' | 'effectSizes' | 'tost
   tostUnits: TostBounds['units'];
 };
 
-/** A one-sided interval has an open end (null): shown as −∞ or ∞. */
+/**
+ * An interval: the open end of a one-sided one (−Infinity / Infinity, rBound) shown as −∞ or ∞, a missing bound
+ * (null: R gave none) as —.
+ */
 export function ciText(e: { ciLow: number | null; ciHigh: number | null }): string {
-  const lo = e.ciLow === null ? '−∞' : fmt(e.ciLow);
-  const hi = e.ciHigh === null ? '∞' : fmt(e.ciHigh);
-  return `[${lo}, ${hi}]`;
+  return `[${fmt(e.ciLow)}, ${fmt(e.ciHigh)}]`;
 }
 
 /** A finite number from a project file, or the fallback. */
@@ -620,6 +622,21 @@ function TTestResamplingView({ r }: { r: TTestResult }) {
   );
 }
 
+/** The variables (pairs) that could not be tested, with R's reason; the others are tested as usual. */
+function TTestNotTested({ r }: { r: TTestResult }) {
+  const failed = r.rows.filter((x) => x.error);
+  if (!failed.length) return null;
+  return (
+    <Table
+      title="Not tested"
+      file="ttest-not-tested"
+      columns={['Variable', 'Reason (R)']}
+      rows={failed.map((x): Row => [c(x.label), c(x.error!, 'bad')])}
+      note="Each variable is tested on its own: these could not be (for example a group with fewer than two values, or constant values), the others are unaffected."
+    />
+  );
+}
+
 function TTestView({ r }: { r: TTestResult }) {
   const tests = (['student', 'welch', 'rank'] as const).filter((k) => r.rows.some((x) => x[k]));
   const tName = {
@@ -689,7 +706,8 @@ function TTestView({ r }: { r: TTestResult }) {
       : []),
   ]);
   let diffName: string;
-  if (r.type === 'one') diffName = `Mean − ${fmt(r.testValue)}`;
+  // (t.test's interval of one sample is that of the mean itself, not of its difference from the test value)
+  if (r.type === 'one') diffName = 'Mean';
   else if (r.type === 'paired') diffName = 'Mean difference';
   else diffName = `${groups[0] ?? 'Group 1'} − ${groups[1] ?? 'group 2'}`;
 
@@ -717,6 +735,7 @@ function TTestView({ r }: { r: TTestResult }) {
         rows={rows}
         note="Effect size: Cohen’s d for the t-tests (Student: pooled SD; Welch: the average of the two variances; paired: the SD of the differences), the rank-biserial correlation for the rank tests. Statistic: t, or W (V for the signed-rank test)."
       />
+      <TTestNotTested r={r} />
       <TTestEffects r={r} />
       <TTestTost r={r} />
       <TTestResamplingView r={r} />
@@ -940,8 +959,10 @@ function AnovaForm({ options: o, set, ctx, disabled }: OptionsProps<AnovaOptions
       </div>
       <div className="hint">
         Type III (sum-to-zero contrasts) tests each term adjusted for all others, the usual choice
-        for unbalanced designs. With one factor and no covariates the card adds Welch’s ANOVA,
-        Kruskal–Wallis and Tukey’s comparisons.
+        for unbalanced designs. Type I is sequential, in this order: the covariates first, then the
+        factors in the order chosen, then their interactions; each term is adjusted for those before
+        it. With one factor and no covariates the card adds Welch’s ANOVA, Kruskal–Wallis and
+        Tukey’s comparisons.
       </div>
       <EffectSizeField
         value={o.effectSizes}
@@ -1055,7 +1076,7 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
         rows={rows}
       />
       <AnovaEffects r={r} conf={conf} />
-      {(r.welch || r.kruskal) && (
+      {(r.welch || r.welchUnavailable || r.kruskal) && (
         <Table
           title="One factor: robust and rank-based tests"
           file="anova-robust"
@@ -1063,6 +1084,9 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
           rows={[
             ...(r.welch
               ? [[c('Welch’s ANOVA (F)'), c(r.welch.stat), c(df(r.welch)), pCell(r.welch.p)] as Row]
+              : []),
+            ...(r.welchUnavailable
+              ? [[c('Welch’s ANOVA (F)'), c(r.welchUnavailable, 'dim'), c(null), c(null)] as Row]
               : []),
             ...(r.kruskal
               ? [
@@ -1492,6 +1516,9 @@ export const rmAnovaAnalysis: AnalysisType<RmAnovaOptions, RmAnovaResult> = {
       if (o.levels.length < 2) return 'Choose at least two columns, one per level.';
       if (!/^[A-Za-z][A-Za-z0-9_.]{0,30}$/.test(o.factorName))
         return 'The factor name must start with a letter and use letters, digits, _ or . only.';
+      // (the columns of the long data the model is fitted on, as in the several-factor design)
+      if (RM_RESERVED.includes(o.factorName))
+        return 'The factor name cannot be subject or y: the model uses those names.';
       if (o.levels.includes(o.between)) return 'The between factor cannot be one of the levels.';
     }
     if (o.moreBetween?.length) {
@@ -1572,6 +1599,12 @@ function ManovaForm({ options: o, set, ctx, disabled }: OptionsProps<ManovaOptio
 }
 
 const manovaCols = (o: ManovaOptions) => [...o.dependents, ...o.factors];
+/** What the MANOVA's tests are: sequential, as summary.manova computes them. */
+export const MANOVA_NOTE =
+  'Sequential (type I) tests, as R’s summary.manova: each term adjusted for the terms before it (the factors in ' +
+  'the order chosen, then their interactions). With several factors and unequal cell sizes the order of the ' +
+  'factors changes the tests of the main effects; with one factor, or equal cell sizes, it does not. Pillai’s ' +
+  'trace is the most robust to unequal covariance matrices; Roy’s largest root gives an upper bound for F.';
 export const manovaAnalysis: AnalysisType<ManovaOptions, ManovaResult> = {
   id: 'manova',
   title: 'MANOVA',
@@ -1611,7 +1644,7 @@ export const manovaAnalysis: AnalysisType<ManovaOptions, ManovaResult> = {
             ],
           ),
         )}
-        note="Pillai’s trace is the most robust to unequal covariance matrices; Roy’s largest root gives an upper bound for F."
+        note={MANOVA_NOTE}
       />
     </div>
   ),
@@ -1838,7 +1871,10 @@ function CorrelationView({ r }: { r: CorrelationResult }) {
   ]);
 
   const deletion = r.deletion === 'pairwise' ? 'Pairwise' : 'Listwise';
-  const oneSided = r.alternative !== 'two.sided' ? `; one-sided (${r.alternative})` : '';
+  const oneSided =
+    r.alternative !== 'two.sided'
+      ? `; one-sided (${r.alternative}): the p-values${withCi ? ' and the intervals' : ''}`
+      : '';
   const ordinalNote = poly
     ? ` Ordinal (integer values, at most 8 categories): ${r.ordinal?.join(', ') || 'none'}; the others are treated as continuous. z tests and Wald intervals from lavaan’s standard errors.`
     : '';
@@ -2265,6 +2301,14 @@ export const contingencyAnalysis: AnalysisType<ContingencyOptions, ContingencyRe
 
 export type FreqTestOptions = Omit<FreqTestInput, 'confidence'>;
 
+/** Expected proportions as typed: numbers separated by commas or spaces (anything else is left out). */
+export const parseProportions = (text: string): number[] =>
+  text
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map(Number)
+    .filter((x) => Number.isFinite(x));
+
 function FreqForm({ options: o, set, ctx, disabled }: OptionsProps<FreqTestOptions>) {
   const d = rawData(ctx);
   if (!d) return <NoData />;
@@ -2332,21 +2376,14 @@ function FreqForm({ options: o, set, ctx, disabled }: OptionsProps<FreqTestOptio
       ) : (
         <div className="field">
           <label htmlFor="fq-props">Expected proportions (optional)</label>
-          <input
+          <ParsedTextInput
             id="fq-props"
             className="input"
             placeholder="Equal: leave empty; else e.g. 1, 1, 2"
-            value={o.proportions.join(', ')}
-            onChange={(e) =>
-              set({
-                ...o,
-                proportions: e.target.value
-                  .split(/[,\s]+/)
-                  .filter(Boolean)
-                  .map(Number)
-                  .filter((x) => Number.isFinite(x)),
-              })
-            }
+            value={o.proportions}
+            parse={parseProportions}
+            print={(p) => p.join(', ')}
+            onChange={(proportions) => set({ ...o, proportions })}
           />
           <div className="hint">
             One positive number per category, in the order of the categories; they are rescaled to
@@ -2613,20 +2650,19 @@ function WeightMatrixInput({
   value: number[][];
   onChange: (m: number[][]) => void;
 }) {
-  const [text, setText] = useState(() => value.map((r) => r.join(' ')).join('\n'));
   return (
     <div className="field">
       <label htmlFor="rel-w">Weights (one line per category of the first rater)</label>
-      <textarea
+      <ParsedTextInput
+        multiline
         id="rel-w"
         className="input"
         rows={Math.max(3, value.length)}
-        value={text}
         placeholder={'0 1 3\n1 0 6\n3 6 0'}
-        onChange={(e) => {
-          setText(e.target.value);
-          onChange(parseWeightMatrix(e.target.value));
-        }}
+        value={value}
+        parse={parseWeightMatrix}
+        print={(m) => m.map((r) => r.join(' ')).join('\n')}
+        onChange={onChange}
       />
       <div className="hint">
         Agreement weights (1 on the diagonal: full agreement), or disagreement weights (0 on the

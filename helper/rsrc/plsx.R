@@ -214,7 +214,8 @@ ps_pls_groups <- function(req_json, export = FALSE) {
   body <- c(
     b$body[seq_len(last - 1)],
     sprintf("data <- data[!is.na(data$%s), ]", gv),
-    if (length(labels)) sprintf("data$%s <- factor(data$%s, levels = seq_len(%d), labels = %s)", gv, gv, length(labels), ps_q(labels)),
+    # (a text column's codes: 1..k, or the sorted values of a recoded column; ps_labelled is in R/regression.R)
+    if (length(labels)) c(ps_labelled_lines(), sprintf("data$%s <- ps_labelled(data$%s, %s)", gv, gv, ps_q(labels))),
     "# One PLS model per group (cSEM's .id).",
     b$body[last],
     "# MICOM (Henseler, Ringle & Sarstedt 2016): step 2, compositional invariance (c close to 1); step 3, equal means and variances.",
@@ -228,10 +229,19 @@ ps_pls_groups <- function(req_json, export = FALSE) {
       R,
       R,
       seed
-    )
+    ),
+    if ("Henseler" %in% approaches) {
+      c(
+        "# Henseler's PLS-MGA: cSEM's P_value is the one-sided probability that the first group's parameter is not larger",
+        "# than the second's (Henseler et al. 2009); cSEM rejects equality when it is below alpha / 2 or above 1 - alpha / 2.",
+        "# The two-sided p-value of that decision: 2 min(p, 1 - p).",
+        "henseler_p <- lapply(mga$Henseler$P_value$none, function(p) 2 * pmin(p, 1 - p))"
+      )
+    }
   )
   if (export) {
-    return(ps_script("Group comparison: MICOM and multigroup analysis (cSEM)", "cSEM", b$inputs, body, c("micom", "mga")))
+    report <- c("micom", "mga", if ("Henseler" %in% approaches) "henseler_p")
+    return(ps_script("Group comparison: MICOM and multigroup analysis (cSEM)", "cSEM", b$inputs, body, report))
   }
   env <- ps_run(body, b$inputs)
   back <- ps_plsx_back(b)
@@ -263,11 +273,13 @@ ps_pls_groups <- function(req_json, export = FALSE) {
       return(list(approach = a, comparisons = list(list(groups = "all", paths = pathRows(x$Test_statistic, first(x$P_value))))))
     }
     comps <- names(x$Test_statistic)
+    # (Henseler: the two-sided p-value computed in the script, not cSEM's one-sided probability)
+    p_of <- function(k) if (a == "Henseler") env$henseler_p[[k]] else first(x$P_value)[[k]]
     list(
       approach = a,
       comparisons = lapply(
         comps,
-        function(k) list(groups = k, paths = pathRows(x$Test_statistic[[k]], first(x$P_value)[[k]]))
+        function(k) list(groups = k, paths = pathRows(x$Test_statistic[[k]], p_of(k)))
       )
     )
   })

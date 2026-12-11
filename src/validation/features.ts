@@ -160,7 +160,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'Score proxies (factor determinacy, Guttman’s minimum correlation, sum score–factor correlation)',
     'CB-SEM',
     ['lavaan'],
-    script('proxy.R', 'desktop lavaan, lavInspect(fs.determinacy) and the sum scores’ correlations'),
+    script(
+      'proxy.R',
+      'desktop lavaan, lavInspect(fs.determinacy) and the sum scores’ correlations',
+    ),
   ),
   'rengine/adf': native(
     'Distribution-free estimation (ADF / WLS)',
@@ -433,6 +436,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['cSEM', 'seminr'],
     script('plsx.R', 'desktop cSEM and seminr'),
   ),
+  'rengine/plsxGroups': native(
+    'PLS multigroup analysis: Henseler’s two-sided p-values and group labels',
+    'PLS-SEM',
+    ['cSEM'],
+    script('mga_henseler.R', 'desktop cSEM testMGD on two simulated groups'),
+  ),
   'rengine/hoc': native(
     'Higher-order constructs',
     'PLS-SEM',
@@ -512,11 +521,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [{ label: 'Barcomb et al. (2019), ICSE: the paper’s tables' }],
   },
   'rengine/mixmc': {
-    title: 'Class enumeration Monte Carlo: the EM fits, the VLMR test’s Imhof probabilities and the exported script',
+    title:
+      'Class enumeration Monte Carlo: the EM fits, the VLMR test’s Imhof probabilities and the exported script',
     method: 'Measurement',
     level: 'same-r',
     sources: [
-      { label: 'the mixture model card’s engine (checked against Mplus’s outputs): the same maximum' },
+      {
+        label:
+          'the mixture model card’s engine (checked against Mplus’s outputs): the same maximum',
+      },
       { label: 'CompQuadForm::imhof: the same probabilities of weighted χ² sums' },
     ],
     packages: ['CompQuadForm'],
@@ -725,6 +738,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['stats', 'Bayesrel'],
     script('tests.R', 'desktop R'),
     script('bayesrel.R', 'desktop Bayesrel, same seed'),
+  ),
+  'rengine/basicTestsEdges': native(
+    'Basic statistics on boundary data: a one-case group, an empty group, a lost category, no discordant pair',
+    'Basic statistics',
+    ['stats'],
+    {
+      label:
+        'desktop R: anova(lm), kruskal.test, t.test, chisq.test on the same data (values in the test file)',
+    },
   ),
   'rengine/effects': native(
     'Effect sizes with intervals and equivalence tests of the basic tests',
@@ -976,6 +998,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
 
   // Plumbing: syntax, security, messages, chunking.
   'rengine/common': 'none',
+  // (DDDFI's levels read and ordered, sets the package fails on refused; no estimate to compare)
+  'rengine/dfi': 'none',
+  // (untestable claims refused by name; the numbers are in examples/cards/dsep)
+  'rengine/dsep': 'none',
   // (charts drawn by ggplot2: the files, the script and the request checks; no estimate to compare)
   'rengine/ggplot': 'none',
   'rengine/htmt2': 'none',

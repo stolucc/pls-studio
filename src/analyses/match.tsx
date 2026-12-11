@@ -169,6 +169,21 @@ function estimandGroup(estimand: MatchResult['estimand'], all: string) {
   return all;
 }
 
+/**
+ * The matching effect's standard errors in words: clustered by matched set for pair matching (without replacement)
+ * and full matching, HC3 otherwise (MatchIt's vignette "Estimating effects after matching"). Results stored before
+ * the reply named them: clustered unless matching was with replacement, as they were computed then.
+ */
+export function matchErrorsText(
+  r: Pick<MatchResult, 'standardErrors'>,
+  input: Pick<MatchInput, 'replace'>,
+) {
+  const kind = r.standardErrors ?? (input.replace ? 'HC3' : 'cluster');
+  if (kind === 'cluster') return 'standard errors clustered by matched set';
+  if (input.replace) return 'HC3 robust standard errors (matching with replacement)';
+  return 'HC3 robust standard errors (strata, not matched sets, as MatchIt’s vignette advises for exact, coarsened exact and subclassification matching)';
+}
+
 /** How the treatment effect was estimated, for the note under its table. */
 function effectNote(r: MatchResult, input: MatchInput): string {
   if (r.method === 'weighting') {
@@ -176,9 +191,7 @@ function effectNote(r: MatchResult, input: MatchInput): string {
       return 'IPW: the weighted difference in the outcome between treated and controls (lm_weightit), with standard errors that account for estimating the weights (M-estimation; WeightIt).';
     return `Doubly robust: the weighted outcome model with the covariates and their interactions with treatment, averaged over the ${estimandGroup(r.estimand, 'whole sample')} by g-computation (marginaleffects); consistent if either the propensity or the outcome model is right. Standard errors account for estimating the weights (WeightIt’s recommended approach).`;
   }
-  const errors = input.replace
-    ? 'HC3 robust standard errors (matching with replacement)'
-    : 'standard errors clustered by matched set';
+  const errors = matchErrorsText(r, input);
   if (r.matchEffect === 'dr')
     return `The outcome model with the covariates and their interactions with treatment, fitted to the matched sample with the matching weights and averaged over the ${estimandGroup(r.estimand, 'matched sample')} by g-computation (marginaleffects); ${errors}, as in MatchIt’s “Getting started” vignette.`;
   return `Difference in the outcome between treated and controls in the matched sample, weighted by the matching weights; ${errors} (MatchIt’s recommended approach).`;
@@ -480,7 +493,7 @@ function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Match
           </div>
           {o.method === 'nearest' && (
             <div className="field">
-              <label htmlFor="match-cal">Caliper (SD of the distance)</label>
+              <label htmlFor="match-cal">Caliper (SD of the propensity score)</label>
               <input
                 id="match-cal"
                 className="input num"
@@ -573,6 +586,8 @@ export const matchAnalysis: AnalysisType<MatchOptions, MatchCardResult> = {
     if (!o.covariates.length) return 'Choose at least one covariate.';
     if (o.method === 'nearest' && o.caliper !== null && !(o.caliper > 0))
       return 'The caliper must be a positive number (or empty for none).';
+    if (o.method === 'nearest' && o.caliper !== null && o.distance === 'mahalanobis')
+      return 'A caliper is in standard deviations of the propensity score: choose the propensity score distance, or no caliper.';
     return missingColumns(
       ctx,
       [o.treatment, ...o.covariates, o.outcome],

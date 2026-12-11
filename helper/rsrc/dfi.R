@@ -114,6 +114,14 @@ ps_dfi <- function(req_json, export = FALSE) {
     if (!length(mad) || length(mad) > 6 || any(mad <= 0 | mad >= 0.5)) {
       stop("Mean absolute discrepancies must be between 0 and 0.5 (at most six).")
     }
+    # The levels in increasing severity (the app reads the cutoffs in that order), each once.
+    mad <- sort(unique(mad))
+    # dynamic 1.1.0 names the rows Close, Fair and Mediocre whenever every level is one of its own three, and
+    # fails ("length of 'dimnames'") when they are only some of them.
+    own <- c(0.038, 0.05, 0.06)
+    if (all(mad %in% own) && length(mad) < length(own)) {
+      stop("dynamic::DDDFI cannot take only some of its own levels (.038, .05, .06): use all three, or other values (e.g. .04 instead of .038).")
+    }
   }
   needs_data <- fn %in% .ps_dfi_with_data || (fn == "DDDFI" && scale != "normal")
   if (needs_data && b$matrix_input) {

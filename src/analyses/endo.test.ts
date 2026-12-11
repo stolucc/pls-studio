@@ -1,6 +1,9 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../model/project';
 import type { PlsResult } from '../engine/types';
+import type { EndoResult } from '../rengine/endo';
 import { endoAnalysis as t, toInput } from './endo';
 import type { AnalysisCtx } from './types';
 
@@ -80,6 +83,78 @@ describe('endogeneity card', () => {
     expect(
       t.fingerprint(iv, ctx({ data: { ...data, cols: [...data.cols.slice(0, 4), col(1, 1, 1)] } })),
     ).not.toBe(t.fingerprint(iv, ctx()));
+  });
+
+  it('is stale when the method, its own choices or a column’s role change', () => {
+    const fp = (x: typeof o) => t.fingerprint(x, ctx());
+    const het = { ...o, method: 'het' as const };
+    const hm = { ...o, method: 'hm' as const };
+    expect(fp(hm)).not.toBe(fp(het));
+    expect(fp({ ...hm, hmTypes: ['p2'] })).not.toBe(fp(hm));
+    const heckman = {
+      ...o,
+      method: 'heckman' as const,
+      selection: { outcome: 'Z', regressors: ['X2'] },
+    };
+    expect(fp({ ...heckman, heckmanMethod: '2step' })).not.toBe(fp(heckman));
+    // The same columns in other roles: endogenous [P, X1] against endogenous [P] with X1 exogenous.
+    expect(fp({ ...o, endogenous: ['P', 'X1'], exogenous: ['X2'] })).not.toBe(fp(o));
+    // Choices of other methods do not make a result stale.
+    expect(fp({ ...o, instruments: ['Z'], hmTypes: ['y2'] })).toBe(fp(o));
+  });
+
+  it('leaves the fields of other methods out of the request', () => {
+    const left = {
+      ...o,
+      instruments: ['Z'],
+      hetRegressors: ['X1'],
+      hmTypes: ['p2' as const],
+      selection: { outcome: 'Z', regressors: ['X2'] },
+      heckmanMethod: '2step' as const,
+    };
+    const copula = toInput(left, ctx());
+    expect(copula.instruments).toEqual([]);
+    expect(copula.hetRegressors).toEqual([]);
+    expect(copula.hmTypes).toEqual([]);
+    expect(copula.selection).toEqual({ outcome: '', regressors: [] });
+    expect(copula.heckmanMethod).toBe('ml');
+    expect(toInput({ ...left, method: 'iv' }, ctx()).instruments).toEqual(['Z']);
+    expect(toInput({ ...left, method: 'hm' }, ctx()).hmTypes).toEqual(['p2']);
+    const heckman = toInput({ ...left, method: 'heckman' }, ctx());
+    expect(heckman.endogenous).toEqual([]);
+    expect(heckman.selection).toEqual({ outcome: 'Z', regressors: ['X2'] });
+    expect(heckman.heckmanMethod).toBe('2step');
+  });
+
+  it('names what each method computes: LIV’s t(n − 1) p-values, the copula’s control function', () => {
+    const coef = { term: 'P', est: 1, se: 0.5, stat: 2, p: 0.05, ciLow: 0, ciHigh: 2 };
+    const res = (method: EndoResult['method']) => ({
+      method,
+      n: 200,
+      coefficients: [coef],
+      ols: [],
+      diagnostics: [],
+      normality: [],
+      heteroskedasticity: [],
+      selection: null,
+      boot: method === 'copula' ? { samples: 500, confidence: 0.95 } : null,
+      warnings: [],
+      engine: { package: 'x', version: '1' },
+      input: toInput({ ...o, method }, ctx()),
+    });
+    const html = (method: EndoResult['method']) =>
+      renderToStaticMarkup(
+        createElement(t.View, { result: res(method), options: o, current: true }),
+      );
+    const liv = html('liv');
+    expect(liv).toContain('<th>t</th>');
+    expect(liv).toContain('t distribution with n − 1 = 199 df');
+    const copula = html('copula');
+    expect(copula).toContain('<th>z</th>');
+    expect(copula).toContain('control-function (augmented OLS) estimator');
+    expect(copula).toContain(
+      'with a single continuous regressor REndo maximises the copula likelihood',
+    );
   });
 
   it('sends R what applies to the method', () => {

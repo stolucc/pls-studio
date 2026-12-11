@@ -138,6 +138,24 @@ describe('the APIM (lavaan)', () => {
     }
   }, 900_000);
 
+  it('MLR: the models’ rows on the scaled basis of the difference test (Satorra–Bentler 2001)', async () => {
+    const data = withMeans(commitment());
+    const ml = await apimR(data, { ...OBSERVED, dyads: 'indistinguishable' });
+    const mlr = await apimR(data, { ...OBSERVED, dyads: 'indistinguishable', estimator: 'MLR' });
+    expect(ml.test.scaled).toBe(false);
+    expect(mlr.test.scaled).toBe(true);
+    // The distinguishable observed APIM is saturated (df 0), so the scaled difference is the indistinguishable
+    // model's own scaled χ² (c_d = c_0): the rows and the difference agree, as with ML.
+    expect(ml.distFit.df).toBe(0);
+    rel(
+      'ML: difference = χ² of the indistinguishable model',
+      ml.test.chisqDiff,
+      ml.indistFit.chisq ?? NaN,
+    );
+    rel('MLR: difference = scaled χ²', mlr.test.chisqDiff, mlr.indistFit.chisq ?? NaN);
+    expect(Math.abs((mlr.indistFit.chisq ?? 0) - (ml.indistFit.chisq ?? 0))).toBeGreaterThan(1e-3);
+  }, 900_000);
+
   it('exports the script it runs', async () => {
     const script = await apimScriptR(commitment(), { ...LATENT, dyads: 'indistinguishable' });
     expect(script).toContain('distinguishability <- lavTestLRT(fit_indist, fit_dist)');

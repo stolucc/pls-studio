@@ -129,10 +129,11 @@ ps_ttest <- function(req_json, export = FALSE) {
       label <- vars[k]
     }
     r <- sprintf("r%d", k)
-    body <- c(body, sprintf("# %s", ps_comment(label)), sprintf("%s <- list()", r))
+    # This variable's (pair's) lines, run as one block below.
+    vb <- character(0)
     if (type == "one") {
-      body <- c(
-        body,
+      vb <- c(
+        vb,
         sprintf("y <- %s[!is.na(%s)]", x, x),
         if (student) sprintf("%s$student <- t.test(y, mu = %s, %s)", r, format(mu, digits = 15), a),
         if (rank) sprintf("%s$rank <- wilcox.test(y, mu = %s, alternative = \"%s\", exact = FALSE)", r, format(mu, digits = 15), alt),
@@ -147,8 +148,8 @@ ps_ttest <- function(req_json, export = FALSE) {
         sprintf("%s$shapiro <- if (length(y) >= 3 && length(y) <= 5000) shapiro.test(y)", r)
       )
     } else if (type == "paired") {
-      body <- c(
-        body,
+      vb <- c(
+        vb,
         sprintf("ok <- complete.cases(%s, %s); x1 <- %s[ok]; x2 <- %s[ok]; dif <- x1 - x2", x, y, x, y),
         if (student) sprintf("%s$student <- t.test(x1, x2, paired = TRUE, %s)", r, a),
         if (rank) sprintf("%s$rank <- wilcox.test(x1, x2, paired = TRUE, alternative = \"%s\", exact = FALSE)", r, alt),
@@ -165,8 +166,8 @@ ps_ttest <- function(req_json, export = FALSE) {
         )
       )
     } else {
-      body <- c(
-        body,
+      vb <- c(
+        vb,
         sprintf("ok <- !is.na(%s) & !is.na(g); y <- %s[ok]; gg <- droplevels(g[ok])", x, x),
         sprintf("y1 <- y[gg == levels(gg)[1]]; y2 <- y[gg == levels(gg)[2]]"),
         if (student) sprintf("%s$student <- t.test(y1, y2, var.equal = TRUE, %s)", r, a),
@@ -198,12 +199,23 @@ ps_ttest <- function(req_json, export = FALSE) {
       )
     }
     if (es) {
-      body <- c(body, ps_es_ttest_lines(type, r, conf, alt, mu, welch, rank))
+      vb <- c(vb, ps_es_ttest_lines(type, r, conf, alt, mu, welch, rank))
     }
     if (!is.null(tost)) {
-      body <- c(body, ps_tost_ttest_lines(type, r, tost, conf, mu, welch))
+      vb <- c(vb, ps_tost_ttest_lines(type, r, tost, conf, mu, welch))
     }
-    body <- c(body, ps_rs_ttest_lines(rs, type, r, mu, conf))
+    vb <- c(vb, ps_rs_ttest_lines(rs, type, r, mu, conf))
+    # Each variable (pair) on its own: one that cannot be tested (a group with fewer than two values, constant
+    # data) is reported with R's reason, and the others are still tested.
+    body <- c(
+      body,
+      sprintf("# %s", ps_comment(label)),
+      sprintf("%s <- list()", r),
+      sprintf("%s <- tryCatch({", r),
+      paste0("  ", vb),
+      sprintf("  %s", r),
+      "}, error = function(e) list(error = conditionMessage(e)))"
+    )
   }
   inputs <- list(data = fr$data)
   title <- c(one = "One-sample t-test", paired = "Paired-samples t-test", independent = "Independent-samples t-test")[[type]]
@@ -230,6 +242,8 @@ ps_ttest <- function(req_json, export = FALSE) {
     list(
       label = if (type == "paired") paste(pairs[[k]], collapse = " - ") else vars[k],
       variables = if (type == "paired") pairs[[k]] else vars[k],
+      # (why this variable could not be tested; NULL when it was)
+      error = r$error,
       student = ps_htest(r$student),
       welch = ps_htest(r$welch),
       rank = ps_htest(r$rank),
@@ -277,11 +291,12 @@ ps_anova <- function(req_json, export = FALSE) {
   seed <- ps_number(req$seed %||% 1234, "seed")
   fr <- ps_long_frame(req, unique(c(y, fac, cov)))
   v <- fr$v
+  factor_terms <- paste(vapply(fac, function(n) v[[n]], ""), collapse = if (full) " * " else " + ")
+  cov_terms <- vapply(cov, function(n) v[[n]], "")
+  # Type I (sequential) sums of squares depend on the order of the terms: the covariates come first, so that
+  # the factors are tested adjusted for them (the ANCOVA). Type III tests every term adjusted for all others.
   rhs <- paste(
-    c(
-      paste(vapply(fac, function(n) v[[n]], ""), collapse = if (full) " * " else " + "),
-      vapply(cov, function(n) v[[n]], "")
-    ),
+    if (ss == "I") c(cov_terms, factor_terms) else c(factor_terms, cov_terms),
     collapse = " + "
   )
   fml <- sprintf("%s ~ %s", v[[y]], rhs)
@@ -322,7 +337,11 @@ ps_anova <- function(req_json, export = FALSE) {
     ),
     if (oneway) {
       c(
-        sprintf("welch <- oneway.test(%s, data = data, var.equal = FALSE)  # Welch's ANOVA", fml),
+        "# Welch's ANOVA needs at least two cases in every group (each group's variance).",
+        sprintf("groupSizes <- table(droplevels(data$%s))  # (a level without cases is no group)", v[[fac[1]]]),
+        "welch <- if (all(groupSizes >= 2)) {",
+        sprintf("  oneway.test(%s, data = data, var.equal = FALSE)", fml),
+        "}",
         sprintf("kruskal <- kruskal.test(%s, data = data)", fml),
         sprintf("tukey <- TukeyHSD(aov(%s, data = data), conf.level = %s)", fml, format(conf)),
         "# After Kruskal-Wallis: pairwise Wilcoxon rank-sum tests, p adjusted by Holm's method.",
@@ -403,7 +422,15 @@ ps_anova <- function(req_json, export = FALSE) {
     levene = list(stat = env$levene$`F value`[1], df1 = env$levene$Df[1], df2 = env$levene$Df[2], p = env$levene$`Pr(>F)`[1]),
     shapiro = ps_htest(env$shapiro),
     welch = if (oneway) ps_htest(env$welch) else NULL,
-    welchDf2 = if (oneway) unname(env$welch$parameter[2]) else NULL,
+    welchDf2 = if (oneway && !is.null(env$welch)) unname(env$welch$parameter[2]) else NULL,
+    welchUnavailable = if (oneway && is.null(env$welch)) {
+      sprintf(
+        "Welch's ANOVA needs at least two cases in every group (fewer in: %s).",
+        paste(names(env$groupSizes)[env$groupSizes < 2], collapse = ", ")
+      )
+    } else {
+      NULL
+    },
     kruskal = if (oneway) ps_htest(env$kruskal) else NULL,
     tukey = tk,
     pairwiseRank = if (oneway) {
@@ -468,11 +495,15 @@ ps_rmanova <- function(req_json, export = FALSE) {
     stop("Choose at least two columns: one per level of the within-subject factor.")
   }
   fname <- req$factorName %||% "condition"
-  if (!grepl("^[A-Za-z][A-Za-z0-9_.]{0,30}$", fname)) {
-    stop("The factor name must be a letter followed by letters, digits, _ or . (at most 31).")
+  # (subject and y are the columns of the long data the model is fitted on, as in the other designs)
+  if (!grepl("^[A-Za-z][A-Za-z0-9_.]{0,30}$", fname) || fname %in% c("subject", "y")) {
+    stop("The factor name must be a letter followed by letters, digits, _ or . (at most 31), and not subject or y.")
   }
   fr <- ps_long_frame(req, unique(c(within, if (nzchar(between)) between)))
   v <- fr$v
+  if (nzchar(between) && v[[between]] %in% c("subject", "y", fname)) {
+    stop("Rename the between factor: its name is taken by the within-subject factor or the model.")
+  }
   W <- ps_q(unname(unlist(v[within])))
   bt <- nzchar(between)
   adjust <- ps_p_adjust(req)
@@ -1116,6 +1147,22 @@ ps_polychoric <- function(fr, vars, alt, conf, listwise, export) {
     ),
     sprintf("est <- standardizedSolution(fit, level = %s)", format(conf)),
     "est <- est[est$op == \"~~\" & est$lhs != est$rhs, ]",
+    if (alt != "two.sided") {
+      c(
+        sprintf("# One-sided Wald intervals, as the %s test: the open end at %s (as cor.test gives Pearson's r).", alt, if (alt == "greater") "1" else "-1"),
+        if (alt == "greater") {
+          c(
+            sprintf("est$ci.lower <- est$est.std - qnorm(%s) * est$se", format(conf)),
+            "est$ci.upper <- 1"
+          )
+        } else {
+          c(
+            sprintf("est$ci.upper <- est$est.std + qnorm(%s) * est$se", format(conf)),
+            "est$ci.lower <- -1"
+          )
+        }
+      )
+    },
     "n <- vapply(seq_len(nrow(est)), function(i) sum(complete.cases(data[[est$lhs[i]]], data[[est$rhs[i]]])), 0)",
     if (sum(ordinal) >= 2) {
       "normality <- lavTables(fit, dimension = 2L, type = \"table\", statistic = c(\"X2\", \"G2\"), p_value = TRUE)"
@@ -1195,8 +1242,13 @@ ps_contingency <- function(req_json, export = FALSE) {
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[c(rv, cv, if (nzchar(wv)) wv)])))),
     ps_bt_factor_line(req, fr, rv),
     ps_bt_factor_line(req, fr, cv),
+    "# (a category whose cases all have the other variable missing is not in the table)",
+    "data <- droplevels(data)",
     if (paired) ps_mcnemar_lines(v[[rv]], v[[cv]], if (nzchar(wv)) v[[wv]] else ""),
     sprintf("tab <- xtabs(%s~ %s + %s, data = data)", if (nzchar(wv)) paste0(v[[wv]], " ") else "", v[[rv]], v[[cv]]),
+    "# Rows and columns without any count are no categories of the table (their expected counts would be 0).",
+    "tab <- tab[rowSums(tab) > 0, colSums(tab) > 0, drop = FALSE]",
+    "if (any(dim(tab) < 2)) stop(\"The table needs at least two rows and two columns with counts.\")",
     "chi <- chisq.test(tab, correct = FALSE)",
     "chiYates <- if (all(dim(tab) == 2)) chisq.test(tab, correct = TRUE)",
     "E <- chi$expected",

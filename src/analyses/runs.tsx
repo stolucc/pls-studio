@@ -14,8 +14,7 @@ import { processGraph } from '../process/fromModel';
 import { resultsKey, useStore } from '../store';
 import {
   describeChanges,
-  ESTIMATION_KEYS,
-  INFERENCE_KEYS,
+  RUN_KEYS,
   latestRun,
   openedFromVersion,
   runCards,
@@ -177,11 +176,7 @@ export async function openRun(
   }
   const changed = settingChanges(s.settings, o.settings);
   s.commit(() => structuredClone(o.model));
-  s.setSettings(
-    Object.fromEntries(
-      [...ESTIMATION_KEYS, ...INFERENCE_KEYS].map((k) => [k, o.settings[k]]),
-    ) as Partial<Settings>,
-  );
+  s.setSettings(Object.fromEntries(RUN_KEYS.map((k) => [k, o.settings[k]])) as Partial<Settings>);
   setOpenedFrom(o.version);
   useAnalyses.setState({ selected: id });
   s.setWorkspace('model');

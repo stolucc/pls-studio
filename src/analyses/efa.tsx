@@ -182,6 +182,24 @@ export function Scree({ r }: { r: EfaResult }) {
   );
 }
 
+/**
+ * The N of the tests, said with how it was found: with pairwise deletion and missing values, the harmonic mean of
+ * the pairwise sample sizes (each correlation rests on its own cases; all rows would overstate N, psych's default).
+ */
+export function efaNText(r: Pick<EfaResult, 'n' | 'rows'>): string {
+  if (r.rows === undefined || Math.abs(r.n - r.rows) < 1e-9) return `n = ${r.n}`;
+  return `n = ${fmt(r.n, 1)}, the harmonic mean of the pairwise sample sizes (${r.rows} rows, pairwise deletion)`;
+}
+
+/** With pairwise deletion of missing values: what it assumes, and the alternative that assumes less. */
+export function pairwiseNote(r: Pick<EfaResult, 'n' | 'rows'>): string {
+  if (r.rows === undefined || Math.abs(r.n - r.rows) < 1e-9) return '';
+  return (
+    ' Pairwise deletion needs the values missing completely at random; the lavaan method uses every case by ' +
+    'full-information ML, which needs them missing at random only.'
+  );
+}
+
 function EfaView({ r, threshold }: { r: EfaResult; threshold: number }) {
   const [tab, setTab] = useState<EfaTab>('loadings');
   const [residual, setResidual] = useState(false);
@@ -263,7 +281,7 @@ function EfaView({ r, threshold }: { r: EfaResult; threshold: number }) {
                 c(''),
               ]),
             ]}
-            note={`KMO ≥ .6 is usually wanted (Kaiser 1974: .9 marvelous, .8 meritorious, .7 middling, .6 mediocre, .5 miserable); per item (MSA), below .5 suggests dropping it. Bartlett’s test should reject (the correlations are not all zero).`}
+            note={`KMO ≥ .6 is usually wanted (Kaiser 1974: .9 marvelous, .8 meritorious, .7 middling, .6 mediocre, .5 miserable); per item (MSA), below .5 suggests dropping it. Bartlett’s test should reject (the correlations are not all zero); ${efaNText({ n: r.bartlett.n ?? r.n, rows: r.bartlett.rows ?? r.rows })}.${pairwiseNote(r)}`}
           />
         )}
         {shown === 'number' && (
@@ -520,7 +538,7 @@ function EfaView({ r, threshold }: { r: EfaResult; threshold: number }) {
                 c(r.fit.bic ?? null, undefined, 1),
               ],
             ]}
-            note={`Likelihood-ratio test of the ${r.k}-factor model against the saturated one (psych; n = ${r.n}). RMSEA ≤ .06 and TLI ≥ .95 suggest good fit (Hu & Bentler 1999). χ² rejects easily in large samples.`}
+            note={`Likelihood-ratio test of the ${r.k}-factor model against the saturated one (psych; ${efaNText(r)}). RMSEA ≤ .06 and TLI ≥ .95 suggest good fit (Hu & Bentler 1999). χ² rejects easily in large samples.${pairwiseNote(r)}`}
           />
         )}
         {shown === 'congruence' && r.congruence && <CongruenceTables r={r} unit={unit} />}

@@ -1,7 +1,8 @@
 // Matching in webR against native MatchIt / cobalt / marginaleffects
 // (scripts/validation/match.R): MatchIt's vignette on lalonde, 1:1 nearest-
-// neighbour propensity score matching and full matching (ATT).
-// Native MatchIt 4.7.2, webR 4.8.1. Run with npm run test:webr.
+// neighbour propensity score matching, full matching (ATT and ATE), subclassification
+// (also with the doubly robust effect) and exact matching; outcomes partly missing.
+// Native MatchIt 4.8.2. Run with npm run test:webr.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,16 +45,21 @@ describe('MatchIt on lalonde', () => {
       ...categoriesOf(raw.levels),
     };
   };
+  // (pair and full matching: standard errors clustered by matched set; exact matching and subclassification: HC3,
+  // as MatchIt's vignette advises for strata, which are too few to be clusters)
   it.each([
-    ['nearest', 'ATT', 'nearest'],
-    ['full', 'ATT', 'full'],
-    ['full', 'ATE', 'fullATE'],
+    ['nearest', 'ATT', 'difference', 'nearest', 'cluster'],
+    ['full', 'ATT', 'difference', 'full', 'cluster'],
+    ['full', 'ATE', 'difference', 'fullATE', 'cluster'],
+    ['subclass', 'ATT', 'difference', 'subclass', 'HC3'],
+    ['subclass', 'ATT', 'dr', 'subclassDr', 'HC3'],
+    ['exact', 'ATT', 'difference', 'exact', 'HC3'],
   ] as const)(
-    '%s matching (%s): sample sizes, balance and the effect equal native R',
-    async (method, estimand, key) => {
+    '%s matching (%s, %s): sample sizes, balance and the effect equal native R',
+    async (method, estimand, matchEffect, key, errors) => {
       const data = await load();
       expect(data.categories?.race).toEqual(['black', 'hispan', 'white']);
-      const r = await matchR(data, { ...base, method, estimand });
+      const r = await matchR(data, { ...base, method, estimand, matchEffect });
       const n = ref[key];
       r.counts.forEach((x, i) => expect(x.treated).toBeCloseTo(n.nn[i], 8));
       for (const [k, v] of Object.entries(n.diffAfter as Record<string, number>)) {
@@ -63,9 +69,30 @@ describe('MatchIt on lalonde', () => {
       expect(r.effect!.est).toBeCloseTo(n.effect.est, 4);
       // (marginaleffects differentiates numerically: agreement to about 7 significant digits)
       expect(r.effect!.se / n.effect.se).toBeCloseTo(1, 6);
+      expect(r.standardErrors).toBe(errors);
     },
     900_000,
   );
+
+  it('cases without an outcome are left out before matching, and n counts the cases in the outcome model', async () => {
+    const data = await load();
+    const y = data.names.indexOf('re78');
+    // (every tenth case, the 5th, 15th, ..., without an outcome, as in the reference)
+    const re78 = Float64Array.from(data.cols[y], (v, i) => (i % 10 === 4 ? NaN : v));
+    const cols = data.cols.map((c, j) => (j === y ? re78 : c));
+    const r = await matchR({ ...data, cols }, base);
+    const n = ref.nearestMissingOutcome;
+    r.counts.forEach((x, i) => expect(x.treated).toBeCloseTo(n.nn[i], 8));
+    expect(r.effect!.n).toBe(n.n);
+    expect(r.effect!.est).toBeCloseTo(n.effect.est, 4);
+    expect(r.effect!.se / n.effect.se).toBeCloseTo(1, 6);
+  }, 900_000);
+
+  it('refuses a caliper with the Mahalanobis distance (the caliper is in SDs of the propensity score)', async () => {
+    await expect(
+      matchR(await load(), { ...base, distance: 'mahalanobis', caliper: 0.2 }),
+    ).rejects.toThrow(/choose the propensity score \(glm\) distance/);
+  }, 900_000);
 
   it('the script carries the matching call and the factor coding', async () => {
     const s = await matchScriptR(await load(), base);

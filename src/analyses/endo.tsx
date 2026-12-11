@@ -73,11 +73,14 @@ function equationTitle(eq: string) {
 /** The note under the coefficients: how the method gets its standard errors. */
 function coefficientsNote(r: EndoResult) {
   if (r.method === 'liv')
-    return 'Maximum likelihood (Nelder–Mead, optimx); standard errors from the numerical Hessian (delta method for theta5), as REndo::latentIV. The P coefficient is corrected for endogeneity; theta7 ≠ 0 indicates it.';
+    return `Maximum likelihood (Nelder–Mead, optimx); standard errors from the numerical Hessian (delta method for theta5), as REndo::latentIV. The statistic is estimate / standard error; its p-value is from the t distribution with n − 1 = ${r.n - 1} df, as REndo computes it (REndo calls it a z-score), the interval from the normal distribution. The P coefficient is corrected for endogeneity; theta7 ≠ 0 indicates it.`;
   if (r.method === 'copula')
-    return `Standard errors and percentile intervals from ${r.boot?.samples} bootstrap samples. P* terms: their significance tests whether the regressor is endogenous; the other coefficients are corrected for it.`;
+    return `The control-function (augmented OLS) estimator of Park & Gupta (2012): P* = Φ⁻¹(empirical CDF of P) added as a regressor, as REndo::copulaCorrection estimates two or more continuous regressors (with a single continuous regressor REndo maximises the copula likelihood instead; both are consistent). Standard errors and percentile intervals from ${r.boot?.samples} bootstrap samples, P* recomputed in each. P* terms: their significance tests whether the regressor is endogenous; the other coefficients are corrected for it.`;
   return `${r.n} observations.`;
 }
+
+/** The test statistic's column: z for the copula's bootstrap ratio; t for LIV, whose p-value REndo takes from t(n − 1). */
+const statLabel = (method: EndoResult['method']) => (method === 'copula' ? 'z' : 't');
 
 function EndoView({ r, input }: { r: EndoResult; input: EndoInput }) {
   const level = Math.round(100 * input.boot.confidence);
@@ -85,7 +88,7 @@ function EndoView({ r, input }: { r: EndoResult; input: EndoInput }) {
     'Term',
     'Estimate',
     'Std. error',
-    r.method === 'copula' || r.method === 'liv' ? 'z' : 't',
+    statLabel(r.method),
     'p',
     `${level}% CI low`,
     `${level}% CI high`,
@@ -186,13 +189,23 @@ function EndoView({ r, input }: { r: EndoResult; input: EndoInput }) {
   );
 }
 
-/** What R gets: settings that do not apply to the method left out; bootstrap settings from the project. */
+/**
+ * What R gets: settings that do not apply to the method emptied (columns chosen under another method are
+ * neither sent nor looked up); bootstrap settings from the project.
+ */
 export function toInput(o: EndoOptions, ctx: Pick<AnalysisCtx, 'settings'>): EndoInput {
   const { source: _s, ...rest } = o;
+  const internal = o.method === 'het' || o.method === 'hm';
+  const heckman = o.method === 'heckman';
   return {
     ...rest,
     exogenous: o.method === 'liv' ? [] : o.exogenous,
-    hetRegressors: o.hetRegressors.length ? o.hetRegressors : o.exogenous,
+    endogenous: heckman ? [] : o.endogenous,
+    instruments: o.method === 'iv' ? o.instruments : [],
+    hetRegressors: internal ? (o.hetRegressors.length ? o.hetRegressors : o.exogenous) : [],
+    hmTypes: o.method === 'hm' ? o.hmTypes : [],
+    selection: heckman ? o.selection : { outcome: '', regressors: [] },
+    heckmanMethod: heckman ? o.heckmanMethod : 'ml',
     boot: {
       samples: Math.max(10, Math.floor(ctx.settings.bootSamples)),
       seed: ctx.settings.seed,
@@ -465,13 +478,13 @@ export const endoAnalysis: AnalysisType<EndoOptions, EndoCardResult> = {
       : null;
   },
   fingerprint: (o, ctx) => {
-    const b = toInput(o, ctx).boot;
-    return sourceFingerprint(
-      o.source,
-      ctx,
-      used(o),
-      o.method === 'copula' ? [b.samples, b.seed, b.confidence] : [b.confidence],
-    );
+    // The request without its bootstrap settings: the method, each column's role and the method's own choices
+    // (the columns alone would not tell endogenous from exogenous, nor one method from another).
+    const { boot: b, ...request } = toInput(o, ctx);
+    return sourceFingerprint(o.source, ctx, used(o), [
+      JSON.stringify(request),
+      ...(o.method === 'copula' ? [b.samples, b.seed, b.confidence] : [b.confidence]),
+    ]);
   },
   run: async (o, ctx) => {
     const input = toInput(o, ctx);

@@ -7,12 +7,21 @@
 # built for WebAssembly), so its estimators are written out here, line for
 # line as in REndo, and checked against REndo in desktop R.
 
+#' The data frame of the columns the method reads: a field of another method (instruments chosen for 2SLS, the
+#' selection equation of a Heckman model) is neither looked up nor used, so a choice left over from a method the
+#' card used before cannot make the request fail or drop rows.
 ps_endo_frame <- function(req) {
-  cols <- unique(c(req$outcome, unlist(req$exogenous), unlist(req$endogenous), unlist(req$instruments), if (isTRUE(req$method %in% c("het", "hm"))) unlist(req$hetRegressors), req$selection$outcome, unlist(req$selection$regressors)))
+  method <- req$method %||% "iv"
+  heckman <- identical(method, "heckman")
+  endogenous <- if (heckman) NULL else unlist(req$endogenous)
+  instruments <- if (identical(method, "iv")) unlist(req$instruments) else NULL
+  internal <- if (method %in% c("het", "hm")) unlist(req$hetRegressors) else NULL
+  selection <- if (heckman) c(req$selection$outcome, unlist(req$selection$regressors)) else NULL
+  cols <- unique(c(req$outcome, unlist(req$exogenous), endogenous, instruments, internal, selection))
   cols <- cols[nzchar(cols)]
   fr <- ps_long_frame(req, cols)
   v <- function(x) ps_lookup(fr$v, x)
-  list(fr = fr, y = v(req$outcome), x = v(req$exogenous), p = v(req$endogenous), z = v(req$instruments), v = v)
+  list(fr = fr, y = v(req$outcome), x = v(req$exogenous), p = v(endogenous), z = v(instruments), v = v)
 }
 
 #' Coefficient table rows from a matrix with estimate, SE, statistic, p.
@@ -93,10 +102,19 @@ ps_endo <- function(req_json, export = FALSE) {
   } else if (method == "copula") {
     body <- c(
       body,
-      "# Gaussian copula control function (Park & Gupta 2012), as REndo::copulaCorrection for continuous",
-      "# endogenous regressors: P* = qnorm(empirical CDF of P) enters as an extra regressor; its coefficient",
-      "# tests endogeneity. Standard errors and intervals by a case bootstrap (the P* are recomputed per sample).",
-      "pstar <- function(v) { H <- stats::ecdf(v); U <- H(v); n <- length(v); U[U == 0] <- 1 - n / (n + 1); U[U == 1] <- n / (n + 1); s <- stats::qnorm(U); s[s == 0] <- 1 - n / (n + 1); s }",
+      "# Gaussian copula control function (Park & Gupta 2012; augmented OLS): P* = qnorm(empirical CDF of P) enters",
+      "# as an extra regressor; its coefficient tests endogeneity. REndo::copulaCorrection estimates this way with two",
+      "# or more continuous endogenous regressors (with one, it maximises the copula likelihood instead).",
+      "# Standard errors and intervals by a case bootstrap (the P* are recomputed per sample).",
+      "# P* exactly as REndo 2.5.0 (copulaCorrectionContinuous_pstar): the largest value's CDF of 1 is pulled to",
+      "# n / (n + 1) so that qnorm stays finite, and a P* of exactly 0 (the median value of an even n) is set to",
+      "# 1 / (n + 1), REndo's own guard; it moves one case by less than 1 / n.",
+      "pstar <- function(v) {",
+      "  H <- stats::ecdf(v); U <- H(v); n <- length(v)",
+      "  U[U == 0] <- 1 - n / (n + 1); U[U == 1] <- n / (n + 1)",
+      "  s <- stats::qnorm(U); s[s == 0] <- 1 - n / (n + 1)",
+      "  s",
+      "}",
       sprintf(
         "fit_copula <- function(d) { %s; lm(%s ~ %s, data = d) }",
         paste(sprintf("d$PStar.%s <- pstar(d$%s)", p, p), collapse = "; "), y, rhs(x, p, paste0("PStar.", p))

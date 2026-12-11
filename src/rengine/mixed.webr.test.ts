@@ -41,6 +41,9 @@ describe('multilevel regression (lme4)', () => {
       expect(mine.se).toBeCloseTo(f.se, 4);
       expect(mine.df).toBeCloseTo(f.df, 2);
       expect(mine.p / f.p).toBeCloseTo(1, 3);
+      // (95% intervals with the Satterthwaite df, as lmerTest's contest1D(confint = TRUE); not normal Wald ones)
+      expect(mine.ciLow).toBeCloseTo(f.ciLow, 3);
+      expect(mine.ciHigh).toBeCloseTo(f.ciHigh, 3);
     }
     for (const v of ref.lmm.random) {
       const mine = r.random.find((x) =>
@@ -64,6 +67,20 @@ describe('multilevel regression (lme4)', () => {
     expect(script).toContain(
       'fit <- lmer(Reaction ~ Days + (1 + Days | Subject), data = data, REML = TRUE)',
     );
+  }, 900_000);
+
+  it('uncorrelated slopes (the general version): 95% intervals with the Satterthwaite df, as lmerTest’s contest1D', async () => {
+    const r = await lmmR(sleep, { ...input, independent: ['Days'] });
+    // (native lmerTest 3.2.1: lmer(Reaction ~ Days + (1 | Subject) + (0 + Days | Subject)), contest1D(confint = TRUE))
+    const want: Record<string, [number, number]> = {
+      Intercept: [236.948371650654, 265.861838046315],
+      Days: [7.19277083933165, 13.7418010798601],
+    };
+    for (const [term, [lo, hi]] of Object.entries(want)) {
+      const f = r.fixed.find((x) => x.term === term)!;
+      expect(f.ciLow, `${term} lower`).toBeCloseTo(lo, 3);
+      expect(f.ciHigh, `${term} upper`).toBeCloseTo(hi, 3);
+    }
   }, 900_000);
 
   it('shrinkage: each subject’s own least-squares line (lme4::lmList) against its empirical Bayes line (coef)', async () => {

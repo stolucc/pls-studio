@@ -44,40 +44,74 @@ export const setOpenedFrom = (v: number | null) => {
   openedFrom = v;
 };
 
-/** Settings that change the estimates (as resultsKey in the store): inference options and styles are left out. */
-export const ESTIMATION_KEYS = [
-  'method',
-  'estimator',
-  'engine',
-  'plsPackage',
-  'plsApproach',
-  'hocApproach',
-  'consistent',
-  'scheme',
-  'maxIter',
-  'stopExp',
-  'missing',
-  'miImputations',
-  'interaction',
-  'probe',
-  'hc',
-  'counterfactual',
-] as const satisfies readonly (keyof Settings)[];
-/** Inference options: kept with a run and listed when they change, but not part of its identity (a bootstrap is added to the run). */
-export const INFERENCE_KEYS = [
-  'bootSamples',
-  'seed',
-  'confidence',
-  'bootTails',
-  'bootInterval',
-  'bootInadmissible',
-] as const satisfies readonly (keyof Settings)[];
+/**
+ * Every setting by what it changes (the object must name every key of Settings, so a new setting cannot be left out):
+ * - estimation: the estimates, always;
+ * - imputation: the estimates when the missing values are imputed (missing: 'mi');
+ * - inference: the bootstrap and intervals, added to a run, not part of its identity; except in conditional process
+ *   analysis, whose bootstrap is part of its estimation (as resultsKey in the store);
+ * - display: neither (styles, panels, the auto-calculate switch).
+ * The seed is an inference option that also draws the imputations.
+ */
+export const SETTING_ROLES = {
+  // (in this order: a run's identity lists its settings in it, so the ids of logged runs stay as they were)
+  method: 'estimation',
+  estimator: 'estimation',
+  engine: 'estimation',
+  plsPackage: 'estimation',
+  plsApproach: 'estimation',
+  hocApproach: 'estimation',
+  consistent: 'estimation',
+  scheme: 'estimation',
+  maxIter: 'estimation',
+  stopExp: 'estimation',
+  missing: 'estimation',
+  miImputations: 'estimation',
+  interaction: 'estimation',
+  probe: 'estimation',
+  hc: 'estimation',
+  counterfactual: 'estimation',
+  miMethod: 'imputation',
+  miAuxiliary: 'imputation',
+  miNominal: 'imputation',
+  bootSamples: 'inference',
+  seed: 'inference',
+  confidence: 'inference',
+  bootTails: 'inference',
+  bootInterval: 'inference',
+  bootInadmissible: 'inference',
+  autoCalculate: 'display',
+  figure: 'display',
+  efa: 'display',
+  charts: 'display',
+} as const satisfies Record<keyof Settings, 'estimation' | 'imputation' | 'inference' | 'display'>;
 
-export const estimationSettings = (s: Settings) =>
-  Object.fromEntries(ESTIMATION_KEYS.map((k) => [k, s[k]])) as Pick<
-    Settings,
-    (typeof ESTIMATION_KEYS)[number]
-  >;
+type Role = (typeof SETTING_ROLES)[keyof Settings];
+const withRole = (role: Role) =>
+  (Object.keys(SETTING_ROLES) as (keyof Settings)[]).filter((k) => SETTING_ROLES[k] === role);
+
+/** Settings that change the estimates (as resultsKey in the store): inference options and styles are left out. */
+export const ESTIMATION_KEYS = withRole('estimation');
+/** Settings that change the estimates when the missing values are imputed. */
+export const IMPUTATION_KEYS = withRole('imputation');
+/** Inference options: kept with a run and listed when they change, but not part of its identity (a bootstrap is added to the run). */
+export const INFERENCE_KEYS = withRole('inference');
+/** Every setting a run keeps and restores: estimation, imputation and inference. */
+export const RUN_KEYS = [...ESTIMATION_KEYS, ...IMPUTATION_KEYS, ...INFERENCE_KEYS];
+
+/**
+ * The settings that determine a run's estimates: the estimation settings; with imputed missing values, the
+ * imputation settings and the seed that draws the imputations; in conditional process analysis, whose bootstrap is
+ * part of the estimation, the inference options too. (Settings that do not apply are left out, so a run keeps its
+ * identity when they change.)
+ */
+export function estimationSettings(s: Settings): Partial<Settings> {
+  const keys: (keyof Settings)[] = [...ESTIMATION_KEYS];
+  if (s.missing === 'mi') keys.push(...IMPUTATION_KEYS, 'seed');
+  if (s.method === 'process') keys.push(...INFERENCE_KEYS);
+  const unique = [...new Set(keys)];
+  return Object.fromEntries(unique.map((k) => [k, s[k]])) as Partial<Settings>;
+}
 
 /** Identity of the data a run used: its columns and values, not the file name. */
 export function dataFingerprint(data: Dataset | null): string {
@@ -127,6 +161,9 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   stopExp: 'stop criterion (10^-k)',
   missing: 'missing values',
   miImputations: 'imputations',
+  miMethod: 'imputation method',
+  miAuxiliary: 'auxiliary variables',
+  miNominal: 'nominal variables',
   interaction: 'latent interactions',
   probe: 'probing',
   hc: 'robust SEs',
@@ -158,7 +195,7 @@ const show = (k: keyof Settings, v: unknown): string => {
 export function settingChanges(
   a: Settings,
   b: Settings,
-  keys: readonly (keyof Settings)[] = [...ESTIMATION_KEYS, ...INFERENCE_KEYS],
+  keys: readonly (keyof Settings)[] = RUN_KEYS,
 ): string[] {
   return keys
     .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))

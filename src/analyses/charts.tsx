@@ -74,8 +74,15 @@ const KIND_NAME: Record<ChartKind, string> = {
 };
 
 const isText = (d: Dataset, n: string) => !!d.categories?.[n];
-/** Columns usable as groups: text columns, or numeric ones with few distinct values. */
-const groupable = (d: Dataset, n: string) => isText(d, n) || (groupsOf(d, n, 12) ?? []).length >= 2;
+/** At most this many groups (a box or a colour each), text or numeric. */
+const MAX_GROUPS = 12;
+/** At most this many bars: a text column's categories (a numeric column: MAX_GROUPS values). */
+const MAX_BARS = 30;
+/** Columns usable as groups: two to MAX_GROUPS distinct values (a text column with more is refused, not ignored). */
+const groupable = (d: Dataset, n: string) => (groupsOf(d, n, MAX_GROUPS)?.length ?? 0) >= 2;
+/** Columns a bar chart can count: a text column with at most MAX_BARS categories, or a groupable numeric one. */
+const countable = (d: Dataset, n: string) =>
+  isText(d, n) ? groupsOf(d, n, MAX_BARS) !== null : groupable(d, n);
 
 function ChartOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<ChartOptions>) {
   const d = rawData(ctx);
@@ -640,10 +647,10 @@ export function chartResult(o: ChartOptions, d: Dataset): ChartResult {
   const col = (n: string) => d.cols[d.names.indexOf(n)];
   if (o.kind === 'histogram') return { kind: 'histogram', x: o.x, ...histogram(col(o.x), o.bins) };
   if (o.kind === 'bar') {
-    const bars = counts(d, o.x) ?? [];
+    const bars = counts(d, o.x, MAX_BARS) ?? [];
     return { kind: 'bar', x: o.x, bars, n: bars.reduce((s, b) => s + b.count, 0) };
   }
-  const groups = o.group ? groupsOf(d, o.group, 12) : null;
+  const groups = o.group ? groupsOf(d, o.group, MAX_GROUPS) : null;
   if (o.kind === 'box') {
     const x = col(o.x);
     const boxes = groups
@@ -744,14 +751,14 @@ export const chartAnalysis: AnalysisType<ChartOptions, ChartResult> = {
     const missing = missingColumns(ctx, chartColumns(o), 'The chart');
     if (missing) return missing;
     if (o.kind === 'bar')
-      return groupable(d, o.x)
+      return countable(d, o.x)
         ? null
-        : `“${o.x}” has too many distinct values for a bar chart (at most 12); try a histogram.`;
+        : `“${o.x}” has too many distinct values for a bar chart (at most ${isText(d, o.x) ? MAX_BARS : MAX_GROUPS}); try a histogram.`;
     for (const n of [o.x, ...(o.kind === 'scatter' ? [o.y] : [])])
       if (isText(d, n))
         return `“${n}” is a text column; choose a numeric variable${o.kind === 'histogram' ? ', or a bar chart' : ''}.`;
     if (o.group && !groupable(d, o.group))
-      return `“${o.group}” has too many distinct values to group by (at most 12).`;
+      return `“${o.group}” has too many distinct values to group by (at most ${MAX_GROUPS}).`;
     return null;
   },
   fingerprint: (o, ctx) =>

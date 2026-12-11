@@ -118,5 +118,15 @@ describe('nonlinear paths card', () => {
     // (one colour per chart: a plot panel, no key)
     expect(html.match(/class="plot-panel"/g)).toHaveLength(3);
     expect(html).not.toContain('aria-label="Legend"');
+    expect(html).not.toContain('estimated by PLSc');
+  });
+  it('says under PLSc that the regressions on the scores are not corrected for attenuation', () => {
+    const plsc = { ...pls, consistent: true };
+    const r = analyseNonlinear(plsc, { shapes: {} });
+    expect(r.consistent).toBe(true);
+    const html = renderToStaticMarkup(
+      <nonlinearAnalysis.View result={r} options={{ shapes: {} }} current />,
+    );
+    expect(html).toContain('The model was estimated by PLSc');
   });
 });

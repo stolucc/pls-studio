@@ -41,7 +41,7 @@ function View({ result: r }: { result: AllocationResult }) {
         file="parcel-allocation-fit"
         columns={cols}
         rows={rows(r.fit, false)}
-        note={`${r.allocations} random allocations${r.failed ? ` (${r.failed} could not be estimated)` : ''}, each with the parcel sizes you chose; ML, complete cases. A wide range means the conclusions depend on which items happen to be parcelled together. Percentile: the share of allocations at or below your parcels’ value. Balanced parcels do not always fit better than random ones, and good parcel-level fit is no evidence that the item-level model fits.`}
+        note={`${r.allocations} random allocations${r.failed ? ` (${r.failed} could not be estimated)` : ''}, each with the parcel sizes you chose; the built-in engine’s ML on complete cases, whatever the Model tab’s estimator and missing-value treatment. Allocations without a value are left out of its row. A wide range means the conclusions depend on which items happen to be parcelled together. Percentile: the share of allocations at or below your parcels’ value. Balanced parcels do not always fit better than random ones, and good parcel-level fit is no evidence that the item-level model fits.`}
       />
       {r.estimates.length > 0 && (
         <Table

@@ -36,6 +36,8 @@ export interface NonlinearResult {
   indices: CausalityIndices;
   /** Per path: the shape and the scores, for the chart. */
   paths: { from: string; to: string; shape: PathShape; x: number[]; y: number[] }[];
+  /** The PLS results were PLSc: the scores (and so these regressions) are not corrected for attenuation. */
+  consistent?: boolean;
 }
 
 const shapeOf = (o: NonlinearOptions, from: string, to: string): PathShape =>
@@ -75,6 +77,7 @@ export function analyseNonlinear(
     equations,
     indices: causalityIndices(C, pls.hasPath, pls.pathCoef, pls.constructCor),
     paths,
+    consistent: pls.consistent,
   };
 }
 
@@ -207,7 +210,7 @@ function View({ result: r }: { result: NonlinearResult }) {
           file="nonlinear-paths"
           columns={['Term', 'b', 'Std. error', 't', 'p']}
           rows={coefRows}
-          note="OLS of each endogenous construct's scores on its predictors' scores and their powers (intercept included; t test with n − k − 1 df). The polynomial stands in for WarpPLS's warping (Kock 2010); a significant x² or x³ term is evidence of a nonlinear path."
+          note={`OLS of each endogenous construct's scores on its predictors' scores and their powers (intercept included; t test with n − k − 1 df, which takes the scores as given). The polynomial stands in for WarpPLS's warping (Kock 2010); a significant x² or x³ term is evidence of a nonlinear path.${r.consistent ? ' The model was estimated by PLSc: its path coefficients are corrected for attenuation, but the construct scores, and so these regressions (linear terms included), are not, so they can differ from the PLSc paths (attenuated towards zero for common factors).' : ''}`}
         />
         <Table
           title="R²"

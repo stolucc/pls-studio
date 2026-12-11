@@ -87,6 +87,8 @@ export interface TTestInput {
 export interface TTestRow {
   label: string;
   variables: string[];
+  /** Why this variable (pair) could not be tested, in R's words (absent or null: it was tested). */
+  error?: string | null;
   student: HTest | null;
   welch: HTest | null;
   rank: HTest | null;
@@ -165,6 +167,8 @@ export interface AnovaResult {
   levene: { stat: number; df1: number; df2: number; p: number };
   shapiro: HTest | null;
   welch: HTest | null;
+  /** One factor: why Welch's ANOVA was not run (a group with fewer than two cases); absent or null: it was. */
+  welchUnavailable?: string | null;
   kruskal: HTest | null;
   tukey: { comparison: string; diff: number; ciLow: number; ciHigh: number; p: number }[] | null;
   /** One factor: pairwise Wilcoxon rank-sum tests after Kruskal-Wallis, p adjusted by Holm (absent in results from before they were added). */

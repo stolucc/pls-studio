@@ -121,10 +121,23 @@ export interface AllocationResult {
   estimates: Spread[];
 }
 
-const spread = (label: string, current: number, v: number[], sig?: boolean[]): Spread => {
+/** One value of an allocation: the statistic, and (estimates) whether it was significant. */
+interface Draw {
+  value: number;
+  sig?: boolean;
+}
+
+/**
+ * The spread of a statistic over the allocations that gave a finite value (an allocation whose fit index or estimate
+ * is missing is left out of its mean, SD, range, percentile and share significant alike).
+ */
+export function spread(label: string, current: number, draws: Draw[]): Spread {
+  const ok = draws.filter((d) => Number.isFinite(d.value));
+  const v = ok.map((d) => d.value);
   const n = v.length;
   if (n === 0) return { label, current, mean: NaN, sd: NaN, min: NaN, max: NaN, percentile: NaN };
   const mean = v.reduce((s, x) => s + x, 0) / n;
+  const withSig = ok.some((d) => d.sig !== undefined);
   return {
     label,
     current,
@@ -133,9 +146,9 @@ const spread = (label: string, current: number, v: number[], sig?: boolean[]): S
     min: Math.min(...v),
     max: Math.max(...v),
     percentile: v.filter((x) => x <= current).length / n,
-    ...(sig ? { significant: sig.filter(Boolean).length / n } : {}),
+    ...(withSig ? { significant: ok.filter((d) => d.sig).length / n } : {}),
   };
-};
+}
 
 /**
  * The model refitted with the items of each parcelled construct allocated to its parcels at random, `allocations` times:
@@ -207,15 +220,14 @@ export async function allocationVariability(
       spread(
         k,
         current.fit[k],
-        runs.map((r) => r.fit[k]),
+        runs.map((r) => ({ value: r.fit[k] })),
       ),
     ),
     estimates: [...current.est.keys()].map((k) =>
       spread(
         k,
         current.est.get(k)!.std,
-        runs.map((r) => r.est.get(k)?.std ?? NaN).filter(Number.isFinite),
-        runs.map((r) => !!r.est.get(k)?.sig),
+        runs.map((r) => ({ value: r.est.get(k)?.std ?? NaN, sig: !!r.est.get(k)?.sig })),
       ),
     ),
   };

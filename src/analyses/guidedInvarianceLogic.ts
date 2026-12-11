@@ -6,7 +6,9 @@
 //   WLSMV), p < .05 meaning the added equalities do not hold exactly;
 // - Chen (2007): with N > 300, a drop in CFI of at least .010 together with a rise in RMSEA of at least .015 or in
 //   SRMR of at least .030 (loadings) / .010 (intercepts, residual variances) indicates non-invariance (Cheung &
-//   Rensvold 2002 proposed the ΔCFI ≤ −.01 part). Thresholds are judged like intercepts here.
+//   Rensvold 2002 proposed the ΔCFI ≤ −.01 part). Thresholds are judged like intercepts here. Chen derived these
+//   cut-offs for a total N above 300 and recommends stricter ones for smaller samples: with N ≤ 300 the card says so
+//   (fitNotes) and the Δχ² test and RMSEA_D weigh more.
 // - Chen's cut-offs come from continuous, normal data and ML. With ordinal items and WLSMV, Sass, Schmitt & Marsh
 //   (2014) found that the changes in CFI and RMSEA behave differently, so the scaled Δχ² test leads there and the
 //   fit-index changes are read as supporting evidence only.
@@ -211,9 +213,23 @@ export function describeCandidate(c: {
   return `the residual variance of ${c.item}`;
 }
 
+/** The total N above which Chen's (2007) cut-offs apply (his simulations' "adequate" sample size). */
+export const CHEN_MIN_N = 300;
+
 /** Notes on the fit indices themselves: which kind is shown, and when their changes can mislead. */
-export function fitNotes(r: Pick<GuidedInvarianceResult, 'steps' | 'estimator'>): string[] {
+export function fitNotes(
+  r: Pick<GuidedInvarianceResult, 'steps' | 'estimator'> &
+    Partial<Pick<GuidedInvarianceResult, 'n'>>,
+): string[] {
   const notes: string[] = [];
+  const total = r.n?.reduce((a, b) => a + b, 0);
+  if (total !== undefined && total > 0 && total <= CHEN_MIN_N) {
+    notes.push(
+      `Chen’s (2007) cut-offs for the changes in CFI, RMSEA and SRMR are for a total N above ${CHEN_MIN_N}; ` +
+        `with N = ${total} they can miss non-invariance (Chen recommends stricter cut-offs for smaller samples). ` +
+        'Weigh the χ² difference test and RMSEA_D more.',
+    );
+  }
   const first = r.steps.find((s) => s.converged);
   const robustEstimator = r.estimator !== 'ML';
   if (first && robustEstimator && first.cfiKind !== 'robust') {
@@ -276,7 +292,10 @@ export function latentMeanEffect(
 
 /**
  * RMSEA_D, the RMSEA of a step's difference test (Savalei, Brace & Fouladi 2024; Beribisky & Hancock 2024):
- * √(G (Δχ² − Δdf) / (Δdf (N − G))), with N the total sample size and G the number of groups, floored at 0. Read on
+ * √(G (Δχ² − Δdf) / (Δdf (N − G))), with N the total sample size and G the number of groups, floored at 0: Beribisky
+ * & Hancock's formula, whose N − G (each group's n − 1, as for an unbiased covariance matrix) reproduces their Table 2
+ * (scripts/validation/rmseaD.R). lavaan's own multigroup RMSEA divides by N instead (lav_fit_rmsea: √G √((χ² − df) /
+ * (df N))); the two differ by the factor √(N / (N − G)), under 0.5% from 100 cases per group. Read on
  * the RMSEA's own scale; ΔRMSEA, the difference of the two models' RMSEAs, dilutes the misfit the step adds over all
  * the later model's degrees of freedom and so stays small even when the added equalities are clearly wrong.
  */

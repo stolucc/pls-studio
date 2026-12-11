@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../model/project';
-import { matchAnalysis as t, toInput } from './match';
+import { matchAnalysis as t, matchErrorsText, toInput } from './match';
 import type { AnalysisCtx } from './types';
 
 const col = (...v: number[]) => Float64Array.from(v);
@@ -101,7 +101,24 @@ describe('matching card', () => {
     expect(t.blocked({ ...o, covariates: [] }, ctx())).toBe('Choose at least one covariate.');
     expect(t.blocked({ ...o, caliper: -1 }, ctx())).toContain('caliper must be a positive number');
     expect(t.blocked({ ...o, method: 'full', caliper: -1 }, ctx())).toBeNull();
+    expect(t.blocked({ ...o, distance: 'mahalanobis', caliper: 0.2 }, ctx())).toContain(
+      'standard deviations of the propensity score',
+    );
+    expect(t.blocked({ ...o, distance: 'mahalanobis', caliper: null }, ctx())).toBeNull();
     expect(t.blocked({ ...o, outcome: 'gone' }, ctx())).toBe('Not in the data: gone.');
+  });
+
+  it('names the standard errors R computed: clustered by matched set, or HC3 for strata and with replacement', () => {
+    expect(matchErrorsText({ standardErrors: 'cluster' }, { replace: false })).toBe(
+      'standard errors clustered by matched set',
+    );
+    expect(matchErrorsText({ standardErrors: 'HC3' }, { replace: false })).toContain('strata');
+    expect(matchErrorsText({ standardErrors: 'HC3' }, { replace: true })).toContain(
+      'with replacement',
+    );
+    // (results stored before the reply named them)
+    expect(matchErrorsText({}, { replace: true })).toContain('HC3');
+    expect(matchErrorsText({}, { replace: false })).toContain('clustered');
   });
 
   it('is stale when its columns, the seed or the confidence level change', () => {

@@ -93,6 +93,26 @@ it('puts the user names back into labels, whole names only', async () => {
   expect(back.missing).toEqual(['X', null]);
 }, 300_000);
 
+it('splits a dummy coefficient into its column and level, the longest column name first', async () => {
+  // x2a is column x2's level a, not column x's level 2a (both exist); the last-match rule maihda.R had read x
+  const r = (await withR(['jsonlite'], { common: commonR }, (webR) =>
+    callJson(
+      webR,
+      `d <- data.frame(x = factor(c("2a", "b")), x2 = factor(c("a", "b")), w = c(1, 2))
+ps_json(list(
+  long = ps_dummy_term("x2a", d),
+  restricted = ps_dummy_term("x2a", d, "x"),
+  plain = ps_dummy_term("xb", d),
+  numeric = is.null(ps_dummy_term("w", d))))`,
+      null,
+    ),
+  )) as Record<string, unknown>;
+  expect(r.long).toEqual({ variable: 'x2', level: 'a' });
+  expect(r.restricted).toEqual({ variable: 'x', level: '2a' });
+  expect(r.plain).toEqual({ variable: 'x', level: 'b' });
+  expect(r.numeric).toBe(true);
+}, 300_000);
+
 // Exact lookups: ps_back keeps a name with no match (keep = TRUE) or makes it
 // NA (keep = FALSE, as back[x]); ps_back_term maps each piece of "a:b";
 // ps_back_map is the model's construct + indicator map.

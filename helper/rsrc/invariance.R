@@ -783,6 +783,7 @@ ps_dmacs <- function(req_json, export = FALSE) {
     stop("dMACS here is for continuous indicators (linear item functions); the model has ordinal indicators.")
   }
   if (length(b$composites)) stop("dMACS is for common factors; the model has composites (<~).")
+  back <- ps_cb_back(b)
   if (isFALSE(req$model$multigroup$meanStructure)) {
     stop("dMACS needs the groups' intercepts: keep the mean structure under Groups.")
   }
@@ -825,6 +826,34 @@ ps_dmacs <- function(req_json, export = FALSE) {
     ref_line,
     "if (is.na(ref)) stop(\"The reference group is not one of the model's groups.\")",
     "factors <- unique(parTable(fit)$lhs[parTable(fit)$op == \"=~\"])",
+    "# A common latent scale: the groups' item parameters are comparable only when each factor has an anchor, an item",
+    "# whose loading and intercept are held equal (or fixed alike) in the two groups. In the configural model every",
+    "# group's factor mean is fixed at 0, so the intercepts' differences would include the groups' mean difference.",
+    "pt <- parTable(fit)",
+    "links <- pt[pt$op == \"==\", c(\"lhs\", \"rhs\")]",
+    "parameter <- function(g, lhs, op, rhs) pt[pt$group == g & pt$lhs == lhs & pt$op == op & pt$rhs == rhs, ][1, ]",
+    "held_equal <- function(a, b) {",
+    "  fixed_alike <- a$free == 0 && b$free == 0 && isTRUE(all.equal(a$ustart, b$ustart))",
+    "  same_label <- nzchar(a$label) && identical(a$label, b$label)",
+    "  linked <- any((links$lhs == a$plabel & links$rhs == b$plabel) | (links$lhs == b$plabel & links$rhs == a$plabel))",
+    "  fixed_alike || same_label || linked",
+    "}",
+    "anchored <- function(f, k) {",
+    "  items <- rownames(est[[ref]]$lambda)[est[[ref]]$lambda[, k] != 0]",
+    "  any(vapply(items, function(i) {",
+    "    held_equal(parameter(ref, k, \"=~\", i), parameter(f, k, \"=~\", i)) &&",
+    "      held_equal(parameter(ref, i, \"~1\", \"\"), parameter(f, i, \"~1\", \"\"))",
+    "  }, TRUE))",
+    "}",
+    sprintf("factor_names <- setNames(%s, %s)", ps_q(unname(back)), ps_q(names(back))),
+    "for (f in setdiff(seq_along(groups), ref)) for (k in factors) if (!anchored(f, k)) {",
+    "  stop(sprintf(paste(",
+    "    \"dMACS compares the groups' item parameters on a common latent scale: each factor needs an anchor, an item\",",
+    "    \"whose loading and intercept are held equal across the groups (partial invariance, under Groups). %s has none\",",
+    "    \"between %s and %s. (In the configural model every group's factor mean is fixed at 0, so the intercepts'\",",
+    "    \"differences would include the groups' difference in the factor's mean.)\"",
+    "  ), if (k %in% names(factor_names)) factor_names[[k]] else k, groups[ref], groups[f]))",
+    "}",
     "# Expected item score E(X | eta) = nu + lambda eta, eta = kappa_F + z sqrt(phi_F), z standard normal",
     "# (integrated over z as the dmacs package does it)",
     "difference <- function(z, lR, nR, lF, nF, m, v) {",
@@ -885,7 +914,6 @@ ps_dmacs <- function(req_json, export = FALSE) {
   if (is.null(e) || !nrow(e)) {
     stop("No factor with loadings to compare: draw factors with indicators.")
   }
-  back <- ps_cb_back(b)
   nm <- function(x) ps_back(as.character(x), back)
   items <- lapply(seq_len(nrow(e)), function(i) {
     list(

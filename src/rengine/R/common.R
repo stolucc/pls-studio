@@ -187,6 +187,20 @@ ps_json <- function(x) {
   jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA, na = "null", null = "null", matrix = "rowmajor")
 }
 
+#' A categorical predictor's coefficient name (its column's name followed by the level, as model.matrix writes it)
+#' split into column and level: the factor column of `data` (among `columns`) whose name it starts with and whose
+#' levels hold the rest (the longest such name, so that "x2" + "a" is not read as "x" + "2a"), or NULL when it is no
+#' such dummy. (glmm.R, maihda.R)
+ps_dummy_term <- function(name, data, columns = names(data)[vapply(data, is.factor, TRUE)]) {
+  is_dummy <- function(v) startsWith(name, v) && substring(name, nchar(v) + 1) %in% levels(data[[v]])
+  hits <- Filter(is_dummy, columns)
+  if (!length(hits)) {
+    return(NULL)
+  }
+  v <- hits[[which.max(nchar(hits))]]
+  list(variable = v, level = substring(name, nchar(v) + 1))
+}
+
 #' R's reserved words: names of that spelling are not names in R code (a column TRUE would make lm(y ~ TRUE)).
 PS_RESERVED <- c(
   "if", "else", "repeat", "while", "function", "for", "next", "break", "in",

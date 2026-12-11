@@ -668,7 +668,9 @@ ps_tvem <- function(req_json, export = FALSE) {
       c(rep(" +", length(x) - 1), "")
     ),
     "fit <- bam(model, data = data, method = \"fREML\")",
-    "# Standard errors: sandwich clustered by subject around the smoothing-corrected covariance (Vc)",
+    "# Standard errors: sandwich clustered by subject around the smoothing-corrected covariance (Vc), as the tvem",
+    "# package computes them: the working variance of the scores is var() of the residuals (tvem's working_sigsqd),",
+    "# not mgcv's scale estimate (RSS / (n - edf)), which makes them larger by about (n - 1) / (n - edf).",
     "X <- predict(fit, type = \"lpmatrix\")",
     "e <- fit$y - fitted(fit)",
     "scores <- rowsum(X * (e / var(e)), cluster)",

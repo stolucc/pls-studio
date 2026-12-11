@@ -15,6 +15,8 @@ import {
   relInput,
   reliabilityAnalysis,
   rmAnovaAnalysis,
+  ciText,
+  MANOVA_NOTE,
   ttestAnalysis,
 } from './tests';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -307,8 +309,8 @@ describe('effect sizes and equivalence tests of the basic cards', () => {
       shapiro: [null],
       descriptives: [{ n: 11, mean: 1, sd: 1, se: 0.3, median: 1 }],
       effects: [
-        { id: 'd', est: 0.5, ciLow: 0.1, ciHigh: null },
-        { id: 'g', est: 0.48, ciLow: 0.09, ciHigh: null },
+        { id: 'd', est: 0.5, ciLow: 0.1, ciHigh: Infinity },
+        { id: 'g', est: 0.48, ciLow: 0.09, ciHigh: Infinity },
       ],
       tost: {
         lower: { t: 3, df: 10, p: 0.01 },
@@ -710,5 +712,133 @@ describe('Conover’s test after Friedman', () => {
     const html = renderToStaticMarkup(<t.View result={result} options={o} current />);
     expect(html).toContain('Post hoc after Friedman (Conover’s test)');
     expect(html).toContain('adjusted by Holm');
+  });
+});
+
+describe('fixes of the 2026-12 audit (basic statistics)', () => {
+  const ttestResult = (rows: unknown[], over: object = {}) => ({
+    type: 'one' as const,
+    alternative: 'two.sided' as const,
+    testValue: 5,
+    confidence: 0.95,
+    groups: null,
+    rows: rows as never,
+    warnings: [],
+    engine: { package: 'stats', version: '4.6.2' },
+    ...over,
+  });
+  const oneRow = {
+    label: 'y',
+    variables: ['y'],
+    student: { stat: 2, df: 10, p: 0.07, ciLow: 4.9, ciHigh: 7.1 },
+    welch: null,
+    rank: null,
+    d: 0.5,
+    levene: null,
+    shapiro: [null],
+    descriptives: [{ n: 11, mean: 6, sd: 1, se: 0.3, median: 6 }],
+  };
+  const view = (result: ReturnType<typeof ttestResult>) =>
+    renderToStaticMarkup(
+      <ttestAnalysis.View result={result} options={ttestAnalysis.defaults(ctx)} current />,
+    );
+
+  it('names the one-sample interval as that of the mean (t.test’s), not of mean − test value', () => {
+    const html = view(ttestResult([oneRow]));
+    expect(html).toContain('95% CI of mean<');
+    expect(html).not.toContain('mean − 5.000');
+  });
+  it('shows an open end of an interval as ∞ and a missing bound as —', () => {
+    expect(ciText({ ciLow: 0.1, ciHigh: Infinity })).toBe('[0.100, ∞]');
+    expect(ciText({ ciLow: -Infinity, ciHigh: 0.2 })).toBe('[−∞, 0.200]');
+    expect(ciText({ ciLow: null, ciHigh: 0.2 })).toBe('[—, 0.200]');
+    expect(ciText({ ciLow: 0.1, ciHigh: null })).toBe('[0.100, —]');
+  });
+  it('lists a variable that could not be tested with R’s reason, the others as usual', () => {
+    const failed = {
+      ...oneRow,
+      label: 'z',
+      variables: ['z'],
+      error: 'data are essentially constant',
+      student: null,
+      d: null,
+    };
+    const html = view(ttestResult([oneRow, failed]));
+    expect(html).toContain('Not tested');
+    expect(html).toContain('data are essentially constant');
+    expect(html).toContain('2.000');
+  });
+  it('reports Welch’s ANOVA as not available, with the reason, when a group has one case', () => {
+    const r = {
+      dependent: 'y',
+      factors: ['g'],
+      covariates: [],
+      ssType: 'III',
+      formula: 'y ~ g',
+      table: [
+        {
+          term: 'g',
+          ss: 1,
+          df: 2,
+          ms: 0.5,
+          f: 0.3,
+          p: 0.7,
+          eta2: 0.1,
+          partialEta2: 0.1,
+          omega2: 0,
+        },
+      ],
+      residual: { ss: 9, df: 18, ms: 0.5 },
+      n: 21,
+      levene: { stat: 1, df1: 2, df2: 18, p: 0.4 },
+      shapiro: null,
+      welch: null,
+      welchUnavailable: 'Welch’s ANOVA needs at least two cases in every group (fewer in: c).',
+      kruskal: { stat: 1.1, df: 2, p: 0.57 },
+      tukey: null,
+      cells: [],
+      warnings: [],
+      engine: { package: 'stats', version: '4.6.2' },
+    } as unknown as AnovaResult;
+    const html = renderToStaticMarkup(
+      <anovaAnalysis.View result={r} options={anovaAnalysis.defaults(ctx)} current />,
+    );
+    expect(html).toContain('fewer in: c');
+    expect(html).toContain('Kruskal–Wallis');
+  });
+  it('states the order of the terms of type I sums of squares (covariates first)', () => {
+    const html = renderToStaticMarkup(
+      <anovaAnalysis.Options
+        options={anovaAnalysis.defaults(ctx)}
+        set={() => {}}
+        ctx={ctx}
+        disabled={false}
+      />,
+    );
+    expect(html).toContain('the covariates first, then the');
+  });
+  it('says the MANOVA’s tests are sequential', () => {
+    expect(MANOVA_NOTE).toContain('Sequential (type I)');
+    const html = renderToStaticMarkup(
+      <manovaAnalysis.View
+        result={{
+          dependents: ['y', 'x'],
+          factors: ['g'],
+          n: 4,
+          tests: [],
+          warnings: [],
+          engine: { package: 'stats', version: '4.6.2' },
+        }}
+        options={manovaAnalysis.defaults(ctx)}
+        current
+      />,
+    );
+    expect(html).toContain('Sequential (type I) tests');
+  });
+  it('refuses subject or y as the name of the one within-subject factor', () => {
+    for (const factorName of ['y', 'subject']) {
+      const o = { ...rmAnovaAnalysis.defaults(ctx), levels: ['y', 'x'], factorName };
+      expect(rmAnovaAnalysis.blocked(o, ctx)).toMatch(/cannot be subject or y/);
+    }
   });
 });

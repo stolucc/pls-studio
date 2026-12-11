@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type ModelState } from '../model/project';
 import {
@@ -197,5 +198,43 @@ describe('the PLS options every assessment sends', () => {
         missing: 'fiml',
       }),
     ).toMatchObject({ approach: 'GSCA', hocApproach: 'repeated', missing: 'casewise' });
+  });
+});
+
+describe('the group comparison view', () => {
+  it('labels the Henseler p-value two-sided and says how it comes from cSEM’s one-sided probability', () => {
+    const path = { from: 'X', to: 'Y' };
+    const result = {
+      groups: [
+        { group: 'low', n: 200, paths: [{ ...path, est: 0.2 }] },
+        { group: 'high', n: 200, paths: [{ ...path, est: 0.7 }] },
+      ],
+      micom: {
+        c: {},
+        cP: {},
+        mean: { statistic: {}, p: {} },
+        variance: { statistic: {}, p: {} },
+        admissible: 10,
+        runs: 10,
+      },
+      mga: [
+        {
+          approach: 'Henseler' as const,
+          comparisons: [{ groups: 'low_high', paths: [{ ...path, statistic: null, p: 0 }] }],
+        },
+      ],
+      samples: 199,
+      warnings: [],
+      engine: { package: 'cSEM', version: '0.6' },
+    };
+    const html = renderToStaticMarkup(
+      <groupsAnalysis.View
+        result={result}
+        options={{ group: 'g', approaches: ['Henseler'] }}
+        current
+      />,
+    );
+    expect(html).toContain('p (two-sided)');
+    expect(html).toContain('two-sided 2·min(p, 1 − p)');
   });
 });

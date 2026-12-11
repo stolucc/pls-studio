@@ -1362,8 +1362,11 @@ function DmacsForm({ options: o, set, ctx, disabled }: OptionsProps<DmacsOptions
         and a focal group’s loadings and intercepts are compared over the focal group’s factor
         distribution (dMACS, Nye &amp; Drasgow 2011; signed dMACS and the expected bias in item and
         scale means and variances, Nye et al. 2019). Uses the multigroup CB-SEM model on the canvas
-        as the Model tab fits it: configural, or partial invariance with the non-invariant loadings
-        and intercepts freed (Groups); parameters held equal give no effect.
+        as the Model tab fits it, with partial invariance: loadings and intercepts held equal, the
+        non-invariant ones freed (Groups). Each factor needs an anchor, an item whose loading and
+        intercept stay equal, for a common latent scale; the configural model has none (its factor
+        means are fixed at 0 in every group, so intercept differences would hold the mean
+        differences). Parameters held equal give no effect.
       </p>
       {groups.length > 0 && (
         <div className="field">

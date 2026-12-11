@@ -144,7 +144,12 @@ function CompareView({ r }: { r: CompareResult }) {
 /** The note under a multigroup test's table (none for the parametric tests). */
 function mgaNote(approach: string) {
   if (approach === 'Henseler')
-    return 'Henseler et al. (2009), bootstrap-based. Chin & Dibbern: permutation of group membership; Keil / Nitzl: parametric t tests. The path differences are in the table of path coefficients by group.';
+    return (
+      'Henseler et al. (2009), bootstrap-based. cSEM gives the one-sided probability that the first group’s path ' +
+      'is not larger than the second’s, and rejects equality when it is below α/2 or above 1 − α/2; p here is the ' +
+      'two-sided 2·min(p, 1 − p) of that decision. Chin & Dibbern: permutation of group membership; Keil / Nitzl: ' +
+      'parametric t tests. The path differences are in the table of path coefficients by group.'
+    );
   if (approach === 'Chin')
     return 'Statistic: the difference between the groups’ paths; p from permuting group membership.';
   return undefined;
@@ -206,7 +211,9 @@ function GroupsView({ r }: { r: GroupsResult }) {
               key={`${a.approach}-${cmp.groups}`}
               title={`${APPROACHES.find((x) => x.id === a.approach)?.label}${cmp.groups === 'all' ? '' : `: ${cmp.groups.replace('_', ' vs ')}`}`}
               file={`pls-mga-${a.approach.toLowerCase()}`}
-              columns={a.approach === 'Henseler' ? ['Path', 'p'] : ['Path', 'Statistic', 'p']}
+              columns={
+                a.approach === 'Henseler' ? ['Path', 'p (two-sided)'] : ['Path', 'Statistic', 'p']
+              }
               rows={cmp.paths.map((p) =>
                 a.approach === 'Henseler'
                   ? [c(`${p.from} → ${p.to}`), pCell(p.p)]

@@ -11,6 +11,7 @@
 #' The studies' correlation matrices from the request: names (the model's observed variables, in order) and per study
 #' its N and the p(p - 1)/2 correlations of the lower triangle by rows of the upper (A-C, A-ES, ..., E-I), NA allowed.
 #' Strictly checked: |r| < 1, N a whole number above 2, every study with a correlation, every pair in some study.
+#' `isolated` in the reply: the first study with a missing correlation of two variables it measured (FEM refuses it).
 ps_metasem_studies <- function(meta, vars) {
   p <- length(vars)
   st <- meta$studies
@@ -21,6 +22,7 @@ ps_metasem_studies <- function(meta, vars) {
   pairs <- pairs[order(pairs[, 1], pairs[, 2]), , drop = FALSE]
   n <- numeric(length(st))
   R <- vector("list", length(st))
+  isolated <- NULL
   for (k in seq_along(st)) {
     s <- st[[k]]
     nk <- s$n
@@ -43,6 +45,8 @@ ps_metasem_studies <- function(meta, vars) {
     gone <- vapply(seq_len(p), function(i) all(is.na(m[i, -i])), TRUE)
     m[gone, ] <- NA
     m[, gone] <- NA
+    # A missing correlation of two variables the study did measure (each with other correlations)
+    if (is.null(isolated) && any(is.na(m[pairs]) & !gone[pairs[, 1]] & !gone[pairs[, 2]])) isolated <- k
     dimnames(m) <- list(vars, vars)
     n[k] <- nk
     R[[k]] <- m
@@ -53,7 +57,8 @@ ps_metasem_studies <- function(meta, vars) {
     stop(sprintf("No study reports the correlation of %s and %s.", vars[w[1]], vars[w[2]]))
   }
   names(R) <- paste0("Study", seq_along(R))
-  list(R = R, n = n)
+  # isolated: the first study with a missing correlation between two variables it measured (or NULL)
+  list(R = R, n = n, isolated = isolated)
 }
 
 ps_metasem <- function(req_json, export = FALSE) {
@@ -98,6 +103,14 @@ ps_metasem <- function(req_json, export = FALSE) {
   }
   iv <- unname(b$n$iv[vars])
   studies <- ps_metasem_studies(meta, iv)
+  # The fixed-effects stage 1 is a multigroup model of each study's measured variables: a missing correlation must
+  # mean a missing variable (its whole row and column). The random-effects stage 1 pools the correlations one by one.
+  if (method == "FEM" && !is.null(studies$isolated)) {
+    stop(sprintf(
+      "Study %d lacks a correlation between two variables it reports others for: the fixed-effects stage 1 needs a missing correlation to be a missing variable (its whole row). Use random effects, or leave out the variable in that study.",
+      studies$isolated
+    ))
+  }
   inputs <- list(n = studies$n)
   # (the matrices are written into the script one by one: ps_script embeds matrices and plain vectors)
   for (k in seq_along(studies$R)) inputs[[sprintf("R%d", k)]] <- studies$R[[k]]

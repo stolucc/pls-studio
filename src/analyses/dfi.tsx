@@ -313,6 +313,7 @@ export function dfiBlocked(o: DfiOptions, s: DfiShape): string | null {
     return 'DDDFI on the non-normal scale needs raw data.';
   if (o.fn === 'DDDFI' && o.scale === 'normal' && s.ordinal !== 'none')
     return 'With ordinal indicators DDDFI simulates on the categorical scale: choose it.';
+  if (o.fn === 'DDDFI') return dfiMadProblem(o.mad);
   return null;
 }
 
@@ -338,6 +339,13 @@ export interface DfiLevel {
   /** DDDFI: the cutoff for the upper limit of the RMSEA 90% CI. */
   rmseaHigh: number | null;
   magnitude: string | null;
+  /**
+   * hier1HB / hier2: the misspecification level and the classification criterion of the row. The 95/5 and 90/10
+   * rows of a level are two criteria for one misspecification, not two levels: the package fills the 90/10 row
+   * ("--" otherwise) only where the 95/5 one has no cutoff ("NONE").
+   */
+  level?: number;
+  criterion?: '95/5' | '90/10';
 }
 
 /** The cutoff rows of a dynamic table: the new layout (Level-k rows with Specificity / Sensitivity rows under them), the older one (Level k: 95/5 and 90/10), DDDFI's (Consistent, Close, Fair, Mediocre) and exactFit's (99th, 95th). */
@@ -350,6 +358,7 @@ export function dfiLevels(t: DfiTable | null): DfiLevel[] {
   const iX = col('chi-square');
   const iM = col('magnitude');
   const iH = col('90% ci');
+  const iD = col('mad');
   const out: DfiLevel[] = [];
   t.rows.forEach((name, i) => {
     const row = t.cells[i] ?? [];
@@ -359,15 +368,26 @@ export function dfiLevels(t: DfiTable | null): DfiLevel[] {
     const m = /^Level[- ](\d+)(?::\s*(95\/5|90\/10))?$/i.exec(n);
     let kind: DfiLevel['kind'] = 'misspec';
     let label = n;
+    let split: { level: number; criterion: '95/5' | '90/10' } | null = null;
     if (m) {
-      const [, level, split] = m;
+      const [, level, criterion] = m;
       kind = level === '0' ? 'true' : 'misspec';
-      if (split) label = `Level ${level} (${split})`;
-      else if (level === '0') label = 'Level 0 (correct model)';
+      if (criterion) {
+        label = `Level ${level} (${criterion})`;
+        split = { level: Number(level), criterion: criterion as '95/5' | '90/10' };
+      } else if (level === '0') label = 'Level 0 (correct model)';
       else label = `Level ${level}`;
     } else if (/^consistent$/i.test(n)) {
       kind = 'true';
       label = 'Consistent (correct model)';
+    } else if (/^misspecification$/i.test(n) && iD >= 0) {
+      // DDDFI with discrepancies other than its own .038 / .05 / .06 names every row "Misspecification", the
+      // correctly specified model's (MAD 0) included: the MAD column tells them apart.
+      const mad = row[iD]?.trim() ?? '';
+      if (dfiNumber(mad) === 0) {
+        kind = 'true';
+        label = 'Consistent (correct model)';
+      } else label = `MAD ${mad}`;
     } else if (/^(\d+)(st|nd|rd|th):?$/i.test(n)) {
       kind = 'exact';
       label = `${n.replace(':', '')} percentile`;
@@ -381,9 +401,34 @@ export function dfiLevels(t: DfiTable | null): DfiLevel[] {
       chisq: at(iX),
       rmseaHigh: at(iH),
       magnitude: iM >= 0 && row[iM]?.trim() ? row[iM].trim() : null,
+      ...(split ?? {}),
     });
   });
   return out;
+}
+
+/**
+ * The cutoffs of one index, a level per entry from the mildest misspecification to the most severe. Where a level
+ * has rows for two criteria (hier1HB, hier2), its cutoff is the 95/5 one, or the 90/10 one where 95/5 has none
+ * (Wolf & McNeish's fallback), labelled with the criterion it comes from.
+ */
+export function dfiCutoffs(
+  levels: DfiLevel[],
+  key: 'chisq' | 'srmr' | 'rmsea' | 'cfi',
+): { label: string; value: number | null }[] {
+  const rows = levels.filter((l) => l.kind !== 'true');
+  if (!rows.some((l) => l.level !== undefined))
+    return rows.map((l) => ({ label: l.label, value: l[key] }));
+  const numbers = [...new Set(rows.map((l) => l.level ?? 0))];
+  return numbers.map((level) => {
+    const of = (criterion: '95/5' | '90/10') =>
+      rows.find((l) => l.level === level && l.criterion === criterion)?.[key] ?? null;
+    const strict = of('95/5');
+    if (strict !== null) return { label: `Level ${level} (95/5)`, value: strict };
+    const lenient = of('90/10');
+    if (lenient !== null) return { label: `Level ${level} (90/10)`, value: lenient };
+    return { label: `Level ${level}`, value: null };
+  });
 }
 
 export interface DfiEmpirical {
@@ -481,8 +526,7 @@ export function dfiVerdicts(r: DfiResult): DfiVerdict[] {
     { index: 'CFI', key: 'cfi', higherBetter: true },
   ];
   return indices.flatMap(({ index, key, higherBetter }): DfiVerdict[] => {
-    const rows = levels.filter((l) => l.kind !== 'true');
-    const cutoffs = rows.map((l) => ({ label: l.label, value: l[key] }));
+    const cutoffs = dfiCutoffs(levels, key);
     if (!cutoffs.length || (cutoffs.every((k) => k.value === null) && r.fn !== 'DDDFI')) {
       if (r.fn === 'DDDFI' && key === 'srmr') return [];
       return [
@@ -603,13 +647,25 @@ function describeShape(s: DfiShape): string {
 const shapeOf = (ctx: AnalysisCtx) => dfiShape(ctx.model, ctx.data);
 const CB_ESTIMATORS = new Set(['ML', 'MLM', 'MLMV', 'MLR', 'GLS', 'ULS', 'WLS', 'WLSMV']);
 
-function parseMad(v: unknown): number[] {
+/** The MAD levels: distinct values in (0, 0.5), at most six, from the mildest misspecification to the most severe. */
+export function parseMad(v: unknown): number[] {
   const m = Array.isArray(v)
-    ? v
-        .filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 0.5)
-        .slice(0, 6)
+    ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x < 0.5)
     : [];
-  return m.length ? m : [...DEFAULT_MAD];
+  const levels = [...new Set(m)].sort((a, b) => a - b).slice(0, 6);
+  return levels.length ? levels : [...DEFAULT_MAD];
+}
+
+/**
+ * Why dynamic::DDDFI cannot take these MAD levels (null when it can). dynamic 1.1.0 names the rows Close, Fair and
+ * Mediocre whenever every level is one of its own .038, .05, .06, and fails ("length of 'dimnames'") when they are
+ * only some of them; R/dfi.R refuses the same sets.
+ */
+export function dfiMadProblem(mad: number[]): string | null {
+  const own = mad.every((x) => DEFAULT_MAD.includes(x));
+  return own && mad.length < DEFAULT_MAD.length
+    ? 'dynamic::DDDFI cannot take only some of its own levels (.038, .05, .06): use all three, or other values (e.g. .04 instead of .038).'
+    : null;
 }
 
 export function dfiDefaults(ctx: AnalysisCtx): DfiOptions {

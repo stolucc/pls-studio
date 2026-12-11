@@ -141,6 +141,9 @@ export function GlmmView({ r }: { r: GlmmResult }) {
           </>
         )}
         {r.converged ? '' : ' The optimiser did not report convergence.'}
+        {r.singular
+          ? ' The fit is singular (lme4’s isSingular): a random-effect variance is estimated at 0 or a correlation at ±1, a maximum on the boundary; consider a simpler random part.'
+          : ''}
       </div>
     </div>
   );

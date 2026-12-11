@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { pnorm } from '../engine/stats';
+import { pnorm, qnorm } from '../engine/stats';
 import type { DataInfo } from '../model/project';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES, type PackageExample } from '../examples/packages';
@@ -480,6 +480,40 @@ it('robust and cluster-robust standard errors come from sandwich', async () => {
   const txt = { ...data, categories: { ...(data.categories ?? {}), case: ['control', 'case'] } };
   const g = await regressionR(txt, base);
   expect(g.coefficients[1].est).toBeCloseTo(m.coefficients[1].est, 10);
+  // (its exported script defines ps_labelled, which labels the coded column, so it runs on its own)
+  expect(await regressionScriptR(txt, base)).toContain('ps_labelled <- function');
+}, 900_000);
+
+it('Gamma: with sandwich standard errors the interval uses z, as coeftest’s test; with its own, t', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'stats-clotting')!;
+  const data = await load(ex);
+  const base: RegressionInput = {
+    outcome: 'lot1',
+    predictors: ['log_u'],
+    categorical: [],
+    interactions: [],
+    family: 'gamma',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'HC3',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const z = qnorm(0.975);
+  for (const se of ['HC3', 'HC0'] as const) {
+    const r = await regressionR(data, { ...base, se });
+    for (const c of r.coefficients) {
+      // (coeftest on a glm: z, normal p-value; the interval on the same quantile)
+      expect(c.p, `${se} ${c.term} p`).toBeCloseTo(2 * pnorm(-Math.abs(c.stat)), 12);
+      expect(c.ciLow, `${se} ${c.term} lower`).toBeCloseTo(c.est - z * c.se, 12);
+      expect(c.ciHigh, `${se} ${c.term} upper`).toBeCloseTo(c.est + z * c.se, 12);
+    }
+  }
+  // its own standard errors: summary()'s t test on the residual df (9 rows, 2 coefficients: df 7), wider than z
+  const m = await regressionR(data, { ...base, se: 'model' });
+  const slope = m.coefficients[1];
+  expect(slope.ciHigh - slope.est).toBeGreaterThan(z * slope.se * 1.1);
 }, 900_000);
 
 it('censored from above mirrors censored from below; inflated models give model-based errors too; the scripts run on their own', async () => {

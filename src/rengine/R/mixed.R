@@ -19,6 +19,15 @@ ps_lmm_ols <- function(d, y, x, cl, clusters) {
   list(intercepts = my - slope * mx, slopes = slope, n = n)
 }
 
+#' Script lines: the fixed effects' 95% confidence intervals from lmerTest's coefficient table (`coefs`), with the
+#' tests' Satterthwaite degrees of freedom (t quantiles), so that they agree with the p-values.
+PS_LMM_CI <- c(
+  "# 95% confidence intervals with the tests' Satterthwaite degrees of freedom (t quantiles), so that they agree",
+  "# with the p-values (lmerTest's contest(confint = TRUE) computes them the same way)",
+  "ci <- coefs[, 1] + outer(coefs[, 2] * qt(0.975, coefs[, \"df\"]), c(-1, 1))",
+  "rownames(ci) <- rownames(coefs)"
+)
+
 ps_lmm <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   # Wide repeated measures, several outcomes, more cluster levels, interaction terms, uncorrelated slopes, a residual
@@ -113,7 +122,7 @@ ps_lmm <- function(req_json, export = FALSE) {
     "}",
     sprintf("fit <- lmer(%s, data = data, REML = %s)", f_full, reml),
     "coefs <- summary(fit)$coefficients  # estimate, SE, df (Satterthwaite), t, p",
-    "ci <- confint(fit, parm = \"beta_\", method = \"Wald\")",
+    PS_LMM_CI,
     if (length(S)) {
       c(
         "# Do the random slopes improve the model? (Variances on the boundary: conservative test.)",
@@ -636,7 +645,7 @@ ps_lmm_ext <- function(req, export) {
     } else {
       c(
         "coefs <- summary(fit)$coefficients  # estimate, SE, df (Satterthwaite), t, p",
-        "ci <- confint(fit, parm = \"beta_\", method = \"Wald\")"
+        PS_LMM_CI
       )
     },
     sprintf("X <- model.matrix(%s, long); beta <- %s", xform, if (nlme) "nlme::fixef(fit)" else "lme4::fixef(fit)"),
