@@ -108,8 +108,9 @@
     }
     if (.mcdcIsCall(e, c("&&", "||"))) return(decision(e, line))
     if (.mcdcIsCall(e, "function")) {
-      # (defaults of arguments are left alone, as in the TypeScript tool)
-      e[[3]] <- walk(e[[3]], line)
+      # (defaults of arguments are left alone, as in the TypeScript tool; a NULL body, function(p) NULL, too:
+      # assigning NULL would delete it)
+      if (!skip(e, 3)) e[[3]] <- walk(e[[3]], line)
       return(e)
     }
     if (.mcdcIsCall(e, "{")) {

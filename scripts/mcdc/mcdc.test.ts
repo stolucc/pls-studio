@@ -260,6 +260,18 @@ describe.runIf(hasR)('the R instrumentation', () => {
     ]);
   });
 
+  it('keeps functions whose body is NULL (assigning NULL into a call deletes the element)', () => {
+    const out = inR(
+      [
+        'f <- tempfile(fileext = ".R")',
+        'writeLines("h <- function(n) lapply(seq_len(n), function(p) NULL)", f)',
+        'mcdc_source(f, "t.R")',
+        'cat(identical(h(2), list(NULL, NULL)), "\\n")',
+      ].join('\n'),
+    );
+    expect(out.trim()).toBe('TRUE');
+  });
+
   it('leaves alone a vector that is not only function definitions', () => {
     const out = inR('cat(is.null(mcdc_text("PS_X", c("x <- 1", "if (x > 0) print(x)"))), "\\n")');
     expect(out.trim()).toBe('TRUE');
