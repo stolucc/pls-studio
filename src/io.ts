@@ -16,7 +16,7 @@ import {
   type Settings,
 } from './model/project';
 import { covarianceDataset } from './data/covariance';
-import { datasetCsv } from './replication/package';
+import { datasetCsv } from './data/datasetCsv';
 import type { Dataset } from './engine/types';
 import { makeSample } from './sample';
 import { addAnalysis, loadCards, useAnalyses } from './analyses/store';
