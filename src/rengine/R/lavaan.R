@@ -2963,13 +2963,29 @@ ps_tech4 <- function(fit, se = TRUE) {
 #' Mplus SAMPSTAT for ordinal indicators: the sample statistics the model is fitted to, per group: the
 #' correlation matrix of the indicators (polychoric between ordinal ones, polyserial between an ordinal and
 #' a continuous one, Pearson between continuous ones) and the thresholds, in standard-normal units.
+# lavaan's sample statistics, one list per group with cov, th and mean of the observed variables. Under
+# conditional.x (lavaan's default for ordinal indicators with exogenous covariates) lavaan keeps no cov: only the
+# statistics given the covariates (res.cov, res.th, res.int) and the covariates' own cov.x, which s$cov would match
+# by partial name. The statistics given the covariates are used then. (Elements are read by [[ ]]: exact names.)
+# what = "implied": the model-implied statistics, in the same form.
+ps_lav_sampstat <- function(fit, what = "sampstat") {
+  s <- lavaan::lavInspect(fit, what)
+  single <- !is.null(s[["cov"]]) || !is.null(s[["res.cov"]])
+  lapply(if (single) list(s) else s, function(x) {
+    if (is.null(x[["cov"]]) && !is.null(x[["res.cov"]])) {
+      x[["cov"]] <- x[["res.cov"]]
+      x[["th"]] <- x[["res.th"]]
+      x[["mean"]] <- x[["res.int"]]
+    }
+    x
+  })
+}
 ps_sampstat <- function(fit) {
-  s <- lavaan::lavInspect(fit, "sampstat")
-  if (!is.null(s$cov)) s <- list(s)
+  s <- ps_lav_sampstat(fit)
   ord <- lavaan::lavNames(fit, "ov.ord")
   lapply(s, function(x) {
-    R <- stats::cov2cor(unclass(x$cov))
-    th <- unclass(x$th)
+    R <- stats::cov2cor(unclass(x[["cov"]]))
+    th <- unclass(x[["th"]])
     list(
       names = rownames(R), ordinal = rownames(R) %in% ord, cor = unname(R),
       thresholds = list(
@@ -3083,10 +3099,14 @@ ps_bifactor <- function(fit, g, b, fs) {
 #' variances) from the saturated and the model-implied moments, per group. For the
 #' two-stage approach, where lavResiduals needs an h1 ACOV that lavaan does not have.
 ps_cor_residuals <- function(fit) {
-  S <- lavaan::lavInspect(fit, "sampstat")
-  I <- lavaan::lavInspect(fit, "implied")
-  one <- function(s, i) list(cov = stats::cov2cor(s$cov) - stats::cov2cor(i$cov[rownames(s$cov), colnames(s$cov)]))
-  if (!is.null(S$cov)) one(S, I) else Map(one, S, I)
+  S <- ps_lav_sampstat(fit)
+  I <- ps_lav_sampstat(fit, "implied")
+  one <- function(s, i) {
+    sc <- s[["cov"]]
+    list(cov = stats::cov2cor(sc) - stats::cov2cor(i[["cov"]][rownames(sc), colnames(sc)]))
+  }
+  out <- Map(one, S, I)
+  if (length(out) == 1) out[[1]] else out
 }
 
 # ---------- CB-SEM extras: Bollen-Stine p, pairwise parameter comparisons, factor score weights ----------
