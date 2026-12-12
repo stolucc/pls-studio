@@ -10,9 +10,9 @@ import {
   makeCovariancesExplicit,
   newId,
   toSpec,
-  validateModel,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 

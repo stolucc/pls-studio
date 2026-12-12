@@ -10,7 +10,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { analysisType } from '../analyses/registry';
 import { ranWith } from '../analyses/ranWith';
-import { METHOD_LABEL } from '../analyses/runCard';
+import { METHOD_LABEL } from '../analyses/methodLabel';
 import { currentModelResult, currentRunHash } from '../analyses/runs';
 import { SnapshotView, type SnapshotResult } from '../analyses/snapshot';
 import { cardStatus, currentCtx, unpackCard, useAnalyses } from '../analyses/store';

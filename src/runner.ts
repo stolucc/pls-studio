@@ -9,7 +9,8 @@ import {
 import type { CbEstimator, CbResult } from './engine/cbsem';
 import type { McDesign, McPart, McSummaryRow } from './engine/montecarlo';
 import type { BootstrapResult, PlsOptions } from './engine/types';
-import { toSpec, validateModel } from './model/project';
+import { toSpec } from './model/project';
+import { validateModel } from './model/validate';
 import { bootOptionsOf, plsOptionsOf } from './runOptions';
 import { processGraph } from './process/fromModel';
 import { indirectPaths as processPlanPaths } from './process/plan';

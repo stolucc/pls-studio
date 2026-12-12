@@ -47,13 +47,12 @@ ps_adm_sparse <- function(fit, nm) {
   if (is.null(tb) || !nrow(tb)) {
     return(NULL)
   }
-  s <- lavaan::lavInspect(fit, "sampstat")
-  if (!is.null(s$cov)) s <- list(s)
+  s <- ps_lav_sampstat(fit)
   lapply(seq_len(lavaan::lavInspect(fit, "ngroups")), function(g) {
     t <- if ("group" %in% names(tb)) tb[tb$group == g, , drop = FALSE] else tb
     key <- paste(t$lhs, t$rhs, sep = "\r")
     pairs <- unique(key)
-    R <- stats::cov2cor(unclass(s[[g]]$cov))
+    R <- stats::cov2cor(unclass(s[[g]][["cov"]]))
     rows <- lapply(pairs, function(p) {
       cells <- t[key == p, , drop = FALSE]
       empty <- sum(cells$obs.freq == 0)
@@ -91,9 +90,7 @@ ps_cb_admissibility <- function(fit, back, labels) {
   psi <- lapply(inspect("est") %||% list(), function(x) x$psi)
   sample <- tryCatch(
     {
-      s <- lavaan::lavInspect(fit, "sampstat")
-      if (!is.null(s$cov)) s <- list(s)
-      lapply(s, function(x) x$cov)
+      lapply(ps_lav_sampstat(fit), function(x) x[["cov"]])
     },
     error = function(e) NULL
   )

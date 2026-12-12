@@ -9,9 +9,9 @@ import {
   DEFAULT_SETTINGS,
   parseProject,
   serializeProject,
-  validateModel,
   type ModelState,
 } from '../model/project';
+import { validateModel } from '../model/validate';
 import { emptyModel, resultsKey, useStore } from '../store';
 import { processGraph } from './fromModel';
 

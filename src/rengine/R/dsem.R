@@ -226,6 +226,7 @@ ps_dsem_data <- function(req, s) {
   d <- d[ord, , drop = FALSE]
   series <- series[ord]
   cid <- lapply(cid, function(x) x[ord])
+  inserted <- rep(FALSE, nrow(d))
   if (!is.null(tm)) {
     tm <- tm[ord]
     if (any(duplicated(paste(series, tm)))) stop("Two rows of a series have the same time.")
@@ -238,7 +239,10 @@ ps_dsem_data <- function(req, s) {
     if (nrow(fill) > 5 * nrow(d)) stop("The time intervals insert too many missing occasions.")
     nd <- d[ifelse(is.na(fill$src), fill$first, fill$src), , drop = FALSE]
     miss <- is.na(fill$src)
-    for (n in s$nodes) if (n$kind %in% c("y", "u")) nd[[v[[n$column]]]][miss] <- NA
+    # (the inserted rows copy the series' first row: outcomes and within-level covariates are unobserved there, the
+    # cluster ids and between-level values, constant within the series, stay)
+    for (n in s$nodes) if (n$kind %in% c("y", "u", "x")) nd[[v[[n$column]]]][miss] <- NA
+    inserted <- miss
     series <- series[fill$first]
     cid <- lapply(cid, function(x) x[fill$first])
     d <- nd
@@ -246,9 +250,16 @@ ps_dsem_data <- function(req, s) {
   for (n in s$nodes) {
     if (n$kind == "x" && anyNA(col(n$column))) {
       if (has_lag) {
+        if (!anyNA(col(n$column)[!inserted])) {
+          stop(sprintf(paste(
+            "The covariate %s is not observed at the occasions the time interval inserts (skipped times); a lagged",
+            "model cannot drop those rows, and covariates are not modelled: leave out the time interval or the covariate."
+          ), n$column))
+        }
         stop(sprintf("The covariate %s has missing values in a time series; the rows cannot be dropped.", n$column))
       }
       keep <- !is.na(col(n$column))
+      inserted <- inserted[keep]
       d <- d[keep, , drop = FALSE]
       series <- series[keep]
       cid <- lapply(cid, function(x) x[keep])

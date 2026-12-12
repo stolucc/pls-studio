@@ -221,7 +221,7 @@ describe('indicators typed by name', () => {
     expect(indicatorNameError('sat2', c)).toBeNull();
   });
   it('give a model that is drawn before there is data, and is checked against the columns once there is', async () => {
-    const { validateModel } = await import('../model/project');
+    const { validateModel } = await import('../model/validate');
     const m = {
       constructs: [
         C('a', 0, { indicators: ['sat1', 'sat2'] }),

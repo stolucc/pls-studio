@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apimModel, apimRolesError, type ApimRoles } from './apim';
-import { DEFAULT_SETTINGS, labelUses, toSpec, validateModel } from './project';
+import { DEFAULT_SETTINGS, labelUses, toSpec } from './project';
+import { validateModel } from './validate';
 
 const items = (stem: string, n: number) => Array.from({ length: n }, (_, i) => `${stem}${i + 1}`);
 const LATENT: ApimRoles = {

@@ -10,13 +10,13 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type DataInfo,
   type ModelState,
   type Settings,
 } from './model/project';
+import { validateModel } from './model/validate';
 import { covarianceDataset } from './data/covariance';
-import { datasetCsv } from './replication/package';
+import { datasetCsv } from './data/datasetCsv';
 import type { Dataset } from './engine/types';
 import { makeSample } from './sample';
 import { addAnalysis, loadCards, useAnalyses } from './analyses/store';

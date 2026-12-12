@@ -15,3 +15,20 @@ local({
     call(...)
   }
 })
+
+# MCDC_PARTIAL_LOG=<file> (run.mjs --partial): R warns of every partial match of a name by $ (r$p finding r$peers
+# when there is no p), and each warning is logged with the functions on the call stack instead of reaching the
+# result. Every warning the bridge keeps passes ps_irrelevant (common.R), so the log is complete.
+local({
+  log <- Sys.getenv("MCDC_PARTIAL_LOG")
+  if (!nzchar(log)) return(invisible(NULL))
+  options(warnPartialMatchDollar = TRUE)
+  irrelevant <- ps_irrelevant
+  ps_irrelevant <<- function(m) {
+    if (!any(grepl("partial match of", m))) return(irrelevant(m))
+    calls <- vapply(sys.calls(), function(c) if (is.name(c[[1]])) as.character(c[[1]]) else "", "")
+    calls <- calls[grepl("^(ps_|nca_|qml_|[a-z]+_)", calls) & !grepl("^(ps_irrelevant|ps_run|ps_call|mcdc)", calls)]
+    cat(sprintf("%s\t%s\n", m[1], paste(tail(calls, 4), collapse = " > ")), file = log, append = TRUE)
+    TRUE
+  }
+})

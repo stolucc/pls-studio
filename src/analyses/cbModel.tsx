@@ -5,7 +5,8 @@
 import type { CbEstimator } from '../engine/cbsem';
 import { mean, quantileOf } from '../engine/stats';
 import { downloadText, extent, fmt } from '../format';
-import { toSpec, validateModel } from '../model/project';
+import { toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import type {
   BollenStineResult,
   CbCall,

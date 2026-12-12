@@ -10,9 +10,9 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type ModelState,
 } from './project';
+import { validateModel } from './validate';
 
 const F = (name: string, indicators: string[]) => ({
   id: newId('c'),

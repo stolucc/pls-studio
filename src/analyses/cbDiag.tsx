@@ -7,7 +7,8 @@
 import { useState } from 'react';
 import { normalP } from '../engine/stats';
 import { fmt } from '../format';
-import { parseModelState, toSpec, validateModel, type ModelState } from '../model/project';
+import { parseModelState, toSpec, type ModelState } from '../model/project';
+import { validateModel } from '../model/validate';
 import { NEGATIVE_COLOR, POSITIVE_COLOR } from '../figure/palette';
 import { clampStrict } from '../parse';
 import { c, pCell, Table, type Cell, type Row } from '../components/results/Table';

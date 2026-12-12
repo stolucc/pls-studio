@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { datasetCsv, scriptPackages } from './package';
+import { datasetCsv } from '../data/datasetCsv';
+import { scriptPackages } from './package';
 import { crc32, makeZip } from './zip';
 
 describe('zip writer', () => {
@@ -124,4 +125,9 @@ describe('replication package parts', () => {
       ),
     ).toEqual(['cSEM', 'lavaan', 'mice', 'semTools']);
   });
+});
+
+it('io.ts takes the CSV writer from data/, not from the replication package (which imports the stores: a cycle)', () => {
+  const io = readFileSync(join(__dirname, '..', 'io.ts'), 'utf8');
+  expect(io).not.toMatch(/from '\.\/replication\/package'/);
 });

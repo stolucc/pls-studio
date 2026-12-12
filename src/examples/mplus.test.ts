@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, toSpec, validateModel } from '../model/project';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import type { DataInfo } from '../model/project';
 import { computeColumn } from '../data/compute';
 import { exampleModel, PACKAGE_EXAMPLES } from './packages';

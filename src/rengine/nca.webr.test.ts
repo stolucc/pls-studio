@@ -45,7 +45,8 @@ it('equals the NCA package (CE-FDH, CR-FDH, permutation test, bottlenecks)', asy
 }, 900_000);
 
 // scripts/validation/nca_discrete.R (NCA 5.0.2): discrete data with tied corner points, which NCA keeps in the CR-FDH
-// regression (X1), and a condition with exactly two distinct peers, through which NCA still draws the line (X2).
+// regression (X1), a condition with exactly two distinct peers, through which NCA still draws the line (X2), and a
+// steep CR-FDH line that leaves the scope at its bottom and its top, so the ceiling zone is cut at both ends (X3).
 const discreteRef = JSON.parse(
   readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'discrete.json'), 'utf8'),
 );
@@ -133,6 +134,37 @@ it('robustness: potential outliers and effects without them equal the NCA packag
   });
   const script = await ncaScriptR(data, ['Individualism'], 'Innovation performance', 100, true);
   expect(script).toContain('nca_outliers_one <- function(x, y, r, ceiling)');
+}, 900_000);
+
+// scripts/validation/nca_outliers_edge.R (NCA 5): ties at the scope's edge, and tied corner points whose removal
+// changes nothing (left out of the list), run without permutations.
+const edgeRef = JSON.parse(
+  readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'outliersEdge.json'), 'utf8'),
+);
+it('robustness with ties at the edges and corner points that change nothing, as nca_outliers', async () => {
+  const d = edgeRef.data as { names: string[]; cols: number[][] };
+  const data2 = { names: d.names, cols: d.cols.map((c) => Float64Array.from(c)) };
+  const [k] = (await ncaR(data2, ['X'], 'Y', 0, true)).conditions;
+  expect(k.p).toBeFalsy();
+  const pairs = [
+    [k.robustness!.outliers.ceFdh, edgeRef.lists.ce_fdh, 'CE-FDH'],
+    [k.robustness!.outliers.crFdh, edgeRef.lists.cr_fdh, 'CR-FDH'],
+  ] as const;
+  for (const [got, want, name] of pairs) {
+    same(
+      `${name}: outlier cases`,
+      got.map((o) => o.case).join(' '),
+      want.map((o: any) => o.case).join(' '),
+    );
+    got.forEach((o, i) => {
+      const w = want[i];
+      // (nca_outliers prints 2 decimals, 1 for the percentage)
+      expect(o.d!, `${name} case ${o.case}: d without`).toBeCloseTo(w.d, 2);
+      expect(o.percent!, `${name} case ${o.case}: change (%)`).toBeCloseTo(w.percent, 1);
+      same(`${name} case ${o.case}: ceiling zone`, String(o.ceiling), String(w.ceiling));
+      same(`${name} case ${o.case}: scope`, String(o.scope), String(w.scope));
+    });
+  }
 }, 900_000);
 
 it('runs as an analysis card: same result, saved with the project, stale when the data change', async () => {

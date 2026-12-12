@@ -2,18 +2,13 @@
 // shown like a snapshot and the list of what changed. The actions that log and
 // open runs are in runs.tsx (they need the stores; the registry must not).
 
+import { METHOD_LABEL } from './methodLabel';
 import { DEFAULT_SETTINGS, parseModelState, parseSettings, type Settings } from '../model/project';
 import { emptyModel } from '../store';
 import { isObj, name } from './common';
 import type { RunData, RunOptions } from './runHash';
 import { SnapshotView, type SnapshotResult } from './snapshot';
 import type { AnalysisType } from './types';
-
-export const METHOD_LABEL: Record<Settings['method'], string> = {
-  pls: 'PLS-SEM',
-  cbsem: 'CB-SEM',
-  process: 'Conditional process analysis',
-};
 
 const FIELDS = ['fingerprint', 'name', 'rows'] as const;
 function parseRunData(raw: unknown): RunData | null {

@@ -338,7 +338,7 @@ ps_efa_lavaan <- function(env, back, method, rotation, criterion, correlation, p
   u <- vapply(ov, function(o) pick("~~", o, o, "est.std"), 0)
   use <- vapply(ov, function(o) pick("~~", o, o, "se"), 0)
   ss <- if (oblique) diag(Phi %*% crossprod(L)) else colSums(L^2)
-  S <- lavaan::lavInspect(fit, "sampstat")$cov
+  S <- lavaan::lavInspect(fit, "sampstat")[["cov"]]
   Sigma <- lavaan::lavInspect(fit, "implied")$cov
   R <- stats::cov2cor(S[ov, ov])
   E <- R - stats::cov2cor(Sigma[ov, ov])

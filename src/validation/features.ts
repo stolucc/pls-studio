@@ -998,8 +998,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
 
   // Plumbing: syntax, security, messages, chunking.
   'rengine/common': 'none',
+  'rengine/lavSampstat': 'none',
   // (DDDFI's levels read and ordered, sets the package fails on refused; no estimate to compare)
   'rengine/dfi': 'none',
+  'rengine/dsemData': 'none',
   // (untestable claims refused by name; the numbers are in examples/cards/dsep)
   'rengine/dsep': 'none',
   // (charts drawn by ggplot2: the files, the script and the request checks; no estimate to compare)

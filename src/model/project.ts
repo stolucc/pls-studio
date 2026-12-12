@@ -1,4 +1,6 @@
 import { clampStrict, isObj } from '../parse';
+import { impliedMainEffects } from './impliedMainEffects';
+import { newId } from './newId';
 import { parseModifications, type PostHocModification } from './posthoc';
 import { parseDroppedRows, type RowExclusion } from './rows';
 import { DEFAULT_FIGURE_STYLE, parseFigureStyle, type FigureStyle } from '../figure/style';
@@ -764,29 +766,9 @@ export const DEFAULT_SETTINGS: Settings = {
   counterfactual: null,
 };
 
-let counter = 0;
-export const newId = (prefix: string) =>
-  `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`;
+export { newId };
 
-/**
- * The moderators' main effects on their outcomes that the diagram does not
- * draw (one per moderator and outcome); a quadratic term's main effect is the
- * moderated path itself.
- */
-export function impliedMainEffects(model: ModelState): { from: string; to: string }[] {
-  const out: { from: string; to: string }[] = [];
-  for (const mo of model.moderations ?? []) {
-    const p = model.paths.find((q) => q.id === mo.path);
-    if (!p || mo.moderator === p.from) continue;
-    if (
-      model.paths.some((q) => q.from === mo.moderator && q.to === p.to) ||
-      out.some((e) => e.from === mo.moderator && e.to === p.to)
-    )
-      continue;
-    out.push({ from: mo.moderator, to: p.to });
-  }
-  return out;
-}
+export { impliedMainEffects };
 
 /**
  * The intercepts the constant implies (estimated, not drawn): every indicator's,
@@ -1505,7 +1487,6 @@ export function createsCycle(paths: Path[], from: string, to: string): boolean {
 }
 
 /** The checks run before anything is estimated (validate.ts). */
-export { validateModel, type ValidateSettings } from './validate';
 
 /** JSON-ready data section (NaN → null). Used in project files and for server datasets. */
 export function serializeDataSection(data: Dataset, info: DataInfo) {

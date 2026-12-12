@@ -4,9 +4,9 @@ import {
   parseProject,
   serializeProject,
   toSpec,
-  validateModel,
   type ModelState,
 } from './project';
+import { validateModel } from './validate';
 import { formulas, looksLikeMplus, mplusName, parseLavaanSyntax, toMplus } from './syntax';
 
 const name = (m: ModelState, id: string) => m.constructs.find((c) => c.id === id)!.name;

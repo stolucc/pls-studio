@@ -3,13 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { estimateCb } from '../engine/cbsem';
 import { mcIndirect } from '../engine/mcci';
-import {
-  DEFAULT_SETTINGS,
-  parseProject,
-  serializeProject,
-  toSpec,
-  validateModel,
-} from '../model/project';
+import { DEFAULT_SETTINGS, parseProject, serializeProject, toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import { makeEmseExample } from './emse';
 import { parseCovMatrixCsv, parseNacovCsv } from './matrix';
 

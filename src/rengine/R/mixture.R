@@ -1249,7 +1249,7 @@ mixq_model <- function(spec, data) {
       })(L$shiftBy)
       L$shiftS <- matrix(as.integer(unlist(L$shiftSlots)) + 1L, ncol = L$d, byrow = TRUE)
     }
-    L$between <- identical(L$level, "between")
+    L$between <- identical(L[["level"]], "between")
     rl <- mixq_rule(L$rule %||% "rect", as.integer(L$points %||% 15), L$d, as.integer(spec$seed %||% 1))
     L$U <- rl$U
     L$base <- rl$base
@@ -1260,7 +1260,7 @@ mixq_model <- function(spec, data) {
     M$lat <- L
   }
   d <- if (is.null(M$lat)) 0L else M$lat$d
-  lev <- vapply(spec$classes, function(v) if (identical(v$level, "b")) "b" else "w", "")
+  lev <- vapply(spec$classes, function(v) if (identical(v[["level"]], "b")) "b" else "w", "")
   M$bvars <- which(lev == "b")
   M$wvars <- which(lev == "w")
   for (i in seq_along(M$cls)) M$cls[[i]]$nl <- as.integer(spec$classes[[i]]$nl %||% 0)
@@ -1275,7 +1275,7 @@ mixq_model <- function(spec, data) {
   for (k in seq_along(M$blocks)) {
     bk <- M$blocks[[k]]
     bk$nl <- as.integer(spec$blocks[[k]]$nl %||% 0)
-    bk$clev <- identical(spec$blocks[[k]]$level, "b")
+    bk$clev <- identical(spec$blocks[[k]][["level"]], "b")
     if (bk$type == "mvn") {
       pat <- is.na(bk$Y)
       key <- apply(pat, 1, function(r) paste(which(r), collapse = ","))

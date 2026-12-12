@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { toSpec, validateModel } from './model/project';
+import { toSpec } from './model/project';
+import { validateModel } from './model/validate';
 import { emptyModel, resultsKey, useStore } from './store';
 
 const s = () => useStore.getState();

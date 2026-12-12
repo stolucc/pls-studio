@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const validate = vi.hoisted(() => vi.fn(() => [] as { level: string }[]));
 const run = vi.hoisted(() => vi.fn());
-vi.mock('./model/project', async (orig) => ({
-  ...(await orig<typeof import('./model/project')>()),
+vi.mock('./model/validate', async (orig) => ({
+  ...(await orig<typeof import('./model/validate')>()),
   validateModel: validate,
 }));
 vi.mock('./runner', () => ({ run }));

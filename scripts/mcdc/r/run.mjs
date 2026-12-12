@@ -4,10 +4,11 @@
 //
 // By default only the tests that compare with a reference run (src/validation/features.ts: an entry other than
 // 'none'), so the report shows which branches of the R code, and so which options of the analyses, are validated
-// and which are not. --all runs every webR test; --slow adds the slow ones (WEBR_SLOW). Further arguments narrow
+// and which are not. --all runs every webR test; --slow adds the slow ones (WEBR_SLOW); --partial also logs every
+// partial match of a name by $ to reports/mcdc-r/partial.tsv (hook.R). Further arguments narrow
 // the test files as vitest's filters do. Tests that run their own R code in webR (withR) are not recorded.
 //
-//   node scripts/mcdc/r/run.mjs [--all] [--slow] [filter...]
+//   node scripts/mcdc/r/run.mjs [--all] [--slow] [--partial] [filter...]
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -83,6 +84,7 @@ const env = {
   MCDC_R_BRIDGE: bridge,
   MCDC_DIR: records,
   ...(flags.has('--slow') ? { WEBR_SLOW: '1' } : {}),
+  ...(flags.has('--partial') ? { MCDC_PARTIAL_LOG: join(out, 'partial.tsv') } : {}),
 };
 spawnSync('npx', ['vitest', 'run', ...files], { cwd: root, env, stdio: 'inherit' });
 const report = spawnSync('node', ['scripts/mcdc/report.mjs', '--r', '--records', records], {
