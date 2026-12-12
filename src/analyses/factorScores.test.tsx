@@ -204,6 +204,9 @@ describe('the scores themselves (the card shows them, not only a save button)', 
     expect(stats[0].sd).toBeCloseTo(Math.sqrt(8 / 3), 12);
     expect(cor[0][1]).toBeCloseTo(0.5, 12); // deviations (0, 2, −2, 0) and (1, 0, −1, 0): 2 / √(8 × 2)
     expect(scoresCsv(scores).split('\n').slice(0, 3)).toEqual(['row,F1,F2', '1,1,2', '2,3,1']);
+    // Factor names are quoted when they hold a comma or a quote, and never start a spreadsheet formula.
+    const named = { ...scores, names: ['=HYPERLINK("http://x","y")', 'a,b'] };
+    expect(scoresCsv(named).split('\n')[0]).toBe('row,"\'=HYPERLINK(""http://x"",""y"")","a,b"');
   });
 
   it('Run computes the weights and the scores of every case, with the card’s method', async () => {

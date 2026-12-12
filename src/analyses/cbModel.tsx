@@ -4,7 +4,7 @@
 
 import type { CbEstimator } from '../engine/cbsem';
 import { mean, quantileOf } from '../engine/stats';
-import { downloadText, extent, fmt } from '../format';
+import { csvCell, downloadText, extent, fmt } from '../format';
 import { toSpec } from '../model/project';
 import { validateModel } from '../model/validate';
 import type {
@@ -669,7 +669,8 @@ export function scoresCsv(s: FactorScores): string {
   const cell = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? String(v) : '');
   return (
     [
-      ['row', ...s.names].join(','),
+      // (factor names are the user's: quoted, and a leading = + - @ kept from becoming a spreadsheet formula)
+      ['row', ...s.names].map(csvCell).join(','),
       ...s.rows.map((row, k) => [row, ...s.names.map((_, j) => cell(s.scores[j]?.[k]))].join(',')),
     ].join('\n') + '\n'
   );
