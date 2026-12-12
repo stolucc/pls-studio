@@ -13,6 +13,11 @@
 # only parses): the code must parse, and PWNED_CANARY must not appear in it
 # as code (inside a string it is harmless). Nothing is executed.
 #
+# Options a recorded request leaves out (at their defaults) are checked too:
+# every field the function reads from the request (req$x, req$x$y, and through
+# a variable, x <- req$x; x$y), when the request does not carry it, is added
+# as a payload string, a vector of payload strings and a payload number.
+#
 # Strings a package evaluates later are not code in the script: model syntax
 # handed to lavaan (which evaluates c() / start() modifiers and turns
 # constraints into R functions) is a string input of ps_run. So every
@@ -29,7 +34,9 @@ suppressPackageStartupMessages(library(jsonlite))
 args <- commandArgs(trailingOnly = TRUE)
 max_per_fn <- if (length(args) > 1) as.integer(args[2]) else 6L
 only <- if (length(args) > 2) args[3] else ""  # optional: a regular expression of function names
-for (f in sort(list.files("src/rengine/R", "\\.R$", full.names = TRUE))) sys.source(f, envir = globalenv())
+# (PS_BRIDGE_DIR: another bridge directory, for the check's own test, helper/injection_test.go)
+bridge_dir <- Sys.getenv("PS_BRIDGE_DIR", "src/rengine/R")
+for (f in sort(list.files(bridge_dir, "\\.R$", full.names = TRUE))) sys.source(f, envir = globalenv())
 
 STRING_PAYLOAD <- "a\"'`); PWNED_CANARY(); #\nPWNED_CANARY() ;(\"'` \\\"); PWNED_CANARY(); (\\\""
 NUMBER_PAYLOAD <- "1); PWNED_CANARY(); (1"
@@ -76,11 +83,68 @@ set_leaf <- function(x, path, i, value) {
   x[[path[[1]]]] <- set_leaf(x[[path[[1]]]], path[-1], i, value); x
 }
 
-#' Data columns cut to their first 30 values (the code written does not depend on the number of rows).
+#' Data columns cut to 30 cases spread over the data (the code written does not depend on the number of rows), and
+#' with them every other list as long as the data (a moderator or covariate sent apart from the data, one value per
+#' case), the same cases.
 truncate_data <- function(x) {
-  if (!is.list(x)) return(x)
-  if (!is.null(names(x)) && "cols" %in% names(x) && is.list(x$cols)) x$cols <- lapply(x$cols, function(c) if (is.list(c) && length(c) > 30) c[1:30] else c)
-  lapply(x, truncate_data) -> y; names(y) <- names(x); y
+  rows <- function(x) {
+    if (!is.list(x)) return(integer(0))
+    own <- if (!is.null(names(x)) && "cols" %in% names(x) && is.list(x$cols)) vapply(x$cols, length, 0L) else integer(0)
+    c(own, unlist(lapply(x, rows)))
+  }
+  n <- unique(rows(x))
+  n <- n[n > 30]
+  cut <- function(x) {
+    if (!is.list(x)) return(x)
+    if (length(x) %in% n && is.null(names(x))) return(lapply(x[unique(round(seq(1, length(x), length.out = 30)))], cut))
+    y <- lapply(x, cut); names(y) <- names(x); y
+  }
+  cut(x)
+}
+
+#' The request fields a bridge function reads (req$a, req[["a"]], req$a$b, req$a[["b"]]), in its own body and in the
+#' bodies of the functions it hands the request to (f(req, ...)): as paths, one or two names long.
+req_fields <- function(fn) {
+  text <- paste(deparse(get(fn)), collapse = "\n")
+  helpers <- unique(regmatches(text, gregexpr("[A-Za-z_.][A-Za-z0-9_.]*(?=\\(req[,)])", text, perl = TRUE))[[1]])
+  for (h in setdiff(helpers, fn)) {
+    if (exists(h, mode = "function")) text <- paste(text, paste(deparse(get(h)), collapse = "\n"))
+  }
+  name <- "(?:\\$([A-Za-z_.][A-Za-z0-9_.]*)|\\[\\[\"([^\"]+)\"[^]]*\\]\\])"
+  hits <- regmatches(text, gregexpr(paste0("\\breq", name, name, "?"), text, perl = TRUE))[[1]]
+  strip <- function(h) {
+    parts <- regmatches(h, gregexpr(name, h, perl = TRUE))[[1]]
+    gsub("^\\$|^\\[\\[\"|\"[^]]*\\]\\]$", "", parts)
+  }
+  paths <- lapply(hits, strip)
+  # (a part of the request kept in a variable, x <- req$a: what is read from x is under a)
+  alias <- regmatches(text, gregexpr(paste0("\\b[A-Za-z_.][A-Za-z0-9_.]* <- req", name, "(?![$\\[(])"), text, perl = TRUE))[[1]]
+  for (a in alias) {
+    var <- sub(" <- .*", "", a)
+    top <- strip(sub("^[^<]*<- req", "", a))
+    reads <- regmatches(text, gregexpr(paste0("(?<![A-Za-z0-9_.$])", gsub(".", "\\\\.", var, fixed = TRUE), name), text, perl = TRUE))[[1]]
+    paths <- c(paths, lapply(reads, function(r) c(top, strip(sub(paste0("^", gsub(".", "\\\\.", var, fixed = TRUE)), "", r)))))
+  }
+  unique(paths)
+}
+
+#' Variants of a request with a payload in each field the function reads but the request does not carry (options the
+#' recorded calls leave at their defaults), as a string, a vector of strings and a number: label and request.
+absent_variants <- function(fn, base) {
+  out <- list()
+  for (path in req_fields(fn)) {
+    top <- path[[1]]
+    if (length(path) == 1 && is.null(base[[top]])) {
+      at <- function(v) { b <- base; b[[top]] <- v; b }
+    } else if (length(path) == 2 && is.list(base[[top]]) && !is.null(names(base[[top]])) && is.null(base[[top]][[path[[2]]]])) {
+      at <- function(v) { b <- base; b[[top]][[path[[2]]]] <- v; b }
+    } else next
+    label <- paste0(paste(path, collapse = "/"), " (absent)")
+    out[[length(out) + 1]] <- list(field = label, req = at(STRING_PAYLOAD), kind = "string")
+    out[[length(out) + 1]] <- list(field = label, req = at(list(STRING_PAYLOAD, STRING_PAYLOAD)), kind = "strings")
+    out[[length(out) + 1]] <- list(field = label, req = at(NUMBER_PAYLOAD), kind = "number")
+  }
+  out
 }
 
 check <- function(fn, req_json) {
@@ -127,6 +191,14 @@ one_fn <- function(fn) {
         }
       }
     }
+    for (v in absent_variants(fn, base)) {
+      for (code in check(fn, toJSON(v$req, auto_unbox = TRUE, digits = NA, null = "null"))) {
+        tested <- tested + 1
+        bad <- injected(code)
+        if (is.na(bad) || bad) findings[[length(findings) + 1]] <- data.frame(fn = fn, field = v$field,
+          kind = if (is.na(bad)) "does not parse" else "INJECTED")
+      }
+    }
   }
   message(sprintf("%-16s %6d scripts checked, %d findings", fn, tested, length(findings)))
   list(findings = findings, tested = tested, no_code = no_code)
@@ -139,6 +211,19 @@ res <- res[!failed]
 cat(sprintf("%d generated scripts checked for %d functions.\n", sum(vapply(res, `[[`, 0, "tested")), length(res)))
 no_code <- names(res)[vapply(res, `[[`, TRUE, "no_code")]
 if (length(no_code)) cat("No code generated for a recorded request (check coverage):", paste(no_code, collapse = ", "), "\n")
+# A function that writes R code but whose recorded requests write none (requests a test makes to see them refused)
+# is never checked: the corpus needs a request of it that runs. These write no code at all.
+WRITES_NO_CODE <- c(
+  "ps_dataset", # reads the data into a frame
+  "ps_read_data", # reads a data file
+  "ps_mplus_syntax", # translates Mplus syntax to lavaan's, as text
+  "ps_versions" # the package versions
+)
+unchecked <- setdiff(names(res)[vapply(res, `[[`, 0, "tested") == 0], WRITES_NO_CODE)
+if (length(unchecked)) {
+  cat("Never checked (no recorded request writes code):", paste(unchecked, collapse = ", "), "\n")
+  quit(status = 1)
+}
 findings <- unlist(lapply(res, `[[`, "findings"), recursive = FALSE)
 if (length(findings)) {
   print(unique(do.call(rbind, findings)), row.names = FALSE)
