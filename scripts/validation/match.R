@@ -61,5 +61,17 @@ out$nearestMissingOutcome <- one(
   ~subclass
 )
 out$nearestMissingOutcome$n <- nrow(match.data(matchit(f, data = partial[!is.na(partial$re78), ], method = "nearest")))
+# The card's matching options beyond the methods (the R MC/DC map showed them never compared): 2:1 matching within a
+# caliper of 0.2 standard deviations of the propensity score, matching with replacement (no unique matched sets:
+# HC3), Mahalanobis distance, a probit propensity model, and the doubly robust effect after pair matching.
+again <- function(...) {
+  set.seed(1)
+  matchit(f, data = lalonde, ...)
+}
+out$nearestRatioCaliper <- one(again(method = "nearest", distance = "glm", estimand = "ATT", ratio = 2, caliper = 0.2), ~subclass)
+out$nearestReplace <- one(again(method = "nearest", distance = "glm", estimand = "ATT", replace = TRUE), "HC3")
+out$nearestMahalanobis <- one(again(method = "nearest", distance = "mahalanobis", estimand = "ATT"), ~subclass)
+out$nearestProbit <- one(again(method = "nearest", distance = "glm", link = "probit", estimand = "ATT"), ~subclass)
+out$nearestDr <- one(again(method = "nearest", distance = "glm", estimand = "ATT"), ~subclass, covariates = TRUE)
 write(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "src/engine/__fixtures__/match/reference.json")
 cat(toJSON(out[c("nearest")], auto_unbox = TRUE, digits = 6), "\n")

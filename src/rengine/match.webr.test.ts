@@ -73,6 +73,34 @@ describe('MatchIt on lalonde', () => {
     },
     900_000,
   );
+  // The options beyond the method (scripts/validation/match.R): 2:1 within a caliper, with replacement (HC3: no unique
+  // matched sets), Mahalanobis distance, a probit propensity model, and the doubly robust effect after pair matching.
+  it.each([
+    ['nearestRatioCaliper', { ratio: 2, caliper: 0.2 }, 'cluster'],
+    ['nearestReplace', { replace: true }, 'HC3'],
+    ['nearestMahalanobis', { distance: 'mahalanobis' }, 'cluster'],
+    ['nearestProbit', { link: 'probit' }, 'cluster'],
+    ['nearestDr', { matchEffect: 'dr' }, 'cluster'],
+  ] as const)(
+    'nearest matching with %s: sample sizes, balance and the effect equal native R',
+    async (key, options, errors) => {
+      const data = await load();
+      const r = await matchR(data, { ...base, ...options } as MatchInput);
+      const n = ref[key];
+      r.counts.forEach((x, i) => expect(x.treated, `${key} counts ${i}`).toBeCloseTo(n.nn[i], 8));
+      for (const [k, v] of Object.entries(n.diffAfter as Record<string, number>)) {
+        const name = k === 'distance' ? 'Propensity score' : k;
+        expect(r.balance.find((b) => b.variable === name)!.diffAfter, `${key} ${k}`).toBeCloseTo(
+          v,
+          6,
+        );
+      }
+      expect(r.effect!.est, `${key} effect`).toBeCloseTo(n.effect.est, 4);
+      expect(r.effect!.se / n.effect.se, `${key} SE`).toBeCloseTo(1, 6);
+      expect(r.standardErrors).toBe(errors);
+    },
+    900_000,
+  );
 
   it('cases without an outcome are left out before matching, and n counts the cases in the outcome model', async () => {
     const data = await load();
