@@ -59,3 +59,51 @@ describe('latent class analysis (poLCA)', () => {
     });
   }, 600_000);
 });
+
+describe('latent profiles with one class (closed form)', () => {
+  // One class is a single normal distribution: its ML estimates are the sample means and the covariances with
+  // divisor n (EEE; EEI keeps the diagonal), and the log-likelihood follows from them in closed form.
+  const n = 40;
+  const rows = Array.from({ length: n }, (_, i) => {
+    const x = Math.sin(i + 1) * 2 + 5;
+    const y = 0.6 * x + Math.cos(3 * (i + 1));
+    const z = 0.3 * y - 0.4 * x + Math.sin(7 * (i + 1));
+    return [x, y, z];
+  });
+  const d = parseCsv(['x,y,z', ...rows.map((r) => r.join(','))].join('\n')).dataset;
+  const p = 3;
+  const mean = [0, 1, 2].map((j) => rows.reduce((s, r) => s + r[j], 0) / n);
+  const cov = [0, 1, 2].map((a) =>
+    [0, 1, 2].map((b) => rows.reduce((s, r) => s + (r[a] - mean[a]) * (r[b] - mean[b]), 0) / n),
+  );
+  const det3 = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  // At the ML estimates the sum of the squared Mahalanobis distances is n·p, so
+  // log L = −n/2 · (p·log 2π + log det S + p).
+  const ll = (s: number[][]) => (-n / 2) * (p * Math.log(2 * Math.PI) + Math.log(det3(s)) + p);
+  const diag = cov.map((r, a) => r.map((v, b) => (a === b ? v : 0)));
+
+  it.each([
+    ['EEE', cov, p + (p * (p + 1)) / 2],
+    ['EEI', diag, 2 * p],
+  ] as const)(
+    '%s: the means, the covariances with divisor n and the log-likelihood of one normal',
+    async (structure, s, npar) => {
+      const r = await lcaR(d, ['x', 'y', 'z'], [1], 10, 1, { model: 'lpa', structure });
+      const m = r.models[0];
+      expect(m.k).toBe(1);
+      expect(m.shares).toEqual([1]);
+      expect(m.npar).toBe(npar);
+      expect(m.llik).toBeCloseTo(ll(s), 6);
+      expect(m.bic).toBeCloseTo(-2 * ll(s) + npar * Math.log(n), 6);
+      m.means![0].forEach((v, j) => expect(v, `mean ${j}`).toBeCloseTo(mean[j], 8));
+      m.cov![0].forEach((row, a) =>
+        row.forEach((v, b) => expect(v, `cov ${a},${b}`).toBeCloseTo(s[a][b], 8)),
+      );
+      expect(m.entropy ?? null).toBeNull();
+    },
+    120_000,
+  );
+});

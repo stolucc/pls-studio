@@ -57,15 +57,17 @@ const sameR = <T>(packages: string[], code: string) =>
 it('mirt-lsat7-3pl: the 3PL card with a prior on item 5 reproduces ?mirt’s mod1.3PL.norm', async () => {
   const { run } = await open('mirt-lsat7-3pl', 'Item response theory', ['mirt']);
   const r = await run<IrtResult>();
-  const ref = await sameR<{ ll: number; lp: number; cf: number[][] }>(
+  const ref = await sameR<{ ll: number; lp: number; cf: number[][]; se: number[][] }>(
     ['mirt'],
     `local({ suppressPackageStartupMessages(library(mirt))
     data <- expand.table(LSAT7)
     model <- 'F = 1-5
              PRIOR = (5, g, norm, -1.5, 3)'
-    m <- mirt(data, model, itemtype = c('2PL', '2PL', '2PL', '2PL', '3PL'), verbose = FALSE, TOL = 1e-6, technical = list(NCYCLES = 5000))
+    m <- mirt(data, model, itemtype = c('2PL', '2PL', '2PL', '2PL', '3PL'), verbose = FALSE, TOL = 1e-6, technical = list(NCYCLES = 5000), SE = TRUE)
     cf <- coef(m, IRTpars = FALSE, simplify = TRUE)$items
-    ps_json(list(ll = as.numeric(logLik(m)), lp = extract.mirt(m, "logPrior"), cf = unname(lapply(seq_len(nrow(cf)), function(i) unname(cf[i, 1:3])))))
+    # (the standard errors of a1, d and the logit of g, from the observed information: mirt's default SE.type, Oakes)
+    se <- lapply(coef(m, printSE = TRUE, as.data.frame = FALSE)[seq_len(nrow(cf))], function(x) unname(x["SE", 1:3]))
+    ps_json(list(ll = as.numeric(logLik(m)), lp = extract.mirt(m, "logPrior"), cf = unname(lapply(seq_len(nrow(cf)), function(i) unname(cf[i, 1:3]))), se = unname(se)))
   })`,
   );
   // (with the card's convergence criterion, TOL = 1e-6 within 5000 cycles: at mirt's default 1e-4 the flat likelihood stops item 5's threshold 0.008 away)
@@ -81,7 +83,21 @@ it('mirt-lsat7-3pl: the 3PL card with a prior on item 5 reproduces ?mirt’s mod
       k = r.coefficients!.filter((x) => x.item === it);
     near(`${it} loading`, k.find((x) => x.parameter === 'loading')!.est, a, 0.005);
     near(`${it} threshold`, k.find((x) => x.parameter === 'threshold 1')!.est, -d, 0.005);
+    // The card's standard errors without the robust option: mirt's observed information, as the reference's.
+    near(`${it} loading SE`, k.find((x) => x.parameter === 'loading')!.se!, ref.se[i][0], 0.002);
+    near(
+      `${it} threshold SE`,
+      k.find((x) => x.parameter === 'threshold 1')!.se!,
+      ref.se[i][1],
+      0.002,
+    );
   });
+  near(
+    'Item.5 guessing threshold SE',
+    r.coefficients!.find((x) => x.item === 'Item.5' && x.parameter.startsWith('threshold 2'))!.se!,
+    ref.se[4][2],
+    0.005,
+  );
   near(
     'Item.5 guessing',
     r.params.find((p) => p.item === 'Item.5')!.values.Gussng,
