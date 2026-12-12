@@ -78,7 +78,10 @@ async function load(ex: PackageExample): Promise<Dataset> {
 }
 
 /** The example as the app opens it: its data, settings and diagram, and its card with the example's options. */
-async function run(ex: PackageExample): Promise<{ result: DfiResult; call: string }> {
+async function run(
+  ex: PackageExample,
+  extra: Record<string, unknown> = {},
+): Promise<{ result: DfiResult; call: string }> {
   const data = await load(ex);
   const ctx: AnalysisCtx = {
     data,
@@ -89,7 +92,7 @@ async function run(ex: PackageExample): Promise<{ result: DfiResult; call: strin
     model: exampleModel(ex),
   };
   const t = analysisType(ex.panel!.kind)!;
-  const options = t.parseOptions({ ...t.defaults(ctx), ...panelPreset(ex.panel!) })!;
+  const options = t.parseOptions({ ...t.defaults(ctx), ...panelPreset(ex.panel!), ...extra })!;
   expect(t.blocked(options, ctx), `${ex.id}: the card is ready to run`).toBeNull();
   const result = (await t.run(options, ctx, () => {})) as DfiResult;
   const script = await t.script!(options, ctx);
@@ -124,7 +127,8 @@ function sameTable(what: string, got: DfiTable | null, want: DfiTable | null, mo
   );
 }
 
-async function check(id: string) {
+/** The example `id`'s card, or with `variant` its card with other options, against that variant's native run. */
+async function check(id: string, variant?: { ref: string; options: Record<string, unknown> }) {
   const ex = exampleOf(id);
   exampleCheck(id, {
     title: ex.title,
@@ -132,9 +136,9 @@ async function check(id: string) {
     packages: ['dynamic', 'lavaan'],
     definition: ex,
   });
-  const ref = REF.examples[id];
+  const ref = REF.examples[variant?.ref ?? id];
   expect(ref, `${id}: native reference recorded (Rscript scripts/validation/dfi.R)`).toBeTruthy();
-  const { result: r, call } = await run(ex);
+  const { result: r, call } = await run(ex, variant?.options);
   against(
     NATIVE
       ? SOURCE
@@ -285,6 +289,32 @@ slowIt(
   'dynamic-example-nnorhb: nnorHB by a modified Bollen–Stine bootstrap of the data (MLR)',
   async () => {
     await check('dynamic-example-nnorhb');
+  },
+  1_800_000,
+);
+
+// The card's options beyond the help pages' calls (scripts/validation/dfi_more.R, 100 replications each): a simulation
+// estimator other than the function's default, and DDDFI on the data's own distribution with discrepancies of one's own.
+slowIt(
+  'dynamic-example-catone with ULSMV inside the simulations: catOne(..., estimator = "ULSMV")',
+  async () => {
+    const r = await check('dynamic-example-catone', {
+      ref: 'dynamic-example-catone-ulsmv',
+      options: { reps: 100, estimator: 'ULSMV' },
+    });
+    same('estimator', r.estimator ?? '', 'ULSMV');
+  },
+  1_800_000,
+);
+slowIt(
+  'dynamic-holzinger-dddfi on non-normal data with MAD .04 and .07: DDDFI(..., scale = "nonnormal", MAD = c(.04, .07))',
+  async () => {
+    const r = await check('dynamic-holzinger-dddfi', {
+      ref: 'dynamic-holzinger-dddfi-nonnormal',
+      options: { reps: 100, scale: 'nonnormal', mad: [0.04, 0.07] },
+    });
+    same('scale', r.scale ?? '', 'nonnormal');
+    same('estimator', r.estimator ?? '', 'MLR');
   },
   1_800_000,
 );

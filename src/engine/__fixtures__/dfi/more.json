@@ -1,10 +1,12 @@
 {
-  "generated": "2026-11-10 21:55:07",
+  "generated": "2026-12-12 11:28:03",
   "R": "R version 4.6.2 (2026-10-29)",
   "dynamic": "1.1.0",
   "lavaan": "0.7.3",
   "seconds": {
-    "dynamic-example-nnorone": 47.3554
+    "dynamic-example-nnorone": 79.273,
+    "dynamic-example-catone-ulsmv": 23.0899,
+    "dynamic-holzinger-dddfi-nonnormal": 6.0793
   },
   "examples": {
     "dynamic-example-nnorone": {
@@ -33,6 +35,60 @@
       "equiv": null,
       "dataNames": ["SRMR_L0", "SRMR_L1", "SRMR_L2", "RMSEA_L0", "RMSEA_L1", "RMSEA_L2", "CFI_L0", "CFI_L1", "CFI_L2"],
       "dataRows": 500
+    },
+    "dynamic-example-catone-ulsmv": {
+      "fn": "catOne",
+      "cutoffs": {
+        "rows": ["Level-0", "Specificity", "", "Level-1", "Sensitivity", "", "Level-2", "Sensitivity"],
+        "columns": ["SRMR", "RMSEA", "CFI"],
+        "cells": [
+          ["0.033", "0.049", "0.985"],
+          ["95%", "95%", "95%"],
+          ["", "", ""],
+          ["0.041", "0.073", "0.973"],
+          ["95%", "95%", "95%"],
+          ["", "", ""],
+          ["0.048", "0.092", "0.96"],
+          ["95%", "95%", "95%"]
+        ]
+      },
+      "fit": {
+        "rows": [""],
+        "columns": ["Chi-Square", "df", "p-value", "SRMR", "RMSEA", "CFI", null],
+        "cells": [
+          ["10.682", "5", "0.058", "0.032", "0.989", "0.048", "0.088"]
+        ]
+      },
+      "equiv": null,
+      "dataNames": ["SRMR_L0", "SRMR_L1", "SRMR_L2", "RMSEA_L0", "RMSEA_L1", "RMSEA_L2", "CFI_L0", "CFI_L1", "CFI_L2"],
+      "dataRows": 100
+    },
+    "dynamic-holzinger-dddfi-nonnormal": {
+      "fn": "DDDFI",
+      "cutoffs": {
+        "rows": ["Misspecification", "Specificity", "", "Misspecification", "Sensitivity", "", "Misspecification", "Sensitivity"],
+        "columns": ["MAD", "Sim. MAD", "CFI", "RMSEA", "90% CI"],
+        "cells": [
+          ["0.00", "0.00", "0.979", "0.049", "0.074"],
+          ["", "", "95%", "95%", ""],
+          ["", "", "", "", ""],
+          ["0.04", "0.037", "NONE", "NONE", "NONE"],
+          ["", "", "25%", "26%", ""],
+          ["", "", "", "", ""],
+          ["0.07", "0.063", "0.953", "0.077", "0.1"],
+          ["", "", "95%", "95%", ""]
+        ]
+      },
+      "fit": {
+        "rows": [""],
+        "columns": ["Chi-Square", "df", "p-value", "SRMR", "CFI", "RMSEA", "RMSEA 90% CI"],
+        "cells": [
+          ["85.306", "24", "0", "0.065", "0.931", "0.092", "0.114"]
+        ]
+      },
+      "equiv": null,
+      "dataNames": ["SRMR_L0", "SRMR_L1", "SRMR_L2", "RMSEA_L0", "RMSEA_L1", "RMSEA_L2", "CFI_L0", "CFI_L1", "CFI_L2"],
+      "dataRows": 100
     }
   }
 }

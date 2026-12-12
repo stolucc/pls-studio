@@ -10,6 +10,7 @@ import type { DfiResult, DfiTable } from '../rengine/dfi';
 import {
   dfiAnalysis as card,
   dfiBlocked,
+  dfiEstimatorProblem,
   dfiCutoffText,
   dfiDefaultFn,
   dfiEmpirical,
@@ -778,5 +779,19 @@ describe('the view', () => {
         />,
       ),
     ).not.toContain('Replications per level');
+  });
+});
+
+describe('the simulation estimator each function takes (as dynamic: cfaOne and cfaHB stop at MLR)', () => {
+  it('refuses MLR for cfaOne and cfaHB and full-information estimators for catOne and catHB; the defaults pass', () => {
+    expect(dfiEstimatorProblem({ fn: 'cfaHB', estimator: 'MLR' })).toMatch(
+      /MLR equals ML: choose ML, or nnorHB/,
+    );
+    expect(dfiEstimatorProblem({ fn: 'cfaOne', estimator: 'MLR' })).toMatch(/or nnorOne/);
+    expect(dfiEstimatorProblem({ fn: 'cfaHB', estimator: 'MLM' })).toBeNull();
+    expect(dfiEstimatorProblem({ fn: 'catOne', estimator: 'ML' })).toMatch(/WLSMV, ULSMV or DWLS/);
+    expect(dfiEstimatorProblem({ fn: 'catHB', estimator: 'ULSMV' })).toBeNull();
+    expect(dfiEstimatorProblem({ fn: 'catOne', estimator: '' })).toBeNull();
+    expect(dfiEstimatorProblem({ fn: 'nnorOne', estimator: 'MLR' })).toBeNull();
   });
 });

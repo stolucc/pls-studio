@@ -314,6 +314,23 @@ export function dfiBlocked(o: DfiOptions, s: DfiShape): string | null {
   if (o.fn === 'DDDFI' && o.scale === 'normal' && s.ordinal !== 'none')
     return 'With ordinal indicators DDDFI simulates on the categorical scale: choose it.';
   if (o.fn === 'DDDFI') return dfiMadProblem(o.mad);
+  return dfiEstimatorProblem(o);
+}
+
+/**
+ * The simulation estimator the function takes: cfaOne and cfaHB simulate normal data and refuse MLR (dynamic stops:
+ * it equals ML there; nnorOne and nnorHB are for non-normal data), and the categorical functions fit their ordinal
+ * replications by a limited-information estimator only.
+ */
+export function dfiEstimatorProblem(o: Pick<DfiOptions, 'fn' | 'estimator'>): string | null {
+  if ((o.fn === 'cfaOne' || o.fn === 'cfaHB') && o.estimator === 'MLR')
+    return `dynamic::${o.fn} simulates normal data, where MLR equals ML: choose ML, or ${o.fn === 'cfaOne' ? 'nnorOne' : 'nnorHB'} for cutoffs sensitive to non-normality.`;
+  if (
+    (o.fn === 'catOne' || o.fn === 'catHB') &&
+    o.estimator &&
+    !['WLSMV', 'ULSMV', 'DWLS'].includes(o.estimator)
+  )
+    return `dynamic::${o.fn} fits ordinal data: choose WLSMV, ULSMV or DWLS inside the simulations.`;
   return null;
 }
 

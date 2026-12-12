@@ -172,6 +172,10 @@ ps_dfi <- function(req_json, export = FALSE) {
   )
   for (m in env$.warnings[sim]) ps_note(sprintf("In dynamic's simulated replications: %s", m))
   env$.warnings <- env$.warnings[!sim]
+  # (DDDFI's notice that non-normal data take longer to simulate says nothing about the result: a note)
+  slow <- grepl("Computational times are longer", env$.warnings, fixed = TRUE)
+  for (m in env$.warnings[slow]) ps_note(m)
+  env$.warnings <- env$.warnings[!slow]
   dfi <- env$dfi
   r <- unclass(dfi)
   dist <- if (fn == "DDDFI") r$indices else r$data

@@ -1,4 +1,4 @@
-# Native reference for the Dynamic fit cutoffs card's nnorOne (src/examples/cards/dfi.ts, dynamic-example-nnorone): the
+# Native references for the Dynamic fit cutoffs card's nnorOne (src/examples/cards/dfi.ts, dynamic-example-nnorone): the
 # help page's lavaan-object example (?nnorOne: the one-factor model of X5 to X9 on its Example data, 500 replications,
 # MLR, the package's fixed seeds) run in desktop R as scripts/validation/dfi.R runs the others (lavaan's test named in
 # the call). Writes src/engine/__fixtures__/dfi/more.json, which cards/dfi.webr.test.ts reads beside reference.json.
@@ -35,6 +35,15 @@ run <- function(id, expr) {
 run(
   "dynamic-example-nnorone",
   nnorOne(cfa("F1=~X5+ X6 + X7 + X8 + X9", data = Example, test = "standard"), data = Example)
+)
+# The card's options beyond the help pages' calls (the R MC/DC map showed them never compared): a simulation
+# estimator other than the function's default (catOne with ULSMV; cfaOne and cfaHB refuse MLR, the card too), and DDDFI on the data's own distribution (scale = "nonnormal")
+# with mean absolute discrepancies of one's own choice. 100 replications each, as the card is set to run them.
+hs3 <- "F1 =~ x1 + x2 + x3\nF2 =~ x4 + x5 + x6\nF3 =~ x7 + x8 + x9"
+run("dynamic-example-catone-ulsmv", catOne(cfa("F1=~X5+ X6 + X7 + X8 + X9", data = Example, ordered = TRUE), reps = 100, estimator = "ULSMV"))
+run(
+  "dynamic-holzinger-dddfi-nonnormal",
+  DDDFI(cfa(hs3, data = Holzinger, test = "standard"), data = Holzinger, scale = "nonnormal", reps = 100, MAD = c(0.04, 0.07))
 )
 writeLines(
   toJSON(
