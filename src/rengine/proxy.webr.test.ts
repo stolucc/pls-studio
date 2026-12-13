@@ -49,3 +49,29 @@ it('lavaan’s results carry the score proxies of native lavaan and of the built
     expect(p.determinacy, f).toBeCloseTo(own.proxies![j]!.determinacy, 5);
   });
 }, 300_000);
+
+// Ordinal indicators with an observed covariate: lavaan's default conditional.x leaves its implied moments without
+// cov (res.cov given the covariates, cov.x the covariates'), and the bridge's $cov read cov.x by partial name, so no
+// factor had indicators and the proxies were missing.
+it('ordinal indicators with an observed covariate (conditional.x): every factor still has its score proxies', async () => {
+  const data = parseCsv(fixture('mobi.csv')).dataset;
+  const ordinal: ModelSpec = {
+    constructs: [
+      factor('Image', 'IMAG', 4),
+      factor('Satisfaction', 'CUSA', 3),
+      { name: 'Complaints', mode: 'A', type: 'factor', indicators: ['CUSCO'] },
+    ],
+    paths: [
+      { from: 'Complaints', to: 'Image' },
+      { from: 'Image', to: 'Satisfaction' },
+    ],
+    ordered: ['IMAG1', 'IMAG2', 'IMAG3', 'IMAG4', 'CUSA1', 'CUSA2', 'CUSA3'],
+  };
+  const r = await estimateCbLavaan(data, ordinal, 'casewise', 'WLSMV');
+  for (const f of ['Image', 'Satisfaction']) {
+    const p = r.proxies?.[r.constructs.indexOf(f)];
+    expect(p, f).toBeTruthy();
+    expect(p!.determinacy, f).toBeGreaterThan(0.5);
+    expect(p!.determinacy, f).toBeLessThanOrEqual(1);
+  }
+}, 300_000);

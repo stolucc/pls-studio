@@ -2429,9 +2429,15 @@ matrix_groups_nacov <- function(inputs) is.list(inputs$S) && !is.null(inputs$NAC
 #' with the factor. One entry per construct (lavaan names `lv`), NULL for one with fewer than two indicators or that
 #' is not a factor of lavaan's Lambda (an observed variable in the structural part).
 ps_cb_proxies <- function(fit, lv) {
-  L <- lavaan::lavInspect(fit, "est")$lambda
+  L <- lavaan::lavInspect(fit, "est")[["lambda"]]
   Phi <- lavaan::lavInspect(fit, "cov.lv")
-  Sigma <- lavaan::lavInspect(fit, "implied")$cov
+  Sigma <- lavaan::lavInspect(fit, "implied")[["cov"]]
+  # (under conditional.x lavaan's implied moments are given the covariates: no cov, and $cov matched cov.x, the
+  # covariates' own matrix, so the factors had no indicators and no determinacy. The model-implied covariance matrix
+  # of the indicators and factors together, cov.all, has both blocks as without conditional.x.)
+  if (is.null(Sigma)) {
+    Phi <- Sigma <- lavaan::lavInspect(fit, "cov.all")
+  }
   if (!is.matrix(L) || !is.matrix(Phi) || !is.matrix(Sigma)) return(lapply(lv, function(f) NULL))
   # (only the factors and indicators all three matrices name)
   lvs <- intersect(colnames(L), rownames(Phi))
