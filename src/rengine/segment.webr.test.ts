@@ -103,3 +103,18 @@ it('REBUS reports the numbers of classes it cannot estimate and keeps the others
     expect(f.wardSizes.reduce((a, b) => a + b, 0)).toBe(40);
   }
 }, 900_000);
+
+// plspm replaces fewer than 100 iterations, or a stop criterion above 10^-3, by its defaults with a warning in its
+// own words; the settings now reach it as they would run, and the user is told.
+it('REBUS: fewer than 100 iterations are raised to 100 and said so; a stop criterion above 10^-3 is refused', async () => {
+  const input = { classes: [2], stopCrit: 0.005, iterMax: 100, seed: 1 };
+  const r = await rebusR(data, spec, { ...options, maxIter: 50 }, input);
+  expect(r.warnings).toContain(
+    'plspm runs at least 100 iterations: the maximum of 50 was raised to 100 for REBUS-PLS.',
+  );
+  expect(r.warnings.join(' ')).not.toMatch(/Invalid 'maxiter'/);
+  expect(r.globalGof).toBeCloseTo(ref.gof, 8);
+  await expect(rebusR(data, spec, { ...options, tolerance: 1e-2 }, input)).rejects.toThrow(
+    /stop criterion of 10\^-3 or smaller/,
+  );
+}, 900_000);

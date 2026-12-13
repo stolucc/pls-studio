@@ -38,6 +38,16 @@ ps_rebus <- function(req_json, export = FALSE) {
   seed <- as.integer(req$seed %||% 1)
   scheme <- req$options$scheme %||% "centroid"
   if (!scheme %in% c("path", "centroid", "factor")) stop("Invalid weighting scheme in the request.")
+  # (plspm replaces a stop criterion above 10^-3, or fewer than 100 iterations, by its defaults with a warning of
+  # its own: the first is refused, the second raised to 100 and said so)
+  tol <- ps_number(req$options$tolerance %||% 1e-6, "tolerance")
+  if (tol <= 0 || tol > 1e-3) stop("REBUS-PLS (plspm) needs a stop criterion of 10^-3 or smaller.")
+  maxit <- as.integer(req$options$maxIter %||% 100)
+  if (is.na(maxit) || maxit < 1) stop("Invalid number of iterations in the request.")
+  if (maxit < 100) {
+    ps_warning(sprintf("plspm runs at least 100 iterations: the maximum of %d was raised to 100 for REBUS-PLS.", maxit))
+    maxit <- 100L
+  }
   ord <- ps_topo_order(n$cname, req$model$paths)
   lv <- unname(n$cv[ord])
   K <- length(lv)
@@ -53,8 +63,8 @@ ps_rebus <- function(req_json, export = FALSE) {
       "global <- plspm(data, path, blocks, modes = rep(\"A\", %d), scheme = \"%s\", tol = %s, maxiter = %d)",
       K,
       scheme,
-      format(ps_number(req$options$tolerance %||% 1e-6, "tolerance"), scientific = TRUE),
-      as.integer(req$options$maxIter %||% 100)
+      format(tol, scientific = TRUE),
+      maxit
     ),
     "# Step 1: Ward clustering of the global model's residuals: outer (standardised indicators minus",
     "# score x loading) and inner (endogenous scores minus their fitted values). This is plspm::res.clus,",
