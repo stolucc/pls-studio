@@ -46,9 +46,9 @@ ps_power <- function(req_json, export = FALSE) {
       stop("Invalid effect measure in the request.")
     }
     effect <- if (measure == "F0") {
-      ps_power_num(o$effect, "effect", 1e-8, 100)
+      ps_power_num(o[["effect"]], "effect", 1e-8, 100)
     } else {
-      ps_power_num(o$effect, "effect", 1e-8, 0.999999)
+      ps_power_num(o[["effect"]], "effect", 1e-8, 0.999999)
     }
     df <- ps_power_num(o$df, "degrees of freedom", 1, 1e6, TRUE)
     args <- c(
@@ -60,7 +60,7 @@ ps_power <- function(req_json, export = FALSE) {
       if (analysis != "apriori") sprintf("N = %s", ps_power_num(o$n, "N", 2, 1e8, TRUE)),
       sprintf("df = %s", df),
       if (measure %in% c("GFI", "AGFI")) {
-        sprintf("p = %s", ps_power_num(o$p, "number of observed variables", 1, 1e4, TRUE))
+        sprintf("p = %s", ps_power_num(o[["p"]], "number of observed variables", 1, 1e4, TRUE))
       }
     )
     fn <- c(apriori = "semPower.aPriori", posthoc = "semPower.postHoc", compromise = "semPower.compromise")[[analysis]]

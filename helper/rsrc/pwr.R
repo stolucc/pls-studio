@@ -71,7 +71,7 @@ ps_pwr <- function(req_json, export = FALSE) {
     } else {
       hi <- if (test == "r") 0.999999 else 100
       lo <- if (test == "r") -0.999999 else -100
-      es_value <- ps_pwr_num(o$effect, "effect size", lo, hi)
+      es_value <- ps_pwr_num(o[["effect"]], "effect size", lo, hi)
       if (as.numeric(es_value) == 0) {
         stop("The effect size must not be zero.")
       }

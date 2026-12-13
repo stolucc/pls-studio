@@ -834,14 +834,14 @@ ps_gmm <- function(req_json, export = FALSE) {
   seed <- as.integer(req$seed %||% 1)
   if (nrep < 1 || nrep > 100) stop("Invalid number of random starts.")
   if (long) {
-    if (!length(req$subject) || !length(req$time) || !length(req$outcome)) {
+    if (!length(req$subject) || !length(req[["time"]]) || !length(req$outcome)) {
       stop("Long data need a subject, a time and an outcome column.")
     }
-    fr <- ps_long_frame(req, c(req$subject, req$time, req$outcome, covs))
+    fr <- ps_long_frame(req, c(req$subject, req[["time"]], req$outcome, covs))
     prep <- c(sprintf(
       "long <- data.frame(id = data$%s, time = data$%s, y = data$%s%s)",
       fr$v[[req$subject]],
-      fr$v[[req$time]],
+      fr$v[[req[["time"]]]],
       fr$v[[req$outcome]],
       if (length(covs)) paste0(", ", paste(sprintf("%s = data$%s", fr$v[covs], fr$v[covs]), collapse = ", ")) else ""
     ))
