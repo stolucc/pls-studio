@@ -14,6 +14,9 @@ export default {
   vitest: { configFile: 'vite.config.ts' },
   checkers: [],
   coverageAnalysis: 'perTest',
+  // Not copied into the sandbox: the GPU worker's Python venv (665 MB; the worker's test skips without it, and run
+  // from a copy the worker never answers, which held the 2026-12-13 dry run for its whole timeout).
+  ignorePatterns: ['helper/gpusrc/.venv'],
   // The logic modules; the numeric engines (hot loops, slow under instrumentation)
   // have their own configuration: stryker.engine.config.mjs (npm run test:mutation:engine).
   mutate: [
