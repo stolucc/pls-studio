@@ -400,7 +400,7 @@ ps_anova <- function(req_json, export = FALSE) {
       omega2 = (s - df * msres) / (sstot + msres)
     )
   })
-  cells <- split(d[[v[[y]]]], interaction(d[fac], drop = TRUE, sep = " · "))
+  cells <- split(d[[v[[y]]]], interaction(d[unname(unlist(v[fac]))], drop = TRUE, sep = " · "))
   tk <- if (oneway) {
     m <- env$tukey[[1]]
     lapply(

@@ -137,6 +137,47 @@ describe('ANOVA', () => {
       );
     }
   }, 600_000);
+  // (the cell descriptives once indexed the analysed data, whose columns carry safe names, by the user's names: a
+  // factor named "Dose (mg)" stopped the analysis with "undefined columns selected")
+  it('factors with names that are not R names: the same table and cell descriptives', async () => {
+    const opts = {
+      dependent: 'len',
+      factors: ['supp', 'dose'],
+      covariates: [],
+      ssType: 'III' as const,
+      interactions: true,
+      confidence: 0.95,
+    };
+    const plain = await anovaR(data(ref.toothgrowth), opts);
+    const rename: Record<string, string> = {
+      len: 'Tooth length',
+      supp: 'Supplement (type)',
+      dose: 'Dose – mg',
+    };
+    const f = ref.toothgrowth as Frame;
+    const odd = await anovaR(
+      data({
+        ...f,
+        names: f.names.map((n) => rename[n] ?? n),
+        categories: Object.fromEntries(
+          Object.entries(f.categories ?? {}).map(([k, v]) => [rename[k] ?? k, v]),
+        ),
+      }),
+      {
+        ...opts,
+        dependent: rename.len,
+        factors: [rename.supp, rename.dose],
+      },
+    );
+    expect(odd.table.map((t) => t.term)).toEqual([
+      'Supplement (type)',
+      'Dose – mg',
+      'Supplement (type) × Dose – mg',
+    ]);
+    odd.table.forEach((t, i) => close(t.f, plain.table[i].f!, `${t.term} F`));
+    expect(odd.cells.map((c) => c.cell)).toEqual(plain.cells.map((c) => c.cell));
+    odd.cells.forEach((c, i) => close(c.mean, plain.cells[i].mean, `${c.cell} mean`));
+  }, 600_000);
   it('one-way: Welch, Kruskal-Wallis and Tukey', async () => {
     const r = await anovaR(data(ref.toothgrowth), {
       dependent: 'len',
