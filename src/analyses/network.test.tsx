@@ -209,4 +209,30 @@ describe('the network plot', () => {
     expect(svg).toContain('>Community 2</text>');
     expect(svg).toContain('>Positive edge</text>');
   });
+  // (EGAnet computes the revised loadings, whose guide is .20/.35/.50; the note once gave the original 2021
+  // loadings' .15/.25/.35 for them)
+  it('gives the revised network loadings’ effect sizes, as EGAnet computes them', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const r = {
+      names: ['a', 'b', 'c'],
+      dims: 1,
+      membership: [1, 1, 1],
+      weights,
+      loadings: [[0.5], [0.4], [0.3]],
+      loadingDims: ['1'],
+      layout,
+      tefi: null,
+      frequency: null,
+      itemStability: null,
+      samples: 0,
+      n: 50,
+      warnings: [],
+      engine: { package: 'EGAnet', version: '2.4.1' },
+    };
+    const o = { ...ega.defaults(ctx()), vars: ['a', 'b', 'c'] };
+    const html = renderToStaticMarkup(<ega.View result={r} options={o} current />);
+    expect(html).toContain('Christensen, Golino, Abad &amp; Garrido 2025');
+    expect(html).toContain('about .20 small, .35 moderate, .50 large');
+    expect(html).not.toContain('.15 small');
+  });
 });

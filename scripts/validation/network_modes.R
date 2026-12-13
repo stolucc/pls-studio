@@ -27,7 +27,7 @@ out <- list(
     dims = ega$n.dim,
     membership = unname(as.integer(ega$wc)),
     weights = unname(ega$network),
-    loadings = unname(net.loads(ega)$std[colnames(ega$network), ])
+    loadings = unname(net.loads(ega, loading.method = "revised")$std[colnames(ega$network), ])
   )
 )
 writeLines(toJSON(out, auto_unbox = TRUE, digits = NA), "src/engine/__fixtures__/network/modes.json")

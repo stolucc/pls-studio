@@ -103,7 +103,9 @@ ps_ega <- function(req_json, export = FALSE) {
   body <- c(
     "suppressPackageStartupMessages(library(EGAnet))",
     sprintf("ega <- EGA(data, %s, plot.EGA = FALSE)", args),
-    "loads <- net.loads(ega)$std  # network loadings (standardised)",
+    "# Network loadings (standardised), the revised ones (Christensen, Golino, Abad & Garrido 2025; EGAnet's default",
+    "# from 2.0.7, named so that an older EGAnet does not compute the original 2021 ones under the same name)",
+    "loads <- net.loads(ega, loading.method = \"revised\")$std",
     "# A layout for drawing the network (Fruchterman-Reingold, fixed seed).",
     "set.seed(1); layout <- igraph::layout_with_fr(igraph::graph_from_adjacency_matrix(abs(ega$network), mode = \"undirected\", weighted = TRUE, diag = FALSE))",
     if (B > 0) {

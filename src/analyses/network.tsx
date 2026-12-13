@@ -415,7 +415,7 @@ function EgaView({ r }: { r: EgaResult }) {
             ? [c(r.itemStability[i], r.itemStability[i] < 0.7 ? 'bad' : '', 2)]
             : []),
         ])}
-        note={`Exploratory graph analysis (Golino & Epskamp 2017): variables in the same community of the network form a dimension. Network loadings (Christensen & Golino 2021; standardised): about .15 small, .25 moderate, .35 large.${r.itemStability ? ' Item stability: the share of bootstrap samples in which the variable falls in the same dimension; below .70 is unstable.' : ''}${r.tefi !== null ? ` TEFI ${fmt(r.tefi, 3)} (lower is better when comparing structures).` : ''}`}
+        note={`Exploratory graph analysis (Golino & Epskamp 2017): variables in the same community of the network form a dimension. Network loadings (revised: Christensen, Golino, Abad & Garrido 2025; standardised, smaller than factor loadings): about .20 small, .35 moderate, .50 large.${r.itemStability ? ' Item stability: the share of bootstrap samples in which the variable falls in the same dimension; below .70 is unstable.' : ''}${r.tefi !== null ? ` TEFI ${fmt(r.tefi, 3)} (lower is better when comparing structures).` : ''}`}
       />
       {r.frequency && (
         <Table

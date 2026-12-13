@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { rCall } from './bridge';
-import { egaR, networkR } from './network';
+import { egaR, egaScriptR, networkR } from './network';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -135,6 +135,15 @@ describe('exploratory graph analysis (EGAnet)', () => {
     expect(r.membership).toEqual(ref.ega.membership);
     close(r.weights, ref.ega.weights, 4);
     close(r.loadings, ref.ega.loadings, 3);
+    // (the revised loadings by name: EGAnet before 2.0.7 computed the original ones by default)
+    const script = await egaScriptR(wmt, {
+      vars,
+      model: 'glasso',
+      algorithm: 'walktrap',
+      corr: 'auto',
+      boot: { samples: 0, seed: 1 },
+    });
+    expect(script).toContain('net.loads(ega, loading.method = "revised")$std');
   }, 900_000);
 
   it('?EGA’s data with the TMFG network: dimensions, membership, network and loadings equal native EGAnet', async () => {
