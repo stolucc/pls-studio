@@ -409,11 +409,15 @@ describe('regularised SEM (lslx)', () => {
         : `${b}<-${a}/g`;
   };
 
+  // (lslx's standard errors by default: the sandwich with raw data, which the card gives for MLR)
   it('reproduces lslx’s documented semi-confirmatory factor analysis (MCP, BIC) from the model on the canvas (native lslx)', async () => {
     const r = await regsemR(
-      { data: hs, spec: SFA, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+      { data: hs, spec: SFA, missing: 'casewise', estimator: 'MLR', interaction: 'product' },
       DOC,
     );
+    expect(r.standardErrors).toBe('sandwich');
+    expect(r.robustTest!.chisq!).toBeCloseTo(ref.meanAdjusted.chisq, 5);
+    expect(r.robustTest!.df).toBe(ref.meanAdjusted.df);
     expect(ref.selected).toBe('lambda=c(0.14,0),delta=c(1.5,Inf)');
     expect(r.selected.lambda).toBeCloseTo(0.14, 10);
     expect(r.selected.delta).toBe(1.5);
@@ -442,6 +446,33 @@ describe('regularised SEM (lslx)', () => {
     // the path's level chosen by BIC is the smallest BIC
     const best = r.path.filter((l) => l.bic !== null).reduce((a, b) => (b.bic! < a.bic! ? b : a));
     expect(best.lambda).toBeCloseTo(r.selected.lambda, 10);
+  }, 900_000);
+
+  it('gives ML the standard errors of the expected information, not lslx’s sandwich (native lslx)', async () => {
+    const r = await regsemR(
+      { data: hs, spec: SFA, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+      DOC,
+    );
+    expect(r.standardErrors).toBe('expected_information');
+    expect(r.robustTest).toBeUndefined();
+    expect(r.test.chisq!).toBeCloseTo(ref.test.chisq, 5);
+    const byName = new Map(ref.coefficients.map((c: { name: string }) => [c.name, c]));
+    let compared = 0;
+    for (const e of r.estimates) {
+      const want = byName.get(lslxName(e.label, e.kind)) as
+        | { est: number; se: number | null; seExpected: number | null }
+        | undefined;
+      expect(e.est!).toBeCloseTo(want!.est, 6);
+      if (want!.seExpected === null || e.se === null) continue;
+      expect(e.se, e.label).toBeCloseTo(want!.seExpected, 6);
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(20);
+    // (x1's loading: 0.081 from the information, 0.095 from the sandwich)
+    const x1 = r.estimates.find((e) => e.label === 'visual → x1')!;
+    expect(Math.abs(x1.se! - (byName.get('x1<-visual/g') as { se: number }).se)).toBeGreaterThan(
+      0.01,
+    );
   }, 900_000);
 
   it('penalises paths and residual covariances, exports the script, and refuses what lslx cannot take', async () => {

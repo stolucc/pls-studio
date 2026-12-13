@@ -144,6 +144,7 @@ describe('the regularised SEM card (lslx)', () => {
         { label: 'A → b1', kind: 'loading', type: 'pen', est: 0.3, se: 0.1, z: 3, p: 0.003 },
         { label: 'B → a1', kind: 'loading', type: 'pen', est: 0, se: null, z: null, p: null },
       ],
+      standardErrors: 'expected_information',
       test: { chisq: 12.3, df: 5, p: 0.03 },
       fitIndex: { rmsea: 0.05, cfi: 0.98, nnfi: 0.97, srmr: 0.03 },
       n: 100,
@@ -156,6 +157,9 @@ describe('the regularised SEM card (lslx)', () => {
     act(() => root.render(<rs.View result={r} options={rs.defaults(ctx())} current />));
     expect(host.textContent).toContain('Selected model (BIC)');
     expect(host.textContent).toContain('1 of 2');
+    // (the standard errors the estimator asked for; no mean-adjusted test for ML)
+    expect(host.textContent).toContain('Standard errors: from the expected information, for ML');
+    expect(host.textContent).not.toContain('mean-adjusted');
     expect(host.textContent).toContain('Free parameters at the selected level');
     // (one path per penalised coefficient; the plot panel's axis path is not one)
     expect(host.querySelectorAll('svg.mc-chart path:not(.plot-axes)')).toHaveLength(2);
@@ -166,6 +170,22 @@ describe('the regularised SEM card (lslx)', () => {
     const keys = [...svg.querySelectorAll('.chart-legend text')].map((t) => t.textContent);
     expect(keys).toContain('Chosen by BIC');
     expect(keys.length).toBeGreaterThanOrEqual(2);
+    // MLR: the sandwich and lslx's mean-adjusted test as well
+    act(() =>
+      root.render(
+        <rs.View
+          result={{
+            ...r,
+            standardErrors: 'sandwich',
+            robustTest: { chisq: 11.1, df: 5, p: 0.049 },
+          }}
+          options={rs.defaults(ctx())}
+          current
+        />,
+      ),
+    );
+    expect(host.textContent).toContain('Standard errors: robust (sandwich), for MLR');
+    expect(host.textContent).toContain('mean-adjusted (MLR): χ² = 11.100, df = 5, p = 0.049');
     act(() => root.unmount());
   });
 });

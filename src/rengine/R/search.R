@@ -434,6 +434,9 @@ ps_cb_regsem <- function(req_json, export = FALSE) {
   )
   # (converged tightly: at lslx's default tolerance, 1e-3, the estimates move in the third decimal with the order of the syntax)
   fit_args <- sub(", verbose = FALSE$", ", tol_out = 1e-08, iter_out_max = 1000, verbose = FALSE", fit_args)
+  # Standard errors as the estimator asks: MLR the sandwich (lslx's own default with raw data, whatever the estimator),
+  # ML the information matrix as lavaan's ML takes it (expected with complete data, observed with FIML)
+  se_type <- if (req$estimator == "MLR") "sandwich" else if (req$missing == "fiml") "observed_information" else "expected_information"
   body <- c(
     b$body[seq_len(ps_model_span(b)[1] - 1)],
     "suppressPackageStartupMessages(library(lslx))",
@@ -445,7 +448,7 @@ ps_cb_regsem <- function(req_json, export = FALSE) {
     "spec <- r6$extract_specification()",
     "fitted <- r6$get_fitting()$fitted_result",
     "levels <- names(fitted$coefficient)",
-    sprintf("estimates <- r6$test_coefficient(selector = \"%s\")", selector),
+    sprintf("estimates <- r6$test_coefficient(selector = \"%s\", standard_error = \"%s\")", selector, se_type),
     sprintf("lr <- r6$test_lr(selector = \"%s\")", selector),
     sprintf("fit_index <- r6$extract_fit_index(selector = \"%s\")", selector)
   )
@@ -509,11 +512,20 @@ ps_cb_regsem <- function(req_json, export = FALSE) {
         p = est[r, "p_value"]
       )
     }),
+    standardErrors = se_type,
     test = list(
       chisq = env$lr["unadjusted", "statistic"],
       df = env$lr["unadjusted", "df"],
       p = env$lr["unadjusted", "p_value"]
     ),
+    # (MLR: lslx's mean-adjusted (Satorra-Bentler type) statistic as well)
+    robustTest = if (req$estimator == "MLR" && "mean-adjusted" %in% rownames(env$lr)) {
+      list(
+        chisq = env$lr["mean-adjusted", "statistic"],
+        df = env$lr["mean-adjusted", "df"],
+        p = env$lr["mean-adjusted", "p_value"]
+      )
+    },
     fitIndex = as.list(env$fit_index), n = nrow(env$data), warnings = env$.warnings,
     engine = ps_engine("lslx")
   ))

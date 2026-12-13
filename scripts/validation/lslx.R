@@ -28,6 +28,8 @@ documented <- list(
 lslx_fa$fit(penalty_method = "mcp", lambda_grid = seq(.02, .60, .02), delta_grid = c(1.5, 3.0, Inf), verbose = FALSE, tol_out = 1e-8, iter_out_max = 1000)
 sel <- lslx_fa$extract_penalty_level(selector = "bic")
 est <- lslx_fa$test_coefficient(selector = "bic")
+# (the default, the sandwich with raw data, is what the card gives for MLR; for ML it takes the expected information)
+est_ml <- lslx_fa$test_coefficient(selector = "bic", standard_error = "expected_information")
 lr <- lslx_fa$test_lr(selector = "bic")
 spec <- lslx_fa$extract_specification()
 keep <- spec$type != "fixed" & spec$right != "1"
@@ -36,10 +38,11 @@ out <- list(
   documented = documented,
   selected = unname(sel),
   test = list(chisq = lr["unadjusted", "statistic"], df = lr["unadjusted", "df"]),
+  meanAdjusted = list(chisq = lr["mean-adjusted", "statistic"], df = lr["mean-adjusted", "df"]),
   fitIndex = as.list(lslx_fa$extract_fit_index(selector = "bic")),
   coefficients = lapply(
     rownames(spec)[keep],
-    function(r) list(name = r, type = spec[r, "type"], est = est[r, "estimate"], se = est[r, "standard_error"])
+    function(r) list(name = r, type = spec[r, "type"], est = est[r, "estimate"], se = est[r, "standard_error"], seExpected = est_ml[r, "standard_error"])
   )
 )
 dir.create("src/engine/__fixtures__/search", showWarnings = FALSE, recursive = TRUE)

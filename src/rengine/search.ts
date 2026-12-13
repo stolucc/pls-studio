@@ -209,7 +209,11 @@ export interface RegsemRaw {
   penalised: string[];
   penalisedKind: string[];
   estimates: RegsemEstimate[];
+  /** The standard errors lslx gave: the sandwich for MLR, the information matrix for ML (expected; observed with FIML). */
+  standardErrors: 'sandwich' | 'expected_information' | 'observed_information';
   test: { chisq: number | null; df: number | null; p: number | null };
+  /** MLR: lslx's mean-adjusted (Satorra–Bentler type) likelihood-ratio test. */
+  robustTest?: { chisq: number | null; df: number | null; p: number | null };
   fitIndex: Record<string, number | null>;
   n: number;
   warnings: string[];
@@ -244,7 +248,17 @@ export async function regsemR(c: CbCall, o: RegsemRequest): Promise<RegsemRaw> {
       z: rNum(e.z),
       p: rNum(e.p),
     })),
+    standardErrors: r.standardErrors,
     test: { chisq: rNum(r.test?.chisq), df: rNum(r.test?.df), p: rNum(r.test?.p) },
+    ...(r.robustTest
+      ? {
+          robustTest: {
+            chisq: rNum(r.robustTest.chisq),
+            df: rNum(r.robustTest.df),
+            p: rNum(r.robustTest.p),
+          },
+        }
+      : {}),
     fitIndex: Object.fromEntries(
       Object.entries((r.fitIndex ?? {}) as Record<string, unknown>).map(([k, v]) => [k, rNum(v)]),
     ),

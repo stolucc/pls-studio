@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { seriesColor, OTHER_COLOR } from '../figure/palette';
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
 import { PlotPanel } from '../figure/panel';
-import { fmt } from '../format';
+import { fmt, fmtP } from '../format';
 
 import type { Delta, Penalty, RegsemRaw, RegsemRequest, TestKind } from '../rengine/search';
 import { ChartFrame } from '../components/ChartFrame';
@@ -59,6 +59,13 @@ export function parseDeltas(text: string, penalty: Penalty): Delta[] | null {
   return out;
 }
 const deltasText = (d: Delta[]) => d.map(String).join(', ');
+
+/** The standard errors lslx gave, as the results note names them. */
+const SE_TEXT: Record<string, string> = {
+  sandwich: 'robust (sandwich), for MLR',
+  expected_information: 'from the expected information, for ML',
+  observed_information: 'from the observed information, for ML with FIML',
+};
 const deltasOf = (v: unknown, penalty: Penalty): Delta[] => {
   if (!Array.isArray(v)) return DEFAULT_DELTA[penalty];
   return (
@@ -267,6 +274,10 @@ function RegsemView({ r }: { r: RegsemResult }) {
   const failedNote = failed
     ? ` ${failed} level(s) did not converge and are left out of the path.`
     : '';
+  const rt = r.robustTest;
+  const robustNote = rt
+    ? `; mean-adjusted (MLR): χ² = ${fmt(rt.chisq, 3)}, df = ${fmt(rt.df, 0)}, p = ${fmtP(rt.p)}`
+    : '';
   return (
     <>
       <div className="tables">
@@ -301,7 +312,7 @@ function RegsemView({ r }: { r: RegsemResult }) {
               c(fi.srmr ?? null, undefined, 3),
             ],
           ]}
-          note={`lslx ${r.engine.version} (Huang, Chen & Weng 2017): the model fitted by penalised maximum likelihood (${penaltyName.toLowerCase()}${deltaMeaning}) at ${lambdas} penalty levels${deltas}; the level with the smallest ${C} (lslx’s, per observation) is chosen. χ² is the likelihood-ratio test of the selected model, its df counting only the non-zero coefficients. N = ${r.n}.${failedNote}`}
+          note={`lslx ${r.engine.version} (Huang, Chen & Weng 2017): the model fitted by penalised maximum likelihood (${penaltyName.toLowerCase()}${deltaMeaning}) at ${lambdas} penalty levels${deltas}; the level with the smallest ${C} (lslx’s, per observation) is chosen. χ² is the likelihood-ratio test of the selected model, its df counting only the non-zero coefficients${robustNote}. Standard errors: ${SE_TEXT[r.standardErrors] ?? 'lslx’s default'}. N = ${r.n}.${failedNote}`}
         />
         <Table
           title="Penalised parameters at the selected level"
