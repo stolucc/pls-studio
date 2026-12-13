@@ -180,6 +180,8 @@ export interface GmmResult {
   times: number[];
   observedTimes: number[];
   models: GmmModel[];
+  /** Numbers of classes lcmm could not estimate (with lcmm's message); the others are in `models`. */
+  failed?: { k: number; message: string }[];
   warnings: string[];
   engine: REngineInfo;
 }
@@ -286,6 +288,7 @@ export async function gmmR(data: Dataset, input: GmmInput): Promise<GmmResult> {
     times: rList<number>(raw.times),
     observedTimes: rList<number>(raw.observedTimes),
     warnings: rStrings(raw.warnings),
+    failed: rList<any>(raw.failed).map((f) => ({ k: f.k, message: String(f.message) })),
     models: rList<any>(raw.models).map((m) => ({
       ...m,
       entropy: n0(m.entropy),

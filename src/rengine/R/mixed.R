@@ -906,9 +906,20 @@ ps_gmm <- function(req_json, export = FALSE) {
           nrep
         ),
         sprintf("set.seed(%d)", seed),
+        "# A number of classes that cannot be estimated (too few persons for its classes) is reported, and the",
+        "# others still run.",
+        "failed <- list()",
         vapply(
           ks[ks > 1],
-          function(k) sprintf("fits[[\"%d\"]] <- gridsearch(rep = %d, maxiter = 30, minit = fits[[\"1\"]], %s)", k, nrep, call(k)),
+          function(k) {
+            sprintf(
+              paste0(
+                "fits[[\"%d\"]] <- tryCatch(gridsearch(rep = %d, maxiter = 30, minit = fits[[\"1\"]], %s), ",
+                "error = function(e) { failed[[\"%d\"]] <<- conditionMessage(e); NULL })"
+              ),
+              k, nrep, call(k), k
+            )
+          },
           ""
         )
       )
@@ -926,11 +937,10 @@ ps_gmm <- function(req_json, export = FALSE) {
         # (summarytable takes each model as its own argument, its row named by the argument: the list fits[-1] as
         # one argument stopped it)
         sprintf("classes_%d <- fits[[\"%d\"]]", ks, ks),
-        sprintf(
-          "summarytable(%s, which = c(\"G\", \"loglik\", \"npm\", \"BIC\", \"SABIC\", \"entropy\", \"%%class\"))",
-          paste(sprintf("classes_%d", ks), collapse = ", ")
-        ),
-        "lapply(fits, summary)"
+        "estimated <- sprintf(\"classes_%s\", names(Filter(Negate(is.null), fits)))",
+        "do.call(summarytable, c(lapply(estimated, as.name), list(which = c(\"G\", \"loglik\", \"npm\", \"BIC\", \"SABIC\", \"entropy\", \"%class\"))))",
+        if (any(ks > 1)) "failed  # numbers of classes that could not be estimated",
+        "lapply(Filter(Negate(is.null), fits), summary)"
       )
     ))
   }
@@ -941,7 +951,8 @@ ps_gmm <- function(req_json, export = FALSE) {
   obs_times <- sort(unique(env$long$time))
   # Covariate names back, as whole words only (a covariate "x" must not change "max").
   back <- function(x) ps_back_names(x, fr$back[cv])
-  models <- lapply(as.character(ks), function(k) {
+  fitted <- as.character(ks)[!vapply(env$fits[as.character(ks)], is.null, TRUE)]
+  models <- lapply(fitted, function(k) {
     m <- env$fits[[k]]
     g <- m$ng
     cls <- m$pprob$class
@@ -995,6 +1006,7 @@ ps_gmm <- function(req_json, export = FALSE) {
     times = grid,
     observedTimes = obs_times,
     models = models,
+    failed = lapply(names(env$failed), function(k) list(k = as.integer(k), message = env$failed[[k]])),
     warnings = env$.warnings,
     engine = ps_engine("lcmm")
   ))

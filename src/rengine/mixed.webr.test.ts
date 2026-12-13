@@ -222,6 +222,46 @@ describe('growth mixture models (lcmm)', () => {
     expect(script).toContain('gridsearch(rep = 5');
   }, 1_800_000);
 
+  // (ten persons, three occasions each: one class can be estimated, two and three cannot; a failing number of
+  // classes once stopped the whole card, the one-class solution with it, with lcmm's raw message)
+  it('a number of classes lcmm cannot estimate is reported, and the others are kept', async () => {
+    const col = (s: string) =>
+      Float64Array.from(s.split(','), (v) => (v === 'NA' ? NaN : Number(v)));
+    const few = {
+      names: ['ID', 'Y', 'Time', 'X1'],
+      cols: [
+        col('1,1,1,2,2,2,3,3,3,4,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10'),
+        col(
+          '22.82,20.622,18.34,24.39,NA,18.188,NA,19.423,17.428,21.491,17.971,16.522,NA,32.326,32.358,29.236,18.174,13.88,9.725,32.358,29.213,26.755,26.724,24.877,NA,25.582,23.411,21.151,32.469,34.306',
+        ),
+        col(
+          '1.831,3.831,5.831,0.089,2.089,4.089,1.678,3.678,5.678,0.346,NA,4.346,6.346,1.135,3.135,5.135,NA,3.047,5.047,NA,2.306,4.306,1.799,3.799,5.799,0.965,2.965,4.965,0.385,2.385',
+        ),
+        col('1,NA,1,1,1,1,0,0,0,0,0,0,0,1,1,1,0,0,0,NA,1,1,1,1,1,1,NA,1,1,1'),
+      ],
+    };
+    const input: GmmInput = {
+      format: 'long',
+      subject: 'ID',
+      time: 'Time',
+      outcome: 'Y',
+      covariates: ['X1'],
+      shape: 'linear',
+      random: 'slope',
+      classes: [1, 2, 3],
+      nrep: 50,
+      seed: 1,
+    };
+    const r = await gmmR(few, input);
+    expect(r.models.map((m) => m.k)).toEqual([1]);
+    expect(r.failed?.map((f) => f.k)).toEqual([2, 3]);
+    expect(r.failed?.every((f) => f.message.length > 0)).toBe(true);
+    // The script keeps the same shape: the failed numbers of classes left out of the summary, and listed.
+    const script = await gmmScriptR(few, input);
+    expect(script).toContain('failed <- list()');
+    expect(script).toContain('do.call(summarytable, c(lapply(estimated, as.name)');
+  }, 900_000);
+
   it('refuses a person column that does not identify persons', async () => {
     // X2 is 0/1: two "persons" with many rows at the same times would crash lcmm's compiled code.
     const base = {

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { figureOf } from './figureOf';
 import type { GrowthResult } from '../rengine/longitudinal';
 import type { GmmModel, GmmResult } from '../rengine/mixed';
-import { growthAnalysis, Trajectories, Trajectory } from './longitudinal';
+import { GmmView, growthAnalysis, Trajectories, Trajectory } from './longitudinal';
 
 const gg = vi.hoisted(() => ({
   file: vi.fn(async (_spec: unknown) => new Blob(['%PDF-'])),
@@ -147,5 +147,36 @@ describe('the growth card’s tables', () => {
     const means = html.slice(html.indexOf('Growth factors: means'), html.indexOf('variances and'));
     expect(means).not.toContain('0.770');
     expect(means).toContain('1.440');
+  });
+});
+
+describe('the growth mixture card’s tables', () => {
+  const one = {
+    k: 1,
+    logLik: -100,
+    npar: 6,
+    aic: 212,
+    bic: 220,
+    sabic: 215,
+    entropy: null,
+    converged: true,
+    shares: [1],
+    params: [],
+    trajectories: [[1, 2]],
+    observed: null,
+  } as unknown as GmmModel;
+  const base = { n: 10, observations: 30, times: [0, 1], observedTimes: [], models: [one] };
+  it('lists the numbers of classes lcmm could not estimate, with its message', () => {
+    const r = {
+      ...base,
+      failed: [{ k: 2, message: 'the leading minor of order 2 is not positive' }],
+    } as unknown as GmmResult;
+    const html = renderToStaticMarkup(<GmmView r={r} />);
+    expect(html).toContain('Numbers of classes that could not be estimated');
+    expect(html).toContain('the leading minor of order 2 is not positive');
+  });
+  it('shows no such table when every number of classes was estimated, or for results saved before it', () => {
+    for (const r of [{ ...base, failed: [] }, base] as unknown as GmmResult[])
+      expect(renderToStaticMarkup(<GmmView r={r} />)).not.toContain('could not be estimated');
   });
 });
