@@ -508,7 +508,5 @@ it('lavaan-hs-dmacs: dMACS, signed dMACS and the mean and variance biases of the
     data: { ...data, cols: data.cols.map((c) => Float64Array.from(keep, (i) => c[i])) },
   };
   const o1 = t.parseOptions({ ...t.defaults(oneGroup), ...panelPreset(panel) })!;
-  await expect(t.run(o1, oneGroup, () => {})).rejects.toThrow(
-    'The grouping column has one group: dMACS compares two or more.',
-  );
+  await expect(t.run(o1, oneGroup, () => {})).rejects.toThrow(/The grouping column has one group/);
 }, 600_000);

@@ -61,6 +61,12 @@ ps_km <- function(req_json, export = FALSE) {
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[cols])))),
     if (!is.null(levels_of[[group]])) PS_KM_LABELLED_LINES,
     group_line,
+    if (nzchar(group)) {
+      sprintf(
+        "if (nlevels(droplevels(data$%s)) < 2) stop(\"The group column has one group in the complete cases: choose another column, or none.\")",
+        v[[group]]
+      )
+    },
     sprintf(
       "data$.event <- as.integer(%s)  # 1 = event%s",
       event,

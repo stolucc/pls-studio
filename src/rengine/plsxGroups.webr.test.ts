@@ -78,3 +78,15 @@ it('Henseler: the two-sided p-value of cSEM’s decision; groups labelled from 0
     'henseler_p <- lapply(mga$Henseler$P_value$none, function(p) 2 * pmin(p, 1 - p))',
   );
 }, 900_000);
+
+it('data with one group left: refused in words, not cSEM’s "NAs are not allowed in subscripted assignments"', async () => {
+  const g = data.names.indexOf('g');
+  const keep = [...data.cols[g].keys()].filter((i) => data.cols[g][i] === data.cols[g][0]);
+  const one: Dataset = {
+    ...data,
+    cols: data.cols.map((c) => Float64Array.from(keep, (i) => c[i])),
+  };
+  await expect(groupsR(one, spec, options, groups)).rejects.toThrow(
+    'The grouping column has one group: the group comparison needs two or more.',
+  );
+}, 300_000);

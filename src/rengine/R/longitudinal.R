@@ -217,6 +217,12 @@ ps_growth_syntax <- function(req, export) {
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
     if (!o$fiml) ps_cb_missing_code(req$missing),
+    if (nzchar(group)) {
+      sprintf(
+        "if (length(unique(na.omit(data[[%s]]))) < 2) stop(\"The grouping column has one group: a multigroup model needs two or more.\")",
+        encodeString(group, quote = '"')
+      )
+    },
     "# Latent growth model as written (lavaan syntax in `model`)",
     sprintf(
       "fit <- growth(model, data = data, estimator = \"%s\"%s%s%s)", o$est, ps_lavaan_missing(req$missing),

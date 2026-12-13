@@ -486,6 +486,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       inputs$data[[strata_var]] <- sv
     }
     body <- c(body, ps_cb_missing_code(req$missing))
+    # (one group left, by a filter, a small sample or casewise deletion: lavaan would fit one group and stop later
+    # on per-group syntax or comparisons; checked in the script, so an exported script refuses alike)
+    if (!is.null(group_var)) {
+      body <- c(body, sprintf(
+        "if (length(unique(na.omit(data$%s))) < 2) stop(\"The grouping column has one group: a multigroup model needs two or more.\")",
+        group_var
+      ))
+    }
   }
 
   lines <- character(0)
@@ -587,9 +595,10 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   ps_mod <- function(t) {
     if (!is.null(t$byGroup)) {
       vals <- t$byGroup
-      if (n_groups < 2 || length(vals) != n_groups) {
-        stop("Values per group need one value per group.")
+      if (n_groups < 2 && (!is.null(group_var) || matrix_groups)) {
+        stop("The grouping column has one group: a multigroup model needs two or more.")
       }
+      if (n_groups < 2 || length(vals) != n_groups) stop("Values per group need one value per group.")
       vals <- vals[lavaan_order]
       group_value <- function(x) {
         if (is.null(x) || (length(x) == 1 && is.na(x))) {

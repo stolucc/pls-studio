@@ -214,6 +214,7 @@ ps_pls_groups <- function(req_json, export = FALSE) {
   body <- c(
     b$body[seq_len(last - 1)],
     sprintf("data <- data[!is.na(data$%s), ]", gv),
+    sprintf("if (length(unique(data$%s)) < 2) stop(\"The grouping column has one group: the group comparison needs two or more.\")", gv),
     # (a text column's codes: 1..k, or the sorted values of a recoded column; ps_labelled is in R/regression.R)
     if (length(labels)) c(ps_labelled_lines(), sprintf("data$%s <- ps_labelled(data$%s, %s)", gv, gv, ps_q(labels))),
     "# One PLS model per group (cSEM's .id).",
