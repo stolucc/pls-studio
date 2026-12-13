@@ -17,6 +17,7 @@ import {
 import { validateModel } from './model/validate';
 import { covarianceDataset } from './data/covariance';
 import { datasetCsv } from './data/datasetCsv';
+import { withExampleCategories } from './data/columns';
 import type { Dataset } from './engine/types';
 import { makeSample } from './sample';
 import { addAnalysis, loadCards, useAnalyses } from './analyses/store';
@@ -1062,8 +1063,7 @@ export async function loadPackageExample(id: string, opts: { files?: ChosenFile[
       for (const k of ex.computed)
         ({ data: exData, info: exInfo } = computeColumn(exData, exInfo, k.name, k.expr));
     }
-    if (ex.labels)
-      exData = { ...exData, categories: { ...(exData.categories ?? {}), ...ex.labels } };
+    if (ex.labels) exData = withExampleCategories(exData, ex.labels);
     s.loadProject({
       name: ex.title,
       model,

@@ -18,8 +18,11 @@ import {
   parseVariables,
   setVariableInfo,
   suggestedLevel,
+  withExampleCategories,
   withLabelledCategories,
 } from './columns';
+import { withGroupNames } from '../rengine/lavaan';
+import type { CbResultR } from '../rengine/lavaan';
 import { ordinalSuggestions } from '../components/inspector/OrdinalSuggestion';
 
 const data: Dataset = {
@@ -165,5 +168,45 @@ describe('column information in project files', () => {
       { name: 'likert', labels: [{ value: 3, label: 'ok' }] },
     ]);
     expect(parseVariables({ sex: 'nominal' }, data)).toBeUndefined();
+  });
+});
+
+describe('An example’s category labels', () => {
+  const birthwt: Dataset = {
+    names: ['race', 'ftv2'],
+    cols: [Float64Array.from([1, 3, 2, 1, NaN]), Float64Array.from([0, 2, 1, NaN, 0])],
+  };
+  const labels = { race: ['white', 'black', 'other'], ftv2: ['0', '1', '2+'] };
+
+  it('keep a column coded 1..k and recode another coding to 1..k in the order of its values', () => {
+    const d = withExampleCategories(birthwt, labels);
+    expect(d.cols[0]).toBe(birthwt.cols[0]);
+    expect(Array.from(d.cols[1])).toEqual([1, 3, 2, NaN, 1]);
+    expect(d.categories).toEqual(labels);
+  });
+
+  it('name each group by its own label in the analyses (code c is the c-th label)', () => {
+    // MASS::birthwt's ftv2 (0, 1, 2) was labelled as it stood: group 1 (one visit) came out as “0”.
+    const d = withExampleCategories(birthwt, labels);
+    const groups = [...new Set(Array.from(d.cols[1]).filter((v) => !Number.isNaN(v)))].sort();
+    const r = { groups: { labels: groups.map(String), score: [] } } as unknown as CbResultR;
+    expect(withGroupNames(r, d.categories!.ftv2).groups!.labels).toEqual(['0', '1', '2+']);
+  });
+
+  it('a subset coded 1..k keeps its codes, though not every category occurs', () => {
+    const d = withExampleCategories(
+      { names: ['g'], cols: [Float64Array.from([3, 1, 3])] },
+      {
+        g: ['a', 'b', 'c'],
+      },
+    );
+    expect(Array.from(d.cols[0])).toEqual([3, 1, 3]);
+  });
+
+  it('are refused when they cannot belong to the column', () => {
+    expect(() => withExampleCategories(birthwt, { ftv2: ['0', '1+'] })).toThrow(
+      '“ftv2” has 3 distinct values for 2 labels.',
+    );
+    expect(() => withExampleCategories(birthwt, { ftv: ['0'] })).toThrow('not in its dataset');
   });
 });

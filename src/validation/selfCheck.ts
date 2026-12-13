@@ -3,6 +3,7 @@
 // this browser's R computes what the tests computed, rather than asking the user to trust it.
 
 import { parseCsv } from '../engine/dataset';
+import { withExampleCategories } from '../data/columns';
 import type { CbEstimator } from '../engine/cbsem';
 import type { Dataset } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES, type PackageExample } from '../examples/packages';
@@ -78,7 +79,7 @@ export async function loadExampleData(
     };
     for (const k of ex.computed) ({ data, info } = computeColumn(data, info, k.name, k.expr));
   }
-  if (ex.labels) data = { ...data, categories: { ...(data.categories ?? {}), ...ex.labels } };
+  if (ex.labels) data = withExampleCategories(data, ex.labels);
   return data;
 }
 

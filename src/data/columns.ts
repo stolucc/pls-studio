@@ -173,3 +173,32 @@ export function withLabelledCategories(
   }
   return out;
 }
+
+/**
+ * The dataset with an example's category labels on coded columns. A column coded 1..k keeps its
+ * values; another coding (0, 1, 2) is recoded to 1..k in the order of its values, as every text
+ * column is, since the analyses name category c by its c-th label. Labels that cannot belong to
+ * the column (a missing column, a different number of values) are an error in the example.
+ */
+export function withExampleCategories(data: Dataset, labels: Record<string, string[]>): Dataset {
+  let out = data;
+  for (const [name, names] of Object.entries(labels)) {
+    const j = data.names.indexOf(name);
+    if (j < 0) throw new Error(`The example labels “${name}”, which is not in its dataset.`);
+    const k = names.length;
+    const values = [...new Set(Array.from(data.cols[j]).filter((v) => !Number.isNaN(v)))].sort(
+      (a, b) => a - b,
+    );
+    const coded = values.every((v) => Number.isInteger(v) && v >= 1 && v <= k);
+    const cols = [...out.cols];
+    if (!coded) {
+      if (values.length !== k) {
+        throw new Error(`“${name}” has ${values.length} distinct values for ${k} labels.`);
+      }
+      const code = new Map(values.map((v, c) => [v, c + 1]));
+      cols[j] = data.cols[j].map((v) => (Number.isNaN(v) ? NaN : code.get(v)!));
+    }
+    out = { ...out, cols, categories: { ...(out.categories ?? {}), [name]: names } };
+  }
+  return out;
+}
