@@ -122,6 +122,19 @@ describe('three-step analysis of auxiliary variables (StepMix)', () => {
     expect(g.aux!.distal![0].means).toHaveLength(2);
   }, 600_000);
 
+  // (an item with one category stopped poLCA with "invalid 'ncol' value (too large or NA)")
+  it('refuses an item with a single category, naming it as in the data', async () => {
+    const j = data.names.indexOf('MORALG');
+    const odd = {
+      ...data,
+      names: data.names.map((n, i) => (i === j ? 'Moral (good)' : n)),
+      cols: data.cols.map((c, i) => (i === j ? c.map((v) => (Number.isNaN(v) ? v : 1)) : c)),
+    };
+    await expect(lcaR(odd, ['Moral (good)', ...ITEMS.slice(1)], [1, 2], 2, 1)).rejects.toThrow(
+      'These items have a single category in the data: Moral (good). Leave them out.',
+    );
+  }, 600_000);
+
   it('refuses auxiliary variables that are items', async () => {
     await expect(
       lcaR(data, ITEMS, [2], 2, 1, { aux: { distal: ['MORALG'], covariates: [], method: 'ml' } }),

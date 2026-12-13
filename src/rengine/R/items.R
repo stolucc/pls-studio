@@ -398,6 +398,13 @@ ps_lca <- function(req_json, export = FALSE) {
     "suppressPackageStartupMessages(library(poLCA))",
     sprintf("items <- data[, %s]", ps_q(fr$items)),
     "items[] <- lapply(items, function(v) as.integer(factor(v)))  # poLCA needs categories 1, 2, ...",
+    "# (an item with a single category says nothing about classes, and stops poLCA with \"invalid 'ncol' value\")",
+    sprintf(
+      "item_names <- %s  # (the columns as named in the data)",
+      paste(deparse(setNames(ps_back(fr$items, fr$back, FALSE), fr$items), width.cutoff = 500L), collapse = " ")
+    ),
+    "constant <- names(items)[vapply(items, function(v) length(unique(v[!is.na(v)])) < 2, TRUE)]",
+    "if (length(constant)) stop(\"These items have a single category in the data: \", paste(item_names[constant], collapse = \", \"), \". Leave them out.\")",
     sprintf(
       "# Latent class models with %s classes; %d random starts each (the best log-likelihood is kept).",
       paste(ks, collapse = ", "),
