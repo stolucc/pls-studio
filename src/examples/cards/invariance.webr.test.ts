@@ -500,4 +500,15 @@ it('lavaan-hs-dmacs: dMACS, signed dMACS and the mean and variance biases of the
   await expect(t.run(o, conf, () => {})).rejects.toThrow(
     /each factor needs an anchor, an item whose loading and intercept are held equal across the groups/,
   );
+  // Data with one group left (a filter, a small sample): refused in words, not R's "group length is 0" from split().
+  const g = data.names.indexOf(ctx.model!.multigroup!.column);
+  const keep = [...data.cols[g].keys()].filter((i) => data.cols[g][i] === data.cols[g][0]);
+  const oneGroup: AnalysisCtx = {
+    ...ctx,
+    data: { ...data, cols: data.cols.map((c) => Float64Array.from(keep, (i) => c[i])) },
+  };
+  const o1 = t.parseOptions({ ...t.defaults(oneGroup), ...panelPreset(panel) })!;
+  await expect(t.run(o1, oneGroup, () => {})).rejects.toThrow(
+    'The grouping column has one group: dMACS compares two or more.',
+  );
 }, 600_000);

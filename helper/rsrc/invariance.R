@@ -822,6 +822,7 @@ ps_dmacs <- function(req_json, export = FALSE) {
     "# ---- Effect sizes of measurement non-invariance (Nye & Drasgow 2011; Nye et al. 2019) ----",
     "est <- lavInspect(fit, \"est\")",
     "groups <- lavInspect(fit, \"group.label\")",
+    "if (length(groups) < 2) stop(\"The grouping column has one group: dMACS compares two or more.\")",
     "kappa <- lavInspect(fit, \"mean.lv\")  # each group's model-implied factor means",
     "phi <- lavInspect(fit, \"cov.lv\")     # and factor (co)variances",
     "obs <- lavInspect(fit, \"data\")       # each group's analysed cases",
