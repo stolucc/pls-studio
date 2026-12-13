@@ -160,7 +160,7 @@ ps_match <- function(req_json, export = FALSE) {
     ))
   }
   env <- ps_run(body, inputs)
-  b <- env$bal$Balance
+  b <- env$bal[["Balance"]] %||% env$bal[["Balance.Across.Subclass"]] # (subclassification: balance across the subclasses)
   nn <- summary(env$m)$nn
   nm <- function(x) ps_back_names(x, fr$back, prefix = TRUE)
   ps_json(list(
@@ -302,7 +302,7 @@ ps_weight <- function(req, export = FALSE) {
     ))
   }
   env <- ps_run(body, inputs)
-  b <- env$bal$Balance
+  b <- env$bal[["Balance"]]
   nm <- function(x) ps_back_names(x, fr$back, prefix = TRUE)
   ess <- env$ess
   e <- env$effect

@@ -68,7 +68,7 @@ ps_cpa_combine_code <- function(field, what) {
       field
     ),
     "  # (the percentile interval as manymome computes it for its effects: boot::boot.ci, type \"perc\")",
-    "  ci <- unname(boot::boot.ci(list(t0 = est, t = matrix(draws, ncol = 1), R = length(draws)), type = \"perc\", conf = level)$perc[4:5])",
+    "  ci <- unname(boot::boot.ci(list(t0 = est, t = matrix(draws, ncol = 1), R = length(draws)), type = \"perc\", conf = level)[[\"percent\"]][4:5])",
     "  c(est = est, se = sd(draws), lo = ci[1], hi = ci[2])",
     "}"
   )
@@ -616,7 +616,7 @@ ps_cpa_glm <- function(req, export = FALSE) {
   cf0 <- env$cf0
   boots <- env$boots
   # (percentile intervals as manymome computes them: boot::boot.ci, type "perc")
-  ci <- function(draws, est) unname(boot::boot.ci(list(t0 = est, t = matrix(draws, ncol = 1), R = length(draws)), type = "perc", conf = level)$perc[4:5])
+  ci <- function(draws, est) unname(boot::boot.ci(list(t0 = est, t = matrix(draws, ncol = 1), R = length(draws)), type = "perc", conf = level)[["percent"]][4:5])
   boot_eff <- function(f) {
     d <- vapply(boots, f, 0)
     est <- f(cf0)
