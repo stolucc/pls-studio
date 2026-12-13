@@ -3,6 +3,10 @@
 // (?minimize, ?pof: three decimals, so tolerance 5e-4; the solution terms as exact strings) and with the package
 // called directly in the same R (tolerance 1e-6). Run with WEBR_TESTS=1 (PS_NATIVE_R=1 runs the card in desktop R).
 
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../../engine/types';
 import { categoriesOf } from '../../io';
@@ -13,6 +17,7 @@ import { rCall, type RPackage } from '../../rengine/bridge';
 import { qcaFormula, type QcaModel, type QcaResult, type QcaSolution } from '../../rengine/qca';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { callJson, withR } from '../../rengine/runtime';
+import { helperLibrary } from '../../rengine/nativeR';
 import commonR from '../../rengine/R/common.R?raw';
 import { exampleSettings, PACKAGE_EXAMPLES, panelPreset } from '../packages';
 import { against, cleanRun, example as exampleCheck, near, same } from '../../validation/record';
@@ -203,7 +208,7 @@ it('qca-lf-lipset: ?minimize’s fuzzy-set Lipset analysis (truth table, conserv
   cleanRun(r.warnings.length);
   const s = await script();
   expect(s).toContain(
-    'truthTable(cal, outcome = outcome, conditions = conditions, incl.cut = 0.8, n.cut = 1, pri.cut = 0, sort.by = "incl", show.cases = TRUE)',
+    'truthTable(cal, outcome = outcome_name, conditions = condition_names, incl.cut = 0.8, n.cut = 1, pri.cut = 0, sort.by = "incl", show.cases = TRUE)',
   );
   expect(s).toContain('minimize(tt, include = "?", dir.exp = "1,1,1,1,1", details = TRUE)');
   expect(s).toContain('cal$DEV <- data$DEV  # already calibrated');
@@ -291,7 +296,7 @@ it('qca-lc-lipset-negated: ?minimize with the negated outcome (~SURV)', async ()
   );
   same('truth table: rows coded 1', r.truthTable.counts.out1, 6);
   cleanRun(r.warnings.length);
-  expect(await script()).toContain('outcome <- "~SURV"');
+  expect(await script()).toContain('outcome_name <- "~SURV"');
 }, 900_000);
 
 const CVF_MODELS: [string[], [number, number, number]][] = [
@@ -449,3 +454,32 @@ it('qca-cvr-calibrate: the direct method with the ?CV anchors reproduces the pac
     'cal$ETHFRACT <- QCA::calibrate(data$ETHFRACT, type = "fuzzy", thresholds = "e=0, c=0.495, i=0.8")',
   );
 }, 900_000);
+
+// (desktop R only: Rscript runs the exported script at the top level, as a user would.) The script once named a
+// variable `outcome`; QCA's pof() reads its outcome argument by name, and with that global the analysis of necessity
+// stopped ("duplicate 'row.names' are not allowed"), though the same lines ran in the app's own environment.
+it.runIf(process.env.PS_NATIVE_R)(
+  'qca-cvr-calibrate: the exported script runs at the top level and prints the app’s necessity consistencies',
+  async () => {
+    const { run, script } = await open('qca-cvr-calibrate');
+    const r = await run();
+    const dir = mkdtempSync(join(tmpdir(), 'ps-qca-'));
+    try {
+      writeFileSync(join(dir, 'script.R'), await script());
+      const libs = [helperLibrary(), process.env.R_LIBS].filter(Boolean).join(':');
+      const out = execFileSync('Rscript', ['--vanilla', 'script.R'], {
+        cwd: dir,
+        env: { ...process.env, R_LIBS: libs },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      for (const k of r.necessity.filter((x) => !x.condition.startsWith('~')))
+        expect(out, k.condition).toMatch(
+          new RegExp(`\\b${k.condition}\\s+${k.inclN.toFixed(3)}\\b`),
+        );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  900_000,
+);

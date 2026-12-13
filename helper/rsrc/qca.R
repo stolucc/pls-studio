@@ -125,14 +125,16 @@ ps_qca <- function(req_json, export = FALSE) {
     "# ---- Calibration (Ragin 2008: direct method, logistic, three anchors) ----",
     "cal <- data.frame(row.names = rownames(data))",
     cal_lines,
-    sprintf("conditions <- %s", ps_q(X)),
-    sprintf("outcome <- \"%s%s\"", if (negate) "~" else "", Y),
+    # (not `outcome`: QCA's pof() reads its outcome argument by name, and a global `outcome` changes what it
+    # computes, as when this script is run at the top level)
+    sprintf("condition_names <- %s", ps_q(X)),
+    sprintf("outcome_name <- \"%s%s\"", if (negate) "~" else "", Y),
     "# ---- Analysis of necessity: each condition and its negation (consistency inclN, relevance RoN, coverage covN) ----",
-    sprintf("nec <- pof(cal[, conditions, drop = FALSE], %s)", y_expr),
-    sprintf("nec_neg <- pof(1 - cal[, conditions, drop = FALSE], %s)", y_expr),
+    sprintf("nec <- pof(cal[, condition_names, drop = FALSE], %s)", y_expr),
+    sprintf("nec_neg <- pof(1 - cal[, condition_names, drop = FALSE], %s)", y_expr),
     "# ---- Truth table ----",
     sprintf(
-      "tt <- truthTable(cal, outcome = outcome, conditions = conditions, incl.cut = %s, n.cut = %d, pri.cut = %s, sort.by = \"%s\", show.cases = TRUE)",
+      "tt <- truthTable(cal, outcome = outcome_name, conditions = condition_names, incl.cut = %s, n.cut = %d, pri.cut = %s, sort.by = \"%s\", show.cases = TRUE)",
       format(incl_cut, digits = 15),
       as.integer(n_cut),
       format(pri_cut, digits = 15),
