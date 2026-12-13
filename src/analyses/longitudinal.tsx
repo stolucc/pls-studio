@@ -32,6 +32,7 @@ import {
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 import { seriesColor } from '../figure/palette';
+import { ClassFailures } from './classFailures';
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
 import { PlotPanel } from '../figure/panel';
 
@@ -621,15 +622,7 @@ export function GmmView({ r }: { r: GmmResult }) {
         ])}
         note={`${r.n} persons, ${r.observations} observations. Lower BIC is better (bold: the lowest); entropy near 1 means well-separated classes. Very small classes (under about 5%) are often not worth keeping. Each solution with two or more classes is the best of several random starts; if the best log-likelihood was found only once, run more starts.`}
       />
-      {(r.failed ?? []).length > 0 && (
-        <Table
-          title="Numbers of classes that could not be estimated"
-          file="gmm-failed"
-          columns={['Classes', 'lcmm’s message']}
-          rows={(r.failed ?? []).map((f) => [c(f.k, undefined, 0), c(f.message)])}
-          note="Too few persons for that many classes, or a class that empties during estimation; the other solutions are unaffected. Choose fewer classes."
-        />
-      )}
+      <ClassFailures failed={r.failed} pkg="lcmm" file="gmm-failed" />
       <div
         className="segmented wrap"
         role="radiogroup"
