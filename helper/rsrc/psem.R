@@ -60,7 +60,12 @@ ps_psem <- function(req_json, export = FALSE) {
     "quiet <- function(expr) withCallingHandlers(expr, warning = function(w) if (grepl(\"moved to the reformulas package\", conditionMessage(w), fixed = TRUE)) invokeRestart(\"muffleWarning\"))",
     "data <- data[complete.cases(data), , drop = FALSE]  # every equation on the same cases",
     "rownames(data) <- NULL  # (piecewiseSEM's observation-empirical standardisation finds the cases by their row names as numbers)",
-    if (!is.null(g)) sprintf("data$%s <- factor(data$%s)  # the grouping column: a random intercept in every equation", g, g),
+    if (!is.null(g)) {
+      c(
+        sprintf("data$%s <- factor(data$%s)  # the grouping column: a random intercept in every equation", g, g),
+        sprintf("if (nlevels(data$%s) < 2) stop(\"The grouping column has one group in the complete cases: a random intercept needs two or more.\")", g)
+      )
+    },
     "# One model per endogenous variable",
     "eqs <- quiet(list(",
     paste(vapply(seq_along(ys), eq_line, ""), collapse = ",\n"),

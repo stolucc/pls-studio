@@ -226,4 +226,20 @@ describe('piecewise SEM (piecewiseSEM)', () => {
       psemR(await dataset('keeley'), KEELEY, { ...normal, group: 'age' }),
     ).rejects.toThrow(/not a variable of the model/);
   }, 600_000);
+
+  it('refuses a grouping column with one site left, instead of lme4’s "grouping factors must have > 1 sampled level"', async () => {
+    const d = await dataset('shipley');
+    const s = d.cols[d.names.indexOf('site')];
+    const keep = [...s.keys()].filter((i) => s[i] === s[0]);
+    const one: Dataset = { ...d, cols: d.cols.map((c) => Float64Array.from(keep, (i) => c[i])) };
+    await expect(
+      psemR(one, SHIPLEY, {
+        families: { Live: 'binomial' },
+        group: 'site',
+        standardize: 'latent.linear',
+      }),
+    ).rejects.toThrow(
+      'The grouping column has one group in the complete cases: a random intercept needs two or more.',
+    );
+  }, 600_000);
 });
