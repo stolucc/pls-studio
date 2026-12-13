@@ -104,6 +104,16 @@ describe('multiple groups (lavaan)', () => {
     });
     expect(r.levels[2].cfiChange!).toBeCloseTo(ref.levels.scalar.cfi - ref.levels.metric.cfi, 6);
   }, 600_000);
+
+  it('levels that did not converge: says so instead of failing inside lavTestLRT', async () => {
+    // Every 10th case (15 and 16 per school): no level converges; lavTestLRT stopped with "missing value where
+    // TRUE/FALSE needed".
+    const rows = data.cols[0].map((_, i) => i).filter((i) => i % 10 === 0);
+    const small = { ...data, cols: data.cols.map((c) => Float64Array.from(rows, (i) => c[i])) };
+    await expect(invarianceR(small, spec('configural'), 'casewise', 'ML')).rejects.toThrow(
+      /The configural.* did not converge, so the models cannot be compared/,
+    );
+  }, 600_000);
 });
 
 it('a text grouping column: the same model, groups named by their text', async () => {

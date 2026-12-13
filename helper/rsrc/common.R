@@ -309,6 +309,19 @@ ps_frame <- function(req, n) {
   df
 }
 
+#' Script lines that stop when a fit to be compared did not converge (lavTestLRT would otherwise fail inside
+#' lavaan, "missing value where TRUE/FALSE needed"). `fits`: R code of a named list of lavaan fits.
+ps_converged_code <- function(fits) {
+  c(
+    "# A model that did not converge has no test statistic to compare",
+    sprintf("converged <- vapply(%s, lavInspect, TRUE, what = \"converged\")", fits),
+    "if (!all(converged)) {",
+    "  stop(sprintf(\"The %s model%s did not converge, so the models cannot be compared (a small sample, or a model the data do not identify).\",",
+    "    paste(names(converged)[!converged], collapse = \", \"), if (sum(!converged) > 1) \"s\" else \"\"))",
+    "}"
+  )
+}
+
 #' Script lines for missing values (applied to the model's indicators).
 ps_missing_code <- function(missing) {
   if (identical(missing, "fiml")) {

@@ -2552,6 +2552,7 @@ ps_invariance <- function(req_json, export = FALSE) {
   body <- c(
     pre, "# The model at each level of measurement invariance",
     vapply(seq_along(levels), function(i) sub("^fit <- ", sprintf("fit_%s <- ", levels[i]), call_of(builds[[i]])), ""),
+    ps_converged_code("list(configural = fit_configural, metric = fit_metric, scalar = fit_scalar, strict = fit_strict)"),
     "# Chi-square difference tests between successive levels",
     "lrt <- lavTestLRT(fit_configural, fit_metric, fit_scalar, fit_strict)"
   )

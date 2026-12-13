@@ -390,6 +390,7 @@ ps_long_invariance <- function(req_json, export = FALSE) {
         opts
       )
     }, ""),
+    ps_converged_code("list(configural = fit_configural, metric = fit_metric, scalar = fit_scalar, strict = fit_strict)"),
     "# Chi-square difference tests between successive levels",
     "lrt <- lavTestLRT(fit_configural, fit_metric, fit_scalar, fit_strict)",
     "# The lavaan syntax measEq.syntax generated for each level: lavaan(syntax$scalar, data = data, ...)",
@@ -487,6 +488,7 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
     "score <- tryCatch(lavTestScore(fit0, add = paths)$uni, error = function(e) NULL)",
     "# One model per item with its direct effect, tested against the model without it",
     sprintf("fits <- lapply(paths, function(p) %s)", call("paste(base, p, sep = \"\\n\")")),
+    ps_converged_code("c(list(`without direct effects` = fit0), setNames(fits, sprintf(\"with %s\", paths)))"),
     "lrt <- lapply(fits, function(f) lavTestLRT(fit0, f))",
     "direct <- do.call(rbind, lapply(seq_along(items), function(k) {",
     "  pe <- parameterEstimates(fits[[k]], standardized = TRUE)",

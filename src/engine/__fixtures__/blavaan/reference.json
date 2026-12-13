@@ -1088,11 +1088,11 @@
     "identical": true
   },
   "sources": {
-    "src/rengine/R/common.R": "d509d1145f4137dc45f9964375fbdfe1",
+    "src/rengine/R/common.R": "c331673d3ca71cc356c34c0b76d64c98",
     "src/rengine/R/longitudinal.R": "2ae0186cf1dbc26f99ce54fc4390a9f3",
     "src/rengine/R/regression.R": "0960cade46a390983c4aad6e796a6220",
     "src/rengine/R/tests.R": "abfc3c287ad6656b43c63aee055d2a3b",
-    "src/rengine/R/lavaan.R": "299ca69163047abe46c16acbc0fae70a",
+    "src/rengine/R/lavaan.R": "faa2cca7fbda73925ffc9b36a6c65928",
     "src/rengine/R/bayes.R": "9b6b83db70241958a45ad4ef649501ea"
   },
   "versions": {
