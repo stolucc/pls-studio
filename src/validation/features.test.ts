@@ -1,7 +1,7 @@
 // The validation manifest covers every webR test file and every plain test file recorded without R, and the reference
 // scripts it names exist; the desktop-R evidence run is exactly the files of desktop-only packages.
 
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, it } from 'vitest';
 import { DESKTOP_ONLY, type RPackage } from '../rengine/bridge';
@@ -56,6 +56,19 @@ it('records in desktop R the Monte Carlo card files too slow for webR, which are
     expect(f, f).toMatch(/^src\/examples\/cards\/model\.\w+\.webr\.test\.ts$/);
     expect(RUNS.desktop, f).not.toContain(f);
   }
+});
+
+it('records the slow Monte Carlo files one at a time, each with the cores to itself', () => {
+  // Run together, each file starts its own pool of R workers: several pools on the same cores push every
+  // simulation past its timeout (the 2026-12-12 desktop record: six files at once, each stopped at the hour).
+  const script = JSON.parse(readFileSync(join(src, '..', 'package.json'), 'utf8')).scripts[
+    'validate:evidence:desktop'
+  ] as string;
+  const slow = script.split(';').find((part) => part.includes('.desktopSlow'));
+  expect(slow, 'a vitest run of desktopSlow on its own').toBeDefined();
+  expect(slow).toContain('--no-file-parallelism');
+  expect(slow).toContain('PS_NATIVE_WORKERS=');
+  expect(slow).not.toContain('.desktop.');
 });
 
 it('names reference scripts that exist', () => {
