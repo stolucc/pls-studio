@@ -483,3 +483,38 @@ it.runIf(process.env.PS_NATIVE_R)(
   },
   900_000,
 );
+
+// QCA reads its arguments by name: a column named "outcome", "data" or "conditions" was taken for one of them (a
+// condition "outcome" stopped pof() with "duplicate 'row.names' are not allowed"; "data" or "conditions" made the
+// minimization fail with "operations are possible only for numeric, logical or complex types"). Found by renaming
+// the columns of every recorded request.
+it('a condition or outcome named like one of QCA’s arguments is refused with the reason', async () => {
+  const { ctx, t, options } = await open('qca-lf-lipset');
+  const o = options as {
+    conditions: string[];
+    outcome: string;
+    calibration?: Record<string, unknown>;
+  };
+  const rename = (from: string, to: string) => {
+    const data = { ...ctx.data!, names: ctx.data!.names.map((n) => (n === from ? to : n)) };
+    const swap = (n: string) => (n === from ? to : n);
+    const calibration = Object.fromEntries(
+      Object.entries(o.calibration ?? {}).map(([k, v]) => [swap(k), v]),
+    );
+    const renamed = {
+      ...o,
+      outcome: swap(o.outcome),
+      conditions: o.conditions.map(swap),
+      calibration,
+    };
+    return t.run(renamed as never, { ...ctx, data }, () => {});
+  };
+  for (const name of ['outcome', 'data', 'conditions'])
+    await expect(rename(o.conditions[0], name)).rejects.toThrow(
+      `QCA takes a column named "${name}" for one of its own arguments`,
+    );
+  await expect(rename(o.outcome, 'data')).rejects.toThrow(/QCA takes a column named "data"/);
+  // (a name QCA does not read as an argument still works)
+  const r = (await rename(o.conditions[0], 'x')) as QcaResult;
+  expect(r.solutions.complex).not.toBeNull();
+}, 900_000);

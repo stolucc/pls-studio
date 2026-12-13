@@ -61,6 +61,15 @@ ps_qca <- function(req_json, export = FALSE) {
     stop("Choose the outcome and at least one condition (different columns).")
   }
   if (length(conds) > 12) stop("At most 12 conditions.")
+  # QCA reads its arguments by name (non-standard evaluation), and a column named like one of them is taken for
+  # it: a condition "outcome" stops pof(), and a column "data" or "conditions" makes minimize() fail.
+  clash <- intersect(c(conds, yn), c("data", "outcome", "conditions"))
+  if (length(clash)) {
+    stop(sprintf(
+      "QCA takes a column named \"%s\" for one of its own arguments: rename the column to use it here.",
+      clash[1]
+    ))
+  }
   negate <- isTRUE(req$negate)
   n_cut <- ps_number(req$nCut %||% 1, "frequency cut-off")
   incl_cut <- ps_number(req$inclCut %||% 0.8, "consistency cut-off")
