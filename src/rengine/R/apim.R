@@ -187,18 +187,19 @@ ps_apim <- function(req_json, export = FALSE) {
     seed <- as.integer(ps_number(boot$seed, "seed"))
   }
 
-  call <- function(name, model, more = "") {
+  call <- function(name, model, more = "", est = o$est) {
     sprintf(
       "%s <- sem(%s, data = data, meanstructure = TRUE, fixed.x = FALSE, estimator = \"%s\"%s%s%s)",
-      name, model, o$est, ps_lavaan_missing(req$missing), o$extra, more
+      name, model, est, ps_lavaan_missing(req$missing), o$extra, more
     )
   }
   reported <- if (dist) "apim_dist" else "apim_indist"
   boot_lines <- if (B > 0) {
     c(
-      "# Percentile bootstrap intervals of the effects and k",
+      "# Percentile bootstrap intervals of the effects and k (lavaan bootstraps ML fits only; MLR's estimates are",
+      "# ML's, it changes only the standard errors and the test, which the bootstrap replaces)",
       sprintf("set.seed(%d)", seed),
-      call("fit_boot", reported, sprintf(", se = \"bootstrap\", bootstrap = %dL", B)),
+      call("fit_boot", reported, sprintf(", se = \"bootstrap\", bootstrap = %dL", B), est = "ML"),
       sprintf("boot_ci <- parameterEstimates(fit_boot, boot.ci.type = \"perc\", level = %s)", format(level))
     )
   }

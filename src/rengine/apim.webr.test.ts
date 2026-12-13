@@ -156,6 +156,20 @@ describe('the APIM (lavaan)', () => {
     expect(Math.abs((mlr.indistFit.chisq ?? 0) - (ml.indistFit.chisq ?? 0))).toBeGreaterThan(1e-3);
   }, 900_000);
 
+  it('MLR with bootstrap intervals: the same intervals as ML’s with the same seed (lavaan bootstraps ML fits only)', async () => {
+    // (it stopped with lavaan's "use ML estimator for bootstrap"; MLR's estimates are ML's, the bootstrap replaces
+    // the standard errors, so the same draws give the same percentile bounds)
+    const data = withMeans(commitment());
+    const boot = { samples: 200, seed: 99, level: 0.95 };
+    const input = { ...OBSERVED, dyads: 'indistinguishable' as const, boot };
+    const ml = await apimR(data, input);
+    const mlr = await apimR(data, { ...input, estimator: 'MLR' });
+    expect(mlr.test.scaled).toBe(true);
+    const bounds = (r: typeof ml) => [...r.effects, ...r.k].flatMap((e) => [e.bootLow, e.bootHigh]);
+    expect(bounds(mlr).every((v) => typeof v === 'number' && Number.isFinite(v))).toBe(true);
+    expect(bounds(mlr)).toEqual(bounds(ml));
+  }, 900_000);
+
   it('exports the script it runs', async () => {
     const script = await apimScriptR(commitment(), { ...LATENT, dyads: 'indistinguishable' });
     expect(script).toContain('distinguishability <- lavTestLRT(fit_indist, fit_dist)');
