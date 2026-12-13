@@ -218,9 +218,17 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
   body <- c(
     b$body,
     sprintf("alpha <- %s", format(alpha, digits = 15)),
+    "# Robust standard errors (MLR, MLM, WLSMV, ULS, ...): the LM statistics robust (lavTestScore's score.robust),",
+    "# as the Wald tests are through the fit's robust vcov()",
+    "robust <- !lavInspect(fit, \"options\")$se %in% c(\"standard\", \"none\")",
     if (length(lm_ops)) {
       c(
         "# ---- Multivariate Lagrange multiplier test, forward stepwise (EQS) ----",
+        "# The multivariate score statistic of freeing a set of parameters",
+        "score_x2 <- function(set) {",
+        "  t <- lavTestScore(fit, add = paste(set, collapse = \"\\n\"), univariate = FALSE)$test",
+        "  t$X2[match(if (robust) \"score.robust\" else \"score\", t$test)]",
+        "}",
         "# Candidates: the fixed-at-zero parameters of the chosen kinds, by their univariate statistic (modification index)",
         "mi <- modindices(fit, sort. = FALSE)",
         sprintf("mi <- mi[mi$op %%in%% %s & (mi$op != \"~~\" | mi$lhs != mi$rhs) & is.finite(mi$mi), ]", ps_q(lm_ops)),
@@ -230,13 +238,14 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
         "added <- character(0); x2_prev <- 0",
         "while (length(added) < length(candidates)) {",
         "  rest <- setdiff(candidates, added)",
-        "  x2 <- vapply(rest, function(s) lavTestScore(fit, add = paste(c(added, s), collapse = \"\\n\"), univariate = FALSE)$test$X2, 0)",
+        "  x2 <- vapply(rest, function(s) score_x2(c(added, s)), 0)",
         "  k <- which.max(x2); inc <- x2[k] - x2_prev",
         "  if (pchisq(inc, 1, lower.tail = FALSE) > alpha) break",
         "  added <- c(added, rest[k]); x2_prev <- x2[k]",
         "  j <- match(rest[k], candidates)",
         "  lm_steps <- rbind(lm_steps, data.frame(parameter = rest[k], lhs = mi$lhs[j], op = mi$op[j], rhs = mi$rhs[j], chisq = x2[k], df = length(added),",
-        "    p = pchisq(x2[k], length(added), lower.tail = FALSE), increment = inc, increment_p = pchisq(inc, 1, lower.tail = FALSE), univariate = mi$mi[j], epc = mi$epc[j], row.names = NULL))",
+        "    p = pchisq(x2[k], length(added), lower.tail = FALSE), increment = inc, increment_p = pchisq(inc, 1, lower.tail = FALSE),",
+        "    univariate = if (robust) score_x2(rest[k]) else mi$mi[j], epc = mi$epc[j], row.names = NULL))",
         "}"
       )
     },
@@ -306,6 +315,7 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
     wald = if (length(wald_ops)) list(candidates = nrow(env$free), steps = rows(env$wald_steps, function(d, i) list(est = d$est[i]))) else NULL,
     chisq = unname(fitMeasures(env$fit, "chisq")),
     df = unname(fitMeasures(env$fit, "df")),
+    robust = isTRUE(env$robust),
     warnings = env$.warnings,
     engine = ps_engine("lavaan")
   ))

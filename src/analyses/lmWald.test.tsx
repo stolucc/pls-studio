@@ -102,6 +102,7 @@ describe('the multivariate LM and Wald card', () => {
       wald: { candidates: 4, steps: [] },
       chisq: 30,
       df: 8,
+      robust: false,
       alpha: 0.05,
       warnings: [],
       engine: { package: 'lavaan', version: '0.7.3' },
@@ -126,6 +127,13 @@ describe('the multivariate LM and Wald card', () => {
     );
     expect(host.textContent).toContain('LM test: no fixed parameter');
     expect(host.textContent).not.toContain('Wald test');
+    // With robust standard errors (MLR, ...) the note names the robust score tests, not the modification index.
+    expect(host.textContent).not.toContain('score.robust');
+    act(() =>
+      root.render(<lw.View result={{ ...r, robust: true }} options={lw.defaults(ctx())} current />),
+    );
+    expect(host.textContent).toContain('lavaan’s robust score tests (lavTestScore’s score.robust)');
+    expect(host.textContent).not.toContain('own modification index');
     act(() => root.unmount());
   });
 });

@@ -322,6 +322,7 @@ describe('multivariate LM and Wald tests (lavaan)', () => {
     // (the first step's statistic is the parameter's own modification index)
     expect(r.lm!.steps[0].univariate!).toBeCloseTo(r.lm!.steps[0].chisq, 4);
     expect(r.lm!.steps[0].label).toBe('visual → x9');
+    expect(r.robust).toBe(false);
   }, 900_000);
 
   it('Wald backward stepwise: EQS’s steps with lavTestWald (native lavaan); the script runs the same', async () => {
@@ -355,6 +356,36 @@ describe('multivariate LM and Wald tests (lavaan)', () => {
         alpha: 0.05,
       }),
     ).rejects.toThrow(/Choose the parameters/);
+  }, 900_000);
+
+  it('under MLR: lavaan’s robust score statistics and the robust Wald tests (it stopped on lavTestScore’s four rows)', async () => {
+    const mlr = (spec: ModelSpec): CbCall => ({ ...hsCall(spec), estimator: 'MLR' });
+    const kinds = ['loadings', 'paths', 'covariances'] as const;
+    const lm = await lmWaldR(mlr(A), {
+      lm: { kinds: [...kinds], maxCandidates: 500 },
+      wald: { kinds: [] },
+      alpha: 0.05,
+    });
+    expect(lm.robust).toBe(true);
+    expect(lm.lm!.candidates).toBe(ref.mlr.lmCandidates);
+    expect(lm.lm!.steps.map((s) => s.lavaan)).toEqual(
+      ref.mlr.lm.map((s: { parameter: string }) => s.parameter),
+    );
+    lm.lm!.steps.forEach((s, i) => {
+      expect(s.chisq).toBeCloseTo(ref.mlr.lm[i].chisq, 4);
+      expect(s.increment).toBeCloseTo(ref.mlr.lm[i].increment, 4);
+      expect(s.univariate!).toBeCloseTo(ref.mlr.lm[i].univariate, 4);
+    });
+    const wald = await lmWaldR(mlr(B), {
+      lm: { kinds: [], maxCandidates: 60 },
+      wald: { kinds: ['paths', 'covariances'] },
+      alpha: 0.05,
+    });
+    expect(wald.robust).toBe(true);
+    expect(wald.wald!.steps.map((s) => s.lavaan)).toEqual(
+      ref.mlr.wald.map((s: { parameter: string }) => s.parameter),
+    );
+    wald.wald!.steps.forEach((s, i) => expect(s.chisq).toBeCloseTo(ref.mlr.wald[i].chisq, 4));
   }, 900_000);
 });
 

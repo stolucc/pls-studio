@@ -55,5 +55,61 @@
       "increment": 0.653514288122024
     }
   ],
-  "waldCandidates": 6
+  "waldCandidates": 6,
+  "mlr": {
+    "lm": [
+      {
+        "parameter": "visual =~ x9",
+        "chisq": 33.0519574658388,
+        "df": 1,
+        "increment": 33.0519574658388,
+        "univariate": 33.0519574658388
+      },
+      {
+        "parameter": "textual =~ x3",
+        "chisq": 43.1614808474758,
+        "df": 2,
+        "increment": 10.109523381637,
+        "univariate": 10.0029404256093
+      },
+      {
+        "parameter": "visual =~ x8",
+        "chisq": 51.2715856463672,
+        "df": 3,
+        "increment": 8.11010479889141,
+        "univariate": 0.401117233086969
+      },
+      {
+        "parameter": "visual =~ x5",
+        "chisq": 58.694139420541,
+        "df": 4,
+        "increment": 7.42255377417371,
+        "univariate": 8.35254643259211
+      },
+      {
+        "parameter": "x5 ~~ x9",
+        "chisq": 66.1237963468416,
+        "df": 5,
+        "increment": 7.42965692630067,
+        "univariate": 0.311836318269286
+      },
+      {
+        "parameter": "x4 ~~ x8",
+        "chisq": 70.334565364735,
+        "df": 6,
+        "increment": 4.21076901789336,
+        "univariate": 4.58208306100151
+      }
+    ],
+    "lmCandidates": 59,
+    "wald": [
+      {
+        "parameter": "speed ~ textual",
+        "chisq": 0.661677709901669,
+        "df": 1,
+        "increment": 0.661677709901669
+      }
+    ],
+    "waldCandidates": 6
+  }
 }

@@ -20,6 +20,8 @@ export interface LmWaldResult {
   wald: { candidates: number; steps: LmWaldStep[] } | null;
   chisq: number | null;
   df: number | null;
+  /** Robust standard errors: robust score statistics, robust Wald covariance (absent in results saved before it). */
+  robust?: boolean;
   alpha: number;
   warnings: string[];
   engine: REngineInfo;
@@ -97,7 +99,7 @@ function LmWaldView({ r }: { r: LmWaldResult }) {
               'Parameter change',
             ]}
             rows={r.lm.steps.map((s, i) => [...row(s, i, []), c(s.epc ?? null, undefined, 3)])}
-            note={`EQS’s LM test (Bentler 1986; Chou & Bentler 1990): of ${r.lm.candidates} fixed-at-zero candidates (lavaan’s modification indices of the chosen kinds), each step adds the parameter that raises the multivariate score statistic most (lavTestScore of the set, df = the number added), as long as its univariate increment is significant at ${a}. Freeing all of them is expected to lower χ² by about the cumulative statistic; the univariate χ² is the parameter’s own modification index and the parameter change its expected value when freed. Free parameters only where theory supports them: stepwise model modification capitalises on chance (MacCallum, Roznowski & Necowitz 1992). Model χ² = ${r.chisq?.toFixed(3)}, df = ${r.df}; lavaan ${r.engine.version}.`}
+            note={`EQS’s LM test (Bentler 1986; Chou & Bentler 1990): of ${r.lm.candidates} fixed-at-zero candidates (lavaan’s modification indices of the chosen kinds), each step adds the parameter that raises the multivariate score statistic most (lavTestScore of the set, df = the number added), as long as its univariate increment is significant at ${a}. Freeing all of them is expected to lower χ² by about the cumulative statistic; ${r.robust ? 'with robust standard errors the statistics are lavaan’s robust score tests (lavTestScore’s score.robust) and the univariate χ² is the parameter’s own robust score test; ' : 'the univariate χ² is the parameter’s own modification index; '}the parameter change is its expected value when freed. Free parameters only where theory supports them: stepwise model modification capitalises on chance (MacCallum, Roznowski & Necowitz 1992). Model χ² = ${r.chisq?.toFixed(3)}, df = ${r.df}; lavaan ${r.engine.version}.`}
           />
         ) : (
           <p className="muted">
@@ -123,7 +125,7 @@ function LmWaldView({ r }: { r: LmWaldResult }) {
               'Univariate χ² (z²)',
             ]}
             rows={r.wald.steps.map((s, i) => row(s, i, [c(s.est ?? null, undefined, 3)]))}
-            note={`EQS’s Wald test: of ${r.wald.candidates} free parameters of the chosen kinds (parameters held equal count once), each step drops the parameter that raises the multivariate Wald statistic of “all dropped = 0” least (lavTestWald, df = the number dropped), as long as neither its univariate increment nor the multivariate statistic is significant at ${a}. Fixing all of them at zero is expected to raise χ² by about the cumulative statistic. lavaan ${r.engine.version}.`}
+            note={`EQS’s Wald test: of ${r.wald.candidates} free parameters of the chosen kinds (parameters held equal count once), each step drops the parameter that raises the multivariate Wald statistic of “all dropped = 0” least (lavTestWald, df = the number dropped${r.robust ? '; with the robust covariance matrix of the estimates' : ''}), as long as neither its univariate increment nor the multivariate statistic is significant at ${a}. Fixing all of them at zero is expected to raise χ² by about the cumulative statistic. lavaan ${r.engine.version}.`}
           />
         ) : (
           <p className="muted">

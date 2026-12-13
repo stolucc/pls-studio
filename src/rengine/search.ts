@@ -128,6 +128,8 @@ export interface LmWaldRaw {
   wald: { candidates: number; steps: LmWaldStep[] } | null;
   chisq: number | null;
   df: number | null;
+  /** Robust standard errors: the score statistics are lavaan's robust ones, the Wald tests use the robust vcov. */
+  robust: boolean;
   warnings: string[];
   engine: REngineInfo;
 }
@@ -160,6 +162,7 @@ export async function lmWaldR(c: CbCall, o: LmWaldRequest): Promise<LmWaldRaw> {
       : null,
     chisq: rNum(r.chisq),
     df: rNum(r.df),
+    robust: r.robust === true,
     warnings: rStrings(r.warnings),
     engine: r.engine,
   };
