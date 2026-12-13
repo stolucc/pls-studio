@@ -80,6 +80,11 @@ ps_validate <- function(req) {
 .ps_state <- new.env()
 .ps_state$warnings <- character(0)
 .ps_state$notes <- character(0)
+# The data columns' own names by their syntactic names (the frame builders record them), for messages.
+.ps_state$names <- character(0)
+
+#' Record the data columns' own names (`back`: own names by syntactic names) for messages about them.
+ps_remember_names <- function(back) .ps_state$names <- c(.ps_state$names, back[setdiff(names(back), names(.ps_state$names))])
 
 #' One line for Messages: multi-line package messages joined, control characters removed.
 ps_flat <- function(x) gsub("[[:cntrl:]]+", " ", gsub("\\s+", " ", trimws(x)))
@@ -130,6 +135,7 @@ ps_call <- function(fn, req, export = FALSE) {
   if (!identical(names(formals(f))[1], "req_json")) stop("Invalid bridge function.")
   .ps_state$warnings <- character(0)
   .ps_state$notes <- character(0)
+  .ps_state$names <- character(0)
   # (an analysis that sets options(warn = 2) and leaves it set must not turn the next call's warnings into errors;
   # one that sets the contrasts, as the type III ANOVA does, must not change how the next call codes its factors;
   # one that sets mc.cores must not run the next call's resampling in parallel: every option back, ps_restore_options)
@@ -306,6 +312,7 @@ ps_frame <- function(req, n) {
   }
   df <- as.data.frame(lapply(at, function(i) ps_col(cols, i)))
   names(df) <- unname(n$iv[n$all_inds])
+  ps_remember_names(setNames(n$all_inds, names(df)))
   df
 }
 
@@ -455,9 +462,56 @@ ps_comment <- function(x) gsub("[[:cntrl:]]+", " ", x)
 ps_sq <- function(x) gsub("'", "\\\\'", gsub("\\\\", "\\\\\\\\", x))
 
 #' Run script lines in an environment holding the inputs; collect warnings.
+#' Script lines that stop when a column of `frame` (R code of a data frame with syntactic names `safe`) has fewer
+#' than two distinct values; the message (`says`, then the columns as named in the data, `own`) names them.
+ps_constant_code <- function(frame, safe, own, says) {
+  c(
+    sprintf(
+      "own_names <- %s  # (the columns as named in the data)",
+      paste(deparse(setNames(own, safe), width.cutoff = 500L), collapse = " ")
+    ),
+    sprintf("constant <- names(%s)[vapply(%s, function(v) length(unique(v[!is.na(v)])) < 2, TRUE)]", frame, frame),
+    sprintf(
+      "if (length(constant)) stop(\"%s: \", paste(own_names[constant], collapse = \", \"), \". Leave them out.\")",
+      says
+    )
+  )
+}
+
+#' The columns of the analysed data (`inputs`' data frames) with fewer than two distinct values, by their own names.
+ps_constant_columns <- function(inputs) {
+  frames <- Filter(is.data.frame, inputs)
+  cols <- unlist(lapply(frames, function(d) {
+    names(d)[vapply(d, function(v) length(unique(v[!is.na(v)])) < 2, TRUE)]
+  }), use.names = FALSE)
+  own <- .ps_state$names[cols]
+  unique(ifelse(is.na(own), cols, own))
+}
+
+#' Run the analysis' script lines in a fresh environment with its inputs; warnings are kept. When a column of the
+#' data has a single value (or none), packages stop with messages that do not name it ("no variance", "NAs are not
+#' allowed in subscripted assignments", "system is exactly singular"): a failure then names the column after R's
+#' message.
 ps_run <- function(lines, inputs) {
   env <- list2env(inputs, envir = new.env(parent = globalenv()))
   warn <- character(0)
+  tryCatch(ps_run_lines(lines, env, function(m) warn <<- c(warn, m)), error = function(e) {
+    constant <- ps_constant_columns(inputs)
+    # (none, or the message names them already: a refusal of the script's own, ps_constant_code)
+    if (!length(constant) || all(vapply(constant, grepl, TRUE, conditionMessage(e), fixed = TRUE))) stop(e)
+    # (a hint, not a verdict: a constant column can be legitimate, as the first occasion's time scores)
+    stop(sprintf(
+      "%s (%s %s the same value in every row, or no values: a variable of the model that does not vary cannot be analysed; leave it out, or check the data.)",
+      ps_flat(conditionMessage(e)),
+      paste(sprintf("\"%s\"", constant), collapse = ", "),
+      if (length(constant) == 1) "has" else "have"
+    ), call. = FALSE)
+  })
+  env$.warnings <- unique(warn)
+  env
+}
+
+ps_run_lines <- function(lines, env, keep) {
   withCallingHandlers(eval(parse(text = paste(lines, collapse = "\n")), envir = env),
     # Multi-line messages ("lavaan WARNING:\n  could not ...") become one line.
     warning = function(w) {
@@ -466,12 +520,10 @@ ps_run <- function(lines, inputs) {
       }
       m <- ps_flat(conditionMessage(w))
       # R's note that a package was built under a newer R (desktop R) says nothing about the results.
-      if (ps_irrelevant(m)) NULL else if (ps_advisory(m)) ps_note(m) else warn <<- c(warn, m)
+      if (ps_irrelevant(m)) NULL else if (ps_advisory(m)) ps_note(m) else keep(m)
       invokeRestart("muffleWarning")
     }
   )
-  env$.warnings <- unique(warn)
-  env
 }
 
 #' Embed an object in a script as R code that recreates it.

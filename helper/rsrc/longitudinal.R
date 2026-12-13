@@ -10,6 +10,7 @@ ps_long_frame <- function(req, cols) {
   df <- as.data.frame(lapply(at, function(i) ps_col(req$data$cols, i)))
   v <- ps_ident(cols)
   names(df) <- v
+  ps_remember_names(setNames(cols, v))
   list(data = df, v = setNames(v, cols), back = setNames(cols, v))
 }
 

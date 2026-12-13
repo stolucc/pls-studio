@@ -24,6 +24,13 @@ ps_pcor <- function(req_json, export = FALSE) {
   body <- c(
     "suppressPackageStartupMessages(library(ppcor))",
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[cols])))),
+    "# (a variable with one value has no correlation with anything: ppcor's results for it would be blank)",
+    ps_constant_code(
+      "data",
+      unname(unlist(v[cols])),
+      cols,
+      "These variables have a single value in the complete cases"
+    ),
     sprintf("vars <- %s", ps_q(unname(unlist(v[vars])))),
     sprintf(
       "controls <- %s",
