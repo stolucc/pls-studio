@@ -794,4 +794,25 @@ describe('the simulation estimator each function takes (as dynamic: cfaOne and c
     expect(dfiEstimatorProblem({ fn: 'catOne', estimator: '' })).toBeNull();
     expect(dfiEstimatorProblem({ fn: 'nnorOne', estimator: 'MLR' })).toBeNull();
   });
+
+  it('refuses WLSMV and DWLS on continuous replications (lavaan 0.7 stops without ordered = FALSE, which dynamic does not give)', () => {
+    for (const fn of ['cfaOne', 'cfaHB', 'nnorOne', 'nnorHB', 'likertOne', 'likertHB'] as const)
+      for (const estimator of ['WLSMV', 'DWLS'] as const)
+        expect(dfiEstimatorProblem({ fn, estimator }), `${fn} ${estimator}`).toMatch(
+          new RegExp(
+            `dynamic::${fn} simulates continuous data, which lavaan fits by ${estimator} only`,
+          ),
+        );
+    expect(dfiEstimatorProblem({ fn: 'DDDFI', estimator: 'WLSMV', scale: 'normal' })).toMatch(
+      /continuous/,
+    );
+    expect(dfiEstimatorProblem({ fn: 'DDDFI', estimator: 'DWLS', scale: 'nonnormal' })).toMatch(
+      /continuous/,
+    );
+    expect(
+      dfiEstimatorProblem({ fn: 'DDDFI', estimator: 'WLSMV', scale: 'categorical' }),
+    ).toBeNull();
+    expect(dfiEstimatorProblem({ fn: 'catOne', estimator: 'DWLS' })).toBeNull();
+    expect(dfiEstimatorProblem({ fn: 'cfaOne', estimator: 'ULSMV' })).toBeNull();
+  });
 });

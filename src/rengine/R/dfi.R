@@ -108,6 +108,14 @@ ps_dfi <- function(req_json, export = FALSE) {
   if (!(is.character(scale) && length(scale) == 1 && scale %in% c("normal", "nonnormal", "categorical"))) {
     stop("Invalid DDDFI scale in the request.")
   }
+  # (continuous replications: lavaan 0.7 fits WLSMV and DWLS only with ordered = FALSE, which dynamic 1.1 does not give)
+  categorical <- fn %in% c("catOne", "catHB") || (fn == "DDDFI" && scale == "categorical")
+  if (!categorical && isTRUE(est %in% c("WLSMV", "DWLS"))) {
+    stop(sprintf(
+      "dynamic::%s simulates continuous data, which lavaan fits by %s only when told they are not ordinal, and dynamic does not tell it: choose another estimator inside the simulations (ULSMV, WLS, ML, ...).",
+      fn, est
+    ))
+  }
   mad <- o[["mad", exact = TRUE]]
   if (!is.null(mad)) {
     mad <- vapply(as.list(unlist(mad)), function(v) ps_number(v, "mean absolute discrepancy"), 0)

@@ -70,6 +70,12 @@ it('custom MAD levels: sorted mild to severe, labelled by their MAD, the correct
   }
 }, 900_000);
 
+it('refuses WLSMV inside continuous replications in words; lavaan 0.7 would stop in every one', async () => {
+  await expect(dfiR(call(), { ...args([0.04, 0.07]), estimator: 'WLSMV' })).rejects.toThrow(
+    /dynamic::DDDFI simulates continuous data, which lavaan fits by WLSMV only when told they are not ordinal/,
+  );
+}, 300_000);
+
 it('refuses only some of the package’s own levels, which dynamic fails on', async () => {
   await expect(dfiR(call(), args([0.06, 0.05]))).rejects.toThrow(
     /cannot take only some of its own levels/,

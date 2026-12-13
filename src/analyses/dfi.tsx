@@ -320,11 +320,19 @@ export function dfiBlocked(o: DfiOptions, s: DfiShape): string | null {
 /**
  * The simulation estimator the function takes: cfaOne and cfaHB simulate normal data and refuse MLR (dynamic stops:
  * it equals ML there; nnorOne and nnorHB are for non-normal data), and the categorical functions fit their ordinal
- * replications by a limited-information estimator only.
+ * replications by a limited-information estimator only. On continuous replications lavaan 0.7 fits WLSMV and DWLS
+ * only when told the data are not ordinal (ordered = FALSE), which dynamic 1.1 does not do: lavaan stops in every
+ * replication.
  */
-export function dfiEstimatorProblem(o: Pick<DfiOptions, 'fn' | 'estimator'>): string | null {
+export function dfiEstimatorProblem(
+  o: Pick<DfiOptions, 'fn' | 'estimator'> & { scale?: DfiOptions['scale'] },
+): string | null {
   if ((o.fn === 'cfaOne' || o.fn === 'cfaHB') && o.estimator === 'MLR')
     return `dynamic::${o.fn} simulates normal data, where MLR equals ML: choose ML, or ${o.fn === 'cfaOne' ? 'nnorOne' : 'nnorHB'} for cutoffs sensitive to non-normality.`;
+  const categorical =
+    o.fn === 'catOne' || o.fn === 'catHB' || (o.fn === 'DDDFI' && o.scale === 'categorical');
+  if (!categorical && (o.estimator === 'WLSMV' || o.estimator === 'DWLS'))
+    return `dynamic::${o.fn} simulates continuous data, which lavaan fits by ${o.estimator} only when told they are not ordinal, and dynamic does not tell it: choose another estimator inside the simulations (ULSMV, WLS, ML, …).`;
   if (
     (o.fn === 'catOne' || o.fn === 'catHB') &&
     o.estimator &&
