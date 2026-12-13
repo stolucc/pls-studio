@@ -1203,8 +1203,16 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   }
   # Ordered categorical indicators (thresholds, polychoric correlations) and FIML.
   ordered <- unname(n$iv[intersect(unlist(req$model$ordered), n$all_inds)])
+  # (WLSMV with continuous indicators, which the app allows with a warning: lavaan 0.7 fits it by DWLS only when
+  # told the data are not ordinal, and otherwise stops)
   extra <- paste0(
-    if (length(ordered)) sprintf(", ordered = %s", ps_q(ordered)) else "",
+    if (length(ordered)) {
+      sprintf(", ordered = %s", ps_q(ordered))
+    } else if (isTRUE(req$estimator %in% c("WLSMV", "ULSMV"))) {
+      ", ordered = FALSE"
+    } else {
+      ""
+    },
     ps_lavaan_missing(req$missing)
   )
   if (!is.null(cluster_var)) extra <- paste0(extra, sprintf(", cluster = \"%s\"", cluster_var))

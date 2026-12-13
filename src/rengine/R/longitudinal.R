@@ -13,10 +13,10 @@ ps_long_frame <- function(req, cols) {
   list(data = df, v = setNames(v, cols), back = setNames(cols, v))
 }
 
-#' lavaan options for the estimator and missing values.
-ps_long_options <- function(req) {
+#' lavaan options for the estimator and missing values. `what`: the analysis, for the refusal.
+ps_long_options <- function(req, what = "Longitudinal models") {
   est <- req$estimator %||% "ML"
-  if (!est %in% c("ML", "MLR")) stop("Longitudinal models use the ML or MLR estimator.")
+  if (!est %in% c("ML", "MLR")) stop(sprintf("%s use the ML or MLR estimator.", what))
   # (fiml: lavaan handles the missing values (FIML, pairwise, two-stage), so no rows are dropped beforehand)
   info <- req$information
   if (!is.null(info) && !(identical(info, "observed") && est == "ML")) {

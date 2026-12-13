@@ -176,4 +176,10 @@ describe('the APIM (lavaan)', () => {
     expect(script).toContain('k := p/a');
     expect(script).toContain('X1 =~ NA*sat_g1_f + lx1*sat_g1_f');
   }, 300_000);
+
+  it('refuses another estimator (a request from a file) in the APIM’s own name, not “Longitudinal models …”', async () => {
+    await expect(
+      apimR(commitment(), { ...LATENT, estimator: 'MLM' as ApimInput['estimator'] }),
+    ).rejects.toThrow('APIM models use the ML or MLR estimator.');
+  }, 300_000);
 });

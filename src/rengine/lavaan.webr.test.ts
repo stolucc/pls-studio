@@ -66,3 +66,22 @@ it('CB-SEM with the mean-replacement setting drops incomplete rows instead (and 
   expect(fiml.n).toBe(rows);
   expect(fiml.warnings.join(' ')).not.toMatch(/Mean replacement/);
 }, 600_000);
+
+it('WLSMV with continuous indicators (allowed with a warning) is fitted by DWLS, not stopped by lavaan 0.7', async () => {
+  // (lavaan 0.7 stops with "Estimator WLSMV is typically used with categorical data only" unless ordered = FALSE;
+  // every CB-SEM card failed on such a model)
+  const c = cases.find((k) => k.name === 'cov_lavaan_bollen_ml')!;
+  const data = loadData(c);
+  const spec = toSpec(c);
+  const wlsmv = await estimateCbLavaan(data, spec, 'casewise', 'WLSMV');
+  const ml = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+  expect(wlsmv.converged).toBe(true);
+  expect(wlsmv.fit.chisqScaled).toBeDefined();
+  // (both consistent: on these 75 cases the standardised estimates differ by sampling error only, up to 0.13)
+  wlsmv.estimates.forEach((e, k) =>
+    expect(Math.abs(e.std - ml.estimates[k].std), `${e.lhs} ${e.op} ${e.rhs}`).toBeLessThan(0.2),
+  );
+  expect(await cbScriptLavaan(data, spec, 'casewise', 'WLSMV')).toContain(
+    'estimator = "WLSMV", ordered = FALSE',
+  );
+}, 600_000);

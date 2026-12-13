@@ -55,7 +55,7 @@ ps_alignment <- function(req_json, export = FALSE) {
   }
   f <- ps_inv_factors(req, group)
   if (group %in% unlist(f$inds)) stop("The grouping column is an indicator of the factor.")
-  o <- ps_long_options(req)
+  o <- ps_long_options(req, "Alignment and its configural fits")
   num <- function(x, what, lo, hi) {
     v <- ps_number(x, what)
     if (v < lo || v > hi) stop(sprintf("The %s must be between %s and %s.", what, lo, hi))
@@ -467,7 +467,7 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
   alpha <- ps_number(req$alpha %||% 0.05, "significance level")
   if (alpha <= 0 || alpha >= 1) stop("The significance level must be between 0 and 1.")
   free <- isTRUE(req$free)
-  o <- ps_long_options(req)
+  o <- ps_long_options(req, "MIMIC DIF models")
   s <- f$fv
   items <- f$iv[[1]]
   x <- unname(f$fr$v[cov])

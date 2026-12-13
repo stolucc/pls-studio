@@ -161,7 +161,7 @@ ps_apim <- function(req_json, export = FALSE) {
   }
   dist <- !identical(req$dyads, "indistinguishable")
   fr <- ps_long_frame(req, unlist(cols, use.names = FALSE))
-  o <- ps_long_options(req)
+  o <- ps_long_options(req, "APIM models")
   v <- lapply(cols, function(cs) unname(fr$v[cs]))
   # Latent variables are named X1, X2, Y1, Y2 (never a column's name); an observed one is its column.
   lv_names <- function(s) {
