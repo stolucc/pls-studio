@@ -206,14 +206,24 @@ ps_pathmox <- function(req_json, export = FALSE) {
     col <- v[[s[["column"]]]]
     labs <- unlist(s[["labels"]])
     ord <- unlist(s[["order"]])
-    if (!length(labs)) labs <- as.character(sort(unique(fr$data[[col]])))
+    # The values that stand for the categories: a categorical column holds the codes 1, 2, ... of its labels; a
+    # numeric one (a 0/1 dummy, say) sends its own values, which the labels name in the same order.
+    vals <- unlist(s[["values"]])
+    if (!length(labs)) {
+      vals <- sort(unique(fr$data[[col]][!is.na(fr$data[[col]])]))
+      labs <- as.character(vals)
+    }
+    if (length(vals) && (!is.numeric(vals) || length(vals) != length(labs) || anyDuplicated(vals) || !all(is.finite(vals)))) {
+      stop("Invalid category values in the request.")
+    }
+    codes <- if (length(vals)) as.numeric(vals) else seq_along(labs)
     lev <- if (length(ord)) ord else seq_along(labs)
     if (length(ord) && (!setequal(ord, seq_along(labs)))) {
       stop("Invalid category order in the request.")
     }
     sprintf(
       "catvar$%s <- factor(data$%s, levels = %s, labels = %s, ordered = %s)", col, col,
-      paste(deparse(as.integer(lev)), collapse = ""), ps_q(labs[lev]), if (isTRUE(s[["ordered"]])) "TRUE" else "FALSE"
+      paste(deparse(codes[lev], control = "digits17"), collapse = ""), ps_q(labs[lev]), if (isTRUE(s[["ordered"]])) "TRUE" else "FALSE"
     )
   }))
   body <- c(

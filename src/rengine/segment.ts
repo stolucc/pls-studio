@@ -112,12 +112,17 @@ export const rebusScriptR = (
   input: RebusInput,
 ) => rScript('ps_rebus', rebusRequest(data, spec, options, input), 'plspm');
 
-/** A categorical segmentation variable for PATHMOX: its category names, nominal or ordered (with their order, 1-based codes). */
+/**
+ * A categorical segmentation variable for PATHMOX: its category names, nominal or ordered (with their order, 1-based
+ * positions in `labels`). `values`: the numbers that stand for the categories in a column without categories (a 0/1
+ * dummy); set by pathmoxRequest, a categorical column holds the codes 1, 2, ... of its labels.
+ */
 export interface PathmoxSegment {
   column: string;
   labels: string[];
   ordered: boolean;
   order?: number[];
+  values?: number[];
 }
 export interface PathmoxInput {
   segments: PathmoxSegment[];
@@ -164,9 +169,22 @@ export function pathmoxRequest(
     if (j < 0) throw new Error(`“${c}” is not in the dataset.`);
     return Array.from(data.cols[j], (v) => (Number.isNaN(v) ? null : v));
   });
+  // A numeric column (no categories) is split by its own values, which its labels name in ascending order.
+  const segments = input.segments.map((s) => {
+    if (data.categories?.[s.column]) return s;
+    const j = data.names.indexOf(s.column);
+    const values = [...new Set(Array.from(data.cols[j]).filter((v) => !Number.isNaN(v)))].sort(
+      (a, b) => a - b,
+    );
+    if (s.labels.length === values.length) return { ...s, values };
+    // (the column's values changed since the card was set up: name them by themselves, in ascending order)
+    const { order: _stale, ...rest } = s;
+    return { ...rest, labels: values.map(String), values };
+  });
   return {
     ...req,
     ...input,
+    segments,
     data: { names: [...req.data.names, ...extra], cols: [...req.data.cols, ...cols] },
   };
 }

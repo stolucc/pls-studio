@@ -39,17 +39,21 @@ const spec: ModelSpec = {
   ],
 };
 
-it('the csibank tree equals genpathmox', async () => {
+async function csibank() {
   const raw = await rCall<{
     names: string[];
     cols: (number | null)[][];
     levels?: Record<string, string[]>;
   }>('ps_dataset', { package: 'genpathmox', name: 'csibank', na: [] }, 'genpathmox');
-  const data = {
+  return {
     names: raw.names,
     cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
     ...categoriesOf(raw.levels),
   };
+}
+
+it('the csibank tree equals genpathmox', async () => {
+  const data = await csibank();
   const cat = data.categories!;
   const ordered = (col: string, order: string[]): PathmoxSegment => ({
     column: col,
@@ -83,4 +87,49 @@ it('the csibank tree equals genpathmox', async () => {
   expect(
     await pathmoxScriptR(data, spec, options, { segments, alpha: 0.05, depth: 2, size: 0.1 }),
   ).toContain('pmx <- pls.pathmox(');
+}, 900_000);
+
+it('splits a numeric column by its own values: Gender and Region recoded as numbers give the same tree', async () => {
+  // Gender as a 0/1 dummy and Region as 10, 20, 30, without categories: the codes the card sees for a numeric
+  // column. (Read as the codes 1, 2, ... of categories, a 0/1 dummy lost its zeros and named its ones "0".)
+  const data = await csibank();
+  const { Gender: _g, Region: _r, ...categories } = data.categories!;
+  const recode = (name: string, f: (v: number) => number) => {
+    const j = data.names.indexOf(name);
+    data.cols[j] = data.cols[j].map((v) => (Number.isNaN(v) ? v : f(v)));
+  };
+  recode('Gender', (v) => v - 1);
+  recode('Region', (v) => 10 * v);
+  const values = (name: string) =>
+    [...new Set(Array.from(data.cols[data.names.indexOf(name)]))].sort((a, b) => a - b).map(String);
+  const cat = data.categories!;
+  const ordered = (col: string, order: string[]): PathmoxSegment => ({
+    column: col,
+    labels: cat[col],
+    ordered: true,
+    order: order.map((l) => cat[col].indexOf(l) + 1),
+  });
+  const segments: PathmoxSegment[] = [
+    { column: 'Gender', labels: values('Gender'), ordered: false },
+    ordered('Age', ['<=25', '26-35', '36-45', '46-55', '56-65', '>=66']),
+    ordered('Education', ['Unfinished', 'Elementary', 'Highschool', 'Undergrad', 'Graduated']),
+    { column: 'Occupation', labels: cat.Occupation, ordered: false },
+    { column: 'Region', labels: values('Region'), ordered: false },
+  ];
+  const options = {
+    scheme: 'path' as const,
+    consistent: true,
+    tolerance: 1e-7,
+    maxIter: 300,
+    missing: 'casewise' as const,
+  };
+  const r = await pathmoxR({ ...data, categories }, spec, options, {
+    segments,
+    alpha: 0.05,
+    depth: 2,
+    size: 0.1,
+  });
+  expect(r.nodes.map((n) => n.size)).toEqual(ref.sizes);
+  r.splits.forEach((s, i) => expect(s.f).toBeCloseTo(ref.splitF[i], 3));
+  for (const imp of r.importance) expect(imp.ranking).toBeCloseTo(ref.importance[imp.variable], 6);
 }, 900_000);
