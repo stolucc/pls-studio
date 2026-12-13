@@ -555,3 +555,30 @@ describe('regularised SEM (lslx)', () => {
     await expect(regsemR(call, { ...DOC, deltas: [0.5] })).rejects.toThrow(/convexity/);
   }, 900_000);
 });
+
+// The recorded regularised-SEM requests on the corpus's small data (scripts/security/corpus.jsonl): lslx converges
+// at no penalty level, and its own "PL estimate under EACH penalty level is derived under nonconverged result ...
+// please set 'include_faulty = TRUE'" stop told the user to change an option the card does not have.
+it('regularised SEM that converges at no penalty level is refused in words, not by lslx’s message', async () => {
+  const reqs = readFileSync(
+    join(__dirname, '..', '..', 'scripts', 'security', 'corpus.jsonl'),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l) as { call: string; req: string })
+    .filter((c) => c.call === 'ps_cb_regsem(req)')
+    .map((c) => JSON.parse(c.req) as unknown);
+  const messages = await Promise.all(
+    reqs.map((r) =>
+      rCall('ps_cb_regsem', r, 'lslx').then(
+        () => '',
+        (e: Error) => e.message,
+      ),
+    ),
+  );
+  expect(
+    messages.some((m) => m.includes('did not converge to a proper solution at any penalty level')),
+  ).toBe(true);
+  expect(messages.filter((m) => /include_faulty|PL estimate/.test(m))).toEqual([]);
+}, 900_000);
