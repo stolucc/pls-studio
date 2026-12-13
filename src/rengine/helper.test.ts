@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testTimeout } from '../testTimeout';
 
 vi.mock('./runtime', () => ({
   withR: vi.fn(async () => {
@@ -724,21 +725,25 @@ describe('helper self-update', () => {
     expect(await checkHelperUpdate()).toBeNull();
   });
 
-  it('starts the update, then waits for the restarted helper', async () => {
-    store.set('pls-studio.helper.token', TOKEN);
-    const { updateHelper } = await import('./helper');
-    let healthCalls = 0;
-    handler = (path, init) => {
-      if (path === '/update') {
-        expect(init.method).toBe('POST');
-        return { body: { updated: true, from: '0.1.9', to: '0.2.0' } };
-      }
-      if (path === '/health') return ++healthCalls < 2 ? 'down' : { body: { ok: true } }; // restarting, then up
-      throw new Error(path);
-    };
-    expect(await updateHelper(20_000)).toBe('0.2.0');
-    expect(healthCalls).toBe(2);
-  }, 30_000);
+  it(
+    'starts the update, then waits for the restarted helper',
+    async () => {
+      store.set('pls-studio.helper.token', TOKEN);
+      const { updateHelper } = await import('./helper');
+      let healthCalls = 0;
+      handler = (path, init) => {
+        if (path === '/update') {
+          expect(init.method).toBe('POST');
+          return { body: { updated: true, from: '0.1.9', to: '0.2.0' } };
+        }
+        if (path === '/health') return ++healthCalls < 2 ? 'down' : { body: { ok: true } }; // restarting, then up
+        throw new Error(path);
+      };
+      expect(await updateHelper(20_000)).toBe('0.2.0');
+      expect(healthCalls).toBe(2);
+    },
+    testTimeout(30_000),
+  );
 
   it('reports why the helper did not update (its own message)', async () => {
     store.set('pls-studio.helper.token', TOKEN);

@@ -20,6 +20,7 @@ import {
 import { mulberry32 } from './stats';
 import type { Dataset, ModelSpec } from './types';
 import { near } from '../validation/record';
+import { testTimeout } from '../testTimeout';
 
 const ROOT = join(__dirname, '..', '..');
 const ref = JSON.parse(
@@ -139,79 +140,87 @@ describe('parcels in the model', () => {
     expect(parcelItemsOf('mean(a, b)')).toEqual(['a', 'b']);
     expect(parcelItemsOf('a + b')).toBeNull();
   });
-  it('vary over random allocations as semTools::parcelAllocation finds', async () => {
-    const { data, spec, computed } = parcelled(
-      Object.fromEntries(F.map((f) => [f, ref.balance2[f]])),
-      'Q',
-    );
-    const r = await allocationVariability(data, spec, parcelTargets(spec, computed), {
-      allocations: 100,
-      seed: 12345,
-    });
-    expect(r.allocations + r.failed).toBe(100);
-    const row = (k: string) => r.fit.find((x) => x.label === k)!;
-    // (different random allocations: the averages agree to within a fraction of their spread)
-    for (const [mine, theirs] of [
-      ['CFI', 'cfi'],
-      ['χ²', 'chisq'],
-      ['RMSEA', 'rmsea'],
-      ['SRMR', 'srmr'],
-    ] as const) {
-      const t = ref.allocation2[theirs];
-      near(
-        `${mine}: mean over allocations (within half an SD; random)`,
-        row(mine).mean,
-        t.Avg,
-        0.5 * t.SD,
+  it(
+    'vary over random allocations as semTools::parcelAllocation finds',
+    async () => {
+      const { data, spec, computed } = parcelled(
+        Object.fromEntries(F.map((f) => [f, ref.balance2[f]])),
+        'Q',
       );
-      near(`${mine}: SD over allocations (within 35%; random)`, row(mine).sd, t.SD, 0.35 * t.SD);
-    }
-    expect(r.estimates.map((e) => e.label)).toContain('A ↔ C');
-  }, 300_000);
+      const r = await allocationVariability(data, spec, parcelTargets(spec, computed), {
+        allocations: 100,
+        seed: 12345,
+      });
+      expect(r.allocations + r.failed).toBe(100);
+      const row = (k: string) => r.fit.find((x) => x.label === k)!;
+      // (different random allocations: the averages agree to within a fraction of their spread)
+      for (const [mine, theirs] of [
+        ['CFI', 'cfi'],
+        ['χ²', 'chisq'],
+        ['RMSEA', 'rmsea'],
+        ['SRMR', 'srmr'],
+      ] as const) {
+        const t = ref.allocation2[theirs];
+        near(
+          `${mine}: mean over allocations (within half an SD; random)`,
+          row(mine).mean,
+          t.Avg,
+          0.5 * t.SD,
+        );
+        near(`${mine}: SD over allocations (within 35%; random)`, row(mine).sd, t.SD, 0.35 * t.SD);
+      }
+      expect(r.estimates.map((e) => e.label)).toContain('A ↔ C');
+    },
+    testTimeout(300_000),
+  );
 });
 
 describe('the example card', () => {
-  it('is the reference model, and states what the app computes', async () => {
-    const { PACKAGE_EXAMPLES, exampleModel } = await import('../examples/packages');
-    const { DEFAULT_SETTINGS, toSpec } = await import('../model/project');
-    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'parcels-bfi')!;
-    expect(ex.computed!.filter((c) => /^7 - /.test(c.expr)).map((c) => c.name)).toEqual(
-      (ref.reversed as string[]).map((k) => `${k}r`),
-    );
-    for (const f of F)
-      expect(
-        ex.computed!.filter((c) => c.name.startsWith(`${f}_P`)).map((c) => parcelItemsOf(c.expr)),
-      ).toEqual(ref.balance[f].parcels);
-    const { data, spec, computed } = parcelled(
-      Object.fromEntries(F.map((f) => [f, ref.balance[f].parcels])),
-      'P',
-    );
-    expect(toSpec(exampleModel(ex)).constructs.map((k) => k.indicators)).toEqual(
-      spec.constructs.map((k) => k.indicators),
-    );
-    const r = await allocationVariability(
-      data,
-      { ...spec, covariances: toSpec(exampleModel(ex)).covariances },
-      parcelTargets(spec, computed),
-      { allocations: 100, seed: DEFAULT_SETTINGS.seed },
-    );
-    const cfi = r.fit.find((x) => x.label === 'CFI')!,
-      x2 = r.fit.find((x) => x.label === 'χ²')!,
-      ac = r.estimates.find((x) => x.label === 'A ↔ C')!;
-    for (const v of [
-      ref.itemFit.cfi,
-      cfi.current,
-      cfi.min,
-      cfi.max,
-      cfi.mean,
-      x2.min,
-      x2.max,
-      ac.min,
-      ac.max,
-    ])
-      expect(ex.shows).toContain(v.toFixed(3));
-    expect(ex.shows).toContain(`${Math.round(cfi.percentile * 100)}%`);
-  }, 300_000);
+  it(
+    'is the reference model, and states what the app computes',
+    async () => {
+      const { PACKAGE_EXAMPLES, exampleModel } = await import('../examples/packages');
+      const { DEFAULT_SETTINGS, toSpec } = await import('../model/project');
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'parcels-bfi')!;
+      expect(ex.computed!.filter((c) => /^7 - /.test(c.expr)).map((c) => c.name)).toEqual(
+        (ref.reversed as string[]).map((k) => `${k}r`),
+      );
+      for (const f of F)
+        expect(
+          ex.computed!.filter((c) => c.name.startsWith(`${f}_P`)).map((c) => parcelItemsOf(c.expr)),
+        ).toEqual(ref.balance[f].parcels);
+      const { data, spec, computed } = parcelled(
+        Object.fromEntries(F.map((f) => [f, ref.balance[f].parcels])),
+        'P',
+      );
+      expect(toSpec(exampleModel(ex)).constructs.map((k) => k.indicators)).toEqual(
+        spec.constructs.map((k) => k.indicators),
+      );
+      const r = await allocationVariability(
+        data,
+        { ...spec, covariances: toSpec(exampleModel(ex)).covariances },
+        parcelTargets(spec, computed),
+        { allocations: 100, seed: DEFAULT_SETTINGS.seed },
+      );
+      const cfi = r.fit.find((x) => x.label === 'CFI')!,
+        x2 = r.fit.find((x) => x.label === 'χ²')!,
+        ac = r.estimates.find((x) => x.label === 'A ↔ C')!;
+      for (const v of [
+        ref.itemFit.cfi,
+        cfi.current,
+        cfi.min,
+        cfi.max,
+        cfi.mean,
+        x2.min,
+        x2.max,
+        ac.min,
+        ac.max,
+      ])
+        expect(ex.shows).toContain(v.toFixed(3));
+      expect(ex.shows).toContain(`${Math.round(cfi.percentile * 100)}%`);
+    },
+    testTimeout(300_000),
+  );
 });
 
 describe('allocation guards', () => {

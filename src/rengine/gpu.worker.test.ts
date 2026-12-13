@@ -8,6 +8,7 @@ import { mergeBootstrap, runRange } from '../engine/bootstrap';
 import { parseCsv } from '../engine/dataset';
 import { DEFAULT_OPTIONS, type ModelSpec } from '../engine/types';
 import { gpuBootstrap, gpuPlan, type GpuRequest } from './gpu';
+import { testTimeout } from '../testTimeout';
 
 const root = join(__dirname, '..', '..');
 const python = join(root, 'helper', 'gpusrc', '.venv', 'bin', 'python');
@@ -57,31 +58,40 @@ describe.skipIf(!existsSync(python))('the real GPU worker', () => {
       { from: 'Image', to: 'Loyalty' },
     ],
   };
-  it('answers with the browser engine’s draws, which merge to the same intervals', async () => {
-    const boot = { samples: 40, seed: 5, interval: 'bca' as const, inadmissible: 'drop' as const };
-    const plan = gpuPlan(data, spec, DEFAULT_OPTIONS, boot, 2, 'double');
-    const { parts, precision } = await gpuBootstrap(plan, undefined, askWorker);
-    expect(precision).toBe('float64');
-    expect(parts[0].jack).toBeDefined();
-    expect(parts[1].jack).toBeUndefined();
-    const native = runRange({
-      job: 'pls',
-      data,
-      spec,
-      options: DEFAULT_OPTIONS,
-      seed: 5,
-      start: 0,
-      end: 40,
-      jackknife: true,
-    });
-    const a = mergeBootstrap(parts, 0.95);
-    const b = mergeBootstrap([native], 0.95);
-    expect(a.interval).toBe('bca');
-    expect(a.stats.map((s) => s.key)).toEqual(b.stats.map((s) => s.key));
-    a.stats.forEach((s, i) => {
-      expect(s.original).toBeCloseTo(b.stats[i].original, 10);
-      expect(s.ciLow).toBeCloseTo(b.stats[i].ciLow, 10);
-      expect(s.ciHigh).toBeCloseTo(b.stats[i].ciHigh, 10);
-    });
-  }, 60_000);
+  it(
+    'answers with the browser engine’s draws, which merge to the same intervals',
+    async () => {
+      const boot = {
+        samples: 40,
+        seed: 5,
+        interval: 'bca' as const,
+        inadmissible: 'drop' as const,
+      };
+      const plan = gpuPlan(data, spec, DEFAULT_OPTIONS, boot, 2, 'double');
+      const { parts, precision } = await gpuBootstrap(plan, undefined, askWorker);
+      expect(precision).toBe('float64');
+      expect(parts[0].jack).toBeDefined();
+      expect(parts[1].jack).toBeUndefined();
+      const native = runRange({
+        job: 'pls',
+        data,
+        spec,
+        options: DEFAULT_OPTIONS,
+        seed: 5,
+        start: 0,
+        end: 40,
+        jackknife: true,
+      });
+      const a = mergeBootstrap(parts, 0.95);
+      const b = mergeBootstrap([native], 0.95);
+      expect(a.interval).toBe('bca');
+      expect(a.stats.map((s) => s.key)).toEqual(b.stats.map((s) => s.key));
+      a.stats.forEach((s, i) => {
+        expect(s.original).toBeCloseTo(b.stats[i].original, 10);
+        expect(s.ciLow).toBeCloseTo(b.stats[i].ciLow, 10);
+        expect(s.ciHigh).toBeCloseTo(b.stats[i].ciHigh, 10);
+      });
+    },
+    testTimeout(60_000),
+  );
 });

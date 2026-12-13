@@ -18,6 +18,7 @@ import { SELF_CHECK_IDS } from './selfCheck';
 import { builtinDefinition } from './textbook';
 import { ESTIMATE_LEVELS, isEstimateComparison, type Evidence } from './types';
 import { kindComparisons } from './useEvidence';
+import { testTimeout } from '../testTimeout';
 
 const root = join(__dirname, '..', '..');
 const evidence = JSON.parse(
@@ -77,18 +78,22 @@ describe('the validation evidence', () => {
       expect(exampleCheck(ex.id)!.definition, `${ex.id} ${STALE}`).toBe(definitionHash(ex));
   });
 
-  it('each built-in example is the one its evidence was recorded for', async () => {
-    const { data, model } = makeSample();
-    expect(exampleCheck('customer')!.definition, `customer ${STALE}`).toBe(
-      definitionHash(builtinDefinition({ model, data })),
-    );
-    for (const [id, b] of Object.entries(BUILTIN)) {
-      const ex = (await b.make())(DEFAULT_SETTINGS);
-      expect(exampleCheck(id)!.definition, `${id} ${STALE}`).toBe(
-        definitionHash(builtinDefinition(ex)),
+  it(
+    'each built-in example is the one its evidence was recorded for',
+    async () => {
+      const { data, model } = makeSample();
+      expect(exampleCheck('customer')!.definition, `customer ${STALE}`).toBe(
+        definitionHash(builtinDefinition({ model, data })),
       );
-    }
-  }, 60_000);
+      for (const [id, b] of Object.entries(BUILTIN)) {
+        const ex = (await b.make())(DEFAULT_SETTINGS);
+        expect(exampleCheck(id)!.definition, `${id} ${STALE}`).toBe(
+          definitionHash(builtinDefinition(ex)),
+        );
+      }
+    },
+    testTimeout(60_000),
+  );
 
   it('the self-check examples carry their digests', () => {
     for (const id of SELF_CHECK_IDS)
