@@ -264,6 +264,24 @@
         "pA": 1.79392889987362e-08,
         "pB": {}
       }
+    },
+    "mlr": {
+      "three": {
+        "chisq": 85.3055217699727,
+        "chisq.scaled": 87.1316033622459,
+        "df.scaled": 24,
+        "pvalue.scaled": 4.27843283024032e-09,
+        "cfi.robust": 0.929863935697508,
+        "rmsea.robust": 0.0924986213707127
+      },
+      "one": {
+        "chisq": 312.264159376546,
+        "chisq.scaled": 315.832441472371,
+        "df.scaled": 27,
+        "pvalue.scaled": 0,
+        "cfi.robust": 0.675955608939798,
+        "rmsea.robust": 0.187452206612007
+      }
     }
   },
   "epc": {

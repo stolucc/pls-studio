@@ -6,7 +6,8 @@
 #    removed by a fixed rule (x1 missing in every 5th row, x5 in rows 3, 10, 17, ...).
 #  - discriminant validity: semTools::discriminantValidity at the cutoffs .8, .9 and 1 and merged, on the HS CFA
 #    and Political Democracy's measurement model;
-#  - comparing models: nonnest2's vuongtest / icci (documented lavaan example) and lavTestNET / lavTestLRT;
+#  - comparing models: nonnest2's vuongtest / icci (documented lavaan example) and lavTestNET / lavTestLRT; under
+#    MLR each model's scaled test and robust CFI and RMSEA;
 #  - the EPC-based judgement: semTools::epcEquivFit (its help page's one-factor model; the HS CFA, other settings).
 # Run: Rscript scripts/validation/cbdiag.R  (writes src/engine/__fixtures__/cbdiag/reference.json)
 suppressPackageStartupMessages({
@@ -137,6 +138,11 @@ compare <- list(
     net12 = net$nested[1, 2],
     lrt = list(chisq = lrt[["Chisq diff"]][2], df = lrt[["Df diff"]][2], p = lrt[["Pr(>Chisq)"]][2]),
     vuong = vt(vuongtest(fit, one_f, nested = TRUE))
+  ),
+  # The nested pair under MLR: each model's scaled test and robust CFI and RMSEA (as the Model tab shows them)
+  mlr = lapply(
+    list(three = cfa(hs_model, data = hs, estimator = "MLR"), one = cfa("g =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9", data = hs, estimator = "MLR")),
+    function(f) as.list(fitMeasures(f, c("chisq", "chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "rmsea.robust")))
   )
 )
 

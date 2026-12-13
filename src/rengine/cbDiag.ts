@@ -315,6 +315,12 @@ export interface ModelFit {
   logl: number | null;
   aic: number | null;
   bic: number | null;
+  /** Under MLR or MLM: the scaled test and the robust CFI and RMSEA (absent otherwise, and in older results). */
+  chisqScaled?: number | null;
+  dfScaled?: number | null;
+  pvalueScaled?: number | null;
+  cfiRobust?: number | null;
+  rmseaRobust?: number | null;
 }
 export interface CompareModelsResult {
   /** Model 1: the diagram; model 2: the saved alternative. */
@@ -366,6 +372,15 @@ const fitOf = (f: any): ModelFit => ({
   logl: rNum(f?.logl),
   aic: rNum(f?.aic),
   bic: rNum(f?.bic),
+  ...(f && 'chisq.scaled' in f
+    ? {
+        chisqScaled: rNum(f['chisq.scaled']),
+        dfScaled: rNum(f['df.scaled']),
+        pvalueScaled: rNum(f['pvalue.scaled']),
+        cfiRobust: rNum(f['cfi.robust']),
+        rmseaRobust: rNum(f['rmsea.robust']),
+      }
+    : {}),
 });
 const noteOf = (t: any): TestNote => ({ error: str(t?.error), notes: rStrings(t?.notes) });
 const bool = (v: unknown) => (typeof v === 'boolean' ? v : null);

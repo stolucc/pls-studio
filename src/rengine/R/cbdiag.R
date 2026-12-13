@@ -315,8 +315,14 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
     return(ps_script("Comparing two models: NET, chi-square difference, Vuong's tests (lavaan, nonnest2)", c("lavaan", "nonnest2"), b1$inputs, body, report))
   }
   env <- ps_run(body, b1$inputs)
+  # Under MLR or MLM also the scaled test and the robust CFI and RMSEA, as the Model tab shows them
   fm <- function(f) {
-    m <- fitMeasures(f, c("npar", "chisq", "df", "pvalue", "cfi", "rmsea", "srmr", "logl", "aic", "bic"))
+    all <- fitMeasures(f)
+    keys <- c(
+      "npar", "chisq", "df", "pvalue", "cfi", "rmsea", "srmr", "logl", "aic", "bic",
+      "chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "rmsea.robust"
+    )
+    m <- all[intersect(keys, names(all))]
     as.list(setNames(as.numeric(m), names(m)))
   }
   why <- function(x, notes) list(error = if (is.character(x)) ps_flat(paste(x, collapse = " ")) else NULL, notes = I(ps_flat(unique(notes))))

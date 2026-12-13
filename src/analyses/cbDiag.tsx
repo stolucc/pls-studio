@@ -698,8 +698,8 @@ export function CompareModelsView({ r }: { r: CompareModelsResult }) {
   const f1 = r.fit1;
   const f2 = r.fit2;
   const fitRow = (label: string, k: keyof ModelFit, d = 3, lower = false): Row => {
-    const a = f1[k];
-    const b = f2[k];
+    const a = f1[k] ?? null;
+    const b = f2[k] ?? null;
     // Which model's value to bold (lower is better): 1, 2, or 0 for neither.
     let better = 0;
     if (lower && a !== null && b !== null && a !== b) better = a < b ? 1 : 2;
@@ -758,6 +758,8 @@ export function CompareModelsView({ r }: { r: CompareModelsResult }) {
   }
   const ci = (lo: number | null, hi: number | null) =>
     c(lo !== null && hi !== null ? `[${fmt(lo, 2)}, ${fmt(hi, 2)}]` : null);
+  // MLR or MLM: the scaled test and the robust indices beside the ML ones
+  const robust = f1.chisqScaled != null || f2.chisqScaled != null;
   const treatedAs = v.nested ? 'nested' : 'non-nested';
   const decidedBy = r.nestedChoice === 'auto' ? 'from the nesting test' : 'as chosen';
   const rNotes = [...v.notes, ...ic.notes];
@@ -771,11 +773,20 @@ export function CompareModelsView({ r }: { r: CompareModelsResult }) {
         columns={['', 'Model 1 (diagram)', 'Model 2 (alternative)']}
         rows={[
           fitRow('Free parameters', 'npar', 0),
-          fitRow('χ²', 'chisq'),
+          fitRow(robust ? 'χ² (ML)' : 'χ²', 'chisq'),
           fitRow('df', 'df', 0),
-          fitRow('p', 'pvalue', 4),
-          fitRow('CFI', 'cfi'),
-          fitRow('RMSEA', 'rmsea'),
+          fitRow(robust ? 'p (ML)' : 'p', 'pvalue', 4),
+          ...(robust
+            ? [
+                fitRow('χ² (scaled)', 'chisqScaled'),
+                fitRow('df (scaled)', 'dfScaled', 3),
+                fitRow('p (scaled)', 'pvalueScaled', 4),
+              ]
+            : []),
+          fitRow(robust ? 'CFI (ML)' : 'CFI', 'cfi'),
+          ...(robust ? [fitRow('CFI (robust)', 'cfiRobust')] : []),
+          fitRow(robust ? 'RMSEA (ML)' : 'RMSEA', 'rmsea'),
+          ...(robust ? [fitRow('RMSEA (robust)', 'rmseaRobust')] : []),
           fitRow('SRMR', 'srmr'),
           fitRow('Log-likelihood', 'logl', 2),
           fitRow('AIC', 'aic', 2, true),

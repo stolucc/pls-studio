@@ -106,6 +106,42 @@ it('model comparison: fit, NET verdict and Vuong rows', () => {
   expect(t).toContain('Model 2 is nested in model 1');
   expect(t).toContain('Vuong’s test for nested models');
   expect(t).toContain('nested models');
+  // ML: plain labels, no scaled rows
+  expect(t).toContain('RMSEA');
+  expect(t).not.toContain('(scaled)');
+  expect(t).not.toContain('(ML)');
+});
+
+it('compare models under MLR: the scaled test and robust indices beside the ML χ², each labelled', () => {
+  const fit = (chisq: number, scaled: number) => ({
+    npar: 21,
+    chisq,
+    df: 24,
+    pvalue: 0.001,
+    cfi: 0.93,
+    rmsea: 0.09,
+    'chisq.scaled': scaled,
+    'df.scaled': 24,
+    'pvalue.scaled': 0.0001,
+    'cfi.robust': 0.929,
+    'rmsea.robust': 0.0925,
+  });
+  const r = parseCompareModels({
+    fit1: fit(85.31, 87.13),
+    fit2: fit(312.26, 315.83),
+    n: 301,
+    net: { nested12: null, nested21: true, reason12: '', reason21: '', crit: 1e-7 },
+    lrt: { chisq: 227, df: 3, p: 1e-49, method: '' },
+    vuong: { nested: true, stat: 227, pA: 1e-8 },
+    icci: { error: 'nested models' },
+    nestedChoice: 'auto',
+    engine: { ...engine, lavaan: '0.7-3' },
+  });
+  expect(r.fit1.chisqScaled).toBe(87.13);
+  const t = render(<CompareModelsView r={r} />);
+  for (const label of ['χ² (ML)', 'χ² (scaled)', 'p (scaled)', 'CFI (robust)', 'RMSEA (robust)'])
+    expect(t).toContain(label);
+  expect(t).toContain('315.83');
 });
 
 it('EPC judgement: the summary and only the flagged parameters by default', () => {

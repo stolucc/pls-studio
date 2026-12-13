@@ -352,6 +352,27 @@ describe('comparing two models (lavTestNET, lavTestLRT, nonnest2)', () => {
     expect(s).toContain('vt <- try_test(vuongtest(fit_1, fit_2, nested = nested))');
     expect(s).toContain('nested <- TRUE');
     expect(s).toContain('fit_2 <- sem(model_2,');
+    // Under ML the table has no scaled test.
+    expect(r.fit1.chisqScaled).toBeUndefined();
+  }, 900_000);
+
+  it('under MLR each model’s scaled test and robust CFI and RMSEA beside the ML χ² (lavaan’s fitMeasures)', async () => {
+    const one: ModelSpec = {
+      constructs: [F('g', ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'])],
+      paths: [],
+    };
+    const r = await compareModelsR(call({ estimator: 'MLR' }), one, 'auto');
+    for (const [fit, ref] of [
+      [r.fit1, REF.compare.mlr.three],
+      [r.fit2, REF.compare.mlr.one],
+    ] as const) {
+      expect(fit.chisq).toBeCloseTo(ref.chisq, 6);
+      expect(fit.chisqScaled!).toBeCloseTo(ref['chisq.scaled'], 6);
+      expect(fit.dfScaled).toBe(ref['df.scaled']);
+      expect(fit.pvalueScaled!).toBeCloseTo(ref['pvalue.scaled'], 10);
+      expect(fit.cfiRobust!).toBeCloseTo(ref['cfi.robust'], 8);
+      expect(fit.rmseaRobust!).toBeCloseTo(ref['rmsea.robust'], 8);
+    }
   }, 900_000);
 
   it('refuses models on different observed variables and non-ML estimators', async () => {
