@@ -432,15 +432,34 @@ export function loadCards(cards: Card[]) {
   });
 }
 
-/** Whether options equal those of a run, ignoring options that only change the display. */
-function sameOptions(t: { display?: string[] }, options: unknown, ran: string): boolean {
-  if (!t.display?.length) return JSON.stringify(options) === ran;
+/** JSON with every object's keys sorted, so equal values give equal strings whatever order keys were set in. */
+function sortedJson(v: unknown): string {
+  return JSON.stringify(v, (_, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : x,
+  );
+}
+
+/**
+ * Whether options equal those of a run, ignoring options that only change the display. Both sides pass through
+ * parseOptions first: a reopened project holds the parsed options (persist.ts), the run the form's raw object, and
+ * the two may differ in key order or in defaults the parser leaves out, with the same meaning.
+ */
+export function sameOptions(
+  t: { display?: string[]; parseOptions: (raw: unknown) => unknown },
+  options: unknown,
+  ran: string,
+): boolean {
   try {
-    const strip = (o: unknown) =>
-      JSON.stringify(
-        Object.fromEntries(Object.entries(o as object).filter(([k]) => !t.display!.includes(k))),
+    const canonical = (o: unknown) => {
+      const parsed = t.parseOptions(o) ?? o;
+      if (!t.display?.length || !parsed || typeof parsed !== 'object') return sortedJson(parsed);
+      return sortedJson(
+        Object.fromEntries(Object.entries(parsed).filter(([k]) => !t.display!.includes(k))),
       );
-    return strip(options) === strip(JSON.parse(ran));
+    };
+    return canonical(options) === canonical(JSON.parse(ran));
   } catch {
     return false;
   }

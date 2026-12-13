@@ -13,6 +13,7 @@ import { parseCsv } from '../engine/dataset';
 import { estimatePls } from '../engine/pls';
 import { DEFAULT_SETTINGS, toSpec, type Construct, type ModelState } from '../model/project';
 import { ANALYSIS_TYPES } from './registry';
+import { sameOptions } from './store';
 import type { AnalysisCtx, AnalysisType } from './types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -346,5 +347,17 @@ describe('every field of every card’s form sets options that survive parseOpti
       expect(at(parsed, p), `parseOptions changed ${p.join('.')}`).toEqual(
         at(JSON.parse(JSON.stringify(next)), p),
       );
+  });
+});
+
+// A result is current while the card's options equal those saved when it ran (store.ts, sameOptions). Opening a
+// project parses the options again (parseOptions), which may reorder keys or leave out empty defaults: the reopened
+// options must still count as the same, or every reopened result shows as stale ("The options changed since this ran").
+describe('options from a saved project count as the options the result ran with', () => {
+  it.each([...variants, ...buttonVariants].map((v) => [v.key, v] as const))('%s', (_, v) => {
+    const saved = JSON.stringify(v.options);
+    const reopened = v.card.parseOptions(JSON.parse(saved));
+    expect(reopened, 'parseOptions rejected the options').not.toBeNull();
+    expect(sameOptions(v.card, reopened, saved)).toBe(true);
   });
 });

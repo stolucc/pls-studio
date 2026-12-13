@@ -210,6 +210,20 @@ describe('running a card', () => {
     expect(r.values).toBeInstanceOf(Float64Array);
     expect(status(m).state).toBe('current');
   });
+
+  it('keeps a result current when the reopened options differ only in what the parser drops', async () => {
+    const m = addAnalysis('test-mean')!;
+    setOptions(m, { note: '', col: 'x' }); // (a form's object: other key order, a field the parser leaves out)
+    await runCard(m);
+    const s = useStore.getState();
+    const text = serializeProject(s.model, s.settings, s.data, s.dataInfo, null, a().cards);
+    loadCards(parseCards(parseProject(text).analyses));
+    expect(card(m).options).toEqual({ col: 'x' });
+    await unpackCard(m);
+    expect(status(m).state).toBe('current');
+    setOptions(m, { col: 'y' });
+    expect(status(m)).toEqual({ state: 'stale', why: 'The options changed since this ran.' });
+  });
 });
 
 describe('cards from files and collaborators', () => {
