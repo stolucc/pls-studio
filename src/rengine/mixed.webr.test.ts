@@ -4,12 +4,15 @@
 // Native lme4 1.1-37 / lcmm 2.2.1; webR lme4 2.0-6 / lcmm 2.2.2.
 // Run with npm run test:webr.
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import commonR from './R/common.R?raw';
-import { gmmR, gmmScriptR, lmmR, lmmScriptR, type LmmInput } from './mixed';
+import { gmmR, gmmScriptR, lmmR, lmmScriptR, type GmmInput, type LmmInput } from './mixed';
+import { helperLibrary } from './nativeR';
 import { callJson, withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -282,4 +285,48 @@ describe('growth mixture models (lcmm)', () => {
     });
     expect(ok.models[1].logLik).toBeLessThan(0);
   }, 900_000);
+
+  // (desktop R only: Rscript runs the exported script as a user would; its report gave summarytable the list of the
+  // larger models as one argument, and the script stopped at "length of 'dimnames' [1] not equal to array extent")
+  it.runIf(process.env.PS_NATIVE_R)(
+    'the exported script runs and its summary table shows the app’s BICs',
+    async () => {
+      const input: GmmInput = {
+        format: 'long',
+        subject: 'ID',
+        time: 'Time',
+        outcome: 'Y',
+        covariates: ['X1'],
+        shape: 'linear',
+        random: 'slope',
+        classes: [1, 2, 3],
+        nrep: 50,
+        seed: 1,
+      };
+      const r = await gmmR(hlme, input);
+      const dir = mkdtempSync(join(tmpdir(), 'ps-gmm-'));
+      try {
+        writeFileSync(join(dir, 'script.R'), await gmmScriptR(hlme, input));
+        const libs = [helperLibrary(), process.env.R_LIBS].filter(Boolean).join(':');
+        const out = execFileSync('Rscript', ['--vanilla', 'script.R'], {
+          cwd: dir,
+          env: { ...process.env, R_LIBS: libs },
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+        for (const m of r.models) {
+          // (row: name, G, loglik, npm, BIC, ...)
+          const row = out.split('\n').find((l) => l.startsWith(`classes_${m.k} `));
+          expect(row, `k = ${m.k}`).toBeDefined();
+          const [, g, , npm, bic] = row!.trim().split(/\s+/);
+          expect(Number(g)).toBe(m.k);
+          expect(Number(npm)).toBe(m.npar);
+          expect(Number(bic)).toBeCloseTo(m.bic, 2);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    900_000,
+  );
 });

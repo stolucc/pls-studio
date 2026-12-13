@@ -923,7 +923,13 @@ ps_gmm <- function(req_json, export = FALSE) {
     return(ps_script(
       "Growth mixture model (lcmm::hlme)", "lcmm", inputs, body,
       c(
-        "summarytable(fits[[1]], fits[-1], which = c(\"G\", \"loglik\", \"npm\", \"BIC\", \"SABIC\", \"entropy\", \"%class\"))",
+        # (summarytable takes each model as its own argument, its row named by the argument: the list fits[-1] as
+        # one argument stopped it)
+        sprintf("classes_%d <- fits[[\"%d\"]]", ks, ks),
+        sprintf(
+          "summarytable(%s, which = c(\"G\", \"loglik\", \"npm\", \"BIC\", \"SABIC\", \"entropy\", \"%%class\"))",
+          paste(sprintf("classes_%d", ks), collapse = ", ")
+        ),
         "lapply(fits, summary)"
       )
     ))
