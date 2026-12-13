@@ -31,6 +31,9 @@ ps_long_options <- function(req) {
 }
 
 ps_long_fit <- function(fit) {
+  if (!isTRUE(lavaan::lavInspect(fit, "converged"))) {
+    stop("The model did not converge, so it has no fit to report (a small sample, or a model the data do not identify).")
+  }
   fm <- lavaan::fitMeasures(fit)
   keep <- intersect(c(
     "npar",
@@ -418,6 +421,7 @@ ps_riclpm <- function(req_json, export = FALSE) {
       "lcmsr <- '", paste0("  ", c(trajectories, spec(FALSE))), "'",
       ri_lines,
       call("fit", "lcmsr", FALSE), call("fit_riclpm", "riclpm"),
+      ps_converged_code("list(`LCM-SR` = fit, `RI-CLPM` = fit_riclpm)"),
       "# Not nested (the RI-CLPM's occasion means are free): compare by information criteria.",
       "compare <- fitMeasures(fit_riclpm, c(\"aic\", \"bic\")) - fitMeasures(fit, c(\"aic\", \"bic\"))"
     )
@@ -429,6 +433,7 @@ ps_riclpm <- function(req_json, export = FALSE) {
       "# The traditional cross-lagged panel model: the same without random intercepts.",
       "clpm <- '", paste0("  ", spec(FALSE)), "'",
       call("fit", "riclpm"), call("fit_clpm", "clpm"),
+      ps_converged_code("list(`RI-CLPM` = fit, CLPM = fit_clpm)"),
       "# Do the random intercepts improve fit? (Their variances lie on the boundary: conservative test.)",
       "compare <- lavTestLRT(fit_clpm, fit)"
     )

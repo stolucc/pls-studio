@@ -901,7 +901,7 @@
     },
     "converged": true,
     "maxRelDiff": 3.93968850712803e-15,
-    "elapsed": 1.785
+    "elapsed": 1.767
   },
   "bcfa": {
     "parameters": [
@@ -1775,7 +1775,7 @@
   },
   "sources": {
     "src/rengine/R/common.R": "c331673d3ca71cc356c34c0b76d64c98",
-    "src/rengine/R/longitudinal.R": "2ae0186cf1dbc26f99ce54fc4390a9f3",
+    "src/rengine/R/longitudinal.R": "8e76d4234bb83a104e49a89e112e7678",
     "src/rengine/R/regression.R": "0960cade46a390983c4aad6e796a6220",
     "src/rengine/R/tests.R": "abfc3c287ad6656b43c63aee055d2a3b",
     "src/rengine/R/lavaan.R": "faa2cca7fbda73925ffc9b36a6c65928",

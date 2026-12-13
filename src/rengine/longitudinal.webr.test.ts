@@ -107,4 +107,19 @@ describe('RI-CLPM', () => {
     },
     600_000,
   );
+
+  it('a model that did not converge: says so instead of failing inside lavaan', async () => {
+    // (the first 30 panel cases: the RI-CLPM does not converge; fitMeasures stopped with lavaan's "fit measures not
+    // available if model did not converge")
+    const small = { ...panel, cols: panel.cols.map((c) => c.slice(0, 30)) };
+    await expect(
+      riclpmR(small, {
+        x: ['x1', 'x2', 'x3', 'x4'],
+        y: ['y1', 'y2', 'y3', 'y4'],
+        equal: false,
+        estimator: 'ML',
+        missing: 'casewise',
+      }),
+    ).rejects.toThrow(/The RI-CLPM model did not converge, so the models cannot be compared/);
+  }, 600_000);
 });
