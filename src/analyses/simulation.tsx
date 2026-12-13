@@ -2211,8 +2211,9 @@ export const mcAnalysis: AnalysisType<McDesign, McSummaryRow[]> = {
       if (d.missing.pls === 'casewise' && d.estimators.some((e) => e.method !== 'cb'))
         return 'In the wave-missing design every case misses a wave, so casewise deletion leaves no cases: choose mean replacement for PLS-SEM.';
     }
-    if (wlsmv && d.ordinal && d.missing && d.missing.rate > 0 && d.missing.cb === 'fiml')
-      return 'lavaan has no FIML for ordinal indicators (WLSMV): choose casewise deletion for CB-SEM.';
+    // (continuous indicators too: lavaan refuses missing = "ml" with WLSMV whatever the data)
+    if (wlsmv && d.missing && d.missing.rate > 0 && d.missing.cb === 'fiml')
+      return 'lavaan has no FIML for WLSMV: choose casewise deletion for CB-SEM.';
     if (
       d.missing &&
       d.missing.rate > 0 &&

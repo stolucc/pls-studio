@@ -241,6 +241,9 @@ ps_mc_body <- function(req) {
   # (std.lv: every loading free, the factor variances fixed at 1 instead)
   cbm <- c(vapply(seq_along(spec$constructs), function(j) paste(cv[[j]], "=~", ps_marked(ind(j), free_first = std_lv)), ""), cross_free, reg, zero_cov)
   ordinal_est <- function(e) categorised && (isTRUE(e$ordinal) || (is.null(e$ordinal) && identical(e$estimator, "WLSMV")))
+  if (miss$rate > 0 && identical(miss$cb, "ml") && any(vapply(req$estimators, function(e) identical(e$estimator, "WLSMV"), TRUE))) {
+    stop("lavaan has no FIML for WLSMV: choose casewise deletion for CB-SEM.")
+  }
   # Parcels (Bandalos 2002): a CB-SEM run on a parceling estimates the model with each parceled construct measured
   # by its parcels, the means of groups of its items (pc1, pc2, ...); estimated cross-loadings of items left as
   # items are kept. (jsonlite reads groups of equal size as a matrix, one group a row.)
@@ -407,8 +410,12 @@ ps_mc_body <- function(req) {
         # (ULS on categories analysed as ordinal: lavaan's ULSMV, robust standard errors and a mean-and-variance
         # adjusted test, Rhemtulla et al.'s cat-LS)
         if (ordinal_est(e) && identical(e$estimator, "ULS")) "ULSMV" else e$estimator,
-        # Ordinal indicators analysed as ordinal: polychoric correlations (WLSMV by default; else the categories as numbers)
-        paste0(if (ordinal_est(e)) ", ordered = vars" else "", if (std_lv) ", std.lv = TRUE" else "")
+        # Ordinal indicators analysed as ordinal: polychoric correlations (WLSMV by default; else the categories as numbers).
+        # (WLSMV on continuous data: lavaan 0.7 fits it by DWLS only when told the data are not ordinal, else stops)
+        paste0(
+          if (ordinal_est(e)) ", ordered = vars" else if (identical(e$estimator, "WLSMV")) ", ordered = FALSE" else "",
+          if (std_lv) ", std.lv = TRUE" else ""
+        )
       )
     }
   }))

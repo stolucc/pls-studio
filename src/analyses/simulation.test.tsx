@@ -841,7 +841,12 @@ describe('Monte Carlo card', () => {
       ...d,
       missing: { rate: 0.1, mechanism: 'MCAR' as const, pls: 'mean' as const, cb: 'fiml' as const },
     };
-    expect(t.blocked(fiml, r)).toMatch(/no FIML for ordinal/);
+    expect(t.blocked(fiml, r)).toMatch(/no FIML for WLSMV/);
+    // (continuous indicators too: lavaan refuses missing = "ml" with WLSMV whatever the data)
+    const { ordinal: _o, ...continuous } = fiml;
+    expect(t.blocked(continuous, r)).toBe(
+      'lavaan has no FIML for WLSMV: choose casewise deletion for CB-SEM.',
+    );
     const out = renderToStaticMarkup(
       <t.Options options={d} set={() => {}} ctx={ctx()} disabled={false} />,
     );

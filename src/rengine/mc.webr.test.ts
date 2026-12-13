@@ -312,6 +312,26 @@ it('ordinal indicators: WLSMV (polychoric) recovers the latent path; ML on the c
   expect(Math.abs(at('CB-WLSMV').mean - 0.5)).toBeLessThan(Math.abs(at('CB-ML').mean - 0.5));
 }, 900_000);
 
+it('continuous indicators: WLSMV (DWLS on the covariances) converges and recovers the path, as ML does', async () => {
+  // (lavaan 0.7 fits WLSMV on continuous data only with ordered = FALSE; without it every replication failed)
+  const cont: McDesign = {
+    ...design,
+    estimators: [
+      { id: 'CB-ML', method: 'cb', estimator: 'ML' },
+      { id: 'CB-WLSMV', method: 'cb', estimator: 'WLSMV' },
+    ],
+    replications: 20,
+  };
+  const rows = summariseMc(cont, [await runMcChunkR(cont, 300, 0, 20)]);
+  const at = (id: string) =>
+    rows.find((r) => r.estimator === id && r.param.key === 'path:Trust:Loyalty')!;
+  expect(at('CB-WLSMV').failed).toBe(0);
+  expect(Math.abs(at('CB-WLSMV').mean - at('CB-ML').mean)).toBeLessThan(0.02);
+  expect(await mcScriptR(cont)).toContain(
+    'estimator = "WLSMV", missing = cb_missing, ordered = FALSE',
+  );
+}, 900_000);
+
 it('parcels (Bandalos 2002): lavaan fits the parcels’ model on the same samples; indicators’ own thresholds, none: continuous', async () => {
   const parceled: McDesign = {
     ...design,
