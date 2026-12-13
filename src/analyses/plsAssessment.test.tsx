@@ -5,6 +5,7 @@ import {
   alternativeSpec,
   assessmentCard,
   blindfoldAnalysis,
+  ccaAnalysis,
   compareAnalysis,
   groupsAnalysis,
   plsModelBlocked,
@@ -237,4 +238,21 @@ describe('the group comparison view', () => {
     expect(html).toContain('p (two-sided)');
     expect(html).toContain('two-sided 2·min(p, 1 − p)');
   });
+});
+
+// (CCA estimates composites only; with PLSc on in the Model settings the card said nothing about not using it)
+it('the CCA card says when the PLSc setting does not apply', () => {
+  const hint = (consistent: boolean) => {
+    const ctx = {
+      data: null,
+      info: null,
+      settings: { ...DEFAULT_SETTINGS, consistent },
+      pls: null,
+      projectName: 'p',
+    } as unknown as AnalysisCtx;
+    const O = ccaAnalysis.Options;
+    return renderToStaticMarkup(<O options={{}} set={() => {}} ctx={ctx} disabled={false} />);
+  };
+  expect(hint(true)).toContain('the PLSc setting does not apply here');
+  expect(hint(false)).not.toContain('PLSc');
 });

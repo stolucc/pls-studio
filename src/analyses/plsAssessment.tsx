@@ -1213,6 +1213,8 @@ export const ccaAnalysis: AnalysisType<Record<string, never>, CcaResult> = {
       test of overall fit (SRMR, dULS, dG) and the weights, loadings and VIFs. Bootstrap samples{' '}
       {ccaCfg(ctx.settings).samples} and {Math.round(ctx.settings.confidence * 100)}% intervals from
       the Model settings.
+      {ctx.settings.consistent &&
+        ' CCA tests composites, so it uses standard PLS: the PLSc setting does not apply here.'}
     </Hint>
   ),
   View: ({ result }) => <CcaView r={result} />,
