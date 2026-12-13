@@ -87,16 +87,22 @@ describe('MatchIt on lalonde', () => {
       const data = await load();
       const r = await matchR(data, { ...base, ...options } as MatchInput);
       const n = ref[key];
+      // (Mahalanobis distances on lalonde's discrete covariates tie: 23 of the 185 treated have two nearest controls
+      // at the same distance, and which one greedy matching takes turns on the last bit of the arithmetic, which
+      // differs between webR's reference BLAS and desktop R's. The matched samples then differ by a few equally near
+      // controls: the counts, the balance of the binary covariates and the effect stay the same, the balance of the
+      // continuous ones moves by up to 0.003 and the standard error by 0.05%.)
+      const tied = key === 'nearestMahalanobis';
       r.counts.forEach((x, i) => expect(x.treated, `${key} counts ${i}`).toBeCloseTo(n.nn[i], 8));
       for (const [k, v] of Object.entries(n.diffAfter as Record<string, number>)) {
         const name = k === 'distance' ? 'Propensity score' : k;
         expect(r.balance.find((b) => b.variable === name)!.diffAfter, `${key} ${k}`).toBeCloseTo(
           v,
-          6,
+          tied ? 2 : 6,
         );
       }
       expect(r.effect!.est, `${key} effect`).toBeCloseTo(n.effect.est, 4);
-      expect(r.effect!.se / n.effect.se, `${key} SE`).toBeCloseTo(1, 6);
+      expect(r.effect!.se / n.effect.se, `${key} SE`).toBeCloseTo(1, tied ? 2 : 6);
       expect(r.standardErrors).toBe(errors);
     },
     900_000,
