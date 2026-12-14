@@ -91,6 +91,25 @@ for (ident in c("marker", "unit")) {
     sep = ""
   )
 }
+# Plausible values (save.lvs) are drawn after the MCMC with R's random numbers, apart from Stan's seed: the same
+# request gives the same draws, whatever R's random state was before (it was not seeded; the draws changed per run).
+# (blavaan draws them for ordinal indicators, as Mplus's ex11.7, from R's random numbers: here the scales cut in three)
+pv_req <- fromJSON(req("marker"), simplifyVector = FALSE)
+pv_req$data$cols <- unname(lapply(x, function(v) as.numeric(cut(v, quantile(v, c(0, 1 / 3, 2 / 3, 1)), include.lowest = TRUE))))
+pv_req$model$ordered <- as.list(names(x))
+pv_req$burnin <- 250
+pv_req$sample <- 250
+pv_req$plausible <- 5
+pv_run <- function(state) {
+  set.seed(state)
+  runif(1)
+  fromJSON(ps_bsem(toJSON(pv_req, auto_unbox = TRUE, digits = NA)), simplifyVector = FALSE)$plausible
+}
+pv1 <- pv_run(1)
+pv2 <- pv_run(2)
+if (!identical(pv1, pv2)) stop("plausible values differ between two runs of the same request")
+out$plausible <- list(draws = pv1$draws, repeated = TRUE, mean = pv1$mean)
+cat("plausible values: the same draws from the same request, whatever R's random state\n")
 # (the app's R code this ran, each file's MD5: src/rengine/bsem.test.ts fails once one of them changes)
 out$sources <- as.list(tools::md5sum(ps_sources))
 out$versions <- list(

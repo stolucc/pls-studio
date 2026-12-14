@@ -964,6 +964,9 @@ ps_bsem <- function(req_json, export = FALSE) {
     "n.chains = %d, burnin = %d, sample = %d, seed = %d, std.lv = %s%s, bcontrol = list(cores = %d)",
     chains, burnin, sample, seed, if (ident == "unit") "TRUE" else "FALSE", fit_args, cores
   )
+  # (blavaan draws the factor scores for save.lvs after the MCMC with R's random numbers, which its seed, Stan's,
+  # does not set: without set.seed the plausible values changed from run to run)
+  pv_seed <- if (npv > 0) sprintf("set.seed(%d)  # the factor scores' draws (save.lvs)", seed)
   # Loadings: Mplus's N(0, 5) when every indicator is ordinal (with approximate invariance), else N(0, 1000^2)
   all_ordinal <- all(b$n$all_inds %in% names(b$n$iv)[b$n$iv %in% ordered])
   lambda_prior <- if (length(wiggle) && length(ordered) && all_ordinal) "normal(0,2.2360680)" else "normal(0,1000)"
@@ -1028,10 +1031,11 @@ ps_bsem <- function(req_json, export = FALSE) {
           )
         },
         lp_lines,
+        pv_seed,
         sprintf("fit <- bsem(pt, data = data, %s)", run)
       )
     } else {
-      sprintf("fit <- bsem(model, data = data, %s)", run)
+      c(pv_seed, sprintf("fit <- bsem(model, data = data, %s)", run))
     },
     "pt <- parTable(fit)",
     "draws <- do.call(rbind, lapply(blavInspect(fit, \"mcmc\", add.defined = TRUE), as.matrix))",

@@ -189,6 +189,11 @@ describe('native check of the help page’s model (desktop R)', () => {
       get('unit', 'visual', '=~', 'x2') / (get('marker', 'visual', '=~', 'x2') * sd),
     ).toBeCloseTo(1, 1);
   });
+  // (blavPredict draws them with R's random numbers, which blavaan's seed does not set: they changed per run)
+  it('plausible values: the same request gives the same draws, whatever R’s random state', () => {
+    expect(ref.plausible.repeated).toBe(true);
+    expect(ref.plausible.draws).toBe(5);
+  });
 });
 
 describe('the card’s Bayesian options (Mplus’s priors, MODEL PRIORS, approximate invariance, LOOP, plausible values)', () => {
