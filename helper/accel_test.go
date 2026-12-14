@@ -180,21 +180,45 @@ func TestAccelPool_GivesUpOnAWorkerThatStopsAnswering(t *testing.T) {
 
 // macOS cleans its temporary folder of files not used for a few days: the replacement of a worker that died
 // writes the worker's files again instead of starting from a directory without them.
+// The temporary folder's cleaners take the worker's files (and on macOS and Linux the directory too); a replacement
+// worker writes them again. Windows does not delete a directory that a running process works in, and its cleaners
+// skip it, so there only the files go.
 func TestAccelPool_ReplacementSurvivesTempCleanup(t *testing.T) {
-	p := fakePool(t, "cpu")
-	if err := os.RemoveAll(p.dir); err != nil {
-		t.Fatal(err)
+	cleanups := map[string]func(dir string) error{
+		"the files": func(dir string) error {
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				return err
+			}
+			for _, e := range entries {
+				if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
 	}
-	_, _ = p.call(context.Background(), "die", nil, "auto")
-	p.waitReady()
-	if st := p.status(); len(st.Accelerators) != 1 {
-		t.Fatalf("no replacement worker: %+v", st)
+	if runtime.GOOS != "windows" {
+		cleanups["the directory"] = os.RemoveAll
 	}
-	if _, err := p.call(context.Background(), "probe", nil, "auto"); err != nil {
-		t.Fatalf("after the cleanup: %v", err)
-	}
-	if fi, err := os.Stat(p.dir); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
-		t.Fatalf("worker directory: %v %v", fi, err)
+	for what, clean := range cleanups {
+		t.Run(what, func(t *testing.T) {
+			p := fakePool(t, "cpu")
+			if err := clean(p.dir); err != nil {
+				t.Fatal(err)
+			}
+			_, _ = p.call(context.Background(), "die", nil, "auto")
+			p.waitReady()
+			if st := p.status(); len(st.Accelerators) != 1 {
+				t.Fatalf("no replacement worker: %+v", st)
+			}
+			if _, err := p.call(context.Background(), "probe", nil, "auto"); err != nil {
+				t.Fatalf("after the cleanup: %v", err)
+			}
+			if fi, err := os.Stat(p.dir); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+				t.Fatalf("worker directory: %v %v", fi, err)
+			}
+		})
 	}
 }
 
