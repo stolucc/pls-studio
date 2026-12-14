@@ -157,6 +157,7 @@ ps_cpa_build <- function(req) {
     body <- c(
       "suppressPackageStartupMessages({ library(manymome); library(lavaan) })",
       ps_cb_missing_code(req$missing),
+      ps_constant_code("data", unname(n$iv[n$all_inds]), n$all_inds, "These variables have a single value in the analysed cases"),
       if (length(scoring)) c("# Scale scores: the mean of each scale's items", scoring),
       sprintf("level <- %s", format(ps_number(req$confidence %||% 0.95, "confidence level"))),
       "# Latent variables (measurement) and one equation per outcome (structure)",
@@ -186,6 +187,8 @@ ps_cpa_build <- function(req) {
   body <- c(
     "suppressPackageStartupMessages(library(manymome))",
     ps_missing_code(req$missing),
+    "# (a variable with one value has no effect to estimate: lm leaves its coefficient NA)",
+    ps_constant_code("data", unname(n$iv[n$all_inds]), n$all_inds, "These variables have a single value in the analysed cases"),
     if (length(scoring)) c("# Scale scores: the mean of each scale's items", scoring),
     sprintf("level <- %s", format(ps_number(req$confidence %||% 0.95, "confidence level"))),
     "# One OLS regression per outcome",

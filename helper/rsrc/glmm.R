@@ -119,6 +119,14 @@ ps_glmm <- function(req_json, export = FALSE) {
       if (length(categorical)) "d <- droplevels(d)  # (a category no complete case has gets no dummy)"
     )
   }
+  # (lme4 stops with "grouping factors must have > 1 sampled level", GLMMadaptive with a singular matrix)
+  prep <- c(
+    prep,
+    sprintf(
+      "if (length(unique(d[[\"%s\"]])) < 2) stop(\"A mixed model needs two or more clusters (persons in wide data); the analysed cases have one.\")",
+      idv
+    )
+  )
   if (family %in% c("poisson", "negbin", "zip", "zinb")) {
     prep <- c(
       prep,

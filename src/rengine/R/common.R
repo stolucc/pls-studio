@@ -478,6 +478,20 @@ ps_constant_code <- function(frame, safe, own, says) {
   )
 }
 
+#' Whether text `m` contains `x` as a whole word (not inside a longer name: "a" is not in "values").
+ps_names_word <- function(x, m) {
+  at <- gregexpr(x, m, fixed = TRUE)[[1]]
+  if (at[1] < 0) return(FALSE)
+  word <- function(ch) grepl("[[:alnum:]_.]", ch)
+  any(vapply(at, function(p) {
+    before <- if (p > 1) substr(m, p - 1, p - 1) else ""
+    after <- substr(m, p + nchar(x), p + nchar(x) + 1)
+    # (a full stop ends a sentence unless a name goes on after it: "B." vs "x.10")
+    continues <- grepl("^([[:alnum:]_]|\\.[[:alnum:]_])", after)
+    !(nzchar(before) && word(before)) && !continues
+  }, TRUE))
+}
+
 #' The columns of the analysed data (`inputs`' data frames) with fewer than two distinct values, by their own names.
 ps_constant_columns <- function(inputs) {
   frames <- Filter(is.data.frame, inputs)
@@ -498,7 +512,7 @@ ps_run <- function(lines, inputs) {
   tryCatch(ps_run_lines(lines, env, function(m) warn <<- c(warn, m)), error = function(e) {
     constant <- ps_constant_columns(inputs)
     # (none, or the message names them already: a refusal of the script's own, ps_constant_code)
-    if (!length(constant) || all(vapply(constant, grepl, TRUE, conditionMessage(e), fixed = TRUE))) stop(e)
+    if (!length(constant) || all(vapply(constant, ps_names_word, TRUE, conditionMessage(e)))) stop(e)
     # (a hint, not a verdict: a constant column can be legitimate, as the first occasion's time scores)
     stop(sprintf(
       "%s (%s %s the same value in every row, or no values: a variable of the model that does not vary cannot be analysed; leave it out, or check the data.)",

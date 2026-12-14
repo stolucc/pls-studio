@@ -885,6 +885,13 @@ ps_gmm <- function(req_json, export = FALSE) {
   body <- c(
     "suppressPackageStartupMessages(library(lcmm))", prep,
     "long <- long[complete.cases(long), ]",
+    "# (a time, outcome or covariate with one value leaves no trajectory or effect to estimate)",
+    ps_constant_code(
+      "long[, setdiff(names(long), \"id\"), drop = FALSE]",
+      c("time", "y", unname(fr$v[covs])),
+      c(if (long) req[["time"]] else "the time scores", if (long) req$outcome else "the measures", covs),
+      "These variables have a single value in the analysed cases"
+    ),
     "# Enough persons for classes (the id must identify persons). Two rows of one person at the same",
     "# time are allowed (e.g. times in whole weeks) but often mean the id column is not the person.",
     # (The column name is written as an escaped R string literal.)
@@ -1096,6 +1103,13 @@ ps_gmm_wide <- function(req_json, export = FALSE) {
     sprintf(
       "d <- data[complete.cases(data[, %s]), , drop = FALSE]  # persons with every occasion and covariate",
       ps_q(unique(c(m, cv, wv)))
+    ),
+    "# (an occasion or covariate with one value leaves no variance or effect to estimate)",
+    ps_constant_code(
+      sprintf("d[, %s, drop = FALSE]", ps_q(unique(c(m, cv, wv)))),
+      unique(c(m, cv, wv)),
+      fr$back[unique(c(m, cv, wv))],
+      "These variables have a single value in the analysed persons"
     ),
     sprintf(
       "Y <- d[, %s]; X <- d[, %s, drop = FALSE]; W <- d[, %s, drop = FALSE]",

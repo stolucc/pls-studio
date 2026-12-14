@@ -82,6 +82,7 @@ ps_endo <- function(req_json, export = FALSE) {
   body <- c(
     if (needs_ivreg) "suppressPackageStartupMessages({ library(ivreg); library(lmtest) })",
     "data <- data[complete.cases(data), ]",
+    ps_constant_code("data", unname(f$fr$v), names(f$fr$v), "These variables have a single value in the complete cases"),
     "# For comparison: ordinary least squares, which assumes the regressors are exogenous.", ols
   )
   pkgs <- if (needs_ivreg) "ivreg" else character(0)

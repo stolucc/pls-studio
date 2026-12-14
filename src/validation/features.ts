@@ -1008,6 +1008,13 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/ggplot': 'none',
   'rengine/htmt2': 'none',
   'rengine/injection': 'none',
+  // (the audit's sweeps: refusals in words, exact result names, invariances; no estimate to compare)
+  'rengine/constantColumn': 'none',
+  'rengine/metamorphic': 'none',
+  'rengine/oneGroup': 'none',
+  'rengine/partialDollar': 'none',
+  // (the built-in engines against lavaan and cSEM on random models: a native entry once the evidence is recorded)
+  'engine/randomModels': 'none',
   'rengine/mplus': 'none',
   'rengine/parallel': 'none',
   'validation/selfCheck': 'examples',

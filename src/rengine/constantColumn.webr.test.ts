@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { rCall, type RPackage } from './bridge';
 import { parseCsv } from '../engine/dataset';
 import { DEFAULT_OPTIONS, type Dataset, type ModelSpec } from '../engine/types';
 import { estimateCbLavaan } from './lavaan';
@@ -93,3 +94,77 @@ it('a failure without a constant column keeps its own message', async () => {
   );
   if (err) expect(err.message).not.toMatch(/same value in every row/);
 }, 600_000);
+
+// Cards whose package stopped with a message that names no column, or ran on: conditional process analysis (JN
+// interval code hit "missing value where TRUE/FALSE needed"), the endogeneity corrections ("argument must be
+// coercible to non-negative integer"), the GLMM with one cluster ("grouping factors must have > 1 sampled level"),
+// both growth mixture models ("incorrect number of dimensions", "singular matrix 'a' in solve") and the missing-data
+// summary, whose hint was dropped because the column "a" was found inside "values". Replays the first recorded
+// request of each with one column made constant.
+const PACKAGE: Record<string, RPackage> = {
+  ps_cpa: 'manymome',
+  ps_endo: 'ivreg',
+  ps_glmm: 'lme4',
+  ps_gmm: 'lcmm',
+  ps_gmm_wide: 'stats',
+  ps_missing: 'misty',
+};
+const CONSTANT: [fn: string, column: string, says: RegExp][] = [
+  [
+    'ps_cpa',
+    'm2',
+    /^These variables have a single value in the analysed cases: m2\. Leave them out\.$/,
+  ],
+  [
+    'ps_endo',
+    'P',
+    /^These variables have a single value in the complete cases: P\. Leave them out\.$/,
+  ],
+  [
+    'ps_glmm',
+    'g',
+    /^A mixed model needs two or more clusters \(persons in wide data\); the analysed cases have one\./,
+  ],
+  [
+    'ps_gmm',
+    'Time',
+    /^These variables have a single value in the analysed cases: Time\. Leave them out\.$/,
+  ],
+  [
+    'ps_gmm_wide',
+    'x',
+    /^These variables have a single value in the analysed persons: x\. Leave them out\.$/,
+  ],
+  ['ps_missing', 'a', /no variance \("a" has the same value in every row/],
+];
+
+type Req = Record<string, any> & { data: { names: string[]; cols: (number | null)[][] } };
+const corpus = readFileSync(
+  join(__dirname, '..', '..', 'scripts', 'security', 'corpus.jsonl'),
+  'utf8',
+)
+  .trim()
+  .split('\n')
+  .map((l) => JSON.parse(l) as { call: string; req: string });
+
+/** The first recorded request of `fn` with `column` set to its first value. */
+function withConstant(fn: string, column: string): Req {
+  const r = JSON.parse(corpus.find((c) => c.call === `${fn}(req)`)!.req) as Req;
+  const j = r.data.names.indexOf(column);
+  const first = r.data.cols[j].find((v) => v !== null);
+  return {
+    ...r,
+    data: {
+      ...r.data,
+      cols: r.data.cols.map((c, i) => (i === j ? c.map((v) => (v === null ? v : first!)) : c)),
+    },
+  };
+}
+
+it.each(CONSTANT)(
+  '%s refuses a constant %s, by its name',
+  async (fn, column, says) => {
+    await expect(rCall(fn, withConstant(fn, column), PACKAGE[fn])).rejects.toThrow(says);
+  },
+  600_000,
+);
