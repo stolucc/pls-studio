@@ -95,3 +95,54 @@ it('the core run in chunks: every line of every core file in exactly one chunk, 
   );
   delete process.env.STRYKER_CHUNK;
 });
+
+it('static mutants: applied at their report location; only the static survivors of each chunk’s own lines', async () => {
+  const { applyMutant, staticSurvivors } = await import('../scripts/mutation/staticMutants.mjs');
+  const source = 'const a = 1;\nconst d = v - paths[i][j];\n';
+  expect(
+    applyMutant(
+      source,
+      { start: { line: 2, column: 11 }, end: { line: 2, column: 26 } },
+      'v + paths[i][j]',
+    ),
+  ).toBe('const a = 1;\nconst d = v + paths[i][j];\n');
+  expect(
+    applyMutant(source, { start: { line: 1, column: 11 }, end: { line: 1, column: 12 } }, '2'),
+  ).toBe('const a = 2;\nconst d = v - paths[i][j];\n');
+  const mutant = (id: string, line: number, status: string, isStatic: boolean) => ({
+    id,
+    static: isStatic,
+    status,
+    mutatorName: 'm',
+    replacement: 'r',
+    location: { start: { line, column: 1 }, end: { line, column: 2 } },
+  });
+  const report = {
+    files: {
+      '/x/src/engine/cbsem.ts': {
+        source: 'S',
+        mutants: [
+          mutant('1', 10, 'Survived', true),
+          mutant('2', 700, 'Survived', true),
+          mutant('3', 700, 'NoCoverage', true),
+          mutant('4', 700, 'Killed', true),
+          mutant('5', 700, 'Survived', false),
+        ],
+      },
+    },
+  };
+  const empty = { files: Object.fromEntries([]) };
+  const { CORE_CHUNKS } = await import('../scripts/mutation/coreChunks.mjs');
+  const found = staticSurvivors((name: string) =>
+    name === 'cbsem-2'
+      ? report
+      : {
+          files: {
+            [`/x/${CORE_CHUNKS.find((c) => c.name === name)!.file}`]: { source: '', mutants: [] },
+            ...empty.files,
+          },
+        },
+  );
+  expect(found.map((m) => m.id)).toEqual(['src/engine/cbsem.ts#2', 'src/engine/cbsem.ts#3']);
+  expect(found[0].source).toBe('S');
+});
