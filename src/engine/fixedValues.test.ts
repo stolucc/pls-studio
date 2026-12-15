@@ -63,7 +63,7 @@ describe('parameters fixed at values', () => {
       );
     }
     // loadings, then regressions (the fixed one among them), then (co)variances
-    const ops = r.estimates.map((e) => e.op);
+    const ops: string[] = r.estimates.map((e) => e.op);
     const last = (op: string) => ops.lastIndexOf(op);
     const first = (op: string) => ops.indexOf(op);
     expect(last('=~')).toBeLessThan(first('~'));
