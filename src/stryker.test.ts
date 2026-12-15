@@ -144,5 +144,18 @@ it('static mutants: applied at their report location; only the static survivors 
         },
   );
   expect(found.map((m) => m.id)).toEqual(['src/engine/cbsem.ts#2', 'src/engine/cbsem.ts#3']);
+  const reader = (name: string) =>
+    name === 'cbsem-2'
+      ? report
+      : {
+          files: {
+            [`/x/${CORE_CHUNKS.find((c) => c.name === name)!.file}`]: { source: '', mutants: [] },
+          },
+        };
+  expect(staticSurvivors(reader, true).map((m) => m.id)).toEqual([
+    'src/engine/cbsem.ts#2',
+    'src/engine/cbsem.ts#3',
+    'src/engine/cbsem.ts#5',
+  ]);
   expect(found[0].source).toBe('S');
 });

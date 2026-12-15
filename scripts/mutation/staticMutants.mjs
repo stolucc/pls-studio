@@ -1,7 +1,8 @@
 // Static mutants of the core engine chunks, checked by hand. Stryker's vitest runner does not apply a mutant to
 // code that runs while a test file loads (an engine call in a describe body), so it reports such "static"
 // mutants as surviving whether a test would kill them or not. This applies each one to a copy of the source and
-// runs the engine's tests: node scripts/mutation/staticMutants.mjs <sandbox dir> [results.jsonl].
+// runs the engine's tests: node scripts/mutation/staticMutants.mjs <sandbox dir> [results.jsonl] [--all]
+// (--all: the dynamic survivors too, whose reported status may be stale; see staticSurvivors).
 // The sandbox is a copy of the repository (src, configs; node_modules linked), so the working tree is never
 // changed. Every result is appended to the JSONL file as soon as it is known; a stopped run resumes after the
 // mutants already there.
@@ -20,9 +21,14 @@ export function applyMutant(source, location, replacement) {
   return source.slice(0, start) + replacement + source.slice(end);
 }
 
-/** The static mutants each chunk reports as surviving or not covered, in its own lines. */
+/**
+ * The static mutants each chunk reports as surviving or not covered, in its own lines; with `all`, every such
+ * mutant (Stryker's incremental mode reused "Survived" from earlier runs although new tests covered the mutant:
+ * admissibility.ts 262 and 403, killed by the current tests, were reported surviving).
+ */
 export function staticSurvivors(
   readReport = (name) => JSON.parse(readFileSync(`${chunkDir}/${name}.mutation.json`, 'utf8')),
+  all = false,
 ) {
   const out = [];
   for (const chunk of CORE_CHUNKS) {
@@ -31,7 +37,7 @@ export function staticSurvivors(
     const [a, b] = chunk.lines ?? [1, Infinity];
     for (const m of report.files[key].mutants) {
       const line = m.location.start.line;
-      if (!m.static || line < a || line > b) continue;
+      if ((!all && !m.static) || line < a || line > b) continue;
       if (m.status !== 'Survived' && m.status !== 'NoCoverage') continue;
       out.push({
         id: `${chunk.file}#${m.id}`,
@@ -48,7 +54,9 @@ export function staticSurvivors(
 
 const main = process.argv[1]?.endsWith('staticMutants.mjs');
 if (main) {
-  const [sandbox, results = join(chunkDir, 'static.jsonl')] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const all = args.includes('--all');
+  const [sandbox, results = join(chunkDir, 'static.jsonl')] = args.filter((a) => a !== '--all');
   if (!sandbox || !existsSync(join(sandbox, 'package.json')))
     throw new Error('Give the sandbox copy of the repository as the first argument.');
   const done = new Set(
@@ -59,7 +67,7 @@ if (main) {
           .map((l) => JSON.parse(l).id)
       : [],
   );
-  const todo = staticSurvivors().filter((m) => !done.has(m.id));
+  const todo = staticSurvivors(undefined, all).filter((m) => !done.has(m.id));
   console.log(`${todo.length} static mutants to check (${done.size} done)`);
   for (const m of todo) {
     const target = join(sandbox, m.file);
