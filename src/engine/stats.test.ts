@@ -69,6 +69,7 @@ describe('stats helpers', () => {
     for (const m of [zeroRow, zeroColumn, notFinite, infinite]) {
       expect(() => invert(m)).toThrow(SingularMatrixError);
     }
+    expect(() => invert(zeroRow)).toThrow('Matrix is singular (perfectly collinear variables).');
   });
   it('transpose of an empty matrix is empty, and of a row is a column', () => {
     expect(transpose([])).toEqual([]);
@@ -116,6 +117,15 @@ describe('positive-definite and eigen helpers', () => {
         [2, 1],
       ]),
     ).toBeNull();
+    // positive semi-definite only (a zero pivot): not positive definite either
+    expect(
+      cholesky([
+        [1, 1],
+        [1, 1],
+      ]),
+    ).toBeNull();
+    // a product with an empty matrix is empty
+    expect(matMul([[]], [])).toEqual([[]]);
   });
   it('symEigen reconstructs and symMatFn gives a square root', () => {
     const { values } = symEigen(A);

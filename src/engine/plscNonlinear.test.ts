@@ -168,6 +168,18 @@ describe('latent moments', () => {
     for (const vars of asked) expect(m(vars)).toBeCloseTo(fresh(vars), 12);
     expect(m([0, 0, 1])).not.toBeCloseTo(m([0, 1, 1]), 6);
   });
+  it('keep the moments of variables 1 and 12 and of 1, 1 and 2 apart (thirteen constructs)', () => {
+    const cols = Array.from({ length: 13 }, (_, v) =>
+      Float64Array.from([1, 2, 3, 4], (k) => Math.sin(v * 3 + k * 7)),
+    );
+    // reliable scores: each moment is the mean product of the scores
+    const mean = (vars: number[]) =>
+      [0, 1, 2, 3].reduce((s, r) => s + vars.reduce((p, v) => p * cols[v][r], 1), 0) / 4;
+    const m = latentMoments(cols, new Array(13).fill(1));
+    expect(m([1, 12])).toBeCloseTo(mean([1, 12]), 14);
+    expect(m([1, 1, 2])).toBeCloseTo(mean([1, 1, 2]), 14);
+    expect(mean([1, 12])).not.toBeCloseTo(mean([1, 1, 2]), 6);
+  });
   it('give a latent variable mean 0, whatever the mean of its scores', () => {
     const shifted = Float64Array.from([1, 2, 3, 4]);
     expect(latentMoments([shifted], [0.8])([0])).toBe(0);
