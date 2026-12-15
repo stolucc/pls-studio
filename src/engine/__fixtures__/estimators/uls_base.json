@@ -20,6 +20,7 @@
     "rmsea.pvalue": 0.00568333308995306,
     "srmr": 0.057709655253445
   },
+  "uls.standard.chisq": 66.170017800615,
   "params": [
     {
       "lhs": "visual",

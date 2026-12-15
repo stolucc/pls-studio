@@ -1,0 +1,86 @@
+{
+  "name": "uls_sat",
+  "model": "sat",
+  "estimator": "ULS",
+  "n": 281,
+  "se": "robust.sem.nt",
+  "test": ["standard", "browne.residual.nt"],
+  "fixed.x": false,
+  "fit": {
+    "chisq": 3.31321580192825e-28,
+    "df": 0,
+    "pvalue": null,
+    "baseline.chisq": 57.8826560798017,
+    "baseline.df": 3,
+    "cfi": 1,
+    "tli": 1,
+    "rmsea": 0,
+    "rmsea.ci.lower": 0,
+    "rmsea.ci.upper": 0,
+    "rmsea.pvalue": null,
+    "srmr": 1.56527804546588e-08
+  },
+  "uls.standard.chisq": 8.08850350995657e-13,
+  "params": [
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x1",
+      "est": 1,
+      "se": 0,
+      "std.all": 0.606959313617011
+    },
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x2",
+      "est": 0.807777491820737,
+      "se": 0.144295746248278,
+      "std.all": 0.492558155688874
+    },
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x3",
+      "est": 1.14205951642184,
+      "se": 0.221785745378802,
+      "std.all": 0.735719817986586
+    },
+    {
+      "lhs": "x1",
+      "op": "~~",
+      "rhs": "x1",
+      "est": 0.896130099183147,
+      "se": 0.122300836885198,
+      "std.all": 0.631600391613567
+    },
+    {
+      "lhs": "x2",
+      "op": "~~",
+      "rhs": "x2",
+      "est": 1.06471614373646,
+      "se": 0.10965137206115,
+      "std.all": 0.757386463264375
+    },
+    {
+      "lhs": "x3",
+      "op": "~~",
+      "rhs": "x3",
+      "est": 0.577756204169582,
+      "se": 0.134431333395799,
+      "std.all": 0.458716349421785
+    },
+    {
+      "lhs": "visual",
+      "op": "~~",
+      "rhs": "visual",
+      "est": 0.522694383958447,
+      "se": 0.133657717183324,
+      "std.all": 1
+    }
+  ],
+  "versions": {
+    "lavaan": "0.7.3",
+    "R": "4.6.2"
+  }
+}

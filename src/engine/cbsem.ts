@@ -1400,9 +1400,11 @@ function browneNT(W: Mat, r: number[], Delta: Mat, n: number): number {
   } catch {
     return NaN;
   }
-  const stat = (n - 1) * (dot(r, Wr) - projected);
-  return stat < 0 && stat > -1e-8 ? 0 : stat;
+  return clipRounding((n - 1) * (dot(r, Wr) - projected));
 }
+
+/** A χ² statistic that rounding left slightly below 0 (a saturated model's F is 0): 0. */
+const clipRounding = (stat: number) => (stat < 0 && stat > -1e-8 ? 0 : stat);
 
 const solveSym = (A: Mat, b: number[]) => invert(A).map((row) => dot(row, b));
 
@@ -1461,7 +1463,10 @@ function inference(
     if (estimator === 'GLS') {
       // lavaan's GLS defaults (se = "standard", test = "standard"): (ΔᵀVΔ)⁻¹ / (N − 1) and (N − 1)·F_GLS.
       const cov = Einv && Einv.map((r) => r.map((v) => v / (n - 1)));
-      return { cov, ts: { chisq: (n - 1) * core.F, baselineChisq: browneNT(Wnt, s, DbLS, n) } };
+      return {
+        cov,
+        ts: { chisq: clipRounding((n - 1) * core.F), baselineChisq: browneNT(Wnt, s, DbLS, n) },
+      };
     }
     // ULS, lavaan ≥ 0.6.17 defaults: se = "robust.sem.nt", the sandwich
     // (ΔᵀΔ)⁻¹ Δᵀ Γ_NT Δ (ΔᵀΔ)⁻¹ / (N − 1) with the normal-theory Γ of the (unbiased) S,
@@ -1475,13 +1480,13 @@ function inference(
       ts: {
         chisq: browneNT(Wnt, r, Delta, n),
         baselineChisq: browneNT(Wnt, s, DbLS, n),
-        ulsChisq: (n - 1) * core.F,
+        ulsChisq: clipRounding((n - 1) * core.F),
       },
     };
   }
 
   // ML family
-  const chisq = n * core.F;
+  const chisq = clipRounding(n * core.F);
   const Sxx = [...xInd].map((a) => [...xInd].map((b) => S[a][b]));
   const logDetSxx = Sxx.length ? logDetPD(cholesky(Sxx)!) : 0;
   const baselineChisq =

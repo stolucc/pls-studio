@@ -46,6 +46,11 @@ const MODELS: Record<string, ModelSpec> = {
     constructs: [...base.constructs, covariate('ageyr'), covariate('grade')],
     paths: [...base.paths, { from: 'ageyr', to: 'visual' }, { from: 'grade', to: 'visual' }],
   },
+  fixedcov: {
+    ...base,
+    covariances: [{ a: 'x4', b: 'x5', kind: 'indicator', fixed: 0.1 }],
+  },
+  sat: { constructs: [factor('visual', ['x1', 'x2', 'x3'])], paths: [] },
 };
 
 /** lavaan's fitMeasures names → CbFit fields. */
@@ -84,7 +89,7 @@ interface LavParam {
 }
 
 /** Every estimate and standard error, and every fit measure lavaan reports, to lavaan's convergence precision. */
-function matchesLavaan(name: string) {
+function matchesLavaan(name: string, skipFit: string[] = []) {
   const r = ref(name);
   const res = estimateCb(data, MODELS[r.model], 'casewise', r.estimator as CbEstimator);
   expect(res.converged).toBe(true);
@@ -102,10 +107,15 @@ function matchesLavaan(name: string) {
     else expect(mine!.se, `fixed ${label}`).toBeNull();
     expect(Math.abs(mine!.std - p['std.all']), `std ${label}`).toBeLessThan(2e-5);
   }
-  for (const [k, v] of Object.entries(r.fit as Record<string, number>)) {
+  for (const [k, v] of Object.entries(r.fit as Record<string, number | null>)) {
     const f = FIT[k];
-    if (!f) continue;
+    if (!f || skipFit.includes(k)) continue;
     const got = res.fit[f] as number;
+    if (v === null) {
+      // not defined by lavaan (df = 0): not a number here either
+      expect(got === undefined || got === null || Number.isNaN(got), `${k}: ${got}`).toBe(true);
+      continue;
+    }
     expect(Math.abs(got - v), `${k}: ${got} vs lavaan ${v}`).toBeLessThan(
       2e-5 * Math.max(1, Math.abs(v)),
     );
@@ -138,6 +148,44 @@ describe('ULS as lavaan 0.7.3 (se = "robust.sem.nt", test = "browne.residual.nt"
     const { res, r } = matchesLavaan('uls_age');
     expect(r['fixed.x']).toBe(false);
     expect(res.estimates.find((e) => e.lhs === 'ageyr' && e.op === '~~')!.se).not.toBeNull();
+  });
+});
+
+describe('a residual covariance held at a non-zero value', () => {
+  // Σ is then not in the span of its derivatives, so Browne's residual statistic depends on the
+  // residuals being s − σ; and the fixed row reports its standardised value.
+  it('ULS: Browne’s test, estimates, SEs and the fixed row’s std as lavaan', () => {
+    const { res } = matchesLavaan('uls_fixedcov');
+    const fixed = res.estimates.find((e) => e.lhs === 'x4' && e.op === '~~' && e.rhs === 'x5')!;
+    expect(fixed.est).toBe(0.1);
+    expect(fixed.se).toBeNull();
+  });
+  it('ML', () => matchesLavaan('ml_fixedcov'));
+});
+
+describe('ULS: the plain statistic (N − 1)·F beside Browne’s', () => {
+  it.each(['uls_base', 'uls_age', 'uls_fixedcov'])('equals lavaan’s test = "standard": %s', (name) => {
+    const r = ref(name);
+    const res = estimateCb(data, MODELS[r.model], 'casewise', 'ULS');
+    expect(res.notes).toContain(
+      'ULS (as lavaan ≥ 0.6.17): standard errors are robust (sandwich with the normal-theory Γ, se = "robust.sem.nt"); ' +
+        'χ² and the fit indices use Browne\'s residual-based test (test = "browne.residual.nt"). ' +
+        `The plain ULS statistic (N − 1)·F = ${r['uls.standard.chisq'].toFixed(3)} has no reference distribution.`,
+    );
+  });
+});
+
+describe('a saturated model (df = 0)', () => {
+  it('ULS: Browne’s statistic 0, not a tiny negative number', () => {
+    const { res } = matchesLavaan('uls_sat');
+    expect(res.fit.chisq).toBeGreaterThanOrEqual(0);
+  });
+  it('MLM: estimates and SEs as lavaan; no scaled test (lavaan prints its χ² of 0 again, with no scaling factor)', () => {
+    const scaled = ['chisq.scaled', 'baseline.chisq.scaled', 'cfi.scaled', 'tli.scaled', 'rmsea.robust'];
+    const { res } = matchesLavaan('mlm_sat', scaled);
+    expect(res.fit.chisq).toBeGreaterThanOrEqual(0);
+    expect(res.fit.scalingFactor).toBeUndefined();
+    expect(res.fit.chisqScaled).toBeUndefined();
   });
 });
 

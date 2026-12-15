@@ -1,0 +1,96 @@
+{
+  "name": "mlm_sat",
+  "model": "sat",
+  "estimator": "MLM",
+  "n": 281,
+  "se": "robust.sem",
+  "test": ["standard", "satorra.bentler"],
+  "fixed.x": false,
+  "fit": {
+    "chisq": 2.49578135935735e-13,
+    "df": 0,
+    "pvalue": null,
+    "baseline.chisq": 109.759609693568,
+    "baseline.df": 3,
+    "cfi": 0.999999999999998,
+    "tli": 1,
+    "rmsea": 0,
+    "rmsea.ci.lower": 0,
+    "rmsea.ci.upper": 0,
+    "rmsea.pvalue": null,
+    "srmr": 1.83516306311252e-08,
+    "chisq.scaled": 2.49578135935735e-13,
+    "pvalue.scaled": null,
+    "chisq.scaling.factor": null,
+    "baseline.chisq.scaled": 95.7927570165689,
+    "cfi.scaled": 0.999999999999997,
+    "tli.scaled": 1,
+    "cfi.robust": null,
+    "tli.robust": null,
+    "rmsea.scaled": null,
+    "rmsea.robust": 0
+  },
+  "uls.standard.chisq": {},
+  "params": [
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x1",
+      "est": 1,
+      "se": 0,
+      "std.all": 0.606959324823228
+    },
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x2",
+      "est": 0.807777496403803,
+      "se": 0.158542092190062,
+      "std.all": 0.492558179924141
+    },
+    {
+      "lhs": "visual",
+      "op": "=~",
+      "rhs": "x3",
+      "est": 1.14205942053177,
+      "se": 0.23512876764434,
+      "std.all": 0.735719790009673
+    },
+    {
+      "lhs": "x1",
+      "op": "~~",
+      "rhs": "x1",
+      "est": 0.892941043336476,
+      "se": 0.13572593200245,
+      "std.all": 0.631600378010131
+    },
+    {
+      "lhs": "x2",
+      "op": "~~",
+      "rhs": "x2",
+      "est": 1.06092707739315,
+      "se": 0.113499192405134,
+      "std.all": 0.757386439389818
+    },
+    {
+      "lhs": "x3",
+      "op": "~~",
+      "rhs": "x3",
+      "est": 0.575700177104559,
+      "se": 0.127185611963423,
+      "std.all": 0.458716390588123
+    },
+    {
+      "lhs": "visual",
+      "op": "~~",
+      "rhs": "visual",
+      "est": 0.5208343032675,
+      "se": 0.147703333941211,
+      "std.all": 1
+    }
+  ],
+  "versions": {
+    "lavaan": "0.7.3",
+    "R": "4.6.2"
+  }
+}

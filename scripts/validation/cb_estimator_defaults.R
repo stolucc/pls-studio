@@ -30,7 +30,11 @@ base <- "
 models <- list(
   base = base,
   age = paste(base, "\n visual ~ ageyr"),
-  agegrade = paste(base, "\n visual ~ ageyr + grade")
+  agegrade = paste(base, "\n visual ~ ageyr + grade"),
+  # a residual covariance held at a non-zero value: Sigma no longer lies in the span of its derivatives
+  fixedcov = paste(base, "\n x4 ~~ 0.1*x5"),
+  # saturated (df = 0)
+  sat = "visual =~ x1 + x2 + x3"
 )
 fit_names <- c(
   "chisq", "df", "pvalue", "baseline.chisq", "baseline.df", "cfi", "tli", "rmsea",
@@ -48,7 +52,11 @@ cases <- list(
   list("mlmv_age", "age", "MLMV"),
   list("mlr_age", "age", "MLR"),
   list("mlm_agegrade", "agegrade", "MLM"),
-  list("mlr_agegrade", "agegrade", "MLR")
+  list("mlr_agegrade", "agegrade", "MLR"),
+  list("uls_fixedcov", "fixedcov", "ULS"),
+  list("ml_fixedcov", "fixedcov", "ML"),
+  list("uls_sat", "sat", "ULS"),
+  list("mlm_sat", "sat", "MLM")
 )
 for (k in cases) {
   fit <- sem(models[[k[[2]]]], d, estimator = k[[3]], missing = "listwise")
@@ -62,6 +70,10 @@ for (k in cases) {
       name = k[[1]], model = k[[2]], estimator = k[[3]], n = lavInspect(fit, "nobs"),
       se = opt$se, test = opt$test, fixed.x = opt$fixed.x,
       fit = as.list(fm[intersect(fit_names, names(fm))]),
+      # ULS: lavaan's "standard" statistic (N - 1) * F_ULS, reported beside Browne's
+      uls.standard.chisq = if (k[[3]] == "ULS") {
+        fitMeasures(sem(models[[k[[2]]]], d, estimator = "ULS", missing = "listwise", test = "standard"), "chisq")[[1]]
+      },
       params = pe,
       versions = list(lavaan = as.character(packageVersion("lavaan")), R = paste(R.version$major, R.version$minor, sep = "."))
     ),

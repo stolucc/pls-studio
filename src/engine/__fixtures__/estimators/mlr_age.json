@@ -30,6 +30,7 @@
     "rmsea.scaled": 0.103017147653348,
     "rmsea.robust": 0.102479367263903
   },
+  "uls.standard.chisq": {},
   "params": [
     {
       "lhs": "visual",
