@@ -201,3 +201,107 @@ describe('a binary moderator', () => {
     expect(b.difference).toBeCloseTo((0.1 * 2) / s, 12);
   });
 });
+
+// Cases the core mutation hand-check (scripts/mutation/staticMutants.mjs) showed no test would notice.
+describe('terms: what the mutation hand-check showed untested', () => {
+  const LOY = {
+    name: 'LOY',
+    mode: 'A' as const,
+    type: 'factor' as const,
+    indicators: ['CUSL1', 'CUSL2', 'CUSL3'],
+  };
+  const has = (r: { constructs: string[]; pathCoef: number[][] }, from: string, to: string) =>
+    at(r, from) >= 0 && r.pathCoef[at(r, from)][at(r, to)] !== 0;
+
+  it('a term on a path the model lacks is refused although its construct has other paths', () => {
+    // (EXPE → VAL exists, EXPE → SAT does not)
+    expect(() =>
+      estimatePls(mobi(), { ...three, paths: paths(['EXPE', 'VAL'], ['QUAL', 'SAT']) }),
+    ).toThrow('EXPE × QUAL × VAL acts on EXPE → SAT, but that path is not in the model.');
+    expect(() =>
+      estimatePls(mobi(), { ...moderation, paths: paths(['EXPE', 'QUAL'], ['QUAL', 'SAT']) }),
+    ).toThrow('QUAL moderates EXPE → SAT, but that path is not in the model.');
+  });
+
+  it('a three-way term adds a moderator’s main effect on its outcome, though the moderator has other paths', () => {
+    const r = estimatePls(mobi(), {
+      ...three,
+      paths: paths(['EXPE', 'SAT'], ['QUAL', 'SAT'], ['VAL', 'QUAL']),
+    });
+    expect(has(r, 'VAL', 'SAT')).toBe(true);
+  });
+
+  it('a three-way term adds its two-way terms, unless the model has that very one', () => {
+    // (a moderation of the same pair on another outcome, or one sharing a construct, is not that term)
+    const r = estimatePls(mobi(), {
+      constructs: [...three.constructs, LOY],
+      paths: paths(
+        ['EXPE', 'SAT'],
+        ['QUAL', 'SAT'],
+        ['VAL', 'SAT'],
+        ['EXPE', 'LOY'],
+        ['SAT', 'LOY'],
+      ),
+      moderations: [
+        { from: 'VAL', moderator: 'EXPE', to: 'SAT' },
+        { from: 'EXPE', moderator: 'QUAL', to: 'LOY' },
+      ],
+      threeWay: three.threeWay,
+    });
+    for (const [a, b] of [
+      ['VAL', 'EXPE'],
+      ['EXPE', 'QUAL'],
+      ['QUAL', 'VAL'],
+    ])
+      expect(has(r, interactionName(a, b), 'SAT'), `${a} × ${b}`).toBe(true);
+    expect(r.constructs.filter((c) => c === interactionName('VAL', 'EXPE'))).toHaveLength(1);
+  });
+
+  it('one interaction moderating paths to two outcomes is one term with a path to each', () => {
+    const spec: ModelSpec = {
+      constructs: [...['EXPE', 'QUAL', 'SAT'].map(K), LOY],
+      paths: paths(
+        ['EXPE', 'SAT'],
+        ['QUAL', 'SAT'],
+        ['EXPE', 'LOY'],
+        ['QUAL', 'LOY'],
+        ['SAT', 'LOY'],
+      ),
+      moderations: [
+        { from: 'EXPE', moderator: 'QUAL', to: 'SAT' },
+        { from: 'EXPE', moderator: 'QUAL', to: 'LOY' },
+      ],
+    };
+    // (it failed: two constructs of one name, the first without paths, "inner proxy … has zero variance")
+    for (const method of ['two_stage', 'product_indicator', 'orthogonal'] as const) {
+      const r = estimatePls(mobi(), {
+        ...spec,
+        moderations: spec.moderations!.map((mo) => ({ ...mo, method })),
+      });
+      const name = interactionName('EXPE', 'QUAL');
+      expect(
+        r.constructs.filter((c) => c === name),
+        method,
+      ).toHaveLength(1);
+      expect(has(r, name, 'SAT') && has(r, name, 'LOY'), method).toBe(true);
+    }
+    // the same term with two methods is refused
+    expect(() =>
+      estimatePls(mobi(), {
+        ...spec,
+        moderations: [
+          { ...spec.moderations![0], method: 'two_stage' },
+          { ...spec.moderations![1], method: 'orthogonal' },
+        ],
+      }),
+    ).toThrow(
+      `${interactionName('EXPE', 'QUAL')} is set with two different interaction methods; give it one.`,
+    );
+  });
+
+  it('PLSc with a term: an exogenous construct has no R²', () => {
+    const r = estimatePls(mobi(), moderation, { consistent: true });
+    expect(r.rSquared[at(r, 'EXPE')]).toBeNull();
+    expect(r.rSquared[at(r, 'SAT')]).toBeGreaterThan(0);
+  });
+});

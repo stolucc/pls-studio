@@ -1070,12 +1070,9 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
         );
       return [a, b];
     }),
-    ...threes.map((t) => {
-      const f = [t.from, t.moderator, t.moderator2].map((n) => m1.constructs.indexOf(n));
-      if (f.some((i) => i < 0) || !m1.constructs.includes(t.to))
-        throw new Error(`${threeWayName(t)} references an unknown construct.`);
-      return f;
-    }),
+    // (each names constructs of m1: compiling m1 refused an unknown moderator, the path check above an unknown
+    //  `from` or `to`)
+    ...threes.map((t) => [t.from, t.moderator, t.moderator2].map((n) => m1.constructs.indexOf(n))),
   ];
   const termTo = [...allMods.map((mo) => mo.to), ...threes.map((t) => t.to)];
   // Product-indicator and orthogonalising terms (seminr's interaction_term methods): the term's own indicators,
@@ -1098,6 +1095,15 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
     (name, i) =>
       termItems[i]?.map(([a, b]) => `${m1.indicatorNames[a]}*${m1.indicatorNames[b]}`) ?? [name],
   );
+  // One construct per term: a moderation of the same pair on paths to two outcomes (or one a three-way term implies)
+  // is one term with a path to each; as separate constructs of one name only the last got the paths.
+  const first = names.map((name, i) => names.indexOf(name) === i);
+  const methodOf = (i: number) => allMods[i]?.method ?? 'two_stage';
+  names.forEach((name, i) => {
+    if (!first[i] && methodOf(i) !== methodOf(names.indexOf(name)))
+      throw new Error(`${name} is set with two different interaction methods; give it one.`);
+  });
+  const term = names.map((_, i) => i).filter((i) => first[i]);
   const copNames = cops.map((k) => copulaName(k.from, k.to));
   const copFrom = cops.map((k) => {
     if (!spec.paths.some((p) => p.from === k.from && p.to === k.to))
@@ -1109,8 +1115,8 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
   const m2 = compileModel({
     constructs: [
       ...spec.constructs,
-      ...names.map((name, i) => ({
-        name,
+      ...term.map((i) => ({
+        name: names[i],
         mode: 'A' as const,
         type: 'factor' as const,
         indicators: termIndicators[i],
@@ -1136,16 +1142,16 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
     const { X: X1, Z: Z1 } = stdz(c, m1.indicatorNames, w);
     const core1 = plsCore(X1, m1, opts, init?.w1);
     const y1 = plain(m1, core1, Z1, w);
-    const products = pairs.map((f) =>
-      Float64Array.from(y1[f[0]], (_, r) => f.reduce((p, a) => p * y1[a][r], 1)),
-    );
+    const products = term
+      .map((i) => pairs[i])
+      .map((f) => Float64Array.from(y1[f[0]], (_, r) => f.reduce((p, a) => p * y1[a][r], 1)));
     if (opts.consistent) {
       // PLSc: the weights of the model without its terms, and the moments of the products corrected for measurement error.
       const X = standardizeColumns([...c, ...products], m2.indicatorNames);
       const core: CoreResult = {
         ...core1,
         w: Float64Array.from([...core1.w, ...products.map(() => 1)]),
-        scores: [...core1.scores, ...products.map((p, i) => standardize(p, names[i]))],
+        scores: [...core1.scores, ...products.map((p, i) => standardize(p, names[term[i]]))],
       };
       const st = structural(m2, X, core, true, opts.absRhoA);
       const moment = latentMoments(
@@ -1154,7 +1160,7 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
       );
       const regressors = (j: number): number[][] =>
         m2.preds[j].map((p) =>
-          p < m1.constructs.length ? [p] : Array.from(pairs[p - m1.constructs.length]),
+          p < m1.constructs.length ? [p] : Array.from(pairs[term[p - m1.constructs.length]]),
         );
       m2.preds.forEach((P, j) => {
         if (P.length === 0) return;
@@ -1170,7 +1176,7 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
           moment,
           j,
           left.map((q) =>
-            q < m1.constructs.length ? [q] : Array.from(pairs[q - m1.constructs.length]),
+            q < m1.constructs.length ? [q] : Array.from(pairs[term[q - m1.constructs.length]]),
           ),
         ).r2;
       };
@@ -1183,11 +1189,11 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
       };
     }
     const pStars = copFrom.map((a) => pStar(core1.scores[a]));
-    const termCols = names.map((_, i) => {
+    const termCols = term.map((i, t) => {
       const items = termItems[i];
       return items
         ? indicatorProducts(c, items, allMods[i].method === 'orthogonal', w)
-        : [products[i]];
+        : [products[t]];
     });
     const { X, Z } = stdz([...c, ...termCols.flat(), ...pStars], m2.indicatorNames, w);
     const core = plsCore(X, m2, opts, init?.w2);
@@ -1196,7 +1202,8 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
     // (not of the re-standardised term), as seminr does: then the simple slope of
     // `from` at moderator level m (in SD) is β_from + β_int · m. A term with its own indicators is rescaled
     // as seminr's adjust_interaction does: by the loading-weighted mean sd of its (product) indicators.
-    termCols.forEach((cols, i) => {
+    termCols.forEach((cols, t) => {
+      const i = term[t];
       const k = m2.constructs.indexOf(names[i]);
       const lam = m2.blocks[k].map((q) => Math.abs(st.loadings[q]));
       const s = termItems[i]

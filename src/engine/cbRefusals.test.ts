@@ -226,3 +226,35 @@ describe('notes and warnings', () => {
     );
   });
 });
+
+describe('a latent interaction moderating paths to two outcomes', () => {
+  it('is one interaction factor with a path to each (its product indicators built twice were singular)', () => {
+    const mobi = parseCsv(
+      readFileSync(join(__dirname, '__fixtures__', 'mobi.csv'), 'utf8'),
+    ).dataset;
+    const r = estimateCb(mobi, {
+      constructs: [
+        f('EXPE', ['CUEX1', 'CUEX2', 'CUEX3']),
+        f('QUAL', ['PERQ1', 'PERQ2', 'PERQ3']),
+        f('SAT', ['CUSA1', 'CUSA2', 'CUSA3']),
+        f('LOY', ['CUSL1', 'CUSL2', 'CUSL3']),
+      ],
+      paths: [
+        ['EXPE', 'SAT'],
+        ['QUAL', 'SAT'],
+        ['EXPE', 'LOY'],
+        ['QUAL', 'LOY'],
+        ['SAT', 'LOY'],
+      ].map(([from, to]) => ({ from, to })),
+      moderations: [
+        { from: 'EXPE', moderator: 'QUAL', to: 'SAT' },
+        { from: 'EXPE', moderator: 'QUAL', to: 'LOY' },
+      ],
+    });
+    const term = r.constructs.indexOf('EXPE × QUAL');
+    expect(r.constructs.filter((c) => c === 'EXPE × QUAL')).toHaveLength(1);
+    expect(r.hasPath[term][r.constructs.indexOf('SAT')]).toBe(true);
+    expect(r.hasPath[term][r.constructs.indexOf('LOY')]).toBe(true);
+    expect(r.converged).toBe(true);
+  });
+});

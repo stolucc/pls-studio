@@ -1108,6 +1108,11 @@ function prepareRaw(data: Dataset, spec: ModelSpec, missing: MissingTreatment): 
       if (!spec.paths.some((p) => p.from === src && p.to === mo.to))
         throw new Error(`Moderation needs the main effect ${src} → ${mo.to}.`);
     }
+    // (the same pair on paths to two outcomes: one interaction factor with a path to each; its product indicators
+    //  built twice made the indicator covariance matrix singular)
+    const factor = interactionName(mo.from, mo.moderator);
+    extraPaths.push({ from: factor, to: mo.to });
+    if (extraConstructs.some((c) => c.name === factor)) continue;
     const xi = m0.blocks[f],
       mi = m0.blocks[mm];
     const k = Math.min(xi.length, mi.length);
@@ -1122,9 +1127,7 @@ function prepareRaw(data: Dataset, spec: ModelSpec, missing: MissingTreatment): 
       all.push(Float64Array.from(a, (v, r) => (v - ma) * (b[r] - mb)));
       prodNames.push(name);
     }
-    const factor = interactionName(mo.from, mo.moderator);
     extraConstructs.push({ name: factor, mode: 'A', type: 'factor', indicators: prodNames });
-    extraPaths.push({ from: factor, to: mo.to });
   }
   const cm = buildCbModel({
     constructs: [...spec.constructs, ...extraConstructs],
