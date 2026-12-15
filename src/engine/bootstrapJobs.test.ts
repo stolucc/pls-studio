@@ -543,3 +543,41 @@ describe('mergeBootstrap', () => {
     expect(mixed.stats[0].ciLow).toBe(summarise(draws, 0.5, 0.9).ciLow);
   });
 });
+
+// Cases the core mutation hand-check (scripts/mutation/staticMutants.mjs) showed no test would notice.
+describe('bootstrap jobs: missing data and draws that do not converge', () => {
+  // (Holzinger–Swineford with three values of x1 missing)
+  const holes: Dataset = {
+    ...hs,
+    cols: hs.cols.map((c, j) =>
+      hs.names[j] === 'x1' ? c.map((v, r) => (r % 100 === 5 ? NaN : v)) : c,
+    ),
+  };
+  const cbDraw = (options: object) =>
+    runRange({ job: 'cb', data: holes, spec: cbSpec, options, seed: 3, start: 0, end: 2 });
+
+  it('CB-SEM: incomplete cases are deleted by default (mean replacement is not used), as in the estimate', () => {
+    const deflt = cbDraw({});
+    expect(deflt.draws).toStrictEqual(cbDraw({ missing: 'casewise' }).draws);
+    expect(deflt.draws).toStrictEqual(cbDraw({ missing: 'mean' }).draws);
+    expect(deflt.originals[0]).toBeCloseTo(
+      estimateCb(holes, cbSpec, 'casewise', 'ML').stdPaths[0][1],
+      10,
+    );
+  });
+
+  it('a draw whose estimation does not converge fails (PLS and the test of exact fit)', () => {
+    for (const job of ['pls', 'fittest'] as const) {
+      const part = runRange({
+        job,
+        data: mobi,
+        spec: plsSpec,
+        options: { maxIter: 1 },
+        seed: 1,
+        start: 0,
+        end: 2,
+      });
+      expect(part.draws.flatMap((d) => [...d]).every(Number.isNaN), job).toBe(true);
+    }
+  });
+});
