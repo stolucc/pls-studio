@@ -29,6 +29,11 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   o <- req$options
   paths <- req$model$paths
   mods <- req$model$moderations
+  # One construct per interaction term: the same pair moderating paths to several outcomes is one term with a path
+  # to each (term_of: each moderation's term), as seminr's interaction_term in several paths().
+  term_key <- vapply(mods, function(m) paste(m$from, m$moderator, sep = "\r"), "")
+  terms <- mods[!duplicated(term_key)]
+  term_of <- match(term_key, term_key[!duplicated(term_key)])
   from_to <- function(t) cv[match(vapply(Filter(function(p) p$to == t, paths), `[[`, "", "from"), n$cname)]
   ends <- unique(vapply(paths, `[[`, "", "to"))
   ivs <- function(j) unname(n$iv[n$inds[[j]]])
@@ -117,12 +122,17 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     }
     v
   }, "")
+  for (q in seq_along(mods)) {
+    if (int_method[q] != int_method[match(term_of[q], term_of)]) {
+      stop(sprintf("%s is set with two different interaction methods; give it one.", ps_int_name(mods[[q]]$from, mods[[q]]$moderator)))
+    }
+  }
   if (pkg != "seminr" && any(int_method != "two_stage")) {
     stop("The orthogonalising and product-indicator interaction terms are seminr's (interaction_term); cSEM estimates products of the construct scores. Choose seminr, or the two-stage term.")
   }
   if (pkg == "cSEM") {
     sep <- "."
-    int_l <- vapply(mods, function(m) paste0(n$cv[[m$from]], ".", n$cv[[m$moderator]]), "")
+    int_l <- vapply(terms, function(m) paste0(n$cv[[m$from]], ".", n$cv[[m$moderator]]), "")
     # A second-order construct is measured by its first-order constructs.
     lines <- vapply(seq_len(k0), function(j) {
       paste(
@@ -135,7 +145,7 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     }, "")
     # (Repeated indicators: the dimensions predict the second-order construct, as on cSEM's help page.)
     for (t in if (repeated) union(ends, n$cname[hoc]) else ends) {
-      extra <- int_l[vapply(mods, function(m) m$to == t, TRUE)]
+      extra <- int_l[term_of[vapply(mods, function(m) m$to == t, TRUE)]]
       dims <- if (repeated && hoc[match(t, n$cname)]) comp_cv(match(t, n$cname)) else character(0)
       lines <- c(lines, paste(n$cv[[t]], "~", paste(c(from_to(t), dims, extra), collapse = " + ")))
     }
@@ -222,7 +232,7 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     if (o$scheme == "centroid") {
       stop("seminr offers the path and factor weighting schemes only; choose one of those, or cSEM.")
     }
-    int_l <- vapply(mods, function(m) paste0(n$cv[[m$from]], "*", n$cv[[m$moderator]]), "")
+    int_l <- vapply(terms, function(m) paste0(n$cv[[m$from]], "*", n$cv[[m$moderator]]), "")
     weights_of <- function(j) if (mode[j] == "unit") "unit_weights" else paste0("mode_", mode[j])
     mm <- vapply(which(!hoc), function(j) {
       items <- ivs(j)
@@ -252,13 +262,13 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     mm <- c(
       mm,
       vapply(
-        seq_along(mods),
-        function(q) sprintf("interaction_term(iv = \"%s\", moderator = \"%s\", method = %s)", n$cv[[mods[[q]]$from]], n$cv[[mods[[q]]$moderator]], int_method[q]),
+        seq_along(terms),
+        function(q) sprintf("interaction_term(iv = \"%s\", moderator = \"%s\", method = %s)", n$cv[[terms[[q]]$from]], n$cv[[terms[[q]]$moderator]], int_method[match(q, term_of)]),
         ""
       )
     )
     sm <- vapply(if (repeated) union(ends, n$cname[hoc]) else ends, function(t) {
-      extra <- int_l[vapply(mods, function(m) m$to == t, TRUE)]
+      extra <- int_l[term_of[vapply(mods, function(m) m$to == t, TRUE)]]
       dims <- if (repeated && hoc[match(t, n$cname)]) comp_cv(match(t, n$cname)) else character(0) # (repeated indicators: the dimensions predict the construct)
       sprintf("paths(from = %s, to = \"%s\")", ps_q(c(from_to(t), dims, extra)), n$cv[[t]])
     }, "")
@@ -290,6 +300,8 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     type = type,
     mode = mode,
     mods = mods,
+    terms = terms,
+    term_of = term_of,
     int_l = int_l,
     inputs = inputs,
     body = body,
@@ -359,7 +371,8 @@ ps_pls_out <- function(req, b, env) {
   cv <- b$cv
   k0 <- b$k0
   mods <- b$mods
-  int_names <- vapply(mods, function(m) ps_int_name(m$from, m$moderator), "")
+  terms <- b$terms
+  int_names <- vapply(terms, function(m) ps_int_name(m$from, m$moderator), "")
   constructs <- c(n$cname, int_names)
   all_l <- c(cv, b$int_l)
   K <- length(all_l)
@@ -408,9 +421,9 @@ ps_pls_out <- function(req, b, env) {
       e$Construct_scores[, cv, drop = FALSE]
     }
     # Interaction terms: the products of their constructs' scores
-    for (q in seq_along(mods)) {
-      from_scores <- scores[, b$cv[match(mods[[q]]$from, n$cname)]]
-      moderator_scores <- scores[, b$cv[match(mods[[q]]$moderator, n$cname)]]
+    for (q in seq_along(terms)) {
+      from_scores <- scores[, b$cv[match(terms[[q]]$from, n$cname)]]
+      moderator_scores <- scores[, b$cv[match(terms[[q]]$moderator, n$cname)]]
       scores <- cbind(scores, from_scores * moderator_scores)
     }
     ccor <- if (two) stats::cor(scores) else e$Construct_VCV[cv, cv, drop = FALSE]
@@ -633,7 +646,7 @@ ps_pls_out <- function(req, b, env) {
   if (isTRUE(b$repeated)) {
     for (j in which(b$hoc)) for (k in match(b$comps[[j]], n$cname)) has[k, j] <- TRUE
   }
-  for (q in seq_along(mods)) has[k0 + q, match(mods[[q]]$to, constructs)] <- TRUE
+  for (q in seq_along(mods)) has[k0 + b$term_of[q], match(mods[[q]]$to, constructs)] <- TRUE
   total <- solve(diag(K) - B) - diag(K)
   endo <- vapply(seq_len(K), function(j) any(has[, j]), TRUE)
   r2v <- lapply(seq_len(K), function(j) if (endo[j] && all_l[j] %in% names(r2)) unname(r2[[all_l[j]]]) else NULL)
@@ -641,7 +654,7 @@ ps_pls_out <- function(req, b, env) {
   fsq[!has] <- NA
   vif[!has] <- NA
   # Interaction terms: reliabilities are not defined.
-  q4 <- function(v) c(v, nas(length(mods)))
+  q4 <- function(v) c(v, nas(length(terms)))
 
   list(
     n = nrow(env$data),
@@ -713,10 +726,10 @@ ps_pls_out <- function(req, b, env) {
     ),
     htmt = htmt1, htmt2 = htmt2, htmtFlags = htmt_flags,
     fit = list(estimated = fitm(FALSE), saturated = fitm(TRUE)),
-    consistent = isTRUE(b$o$consistent), types = I(c(b$type, rep("composite", length(mods)))),
+    consistent = isTRUE(b$o$consistent), types = I(c(b$type, rep("composite", length(terms)))),
     moderations = lapply(seq_along(mods), function(q) {
       list(
-        from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + q - 1L,
+        from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + b$term_of[q] - 1L,
         method = if (b$pkg == "seminr") mods[[q]]$method %||% "two_stage" else "two_stage"
       )
     }),

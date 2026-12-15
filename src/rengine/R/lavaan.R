@@ -869,8 +869,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   }
   for (q in seq_along(mods)) {
     m <- mods[[q]]
+    # (the same pair moderating paths to several outcomes: one interaction factor with a path to each; its product
+    #  indicators built twice made the indicator covariance matrix singular)
+    nm <- ps_int_name(m$from, m$moderator)
+    if (nm %in% int_names) {
+      paths <- c(paths, list(list(from = nm, to = m$to)))
+      next
+    }
     if (use_modsem) {
-      nm <- ps_int_name(m$from, m$moderator)
       lname[[nm]] <- paste0(lname[[m$from]], ":", lname[[m$moderator]])
       paths <- c(paths, list(list(from = nm, to = m$to)))
       int_names <- c(int_names, nm)
@@ -889,7 +895,6 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       pn <- c(pn, v)
       prod[[v]] <- paste0(n$inds[[match(m$from, n$cname)]][i], "×", n$inds[[match(m$moderator, n$cname)]][i])
     }
-    nm <- ps_int_name(m$from, m$moderator)
     il <- paste0(lname[[m$from]], "_x_", lname[[m$moderator]])
     lines <- c(lines, paste(il, "=~", ps_marked(pn)))
     paths <- c(paths, list(list(from = nm, to = m$to)))
@@ -1891,13 +1896,14 @@ ps_cb <- function(req_json, export = FALSE) {
   indicators <- c(n$all_inds, unname(unlist(b$prod)))
   ind_v <- c(unname(n$iv[n$all_inds]), names(b$prod))
   owner <- function(i) which(vapply(n$inds, function(x) i %in% x, TRUE))[1]
-  # Product indicators belong to their interaction factor, in moderation order.
+  # Product indicators belong to their interaction factor (one per term), in moderation order.
+  terms <- mods[!duplicated(vapply(mods, function(m) ps_int_name(m$from, m$moderator), ""))]
   counts <- vapply(
-    mods,
+    terms,
     function(m) min(length(n$inds[[match(m$from, n$cname)]]), length(n$inds[[match(m$moderator, n$cname)]])),
     1L
   )
-  ind_con <- c(unname(vapply(n$all_inds, owner, 1L)) - 1L, rep(k0 - 1L + seq_along(mods), counts))
+  ind_con <- c(unname(vapply(n$all_inds, owner, 1L)) - 1L, rep(k0 - 1L + seq_along(terms), counts))
   # Between-level factors of a two-level model carry the suffix _b.
   # (cluster-level covariates of a between-level factor model: their own names)
   back <- c(
@@ -2369,7 +2375,7 @@ ps_cb <- function(req_json, export = FALSE) {
       htmt = htmt(FALSE), htmt2 = htmt(TRUE), vcov = if (is.null(vc)) NULL else unname(vc),
       moderations = lapply(
         seq_along(mods),
-        function(q) list(from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + q - 1L)
+        function(q) list(from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + match(ps_int_name(mods[[q]]$from, mods[[q]]$moderator), b$int_names) - 1L)
       ),
       wald = lapply(seq_along(env$wald), function(i) {
         list(
@@ -2793,7 +2799,7 @@ ps_cb_modsem <- function(req, b, export) {
     vcov = if (is.null(V)) NULL else unname(V),
     moderations = lapply(
       seq_along(mods),
-      function(q) list(from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + q - 1L)
+      function(q) list(from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + match(ps_int_name(mods[[q]]$from, mods[[q]]$moderator), b$int_names) - 1L)
     ),
     wald = list(),
     modindices = list(),
