@@ -201,6 +201,8 @@ export default defineConfig({
       },
     },
     environment: 'node',
+    // (a chunk of the core engine mutation run, stryker.engine-chunk.config.mjs: the engine's own tests only)
+    ...(process.env.STRYKER_TESTS ? { include: [process.env.STRYKER_TESTS] } : {}),
     setupFiles: ['src/validation/setup.ts', 'src/testNetwork.ts'],
     testTimeout: process.env.STRYKER_SLOW ? 1_800_000 : 60_000,
     ...(process.env.WEBR_TESTS ? { sequence: { sequencer: WebrSequencer } } : {}),

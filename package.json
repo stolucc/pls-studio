@@ -31,7 +31,8 @@
     "data:fetch": "node scripts/validation/fetch_example_data.mjs",
     "test:mutation": "stryker run",
     "test:mutation:engine": "stryker run stryker.engine.config.mjs",
-    "test:mutation:engine:core": "stryker run stryker.engine-core.config.mjs"
+    "test:mutation:engine:core": "stryker run stryker.engine-core.config.mjs",
+    "test:mutation:engine:core:chunks": "node scripts/mutation/runCoreChunks.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",
