@@ -9,7 +9,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { estimateCb, type CbEstimator, type CbFit } from './cbsem';
+import {
+  bindSample,
+  estimateCb,
+  freeCovariates,
+  prepareCb,
+  type CbEstimator,
+  type CbFit,
+} from './cbsem';
 import { parseCsv } from './dataset';
 import type { ModelSpec } from './types';
 
@@ -250,5 +257,57 @@ describe('CB-SEM with mean replacement chosen', () => {
       cols: data.cols.map((c) => c.map((v) => (Number.isNaN(v) ? 3 : v))),
     };
     expect(estimateCb(complete, base, 'mean').warnings).toEqual([]);
+  });
+});
+
+describe('covariates bound to the sample (fixed.x) or freed', () => {
+  const input = prepareCb(data, MODELS.agegrade, 'casewise');
+  const { cm, SN } = input;
+  const at = (name: string) => cm.m.constructs.indexOf(name);
+  const x = [at('ageyr'), at('grade')].sort((a, b) => a - b);
+  const item = (j: number) => cm.m.blocks[j][0];
+
+  it('a covariance drawn between covariates is refused (fixed.x sets it)', () => {
+    for (const cv of [
+      { a: 'ageyr', b: 'grade', kind: 'construct' as const, fixed: 0.3 },
+      { a: 'visual', b: 'ageyr', kind: 'construct' as const },
+    ]) {
+      expect(() => prepareCb(data, { ...MODELS.agegrade, covariances: [cv] }, 'casewise')).toThrow(
+        `Correlation ${cv.a} ↔ ${cv.b}: covariates (fixed.x) cannot get extra covariances.`,
+      );
+    }
+  });
+
+  it('fixed.x: every covariate (co)variance at the sample value, once each', () => {
+    const bound = bindSample(cm, SN);
+    const pairs = bound.fixedPsi.filter((f) => x.includes(f.i) && x.includes(f.j));
+    expect(pairs).toEqual([
+      { i: x[0], j: x[0], value: SN[item(x[0])][item(x[0])] },
+      { i: x[0], j: x[1], value: SN[item(x[0])][item(x[1])] },
+      { i: x[1], j: x[1], value: SN[item(x[1])][item(x[1])] },
+    ]);
+    expect(bindSample(cm, SN).fixedPsi).toEqual(bound.fixedPsi);
+  });
+
+  it('fixed.x = FALSE: one free parameter per covariate (co)variance, none fixed; freeing twice changes nothing', () => {
+    const free = freeCovariates(cm);
+    expect(free.freeX).toBe(true);
+    expect(free.fixedPsi.filter((f) => x.includes(f.i) && x.includes(f.j))).toEqual([]);
+    const lv = free.params.filter((p) => p.kind === 'lvcov' && x.includes(p.i) && x.includes(p.j));
+    expect(lv.map((p) => [p.i, p.j])).toEqual([
+      [x[0], x[0]],
+      [x[0], x[1]],
+      [x[1], x[1]],
+    ]);
+    expect(freeCovariates(free)).toEqual(free);
+    expect(bindSample(free, SN)).toEqual(free);
+    // freeing a bound model drops the sample values it was bound to
+    expect(freeCovariates(bindSample(cm, SN))).toEqual(free);
+  });
+
+  it('a model without covariates is left as it is', () => {
+    const plain = prepareCb(data, MODELS.base, 'casewise').cm;
+    expect(bindSample(plain, SN)).toBe(plain);
+    expect(freeCovariates(plain)).toBe(plain);
   });
 });

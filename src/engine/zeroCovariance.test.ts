@@ -54,6 +54,32 @@ describe('fixed-zero covariance between exogenous factors', () => {
     );
   });
 
+  it('whichever way round the pair is given', () => {
+    const zero = estimateCb(data, {
+      ...base,
+      covariances: [{ a: 'textual', b: 'visual', kind: 'construct', zero: true }],
+    });
+    expect(zero.fit.chisq).toBeCloseTo(121.471333, 3);
+    expect(zero.fit.df).toBe(25);
+  });
+
+  it('a drawn covariance that is not zero, or one between indicators, leaves the factors covarying', () => {
+    const drawn = estimateCb(data, {
+      ...base,
+      covariances: [{ a: 'visual', b: 'textual', kind: 'construct' }],
+    });
+    expect(drawn.fit.chisq).toBeCloseTo(85.305522, 3);
+    expect(drawn.fit.df).toBe(24);
+    const items = estimateCb(data, {
+      ...base,
+      covariances: [{ a: 'x1', b: 'x4', kind: 'indicator' }],
+    });
+    expect(items.fit.df).toBe(23);
+    expect(
+      items.estimates.find((e) => e.op === '~~' && [e.lhs, e.rhs].sort().join() === 'textual,visual'),
+    ).toBeDefined();
+  });
+
   it('only between two exogenous factors', () => {
     expect(() =>
       estimateCb(data, {
