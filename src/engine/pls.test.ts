@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from './dataset';
-import { estimatePls } from './pls';
+import { compileModel, estimatePls, plsCore, standardizeColumns } from './pls';
 import { DEFAULT_OPTIONS, type ModelSpec, type PlsResult } from './types';
 
 const fx = (f: string) => join(__dirname, '__fixtures__', f);
@@ -331,5 +331,20 @@ describe('a model without paths', () => {
     close(estimatePls(data, { constructs, paths: [] }, opts).weights, by('factor', []), 10);
     const differ = by('centroid', []).some((v, k) => Math.abs(v - by('factor', [])[k]) > 1e-6);
     expect(differ).toBe(true);
+  });
+});
+
+describe('plsCore starting weights', () => {
+  it('are copied, not overwritten (the bootstrap reuses the original solution for every draw)', () => {
+    const spec = mobiModel('A');
+    const m = compileModel(spec);
+    const X = standardizeColumns(
+      m.indicatorNames.map((name) => data.cols[data.names.indexOf(name)]),
+      m.indicatorNames,
+    );
+    const init = new Float64Array(X.length).fill(0.5);
+    const core = plsCore(X, m, DEFAULT_OPTIONS, init);
+    expect(Array.from(init)).toEqual(new Array(X.length).fill(0.5));
+    expect(core.w).not.toBe(init);
   });
 });

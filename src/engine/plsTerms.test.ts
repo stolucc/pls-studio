@@ -107,6 +107,14 @@ describe('sampling weights with terms or as an indicator', () => {
       '“CUEX1” cannot be both the sampling weights and an indicator.',
     );
   });
+  it('refuse an indicator that is constant, naming it', () => {
+    const { data } = weighted(moderation);
+    const k = data.names.indexOf('CUEX2');
+    const cols = data.cols.map((c, i) => (i === k ? new Float64Array(c.length).fill(4) : c));
+    expect(() => estimatePls({ ...data, cols }, { ...moderation, weights: 'W' })).toThrow(
+      '"CUEX2" has zero (weighted) variance.',
+    );
+  });
   it('that are missing from the data are reported by name', () => {
     expect(() => estimatePls(mobi(), { ...moderation, weights: 'NOWT' })).toThrow(/NOWT/);
   });

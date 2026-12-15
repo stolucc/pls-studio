@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bootstrapPls } from './bootstrap';
 import { parseCsv } from './dataset';
-import { estimatePls } from './pls';
+import { compileModel, estimatePls, plscProblems } from './pls';
 import { mulberry32 } from './stats';
 import type { Dataset, ModelSpec } from './types';
 
@@ -163,5 +163,56 @@ describe('PLSc admissibility', () => {
     // within ±1 (before cSEM's PSD checks were added) dropped 25.
     expect(boot.failed).toBe(38);
     expect(boot.samples + boot.failed).toBe(40);
+  });
+});
+
+describe('plscProblems, case by case', () => {
+  const m = compileModel({
+    constructs: ['A', 'B', 'C'].map((name) => ({
+      name,
+      mode: 'A' as const,
+      type: 'factor' as const,
+      indicators: [1, 2].map((i) => `${name.toLowerCase()}${i}`),
+    })),
+    paths: [],
+  });
+  const I = [
+    [1, 0.3, 0.2],
+    [0.3, 1, 0.4],
+    [0.2, 0.4, 1],
+  ];
+  it('names a ρA above 1, and not one of exactly 1', () => {
+    expect(plscProblems(m, { rhoA: [0.8, 1.2, 1], C: I }).problems).toEqual([
+      'ρA of B is 1.200, above 1.',
+    ]);
+  });
+  it('says when a ρA is not defined, and stops there', () => {
+    const r = plscProblems(m, { rhoA: [NaN, 0.8, 0.9], C: I, loadings: [2, 1, 1, 1, 1, 1] });
+    expect(r.undefined).toBe(true);
+    expect(r.problems).toEqual([
+      'ρA of A is not defined, not positive: its items do not measure one common factor (check for reverse-coded items).',
+    ]);
+  });
+  it('names each loading beyond ±1, and not one of exactly ±1', () => {
+    const r = plscProblems(m, {
+      rhoA: [0.8, 0.8, 0.8],
+      C: I,
+      loadings: [0.5, 1.01, -1.2, 1, -1, 0.7],
+    });
+    expect(r.problems).toEqual([
+      'The loading of a2 on A is 1.010, beyond ±1.',
+      'The loading of b1 on B is -1.200, beyond ±1.',
+    ]);
+  });
+  it('names only the construct pairs whose correlation is beyond ±1, once each', () => {
+    const C = [
+      [1, 1, 1.3],
+      [1, 1, -1.1],
+      [1.3, -1.1, 1],
+    ];
+    expect(plscProblems(m, { rhoA: [0.8, 0.8, 0.8], C }).problems).toEqual([
+      'The disattenuated correlation of A and C is 1.300, beyond ±1.',
+      'The disattenuated correlation of B and C is -1.100, beyond ±1.',
+    ]);
   });
 });
