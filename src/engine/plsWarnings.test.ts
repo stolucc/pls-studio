@@ -119,8 +119,9 @@ describe('very small samples', () => {
 
   it('no more cases than indicators: a warning', () => {
     for (const n of [4, 9])
-      expect(estimatePls(first(n), spec).warnings?.join(' ')).toMatch(
-        new RegExp(`Only ${n} cases for 9 indicators`),
+      expect(estimatePls(first(n), spec).warnings).toContain(
+        `Only ${n} cases for 9 indicators: the indicator correlation matrix is singular, ` +
+          'so the estimates, R² and fit measures are not interpretable. Collect more data.',
       );
     expect(estimatePls(first(10), spec).warnings).toBeUndefined();
   });
@@ -138,7 +139,9 @@ describe('very small samples', () => {
     };
     const r = estimatePls(first(4), wide);
     expect(r.adjRSquared[3]).toBeNaN();
-    expect(r.warnings?.join(' ')).toMatch(/d: no residual degrees of freedom/);
+    expect(r.warnings).toContain(
+      'd: no residual degrees of freedom (n ≤ predictors + 1), so R² is not informative and adjusted R² is undefined.',
+    );
     // (with five cases it is defined again)
     expect(estimatePls(first(5), wide).adjRSquared[3]).not.toBeNaN();
   });
@@ -153,7 +156,26 @@ describe('convergence', () => {
   it('a run that stops at the iteration limit says so, beside converged = false', () => {
     const r = estimatePls(hs, spec, { maxIter: 1 });
     expect(r.converged).toBe(false);
-    expect(r.warnings?.join(' ')).toMatch(/did not converge in 1 iteration /);
+    expect(r.warnings).toEqual([
+      'The PLS algorithm did not converge in 1 iteration (tolerance 1e-7): the weights, and everything ' +
+        'computed from them, are not a solution. Raise the iteration limit or check the model.',
+    ]);
+    expect(estimatePls(hs, spec, { maxIter: 2 }).warnings?.[0]).toMatch(
+      /^The PLS algorithm did not converge in 2 iterations \(/,
+    );
+  });
+
+  it('refuses what PLS cannot estimate: lavaan missing-data options, fewer than three cases, a covariance matrix', () => {
+    expect(() => estimatePls(hs, spec, { missing: 'fiml' })).toThrow(
+      'FIML, pairwise deletion and the two-stage approach are CB-SEM (lavaan) options; PLS uses mean replacement or casewise deletion.',
+    );
+    expect(() => estimatePls({ ...hs, cols: hs.cols.map((c) => c.slice(0, 2)) }, spec)).toThrow(
+      'Not enough complete observations to estimate the model.',
+    );
+    const moments = { names: hs.names, cols: [], moments: {} } as unknown as Dataset;
+    expect(() => estimatePls(moments, spec)).toThrow(
+      'This dataset is a covariance matrix: PLS, bootstrapping and moderation need raw data. Use CB-SEM (ML, MLM, MLMV, GLS or ULS).',
+    );
   });
 
   it('a converged run raises nothing', () => {
@@ -179,8 +201,13 @@ describe('HTMT sign checks, as the R bridge makes them', () => {
     expect(r.htmt[1][0]).toBeNull();
     expect(r.htmt2[1][0]).toBeNull();
     const notes = r.notes?.join(' ') ?? '';
-    expect(notes).toMatch(/Some items of visual correlate negatively/);
-    expect(notes).toMatch(/The HTMT of visual – textual is not reported/);
+    expect(r.notes).toEqual([
+      'Some items of visual correlate negatively with the others: is an item reverse-coded? Recode it ' +
+        '(Data tab) before interpreting loadings, reliability and HTMT.',
+      'The HTMT of visual – textual is not reported: it assumes same-sign item correlations, which a ' +
+        'reverse-coded item breaks.',
+    ]);
+    expect(notes).toMatch(/Some items of visual/);
   });
 
   it('the same check for CB-SEM results', () => {

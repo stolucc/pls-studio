@@ -98,6 +98,12 @@ describe('PLSc with nonlinear terms', () => {
       expect(r.rSquared[r.constructs.indexOf(to)], `R² ${to}`).toBeCloseTo(v, 3);
     for (const [c, v] of Object.entries(ref[k].rhoA as Record<string, number>))
       expect(r.quality[r.constructs.indexOf(c)].rhoA, `ρA ${c}`).toBeCloseTo(v, 3);
+    // the consistent loadings, not the PLS ones
+    for (const [item, v] of Object.entries(ref[k].loadings as Record<string, number>))
+      expect(r.loadings[r.indicators.findIndex((x) => x.name === item)], `λ ${item}`).toBeCloseTo(
+        v,
+        3,
+      );
   });
   it('leaves a linear model and standard PLS with terms as they were', () => {
     const linear = estimatePls(

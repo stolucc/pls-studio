@@ -348,3 +348,42 @@ describe('plsCore starting weights', () => {
     expect(core.w).not.toBe(init);
   });
 });
+
+describe('compiling a model', () => {
+  it('reads a Mode A construct without a type as a common factor, a Mode B one as a composite', () => {
+    const m = compileModel({
+      constructs: [
+        { name: 'A', mode: 'A', indicators: ['CUEX1', 'CUEX2'] },
+        { name: 'B', mode: 'B', indicators: ['PERQ1', 'PERQ2'] },
+        { name: 'C', mode: 'A', type: 'composite', indicators: ['CUSA1', 'CUSA2'] },
+      ],
+      paths: [],
+    });
+    expect(m.types).toEqual(['factor', 'composite', 'composite']);
+  });
+  it('ignores a dominant indicator that is not in the block', () => {
+    const spec = mobiModel('A');
+    const named = {
+      ...spec,
+      constructs: spec.constructs.map((c, i) => (i === 0 ? { ...c, dominant: 'NOPE' } : c)),
+    };
+    expect(compileModel(named).dominant[0]).toBe(-1);
+    expect(estimatePls(data, named).weights).toEqual(estimatePls(data, spec).weights);
+  });
+});
+
+describe('constructs the built-in PLS engine leaves to others', () => {
+  it('refuses a higher-order construct', () => {
+    const spec = mobiModel('A');
+    const hoc = {
+      ...spec,
+      constructs: [
+        ...spec.constructs,
+        { name: 'H', mode: 'A' as const, indicators: [], components: [spec.constructs[0].name] },
+      ],
+    };
+    expect(() => estimatePls(data, hoc)).toThrow(
+      'Higher-order constructs are supported in CB-SEM only.',
+    );
+  });
+});

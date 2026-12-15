@@ -87,7 +87,7 @@ describe('PLSc admissibility', () => {
       constructs: [{ name: 'A', mode: 'A', indicators: ['a0', 'a1'] }, spec.constructs[1]],
     };
     expect(() => estimatePls(data, twoItems, { consistent: true })).toThrow(
-      /ρA of A is -0\.\d+, not positive/,
+      /^Consistent PLS cannot correct this model: ρA of A is -0\.\d+, not positive/,
     );
     // Without the correction the model is estimated as before.
     expect(Number.isFinite(estimatePls(data, twoItems).pathCoef[0][1])).toBe(true);
@@ -96,7 +96,9 @@ describe('PLSc admissibility', () => {
   it('warns when a disattenuated correlation exceeds 1', () => {
     const r = estimatePls(nearlyCollinear(2), spec, { consistent: true });
     expect(r.pathCoef[0][1]).toBeGreaterThan(1);
-    expect(r.warnings?.[0]).toMatch(/correlation of A and B is 1\.0\d+, beyond ±1/);
+    expect(r.warnings?.[0]).toMatch(
+      /^The PLSc solution is not admissible: The disattenuated correlation of A and B is 1\.0\d+, beyond ±1\. .*cSEM drops such solutions from its bootstrap\.$/,
+    );
     expect(estimatePls(nearlyCollinear(4), spec, { consistent: true }).warnings).toBeUndefined();
   });
 

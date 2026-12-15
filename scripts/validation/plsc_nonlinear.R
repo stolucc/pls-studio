@@ -25,7 +25,9 @@ fit <- function(structural) {
   P <- f$Estimates$Path_estimates
   list(
     paths = lapply(setNames(seq_len(nrow(P)), rownames(P)), function(i) as.list(P[i, ])),
-    rhoA = as.list(f$Estimates$Reliabilities), r2 = as.list(f$Estimates$R2)
+    rhoA = as.list(f$Estimates$Reliabilities), r2 = as.list(f$Estimates$R2),
+    # each indicator's (consistent) loading on its own construct
+    loadings = as.list(colSums(f$Estimates$Loading_estimates))
   )
 }
 out <- list(
