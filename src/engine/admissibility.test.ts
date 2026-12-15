@@ -472,6 +472,20 @@ describe('checkAdmissibility, at the boundaries', () => {
     expect(waldInterval(-Z95 * se, se)[1]).toBe(0);
     expect(edge.findings[0].severity).toBe('check');
   });
+  it('a negative variance without a (finite) standard error is serious, and said to be ungraded', () => {
+    for (const se of [null, NaN, Infinity]) {
+      const [f] = checkAdmissibility(withEstimates([est('x3', '~~', 'x3', -0.05, se)])).findings;
+      expect(f).toEqual({
+        severity: 'serious',
+        kind: 'negative-variance',
+        block: null,
+        params: ['x3'],
+        title: 'Negative residual variance of x3',
+        detail:
+          'Estimate -0.050; no standard error, so it cannot be judged against sampling error.',
+      });
+    }
+  });
   it('a correlation of exactly ±1 is within bounds; one with a variance that is not positive is not judged', () => {
     const pair = (cov: number, va: number, vb: number) =>
       kinds(
@@ -486,6 +500,9 @@ describe('checkAdmissibility, at the boundaries', () => {
     expect(pair(-0.21, 0.2, 0.2)).toEqual(['correlation']);
     expect(pair(0.5, 0, 0.2)).toEqual([]);
     expect(pair(0.5, -0.1, 0.2)).toEqual([]);
+    // (either variance: a zero one would give an infinite correlation)
+    expect(pair(0.5, 0.2, 0)).toEqual([]);
+    expect(pair(0.5, 0.2, -0.1)).toEqual([]);
     const implied = (v: number) =>
       kinds(
         withEstimates([], {

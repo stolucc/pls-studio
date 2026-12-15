@@ -192,9 +192,39 @@ describe('a population refuses', () => {
       'An error correlation needs two different indicators ("x1").',
     );
   });
+
+  it('an exogenous correlation naming an unknown or endogenous construct, or one construct twice', () => {
+    const cor = (a: string, b: string) => ({ ...base, exoCor: [{ a, b, value: 0.4 }] });
+    refuses(cor('X', 'Q'), 'An exogenous correlation names an unknown construct "Q".');
+    refuses(cor('Q', 'Z'), 'An exogenous correlation names an unknown construct "Q".');
+    refuses(cor('X', 'X'), 'An exogenous correlation needs two different constructs ("X").');
+    refuses(
+      cor('X', 'Y'),
+      'The correlation of X and Y: Y is not exogenous (it has paths into it).',
+    );
+    refuses(
+      cor('Y', 'Z'),
+      'The correlation of Y and Z: Y is not exogenous (it has paths into it).',
+    );
+  });
 });
 
 describe('a population', () => {
+  it('is non-normal with skew alone or kurtosis alone, population-wide or on one construct', () => {
+    expect(buildPopulation(base).vm).toBeNull();
+    expect(buildPopulation({ ...base, nonnormal: 'fleishman' }).vm).toBeNull();
+    expect(buildPopulation({ ...base, skew: 0.5 }).vm).not.toBeNull();
+    expect(buildPopulation({ ...base, kurtosis: 2 }).vm).not.toBeNull();
+    const one = (extra: Partial<PopConstruct>) => ({
+      ...base,
+      constructs: [factor('X', extra), factor('Z'), factor('Y')],
+    });
+    expect(buildPopulation(one({ skew: 0.5 })).vm).not.toBeNull();
+    expect(buildPopulation(one({ kurtosis: 2 })).vm).not.toBeNull();
+    expect(buildPopulation({ ...base, skew: 0.5, nonnormal: 'fleishman' }).vm).not.toBeNull();
+    expect(buildPopulation({ ...base, kurtosis: 2, nonnormal: 'fleishman' }).vm).not.toBeNull();
+  });
+
   it('gives a factor without loadings .8 and a composite without weights unit weights', () => {
     const pop = buildPopulation({
       ...base,
@@ -225,12 +255,13 @@ describe('a population', () => {
     expect(
       buildPopulation({ ...base, errorCors: [{ a: 'y1', b: 'y2', value: 0.2 }] }).misspecified,
     ).toBe(true);
-    // a construct's correlation with itself is no correlation the model could fix at 0
+    // a construct's correlation with itself is no correlation the model could fix at 0 (and the
+    // population refuses it)
     const self = {
       ...base,
       exoCor: [...base.exoCor, { a: 'X', b: 'X', value: 0.5, omitted: true }],
     };
-    expect(buildPopulation(self).misspecified).toBe(false);
+    expect(() => buildPopulation(self)).toThrow('two different constructs');
     expect(specFromPopulation(self).covariances).toBeUndefined();
     expect(estimatedCrossLoadings(base)).toEqual([]);
   });

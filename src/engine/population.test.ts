@@ -206,14 +206,15 @@ describe('misspecified populations', () => {
     expect(estimateCb(exactSample(spec), specFromPopulation(factorPop)).fit.chisq).toBeLessThan(
       1e-6,
     );
-    // a correlation that is 0 in the population: no misspecification; one naming an endogenous construct: ignored
+    // a correlation that is 0 in the population: no misspecification; one naming an endogenous construct: refused
+    // by the population, and no covariance of the estimated model
     const zero = { ...spec, exoCor: [{ a: 'X', b: 'W', value: 0, omitted: true }] };
     expect(buildPopulation(zero).misspecified).toBe(false);
     const endo = {
       ...factorPop,
       exoCor: [...factorPop.exoCor, { a: 'X', b: 'M', value: 0.2, omitted: true }],
     };
-    expect(buildPopulation(endo).misspecified).toBe(false);
+    expect(() => buildPopulation(endo)).toThrow('M is not exogenous');
     expect(specFromPopulation(endo).covariances).toBeUndefined();
   });
 

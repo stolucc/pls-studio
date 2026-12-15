@@ -181,9 +181,20 @@ export function buildPopulation(pop: PopulationSpec): Population {
   for (let j = 0; j < J; j++) Phi[j][j] = 1;
   const covariances: Population['covariances'] = [];
   for (const r of pop.exoCor) {
-    const a = idx.get(r.a),
-      b = idx.get(r.b);
-    if (a === undefined || b === undefined || !exo[a] || !exo[b] || a === b) continue;
+    // (refused rather than left out: the correlation the user set would silently not be in the population)
+    const [a, b] = [r.a, r.b].map((name) => {
+      const j = idx.get(name);
+      if (j === undefined)
+        throw new Error(`An exogenous correlation names an unknown construct "${name}".`);
+      return j;
+    });
+    if (a === b)
+      throw new Error(`An exogenous correlation needs two different constructs ("${r.a}").`);
+    for (const j of [a, b])
+      if (!exo[j])
+        throw new Error(
+          `The correlation of ${r.a} and ${r.b}: ${C[j]} is not exogenous (it has paths into it).`,
+        );
     Phi[a][b] = Phi[b][a] = r.value;
     if (!r.omitted && !omitted[a] && !omitted[b]) covariances.push({ a, b, value: r.value });
   }
