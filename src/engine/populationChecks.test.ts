@@ -128,6 +128,16 @@ describe('a population refuses', () => {
       }),
       '"X" needs a 3 × 3 indicator correlation matrix.',
     );
+    // too few rows, each of the right length
+    refuses(
+      composite({
+        withinMatrix: [
+          [1, 0.2, 0.2],
+          [0.2, 1, 0.2],
+        ],
+      }),
+      '"X" needs a 3 × 3 indicator correlation matrix.',
+    );
     refuses(
       composite({
         withinMatrix: [
@@ -172,6 +182,10 @@ describe('a population refuses', () => {
     refuses(
       { ...base, errorCors: [{ a: 'x1', b: 'q1', value: 0.1 }] },
       'An error correlation names an unknown indicator "q1".',
+    );
+    refuses(
+      { ...base, errorCors: [{ a: 'q2', b: 'x1', value: 0.1 }] },
+      'An error correlation names an unknown indicator "q2".',
     );
     refuses(
       { ...base, errorCors: [{ a: 'x1', b: 'x1', value: 0.1 }] },
