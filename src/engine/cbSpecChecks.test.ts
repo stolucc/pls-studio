@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { estimateCb } from './cbsem';
+import { covForEstimator, estimateCb, fitEstimator, prepareCb } from './cbsem';
 import { parseCsv } from './dataset';
 import type { ModelSpec } from './types';
 
@@ -198,4 +198,26 @@ describe('a value fixed by the user', () => {
       ],
     });
   });
+});
+
+describe('the iteration count', () => {
+  const input = prepareCb(data, base, 'casewise');
+  it.each(['ML', 'GLS', 'ULS'] as const)(
+    '%s: a fit stopped at the limit reports the limit, not one more',
+    (estimator) => {
+      const S = covForEstimator(input.SN, input.n, estimator);
+      for (const maxIter of [1, 2, 3]) {
+        const c = fitEstimator(input.cm, S, estimator, undefined, maxIter);
+        expect(c.converged).toBe(false);
+        expect(c.iterations).toBe(maxIter);
+      }
+      const done = fitEstimator(input.cm, S, estimator);
+      expect(done.converged).toBe(true);
+      expect(done.iterations).toBeLessThan(500);
+      // the same count when the limit is exactly what it needed
+      const exact = fitEstimator(input.cm, S, estimator, undefined, done.iterations);
+      expect(exact.converged).toBe(true);
+      expect(exact.iterations).toBe(done.iterations);
+    },
+  );
 });

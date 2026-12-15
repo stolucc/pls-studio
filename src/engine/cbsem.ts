@@ -891,7 +891,8 @@ function fitCbFrom(cm: CbModel, S: Mat, init: number[], maxIter: number): CbCore
     F: cur.F,
     logDetSigma: cur.logDet,
     H,
-    iterations: it + 1,
+    // passes through the loop: it + 1 when it stopped early, maxIter when it ran out
+    iterations: Math.min(it + 1, maxIter),
     converged,
     trace,
   };
@@ -999,7 +1000,8 @@ function fitLS(cm: CbModel, S: Mat, V: Mat, pairs: Pairs, init?: number[], maxIt
     F: cur.f,
     logDetSigma: L ? logDetPD(L) : NaN,
     H: zeros(q, q),
-    iterations: it + 1,
+    // passes through the loop: it + 1 when it stopped early, maxIter when it ran out
+    iterations: Math.min(it + 1, maxIter),
     converged,
   };
 }
