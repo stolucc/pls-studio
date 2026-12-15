@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bootQuantile, mulberry32, quantileSorted, sd, standardize, tTestP } from './stats';
-import { invert, SingularMatrixError } from './linalg';
+import { invert, SingularMatrixError, transpose } from './linalg';
 
 describe('tTestP', () => {
   const ref: { t: number; df: number; p: number }[] = JSON.parse(
@@ -48,6 +48,31 @@ describe('stats helpers', () => {
         [2, 4],
       ]),
     ).toThrow(SingularMatrixError);
+  });
+  it('invert refuses a zero row, a zero column and a non-finite entry', () => {
+    const zeroRow = [
+      [0, 0],
+      [1, 2],
+    ];
+    const zeroColumn = [
+      [1, 0],
+      [2, 0],
+    ];
+    const notFinite = [
+      [1, NaN],
+      [2, 3],
+    ];
+    const infinite = [
+      [1, Infinity],
+      [2, 3],
+    ];
+    for (const m of [zeroRow, zeroColumn, notFinite, infinite]) {
+      expect(() => invert(m)).toThrow(SingularMatrixError);
+    }
+  });
+  it('transpose of an empty matrix is empty, and of a row is a column', () => {
+    expect(transpose([])).toEqual([]);
+    expect(transpose([[1, 2, 3]])).toEqual([[1], [2], [3]]);
   });
 });
 
@@ -97,6 +122,13 @@ describe('positive-definite and eigen helpers', () => {
     expect(values.reduce((s, v) => s + v, 0)).toBeCloseTo(9, 10);
     const R = symMatFn(A, Math.sqrt);
     matMul(R, R).forEach((r, i) => r.forEach((v, j) => expect(v).toBeCloseTo(A[i][j], 10)));
+  });
+  it('symMatFn applies f to the eigenvalues: the identity gives A back, the square root is the positive one', () => {
+    symMatFn(A, (x) => x).forEach((r, i) => r.forEach((v, j) => expect(v).toBeCloseTo(A[i][j], 10)));
+    // −R squares to A too; the root the bootstrap rescaling needs is positive definite
+    const R = symMatFn(A, Math.sqrt);
+    expect(symEigen(R).values.every((v) => v > 0)).toBe(true);
+    R.forEach((r, i) => expect(r[i]).toBeGreaterThan(0));
   });
 });
 

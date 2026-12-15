@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { bootstrapPls } from './bootstrap';
 import { parseCsv } from './dataset';
 import { binaryModeration, estimatePls, originalScaleCoefficients } from './pls';
-import { latentMoments, normalMoment } from './plscMoments';
+import { latentMoments, momentRegression, normalMoment } from './plscMoments';
 import { interactionName, type Dataset, type ModelSpec } from './types';
 
 const fx = join(__dirname, '__fixtures__');
@@ -148,6 +148,28 @@ describe('latent moments', () => {
     const y = Float64Array.from([1.2, -0.3, -1.1, 0.2]);
     const m = latentMoments([x, y], [1, 1]);
     expect(m([0, 1])).toBeCloseTo(x.reduce((s, v, i) => s + v * y[i], 0) / 4, 10);
+  });
+  it('keep each moment apart when several are asked of one set of scores', () => {
+    const y = Float64Array.from([1.2, -0.3, -1.1, 0.2]);
+    const fresh = (vars: number[]) => latentMoments([x, y], [0.8, 0.7])(vars);
+    const m = latentMoments([x, y], [0.8, 0.7]);
+    const asked = [
+      [0, 0, 1],
+      [0, 1, 1],
+      [0, 0, 0, 1],
+      [1, 0, 0, 0],
+    ];
+    for (const vars of asked) expect(m(vars)).toBeCloseTo(fresh(vars), 12);
+    expect(m([0, 0, 1])).not.toBeCloseTo(m([0, 1, 1]), 6);
+  });
+  it('give a latent variable mean 0, whatever the mean of its scores', () => {
+    const shifted = Float64Array.from([1, 2, 3, 4]);
+    expect(latentMoments([shifted], [0.8])([0])).toBe(0);
+    expect(latentMoments([], [])([])).toBe(1);
+  });
+  it('regress on no regressors to an empty coefficient vector and R² 0', () => {
+    const m = latentMoments([x], [0.8]);
+    expect(momentRegression(m, 0, [])).toEqual({ beta: [], r2: 0 });
   });
 });
 
