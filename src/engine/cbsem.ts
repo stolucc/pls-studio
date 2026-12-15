@@ -1693,7 +1693,11 @@ export function estimateCb(
     warnings.push(`The optimizer did not converge after ${core.iterations} iterations.`);
 
   const { cov, ts } = inference(cm, S, input.gamma, core, n, estimator, input.gammaFull);
-  if (!cov) warnings.push('Standard errors are unavailable: the information matrix is singular.');
+  if (!cov)
+    warnings.push(
+      'Standard errors are unavailable: the information matrix is singular, which usually means the model is not ' +
+        'identified (some parameter can change without changing the fit).',
+    );
   const notes: string[] = [];
   if (estimator === 'ULS')
     notes.push(

@@ -124,7 +124,9 @@ describe('positive-definite and eigen helpers', () => {
     matMul(R, R).forEach((r, i) => r.forEach((v, j) => expect(v).toBeCloseTo(A[i][j], 10)));
   });
   it('symMatFn applies f to the eigenvalues: the identity gives A back, the square root is the positive one', () => {
-    symMatFn(A, (x) => x).forEach((r, i) => r.forEach((v, j) => expect(v).toBeCloseTo(A[i][j], 10)));
+    symMatFn(A, (x) => x).forEach((r, i) =>
+      r.forEach((v, j) => expect(v).toBeCloseTo(A[i][j], 10)),
+    );
     // −R squares to A too; the root the bootstrap rescaling needs is positive definite
     const R = symMatFn(A, Math.sqrt);
     expect(symEigen(R).values.every((v) => v > 0)).toBe(true);

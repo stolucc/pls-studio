@@ -67,7 +67,10 @@ describe('the CB-SEM engine refuses', () => {
     const message = (c: string) =>
       `Covariate "${c}" must be a single observed variable without predictors.`;
     refuses(
-      { ...base, constructs: [...base.constructs, f('age', ['ageyr', 'agemo'], { covariate: true })] },
+      {
+        ...base,
+        constructs: [...base.constructs, f('age', ['ageyr', 'agemo'], { covariate: true })],
+      },
       message('age'),
     );
     refuses(
@@ -93,7 +96,10 @@ describe('the CB-SEM engine refuses', () => {
     refuses(
       {
         ...base,
-        constructs: [f('visual', ['x1', 'x2', 'x3'], { fixedLoadings: { x4: 0.5 } }), ...base.constructs.slice(1)],
+        constructs: [
+          f('visual', ['x1', 'x2', 'x3'], { fixedLoadings: { x4: 0.5 } }),
+          ...base.constructs.slice(1),
+        ],
       },
       '"x4" is not an indicator of visual; its loading cannot be fixed.',
     );
@@ -113,8 +119,16 @@ describe('the CB-SEM engine refuses', () => {
       refuses({ ...base, covariances: [{ a, b, kind: 'construct' }] }, message);
     }
     for (const [a, b, message] of [
-      ['x1', 'nope', 'Error correlation x1 ↔ nope refers to an indicator that is not in the model.'],
-      ['nope', 'x1', 'Error correlation nope ↔ x1 refers to an indicator that is not in the model.'],
+      [
+        'x1',
+        'nope',
+        'Error correlation x1 ↔ nope refers to an indicator that is not in the model.',
+      ],
+      [
+        'nope',
+        'x1',
+        'Error correlation nope ↔ x1 refers to an indicator that is not in the model.',
+      ],
       ['x1', 'x1', 'Error correlation x1 ↔ x1 connects an indicator with itself.'],
     ]) {
       refuses({ ...base, covariances: [{ a, b, kind: 'indicator' }] }, message);
@@ -175,7 +189,9 @@ describe('a value fixed by the user', () => {
     const fix = (c: number, loadings: Record<string, number>) => ({
       ...twoEndo,
       covariances,
-      constructs: twoEndo.constructs.map((k, j) => (j === c ? { ...k, fixedLoadings: loadings } : k)),
+      constructs: twoEndo.constructs.map((k, j) =>
+        j === c ? { ...k, fixedLoadings: loadings } : k,
+      ),
     });
     same(fix(1, { x5: at('textual', '=~', 'x5') }));
     const r = estimateCb(data, fix(0, { x1: 1 }));

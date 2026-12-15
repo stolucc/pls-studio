@@ -49,11 +49,17 @@ function matrixOf(names: string[], nacov: boolean): Dataset {
     const m = mean(c);
     return c.map((v) => v - m);
   });
-  const S = centred.map((a) => centred.map((b) => a.reduce((s, v, r) => s + v * b[r], 0) / (n - 1)));
+  const S = centred.map((a) =>
+    centred.map((b) => a.reduce((s, v, r) => s + v * b[r], 0) / (n - 1)),
+  );
   return {
     names,
     cols: [],
-    moments: { S, n, ...(nacov ? { nacov: gammaADF(centred, vechPairs(names.length)).Gamma } : {}) },
+    moments: {
+      S,
+      n,
+      ...(nacov ? { nacov: gammaADF(centred, vechPairs(names.length)).Gamma } : {}),
+    },
   };
 }
 // the file's order differs from the model's, and it holds a variable the model does not use
@@ -85,7 +91,10 @@ describe('a covariance-matrix dataset', () => {
   it('raw data that also carries its moments is fitted from the raw data (MLR works)', () => {
     const both: Dataset = { ...raw, moments: matrixOf(fileOrder, false).moments };
     const r = estimateCb(both, spec, 'casewise', 'MLR');
-    expect(r.fit.chisqScaled).toBeCloseTo(estimateCb(raw, spec, 'casewise', 'MLR').fit.chisqScaled!, 10);
+    expect(r.fit.chisqScaled).toBeCloseTo(
+      estimateCb(raw, spec, 'casewise', 'MLR').fit.chisqScaled!,
+      10,
+    );
   });
 
   it('refuses what needs raw data or more than the matrix gives', () => {
@@ -104,9 +113,9 @@ describe('a covariance-matrix dataset', () => {
       ),
     ).toThrow('Indicator "nope" is not in the covariance matrix.');
     for (const n of [0, 2, NaN]) {
-      expect(() =>
-        estimateCb({ ...m, moments: { ...m.moments!, n } }, spec, 'casewise'),
-      ).toThrow('The covariance matrix needs a sample size N.');
+      expect(() => estimateCb({ ...m, moments: { ...m.moments!, n } }, spec, 'casewise')).toThrow(
+        'The covariance matrix needs a sample size N.',
+      );
     }
     expect(() =>
       estimateCb(

@@ -171,15 +171,18 @@ describe('a residual covariance held at a non-zero value', () => {
 });
 
 describe('ULS: the plain statistic (N − 1)·F beside Browne’s', () => {
-  it.each(['uls_base', 'uls_age', 'uls_fixedcov'])('equals lavaan’s test = "standard": %s', (name) => {
-    const r = ref(name);
-    const res = estimateCb(data, MODELS[r.model], 'casewise', 'ULS');
-    expect(res.notes).toContain(
-      'ULS (as lavaan ≥ 0.6.17): standard errors are robust (sandwich with the normal-theory Γ, se = "robust.sem.nt"); ' +
-        'χ² and the fit indices use Browne\'s residual-based test (test = "browne.residual.nt"). ' +
-        `The plain ULS statistic (N − 1)·F = ${r['uls.standard.chisq'].toFixed(3)} has no reference distribution.`,
-    );
-  });
+  it.each(['uls_base', 'uls_age', 'uls_fixedcov'])(
+    'equals lavaan’s test = "standard": %s',
+    (name) => {
+      const r = ref(name);
+      const res = estimateCb(data, MODELS[r.model], 'casewise', 'ULS');
+      expect(res.notes).toContain(
+        'ULS (as lavaan ≥ 0.6.17): standard errors are robust (sandwich with the normal-theory Γ, se = "robust.sem.nt"); ' +
+          'χ² and the fit indices use Browne\'s residual-based test (test = "browne.residual.nt"). ' +
+          `The plain ULS statistic (N − 1)·F = ${r['uls.standard.chisq'].toFixed(3)} has no reference distribution.`,
+      );
+    },
+  );
 });
 
 describe('a saturated model (df = 0)', () => {
@@ -188,7 +191,13 @@ describe('a saturated model (df = 0)', () => {
     expect(res.fit.chisq).toBeGreaterThanOrEqual(0);
   });
   it('MLM: estimates and SEs as lavaan; no scaled test (lavaan prints its χ² of 0 again, with no scaling factor)', () => {
-    const scaled = ['chisq.scaled', 'baseline.chisq.scaled', 'cfi.scaled', 'tli.scaled', 'rmsea.robust'];
+    const scaled = [
+      'chisq.scaled',
+      'baseline.chisq.scaled',
+      'cfi.scaled',
+      'tli.scaled',
+      'rmsea.robust',
+    ];
     const { res } = matchesLavaan('mlm_sat', scaled);
     expect(res.fit.chisq).toBeGreaterThanOrEqual(0);
     expect(res.fit.scalingFactor).toBeUndefined();

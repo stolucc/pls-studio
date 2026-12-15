@@ -76,7 +76,9 @@ describe('fixed-zero covariance between exogenous factors', () => {
     });
     expect(items.fit.df).toBe(23);
     expect(
-      items.estimates.find((e) => e.op === '~~' && [e.lhs, e.rhs].sort().join() === 'textual,visual'),
+      items.estimates.find(
+        (e) => e.op === '~~' && [e.lhs, e.rhs].sort().join() === 'textual,visual',
+      ),
     ).toBeDefined();
   });
 

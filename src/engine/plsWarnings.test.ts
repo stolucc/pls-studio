@@ -83,7 +83,8 @@ describe('Mode B weights of collinear indicators', () => {
       constructs: [factor('visual', ['x1', 'x1b', 'x2']), spec.constructs[1]],
     });
     expect(Number.isFinite(exact.pathCoef[0][1])).toBe(true);
-    const vif = (name: string) => exact.vifOuter[exact.indicators.findIndex((x) => x.name === name)];
+    const vif = (name: string) =>
+      exact.vifOuter[exact.indicators.findIndex((x) => x.name === name)];
     expect(vif('x1')).toBe(Infinity);
     expect(vif('x1b')).toBe(Infinity);
     // R: 1 / (1 - summary(lm(x2 ~ x1 + x1b))$r.squared), x1b aliased
