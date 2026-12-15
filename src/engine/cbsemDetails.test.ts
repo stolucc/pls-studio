@@ -50,8 +50,8 @@ describe('values the user fixes', () => {
     const r = estimateCb(mobi, {
       ...three,
       covariances: [
-        { a: 'CUSA1', b: 'CUSA3', kind: 'residual' },
-        { a: 'CUSA2', b: 'CUSA3', kind: 'residual', fixed: 0.05 },
+        { a: 'CUSA1', b: 'CUSA3', kind: 'indicator' },
+        { a: 'CUSA2', b: 'CUSA3', kind: 'indicator', fixed: 0.05 },
       ],
     });
     expect(row(r, 'CUSA2', '~~', 'CUSA3')).toMatchObject({ kind: 'fixed', est: 0.05 });
@@ -126,8 +126,8 @@ describe('values the user fixes', () => {
       estimateCb(mobi, {
         ...three,
         covariances: [
-          { a: 'CUSA1', b: 'CUSA2', kind: 'residual', fixed: 0.05 },
-          { a: 'CUSA1', b: 'CUSA2', kind: 'residual', fixed: 0.06 },
+          { a: 'CUSA1', b: 'CUSA2', kind: 'indicator', fixed: 0.05 },
+          { a: 'CUSA1', b: 'CUSA2', kind: 'indicator', fixed: 0.06 },
         ],
       }),
     ).toThrow('The error covariance CUSA1 ↔ CUSA2 cannot be fixed.');
