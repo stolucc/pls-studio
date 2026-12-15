@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   checkAdmissibility,
@@ -9,6 +11,9 @@ import {
 } from './admissibility';
 import type { CbEstimate, CbResult } from './cbsem';
 import { cbResult } from '../reporting/fixtures';
+
+/** qnorm(0.975) */
+const Z95 = 1.959963984540054;
 
 const est = (
   lhs: string,
@@ -363,5 +368,430 @@ describe('parseAdmissibility', () => {
     // A matrix with missing values is serious.
     const a = checkAdmissibility({ ...cbResult(), admissibility: p });
     expect(a.findings.some((f) => f.title.includes('missing or infinite'))).toBe(true);
+  });
+});
+
+// Whole results, every field: the two files were written from these inputs on 2026-12-15 and each
+// finding and cause checked by hand (Kolenikov & Bollen's intervals, r = cov / √(va·vb), the dedup
+// of a pair found twice, the Heywood link, the eigenvalue grading, the group labels, the order).
+describe('checkAdmissibility, whole results', () => {
+  const golden = (name: string) =>
+    JSON.parse(
+      readFileSync(
+        join(__dirname, '__fixtures__', 'admissibility', `reviewed-${name}.json`),
+        'utf8',
+      ),
+    );
+  it('parameters: negative variances, correlations beyond ±1 (found once), standardised loadings', () => {
+    const a = checkAdmissibility(
+      withEstimates(
+        [
+          est('x3', '~~', 'x3', -0.05, 0.02),
+          est('x2', '~~', 'x2', -0.01, 0.1),
+          est('Anxiety', '=~', 'x2', 0.9, 0.1, 1.04),
+          est('Anxiety', '=~', 'x1', 1, null, 1.2),
+          est('y1', '~~', 'y1', 0.4),
+          est('y2', '~~', 'y2', 0.25),
+          est('y1', '~~', 'y2', 0.35),
+          est('Anxiety', '~~', 'Anxiety', 0.5),
+          est('Depression', '~~', 'Depression', 0.2),
+          est('Anxiety', '~~', 'Depression', 0.4),
+        ],
+        {
+          lvCor: [
+            [1, 1.02],
+            [1.02, 1],
+          ],
+        },
+      ),
+    );
+    expect(a).toEqual(golden('parameters'));
+  });
+  it('matrices per group, vcov with group names, sparse cells', () => {
+    const spectrum = (matrix: string, min: number, max: number, extra = {}) => ({
+      matrix,
+      size: 3,
+      finite: true,
+      min,
+      max,
+      involved: ['A', 'B'],
+      negativeDiagonal: [],
+      ...extra,
+    });
+    const g = cbResult();
+    const a = checkAdmissibility({
+      ...g,
+      vcov: [
+        [0.01, 0.02, 0],
+        [0.02, 0.01, 0],
+        [0, 0, 0.03],
+      ],
+      groups: { labels: ['Girls', 'Boys'], results: [g, g], score: [] },
+      admissibility: info({
+        blocks: [
+          {
+            label: '1',
+            matrices: [
+              spectrum('sample', 0.3, 4),
+              spectrum('latent', -0.1, 1),
+              spectrum('theta', 0, 1.2),
+              spectrum('implied', 1e-12, 4, { involved: [] }),
+            ] as never,
+          },
+          {
+            label: '2',
+            matrices: [
+              spectrum('psi', 0.2, 1),
+              { matrix: 'implied', size: 3, finite: false, involved: [], negativeDiagonal: [] },
+            ] as never,
+          },
+        ],
+        vcovNames: ['F =~ x2 (1)', 'F =~ x2 (2)', 'c'],
+        sparse: [
+          {
+            pairs: [
+              { a: 'x1', b: 'x2', cells: 4, empty: 1, sparse: 2, r: 1 },
+              { a: 'x1', b: 'x3', cells: 4, empty: 2, sparse: 2, r: 0.5 },
+            ],
+            total: 3,
+          },
+          { pairs: [], total: 0 },
+        ],
+      }),
+    });
+    expect(a).toEqual(golden('matrices'));
+  });
+});
+
+describe('checkAdmissibility, at the boundaries', () => {
+  const kinds = (cb: CbResult) => checkAdmissibility(cb).findings.map((f) => f.kind);
+  it('a variance of exactly 0 is not negative; an interval reaching exactly 0 includes it', () => {
+    expect(kinds(withEstimates([est('x3', '~~', 'x3', 0, 0.02)]))).toEqual([]);
+    const se = 0.02;
+    const edge = checkAdmissibility(withEstimates([est('x3', '~~', 'x3', -Z95 * se, se)]));
+    expect(waldInterval(-Z95 * se, se)[1]).toBe(0);
+    expect(edge.findings[0].severity).toBe('check');
+  });
+  it('a correlation of exactly ±1 is within bounds; one with a variance that is not positive is not judged', () => {
+    const pair = (cov: number, va: number, vb: number) =>
+      kinds(
+        withEstimates([
+          est('y1', '~~', 'y1', va),
+          est('y2', '~~', 'y2', vb),
+          est('y1', '~~', 'y2', cov),
+        ]),
+      ).filter((k) => k === 'correlation');
+    expect(pair(0.2, 0.2, 0.2)).toEqual([]);
+    expect(pair(-0.2, 0.2, 0.2)).toEqual([]);
+    expect(pair(-0.21, 0.2, 0.2)).toEqual(['correlation']);
+    expect(pair(0.5, 0, 0.2)).toEqual([]);
+    expect(pair(0.5, -0.1, 0.2)).toEqual([]);
+    const implied = (v: number) =>
+      kinds(
+        withEstimates([], {
+          lvCor: [
+            [1, v],
+            [v, 1],
+          ],
+        }),
+      );
+    expect(implied(1)).toEqual([]);
+    expect(implied(NaN)).toEqual([]);
+    expect(implied(-1.01)).toEqual(['correlation']);
+  });
+  it('a standardised loading of exactly ±1, or not a number, is within bounds', () => {
+    for (const std of [1, -1, NaN])
+      expect(kinds(withEstimates([est('Anxiety', '=~', 'x2', 0.9, 0.1, std)]))).toEqual([]);
+    expect(kinds(withEstimates([est('Anxiety', '=~', 'x2', 0.9, 0.1, -1.01)]))).toEqual([
+      'std-loading',
+    ]);
+  });
+  it('two exogenous factors correlated beyond ±1: a latent correlation, too many factors', () => {
+    const cb = withEstimates(
+      [
+        est('Anxiety', '~~', 'Anxiety', 0.5),
+        est('Stress', '~~', 'Stress', 0.2),
+        est('Anxiety', '~~', 'Stress', 0.4),
+      ],
+      { constructs: ['Anxiety', 'Depression', 'Stress'], r2Constructs: [null, 0.3, null] },
+    );
+    const a = checkAdmissibility(cb);
+    expect(a.findings.map((f) => f.title)).toEqual([
+      'Latent correlation of Anxiety and Stress beyond ±1',
+    ]);
+    expect(a.causes.map((c) => c.id)).toEqual(['overfactoring']);
+  });
+  it('a factor with two indicators adds “too few indicators” to a negative variance or a latent correlation', () => {
+    const two = {
+      indicators: ['x1', 'x2', 'y1', 'y2', 'y3'].map((name, i) => ({
+        name,
+        construct: i < 2 ? 0 : 1,
+      })),
+    };
+    const neg = checkAdmissibility(withEstimates([est('x2', '~~', 'x2', -0.05, 0.02)], two));
+    expect(neg.causes.map((c) => c.id)).toEqual(['misspecification', 'few-indicators']);
+    const small = checkAdmissibility(withEstimates([est('x2', '~~', 'x2', -0.01, 0.1)], two));
+    expect(small.causes.map((c) => c.id)).toEqual(['sampling', 'few-indicators']);
+    // three indicators each: not added
+    const three = checkAdmissibility(withEstimates([est('x2', '~~', 'x2', -0.01, 0.1)]));
+    expect(three.causes.map((c) => c.id)).toEqual(['sampling']);
+  });
+  it('only non-significant negative variances: sampling error is the first suspect, before a lone loading', () => {
+    const a = checkAdmissibility(
+      withEstimates([est('Anxiety', '=~', 'x1', 1, null, 1.2), est('x2', '~~', 'x2', -0.01, 0.1)]),
+    );
+    expect(a.causes.map((c) => c.id)).toEqual(['sampling', 'loading']);
+  });
+  it('eigenvalues: exactly −√ε times the largest is zero, beyond it negative; a zero matrix is singular', () => {
+    const grade = (min: number, max: number, matrix = 'implied') =>
+      checkAdmissibility({
+        ...cbResult(),
+        admissibility: info({
+          blocks: [
+            {
+              label: null,
+              matrices: [
+                {
+                  matrix,
+                  size: 3,
+                  finite: true,
+                  min,
+                  max,
+                  involved: [],
+                  negativeDiagonal: [],
+                } as never,
+              ],
+            },
+          ],
+        }),
+      }).findings.map((f) => f.title);
+    const singular =
+      'The model-implied covariance matrix of the observed variables (Σ̂) is singular (an eigenvalue of zero)';
+    const notPD =
+      'The model-implied covariance matrix of the observed variables (Σ̂) is not positive definite';
+    expect(grade(-EIGEN_TOLERANCE * 4, 4)).toEqual([singular]);
+    expect(grade(-EIGEN_TOLERANCE * 4 * 1.5, 4)).toEqual([notPD]);
+    expect(grade(EIGEN_TOLERANCE * 4 * 1.5, 4)).toEqual([]);
+    expect(grade(0, 0)).toEqual([singular]);
+    // θ and the latent matrices are singular by design (error variances or disturbances of 0): not reported
+    expect(grade(0, 1, 'theta')).toEqual([]);
+    expect(grade(0, 1, 'latent')).toEqual([]);
+    expect(grade(0, 1, 'psi')).toEqual([]);
+  });
+  it('the findings come most serious first, and the status is the worst', () => {
+    const a = checkAdmissibility(
+      withEstimates(
+        [est('Anxiety', '=~', 'x1', 1, null, 1.2), est('x3', '~~', 'x3', -0.05, 0.02)],
+        {
+          vcov: [
+            [0.01, 0.01],
+            [0.01, 0.01 + 1e-18],
+          ],
+        },
+      ),
+    );
+    expect(a.findings.map((f) => f.severity)).toEqual(['serious', 'check', 'numerical']);
+    expect(a.status).toBe('serious');
+  });
+});
+
+describe('checkAdmissibility, what it says it checked', () => {
+  it('one group: the matrices without “in every group and level”; every sparse pair shown: no “more”', () => {
+    const a = checkAdmissibility({
+      ...cbResult(),
+      admissibility: info({
+        sparse: [
+          {
+            pairs: [{ a: 'x1', b: 'x2', cells: 4, empty: 1, sparse: 2, r: 0.4 }],
+            total: 1,
+          },
+        ],
+      }),
+    });
+    expect(a.checked).toContain(
+      'the eigenvalues of the sample, model-implied, latent, disturbance and residual covariance matrices',
+    );
+    const sparse = a.findings.find((f) => f.kind === 'sparse')!;
+    expect(sparse.title).toBe(
+      '1 pair of ordinal indicators with empty cells in their two-way table',
+    );
+    expect(sparse.detail).toBe(
+      'x1 × x2 (1 of 4 empty, r = 0.400). Empty cells make the polychoric correlations unstable and can push them to ±1.',
+    );
+  });
+});
+
+describe('parseAdmissibility, field by field', () => {
+  it('reads every part of R’s output, and falls back where R left a part out or boxed it differently', () => {
+    const p = parseAdmissibility({
+      blocks: [
+        null,
+        'junk',
+        {
+          label: 3,
+          matrices: [
+            { matrix: 'sample', involved: 'x1', negativeDiagonal: 7 },
+            { matrix: 'implied', size: 4, finite: true, min: -1, max: 2, involved: ['a', 'b'] },
+          ],
+        },
+      ],
+      vcovNames: 'only',
+      sparse: {
+        pairs: [
+          { a: 1, b: 'y', cells: 9, empty: 2, sparse: 3, r: 0.97 },
+          { a: 'p', b: 'q' },
+        ],
+        total: 5,
+      },
+    });
+    expect(p).toStrictEqual({
+      blocks: [
+        {
+          label: null,
+          matrices: [
+            {
+              matrix: 'sample',
+              size: 0,
+              finite: true,
+              involved: ['x1'],
+              negativeDiagonal: [],
+            },
+            {
+              matrix: 'implied',
+              size: 4,
+              finite: true,
+              min: -1,
+              max: 2,
+              involved: ['a', 'b'],
+              negativeDiagonal: [],
+            },
+          ],
+        },
+      ],
+      vcovNames: ['only'],
+      equalityConstraints: 0,
+      sparse: [
+        {
+          pairs: [
+            { a: '1', b: 'y', cells: 9, empty: 2, sparse: 3, r: 0.97 },
+            { a: 'p', b: 'q', cells: 0, empty: 0, sparse: 0, r: NaN },
+          ],
+          total: 5,
+        },
+      ],
+    });
+    // an empty object is no block; no sparse part, no field
+    expect(parseAdmissibility({ blocks: {}, sparse: [] })).toStrictEqual({
+      blocks: [],
+      vcovNames: [],
+      equalityConstraints: 0,
+    });
+    expect(parseAdmissibility('text')).toBeUndefined();
+  });
+});
+
+describe('the parameters vcov names', () => {
+  const vcov = [
+    [0.01, 0.01, 0],
+    [0.01, 0.01, 0],
+    [0, 0, 0.03],
+  ];
+  const finding = (cb: CbResult) => checkAdmissibility(cb).findings.find((f) => f.kind === 'vcov')!;
+  it('from the estimates’ indices when R gave none: out-of-range indices ignored, the first claim kept, the rest numbered', () => {
+    const f = finding(
+      withEstimates(
+        [
+          { ...est('Anxiety', '=~', 'x2', 0.9), index: 1 },
+          { ...est('Anxiety', '=~', 'x3', 0.5), index: 1 },
+          { ...est('x1', '~~', 'x1', 0.4), index: 3 },
+          { ...est('y3', '~~', 'y3', 0.3), index: -1 },
+        ],
+        { vcov },
+      ),
+    );
+    expect(f.params).toEqual(['parameter 1', 'Anxiety =~ x2']);
+  });
+  it('R’s names with group codes become the group names shown, and only where they end in the code', () => {
+    const g = cbResult();
+    const f = finding({
+      ...g,
+      vcov,
+      groups: { labels: ['Girls', 'Girls2'], results: [g, g], score: [] },
+      admissibility: info({
+        blocks: [
+          { label: '1', matrices: [] },
+          { label: 'Girls2', matrices: [] },
+        ],
+        vcovNames: ['F =~ x2 (1)', 'F =~ x2 (1) x', 'c (Girls2)'],
+      }),
+    });
+    expect(f.params).toEqual(['F =~ x2 (Girls)', 'F =~ x2 (1) x']);
+  });
+});
+
+describe('vcovSpectrum', () => {
+  const sp = (vcov: number[][] | null, equalityConstraints = 0) =>
+    vcovSpectrum({ ...cbResult(), vcov, admissibility: info({ equalityConstraints }) });
+  it('none for a missing, one-parameter, non-finite or all-zero matrix', () => {
+    expect(sp(null)).toBeNull();
+    expect(sp([[0.01]])).toBeNull();
+    expect(
+      sp([
+        [0.01, NaN],
+        [NaN, 0.01],
+      ]),
+    ).toBeNull();
+    expect(
+      sp([
+        [0, 0],
+        [0, 0],
+      ]),
+    ).toBeNull();
+  });
+  it('the smallest and largest eigenvalues and the smallest one’s vector; no more dropped than leaves one', () => {
+    const s = sp(
+      [
+        [0.04, 0, 0],
+        [0, 0.01, 0],
+        [0, 0, 0.02],
+      ],
+      5,
+    )!;
+    expect(s.dropped.map((x) => +x.toFixed(12))).toEqual([0.01, 0.02]);
+    expect(s.min).toBeCloseTo(0.04, 12);
+    expect(s.max).toBeCloseTo(0.04, 12);
+    expect(s.vector.map((x) => Math.abs(x))).toEqual([1, 0, 0]);
+    const t = sp([
+      [0.04, 0, 0],
+      [0, 0.01, 0],
+      [0, 0, 0.02],
+    ])!;
+    expect([t.min, t.max]).toEqual([0.01, 0.04].map((x) => expect.closeTo(x, 12)));
+    expect(t.vector.map((x) => Math.abs(x))).toEqual([0, 1, 0]);
+  });
+  it('the finding names at most four parameters, the most involved first, and says how many it left out', () => {
+    // the zero eigenvalue's eigenvector loads on all five, each at least half the largest: four named
+    const u = [0.6, 0.55, 0.5, 0.45, 0.4];
+    const n = Math.hypot(...u);
+    const e = u.map((x) => x / n);
+    // vcov = I − e eᵀ: eigenvalue 0 along e, 1 elsewhere
+    const vcov = e.map((a, i) => e.map((b, j) => (i === j ? 1 : 0) - a * b));
+    const f = checkAdmissibility({
+      ...cbResult(),
+      vcov,
+      admissibility: info({ vcovNames: ['a', 'b', 'c', 'd', 'e'], equalityConstraints: 0 }),
+    }).findings[0];
+    expect(f.params).toEqual(['a', 'b', 'c', 'd']);
+    const g = checkAdmissibility({
+      ...cbResult(),
+      vcov: [
+        [0.01, 0.01, 0, 0],
+        [0.01, 0.01, 0, 0],
+        [0, 0, 0.02, 0.02],
+        [0, 0, 0.02, 0.02],
+      ],
+      admissibility: info({ vcovNames: ['a', 'b', 'c', 'd'], equalityConstraints: 1 }),
+    }).findings[0];
+    expect(g.detail).toContain('(1 more, zero by the equality constraints, left out)');
   });
 });

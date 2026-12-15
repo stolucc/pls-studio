@@ -1,0 +1,85 @@
+{
+ "status": "serious",
+ "findings": [
+  {
+   "severity": "serious",
+   "kind": "matrix",
+   "block": "Girls",
+   "params": [
+    "A",
+    "B"
+   ],
+   "title": "The covariance matrix of the latent variables (ψ, cov.lv) is not positive definite",
+   "detail": "smallest eigenvalue -1.00e-1, largest 1.00e+0. Most involved: A, B."
+  },
+  {
+   "severity": "serious",
+   "kind": "matrix",
+   "block": "Boys",
+   "params": [],
+   "title": "The model-implied covariance matrix of the observed variables (Σ̂) holds missing or infinite values",
+   "detail": "Its eigenvalues cannot be computed; the solution is not usable as it stands."
+  },
+  {
+   "severity": "serious",
+   "kind": "vcov",
+   "block": null,
+   "params": [
+    "F =~ x2 (Girls)",
+    "F =~ x2 (Boys)"
+   ],
+   "title": "The covariance matrix of the estimates (vcov) is not positive definite",
+   "detail": "smallest eigenvalue -1.00e-2, largest 3.00e-2. A negative eigenvalue beyond rounding error suggests the model is empirically not identified; the standard errors of the parameters most involved are not trustworthy."
+  },
+  {
+   "severity": "check",
+   "kind": "matrix",
+   "block": "Girls",
+   "params": [],
+   "title": "The model-implied covariance matrix of the observed variables (Σ̂) is singular (an eigenvalue of zero)",
+   "detail": "smallest eigenvalue 1.00e-12, largest 4.00e+0."
+  },
+  {
+   "severity": "check",
+   "kind": "sparse",
+   "block": "Girls",
+   "params": [
+    "x1",
+    "x2",
+    "x1",
+    "x3"
+   ],
+   "title": "3 pairs of ordinal indicators with empty cells in their two-way table",
+   "detail": "x1 × x2 (1 of 4 empty, r = 1.000); x1 × x3 (2 of 4 empty, r = 0.500), and 1 more. Polychoric correlation at ±1: x1 × x2. Empty cells make the polychoric correlations unstable and can push them to ±1."
+  }
+ ],
+ "causes": [
+  {
+   "id": "overfactoring",
+   "title": "Two factors that are really one (too many factors)",
+   "advice": "A latent correlation at or beyond ±1, or a latent covariance matrix that is not positive definite, usually means two factors measure the same thing. Fit the model with those factors merged and compare the two, or go back to an exploratory factor analysis with one factor fewer.",
+   "source": "Chen et al. (2001); Wothke (1993)"
+  },
+  {
+   "id": "sparse",
+   "title": "Sparse categories of ordinal indicators",
+   "advice": "Empty cells in the two-way tables make the polychoric correlations, and so the whole solution, unstable. Collapse rarely used neighbouring categories, or collect more cases.",
+   "source": "Chen et al. (2001)"
+  },
+  {
+   "id": "identification",
+   "title": "An empirically unidentified model",
+   "advice": "When vcov is not positive definite the data cannot pin down some parameters, even if the model is identified in principle (for example a path or correlation close to zero that another parameter needs). Look at the parameters named, and add constraints or indicators.",
+   "source": "Chen et al. (2001)"
+  }
+ ],
+ "checked": [
+  "convergence",
+  "negative variances (with their 95% intervals)",
+  "latent and residual correlations within ±1",
+  "standardised loadings within ±1",
+  "the covariance matrix of the estimates (eigenvalues)",
+  "the eigenvalues of the sample, model-implied, latent, disturbance and residual covariance matrices in every group and level",
+  "empty cells in the two-way tables of the ordinal indicators"
+ ]
+}

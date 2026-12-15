@@ -1,0 +1,93 @@
+{
+ "status": "serious",
+ "findings": [
+  {
+   "severity": "serious",
+   "kind": "negative-variance",
+   "block": null,
+   "params": [
+    "x3"
+   ],
+   "title": "Negative residual variance of x3",
+   "detail": "Estimate -0.050 (SE 0.020, 95% CI [-0.089, -0.011]): the interval lies below zero, so this is more than sampling error. It points to a misspecified model (Kolenikov & Bollen, 2012)."
+  },
+  {
+   "severity": "serious",
+   "kind": "correlation",
+   "block": null,
+   "params": [
+    "y1",
+    "y2"
+   ],
+   "title": "Residual correlation of y1 and y2 beyond ±1",
+   "detail": "r = 1.107 (covariance 0.350 over the root of the variances 0.400 and 0.250). A correlation cannot exceed 1 in size."
+  },
+  {
+   "severity": "serious",
+   "kind": "correlation",
+   "block": null,
+   "params": [
+    "Anxiety",
+    "Depression"
+   ],
+   "title": "Residual correlation of Anxiety and Depression beyond ±1",
+   "detail": "r = 1.265 (covariance 0.400 over the root of the variances 0.500 and 0.200). A correlation cannot exceed 1 in size."
+  },
+  {
+   "severity": "check",
+   "kind": "negative-variance",
+   "block": null,
+   "params": [
+    "x2"
+   ],
+   "title": "Negative residual variance of x2",
+   "detail": "Estimate -0.010 (SE 0.100, 95% CI [-0.206, 0.186]): the interval includes zero, so the true variance may be small but positive and this can be sampling error (Kolenikov & Bollen, 2012)."
+  },
+  {
+   "severity": "check",
+   "kind": "std-loading",
+   "block": null,
+   "params": [
+    "Anxiety → x2"
+   ],
+   "title": "Standardised loading of x2 on Anxiety beyond ±1",
+   "detail": "Standardised loading 1.040, the consequence of the negative residual variance of x2 (a Heywood case)."
+  },
+  {
+   "severity": "check",
+   "kind": "std-loading",
+   "block": null,
+   "params": [
+    "Anxiety → x1"
+   ],
+   "title": "Standardised loading of x1 on Anxiety beyond ±1",
+   "detail": "Standardised loading 1.200. With correlated factors or cross-loadings a standardised loading can exceed 1 without anything being wrong (Jöreskog, 1999); check that x1's residual variance is positive."
+  }
+ ],
+ "causes": [
+  {
+   "id": "misspecification",
+   "title": "A misspecified model",
+   "advice": "A negative variance whose interval excludes zero, or a residual correlation beyond ±1, points to a structural problem: a missing cross-loading or error correlation, an indicator on the wrong factor, or the wrong number of factors. Look at the residuals and modification indices, and change the model only where theory supports it.",
+   "source": "Kolenikov & Bollen (2012); Chen et al. (2001)"
+  },
+  {
+   "id": "sampling",
+   "title": "Sampling error in a small sample",
+   "advice": "A small negative variance whose interval includes zero can arise by chance even when the model is right. Report it. Fixing that variance at zero (or bounding it at zero) is defensible only when it is small and not significant; say that you did so.",
+   "source": "Kolenikov & Bollen (2012); Anderson & Gerbing (1984)"
+  },
+  {
+   "id": "loading",
+   "title": "A standardised loading above 1",
+   "advice": "With correlated factors or cross-loadings a standardised loading can exceed 1 legitimately. It is a problem only together with a negative residual variance.",
+   "source": "Jöreskog (1999)"
+  }
+ ],
+ "checked": [
+  "convergence",
+  "negative variances (with their 95% intervals)",
+  "latent and residual correlations within ±1",
+  "standardised loadings within ±1"
+ ]
+}
