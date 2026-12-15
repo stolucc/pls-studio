@@ -106,6 +106,10 @@ describe('PLS-SEM with Gaussian copula terms', () => {
     expect(() => estimatePls(mobi(), { ...spec, copulas: [{ from: 'CUSL', to: 'CUEX' }] })).toThrow(
       /not in the model/,
     );
+    // (CUEX has a path, to CUSA, and CUSL one into it, from CUSA: neither is CUEX → CUSL)
+    expect(() => estimatePls(mobi(), { ...spec, copulas: [{ from: 'CUEX', to: 'CUSL' }] })).toThrow(
+      'A Gaussian copula is set on CUEX → CUSL, but that path is not in the model.',
+    );
   });
 });
 

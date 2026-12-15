@@ -445,3 +445,82 @@ describe('the PLS core: what the mutation hand-check showed untested', () => {
     ]);
   });
 });
+
+describe('notes and warnings in full: what the mutation hand-check showed untested', () => {
+  const block = (name: string, items: string[]) => factor(name, items);
+  const m3 = compileModel({
+    constructs: [block('a', ['a1', 'a2']), block('b', ['b1', 'b2']), block('c', ['c1', 'c2'])],
+    paths: [],
+  });
+  const cor = (within: [number, number, number], cross: (i: number, j: number) => number) =>
+    Array.from({ length: 6 }, (_, i) =>
+      Array.from({ length: 6 }, (__, j) => {
+        if (i === j) return 1;
+        const [bi, bj] = [Math.floor(i / 2), Math.floor(j / 2)];
+        return bi === bj ? within[bi] : cross(Math.min(i, j), Math.max(i, j));
+      }),
+    );
+
+  it('HTMT notes list every pair', () => {
+    // a reverse-coded item in a: no HTMT for a's two pairs
+    const rev = htmtChecked(
+      m3,
+      cor([-0.6, 0.5, 0.4], (i) => (i === 1 ? -0.3 : 0.3)),
+    );
+    expect(rev.notes[1]).toBe(
+      'The HTMT of a – b; a – c is not reported: it assumes same-sign item correlations, which a ' +
+        'reverse-coded item breaks.',
+    );
+    // clean blocks, every pair with mixed cross signs
+    const mixed = htmtChecked(
+      m3,
+      cor([0.6, 0.5, 0.4], (i, j) => ((i + j) % 2 ? 0.05 : -0.04)),
+    );
+    expect(mixed.notes).toEqual([
+      'The items of a and b; of a and c; of b and c correlate with mixed signs: these constructs are nearly ' +
+        'uncorrelated, so their HTMT is close to zero and their HTMT2, a geometric mean, is not defined ' +
+        '(Roemer, Schuberth & Henseler, 2021).',
+    ]);
+  });
+
+  const first = (n: number): Dataset => ({
+    names: hs.names,
+    cols: hs.cols.map((c) => c.slice(0, n)),
+  });
+
+  it('three cases are enough to estimate; an exogenous construct has no adjusted R²', () => {
+    const spec: ModelSpec = {
+      constructs: [factor('a', ['x1', 'x2']), factor('b', ['x4', 'x5'])],
+      paths: [{ from: 'a', to: 'b' }],
+    };
+    expect(() => estimatePls(first(3), spec)).not.toThrow('Not enough complete observations');
+    expect(() => estimatePls(first(2), spec)).toThrow(
+      'Not enough complete observations to estimate the model.',
+    );
+    const r = estimatePls(hs, spec);
+    expect(r.adjRSquared[0]).toBeNull();
+    expect(r.adjRSquared[1]).toBeCloseTo(
+      1 - ((1 - r.rSquared[1]!) * (hs.cols[0].length - 1)) / (hs.cols[0].length - 2),
+      12,
+    );
+  });
+
+  it('every construct without residual degrees of freedom is named', () => {
+    const wide: ModelSpec = {
+      constructs: [
+        factor('a', ['x1']),
+        factor('b', ['x2']),
+        factor('c', ['x3']),
+        factor('d', ['x4']),
+        factor('e', ['x5']),
+      ],
+      paths: [
+        ...['a', 'b', 'c'].map((from) => ({ from, to: 'd' })),
+        ...['a', 'b', 'c'].map((from) => ({ from, to: 'e' })),
+      ],
+    };
+    expect(estimatePls(first(4), wide).warnings).toContain(
+      'd, e: no residual degrees of freedom (n ≤ predictors + 1), so R² is not informative and adjusted R² is undefined.',
+    );
+  });
+});
