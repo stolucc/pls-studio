@@ -375,6 +375,9 @@ function smallestEigenvalue(M: Mat): number {
   return values.some((v) => !Number.isFinite(v)) ? NaN : Math.min(...values);
 }
 const notPSD = (ev: number) => !(ev >= -PSD_TOLERANCE);
+/** A loading this little beyond ±1 is rounding: a single item's loading is 1 by construction and can come out as
+ *  1 + 2⁻⁵², which made about half the PLSc bootstrap draws of a model with a single item fail. */
+const LOADING_ROUNDING = 1e-12;
 
 /**
  * Why a PLSc solution is not admissible, as readable problems: cSEM's verify()
@@ -415,7 +418,7 @@ export function plscProblems(
   });
   if (undefinedRho) return { problems, undefined: true };
   (st.loadings ?? []).forEach((l, k) => {
-    if (Math.abs(l) > 1)
+    if (Math.abs(l) > 1 + LOADING_ROUNDING)
       problems.push(
         `The loading of ${m.indicatorNames[k]} on ${m.constructs[m.indicatorConstruct[k]]} is ${l.toFixed(3)}, beyond ±1.`,
       );

@@ -6,11 +6,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { bootstrapPls } from './bootstrap';
 import { estimateCb } from './cbsem';
 import { parseCsv } from './dataset';
-import { compileModel, estimatePls, htmtChecked } from './pls';
+import {
+  compileModel,
+  estimatePls,
+  htmtChecked,
+  plsCore,
+  plscProblems,
+  standardizeColumns,
+} from './pls';
 import { mulberry32 } from './stats';
-import { PLS_DEFINITION_NOTES, type Dataset, type ModelSpec } from './types';
+import { DEFAULT_OPTIONS, PLS_DEFINITION_NOTES, type Dataset, type ModelSpec } from './types';
 
 const hs = parseCsv(
   readFileSync(
@@ -294,5 +302,146 @@ describe('definitions where seminr and cSEM differ', () => {
     expect(r.fit.saturated.dG).toBeCloseTo(ref.fit.dG_log10_sat * Math.LN10 ** 2, 6);
     expect(PLS_DEFINITION_NOTES.dG[r.definitions!.dG]).toMatch(/cSEM uses log10/);
     expect(PLS_DEFINITION_NOTES.fSquare[r.definitions!.fSquare]).toMatch(/seminr/);
+  });
+});
+
+// Cases the core mutation hand-check (scripts/mutation/staticMutants.mjs) showed no test would notice.
+describe('the PLS core: what the mutation hand-check showed untested', () => {
+  const two: ModelSpec = {
+    constructs: [factor('visual', ['x1', 'x2', 'x3']), factor('textual', ['x4', 'x5', 'x6'])],
+    paths: [{ from: 'visual', to: 'textual' }],
+  };
+  // (x1 reverse-coded)
+  const reversed: Dataset = {
+    names: [...hs.names, 'x1r'],
+    cols: [...hs.cols, Float64Array.from(col('x1'), (v) => -v)],
+  };
+  const core = (data: Dataset, spec: ModelSpec, options = {}) => {
+    const m = compileModel(spec);
+    const X = standardizeColumns(
+      m.indicatorNames.map((name) => data.cols[data.names.indexOf(name)]),
+      m.indicatorNames,
+    );
+    return { m, X, core: plsCore(X, m, { ...DEFAULT_OPTIONS, ...options }) };
+  };
+
+  it('a path to an unknown construct is refused; a repeated path counts once', () => {
+    expect(() =>
+      compileModel({ ...two, paths: [...two.paths, { from: 'visual', to: 'Q' }] }),
+    ).toThrow('Path visual → Q references an unknown construct.');
+    const m = compileModel({ ...two, paths: [...two.paths, ...two.paths] });
+    expect(m.preds).toEqual([[], [0]]);
+    expect(m.succs).toEqual([[1], []]);
+  });
+
+  it('Mode B refusals and warnings say why, in full', () => {
+    const rnd = mulberry32(5);
+    const copy = (noise: number): Dataset => ({
+      names: [...hs.names, 'x1b'],
+      cols: [...hs.cols, Float64Array.from(col('x1'), (v) => v + noise * (rnd() - 0.5))],
+    });
+    const spec: ModelSpec = {
+      constructs: [formative('visual', ['x1', 'x1b', 'x2']), two.constructs[1]],
+      paths: two.paths,
+    };
+    expect(() => estimatePls(copy(1e-9), spec)).toThrow(
+      /^Mode B weights of visual cannot be estimated: its indicators x1, x1b are \(nearly\) linearly dependent \(smallest eigenvalue of their correlation matrix -?\d\.\de[-+]\d+\), for instance duplicated items or a sum score next to its own items\. Remove one of them, or use Mode A\.$/,
+    );
+    expect(estimatePls(copy(0.02), spec).warnings).toContainEqual(
+      expect.stringMatching(
+        /^The Mode B weights of visual are unstable: x1, x1b are nearly collinear \(smallest eigenvalue of their correlation matrix \d\.\de-\d+\)\. Check the outer VIFs\.$/,
+      ),
+    );
+  });
+
+  it('a composite of an item and its reverse has no variance', () => {
+    const spec: ModelSpec = {
+      constructs: [factor('visual', ['x1', 'x1r']), two.constructs[1]],
+      paths: two.paths,
+    };
+    expect(() => core(reversed, spec)).toThrow('Construct "visual" has zero variance.');
+  });
+
+  it('runs up to the iteration limit, that one included', () => {
+    expect(core(hs, two, { maxIter: 1 }).core.iterations).toBe(1);
+    expect(core(hs, two, { maxIter: 3 }).core.iterations).toBe(3);
+  });
+
+  it('the dominant indicator fixes the sign, the model’s first indicator too', () => {
+    // (x2 reverse-coded and first: without a dominant indicator its weight is negative)
+    const data: Dataset = {
+      names: [...hs.names, 'x2r'],
+      cols: [...hs.cols, Float64Array.from(col('x2'), (v) => -v)],
+    };
+    const items = factor('visual', ['x2r', 'x1', 'x3']);
+    const spec: ModelSpec = {
+      constructs: [{ ...items, dominant: 'x2r' }, two.constructs[1]],
+      paths: two.paths,
+    };
+    expect(core(data, { ...spec, constructs: [items, two.constructs[1]] }).core.w[0]).toBeLessThan(
+      0,
+    );
+    const { m, X, core: c } = core(data, spec);
+    expect(m.dominant[0]).toBe(0);
+    expect(c.w[0]).toBeGreaterThan(0);
+    // (the scores follow the weights)
+    const y = new Float64Array(X[0].length);
+    m.blocks[0].forEach((k) => X[k].forEach((v, r) => (y[r] += c.w[k] * v)));
+    c.scores[0].forEach((v, r) => expect(v).toBeCloseTo(y[r], 10));
+  });
+
+  it('PLSc admissibility: a singular but PSD construct correlation matrix, ρA of exactly 0, composites', () => {
+    const m = compileModel(two);
+    const I = [
+      [1, 0.5],
+      [0.5, 1],
+    ];
+    expect(
+      plscProblems(m, {
+        rhoA: [0.8, 0.8],
+        C: [
+          [1, 1],
+          [1, 1],
+        ],
+      }).problems,
+    ).toEqual([]);
+    expect(plscProblems(m, { rhoA: [0, 0.8], C: I }).problems).toEqual([
+      'ρA of visual is 0.000, not positive: its items do not measure one common factor (check for reverse-coded items).',
+    ]);
+    const composite = compileModel({
+      ...two,
+      constructs: [{ ...two.constructs[0], type: 'composite' as const }, two.constructs[1]],
+    });
+    expect(plscProblems(composite, { rhoA: [-1, 0.8], C: I }).problems).toEqual([]);
+  });
+
+  it('PLSc: a single-item factor (loading 1 up to rounding) is admissible, in the estimate and every bootstrap draw', () => {
+    const spec = { ...two, constructs: [factor('visual', ['x1']), two.constructs[1]] };
+    expect(estimatePls(hs, spec, { consistent: true }).warnings ?? []).toEqual([]);
+    const b = bootstrapPls(
+      hs,
+      spec,
+      { consistent: true },
+      { samples: 20, seed: 1, confidence: 0.95 },
+    );
+    // (three draws fail for a real reason, x4's loading on textual beyond 1; x1's own 1 + 2⁻⁵² failed half of them)
+    expect([b.samples, b.failed]).toEqual([17, 3]);
+  });
+
+  it('PLSc admissibility: a loading beyond ±1 by rounding only is not flagged', () => {
+    const m = compileModel(two);
+    const st = (l: number) => ({
+      rhoA: [0.8, 0.8],
+      C: [
+        [1, 0.5],
+        [0.5, 1],
+      ],
+      loadings: [l, 0.7, 0.7, 0.7, 0.7, 0.7],
+    });
+    expect(plscProblems(m, st(1 + 2 ** -52)).problems).toEqual([]);
+    expect(plscProblems(m, st(-1 - 1e-13)).problems).toEqual([]);
+    expect(plscProblems(m, st(1 + 1e-9)).problems).toEqual([
+      'The loading of x1 on visual is 1.000, beyond ±1.',
+    ]);
   });
 });
