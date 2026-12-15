@@ -308,4 +308,28 @@ describe('a model without paths', () => {
     for (let k = 0; k < 6; k++) expect(free.weights[k]).toBeCloseTo(onePath.weights[k], 10);
     expect(free.constructCor[0][1]).toBeCloseTo(onePath.constructCor[0][1], 10);
   });
+  it('with three constructs, uses the scheme asked for: centroid (signs) or factorial (correlations)', () => {
+    const constructs = [
+      { name: 'E', indicators: ['CUEX1', 'CUEX2', 'CUEX3'], mode: 'A' as const },
+      { name: 'Q', indicators: ['PERQ1', 'PERQ2', 'PERQ3', 'PERQ4'], mode: 'A' as const },
+      { name: 'S', indicators: ['CUSA1', 'CUSA2', 'CUSA3'], mode: 'A' as const },
+    ];
+    // every pair adjacent: the same inner weights as a model without paths
+    const triangle = [
+      { from: 'E', to: 'Q' },
+      { from: 'E', to: 'S' },
+      { from: 'Q', to: 'S' },
+    ];
+    const opts = { ...DEFAULT_OPTIONS, tolerance: 1e-12 };
+    const by = (scheme: 'factor' | 'centroid', paths: typeof triangle) =>
+      estimatePls(data, { constructs, paths }, { ...opts, scheme }).weights;
+    const close = (a: number[], b: number[], digits: number) =>
+      a.forEach((v, k) => expect(v).toBeCloseTo(b[k], digits));
+    close(by('centroid', []), by('centroid', triangle), 10);
+    close(by('factor', []), by('factor', triangle), 10);
+    // path weighting needs directions: without paths it is factorial
+    close(estimatePls(data, { constructs, paths: [] }, opts).weights, by('factor', []), 10);
+    const differ = by('centroid', []).some((v, k) => Math.abs(v - by('factor', [])[k]) > 1e-6);
+    expect(differ).toBe(true);
+  });
 });
