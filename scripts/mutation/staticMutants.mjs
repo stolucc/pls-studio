@@ -69,6 +69,13 @@ if (main) {
   );
   const todo = staticSurvivors(undefined, all).filter((m) => !done.has(m.id));
   console.log(`${todo.length} static mutants to check (${done.size} done)`);
+  // (a stop restores the mutated file, so the sandbox stays the source the chunks mutated)
+  let restore = () => {};
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.on(signal, () => {
+      restore();
+      process.exit(130);
+    });
   for (const m of todo) {
     const target = join(sandbox, m.file);
     // (the mutant's location refers to the source the chunk mutated)
@@ -77,13 +84,14 @@ if (main) {
       throw new Error(
         `${m.file} in the sandbox is not the source the chunks mutated; copy it again.`,
       );
+    restore = () => writeFileSync(target, original);
     writeFileSync(target, applyMutant(original, m.location, m.replacement));
     const started = Date.now();
     // (thread workers die with vitest, so a mutant stopped at the time limit leaves no process behind)
     const run = spawnSync(
       join(sandbox, 'node_modules', '.bin', 'vitest'),
       ['run', '--bail=1', '--pool=threads', CHUNK_TESTS.replace('/**/*.test.ts', '')],
-      { cwd: sandbox, stdio: 'ignore', timeout: 300_000, killSignal: 'SIGKILL' },
+      { cwd: sandbox, stdio: 'ignore', timeout: 120_000, killSignal: 'SIGKILL' },
     );
     writeFileSync(target, original);
     const status = run.error ? 'Timeout' : run.status === 0 ? 'Survived' : 'Killed';
