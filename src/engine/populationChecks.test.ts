@@ -50,10 +50,14 @@ describe('a population refuses', () => {
     );
   });
 
-  it('a path to an unknown construct', () => {
+  it('a path to or from an unknown construct', () => {
     refuses(
       { ...base, paths: [...base.paths, { from: 'X', to: 'Q', value: 0.1 }] },
       'Population path X → Q references an unknown construct.',
+    );
+    refuses(
+      { ...base, paths: [...base.paths, { from: 'Q', to: 'Y', value: 0.1 }] },
+      'Population path Q → Y references an unknown construct.',
     );
   });
 
@@ -210,6 +214,36 @@ describe('a population refuses', () => {
 });
 
 describe('a population', () => {
+  it('with a construct in the population only: misspecified, and the construct and its paths not estimated', () => {
+    const hidden: PopulationSpec = {
+      ...base,
+      constructs: [
+        ...base.constructs,
+        { name: 'S', type: 'factor', indicators: [], loadings: [], omitted: true },
+      ],
+      paths: [...base.paths, { from: 'S', to: 'Y', value: 0.3 }],
+    };
+    expect(buildPopulation(hidden).misspecified).toBe(true);
+    const spec = specFromPopulation(hidden);
+    expect(spec.constructs.map((c) => c.name)).toEqual(['X', 'Z', 'Y']);
+    expect(spec.paths).toEqual([
+      { from: 'X', to: 'Y' },
+      { from: 'Z', to: 'Y' },
+    ]);
+  });
+
+  it('flags its common factors', () => {
+    const mixed: PopulationSpec = {
+      ...base,
+      constructs: [
+        factor('X'),
+        { name: 'Z', type: 'composite', indicators: ['z1', 'z2'], weights: [1, 1] },
+        factor('Y'),
+      ],
+    };
+    expect(buildPopulation(mixed).factor).toEqual([true, false, true]);
+  });
+
   it('is non-normal with skew alone or kurtosis alone, population-wide or on one construct', () => {
     expect(buildPopulation(base).vm).toBeNull();
     expect(buildPopulation({ ...base, nonnormal: 'fleishman' }).vm).toBeNull();

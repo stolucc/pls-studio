@@ -70,6 +70,7 @@ describe('stats helpers', () => {
       expect(() => invert(m)).toThrow(SingularMatrixError);
     }
     expect(() => invert(zeroRow)).toThrow('Matrix is singular (perfectly collinear variables).');
+    expect(new SingularMatrixError().name).toBe('SingularMatrixError');
   });
   it('transpose of an empty matrix is empty, and of a row is a column', () => {
     expect(transpose([])).toEqual([]);

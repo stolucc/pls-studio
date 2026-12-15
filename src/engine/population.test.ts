@@ -63,6 +63,11 @@ describe('population model', () => {
     // Var(M) = 1: R² = .4² + .2² + 2·.4·.2·.3
     expect(pop.r2[2]).toBeCloseTo(0.16 + 0.04 + 0.048, 12);
     expect(pop.indirect[0][3]).toBeCloseTo(0.4 * 0.5, 12);
+    // (J × J, nothing past the constructs)
+    for (const m of [pop.paths, pop.indirect]) {
+      expect(m).toHaveLength(pop.constructs.length);
+      m.forEach((r) => expect(r).toHaveLength(pop.constructs.length));
+    }
     pop.Sigma.forEach((r, i) => expect(r[i]).toBe(1));
   });
 

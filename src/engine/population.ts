@@ -209,10 +209,9 @@ export function buildPopulation(pop: PopulationSpec): Population {
       throw new Error(
         `Interaction ${term}: both constructs must be exogenous (no paths into them).`,
       );
+    // (so it is neither of the two exogenous constructs it multiplies)
     if (exo[to])
       throw new Error(`Interaction ${term}: "${x.to}" needs a path from another construct.`);
-    if (to === a || to === b)
-      throw new Error(`Interaction ${term} cannot act on its own construct.`);
     if (!Number.isFinite(x.value)) throw new Error(`Interaction ${term} needs a value.`);
     return { a, b, to, value: x.value };
   });
