@@ -61,6 +61,35 @@ describe('Mode B weights of collinear indicators', () => {
     expect(modeA.warnings).toBeUndefined();
   });
 
+  it('a copy within numerical noise is refused even where a Cholesky factor still exists', () => {
+    expect(() => estimatePls(withCopy(1e-6), spec)).toThrow(
+      /Mode B weights of visual cannot be estimated: its indicators x1, x1b are/,
+    );
+  });
+
+  it('a two-item Mode B block is checked too', () => {
+    const two: ModelSpec = {
+      ...spec,
+      constructs: [formative('visual', ['x1', 'x1b']), spec.constructs[1]],
+    };
+    expect(estimatePls(withCopy(0.02), two).warnings?.join(' ')).toMatch(
+      /Mode B weights of visual are unstable: x1, x1b/,
+    );
+  });
+
+  it('a Mode A block with an exact copy is estimated, with the VIFs lm() gives (infinite for the copies)', () => {
+    const exact = estimatePls(withCopy(0), {
+      ...spec,
+      constructs: [factor('visual', ['x1', 'x1b', 'x2']), spec.constructs[1]],
+    });
+    expect(Number.isFinite(exact.pathCoef[0][1])).toBe(true);
+    const vif = (name: string) => exact.vifOuter[exact.indicators.findIndex((x) => x.name === name)];
+    expect(vif('x1')).toBe(Infinity);
+    expect(vif('x1b')).toBe(Infinity);
+    // R: 1 / (1 - summary(lm(x2 ~ x1 + x1b))$r.squared), x1b aliased
+    expect(vif('x2')).toBeCloseTo(1.0969896281327, 10);
+  });
+
   it('well-conditioned Mode B blocks raise nothing', () => {
     const r = estimatePls(hs, {
       constructs: [formative('visual', ['x1', 'x2', 'x3']), factor('textual', ['x4', 'x5', 'x6'])],

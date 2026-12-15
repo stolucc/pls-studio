@@ -8,6 +8,7 @@ import {
   invert,
   invertPD,
   matMul,
+  SingularMatrixError,
   solve,
   symEigen,
   transpose,
@@ -736,8 +737,33 @@ export function modelFit(m: CompiledModel, R: Mat, st: ReturnType<typeof structu
 
 function vifDiag(R: number[][]): number[] {
   if (R.length === 1) return [1];
-  const inv = invert(R);
-  return R.map((_, i) => inv[i][i]);
+  try {
+    const inv = invert(R);
+    return R.map((_, i) => inv[i][i]);
+  } catch (e) {
+    if (!(e instanceof SingularMatrixError)) throw e;
+    return R.map((_, i) => vifAliased(R, i));
+  }
+}
+
+/**
+ * VIF of variable i, 1 / (1 − R²), when the correlation matrix is singular: R² of i on the others
+ * with their linearly dependent directions dropped, as lm() drops aliased coefficients. A variable
+ * that is a linear combination of the others has R² = 1 and an infinite VIF (an exact copy of an item
+ * in a Mode A block); the others keep their finite VIF.
+ */
+function vifAliased(R: number[][], i: number): number {
+  const others = R.map((_, k) => k).filter((k) => k !== i);
+  const { values, vectors } = symEigen(others.map((a) => others.map((b) => R[a][b])));
+  const r = others.map((k) => R[k][i]);
+  const tol = 1e-10 * Math.max(...values);
+  let r2 = 0;
+  values.forEach((lambda, e) => {
+    if (lambda <= tol) return;
+    const proj = r.reduce((s, v, k) => s + v * vectors[k][e], 0);
+    r2 += (proj * proj) / lambda;
+  });
+  return r2 >= 1 - 1e-12 ? Infinity : 1 / (1 - r2);
 }
 
 /**
