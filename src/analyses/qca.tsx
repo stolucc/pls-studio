@@ -2,8 +2,7 @@
 // beside PLS-SEM), on data columns or on the construct scores of a PLS-SEM model, computed by the QCA package.
 
 import type { Dataset } from '../engine/types';
-import { roundCut } from '../data/binning';
-import { fmt } from '../format';
+import { fmt, roundToRange } from '../format';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { c, Table, type Row } from '../components/results/Table';
@@ -85,9 +84,9 @@ export function percentileAnchors(v: number[]): QcaCalibration {
   const range = s[s.length - 1] - s[0];
   return {
     method: 'direct',
-    e: roundCut(quantile7(s, 0.05), range),
-    c: roundCut(quantile7(s, 0.5), range),
-    i: roundCut(quantile7(s, 0.95), range),
+    e: roundToRange(quantile7(s, 0.05), range),
+    c: roundToRange(quantile7(s, 0.5), range),
+    i: roundToRange(quantile7(s, 0.95), range),
   };
 }
 /** Why a column's calibration cannot be used; null when it can. */

@@ -6,6 +6,7 @@
 // bins get value labels.
 
 import { quantileSorted } from '../engine/stats';
+import { roundToRange } from '../format';
 import type { Dataset } from '../engine/types';
 import type { DataInfo } from '../model/project';
 import { computeColumn, MAX_FORMULA } from './compute';
@@ -28,16 +29,6 @@ export function cutText(x: number): string {
   return String(Number(x.toPrecision(15)));
 }
 
-/**
- * A computed cut point rounded for reading, to six significant digits of the data's range (not of
- * the value): cuts of incomes from 1,000,000 to 1,000,297 keep their decimals.
- */
-export function roundCut(x: number, range: number): number {
-  if (!(range > 0)) return x;
-  const unit = 10 ** (Math.floor(Math.log10(range)) - 5);
-  return Number((Math.round(x / unit) * unit).toPrecision(15));
-}
-
 /** The observed values (missing left out), sorted. */
 function observed(values: ArrayLike<number>): number[] {
   return Array.from(values)
@@ -50,7 +41,7 @@ export function equalWidthCuts(values: ArrayLike<number>, k: number): number[] {
   const x = observed(values);
   if (x.length < 2 || x[0] === x[x.length - 1]) throw new Error('The column has one value only.');
   const range = x[x.length - 1] - x[0];
-  return Array.from({ length: k - 1 }, (_, i) => roundCut(x[0] + ((i + 1) * range) / k, range));
+  return Array.from({ length: k - 1 }, (_, i) => roundToRange(x[0] + ((i + 1) * range) / k, range));
 }
 
 /**
@@ -62,7 +53,7 @@ export function equalCountCuts(values: ArrayLike<number>, k: number): number[] {
   if (x.length < 2 || x[0] === x[x.length - 1]) throw new Error('The column has one value only.');
   const range = x[x.length - 1] - x[0];
   const cuts = Array.from({ length: k - 1 }, (_, i) =>
-    roundCut(quantileSorted(x, (i + 1) / k), range),
+    roundToRange(quantileSorted(x, (i + 1) / k), range),
   );
   // A cut at the minimum would leave the first bin empty.
   return [...new Set(cuts)].filter((c) => c > x[0]);

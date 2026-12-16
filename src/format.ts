@@ -21,6 +21,17 @@ export function extent(values: ArrayLike<number>): [number, number] {
 }
 
 /** A p-value for a table cell: <0.001 or three decimals. */
+/**
+ * A value rounded for reading to six significant digits of a range it belongs to (not of the value
+ * itself): values from 1,000,000 to 1,000,297, or Unix times, keep the digits that tell them apart.
+ * Unrounded when the range is zero or not finite.
+ */
+export function roundToRange(x: number, range: number): number {
+  if (!(range > 0) || !Number.isFinite(range)) return x;
+  const unit = 10 ** (Math.floor(Math.log10(range)) - 5);
+  return Number((Math.round(x / unit) * unit).toPrecision(15));
+}
+
 export function fmtP(p: number | null | undefined): string {
   if (p === null || p === undefined || Number.isNaN(p)) return '—';
   if (p < 0.001) return '<0.001';
