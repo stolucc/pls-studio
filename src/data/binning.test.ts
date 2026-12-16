@@ -50,7 +50,21 @@ describe('bins', () => {
     expect(formulaName('and')).toBe('`and`');
   });
 
-  it('at cut points the user types', () => {
+  it('keep their precision on values of large magnitude (rounded to the range, not the value)', () => {
+    // incomes 1,000,000 to 1,000,297 in steps of 3: quantile(x, 1:3/4, type = 7) = 1000074.25,
+    // 1000148.5, 1000222.75 (6 significant digits of the value would give 1000070, 1000150, 1000220)
+    const income = Float64Array.from({ length: 100 }, (_, i) => 1000000 + i * 3);
+    expect(equalCountCuts(income, 4)).toEqual([1000074.25, 1000148.5, 1000222.75]);
+    expect(equalWidthCuts(income, 4)).toEqual([1000074.25, 1000148.5, 1000222.75]);
+    // a narrow range keeps six digits of the range: 0.1234561 to 0.123466, width 9.9e-6
+    const narrow = Float64Array.from({ length: 100 }, (_, i) => 0.1234561 + i * 1e-7);
+    expect(equalWidthCuts(narrow, 4)).toEqual([0.123458575, 0.12346105, 0.123463525]);
+  });
+
+  it('at cut points the user types, written exactly', () => {
+    expect(binFormula('x', parseCuts('1234567.5'))).toBe('1 + (x >= 1234567.5)');
+    expect(binLabels([1234567.5])[1].label).toBe('≥ 1234567.5');
+    expect(binFormula('x', [0.1 + 0.2])).toBe('1 + (x >= 0.3)');
     expect(parseCuts('30, 18;50 18')).toEqual([18, 30, 50]);
     expect(() => parseCuts('')).toThrow();
     expect(() => parseCuts('10, x')).toThrow(/“x”/);
@@ -79,6 +93,15 @@ describe('value recoding', () => {
     expect(() => parseRecode('1 = x')).toThrow(/number/);
     expect(() => parseRecode('else = sometimes')).toThrow();
     expect(() => parseRecode('else = copy')).toThrow(/at least one rule/);
+  });
+
+  it('matches values of any magnitude exactly (a 7-digit code is not rounded away)', () => {
+    const { rules, otherwise } = parseRecode(
+      '1234567 = 1\n0.1234567 to 2000000.5 = 2\nelse = 9999999',
+    );
+    expect(recodeFormula('x', rules, otherwise)).toBe(
+      'ifelse(x == 1234567, 1, ifelse(x >= 0.1234567 & x <= 2000000.5, 2, 9999999))',
+    );
   });
 
   it('becomes nested ifelse, the first matching rule deciding, missing kept', () => {

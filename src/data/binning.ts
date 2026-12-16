@@ -19,9 +19,22 @@ export function formulaName(name: string): string {
   return plain && !reserved ? name : `\`${name}\``;
 }
 
-/** A number written short but exact enough (6 significant digits), as the formula and labels show it. */
+/**
+ * A cut point as the formula and labels write it: the value itself (15 significant digits, which
+ * drops floating-point noise such as 1.4000000000000001). Rounding it further would move the cut:
+ * 1234567.5 written with 6 digits is 1234570.
+ */
 export function cutText(x: number): string {
-  return String(Number(x.toPrecision(6)));
+  return String(Number(x.toPrecision(15)));
+}
+
+/**
+ * A computed cut point rounded for reading, to six significant digits of the data's range (not of
+ * the value): cuts of incomes from 1,000,000 to 1,000,297 keep their decimals.
+ */
+function roundCut(x: number, range: number): number {
+  const unit = 10 ** (Math.floor(Math.log10(range)) - 5);
+  return Number((Math.round(x / unit) * unit).toPrecision(15));
 }
 
 /** The observed values (missing left out), sorted. */
@@ -35,8 +48,8 @@ function observed(values: ArrayLike<number>): number[] {
 export function equalWidthCuts(values: ArrayLike<number>, k: number): number[] {
   const x = observed(values);
   if (x.length < 2 || x[0] === x[x.length - 1]) throw new Error('The column has one value only.');
-  const width = (x[x.length - 1] - x[0]) / k;
-  return Array.from({ length: k - 1 }, (_, i) => Number((x[0] + (i + 1) * width).toPrecision(6)));
+  const range = x[x.length - 1] - x[0];
+  return Array.from({ length: k - 1 }, (_, i) => roundCut(x[0] + ((i + 1) * range) / k, range));
 }
 
 /**
@@ -46,8 +59,9 @@ export function equalWidthCuts(values: ArrayLike<number>, k: number): number[] {
 export function equalCountCuts(values: ArrayLike<number>, k: number): number[] {
   const x = observed(values);
   if (x.length < 2 || x[0] === x[x.length - 1]) throw new Error('The column has one value only.');
+  const range = x[x.length - 1] - x[0];
   const cuts = Array.from({ length: k - 1 }, (_, i) =>
-    Number(quantileSorted(x, (i + 1) / k).toPrecision(6)),
+    roundCut(quantileSorted(x, (i + 1) / k), range),
   );
   // A cut at the minimum would leave the first bin empty.
   return [...new Set(cuts)].filter((c) => c > x[0]);
