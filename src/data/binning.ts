@@ -32,7 +32,8 @@ export function cutText(x: number): string {
  * A computed cut point rounded for reading, to six significant digits of the data's range (not of
  * the value): cuts of incomes from 1,000,000 to 1,000,297 keep their decimals.
  */
-function roundCut(x: number, range: number): number {
+export function roundCut(x: number, range: number): number {
+  if (!(range > 0)) return x;
   const unit = 10 ** (Math.floor(Math.log10(range)) - 5);
   return Number((Math.round(x / unit) * unit).toPrecision(15));
 }

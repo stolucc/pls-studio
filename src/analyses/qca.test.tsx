@@ -8,6 +8,7 @@ import { caseLabels, qcaFormula, qcaRequest, type QcaResult } from '../rengine/q
 import {
   calibrationProblem,
   defaultCalibration,
+  percentileAnchors,
   qcaAnalysis as t,
   qcaSpec,
   quantile7,
@@ -170,6 +171,19 @@ describe('fsQCA card', () => {
     ).toMatch(/anchors of gdp must be in order/);
     expect(t.blocked({ ...o, labels: 'gdp' }, ctx())).toMatch(/gdp is not a text column/);
     expect(t.blocked({ ...o, labels: 'country' }, ctx())).toBeNull();
+  });
+
+  it('rounds the percentile anchors to the column’s range, so large numbers keep them apart', () => {
+    // 1,000,001 to 1,000,009: quantile(x, c(.05, .5, .95), type = 7) = 1000001.4, 1000005, 1000008.6
+    // (six digits of the value would give 1000000, 1000000 or 1000010, 1000010)
+    const v = Array.from({ length: 9 }, (_, i) => 1000001 + i);
+    expect(percentileAnchors(v)).toEqual({
+      method: 'direct',
+      e: 1000001.4,
+      c: 1000005,
+      i: 1000008.6,
+    });
+    expect(percentileAnchors([5, 5, 5])).toEqual({ method: 'direct', e: 5, c: 5, i: 5 });
   });
 
   it('starts a column as it is when within 0–1, else at its 5th, 50th and 95th percentiles (R type 7)', () => {

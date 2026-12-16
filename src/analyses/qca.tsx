@@ -2,6 +2,7 @@
 // beside PLS-SEM), on data columns or on the construct scores of a PLS-SEM model, computed by the QCA package.
 
 import type { Dataset } from '../engine/types';
+import { roundCut } from '../data/binning';
 import { fmt } from '../format';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
@@ -60,7 +61,6 @@ export function quantile7(sorted: number[], p: number): number {
   const hi = Math.ceil(h);
   return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]);
 }
-const round6 = (v: number) => Number(v.toPrecision(6));
 
 /** Finite values of a column. */
 const valuesOf = (ds: Dataset, name: string): number[] => {
@@ -74,12 +74,20 @@ export const isCalibrated = (v: number[]) => v.length > 0 && v.every((x) => x >=
 export function defaultCalibration(ds: Dataset, name: string): QcaCalibration {
   const v = valuesOf(ds, name);
   if (isCalibrated(v)) return { method: 'none' };
+  return percentileAnchors(v);
+}
+/**
+ * The direct method anchored at the 5th, 50th and 95th percentiles, rounded to six digits of the
+ * column's range (rounding the value itself would move, or merge, anchors of large numbers).
+ */
+export function percentileAnchors(v: number[]): QcaCalibration {
   const s = [...v].sort((a, b) => a - b);
+  const range = s[s.length - 1] - s[0];
   return {
     method: 'direct',
-    e: round6(quantile7(s, 0.05)),
-    c: round6(quantile7(s, 0.5)),
-    i: round6(quantile7(s, 0.95)),
+    e: roundCut(quantile7(s, 0.05), range),
+    c: roundCut(quantile7(s, 0.5), range),
+    i: roundCut(quantile7(s, 0.95), range),
   };
 }
 /** Why a column's calibration cannot be used; null when it can. */
@@ -605,20 +613,7 @@ function QcaOptionsForm({
                       {k.method === 'direct' && (
                         <button
                           className="btn sm"
-                          onClick={() =>
-                            setCal(
-                              n,
-                              (() => {
-                                const s = [...valuesOf(ds, n)].sort((a, b) => a - b);
-                                return {
-                                  method: 'direct',
-                                  e: round6(quantile7(s, 0.05)),
-                                  c: round6(quantile7(s, 0.5)),
-                                  i: round6(quantile7(s, 0.95)),
-                                };
-                              })(),
-                            )
-                          }
+                          onClick={() => setCal(n, percentileAnchors(valuesOf(ds, n)))}
                           title="Anchors at the 5th, 50th and 95th percentiles"
                         >
                           Percentiles
