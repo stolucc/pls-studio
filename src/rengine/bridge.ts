@@ -77,6 +77,7 @@ import { withRJob } from './jobs';
 import { reportRWarnings } from './notices';
 import { rList } from './rjson';
 import { callJson, callString, parallelMap, withR, withSession } from './runtime';
+import { explainWarning } from './lavaanWarnings';
 
 export const SOURCES = {
   did: didR,
@@ -551,11 +552,24 @@ export function computeLocation(pkg: string): { where: 'desktop' | 'browser'; ve
   return { where: 'browser', version: '' };
 }
 
-/** An R error message without R's call prefix. */
-export const rMessage = (e: unknown) =>
-  (e instanceof Error ? e.message : String(e))
+/**
+ * An R error message without R's call prefix (nor lavaan's internal function name, "lavaan->
+ * lav_samp_icov():"), on one line. When lavaan stops with a message the app explains as a warning
+ * (lavaanWarnings.ts), the explanation follows: a sample covariance matrix that is not positive
+ * definite under pairwise deletion is a data problem, and says so.
+ */
+export function rMessage(e: unknown): string {
+  const text = (e instanceof Error ? e.message : String(e))
     .replace(/^Error in [^:]*: /, '')
-    .replace(/^Error: /, '');
+    .replace(/^Error: /, '')
+    .replace(/^lavaan->[\w.]+\(\):\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const explained = explainWarning(text);
+  if (!explained) return text;
+  const stop = /[.!?]$/.test(text) ? '' : '.';
+  return `${text}${stop} ${explained.meaning} ${explained.action.join(' ')}`;
+}
 
 /**
  * R's JSON (auto_unbox) writes a one-element vector as a scalar: one warning
