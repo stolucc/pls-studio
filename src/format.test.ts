@@ -38,6 +38,16 @@ describe('number formatting', () => {
     expect(stars(0.01)).toBe('*');
     expect(stars(0.0499)).toBe('*');
     expect(stars(0.05)).toBe('');
+    // a p just below .05 or .01 is not shown as the level it is below (its stars say significant)
+    expect(fmtP(0.04996)).toBe('0.04996');
+    expect(stars(0.04996)).toBe('*');
+    expect(pIs(0.04996)).toBe('= 0.04996');
+    expect(fmtP(0.009996)).toBe('0.009996');
+    expect(fmtP(0.05)).toBe('0.050');
+    expect(fmtP(0.05004)).toBe('0.050');
+    expect(fmtP(0.0496)).toBe('0.0496');
+    expect(fmtP(0.0494)).toBe('0.049');
+    expect(pIs(NaN)).toBe('= —');
   });
 });
 

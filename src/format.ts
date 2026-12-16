@@ -32,14 +32,26 @@ export function roundToRange(x: number, range: number): number {
   return Number((Math.round(x / unit) * unit).toPrecision(15));
 }
 
+/**
+ * A p-value's text at three decimals, or more when three would show it as .05 or .01 on the other
+ * side of that level (0.04996 is significant at .05: "0.04996", not "0.050"; stars() agrees).
+ */
+function pText(p: number): string {
+  let d = 3;
+  // (p = .05 itself is not significant: only a p below a level can read as the level)
+  while (d < 10 && [0.05, 0.01].some((a) => p < a && p.toFixed(d) === a.toFixed(d))) d++;
+  return p.toFixed(d);
+}
+
 export function fmtP(p: number | null | undefined): string {
   if (p === null || p === undefined || Number.isNaN(p)) return '—';
   if (p < 0.001) return '<0.001';
-  return p.toFixed(3);
+  return pText(p);
 }
 
 /** A p-value in a sentence, after "p ": "< 0.001" or "= 0.037". */
-export const pIs = (p: number): string => (p < 0.001 ? '< 0.001' : `= ${fmt(p, 3)}`);
+export const pIs = (p: number): string =>
+  p < 0.001 ? '< 0.001' : Number.isNaN(p) ? `= ${fmt(p, 3)}` : `= ${pText(p)}`;
 
 export function stars(p: number): string {
   if (p < 0.001) return '***';
