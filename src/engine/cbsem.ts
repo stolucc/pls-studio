@@ -1600,6 +1600,10 @@ export function standardized(cm: CbModel, X: Matrices) {
  * example, a scale score entered next to its own items.
  */
 export function notPositiveDefinite(S: Mat, names: string[]): string | null {
+  // (values beyond ~1e150 square past the largest double: the variance is Infinity, the correlations NaN)
+  const overflow = names.filter((_, i) => S[i][i] === Infinity);
+  if (overflow.length)
+    return `The indicator covariance matrix cannot be computed: the values of ${overflow.join(', ')} are too large (their variance exceeds the largest number a computer represents). Rescale ${overflow.length === 1 ? 'it' : 'them'}, for example divide by a power of ten.`;
   const constant = names.filter((_, i) => !(S[i][i] > 0));
   if (constant.length)
     return `The indicator covariance matrix is not positive definite: ${constant.join(', ')} ${constant.length === 1 ? 'has' : 'have'} no variance.`;

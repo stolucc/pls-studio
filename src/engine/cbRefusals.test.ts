@@ -127,6 +127,28 @@ describe('the built-in CB-SEM engine cannot estimate', () => {
       'The model has more parameters (5) than covariances; it is not identified.',
     );
   });
+  it('counting the moments of fixed.x covariates out (lavaan: they are not modelled)', () => {
+    // x1, x2 and the covariate x9: 6 moments, 1 of them the covariate's variance, held at the
+    // sample value. Six parameters (loading, 2 residuals, the error covariance, the disturbance and
+    // the path from x9) leave df −1, refused; counting the covariate's variance would give df 0.
+    const withX9 = {
+      constructs: [f('a', ['x1', 'x2']), f('x9', ['x9'], { covariate: true })],
+      paths: [{ from: 'x9', to: 'a' }],
+    };
+    refuses(
+      { ...withX9, covariances: [{ a: 'x1', b: 'x2', kind: 'indicator' }] },
+      'The model has more parameters (6) than covariances; it is not identified.',
+    );
+    // GLS frees the covariate's variance (fixed.x = FALSE): one parameter more, one moment more
+    refuses(
+      { ...withX9, covariances: [{ a: 'x1', b: 'x2', kind: 'indicator' }] },
+      'The model has more parameters (7) than covariances; it is not identified.',
+      data,
+      'casewise',
+      'GLS',
+    );
+    expect(estimateCb(data, withX9).fit.df).toBe(0);
+  });
   it('standard errors of a model whose parameters the data cannot separate, saying why', () => {
     // a two-indicator factor held uncorrelated with the only other factor: df 5, but its loading
     // and variance cannot be told apart (lavaan: "Could not compute standard errors!")
@@ -163,6 +185,31 @@ describe('the built-in CB-SEM engine cannot estimate', () => {
 });
 
 describe('a covariance matrix that is not positive definite', () => {
+  it('names the variables whose variance overflows, instead of an empty list of dependent ones', () => {
+    // x1 × 1e153: its variance is Infinity, the correlations NaN (×1e150 still estimates)
+    const big = (k: number) => ({
+      ...data,
+      cols: data.cols.map((c, i) => (i === 0 ? c.map((v) => v * k) : c)),
+    });
+    const two = { constructs: [f('v', ['x1', 'x2', 'x3']), f('t', ['x4', 'x5', 'x6'])], paths: [] };
+    refuses(
+      two,
+      'The indicator covariance matrix cannot be computed: the values of x1 are too large (their variance exceeds the largest number a computer represents). Rescale it, for example divide by a power of ten.',
+      big(1e153),
+    );
+    expect(estimateCb(big(1e150), two).stdLoadings).toHaveLength(6);
+    expect(
+      notPositiveDefinite(
+        [
+          [Infinity, 1],
+          [1, Infinity],
+        ],
+        ['a', 'b'],
+      ),
+    ).toMatch(
+      /^The indicator covariance matrix cannot be computed: the values of a, b are too large .* Rescale them,/,
+    );
+  });
   it('names the variables without variance, in the singular or the plural', () => {
     const S = [
       [1, 0, 0],
