@@ -102,6 +102,56 @@ describe('PLSc admissibility', () => {
     expect(estimatePls(nearlyCollinear(4), spec, { consistent: true }).warnings).toBeUndefined();
   });
 
+  it('lists every problem, each a sentence of its own', () => {
+    // two two-item constructs whose items pull in opposite directions: both ρA negative
+    const g = gaussian(9);
+    const n = 200;
+    const contrary = () => {
+      const f = Array.from({ length: n }, g);
+      const h = Array.from({ length: n }, g);
+      return [
+        Float64Array.from(f, (x, i) => 0.4 * h[i] + 0.6 * x + 0.5 * g()),
+        Float64Array.from(f, (x, i) => 0.4 * h[i] - 0.6 * x + 0.5 * g()),
+      ];
+    };
+    const twoNegative: Dataset = {
+      names: ['a0', 'a1', 'b0', 'b1'],
+      cols: [...contrary(), ...contrary()],
+    };
+    const pairs: ModelSpec = {
+      constructs: [
+        { name: 'A', mode: 'A', indicators: ['a0', 'a1'] },
+        { name: 'B', mode: 'A', indicators: ['b0', 'b1'] },
+      ],
+      paths: [{ from: 'A', to: 'B' }],
+    };
+    const why = 'its items do not measure one common factor (check for reverse-coded items).';
+    expect(() => estimatePls(twoNegative, pairs, { consistent: true })).toThrow(
+      new RegExp(
+        `^Consistent PLS cannot correct this model: ρA of A is -1\\.023, not positive: ${why.replace(/[().]/g, '\\$&')} ρA of B is -0\\.726, not positive: `,
+      ),
+    );
+
+    // A correlated .95 with B and with C: both disattenuated correlations beyond 1
+    const h = gaussian(2);
+    const f1 = Array.from({ length: 60 }, h);
+    const near = () => f1.map((x) => 0.95 * x + Math.sqrt(1 - 0.95 ** 2) * h());
+    const three = (f: number[]) =>
+      [0, 1, 2].map(() => Float64Array.from(f, (x) => 0.7 * x + 0.71 * h()));
+    const collinear: Dataset = {
+      names: ['a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'c0', 'c1', 'c2'],
+      cols: [...three(f1), ...three(near()), ...three(near())],
+    };
+    const withC: ModelSpec = {
+      constructs: [...spec.constructs, { name: 'C', mode: 'A', indicators: ['c0', 'c1', 'c2'] }],
+      paths: [...spec.paths, { from: 'A', to: 'C' }],
+    };
+    expect(estimatePls(collinear, withC, { consistent: true }).warnings?.[0]).toBe(
+      'The PLSc solution is not admissible: The disattenuated correlation of A and B is 1.026, beyond ±1. ' +
+        'The disattenuated correlation of A and C is 1.047, beyond ±1. cSEM drops such solutions from its bootstrap.',
+    );
+  });
+
   it('drops inadmissible bootstrap draws and counts them as failed', () => {
     const data = nearlyCollinear(4);
     const boot = bootstrapPls(

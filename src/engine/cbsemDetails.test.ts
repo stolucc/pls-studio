@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { estimateCb, type CbResult } from './cbsem';
 import { parseCsv } from './dataset';
+import { mulberry32 } from './stats';
 import type { Dataset, ModelSpec } from './types';
 
 const mobi = parseCsv(readFileSync(join(__dirname, '__fixtures__', 'mobi.csv'), 'utf8')).dataset;
@@ -229,6 +230,35 @@ describe('what a CB-SEM result reports', () => {
       );
     expect(warned('mean')).toBe(true);
     expect(warned('casewise')).toBe(false);
+  });
+});
+
+describe('an optimizer that does not converge', () => {
+  it('says so, with the iterations it used, under every estimator', () => {
+    // 30 cases: three items of one factor plus noise, three unrelated items, one with almost no
+    // variance; no estimator reaches its convergence criterion in 500 iterations
+    const r = mulberry32(1);
+    const n = 30;
+    const cols = Array.from({ length: 6 }, () => new Float64Array(n));
+    for (let i = 0; i < n; i++) {
+      const z = r() - 0.5;
+      cols.forEach((c, k) => {
+        c[i] = (k < 3 ? z * (k + 1) * 0.3 : 0) + (r() - 0.5) * (k === 5 ? 0.01 : 1);
+      });
+    }
+    const data: Dataset = { names: ['a', 'b', 'c', 'd', 'e', 'h'], cols };
+    const spec: ModelSpec = {
+      constructs: [factor('F', ['a', 'b', 'c']), factor('G', ['d', 'e', 'h'])],
+      paths: paths(['F', 'G']),
+    };
+    for (const estimator of ['ML', 'GLS', 'ULS'] as const) {
+      const res = estimateCb(data, spec, 'casewise', estimator);
+      expect(res.warnings, estimator).toContain(
+        'The optimizer did not converge after 500 iterations.',
+      );
+    }
+    // the same model on data it fits converges without the warning
+    expect(estimateCb(mobi, three).warnings.some((w) => /converge/.test(w))).toBe(false);
   });
 });
 
