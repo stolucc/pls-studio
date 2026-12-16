@@ -300,6 +300,17 @@ describe('helperDownloads', () => {
     for (const d of ['Mac', 'Windows', 'Linux'].flatMap((p) => helperDownloads(p)))
       expect(wf).toContain(`dist/${d.url.split('/').pop()}`);
   });
+
+  it('gives the release builds a time limit (slow Windows runners fail instead of hanging)', () => {
+    const wf = readFileSync(
+      join(__dirname, '..', '..', '.github', 'workflows', 'helper-release.yml'),
+      'utf8',
+    );
+    const build = wf.slice(wf.indexOf('\n  build:'), wf.indexOf('\n  release:'));
+    const limit = Number(/\n    timeout-minutes: (\d+)\n/.exec(build)?.[1]);
+    expect(limit).toBeGreaterThanOrEqual(15);
+    expect(limit).toBeLessThanOrEqual(60);
+  });
 });
 
 describe('parallelism with desktop R', () => {

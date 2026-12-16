@@ -30,6 +30,10 @@ jobs:
   build:
     name: build ${{ matrix.goos }}-${{ matrix.goarch }}
     runs-on: ${{ matrix.runs-on }}
+    # Windows runners take from seconds to over ten minutes to compile before
+    # the tests start (same code, measured 2026-12-16); the tests take ~2 min.
+    # A run stuck beyond that fails by itself instead of holding the release.
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
