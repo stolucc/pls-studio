@@ -1008,6 +1008,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/ggplot': 'none',
   'rengine/htmt2': 'none',
   'rengine/injection': 'none',
+  // (one interaction on paths to two outcomes: seminr, cSEM and lavaan against the built-in engines)
+  'rengine/interactionOutcomes': 'none',
   // (the audit's sweeps: refusals in words, exact result names, invariances; no estimate to compare)
   'rengine/constantColumn': 'none',
   'rengine/metamorphic': 'none',
