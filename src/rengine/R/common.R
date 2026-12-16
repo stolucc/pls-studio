@@ -372,8 +372,13 @@ PS_LAVAAN_MISSING <- list(
   twostage = "two.stage",
   robusttwostage = "robust.two.stage"
 )
-#' The lavaan argument for the choice ("" for deletion or mean replacement done beforehand).
-ps_lavaan_missing <- function(missing) {
+#' The lavaan argument for the choice ("" for deletion or mean replacement done beforehand). With the
+#' estimator: FIML is refused for other estimators than ML and MLR, as the app refuses it (lavaan's
+#' own error names its missing = "ml").
+ps_lavaan_missing <- function(missing, estimator = NULL) {
+  if (identical(missing, "fiml") && !is.null(estimator) && !estimator %in% c("ML", "MLR")) {
+    stop("FIML needs the ML or MLR estimator (MLR adds robust standard errors and test statistic).")
+  }
   m <- PS_LAVAAN_MISSING[[missing %||% ""]]
   if (is.null(m)) "" else sprintf(", missing = \"%s\"", m)
 }

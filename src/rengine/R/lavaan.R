@@ -1218,7 +1218,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     } else {
       ""
     },
-    ps_lavaan_missing(req$missing)
+    ps_lavaan_missing(req$missing, req$estimator)
   )
   if (!is.null(cluster_var)) extra <- paste0(extra, sprintf(", cluster = \"%s\"", cluster_var))
   # Sampling clusters: lavaan then reports cluster-robust (sandwich) standard errors and, with MLR, a scaled test (Mplus TYPE = COMPLEX).

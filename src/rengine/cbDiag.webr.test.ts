@@ -152,6 +152,20 @@ describe('local fit (lavaan::lavResiduals, lavTest)', () => {
     expect(r.blocks[0].means).not.toBeNull(); // FIML: a mean structure, its residuals reported
   }, 900_000);
 
+  it('FIML with another estimator than ML or MLR is refused as the app refuses it, not by lavaan', async () => {
+    const fiml = { data: withMissing(), missing: 'fiml' as const };
+    for (const estimator of ['MLM', 'WLSMV'] as const) {
+      await expect(
+        localFitR(call({ ...fiml, estimator }), { tests: ['peba4'], base: 'standard' }),
+      ).rejects.toThrow(
+        'FIML needs the ML or MLR estimator (MLR adds robust standard errors and test statistic).',
+      );
+      await expect(estimateCbLavaan(withMissing(), spec, 'fiml', estimator)).rejects.toThrow(
+        /^FIML needs the ML or MLR estimator/,
+      );
+    }
+  }, 900_000);
+
   it('the exported script runs the same calls', async () => {
     const s = await localFitScriptR(call(), { tests: ['peba4'], base: 'RLS' });
     expect(s).toContain('lavResiduals(fit, type = "cor.bentler", se = TRUE');
