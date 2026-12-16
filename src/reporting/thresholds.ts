@@ -66,23 +66,91 @@ export function htmtFails(value: number, threshold: number): boolean {
   return value > threshold;
 }
 
-/** The most decimals htmtDigits adds. */
-const HTMT_MAX_DIGITS = 10;
+/**
+ * A threshold and which values fail it. Whether the threshold value itself fails follows the rule
+ * (an AVE of exactly .50 meets AVE ≥ .50; an HTMT of exactly .85 passes; a VIF of exactly 5 is
+ * critical).
+ */
+export interface ThresholdRule {
+  at: number;
+  fails: (v: number) => boolean;
+}
+
+/** Indicator loadings (PLS): .708 to keep, .40 for deletion candidates. */
+export const LOADING_RULES: readonly ThresholdRule[] = [
+  { at: LOADING_MIN, fails: (v) => !loadingMeets(v) },
+  { at: LOADING_DELETE, fails: (v) => v < LOADING_DELETE },
+];
+/** ρA, ρC (and CB-SEM's CR): .70 to .95. */
+export const RELIABILITY_RULES: readonly ThresholdRule[] = [
+  { at: RELIABILITY_MIN, fails: (v) => reliabilityTooLow(v) },
+  { at: RELIABILITY_MAX, fails: (v) => reliabilityTooHigh(v) },
+];
+/** AVE of at least .50. */
+export const AVE_RULES: readonly ThresholdRule[] = [{ at: AVE_MIN, fails: (v) => !aveMeets(v) }];
+/** HTMT: above .85 or .90 fails. */
+export const HTMT_RULES: readonly ThresholdRule[] = [HTMT_DISTINCT, HTMT_SIMILAR].map((at) => ({
+  at,
+  fails: (v: number) => htmtFails(v, at),
+}));
+/** VIF: 3 and above worth a look, 5 and above critical (Hair et al. 2019). */
+export const VIF_RULES: readonly ThresholdRule[] = [3, 5].map((at) => ({
+  at,
+  fails: (v: number) => v >= at,
+}));
+/** CB-SEM standardised loadings of at least .50 in absolute value. */
+export const CB_LOADING_RULES: readonly ThresholdRule[] = [
+  { at: 0.5, fails: (v) => Math.abs(v) < 0.5 },
+];
+
+/** CB-SEM fit cutoffs (Hu & Bentler 1999): CFI and TLI at least .95, RMSEA and SRMR at most .06 and .08. */
+export const FIT_RULES: Record<'cfi' | 'rmsea' | 'srmr', readonly ThresholdRule[]> = {
+  cfi: [{ at: 0.95, fails: (v) => v < 0.95 }],
+  rmsea: [{ at: 0.06, fails: (v) => v > 0.06 }],
+  srmr: [{ at: 0.08, fails: (v) => v > 0.08 }],
+};
+/** PLS-SEM's SRMR: below .08 (Henseler et al. 2014). */
+export const PLS_SRMR_RULES: readonly ThresholdRule[] = [{ at: 0.08, fails: (v) => !(v < 0.08) }];
+
+/** The most decimals verdictDigits adds. */
+const MAX_DIGITS = 10;
 
 /**
- * The decimals to show an HTMT with: `digits`, or more when the value is above a threshold
- * (0.85, 0.90) but would be displayed as the threshold itself, which reads as passing.
- * 0.8504 at two decimals is "0.8504", not "0.85"; 0.8496 stays "0.85" (at most .85 passes).
+ * The decimals to show a value with: `digits`, or more when the value would be displayed as a
+ * threshold on whose other side it lies, so the number never contradicts the verdict beside it.
+ * An HTMT of 0.8504 at two decimals is "0.8504", not "0.85" (at most .85 passes); an AVE of
+ * 0.4996 is "0.4996", not "0.50"; a loading of 0.706 at two decimals is "0.706", not "0.71".
+ * Signs are ignored in the comparison (a loading of −0.7076 against .708).
  */
-export function htmtDigits(value: number, digits: number): number {
+export function verdictDigits(
+  value: number,
+  digits: number,
+  rules: readonly ThresholdRule[],
+): number {
   if (!Number.isFinite(value)) return digits;
-  const looksLikeThreshold = (d: number) =>
-    [HTMT_DISTINCT, HTMT_SIMILAR].some(
-      (t) => htmtFails(value, t) && value.toFixed(d) === t.toFixed(d),
+  const misleading = (d: number) =>
+    rules.some(
+      (r) => r.fails(value) !== r.fails(r.at) && Math.abs(value).toFixed(d) === r.at.toFixed(d),
     );
   let d = digits;
-  while (d < HTMT_MAX_DIGITS && looksLikeThreshold(d)) d++;
+  while (d < MAX_DIGITS && misleading(d)) d++;
   return d;
+}
+
+/** A value as text with verdictDigits' decimals ("—" when not a number, ∞ when infinite). */
+export function verdictText(
+  value: number,
+  digits: number,
+  rules: readonly ThresholdRule[],
+): string {
+  if (Number.isNaN(value)) return '—';
+  if (!Number.isFinite(value)) return value > 0 ? '∞' : '−∞';
+  return value.toFixed(verdictDigits(value, digits, rules));
+}
+
+/** The decimals to show an HTMT with (verdictDigits with the HTMT thresholds). */
+export function htmtDigits(value: number, digits: number): number {
+  return verdictDigits(value, digits, HTMT_RULES);
 }
 
 /** An HTMT as text, with htmtDigits' decimals ("—" when not finite). */

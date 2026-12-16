@@ -11,7 +11,16 @@
 
 import type { PlsResult } from '../engine/types';
 import type { ModelState } from '../model/project';
-import { AVE_MIN, LOADING_DELETE, LOADING_MIN, RELIABILITY_MIN } from '../reporting/thresholds';
+import {
+  AVE_MIN,
+  AVE_RULES,
+  LOADING_DELETE,
+  LOADING_MIN,
+  LOADING_RULES,
+  RELIABILITY_MIN,
+  RELIABILITY_RULES,
+  verdictText,
+} from '../reporting/thresholds';
 import type { QualitySnapshot } from './state';
 
 export { AVE_MIN, LOADING_DELETE };
@@ -44,6 +53,9 @@ export interface RemovalDecision {
 }
 
 const f2 = (x: number) => x.toFixed(2);
+// (values shown with enough decimals not to contradict the verdict: thresholds.ts verdictText)
+const aveText = (x: number) => verdictText(x, 2, AVE_RULES);
+const rhoCText = (x: number) => verdictText(x, 2, RELIABILITY_RULES);
 
 /** What re-estimating without an indicator says about removing it (for 0.40–0.708 loadings). */
 export function removalDecision(before: QualitySnapshot, after: QualitySnapshot): RemovalDecision {
@@ -61,8 +73,8 @@ export function removalDecision(before: QualitySnapshot, after: QualitySnapshot)
   const rhoBroken = rhoMet && after.rhoC < RHOC_MIN;
   if ((aveLifted || rhoLifted) && !aveBroken && !rhoBroken) {
     const parts: string[] = [];
-    if (aveLifted) parts.push(`AVE from ${f2(before.ave)} to ${f2(after.ave)}`);
-    if (rhoLifted) parts.push(`ρC from ${f2(before.rhoC)} to ${f2(after.rhoC)}`);
+    if (aveLifted) parts.push(`AVE from ${aveText(before.ave)} to ${aveText(after.ave)}`);
+    if (rhoLifted) parts.push(`ρC from ${rhoCText(before.rhoC)} to ${rhoCText(after.rhoC)}`);
     return {
       outcome: 'supported',
       why: `Removal raises ${parts.join(' and ')}, above the threshold. Delete only if content validity holds.`,
@@ -167,12 +179,12 @@ function without<T>(record: Record<string, T> | undefined, key: string) {
 
 /** The reason recorded in the deleted-items log, from the rule that applied. */
 export function deletionReason(item: TriageItem, after?: QualitySnapshot | null): string {
-  const l = item.loading.toFixed(2);
+  const l = verdictText(item.loading, 2, LOADING_RULES);
   if (item.band === 'delete') return `Loading ${l}, below 0.40 (Hair et al. 2017, 2021).`;
   if (item.band === 'consider' && after) {
     const d = removalDecision(item.before, after);
     if (d.outcome === 'supported') {
-      return `Loading ${l}, between 0.40 and 0.708; removal raised AVE to ${f2(after.ave)} and ρC to ${f2(after.rhoC)} (Hair et al. 2017, 2021).`;
+      return `Loading ${l}, between 0.40 and 0.708; removal raised AVE to ${aveText(after.ave)} and ρC to ${rhoCText(after.rhoC)} (Hair et al. 2017, 2021).`;
     }
   }
   return `Loading ${l}; deleted by the author.`;

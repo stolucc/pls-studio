@@ -31,7 +31,7 @@ import { toSpec } from '../../model/project';
 import { resultsKey, useStore } from '../../store';
 import { confirmDialog, textDialog } from '../Overlays';
 import { IconPlay, IconTrash, IconX } from '../icons';
-import { loadingCls } from './Table';
+import { loadingCls, loadingDigits } from './Table';
 import './measurement.css';
 
 interface TriageState {
@@ -311,7 +311,9 @@ function TriageRow({
     <tr>
       <td>{item.indicator}</td>
       <td>{item.construct}</td>
-      <td className={`num ${loadingCls(item.loading)}`}>{fmt(item.loading)}</td>
+      <td className={`num ${loadingCls(item.loading)}`}>
+        {fmt(item.loading, loadingDigits(item.loading))}
+      </td>
       <td className="mq-why">{BAND_TEXT[item.band]}</td>
       <td className="num">
         {item.band === 'keep' || !canRemove(item) ? (

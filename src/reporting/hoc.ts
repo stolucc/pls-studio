@@ -20,6 +20,11 @@ import {
   HTMT_SIMILAR,
   htmtFails,
   htmtText,
+  AVE_RULES,
+  LOADING_RULES,
+  RELIABILITY_RULES,
+  VIF_RULES,
+  verdictText,
   LOADING_DELETE,
   loadingMeets,
   reliabilityOutside,
@@ -282,7 +287,7 @@ function reflectiveLocLines(ctx: Ctx, locs: number[]): HocLine[] {
         const q = pls.quality[j];
         const kept =
           pls.loadings[x.i] >= LOADING_DELETE && aveMeets(q.ave) && !reliabilityTooLow(q.rhoC);
-        return { text: `${x.name} ${f3(pls.loadings[x.i])}`, kept };
+        return { text: `${x.name} ${verdictText(pls.loadings[x.i], 3, LOADING_RULES)}`, kept };
       }),
   );
   const allLoadings = locs.flatMap((j) => block(pls, j).map((x) => pls.loadings[x.i]));
@@ -292,7 +297,7 @@ function reflectiveLocLines(ctx: Ctx, locs: number[]): HocLine[] {
     check: `Indicator loadings of ${names}`,
     value: low.length
       ? `Below .708: ${list(low.map((x) => x.text))}`
-      : `Lowest ${f3(Math.min(...allLoadings))}`,
+      : `Lowest ${verdictText(Math.min(...allLoadings), 3, LOADING_RULES)}`,
     threshold: '≥ .708; .40–.708 can stay if ρC and AVE are met (Hair et al., 2019)',
     status: low.some((x) => !x.kept) ? 'attention' : 'pass',
     detail:
@@ -313,7 +318,12 @@ function reflectiveLocLines(ctx: Ctx, locs: number[]): HocLine[] {
     id: 'loc-reliability',
     level,
     check: `Internal consistency of ${names}`,
-    value: known.map((r) => `${r.name}: ρA ${f2(r.rhoA)}, ρC ${f2(r.rhoC)}`).join('; '),
+    value: known
+      .map(
+        (r) =>
+          `${r.name}: ρA ${verdictText(r.rhoA, 2, RELIABILITY_RULES)}, ρC ${verdictText(r.rhoC, 2, RELIABILITY_RULES)}`,
+      )
+      .join('; '),
     threshold: 'ρA and ρC between .70 and .95 (Hair et al., 2019)',
     status: known.length === 0 ? 'notComputed' : badRel.length ? 'attention' : 'pass',
     detail:
@@ -330,7 +340,7 @@ function reflectiveLocLines(ctx: Ctx, locs: number[]): HocLine[] {
     id: 'loc-ave',
     level,
     check: `Convergent validity (AVE) of ${names}`,
-    value: list(known.map((r) => `${r.name}: ${f2(r.ave)}`)),
+    value: list(known.map((r) => `${r.name}: ${verdictText(r.ave, 2, AVE_RULES)}`)),
     threshold: 'AVE ≥ .50 (Fornell & Larcker, 1981; Hair et al., 2019)',
     status: known.length === 0 ? 'notComputed' : badAve.length ? 'attention' : 'pass',
     detail: badAve.length
@@ -392,14 +402,16 @@ function formativeLocLines(ctx: Ctx, locs: number[]): HocLine[] {
     id: 'loc-item-vif',
     level,
     check: `Collinearity of the indicators of ${names}`,
-    value: vifs.length ? `Largest VIF ${f2(Math.max(...vifs.map((x) => pls.vifOuter[x.i])))}` : '',
+    value: vifs.length
+      ? `Largest VIF ${verdictText(Math.max(...vifs.map((x) => pls.vifOuter[x.i])), 2, VIF_RULES)}`
+      : '',
     threshold: 'VIF below 3 ideally; 5 or above is critical (Hair et al., 2019)',
     status: vifs.length === 0 ? 'notComputed' : high.length ? 'attention' : 'pass',
     detail:
       vifs.length === 0
         ? 'The results hold no indicator VIFs for these dimensions.'
         : high.length
-          ? `At least 5: ${list(high.map((x) => `${x.name} ${f2(pls.vifOuter[x.i])}`))}.`
+          ? `At least 5: ${list(high.map((x) => `${x.name} ${verdictText(pls.vifOuter[x.i], 2, VIF_RULES)}`))}.`
           : mid.length
             ? `Between 3 and 5 (possible collinearity): ${list(mid.map((x) => x.name))}.`
             : 'No collinearity problem among the formative indicators.',
@@ -543,7 +555,7 @@ function reflectiveHocLines(ctx: Ctx, derived: HocDerived): HocLine[] {
     id: 'hoc-loadings',
     level,
     check: `Loadings of the dimensions on ${name}`,
-    value: list(entries.map((e) => `${e.name} ${f3(e.l)}`)),
+    value: list(entries.map((e) => `${e.name} ${verdictText(e.l, 3, LOADING_RULES)}`)),
     threshold:
       '≥ .708 (the LOC–HOC relationships read as loadings; Sarstedt et al., 2019; Hair et al., 2019)',
     status: low.length && !keptLow ? 'attention' : 'pass',
@@ -565,8 +577,8 @@ function reflectiveHocLines(ctx: Ctx, derived: HocDerived): HocLine[] {
     level,
     check: `Internal consistency of ${name}`,
     value: [
-      `ρC ${f2(rhoC ?? NaN)}`,
-      ...(Number.isFinite(rhoA) ? [`ρA ${f2(rhoA)}`] : []),
+      `ρC ${verdictText(rhoC ?? NaN, 2, RELIABILITY_RULES)}`,
+      ...(Number.isFinite(rhoA) ? [`ρA ${verdictText(rhoA, 2, RELIABILITY_RULES)}`] : []),
       ...(alpha !== null && Number.isFinite(alpha) ? [`α ${f2(alpha)}`] : []),
     ].join(', '),
     threshold: 'ρC (and ρA) between .70 and .95 (Hair et al., 2019)',
@@ -588,7 +600,7 @@ function reflectiveHocLines(ctx: Ctx, derived: HocDerived): HocLine[] {
     id: 'hoc-ave',
     level,
     check: `Convergent validity (AVE) of ${name}`,
-    value: ave === null ? '' : f2(ave),
+    value: ave === null ? '' : verdictText(ave, 2, AVE_RULES),
     threshold: 'AVE ≥ .50 (Fornell & Larcker, 1981; Hair et al., 2019)',
     status:
       ave === null || !Number.isFinite(ave) ? 'notComputed' : aveMeets(ave) ? 'pass' : 'attention',
@@ -666,7 +678,7 @@ function formativeHocLines(ctx: Ctx, derived: HocDerived): HocLine[] {
     id: 'hoc-vif',
     level,
     check: `Collinearity of the dimensions of ${name}`,
-    value: list(known.map((x) => `${x.name} ${f2(x.v)}`)),
+    value: list(known.map((x) => `${x.name} ${verdictText(x.v, 2, VIF_RULES)}`)),
     threshold: 'VIF below 3 ideally; 5 or above is critical (Hair et al., 2019)',
     status: known.length < compNames.length ? 'notComputed' : high.length ? 'attention' : 'pass',
     detail:
@@ -804,7 +816,7 @@ function ignoreList(ctx: Ctx, type: HocType): HocIgnore[] {
   if (approach === 'repeated' && Number.isFinite(q.rhoC)) {
     out.push({
       what: `${name}’s α, ρA, ρC and AVE on the Reliability tab`,
-      value: `ρC ${f2(q.rhoC)}, AVE ${f2(q.ave)}`,
+      value: `ρC ${verdictText(q.rhoC, 2, RELIABILITY_RULES)}, AVE ${verdictText(q.ave, 2, AVE_RULES)}`,
       why:
         type.higher === 'reflective'
           ? 'Computed on the repeated indicators, as if every item measured the construct directly. Use the values computed from the dimensions’ loadings above.'
@@ -816,7 +828,7 @@ function ignoreList(ctx: Ctx, type: HocType): HocIgnore[] {
   if (approach !== 'repeated' && type.higher === 'formative' && Number.isFinite(q.rhoC)) {
     out.push({
       what: `${name}’s reliability and AVE`,
-      value: `ρC ${f2(q.rhoC)}, AVE ${f2(q.ave)}`,
+      value: `ρC ${verdictText(q.rhoC, 2, RELIABILITY_RULES)}, AVE ${verdictText(q.ave, 2, AVE_RULES)}`,
       why: 'A formative construct need not be internally consistent: its dimensions can be uncorrelated.',
       sources: [H19, S19],
       tab: 'reliability',

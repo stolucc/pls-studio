@@ -14,7 +14,18 @@ import {
   stars,
 } from '../../format';
 import type { BootstrapResult, BootstrapStat } from '../../engine/types';
-import { HTMT_DISTINCT, HTMT_SIMILAR, htmtDigits, htmtFails } from '../../reporting/thresholds';
+import {
+  AVE_RULES,
+  aveMeets,
+  HTMT_DISTINCT,
+  HTMT_SIMILAR,
+  htmtDigits,
+  htmtFails,
+  RELIABILITY_RULES,
+  VIF_RULES,
+  verdictDigits,
+  type ThresholdRule,
+} from '../../reporting/thresholds';
 import { useStore } from '../../store';
 import { IconCopy, IconDownload } from '../icons';
 import { heatBackground, heatColumn, useHeatmap, type HeatScale } from './heatmap';
@@ -237,12 +248,35 @@ export function mostlyNegative(loadings: number[]): boolean {
   return negative > loadings.length - negative;
 }
 
-/** Collinearity: a VIF above 5 is critical, above 3 a warning. */
+/** Collinearity: a VIF of 5 or above is critical, 3 or above a warning (reporting/thresholds.ts VIF_RULES). */
 export function vifCls(vif: number): string {
-  if (vif > 5) return 'bad';
-  if (vif > 3) return 'warn';
+  if (vif >= 5) return 'bad';
+  if (vif >= 3) return 'warn';
   return '';
 }
+
+// Cells whose colour judges the value by a threshold, shown with enough decimals that the number
+// never reads as the threshold on the other side of it (reporting/thresholds.ts verdictDigits).
+const REL_CELL_RULES: readonly ThresholdRule[] = [
+  ...RELIABILITY_RULES,
+  { at: 0.6, fails: (v) => v < 0.6 },
+];
+const LOADING_CELL_RULES: readonly ThresholdRule[] = [0.708, 0.4].map((at) => ({
+  at,
+  fails: (v: number) => Math.abs(v) < at,
+}));
+/** A reliability (α, ρA, ρC, CR) cell. */
+export const relCell = (v: number): Cell => c(v, relCls(v), verdictDigits(v, 3, REL_CELL_RULES));
+/** An AVE cell: at least .50 good. */
+export const aveCell = (v: number): Cell =>
+  c(v, aveMeets(v) ? 'good' : 'bad', verdictDigits(v, 3, AVE_RULES));
+/** A reflective loading cell (loadingCls). */
+export const loadingCell = (l: number, negative = false): Cell =>
+  c(l, loadingCls(l, negative), verdictDigits(l, 3, LOADING_CELL_RULES));
+/** The decimals of a loading shown beside loadingCls' colour. */
+export const loadingDigits = (l: number) => verdictDigits(l, 3, LOADING_CELL_RULES);
+/** A VIF cell (vifCls). */
+export const vifCell = (v: number): Cell => c(v, vifCls(v), verdictDigits(v, 3, VIF_RULES));
 export const pCls = (p: number) => (p < 0.05 ? 'good' : 'dim');
 export const pCell = (p: number | null): Cell =>
   p === null ? c(null) : { v: `${fmtP(p)} ${stars(p)}`, cls: pCls(p) };

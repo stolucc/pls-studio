@@ -10,12 +10,19 @@ import { MediationNeedsBoot, MediationReport, totalOf, typeCell } from './Mediat
 import { JohnsonNeymanPlot } from '../JohnsonNeymanPlot';
 import { BootstrapTab } from './PlsTabs';
 import {
+  FIT_RULES,
+  RELIABILITY_RULES,
+  verdictDigits,
+  type ThresholdRule,
+} from '../../reporting/thresholds';
+import {
+  aveCell,
   bootCells,
   bootCols,
   c,
   htmtCellDigits,
   htmtCls,
-  loadingCls,
+  loadingCell,
   mostlyNegative,
   matrixRows,
   pCell,
@@ -64,6 +71,9 @@ const estRow = (e: CbEstimate, label: string): Row => [
   pCell(e.p),
   c(e.std),
 ];
+
+/** A fit index with enough decimals not to read as its cutoff on the other side (a CFI of 0.9496 is not "0.950"). */
+const fitText = (v: number, rules: readonly ThresholdRule[]) => fmt(v, verdictDigits(v, 3, rules));
 /** The standard-error column, by how lavaan computed them (seType) or, for the built-in engine, by the estimator. */
 export function seLabel(cb: Pick<CbResult, 'estimator' | 'seType'>): string {
   const t = cb.seType;
@@ -213,10 +223,14 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
         {card(chisqLabel, `${fmt(robust ? f.chisqScaled : f.chisq, 2)}`)}
         {card('df', String(f.df))}
         {card('p', fmtP(pv))}
-        {card(robustIdx ? 'CFI (robust)' : 'CFI', fmt(cfi), ok(cfi >= 0.95))}
-        {card(robustIdx ? 'TLI (robust)' : 'TLI', fmt(tli), ok(tli >= 0.95))}
-        {card(robustIdx ? 'RMSEA (robust)' : 'RMSEA', fmt(rmsea), ok(rmsea <= 0.06))}
-        {card('SRMR', fmt(f.srmr), ok(f.srmr <= 0.08))}
+        {card(robustIdx ? 'CFI (robust)' : 'CFI', fitText(cfi, FIT_RULES.cfi), ok(cfi >= 0.95))}
+        {card(robustIdx ? 'TLI (robust)' : 'TLI', fitText(tli, FIT_RULES.cfi), ok(tli >= 0.95))}
+        {card(
+          robustIdx ? 'RMSEA (robust)' : 'RMSEA',
+          fitText(rmsea, FIT_RULES.rmsea),
+          ok(rmsea <= 0.06),
+        )}
+        {card('SRMR', fitText(f.srmr, FIT_RULES.srmr), ok(f.srmr <= 0.08))}
       </div>
       <div className="tables">
         <AdmissibilityPanel cb={cb} />
@@ -320,7 +334,7 @@ function Loadings({ cb }: { cb: CbResult }) {
   const rows = loadings.map((e) => {
     const k = cb.indicators.findIndex((i) => i.name === e.rhs);
     const row = estRow(e, `${e.lhs} → ${e.rhs}`);
-    row[5] = c(e.std, loadingCls(e.std, negative.has(e.lhs)));
+    row[5] = loadingCell(e.std, negative.has(e.lhs));
     return [...row, c(cb.r2Indicators[k])];
   });
   const weights = cb.estimates
@@ -797,8 +811,8 @@ function Reliability({ cb }: { cb: CbResult }) {
         };
         return [
           c(n),
-          c(r.cr, r.cr >= 0.7 ? 'good' : 'warn'),
-          c(r.ave, r.ave >= 0.5 ? 'good' : 'bad'),
+          c(r.cr, r.cr >= 0.7 ? 'good' : 'warn', verdictDigits(r.cr, 3, RELIABILITY_RULES)),
+          aveCell(r.ave),
           ...(model ? [semToolsCell(r.omega), semToolsCell(r.alpha)] : []),
         ];
       })}

@@ -23,6 +23,14 @@ import {
   HTMT_DISTINCT,
   htmtFails,
   htmtText,
+  AVE_RULES,
+  CB_LOADING_RULES,
+  FIT_RULES,
+  PLS_SRMR_RULES,
+  LOADING_RULES,
+  RELIABILITY_RULES,
+  VIF_RULES,
+  verdictText,
   LOADING_DELETE,
   loadingMeets,
   reliabilityOutside,
@@ -403,10 +411,10 @@ function cbChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[] 
     const tli = fit.tliRobust ?? fit.tli;
     const rmsea = fit.rmseaRobust ?? fit.rmsea;
     const miss = [
-      cfi < 0.95 && `CFI ${f3(cfi)} < .95`,
-      tli < 0.95 && `TLI ${f3(tli)} < .95`,
-      rmsea > 0.06 && `RMSEA ${f3(rmsea)} > .06`,
-      fit.srmr > 0.08 && `SRMR ${f3(fit.srmr)} > .08`,
+      cfi < 0.95 && `CFI ${verdictText(cfi, 3, FIT_RULES.cfi)} < .95`,
+      tli < 0.95 && `TLI ${verdictText(tli, 3, FIT_RULES.cfi)} < .95`,
+      rmsea > 0.06 && `RMSEA ${verdictText(rmsea, 3, FIT_RULES.rmsea)} > .06`,
+      fit.srmr > 0.08 && `SRMR ${verdictText(fit.srmr, 3, FIT_RULES.srmr)} > .08`,
     ].filter(Boolean) as string[];
     const robustPrefix = fit.cfiRobust !== undefined ? 'Robust ' : '';
     const rmseaCi =
@@ -447,7 +455,7 @@ function cbChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[] 
   if (factorIdx.length) {
     const low = cb.indicators.flatMap((x, i) =>
       factorIdx.includes(x.construct) && Math.abs(cb.stdLoadings[i]) < 0.5
-        ? [`${x.name} (${f2(cb.stdLoadings[i])})`]
+        ? [`${x.name} (${verdictText(cb.stdLoadings[i], 2, CB_LOADING_RULES)})`]
         : [],
     );
     out.push({
@@ -466,7 +474,10 @@ function cbChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[] 
       .filter((r) => r.cr !== undefined);
     const bad = rel
       .filter((r) => r.cr < 0.7 || r.ave < 0.5)
-      .map((r) => `${r.name} (CR ${f2(r.cr)}, AVE ${f2(r.ave)})`);
+      .map(
+        (r) =>
+          `${r.name} (CR ${verdictText(r.cr, 2, RELIABILITY_RULES)}, AVE ${verdictText(r.ave, 2, AVE_RULES)})`,
+      );
     out.push({
       id: 'reliability',
       section: 'Measurement model',
@@ -475,7 +486,7 @@ function cbChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[] 
       status: bad.length ? 'issue' : 'done',
       evidence: bad.length
         ? `Below the thresholds: ${join(bad)}.`
-        : `Met by every factor (${join(rel.map((r) => `${r.name}: CR ${f2(r.cr)}, AVE ${f2(r.ave)}`))}).`,
+        : `Met by every factor (${join(rel.map((r) => `${r.name}: CR ${verdictText(r.cr, 2, RELIABILITY_RULES)}, AVE ${verdictText(r.ave, 2, AVE_RULES)}`))}).`,
       link: tab('Reliability'),
     });
     const htmt = cb.htmt.map((row, i) =>
@@ -645,7 +656,7 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
       block(j)
         .filter((x) => !loadingMeets(pls.loadings[x.i]))
         .map((x) => ({
-          text: `${x.name} (${f3(pls.loadings[x.i])})`,
+          text: `${x.name} (${verdictText(pls.loadings[x.i], 3, LOADING_RULES)})`,
           ok:
             pls.loadings[x.i] >= LOADING_DELETE &&
             aveMeets(quality(j).ave) &&
@@ -672,7 +683,8 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
       return k && rhoADefined(k) ? quality(j).rhoA : NaN;
     };
     const rel = modeA.map((j) => ({ name: pls.constructs[j], ...quality(j), rhoA: rhoAOf(j) }));
-    const rhoAText = (v: number) => (Number.isFinite(v) ? f2(v) : 'n/a');
+    const rhoAText = (v: number) =>
+      Number.isFinite(v) ? verdictText(v, 2, RELIABILITY_RULES) : 'n/a';
     const badRel = rel.filter((r) => reliabilityOutside(r.rhoC) || reliabilityOutside(r.rhoA));
     const redundant = badRel.some((r) => reliabilityTooHigh(r.rhoC) || reliabilityTooHigh(r.rhoA))
       ? ' (above .95: redundant items)'
@@ -686,7 +698,7 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
       label: 'Internal consistency: ρA and ρC between .70 and .95',
       sources: ['dijkstra2015', ...H],
       status: badRel.length ? 'issue' : 'done',
-      evidence: `${join(rel.map((r) => `${r.name}: ρA ${rhoAText(r.rhoA)}, ρC ${f2(r.rhoC)}`))}.${outside}`,
+      evidence: `${join(rel.map((r) => `${r.name}: ρA ${rhoAText(r.rhoA)}, ρC ${verdictText(r.rhoC, 2, RELIABILITY_RULES)}`))}.${outside}`,
       link: tab('Reliability'),
     });
     const badAve = rel.filter((r) => !aveMeets(r.ave));
@@ -697,7 +709,7 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
       label: 'Convergent validity: AVE of at least .50',
       sources: ['fornell1981', ...H],
       status: badAve.length ? 'issue' : 'done',
-      evidence: `${join(rel.map((r) => `${r.name}: ${f2(r.ave)}`))}.${belowAve}`,
+      evidence: `${join(rel.map((r) => `${r.name}: ${verdictText(r.ave, 2, AVE_RULES)}`))}.${belowAve}`,
       link: tab('Reliability'),
     });
     // (a higher-order construct's HTMT with its own dimensions, or on repeated indicators, is no criterion: its own item below)
@@ -716,8 +728,9 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
     );
     const high = vifs.filter((x) => x.v >= 5);
     const mid = vifs.filter((x) => x.v >= 3 && x.v < 5);
-    const listVifs = (xs: typeof vifs) => join(xs.map((x) => `${x.name} (${f2(x.v)})`));
-    const largest = f2(Math.max(...vifs.map((x) => x.v)));
+    const listVifs = (xs: typeof vifs) =>
+      join(xs.map((x) => `${x.name} (${verdictText(x.v, 2, VIF_RULES)})`));
+    const largest = verdictText(Math.max(...vifs.map((x) => x.v)), 2, VIF_RULES);
     const highText = high.length ? ` At least 5: ${listVifs(high)}.` : '';
     const midText = mid.length ? ` Between 3 and 5: ${listVifs(mid)}.` : '';
     out.push({
@@ -757,7 +770,7 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
       label: 'Collinearity among predictors: inner VIF below 3',
       sources: H,
       status: maxV >= 5 ? 'issue' : 'done',
-      evidence: `Largest inner VIF ${f2(maxV)}${collinear}.`,
+      evidence: `Largest inner VIF ${verdictText(maxV, 2, VIF_RULES)}${collinear}.`,
       link: tab('Path coefficients'),
     });
     const r2 = pls.constructs.flatMap((name, j) => {
@@ -825,7 +838,7 @@ function plsChecks(input: ReportInput, issues: Issue[] | undefined): CheckItem[]
     sources: ['henseler2014', ...H],
     status: srmrStatus,
     evidence: Number.isFinite(srmr)
-      ? `SRMR of the estimated model ${f3(srmr)}. Hair et al. (2019) advise against relying on fit measures in PLS-SEM.`
+      ? `SRMR of the estimated model ${verdictText(srmr, 3, PLS_SRMR_RULES)}. Hair et al. (2019) advise against relying on fit measures in PLS-SEM.`
       : 'No SRMR in the results.',
     link: tab('Model fit'),
   });

@@ -36,20 +36,22 @@ import { RScriptButton } from './RScriptButton';
 import { CORRELATION_HEAT, HTMT_HEAT, OUTER_MODEL_HEAT } from './heatmap';
 import { SavePlsScores } from './SaveScores';
 import {
+  aveCell,
   bootCells,
   bootCols,
   c,
   htmtCellDigits,
   htmtCls,
-  loadingCls,
+  loadingCell,
   mostlyNegative,
   matrixRows,
-  relCls,
+  relCell,
   Table,
-  vifCls,
+  vifCell,
   type Cell,
   type Row,
 } from './Table';
+import { verdictDigits } from '../../reporting/thresholds';
 import { SumScoreBenchmarkView } from './SumScores';
 
 /** The bridge's notes about blank HTMT cells (mixed-sign or reverse-coded items), under the tables they concern. */
@@ -220,7 +222,7 @@ function Paths({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | null }) 
         c(`${C[i]} → ${C[j]}`),
         c(pls.pathCoef[i][j]),
         c(f2, f2 >= 0.35 ? 'good' : ''),
-        c(vif, vifCls(vif)),
+        vifCell(vif),
         ...(boot ? bootCells(b) : []),
       ]);
     }
@@ -329,9 +331,9 @@ function Outer({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | null }) 
       c(ind.name),
       c(cn),
       c(factor ? 'factor' : 'composite', 'dim'),
-      c(l, factor ? loadingCls(l, negative.has(cn)) : ''),
+      factor ? loadingCell(l, negative.has(cn)) : c(l),
       c(pls.weights[k]),
-      c(pls.vifOuter[k], vifCls(pls.vifOuter[k])),
+      vifCell(pls.vifOuter[k]),
       ...(boot ? bootSignificance(bl, bw) : []),
     ];
   });
@@ -347,7 +349,7 @@ function Outer({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | null }) 
       c(cn),
       c(hn),
       c(factor ? 'factor' : 'composite', 'dim'),
-      c(h.loading, factor ? loadingCls(h.loading) : ''),
+      factor ? loadingCell(h.loading) : c(h.loading),
       c(h.weight),
       ...(boot ? bootSignificance(bl, bw) : []),
     ];
@@ -438,10 +440,10 @@ function Reliability({ pls }: { pls: PlsResult }) {
     return [
       c(name),
       c(modeAComposite ? 'composite (Mode A)' : 'common factor', 'dim'),
-      c(q.alpha, relCls(q.alpha)),
-      rhoAApplies ? c(q.rhoA, relCls(q.rhoA)) : c(null, 'dim'),
-      c(q.rhoC, relCls(q.rhoC)),
-      c(q.ave, q.ave >= 0.5 ? 'good' : 'bad'),
+      relCell(q.alpha),
+      rhoAApplies ? relCell(q.rhoA) : c(null, 'dim'),
+      relCell(q.rhoC),
+      aveCell(q.ave),
     ];
   });
   const ra = Object.entries(pls.redundancy ?? {});
@@ -465,7 +467,14 @@ function Reliability({ pls }: { pls: PlsResult }) {
           title="Redundancy analysis"
           file="redundancy"
           columns={['Composite (Mode B)', 'Correlation']}
-          rows={ra.map(([k, v]) => [c(k), c(v, v >= 0.7 ? 'good' : 'bad')])}
+          rows={ra.map(([k, v]) => [
+            c(k),
+            c(
+              v,
+              v >= 0.7 ? 'good' : 'bad',
+              verdictDigits(v, 3, [{ at: 0.7, fails: (x) => x < 0.7 }]),
+            ),
+          ])}
           note="cSEM: each Mode B composite correlated with a Mode A composite of the same indicators (Chin 1998; Hair et al. 2017); 0.70 or more is the usual threshold. With a global single item, draw a path from the composite to a single-item construct instead: its coefficient is the classic redundancy test. cSEM’s authors discourage its use for validity."
         />
       )}

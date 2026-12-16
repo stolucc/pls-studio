@@ -4,18 +4,22 @@
 
 import type { PlsResult } from '../engine/types';
 import type { ModelState } from '../model/project';
+import { AVE_RULES, LOADING_RULES, RELIABILITY_RULES, verdictText } from '../reporting/thresholds';
 import { htmtThreshold } from './htmt';
 import { loadingBand, removalDecision } from './loadings';
 import { isSimilarPair, type DeletedItem } from './state';
 
-const f2 = (x: number) => x.toFixed(2);
+// (each number shown with enough decimals not to contradict its verdict: thresholds.ts verdictText)
+const loadingText = (x: number) => verdictText(x, 2, LOADING_RULES);
+const aveText = (x: number) => verdictText(x, 2, AVE_RULES);
+const rhoCText = (x: number) => verdictText(x, 2, RELIABILITY_RULES);
 
 /** "comp_2 (COMP; loading 0.58; AVE 0.45 → 0.53, ρC 0.68 → 0.72)". */
 export function deletedItemText(d: DeletedItem): string {
-  const parts = [d.construct, `loading ${f2(d.loading)}`];
+  const parts = [d.construct, `loading ${loadingText(d.loading)}`];
   if (d.after) {
     parts.push(
-      `AVE ${f2(d.before.ave)} → ${f2(d.after.ave)}, ρC ${f2(d.before.rhoC)} → ${f2(d.after.rhoC)}`,
+      `AVE ${aveText(d.before.ave)} → ${aveText(d.after.ave)}, ρC ${rhoCText(d.before.rhoC)} → ${rhoCText(d.after.rhoC)}`,
     );
   }
   return `${d.indicator} (${parts.join('; ')})`;
@@ -42,7 +46,7 @@ export function followsDeletionRule(d: DeletedItem): boolean {
 
 /** Why a logged deletion does not follow the rule, in a few words. */
 function ruleBreach(d: DeletedItem): string {
-  const loading = `loading ${f2(d.loading)}`;
+  const loading = `loading ${loadingText(d.loading)}`;
   if (loadingBand(d.loading) === 'keep') return `${d.indicator} (${loading}, at or above 0.708)`;
   if (!d.after) return `${d.indicator} (${loading}; no re-estimate without it was logged)`;
   return `${d.indicator} (${loading}; removal did not lift the AVE or ρC above its threshold)`;
