@@ -173,13 +173,10 @@ async function pinnedSource(r) {
     if (!e) throw new Error(`${name} has no ${entry}`);
     return latin1(await zipEntry(bytes, e));
   };
-  const { csv, rows } = mergeTablesCsv(
-    await table(r.level1),
-    await table(r.level2),
-    r.by,
-    r.drop,
-    [r.level1, r.level2],
-  );
+  const { csv, rows } = mergeTablesCsv(await table(r.level1), await table(r.level2), r.by, r.drop, [
+    r.level1,
+    r.level2,
+  ]);
   return write(out, csv, `${r.file}: ${rows} rows (${r.url})`);
 }
 

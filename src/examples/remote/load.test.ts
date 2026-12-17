@@ -337,7 +337,8 @@ function storedZip(files: Record<string, string>): Uint8Array {
   const parts: number[] = [];
   const central: number[] = [];
   const u16 = (a: number[], v: number) => a.push(v & 0xff, (v >> 8) & 0xff);
-  const u32 = (a: number[], v: number) => a.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff);
+  const u32 = (a: number[], v: number) =>
+    a.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >>> 24) & 0xff);
   let count = 0;
   for (const [name, body] of Object.entries(files)) {
     const n = enc.encode(name);
@@ -377,7 +378,11 @@ describe('a pinned zip archive of two tables', () => {
   const L2 = 'COUNTRY gini\nA 30\nB 40\nT 50\n';
   const zip = storedZip({ 'rel_level1.txt': L1, 'rel_level2.txt': L2 });
   const pinned = async () =>
-    ({ ...RELIGION_DATA, sha256: await sha256Hex(zip), reshape: { kind: 'centre', columns: ['x', 'gini'], suffix: '_c' } }) as RemoteData;
+    ({
+      ...RELIGION_DATA,
+      sha256: await sha256Hex(zip),
+      reshape: { kind: 'centre', columns: ['x', 'gini'], suffix: '_c' },
+    }) as RemoteData;
 
   it('reads the archive through the server, checks its SHA-256, merges the tables by country, drops Turkey and centres', async () => {
     const r = await pinned();
@@ -396,7 +401,10 @@ describe('a pinned zip archive of two tables', () => {
     expect(Array.from(data.cols[5])).toEqual([-7.5, 2.5, 12.5, -7.5]);
     expect(data.categories?.COUNTRY).toEqual(['A', 'B', 'T']);
 
-    const other = storedZip({ 'rel_level1.txt': L1, 'rel_level2.txt': 'COUNTRY gini\nA 1\nB 2\nT 3\n' });
+    const other = storedZip({
+      'rel_level1.txt': L1,
+      'rel_level2.txt': 'COUNTRY gini\nA 1\nB 2\nT 3\n',
+    });
     served = {
       [url]: () => new Response(other, { headers: { 'content-type': 'application/octet-stream' } }),
     };
@@ -411,16 +419,18 @@ describe('a pinned zip archive of two tables', () => {
 
   it('opens the archive the person downloaded, or its two tables unzipped', async () => {
     const r = await pinned();
-    expect((await importedDataset(r, [{ name: 'Downloads/rel_level12.zip', bytes: zip }])).data.names).toContain('gini_c');
+    expect(
+      (await importedDataset(r, [{ name: 'Downloads/rel_level12.zip', bytes: zip }])).data.names,
+    ).toContain('gini_c');
     const enc = new TextEncoder();
     const loose = await importedDataset(r, [
       { name: 'rel_level2.txt', bytes: enc.encode(L2) },
       { name: 'rel_level1.txt', bytes: enc.encode(L1) },
     ]);
     expect(loose.data.cols[0].length).toBe(4);
-    await expect(importedDataset(r, [{ name: 'rel_level1.txt', bytes: enc.encode(L1) }])).rejects.toThrow(
-      /Choose rel_level12\.zip/,
-    );
+    await expect(
+      importedDataset(r, [{ name: 'rel_level1.txt', bytes: enc.encode(L1) }]),
+    ).rejects.toThrow(/Choose rel_level12\.zip/);
   });
 
   it('merges as the paper’s sample: every person given their country’s values, the dropped countries left out', () => {
@@ -428,12 +438,18 @@ describe('a pinned zip archive of two tables', () => {
       csv: 'COUNTRY,y,x,gini\nA,1,2,30\nB,0,4,40\nA,0,6,30\n',
       rows: 3,
     });
-    expect(() => mergeTablesCsv(L1, 'COUNTRY gini\nA 30\n', 'COUNTRY')).toThrow(/no row for COUNTRY B/);
+    expect(() => mergeTablesCsv(L1, 'COUNTRY gini\nA 30\n', 'COUNTRY')).toThrow(
+      /no row for COUNTRY B/,
+    );
     expect(() => mergeTablesCsv(L1, 'COUNTRY gini\nA 30\nA 31\n', 'COUNTRY')).toThrow(/A twice/);
     expect(() => mergeTablesCsv('COUNTRY y\nA 1 2\n', L2, 'COUNTRY')).toThrow(/line 2: 3 values/);
     expect(() => mergeTablesCsv(L1, 'C gini\nA 30\n', 'COUNTRY')).toThrow(/Both tables need/);
-    expect(() => mergeTablesCsv(L1, 'COUNTRY x\nA 30\n', 'COUNTRY')).toThrow(/Both tables have the column x/);
-    expect(mergeTablesCsv('id name\n1 a,b\n', 'id g\n1 2\n', 'id').csv).toBe('id,name,g\n1,"a,b",2\n');
+    expect(() => mergeTablesCsv(L1, 'COUNTRY x\nA 30\n', 'COUNTRY')).toThrow(
+      /Both tables have the column x/,
+    );
+    expect(mergeTablesCsv('id name\n1 a,b\n', 'id g\n1 2\n', 'id').csv).toBe(
+      'id,name,g\n1,"a,b",2\n',
+    );
   });
 
   it('pins the same archive in the app and in the server’s allowlist; McNeish et al.’s sample leaves out Turkey', () => {

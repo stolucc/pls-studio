@@ -17,6 +17,8 @@ export default tseslint.config(
       'scripts/webr/**',
       // (agents' git worktrees: copies of the repository, linted in their own checkout)
       '.claude/**',
+      // (a VS Code extension's runtime files, git-ignored by their own .gitignore)
+      '.github/modernize/**',
     ],
   },
   js.configs.recommended,

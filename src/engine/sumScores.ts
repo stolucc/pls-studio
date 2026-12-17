@@ -48,13 +48,19 @@ export function sumScoreBenchmark(
     constructs: spec.constructs.map((k) => ({ ...k, mode: 'unit' as const })),
   };
   const sum = estimatePls(data, unitSpec, { ...options, consistent: false, approach: 'PLS-PM' });
-  if (sum.n !== pls.n) throw new Error('The sum scores were computed on other cases than the PLS result.');
+  if (sum.n !== pls.n)
+    throw new Error('The sum scores were computed on other cases than the PLS result.');
   const at = (r: PlsResult, name: string) => r.constructs.indexOf(name);
   const paths: SumScoreBenchmark['paths'] = [];
   pls.constructs.forEach((from, i) =>
     pls.constructs.forEach((to, j) => {
       if (pls.pathCoef[i][j] === 0) return;
-      paths.push({ from, to, pls: pls.pathCoef[i][j], sum: sum.pathCoef[at(sum, from)][at(sum, to)] });
+      paths.push({
+        from,
+        to,
+        pls: pls.pathCoef[i][j],
+        sum: sum.pathCoef[at(sum, from)][at(sum, to)],
+      });
     }),
   );
   const r2 = pls.constructs.flatMap((construct, j) => {

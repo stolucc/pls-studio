@@ -307,7 +307,7 @@ describe('helperDownloads', () => {
       'utf8',
     );
     const build = wf.slice(wf.indexOf('\n  build:'), wf.indexOf('\n  release:'));
-    const limit = Number(/\n    timeout-minutes: (\d+)\n/.exec(build)?.[1]);
+    const limit = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(build)?.[1]);
     expect(limit).toBeGreaterThanOrEqual(15);
     expect(limit).toBeLessThanOrEqual(60);
   });

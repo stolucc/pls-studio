@@ -57,7 +57,10 @@ describe('the sum-score benchmark', () => {
       expect(mine.sum, w.construct).toBeCloseTo(w.sum, 6);
     }
     for (const w of ref.agreement) {
-      expect(b.agreement.find((x) => x.construct === w.construct)!.r, w.construct).toBeCloseTo(w.r, 6);
+      expect(b.agreement.find((x) => x.construct === w.construct)!.r, w.construct).toBeCloseTo(
+        w.r,
+        6,
+      );
     }
     // LOY's sum score parts from its PLS score (CUSL2 weighs little in PLS)
     expect(b.agreement.find((x) => x.construct === 'LOY')!.r).toBeLessThan(0.95);

@@ -103,8 +103,8 @@ function DominanceView({ r }: { r: DominanceResult }) {
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        {r.outcome} on {k} predictors: R² = {r.r2.toFixed(3)}, N = {r.n} (listwise); {2 ** k}{' '}
-        subset regressions (base R {r.engine.version}).
+        {r.outcome} on {k} predictors: R² = {r.r2.toFixed(3)}, N = {r.n} (listwise); {2 ** k} subset
+        regressions (base R {r.engine.version}).
       </p>
       <Table
         title="General dominance"

@@ -291,7 +291,9 @@ export async function importedDataset(
     const one = await find(r.level1);
     const two = await find(r.level2);
     if (!one || !two)
-      throw new Error(`Choose ${name} (or the ${r.level1} and ${r.level2} in it), downloaded from ${remoteHost(r)}.`);
+      throw new Error(
+        `Choose ${name} (or the ${r.level1} and ${r.level2} in it), downloaded from ${remoteHost(r)}.`,
+      );
     return { data: pinnedFromTables(latin1(one), latin1(two), r), fileName: name };
   }
   if (r.kind === 'url') {

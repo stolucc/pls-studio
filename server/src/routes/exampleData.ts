@@ -329,7 +329,8 @@ export function exampleDataRoutes(opts: ExampleDataOptions = {}) {
           .send(body);
       } catch (e) {
         if (e instanceof Upstream) return res.status(e.status).json({ error: e.message });
-        if (signal.aborted) return res.status(504).json({ error: `${host} did not answer in time.` });
+        if (signal.aborted)
+          return res.status(504).json({ error: `${host} did not answer in time.` });
         return res.status(502).json({ error: `Could not reach ${host}.` });
       } finally {
         inFlight--;

@@ -99,7 +99,10 @@ describe('RI-CLPM card', () => {
     const three = { x: ['t1', 't2', 't3'], y: ['t4', 'c', 'id'], equal: true };
     expect(ri.blocked({ ...three, between: 'growth' }, ctx())).toContain('four or more waves');
     expect(ri.blocked(three, ctx())).toBeNull();
-    expect(ri.parseOptions({ ...three, between: 'growth' })).toEqual({ ...three, between: 'growth' });
+    expect(ri.parseOptions({ ...three, between: 'growth' })).toEqual({
+      ...three,
+      between: 'growth',
+    });
     // (random intercepts, the default, leave the options as they were before the choice existed)
     expect(ri.parseOptions({ ...three, between: 'intercepts' })).toEqual(three);
     expect(ri.parseOptions({ ...three, between: 'other' })).toEqual(three);

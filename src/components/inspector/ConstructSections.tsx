@@ -440,10 +440,10 @@ export function CbsemMeasurementSection({ c }: { c: Construct }) {
           <div className="hint">
             How the factor gets its units: from its first indicator, from a variance (a
             disturbance’s, when it is explained) fixed at 1 (lavaan NA*{c.indicators[0]} and{' '}
-            {c.name} ~~ 1*{c.name}; Mplus {c.name} BY {c.indicators[0]}* …; {c.name}@1), or from
-            the average of its indicators, every loading estimated and constrained to average 1
-            (effects coding, Little, Slegers &amp; Card 2006; lavaan, without groups). The fit is
-            the same; unstandardised estimates and their z tests are not.
+            {c.name} ~~ 1*{c.name}; Mplus {c.name} BY {c.indicators[0]}* …; {c.name}@1), or from the
+            average of its indicators, every loading estimated and constrained to average 1 (effects
+            coding, Little, Slegers &amp; Card 2006; lavaan, without groups). The fit is the same;
+            unstandardised estimates and their z tests are not.
           </div>
         </div>
       )}
