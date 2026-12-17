@@ -374,9 +374,9 @@ PS_LAVAAN_MISSING <- list(
 )
 #' The lavaan argument for the choice ("" for deletion or mean replacement done beforehand). With the
 #' estimator: FIML is refused for other estimators than ML and MLR, as the app refuses it (lavaan's
-#' own error names its missing = "ml").
+#' own error names its missing = "ml"). Robust ML (RML) is allowed: rsem uses the missing values itself (EM).
 ps_lavaan_missing <- function(missing, estimator = NULL) {
-  if (identical(missing, "fiml") && !is.null(estimator) && !estimator %in% c("ML", "MLR")) {
+  if (identical(missing, "fiml") && !is.null(estimator) && !estimator %in% c("ML", "MLR", "RML")) {
     stop("FIML needs the ML or MLR estimator (MLR adds robust standard errors and test statistic).")
   }
   m <- PS_LAVAAN_MISSING[[missing %||% ""]]
