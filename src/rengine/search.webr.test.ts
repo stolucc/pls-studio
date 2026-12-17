@@ -558,7 +558,8 @@ describe('regularised SEM (lslx)', () => {
 
 // The recorded regularised-SEM requests on the corpus's small data (scripts/security/corpus.jsonl): lslx converges
 // at no penalty level, and its own "PL estimate under EACH penalty level is derived under nonconverged result ...
-// please set 'include_faulty = TRUE'" stop told the user to change an option the card does not have.
+// please set 'include_faulty = TRUE'" stop told the user to change an option the card does not have. (The lasso
+// request: the MCP grid gives the same refusal but takes 45 s natively, beyond the time limit in webR.)
 it('regularised SEM that converges at no penalty level is refused in words, not by lslx’s message', async () => {
   const reqs = readFileSync(
     join(__dirname, '..', '..', 'scripts', 'security', 'corpus.jsonl'),
@@ -568,7 +569,9 @@ it('regularised SEM that converges at no penalty level is refused in words, not 
     .split('\n')
     .map((l) => JSON.parse(l) as { call: string; req: string })
     .filter((c) => c.call === 'ps_cb_regsem(req)')
-    .map((c) => JSON.parse(c.req) as unknown);
+    .map((c) => JSON.parse(c.req) as { penalty: string })
+    .filter((r) => r.penalty === 'lasso');
+  expect(reqs.length).toBe(1);
   const messages = await Promise.all(
     reqs.map((r) =>
       rCall('ps_cb_regsem', r, 'lslx').then(

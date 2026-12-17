@@ -222,8 +222,10 @@ describe('growth mixture models (lcmm)', () => {
     expect(script).toContain('gridsearch(rep = 5');
   }, 1_800_000);
 
-  // (ten persons, three occasions each: one class can be estimated, two and three cannot; a failing number of
-  // classes once stopped the whole card, the one-class solution with it, with lcmm's raw message)
+  // (ten persons, three occasions each: one class can be estimated, three cannot; a failing number of classes once
+  // stopped the whole card, the one-class solution with it, with lcmm's raw message. Two classes depend on the lcmm
+  // version: native lcmm 2.2.1 stops ("NA/NaN/Inf in foreign function call"), webR's 2.2.2 converges with one
+  // person in the second class.)
   it('a number of classes lcmm cannot estimate is reported, and the others are kept', async () => {
     const col = (s: string) =>
       Float64Array.from(s.split(','), (v) => (v === 'NA' ? NaN : Number(v)));
@@ -253,8 +255,12 @@ describe('growth mixture models (lcmm)', () => {
       seed: 1,
     };
     const r = await gmmR(few, input);
-    expect(r.models.map((m) => m.k)).toEqual([1]);
-    expect(r.failed?.map((f) => f.k)).toEqual([2, 3]);
+    const estimated = r.models.map((m) => m.k);
+    const failed = r.failed?.map((f) => f.k) ?? [];
+    expect(estimated[0]).toBe(1);
+    expect(failed).toContain(3);
+    // every number of classes asked for is either kept or reported, never both, never lost
+    expect([...estimated, ...failed].sort()).toEqual([1, 2, 3]);
     expect(r.failed?.every((f) => f.message.length > 0)).toBe(true);
     // The script keeps the same shape: the failed numbers of classes left out of the summary, and listed.
     const script = await gmmScriptR(few, input);
