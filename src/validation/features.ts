@@ -675,6 +675,59 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['ivreg', 'REndo', 'sampleSelection'],
     script('endo.R', 'desktop R'),
   ),
+  'rengine/agresti': {
+    title: 'Agresti (2002): party identification by gender, test of independence',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'Agresti, Categorical Data Analysis (2nd ed.), companion page for the party identification table: X² = 7.0095 (2 df, p = 0.0301), G² = 7.002594, expected frequencies (Internet Archive copy)',
+        url: 'https://web.archive.org/web/2016/http://users.stat.ufl.edu/~aa/cda2/Splus/partyaffil/partyaffil.html',
+      },
+    ],
+  },
+  'rengine/normand': {
+    title: 'Normand (1999), Table VII: pooled risk difference of the lidocaine trials',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Normand, S.-L. T. (1999). Meta-analysis: formulating, evaluating, combining, and reporting. Statistics in Medicine, 18(3), 321–359, Tables I and VII (as quoted in Viechtbauer’s reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:normand1999',
+      },
+    ],
+  },
+  'rengine/dersimonian': {
+    title: 'DerSimonian & Kacker (2007), Tables 3–4: τ² estimators on the CLASP odds ratios',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'DerSimonian, R., & Kacker, R. (2007). Random-effects model for meta-analysis of clinical trials: an update. Contemporary Clinical Trials, 28(2), 105–114, Tables 3–4 (as quoted in Viechtbauer’s reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:dersimonian2007',
+      },
+    ],
+  },
+  'rengine/raudenbush': {
+    title:
+      'Raudenbush (2009), Table 16.2: fixed-effect, REML random-effects and mixed-effects meta-analysis',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Raudenbush, S. W. (2009). Analyzing effect sizes: random-effects models. In The Handbook of Research Synthesis and Meta-Analysis (2nd ed.), Tables 16.1–16.2 (the book’s values as quoted in Viechtbauer’s reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:raudenbush2009',
+      },
+    ],
+  },
   'rengine/anscombe': {
     title: 'Anscombe (1973): r, the regression line, its SE and R² of the four datasets',
     method: 'Basic statistics',

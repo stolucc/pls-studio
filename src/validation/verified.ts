@@ -1073,4 +1073,109 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Verified independently: r. The t-test of r, the Fisher-z interval and Spearman/Kendall/polychoric still against R only.',
   },
+  contingency: {
+    verified: [
+      {
+        citation:
+          'Agresti, Categorical Data Analysis (2nd ed.), party identification by gender (Agresti’s companion page): X² = 7.0095 on 2 df, p = 0.0301, G² = 7.002594 and the six expected frequencies, to every printed digit',
+        test: 'src/rengine/agresti.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Verified: X², G², expected counts. Not offered: cell residuals (Agresti recommends standardized residuals to follow up a significant test). Fisher, Yates, Cramér’s V, odds ratio and McNemar/Bowker still against R only.',
+  },
+  meta: {
+    verified: [
+      {
+        citation:
+          'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): fixed-effect, REML random-effects and mixed-effects models to every printed digit',
+        test: 'src/rengine/raudenbush.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Prediction interval: the app (metafor) uses μ ± z·√(τ² + SE²); Raudenbush prints μ ± 1.96τ and Higgins et al. (2009) use t with k − 2 df. Not offered as a choice yet. Mean differences: variance with separate group SDs only; Normand (1999) and Borenstein et al. (2009) also give the pooled-SD (equal variances) version (metafor vtype = "HO"). Proportions: no Freeman–Tukey transform (Miller 1978; Viechtbauer advises against it).',
+  },
+  'meta:measure:GEN': {
+    verified: [
+      {
+        citation:
+          'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): effect sizes given with their variances, every model of the table',
+        test: 'src/rengine/raudenbush.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:FE': {
+    verified: [
+      {
+        citation:
+          'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): θ = .060, SE .036, z 1.66, CI (−.011, .132), Q(18) = 35.83, p = .007',
+        test: 'src/rengine/raudenbush.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:REML': {
+    verified: [
+      {
+        citation:
+          'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): τ² = .019, μ = .084, SE .052, z 1.62',
+        test: 'src/rengine/raudenbush.webr.test.ts',
+      },
+    ],
+  },
+  'meta:moderators': {
+    verified: [
+      {
+        citation:
+          'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): mixed-effects model with prior contact weeks, b0 = .407 (SE .087), b1 = −.157 (SE .036), Q_E(17) = 16.57 (the book’s z −4.90 for b1 is a misprint; −4.39 follows from b1 and its SE)',
+        test: 'src/rengine/raudenbush.webr.test.ts',
+      },
+    ],
+  },
+  'meta:measure:RD': {
+    verified: [
+      {
+        citation:
+          'Normand (1999), Table VII, lidocaine trials: pooled risk difference 2.94 percentage points, 95% CI 0.4 to 5.5 (FE; REML and DL give τ² = 0 and the same)',
+        test: 'src/rengine/normand.webr.test.ts',
+      },
+    ],
+  },
+  'meta:measure:OR': {
+    verified: [
+      {
+        citation:
+          'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: log odds ratios pooled with three τ² estimators, τ, μ and SE to 4 decimals',
+        test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Pooling: inverse variance only. Not offered: Mantel–Haenszel (Rothman et al. 2008, ch. 15) and Peto’s odds ratio (Yusuf et al. 1985).',
+  },
+  'meta:method:DL': {
+    verified: [
+      {
+        citation:
+          'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.2323, μ = −0.3240, SE 0.1540',
+        test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:HE': {
+    verified: [
+      {
+        citation:
+          'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials (Cochran’s estimator): τ = 0.4410, μ = −0.4035, SE 0.2327',
+        test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:PM': {
+    verified: [
+      {
+        citation:
+          'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.3681, μ = −0.3811, SE 0.2060',
+        test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+    ],
+  },
 };

@@ -217,6 +217,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['stats-contingency-party', 'stats-contingency-job', 'stats-mcnemar-performance'],
     features: [
       'rengine/tests::contingency tables',
+      'rengine/agresti::independence',
       'rengine/effects::Cramér',
       'rengine/nonparametric::McNemar',
       'rengine/nonparametric::Bowker',
@@ -642,10 +643,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Multilevel latent classes (glca)',
     examples: ['glca-nyts18-mlca', 'mplus-ex10.7'],
   },
-  meta: ex('metafor-bcg'),
+  meta: { ...ex('metafor-bcg'), features: ['rengine/raudenbush'] },
   'meta:measure:GEN': {
     title: 'Effect sizes given with their variances',
-    features: ['rengine/meta::three-level model'],
+    features: ['rengine/meta::three-level model', 'rengine/raudenbush::Table 16.2'],
   },
   'meta:measure:GEN:sei': {
     title: 'Effect sizes given with their standard errors',
@@ -661,7 +662,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:OR': {
     title: 'Log odds ratios',
-    features: ['rengine/meta::standard errors, odds ratios'],
+    features: ['rengine/meta::standard errors, odds ratios', 'rengine/dersimonian'],
   },
   'meta:measure:RR': {
     title: 'Log risk ratios',
@@ -669,7 +670,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:RD': {
     title: 'Risk differences',
-    features: ['rengine/meta::standard errors, odds ratios'],
+    features: ['rengine/meta::standard errors, odds ratios', 'rengine/normand'],
   },
   'meta:measure:ZCOR': {
     title: 'Correlations (Fisher’s z, back-transformed to r)',
@@ -685,11 +686,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:FE': {
     title: 'Equal-effects (fixed-effect) model',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/raudenbush::fixed-effect'],
   },
   'meta:method:REML': {
     title: 'Random effects, REML',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/raudenbush::REML'],
   },
   'meta:method:ML': {
     title: 'Random effects, ML',
@@ -697,15 +698,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:DL': {
     title: 'Random effects, DerSimonian–Laird',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/dersimonian::DerSimonian–Laird'],
   },
   'meta:method:PM': {
     title: 'Random effects, Paule–Mandel',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/dersimonian::Paule–Mandel'],
   },
   'meta:method:HE': {
     title: 'Random effects, Hedges',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/dersimonian::Cochran'],
   },
   'meta:method:SJ': {
     title: 'Random effects, Sidik–Jonkman',
@@ -725,7 +726,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:moderators': {
     title: 'Meta-regression on continuous moderators',
-    features: ['rengine/meta::meta-regression on ablat and year'],
+    features: [
+      'rengine/meta::meta-regression on ablat and year',
+      'rengine/raudenbush::mixed-effects',
+    ],
   },
   'meta:categorical': {
     title: 'Categorical moderators (factor dummies)',
