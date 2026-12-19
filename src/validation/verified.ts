@@ -1236,4 +1236,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The variance of g: the app uses Hedges (1982), 1/n1 + 1/n2 + g²/(2(n1 + n2)). Not offered: Borenstein et al. (2009) J²·V_d, RevMan’s version, Hedges’ (1983) unbiased variance (metafor vtype = "LS2", "LS3", "UB"). The variance itself is not yet verified against a printed source.',
   },
+  'model:cbsem:estimator:MLM': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Table 9.6, EQS 6.2 robust ML on NONML.DAT (N = 870), with the Wishart (N − 1) convention: ML χ² 25.883, Satorra–Bentler χ² 10.1364 (5 significant digits), loadings with ML and robust SEs to every printed digit; Table 9.7 (Mplus): ML χ² 25.913 and 87.578 with the default N',
+        test: 'src/examples/brownRobust.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The Satorra–Bentler trace: the app (lavaan’s default) evaluates U at the model-implied moments, as EQS does; Mplus evaluates it at the sample moments (lavaan h1.information = "unstructured"), giving 10.356 and 34.406 in Brown’s Table 9.7 where the app gives 10.125 and 33.092 with N. Not offered yet, though the default convention is labelled "N (lavaan, Mplus)".',
+  },
 };

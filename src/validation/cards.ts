@@ -1366,7 +1366,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:estimator:MLM': {
     title: 'CB-SEM, MLM (Satorra–Bentler)',
-    features: ['rengine/lavaan'],
+    features: ['rengine/lavaan', 'examples/brownRobust::Table 9.6'],
   },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:MLR': {

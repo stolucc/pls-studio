@@ -675,6 +675,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['ivreg', 'REndo', 'sampleSelection'],
     script('endo.R', 'desktop R'),
   ),
+  'examples/brownRobust': {
+    title:
+      'Brown (2015), CFA for Applied Research, Tables 9.6–9.7: robust ML (EQS 6.2 and Mplus 7.11 output)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.), Table 9.6 (EQS 6.2: ML and Satorra–Bentler χ², loadings, ML and robust SEs) and Table 9.7 (Mplus 7.11: ML χ²), data NONML.DAT from the book’s companion site, kept as S and Γ',
+        url: 'https://sites.bu.edu/tabrown/cfabook/',
+      },
+    ],
+  },
   'rengine/agresti': {
     title: 'Agresti (2002): party identification by gender, test of independence',
     method: 'Basic statistics',
