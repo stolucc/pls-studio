@@ -168,7 +168,15 @@ export interface RegressionResult {
     zerosPredicted?: number;
     zerosStandard?: number;
   };
-  lrt: { stat: number; df: number; p: number; pseudoR2?: number } | null;
+  /** coxSnellR2, nagelkerkeR2: binary logistic or probit regression on unweighted cases (absent before they were added). */
+  lrt: {
+    stat: number;
+    df: number;
+    p: number;
+    pseudoR2?: number;
+    coxSnellR2?: number | null;
+    nagelkerkeR2?: number | null;
+  } | null;
   /** Zero models: Vuong's test against the standard count model (as pscl::vuong), raw and AIC- and BIC-corrected; z > 0 favours the zero model; p one-sided. */
   vuong?: Record<'raw' | 'aic' | 'bic', { z: number; p: number }> | null;
   diagnostics: {

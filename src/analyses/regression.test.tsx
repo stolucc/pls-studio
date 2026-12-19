@@ -448,6 +448,22 @@ describe('regression view', () => {
     expect(html({ ...base, curves: [curve] })).toContain('Partial effect of a');
     expect(html({ ...base, curve })).toContain('Partial effect of a'); // the previous shape
     expect(html({ ...base, curve: null })).not.toContain('Partial effect');
+    // Binary logistic: Cox & Snell's and Nagelkerke's R² beside McFadden's, when the result has them.
+    const logit = {
+      ...base,
+      family: 'binomial',
+      fit: { ...base.fit, r2: undefined, adjR2: undefined },
+    };
+    const withR2 = html({
+      ...logit,
+      lrt: { stat: 2.71, df: 3, p: 0.44, pseudoR2: 0.134, coxSnellR2: 0.165, nagelkerkeR2: 0.223 },
+    });
+    expect(withR2).toContain('R² (Cox &amp; Snell)');
+    expect(withR2).toContain('R² (Nagelkerke)');
+    expect(withR2).toContain('Pseudo R² (McFadden)');
+    expect(html({ ...logit, lrt: { stat: 2.71, df: 3, p: 0.44, pseudoR2: 0.134 } })).not.toContain(
+      'Nagelkerke',
+    );
     // (a curve has a panel for the chart themes; a multinomial model keys its levels inside the SVG)
     const svgOf = (h: string) => {
       const from = h.indexOf('aria-label="Fitted curve"');

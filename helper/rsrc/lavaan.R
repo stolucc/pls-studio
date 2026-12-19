@@ -1318,6 +1318,21 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         paste0(lname[[f$construct]], "~1")
       }
     }))
+    # Construct means held equal with some freed (partial): lavaan's group.equal = "means" fixes every latent mean
+    # and intercept at 0 in all groups and ignores group.partial (and c(0, NA)*1 syntax) for them, so the freed
+    # mean would stay equal. With equal intercepts (scalar, strict) the means are relative to the first group,
+    # where lavaan fixes them at 0: the means held equal are then fixed at 0 in every group, and the freed ones
+    # left to lavaan's default (free after the first group). Thompson & Green (2013), Hancock & Mueller ch. 5.
+    freed_means <- unlist(lapply(mg$free, function(f) if (identical(f$kind, "mean")) f$construct))
+    if ("means" %in% equal && length(freed_means) && lev %in% c("scalar", "strict")) {
+      equal <- setdiff(equal, "means")
+      held <- setdiff(names(lname)[!is_cov], freed_means)
+      zeros <- paste(rep("0", n_groups), collapse = ", ")
+      lines <- c(lines, vapply(held, function(cn) {
+        sprintf("%s ~ c(%s)*1   # mean equal across groups (0, as in the first)", lname[[cn]], zeros)
+      }, ""))
+      partial <- setdiff(partial, paste0(lname[freed_means], "~1"))
+    }
     # Mplus's default with equal thresholds: the ordinal indicators' scale factors (delta) or residual variances
     # (theta) free after the first group; an indicator whose thresholds are freed keeps 1 in every group ({u3@1}).
     if (!is.null(mg$ordinalScales)) {

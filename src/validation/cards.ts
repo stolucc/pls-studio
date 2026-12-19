@@ -363,6 +363,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:binomial': {
     title: 'Logistic (logit link)',
     examples: ['datasets-infert', 'mass-birthwt', 'mplus-ex3.5', 'mplus-ex6.19'],
+    features: ['rengine/tabachnick::chapter 10'],
   },
   'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
   'regression:binomial:cloglog': {
@@ -1443,7 +1444,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:multigroup': {
     title: 'Multiple groups and invariance',
     examples: ['lavaan-hs-groups', 'mplus-ex5.14', 'mplus-ex5.15', 'mplus-ex5.18'],
-    features: ['rengine/multigroup', 'rengine/groupBoot'],
+    features: ['rengine/multigroup', 'rengine/groupBoot', 'examples/thompsonGreen'],
   },
   'model:cbsem:twolevel': {
     title: 'Two-level SEM',

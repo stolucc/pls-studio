@@ -44,7 +44,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 3.5 (printed output): coefficients, standard errors and log-likelihood (ML)',
         test: 'src/examples/mplus/ch3.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 10.1 and 10.6 (SPSS LOGISTIC REGRESSION): B, SE and Exp(B) with a three-level categorical predictor, −2 log L 17.481, model χ² 2.710 on 3 df, Cox & Snell R² .165, Nagelkerke R² .223, every printed digit',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
     ],
+    alternatives:
+      'Pseudo R²: McFadden’s, Cox & Snell’s and Nagelkerke’s (SPSS; added 2026-12-19, binary outcomes on unweighted cases). A categorical predictor’s reference is its first category (R); SPSS’s indicator coding uses the last, so reorder the categories to match. Not offered: the classification table (SPSS) and Hosmer–Lemeshow test.',
   },
   'regression:poisson': {
     verified: [
@@ -892,7 +899,14 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 5.15 and 5.18 (printed output)',
         test: 'src/examples/mplus/ch5.webr.test.ts',
       },
+      {
+        citation:
+          'Thompson & Green (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 5, Table 5.1 (day care vs home care, N = 200 each): χ² of each group’s CFA (10.78, 15.27), configural (26.05), strong invariance (37.10) and strong invariance with the F1 or F2 mean equal (48.68, 44.42), to the printed 2 decimals',
+        test: 'src/examples/thompsonGreen.webr.test.ts',
+      },
     ],
+    alternatives:
+      'Found by this example (fixed 2026-12-19): a construct mean freed while the others are held equal was silently held equal too (lavaan ignores group.partial for latent means under group.equal = "means"). CFI uses lavaan’s baseline; the chapter recommends a null model with zero loadings and equal intercepts (Widaman & Thompson 2003), not offered.',
   },
   'model:cbsem:esem': {
     verified: [

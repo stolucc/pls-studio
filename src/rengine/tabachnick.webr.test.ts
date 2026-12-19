@@ -10,6 +10,8 @@
 // Chapter 8, profile analysis: Table 8.1 (three occupations × four activities, five per group), Table 8.4 (SPSS
 // MANOVA) and Table 8.5 (SPSS GLM): the levels test (between groups) and the multivariate tests of flatness and
 // parallelism.
+// Chapter 10, logistic regression: Table 10.1 (15 skiers) and Table 10.6 (SPSS LOGISTIC REGRESSION): B, SE,
+// Exp(B), −2 log L, the model χ², Cox & Snell's and Nagelkerke's R².
 // Chapter 11, survival: Table 11.1 (12 belly dancers, months until dropping out, one censored), Table 11.5 (SPSS
 // KM: survival, its standard error, medians, log-rank test) and Table 11.6 (SAS PHREG Cox regression, Breslow
 // ties, SAS's default). SAS stops iterating at its own convergence criterion, so its estimates agree with the
@@ -312,5 +314,59 @@ describe('Tabachnick & Fidell (2013), chapter 11: survival, Table 11.1', () => {
     expect(r.ties).toBe('efron');
     const age = r.coefficients.find((c) => c.term === 'age')!;
     expect(Math.abs(age.est - -0.22989)).toBeGreaterThan(0.01);
+  }, 300_000);
+});
+
+describe('Tabachnick & Fidell (2013), chapter 10: logistic regression, Table 10.1', () => {
+  // 15 skiers: fall (1 = fell), difficulty, season (1, 2, 3). SPSS's indicator coding makes the last season the
+  // reference; the app takes a factor's first level, so season 3 is listed first.
+  const season = [1, 1, 3, 3, 2, 2, 2, 1, 3, 1, 2, 3, 2, 2, 1];
+  const data: Dataset = {
+    names: ['fall', 'difficulty', 'season'],
+    cols: [
+      Float64Array.from([1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0]),
+      Float64Array.from([3, 1, 1, 2, 3, 2, 1, 3, 2, 2, 2, 2, 3, 2, 3]),
+      Float64Array.from(season.map((s) => (s === 3 ? 1 : s + 1))),
+    ],
+    categories: { season: ['3', '1', '2'] },
+  };
+
+  it('Table 10.6 (SPSS LOGISTIC REGRESSION): B, SE and Exp(B), −2 log L 17.481, χ² 2.710, Cox & Snell .165, Nagelkerke .223', async () => {
+    const r = await regressionR(data, {
+      outcome: 'fall',
+      predictors: ['difficulty', 'season'],
+      categorical: [],
+      interactions: [],
+      family: 'binomial',
+      link: 'logit',
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      confidence: 0.95,
+    });
+    const row = (t: string) => {
+      const x = r.coefficients.find((c) => c.term === t);
+      if (!x) throw new Error(`no ${t} in ${r.coefficients.map((c) => c.term).join(', ')}`);
+      return x;
+    };
+    // [term, B, SE, Exp(B)]
+    const BOOK: [string, number, number, number | null][] = [
+      ['(Intercept)', -1.777, 1.89, null],
+      ['difficulty', 1.011, 0.896, 2.748],
+      ['season1', 0.928, 1.589, 2.528],
+      ['season2', -0.418, 1.387, 0.658],
+    ];
+    for (const [term, b, se, ratio] of BOOK) {
+      near(`${term} B`, row(term).est, b, printed(3));
+      near(`${term} SE`, row(term).se, se, printed(3));
+      if (ratio !== null) near(`${term} Exp(B)`, row(term).ratio!, ratio, printed(3));
+    }
+    near('−2 log L', -2 * r.fit.logLik, 17.481, printed(3));
+    near('model χ²', r.lrt!.stat, 2.71, printed(3));
+    same('model df', r.lrt!.df, 3);
+    near('model p', r.lrt!.p, 0.439, printed(3));
+    near('Cox & Snell R²', r.lrt!.coxSnellR2!, 0.165, printed(3));
+    near('Nagelkerke R²', r.lrt!.nagelkerkeR2!, 0.223, printed(3));
   }, 300_000);
 });

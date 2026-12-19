@@ -689,6 +689,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/thompsonGreen': {
+    title:
+      'Thompson & Green (2013), in Hancock & Mueller, SEM: A Second Course, ch. 5: invariance and latent mean differences of two groups',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Thompson, M. S., & Green, S. B. (2013). Evaluating between-group differences in latent variable means. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., ch. 5), Table 5.1 and pp. 173, 176–177: χ² of the single-group, configural, strong-invariance and equal-mean models',
+      },
+    ],
+  },
   'examples/stapleton': {
     title:
       'Stapleton (2013), in Hancock & Mueller, SEM: A Second Course, ch. 13: a model fitted to the pooled within-school matrix with N − G',
@@ -823,14 +836,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnick': {
     title:
-      'Tabachnick & Fidell (2013): small-sample ANCOVA, MANOVA, profile analysis, Kaplan–Meier and Cox examples against their SPSS and SAS output',
+      'Tabachnick & Fidell (2013): small-sample ANCOVA, MANOVA, profile analysis, logistic regression, Kaplan–Meier and Cox examples against their SPSS and SAS output',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats', 'car', 'survival'],
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM), 10.1 and 10.6 (SPSS LOGISTIC REGRESSION), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
       },
     ],
   },

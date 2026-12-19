@@ -707,6 +707,7 @@ ps_regression <- function(req_json, export = FALSE) {
       "The intercept-only model (for the likelihood-ratio test)"
     )
   }
+  binary_cases <- family == "binomial" && !nzchar(trials) && !nzchar(wcol)
   lrt <- if (!is.null(null_ll)) {
     st <- 2 * (ll - null_ll)
     # The parameters the intercept-only model has too: thresholds, one intercept per non-reference level, or the
@@ -725,7 +726,11 @@ ps_regression <- function(req_json, export = FALSE) {
       stat = st,
       df = df,
       p = pchisq(st, df, lower.tail = FALSE),
-      pseudoR2 = if (family == "gaussian") NULL else 1 - ll / null_ll
+      pseudoR2 = if (family == "gaussian") NULL else 1 - ll / null_ll,
+      # Binary logistic or probit regression on unweighted cases (one row per case): Cox & Snell's and
+      # Nagelkerke's R2, as SPSS prints them (Tabachnick & Fidell, Section 10.6.2)
+      coxSnellR2 = if (binary_cases) 1 - exp(2 * (null_ll - ll) / n),
+      nagelkerkeR2 = if (binary_cases) (1 - exp(2 * (null_ll - ll) / n)) / (1 - exp(2 * null_ll / n))
     )
   } else {
     NULL

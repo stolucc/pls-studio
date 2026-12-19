@@ -959,6 +959,12 @@ function RegressionView({
     ...(r.lrt?.pseudoR2 !== undefined && r.lrt?.pseudoR2 !== null
       ? ([['Pseudo R² (McFadden)', fmt(r.lrt.pseudoR2)]] as [string, string][])
       : []),
+    ...(typeof r.lrt?.coxSnellR2 === 'number' && typeof r.lrt?.nagelkerkeR2 === 'number'
+      ? ([
+          ['R² (Cox & Snell)', fmt(r.lrt.coxSnellR2)],
+          ['R² (Nagelkerke)', fmt(r.lrt.nagelkerkeR2)],
+        ] as [string, string][])
+      : []),
     ['AIC', fmt(f.aic, 1)],
     ['BIC', fmt(f.bic, 1)],
     ...(f.dispersion !== undefined && f.dispersion !== null
