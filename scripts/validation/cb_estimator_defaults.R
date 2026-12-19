@@ -56,10 +56,17 @@ cases <- list(
   list("uls_fixedcov", "fixedcov", "ULS"),
   list("ml_fixedcov", "fixedcov", "ML"),
   list("uls_sat", "sat", "ULS"),
-  list("mlm_sat", "sat", "MLM")
+  list("mlm_sat", "sat", "MLM"),
+  # Mplus's Satorra-Bentler / mean-and-variance adjusted statistics: the trace (and the expected information)
+  # evaluated at the sample moments, h1.information = "unstructured" (the app's "test statistic as Mplus")
+  list("mlm_base_mplus", "base", "MLM", list(h1.information = "unstructured")),
+  list("mlm_age_mplus", "age", "MLM", list(h1.information = "unstructured")),
+  list("mlm_agegrade_mplus", "agegrade", "MLM", list(h1.information = "unstructured")),
+  list("mlmv_age_mplus", "age", "MLMV", list(h1.information = "unstructured"))
 )
 for (k in cases) {
-  fit <- sem(models[[k[[2]]]], d, estimator = k[[3]], missing = "listwise")
+  extra <- if (length(k) > 3) k[[4]] else list()
+  fit <- do.call(sem, c(list(models[[k[[2]]]], d, estimator = k[[3]], missing = "listwise"), extra))
   stopifnot(lavInspect(fit, "converged"))
   opt <- lavInspect(fit, "options")
   pe <- parameterEstimates(fit, standardized = TRUE)
@@ -68,7 +75,7 @@ for (k in cases) {
   write_json(
     list(
       name = k[[1]], model = k[[2]], estimator = k[[3]], n = lavInspect(fit, "nobs"),
-      se = opt$se, test = opt$test, fixed.x = opt$fixed.x,
+      se = opt$se, test = opt$test, fixed.x = opt$fixed.x, h1.information = opt$h1.information[[1]],
       fit = as.list(fm[intersect(fit_names, names(fm))]),
       # ULS: lavaan's "standard" statistic (N - 1) * F_ULS, reported beside Browne's
       uls.standard.chisq = if (k[[3]] == "ULS") {

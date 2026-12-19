@@ -223,7 +223,10 @@ export interface ModelSpec {
    * the estimates divided by N rather than N − G.
    */
   wlsmvSe?: 'lavaan';
-  /** CB-SEM (lavaan), WLSMV with ordinal indicators, one group: Mplus's test statistic (mimic = "Mplus", gamma.vcov.mplus = FALSE). */
+  /**
+   * CB-SEM: Mplus's test statistic. WLSMV with ordinal indicators (lavaan): mimic = "Mplus", gamma.vcov.mplus = FALSE.
+   * MLM / MLMV: the scaling and the expected information at the sample moments (lavaan h1.information = "unstructured").
+   */
   mimic?: 'Mplus';
   /** CB-SEM (lavaan): CFI/TLI baseline of uncorrelated variables (otherwise the exogenous observed variables' covariances stay free). */
   baseline?: 'independence';

@@ -6,14 +6,15 @@
 //   Satorra–Bentler χ² = 10.1364 on 4 df; loadings .703, 1.068, .918, .748 with ML SEs .035, .034, .042, .033 and
 //   robust SEs .062, .044, .063, .055. EQS uses N − 1: the app's Wishart convention.
 // - Table 9.7, Mplus 7.11: ML χ² = 25.913 (4 df) and 87.578 (5 df, without the error covariance), N·F: the app's
-//   default convention. (Mplus's Satorra–Bentler χ², 10.356 and 34.406, evaluates the trace at the sample moments,
-//   lavaan's at the model-implied ones; the app follows lavaan there.)
+//   default convention; with "Scaled χ² as Mplus" (the trace at the sample moments) the Satorra–Bentler χ² 10.356 and
+//   34.406, in both engines (without it, lavaan's 10.125 and 33.092: the trace at the model-implied moments).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { estimateCb } from '../engine/cbsem';
 import type { Dataset, ModelSpec } from '../engine/types';
-import { estimateCbLavaan } from '../rengine/lavaan';
+import { cbScriptLavaan, estimateCbLavaan } from '../rengine/lavaan';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -81,5 +82,23 @@ describe('Brown (2015), Table 9.7: Mplus 7.11, ML χ² of the nested and compari
     same('df', with_.fit.df, 4);
     near('χ² without', without.fit.chisq, 87.578, printed(3));
     same('df without', without.fit.df, 5);
+  }, 300_000);
+});
+
+describe('Brown (2015), Table 9.7: Mplus 7.11, the Satorra–Bentler χ² (“Scaled χ² as Mplus”)', () => {
+  it('10.356 on 4 df and 34.406 on 5 df, in lavaan and the built-in engine; the script says so', async () => {
+    for (const [spec, chisq, scaled] of [
+      [WITH_COV, 25.913, 10.356],
+      [ONE_FACTOR, 87.578, 34.406],
+    ] as const) {
+      const mplus = { ...spec, mimic: 'Mplus' as const };
+      const r = await estimateCbLavaan(data, mplus, 'casewise', 'MLM');
+      near('ML χ² (lavaan)', r.fit.chisq, chisq, printed(3));
+      near('Satorra–Bentler χ² as Mplus (lavaan)', r.fit.chisqScaled!, scaled, printed(3));
+      const b = estimateCb(data, mplus, 'casewise', 'MLM');
+      near('Satorra–Bentler χ² as Mplus (built-in)', b.fit.chisqScaled!, scaled, printed(3));
+    }
+    const script = await cbScriptLavaan(data, { ...WITH_COV, mimic: 'Mplus' }, 'casewise', 'MLM');
+    expect(script).toContain('h1.information = "unstructured"');
   }, 300_000);
 });

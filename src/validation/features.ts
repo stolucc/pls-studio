@@ -684,8 +684,21 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.), Table 9.6 (EQS 6.2: ML and Satorra–Bentler χ², loadings, ML and robust SEs) and Table 9.7 (Mplus 7.11: ML χ²), data NONML.DAT from the book’s companion site, kept as S and Γ',
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.), Table 9.6 (EQS 6.2: ML and Satorra–Bentler χ², loadings, ML and robust SEs) and Table 9.7 (Mplus 7.11: ML and Satorra–Bentler χ²), data NONML.DAT from the book’s companion site, kept as S and Γ',
         url: 'https://sites.bu.edu/tabrown/cfabook/',
+      },
+    ],
+  },
+  'examples/stapleton': {
+    title:
+      'Stapleton (2013), in Hancock & Mueller, SEM: A Second Course, ch. 13: a model fitted to the pooled within-school matrix with N − G',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Stapleton, L. M. (2013). Multilevel structural equation modeling with complex sample data. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., ch. 13), Table 13.3 (S_PW, N = 1,410 in 100 schools) and the fit on p. 534: χ² 1.562 on 2 df, TV → ability −2.568 (SE .180), standardised −.476',
       },
     ],
   },
@@ -805,6 +818,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Anscombe, F. J. (1973). Graphs in statistical analysis. The American Statistician, 27(1), 17–21: r = 0.816, y = 3 + 0.5x, SE of the slope 0.118, R² = 0.667, residual SS 13.75 for all four datasets (table as reproduced in Dallal’s Duke STA 290 notes)',
         url: 'https://www2.stat.duke.edu/courses/Fall03/sta290/Lectures/Anscombe.html',
+      },
+    ],
+  },
+  'rengine/tabachnick': {
+    title:
+      'Tabachnick & Fidell (2013): small-sample ANCOVA, MANOVA, profile analysis, Kaplan–Meier and Cox examples against their SPSS and SAS output',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats', 'car', 'survival'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
       },
     ],
   },

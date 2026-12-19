@@ -1266,6 +1266,12 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
 // ---------------------------------------------------------------- repeated measures
 
 export type RmAnovaOptions = RmAnovaInput;
+/** What the repeated-measures card's multivariate tests are. */
+export const RM_MULTIVARIATE_NOTE =
+  'The multivariate approach to the within factor (profile analysis; Tabachnick & Fidell ch. 8; SPSS and SAS GLM ' +
+  'print it beside the univariate tests): contrasts among the levels as dependent variables, so no ' +
+  'sphericity is assumed. The within factor’s row tests flatness, its interaction with the between factor ' +
+  'parallelism. It needs more subjects than levels in every group.';
 
 function RmForm({ options: o, set, ctx, disabled }: OptionsProps<RmAnovaOptions>) {
   const d = rawData(ctx);
@@ -1381,6 +1387,27 @@ function RmView({ r }: { r: RmAnovaResult }) {
         columns={['Term', 'p (uncorrected)', 'p (Greenhouse–Geisser)', 'p (Huynh–Feldt)']}
         rows={r.corrected.map((x): Row => [c(x.term), pCell(x.p), pCell(x.pGG), pCell(x.pHF)])}
       />
+      {r.multivariate && r.multivariate.length > 0 && (
+        <Table
+          title="Multivariate tests (profile analysis)"
+          file="rmanova-multivariate"
+          columns={['Term', 'Test', 'Value', 'Approx. F', 'df1', 'df2', 'p']}
+          rows={r.multivariate.flatMap((t) =>
+            t.rows.map(
+              (x): Row => [
+                c(x.term),
+                c(t.test),
+                c(x.value),
+                c(x.f),
+                c(x.df1, undefined, 0),
+                c(x.df2, undefined, 0),
+                pCell(x.p),
+              ],
+            ),
+          )}
+          note={RM_MULTIVARIATE_NOTE}
+        />
+      )}
       {r.posthoc && r.posthoc.length > 0 && (
         <Table
           title="Post hoc comparisons (paired t-tests)"
@@ -1585,47 +1612,65 @@ function ManovaForm({ options: o, set, ctx, disabled }: OptionsProps<ManovaOptio
         value={o.factors}
         onChange={(factors) => set({ ...o, factors })}
       />
-      <Choice
-        label="Model terms"
-        value={o.interactions ? 'full' : 'main'}
-        onChange={(v) => set({ ...o, interactions: v === 'full' })}
-        options={[
-          ['full', 'Full factorial'],
-          ['main', 'Main effects only'],
-        ]}
-      />
+      <div className="row2">
+        <Choice
+          label="Sums of squares"
+          value={o.ssType ?? 'I'}
+          onChange={(ssType) => set({ ...o, ssType })}
+          options={[
+            ['III', 'Type III'],
+            ['I', 'Type I (sequential)'],
+          ]}
+        />
+        <Choice
+          label="Model terms"
+          value={o.interactions ? 'full' : 'main'}
+          onChange={(v) => set({ ...o, interactions: v === 'full' })}
+          options={[
+            ['full', 'Full factorial'],
+            ['main', 'Main effects only'],
+          ]}
+        />
+      </div>
     </fieldset>
   );
 }
 
 const manovaCols = (o: ManovaOptions) => [...o.dependents, ...o.factors];
-/** What the MANOVA's tests are: sequential, as summary.manova computes them. */
-export const MANOVA_NOTE =
-  'Sequential (type I) tests, as R’s summary.manova: each term adjusted for the terms before it (the factors in ' +
-  'the order chosen, then their interactions). With several factors and unequal cell sizes the order of the ' +
-  'factors changes the tests of the main effects; with one factor, or equal cell sizes, it does not. Pillai’s ' +
-  'trace is the most robust to unequal covariance matrices; Roy’s largest root gives an upper bound for F.';
+/** What the MANOVA's tests are: type III (every term adjusted for all others) or sequential (type I). */
+export const manovaNote = (ssType: 'I' | 'III') =>
+  (ssType === 'III'
+    ? 'Type III tests, as SPSS GLM and SAS GLM by default: each term adjusted for all the other terms, with ' +
+      'sum-to-zero contrasts (car::Anova). '
+    : 'Sequential (type I) tests, as R’s summary.manova: each term adjusted for the terms before it (the factors ' +
+      'in the order chosen, then their interactions). With several factors and unequal cell sizes the order of ' +
+      'the factors changes the tests of the main effects. ') +
+  'With one factor, or equal cell sizes, type I and type III agree. The F approximations are summary.manova’s ' +
+  '(as SPSS): Rao’s F for Wilks’ lambda; SAS prints McKeon’s for the Hotelling–Lawley trace. Pillai’s trace is ' +
+  'the most robust to unequal covariance matrices; Roy’s largest root gives an upper bound for F.';
 export const manovaAnalysis: AnalysisType<ManovaOptions, ManovaResult> = {
   id: 'manova',
   title: 'MANOVA',
   sub: 'several dependent variables; Pillai, Wilks, Hotelling–Lawley, Roy',
   group: 'Basic statistics',
   cardTitle: () => 'MANOVA',
-  defaults: () => ({ dependents: [], factors: [], interactions: true }),
+  defaults: () => ({ dependents: [], factors: [], interactions: true, ssType: 'III' }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
           dependents: names(raw.dependents),
           factors: names(raw.factors),
           interactions: raw.interactions !== false,
+          // (projects from before the choice computed type I)
+          ssType: oneOf(raw.ssType, ['III', 'I'] as const, 'I'),
         }
       : null,
   Options: ManovaForm,
   View: ({ result: r }) => (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        {r.dependents.join(', ')} by {r.factors.join(', ')}, n = {r.n}; base R ({r.engine.package}{' '}
-        {r.engine.version}).
+        {r.dependents.join(', ')} by {r.factors.join(', ')}, n = {r.n}; type {r.ssType ?? 'I'} sums
+        of squares; {r.engine.package} {r.engine.version}.
       </p>
       <Table
         title="Multivariate tests"
@@ -1644,7 +1689,7 @@ export const manovaAnalysis: AnalysisType<ManovaOptions, ManovaResult> = {
             ],
           ),
         )}
-        note={MANOVA_NOTE}
+        note={manovaNote(r.ssType ?? 'I')}
       />
     </div>
   ),
@@ -1654,10 +1699,16 @@ export const manovaAnalysis: AnalysisType<ManovaOptions, ManovaResult> = {
     return missingColumns(ctx, manovaCols(o), 'MANOVA');
   },
   fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, manovaCols(o), [String(o.interactions), ...o.factors]),
+    columnsFingerprint(ctx, manovaCols(o), [
+      String(o.interactions),
+      ...o.factors,
+      // (type I, the earlier only choice, keeps earlier results' fingerprint)
+      ...(o.ssType === 'III' ? ['III'] : []),
+    ]),
   run: async (o, ctx) => (await engine()).manovaR(labelled(ctx, o.factors), o),
   script: async (o, ctx) => (await engine()).manovaScriptR(labelled(ctx, o.factors), o),
-  summary: (o) => `${o.dependents.join(', ') || '…'} by ${o.factors.join(' × ') || '…'}`,
+  summary: (o) =>
+    `${o.dependents.join(', ') || '…'} by ${o.factors.join(' × ') || '…'} · type ${o.ssType ?? 'I'}`,
 };
 
 // ---------------------------------------------------------------- correlation

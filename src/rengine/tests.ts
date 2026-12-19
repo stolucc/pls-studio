@@ -251,6 +251,12 @@ export interface RmAnovaResult {
   sphericityTable?: RmSphericity[];
   factors?: WithinFactor[];
   corrected: { term: string; p: number; pGG: number; pHF: number }[];
+  /**
+   * One within factor: the multivariate approach (profile analysis), Pillai, Wilks, Hotelling–Lawley and Roy for the
+   * within factor (flatness) and its interaction with the between factor (parallelism); anova.mlm. Absent in results
+   * from before they were added, and with several within or between factors.
+   */
+  multivariate?: MultivariateTest[];
   friedman: HTest | null;
   /** One within factor, no between factor: Conover's test of every pair of levels after Friedman, adjusted by `adjust`. */
   conover?: { comparison: string; t: number; df: number; p: number; pAdjusted: number }[];
@@ -277,14 +283,35 @@ export interface RmAnovaResult {
   emm?: EmmResult | null;
 }
 
+/** One multivariate test (Pillai, Wilks, Hotelling-Lawley or Roy) of each term, with its F approximation. */
+export interface MultivariateTest {
+  test: string;
+  rows: {
+    term: string;
+    df: number;
+    value: number;
+    f: number;
+    df1: number;
+    df2: number;
+    p: number;
+  }[];
+}
+
 export interface ManovaInput {
   dependents: string[];
   factors: string[];
   interactions: boolean;
+  /**
+   * Type III (every term adjusted for all others; SPSS and SAS GLM's default) or type I (sequential, R's
+   * summary.manova). Absent in projects from before the choice: type I, as those cards computed.
+   */
+  ssType?: 'I' | 'III';
 }
 export interface ManovaResult {
   dependents: string[];
   factors: string[];
+  /** Absent in results from before the choice: type I. */
+  ssType?: 'I' | 'III';
   n: number;
   tests: {
     test: string;
@@ -642,6 +669,14 @@ export async function rmAnovaR(d: Dataset, i: RmAnovaInput): Promise<RmAnovaResu
     cells: rList(r.cells),
     posthoc: rList(r.posthoc),
     sphericity: obj(r.sphericity),
+    ...(r.multivariate
+      ? {
+          multivariate: rList<any>(r.multivariate).map((t) => ({
+            test: String(t.test),
+            rows: rList(t.rows),
+          })),
+        }
+      : {}),
     ...(r.friedmanTable ? { friedmanTable: rList(r.friedmanTable) } : {}),
     ...(r.betweenFactors
       ? { betweenFactors: rList<string>(r.betweenFactors), ssType: 'II' as const }
@@ -661,8 +696,10 @@ export const rmAnovaScriptR = (d: Dataset, i: RmAnovaInput) =>
 
 export const manovaRequest = (d: Dataset, i: ManovaInput) =>
   testRequest(d, 'manova', [...i.dependents, ...i.factors], i);
+/** Type III MANOVA's SSCP matrices come from car::Anova; type I is base R. */
+export const manovaPackage = (i: ManovaInput) => (i.ssType === 'III' ? 'car' : 'stats');
 export async function manovaR(d: Dataset, i: ManovaInput): Promise<ManovaResult> {
-  const r = await rCall<Record<string, any>>('ps_manova', manovaRequest(d, i), 'stats');
+  const r = await rCall<Record<string, any>>('ps_manova', manovaRequest(d, i), manovaPackage(i));
   return {
     ...r,
     dependents: rList<string>(r.dependents),
@@ -672,7 +709,7 @@ export async function manovaR(d: Dataset, i: ManovaInput): Promise<ManovaResult>
   } as ManovaResult;
 }
 export const manovaScriptR = (d: Dataset, i: ManovaInput) =>
-  rScript('ps_manova', manovaRequest(d, i), 'stats');
+  rScript('ps_manova', manovaRequest(d, i), manovaPackage(i));
 
 export const correlationRequest = (d: Dataset, i: CorrelationInput) =>
   testRequest(d, 'correlation', i.vars, withResampling(i));

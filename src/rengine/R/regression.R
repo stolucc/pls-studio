@@ -56,6 +56,10 @@ ps_regression <- function(req_json, export = FALSE) {
   if (family == "survival" && !nzchar(status)) {
     stop("Choose the status column: which times are events and which are censored.")
   }
+  # Cox regression's handling of tied event times: Efron (R's default, closer to the exact partial likelihood),
+  # Breslow (SAS PHREG's, SPSS's and Stata's default) or the exact partial likelihood (discrete time).
+  ties <- if (family == "survival") req$ties %||% "efron" else "efron"
+  if (!ties %in% c("efron", "breslow", "exact")) stop("Invalid handling of tied times in the request.")
   # A random slope in a one-level linear model (Mplus TYPE = RANDOM: s | y ON x): the residual variance becomes
   # sigma2 + 2 c x + tau x^2 (tau the slope's variance, c its covariance with the residual), by maximum likelihood.
   slope <- req$randomSlope %||% ""
@@ -336,10 +340,11 @@ ps_regression <- function(req_json, export = FALSE) {
       ordinal = sprintf("fit <- polr(%s, data = data%s, method = \"%s\", Hess = TRUE)", fml, w, link),
       multinomial = sprintf("fit <- multinom(%s, data = data%s, Hess = TRUE, trace = FALSE)", fml, w),
       survival = sprintf(
-        "fit <- coxph(Surv(%s, %s) ~ %s, data = data%s)",
+        "fit <- coxph(Surv(%s, %s) ~ %s, data = data%s%s)",
         yv,
         event,
         rhs,
+        if (ties != "efron") sprintf(", ties = \"%s\"", ties) else "",
         if (se == "HC0") ", robust = TRUE" else ""
       )
     )
@@ -572,6 +577,7 @@ ps_regression <- function(req_json, export = FALSE) {
       link = link,
       formula = nm(shown),
       se = se,
+      ties = if (family == "survival" && !piecewise) ties else NULL,
       coefficients = coefs,
       thresholds = list(),
       levels = NULL,

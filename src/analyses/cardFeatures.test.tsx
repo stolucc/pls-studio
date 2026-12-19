@@ -255,6 +255,55 @@ describe('several within-subject factors', () => {
     expect(three).toContain('Mauchly’s W');
     expect(three).toContain('Effects with one degree of freedom');
   });
+  it('show the multivariate tests (profile analysis) when the result has them, and not before', () => {
+    const r: RmAnovaResult = {
+      factorName: 'activity',
+      levels: ['a', 'b', 'c'],
+      between: 'g',
+      n: 6,
+      within: [],
+      betweenTable: [],
+      sphericity: { w: 0.9, p: 0.5, gg: 0.9, hf: 1 },
+      corrected: [],
+      friedman: null,
+      posthoc: [],
+      cells: [],
+      warnings: [],
+      engine: ENGINE,
+    };
+    const opts = { levels: ['a', 'b', 'c'], factorName: 'activity', between: 'g' };
+    const before = renderToStaticMarkup(<rmAnovaAnalysis.View result={r} options={opts} current />);
+    expect(before).not.toContain('Multivariate tests');
+    const html = renderToStaticMarkup(
+      <rmAnovaAnalysis.View
+        result={{
+          ...r,
+          multivariate: [
+            {
+              test: 'Pillai',
+              rows: [
+                { term: 'activity', df: 1, value: 0.721, f: 8.608, df1: 3, df2: 10, p: 0.004 },
+                {
+                  term: 'activity × g',
+                  df: 2,
+                  value: 1.433,
+                  f: 9.276,
+                  df1: 6,
+                  df2: 22,
+                  p: 0.00004,
+                },
+              ],
+            },
+          ],
+        }}
+        options={opts}
+        current
+      />,
+    );
+    expect(html).toContain('Multivariate tests (profile analysis)');
+    expect(html).toContain('activity × g');
+    expect(html).toContain('parallelism');
+  });
 });
 
 describe('Cohen’s kappa of an agreement table', () => {

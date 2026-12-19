@@ -148,6 +148,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/tests::ANCOVA',
       'rengine/effects::ANOVA',
       'rengine/nonparametric::Dunn',
+      'rengine/tabachnick::chapter 6',
     ],
     note: 'Dunn’s test after Kruskal–Wallis against dunn.test (scripts/validation/nonparametric.R).',
   },
@@ -173,7 +174,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   rmanova: {
     examples: ['stats-rmanova-rounding', 'cardata-rmanova-obrienkaiser'],
-    features: ['rengine/tests::repeated measures', 'rengine/nonparametric::Conover'],
+    features: [
+      'rengine/tests::repeated measures',
+      'rengine/nonparametric::Conover',
+      'rengine/tabachnick::chapter 8',
+    ],
     note: 'Conover’s test after Friedman against PMCMRplus::frdAllPairsConoverTest (scripts/validation/nonparametric.R).',
   },
   'rmanova:emmeans': {
@@ -181,7 +186,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/emm::marginal means after repeated measures'],
     note: 'Against afex::aov_car with emmeans, afex’s default multivariate model (scripts/validation/emm.R).',
   },
-  manova: { examples: ['stats-manova-plastic'], features: ['rengine/tests::MANOVA'] },
+  manova: {
+    examples: ['stats-manova-plastic'],
+    features: ['rengine/tests::MANOVA', 'rengine/tabachnick::chapter 7'],
+  },
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',
@@ -395,6 +403,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:survival': {
     title: 'Survival: Cox, piecewise exponential',
     examples: ['mplus-ex6.20', 'mplus-ex6.21', 'mplus-ex7.30'],
+    features: ['rengine/tabachnick::Table 11.6', 'rengine/tabachnick::Efron ties'],
   },
   'regression:zeroinfl': {
     title: 'Zero-inflated Poisson / negative binomial (pscl)',
@@ -464,7 +473,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   km: {
     examples: ['survival-aml'],
-    features: ['rengine/km'],
+    features: ['rengine/km', 'rengine/tabachnick::Table 11.5'],
     note: 'Curves, intervals (log, log-log, plain), medians, risk tables, log-rank and Peto tests against survfit and survdiff in desktop R (scripts/validation/survival_km.R).',
   },
   customml: {},
@@ -1354,7 +1363,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:pooledWithin': {
     title:
       'CB-SEM, one model on several groups’ matrices: the pooled within-group matrix with N − G (Muthén 1994)',
-    features: ['rengine/pooledWithin'],
+    features: ['rengine/pooledWithin', 'examples/stapleton'],
     unit: [
       {
         file: 'src/engine/cbPooledWithin.test.ts',
@@ -1362,11 +1371,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
           'lavaan, likelihood = "wishart" with N − G + 1 (scripts/validation/pooled_within.R)',
       },
     ],
-    note: 'Not verified independently yet: the formula is Muthén’s (1994), the numbers lavaan’s; needs a published pooled-within example (Muthén 1994; Hox, Moerbeek & van de Schoot, ch. 14).',
   },
   'model:cbsem:estimator:MLM': {
     title: 'CB-SEM, MLM (Satorra–Bentler)',
-    features: ['rengine/lavaan', 'examples/brownRobust::Table 9.6'],
+    features: ['rengine/lavaan', 'examples/brownRobust'],
   },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:MLR': {

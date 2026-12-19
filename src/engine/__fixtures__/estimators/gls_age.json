@@ -6,6 +6,7 @@
   "se": "standard",
   "test": "standard",
   "fixed.x": false,
+  "h1.information": "structured",
   "fit": {
     "chisq": 107.754045612133,
     "df": 32,

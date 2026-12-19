@@ -6,6 +6,7 @@
   "se": "robust.sem",
   "test": ["standard", "satorra.bentler"],
   "fixed.x": false,
+  "h1.information": "structured",
   "fit": {
     "chisq": 2.49578135935735e-13,
     "df": 0,

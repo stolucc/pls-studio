@@ -8,6 +8,8 @@ import {
   type ModelState,
   type Settings,
 } from '../../model/project';
+import { toSpec } from '../../model/project';
+import { cbRequest } from '../../rengine/lavaan';
 import { useStore } from '../../store';
 import { Inspector } from '../Inspector';
 
@@ -135,5 +137,34 @@ describe('Inspector markup', () => {
       'uses |ρA|, as cSEM and matrixpls do',
     );
     expect(show({ ...plsc, bootInadmissible: 'drop' }, [])).not.toContain('uses |ρA|');
+  });
+
+  it('MLM and MLMV offer Mplus’s scaled χ², which reaches the lavaan request; ML does not offer it', () => {
+    const label = 'Scaled χ² as Mplus';
+    expect(show({ method: 'cbsem', estimator: 'ML' }, [])).not.toContain(label);
+    for (const estimator of ['MLM', 'MLMV'] as const) {
+      useStore.getState().newProject();
+      useStore.setState({
+        model: { ...model, ordered: [] },
+        data,
+        settings: { ...DEFAULT_SETTINGS, method: 'cbsem', estimator },
+        selection: { nodes: [], edges: [] },
+      });
+      const host = document.createElement('div');
+      const root = createRoot(host);
+      act(() => root.render(<Inspector />));
+      const box = [...host.querySelectorAll('label.check')]
+        .find((l) => l.textContent!.includes(label))!
+        .querySelector('input')!;
+      expect(box.checked).toBe(false);
+      act(() => box.click());
+      act(() => root.unmount());
+      const m = useStore.getState().model;
+      expect(m.mimic).toBe('Mplus');
+      const req = cbRequest(data, toSpec(m), 'casewise', estimator) as {
+        model: { mimic?: string };
+      };
+      expect(req.model.mimic).toBe('Mplus');
+    }
   });
 });

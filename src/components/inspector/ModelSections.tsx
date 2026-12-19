@@ -663,6 +663,29 @@ export function EstimatorOptions() {
             </div>
           </div>
         )}
+      {(settings.estimator === 'MLM' || settings.estimator === 'MLMV') && (
+        <label className="check" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={model.mimic === 'Mplus'}
+            disabled={readOnlyChecks}
+            onChange={(e) => setMimic(e.target.checked ? 'Mplus' : null)}
+          />
+          <span>
+            Scaled χ² as Mplus
+            <br />
+            <span className="hint">
+              The scaling of the{' '}
+              {settings.estimator === 'MLM' ? 'Satorra–Bentler' : 'mean- and variance-adjusted'} χ²
+              (and the expected information of the robust standard errors) evaluated at the sample
+              covariances, as Mplus does (lavaan’s h1.information = “unstructured”). Unticked: at
+              the model-implied covariances, as lavaan and EQS. Estimates do not change; the scaled
+              χ², the robust fit indices and the standard errors differ slightly (Brown 2015, ch. 9:
+              Satorra–Bentler χ² 10.356 in Mplus, 10.136 in EQS with N − 1, on the same data).
+            </span>
+          </span>
+        </label>
+      )}
       {settings.estimator !== '2SLS' && (
         <label className="check" style={{ marginTop: 8 }}>
           <input

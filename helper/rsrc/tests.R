@@ -527,6 +527,8 @@ ps_rmanova <- function(req_json, export = FALSE) {
     sprintf("mlm <- lm(Y ~ %s)", if (bt) sprintf("data$%s", v[[between]]) else "1"),
     "mauchly <- mauchly.test(mlm, X = ~ 1)",
     "spher <- anova(mlm, X = ~ 1, test = \"Spherical\")  # Greenhouse-Geisser and Huynh-Feldt corrections",
+    "# The multivariate approach (profile analysis: flatness, and parallelism with a between factor), no sphericity needed",
+    "multivariate <- lapply(c(\"Pillai\", \"Wilks\", \"Hotelling-Lawley\", \"Roy\"), function(t) anova(mlm, X = ~ 1, test = t))",
     if (!bt) c("friedman <- friedman.test(Y)", ps_conover_lines(adjust)),
     "# Post hoc: every pair of levels by a paired t-test, p adjusted by Holm's method.",
     "pairs <- combn(ncol(Y), 2, simplify = FALSE)",
@@ -541,6 +543,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
       "summary(fit)",
       "mauchly",
       "spher",
+      "multivariate",
       if (!bt) c("friedman", "conover"),
       "data.frame(pair = vapply(pairs, paste, \"\", collapse = \" - \"), p = vapply(posthoc, function(h) h$p.value, 0), pHolm)",
       ps_emm_report(emm$o)
@@ -597,6 +600,15 @@ ps_rmanova <- function(req_json, export = FALSE) {
     factorName = fname, levels = within, between = between, n = nrow(env$Y),
     within = pe(ws, res_w), betweenTable = pe(bs, res_b),
     sphericity = list(w = unname(env$mauchly$statistic), p = env$mauchly$p.value, gg = gg, hf = hf), corrected = corr,
+    multivariate = lapply(env$multivariate, function(a) {
+      # (rows of anova.mlm with X = ~ 1: (Intercept) is the within factor, the between factor its interaction)
+      list(test = colnames(a)[2], rows = lapply(seq_len(nrow(a) - 1), function(i) {
+        list(
+          term = if (i == 1) fname else paste(fname, "\u00d7", between),
+          df = a[i, 1], value = a[i, 2], f = a[i, 3], df1 = a[i, 4], df2 = a[i, 5], p = a[i, 6]
+        )
+      }))
+    }),
     friedman = if (!bt) ps_htest(env$friedman) else NULL,
     conover = if (!bt) ps_conover_result(env, within),
     adjust = if (!bt) adjust,
@@ -983,6 +995,11 @@ ps_manova <- function(req_json, export = FALSE) {
   if (length(ys) < 2 || !length(fac)) {
     stop("Choose at least two dependent variables and one factor.")
   }
+  # Type III (SPSS GLM and SAS GLM's default, as in Tabachnick & Fidell): every term adjusted for all the
+  # others, with sum-to-zero contrasts (car::Anova). Type I: sequential, as summary.manova. Absent (projects from
+  # before the choice): type I, as the card computed then.
+  ss <- req$ssType %||% "I"
+  if (!ss %in% c("I", "III")) stop("Invalid type of sums of squares in the request.")
   full <- !identical(req$interactions, FALSE)
   fr <- ps_long_frame(req, unique(c(ys, fac)))
   v <- fr$v
@@ -992,15 +1009,46 @@ ps_manova <- function(req_json, export = FALSE) {
     paste(unname(unlist(v[fac])), collapse = if (full) " * " else " + ")
   )
   tests <- c("Pillai", "Wilks", "Hotelling-Lawley", "Roy")
+  fit_lines <- if (ss == "III") {
+    c(
+      "suppressPackageStartupMessages(library(car))",
+      "# Type III: sum-to-zero contrasts; each term's hypothesis SSCP matrix with all other terms in the model.",
+      "# (the session's contrasts are kept in old_contrasts and set back after the fit)",
+      "old_contrasts <- options(contrasts = c(\"contr.sum\", \"contr.poly\"))",
+      sprintf("fit <- lm(%s, data = data)", fml),
+      "av <- Anova(fit, type = 3)",
+      "options(old_contrasts)  # the session's contrasts back",
+      PS_MV_TEST_LINES,
+      "terms <- setdiff(names(av$SSP), \"(Intercept)\")",
+      "res <- lapply(tests, function(t) {",
+      "  rows <- lapply(terms, function(term) mv_test(t, av$SSP[[term]], av$SSPE, av$df[[term]], av$error.df))",
+      "  stats <- do.call(rbind, rows)",
+      "  dimnames(stats) <- list(terms, c(\"Df\", t, \"approx F\", \"num Df\", \"den Df\", \"Pr(>F)\"))",
+      "  stats",
+      "})"
+    )
+  } else {
+    c(
+      "# Type I: sequential tests, each term adjusted for the terms before it.",
+      sprintf("fit <- manova(%s, data = data)", fml),
+      "res <- lapply(tests, function(t) summary(fit, test = t)$stats)"
+    )
+  }
   body <- c(
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[c(ys, fac)])))),
     vapply(fac, function(n) ps_bt_factor_line(req, fr, n), ""),
-    sprintf("fit <- manova(%s, data = data)", fml),
-    sprintf("res <- lapply(%s, function(t) summary(fit, test = t)$stats)", ps_q(tests))
+    sprintf("tests <- %s", ps_q(tests)),
+    fit_lines
   )
   inputs <- list(data = fr$data)
   if (export) {
-    return(ps_script("MANOVA", character(0), inputs, body, "res"))
+    return(ps_script(
+      sprintf("MANOVA (type %s)", ss),
+      if (ss == "III") "car" else character(0),
+      inputs,
+      body,
+      "setNames(res, tests)"
+    ))
   }
   env <- ps_run(body, inputs)
   back <- function(t) ps_back_term(trimws(t), fr$back)
@@ -1012,8 +1060,55 @@ ps_manova <- function(req_json, export = FALSE) {
       list(term = back(t), df = s[j, 1], value = s[j, 2], f = s[j, 3], df1 = s[j, 4], df2 = s[j, 5], p = s[j, 6])
     }))
   })
-  ps_json(list(dependents = ys, factors = fac, n = nrow(env$data), tests = out, warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))))
+  ps_json(list(
+    dependents = ys,
+    factors = fac,
+    ssType = ss,
+    n = nrow(env$data),
+    tests = out,
+    warnings = env$.warnings,
+    engine = if (ss == "III") ps_engine("car") else list(package = "stats", version = as.character(getRversion()))
+  ))
 }
+
+#' The four multivariate tests of one term from its hypothesis (H) and error (E) SSCP matrices, with the F
+#' approximations and degrees of freedom of summary.manova (Rao's F for Wilks' lambda; Roy's F an upper bound):
+#' the type III MANOVA's tests, from car::Anova's SSCP matrices.
+PS_MV_TEST_LINES <- c(
+  "# The four multivariate tests from a term's hypothesis (H) and error (E) SSCP matrices, with the F",
+  "# approximations of summary.manova (Rao's F for Wilks' lambda; Roy's F is an upper bound).",
+  "mv_test <- function(test, H, E, df_h, df_e) {",
+  "  p <- ncol(E)",
+  "  q <- df_h",
+  "  ev <- Re(eigen(solve(E, H), only.values = TRUE)$values)",
+  "  s <- min(p, q)",
+  "  m <- (abs(p - q) - 1) / 2",
+  "  n <- (df_e - p - 1) / 2",
+  "  if (test == \"Pillai\") {",
+  "    value <- sum(ev / (1 + ev))",
+  "    df1 <- s * (2 * m + s + 1)",
+  "    df2 <- s * (2 * n + s + 1)",
+  "    f <- (df2 / df1) * value / (s - value)",
+  "  } else if (test == \"Wilks\") {",
+  "    value <- prod(1 / (1 + ev))",
+  "    t <- if (p^2 + q^2 - 5 > 0) sqrt((p^2 * q^2 - 4) / (p^2 + q^2 - 5)) else 1",
+  "    df1 <- p * q",
+  "    df2 <- (df_e - (p - q + 1) / 2) * t - (p * q - 2) / 2",
+  "    f <- (1 - value^(1 / t)) / value^(1 / t) * df2 / df1",
+  "  } else if (test == \"Hotelling-Lawley\") {",
+  "    value <- sum(ev)",
+  "    df1 <- s * (2 * m + s + 1)",
+  "    df2 <- 2 * (s * n + 1)",
+  "    f <- df2 * value / (s^2 * (2 * m + s + 1))",
+  "  } else {",
+  "    value <- max(ev)",
+  "    df1 <- max(p, q)",
+  "    df2 <- df_e - df1 + q",
+  "    f <- value * df2 / df1",
+  "  }",
+  "  c(df_h, value, f, df1, df2, pf(f, df1, df2, lower.tail = FALSE))",
+  "}"
+)
 
 #' Correlation matrix: Pearson, Spearman or Kendall, each pair by cor.test (with a
 #' confidence interval for Pearson's r); pairwise or listwise deletion. "polychoric":

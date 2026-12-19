@@ -98,7 +98,12 @@ interface LavParam {
 /** Every estimate and standard error, and every fit measure lavaan reports, to lavaan's convergence precision. */
 function matchesLavaan(name: string, skipFit: string[] = []) {
   const r = ref(name);
-  const res = estimateCb(data, MODELS[r.model], 'casewise', r.estimator as CbEstimator);
+  // (h1.information = "unstructured": the app's "test statistic as Mplus")
+  const spec: ModelSpec =
+    r['h1.information'] === 'unstructured'
+      ? { ...MODELS[r.model], mimic: 'Mplus' }
+      : MODELS[r.model];
+  const res = estimateCb(data, spec, 'casewise', r.estimator as CbEstimator);
   expect(res.converged).toBe(true);
   expect(res.n).toBe(r.n);
   for (const p of r.params as LavParam[]) {
@@ -319,4 +324,22 @@ describe('covariates bound to the sample (fixed.x) or freed', () => {
     expect(bindSample(plain, SN)).toBe(plain);
     expect(freeCovariates(plain)).toBe(plain);
   });
+});
+
+describe('MLM and MLMV as Mplus: the trace and the information at the sample moments (h1.information = "unstructured")', () => {
+  it.each(['mlm_base_mplus', 'mlm_age_mplus', 'mlm_agegrade_mplus', 'mlmv_age_mplus'])(
+    '%s: every estimate, standard error and fit measure as lavaan',
+    (name) => {
+      const { res, r } = matchesLavaan(name);
+      expect(r['h1.information']).toBe('unstructured');
+      // (the option changes the scaled statistic: not lavaan's default)
+      const lavaanDefault = estimateCb(
+        data,
+        MODELS[r.model],
+        'casewise',
+        r.estimator as CbEstimator,
+      );
+      expect(Math.abs(res.fit.chisqScaled! - lavaanDefault.fit.chisqScaled!)).toBeGreaterThan(0.01);
+    },
+  );
 });

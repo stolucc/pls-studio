@@ -6,6 +6,7 @@
   "se": "robust.sem.nt",
   "test": ["standard", "browne.residual.nt"],
   "fixed.x": false,
+  "h1.information": "unstructured",
   "fit": {
     "chisq": 71.4332993993382,
     "df": 24,

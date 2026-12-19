@@ -301,6 +301,66 @@ describe('ANOVA', () => {
   }, 600_000);
 });
 
+// Type III MANOVA with unequal cell sizes: Tabachnick & Fidell's Table 7.1 without cases 1, 5 and 16 (15 cases).
+// The reference is car's own multivariate tests (summary(car::Anova(fit, type = 3), univariate = FALSE), car
+// 3.1), which the app's test statistics (computed from car's SSCP matrices) must reproduce; type I must differ.
+describe('MANOVA, type III with unequal cell sizes', () => {
+  const keep = (x: number[]) => x.filter((_, i) => ![0, 4, 15].includes(i));
+  const tf: Dataset = {
+    names: ['treatment', 'disability', 'wratr', 'wrata'],
+    cols: [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+      [1, 1, 1, 2, 2, 2, 3, 3, 3, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+      [115, 98, 107, 100, 105, 95, 89, 100, 90, 90, 85, 80, 70, 85, 78, 65, 80, 72],
+      [108, 105, 98, 105, 95, 98, 78, 85, 95, 92, 95, 81, 80, 68, 82, 62, 70, 73],
+    ].map((c) => Float64Array.from(keep(c))),
+    categories: { treatment: ['Treatment', 'Control'], disability: ['Mild', 'Moderate', 'Severe'] },
+  };
+  const CAR: Record<string, Record<string, [number, number, number, number]>> = {
+    treatment: {
+      Pillai: [0.88052983, 29.48116097, 2, 8],
+      Wilks: [0.11947017, 29.48116097, 2, 8],
+      'Hotelling-Lawley': [7.370290243, 29.48116097, 2, 8],
+      Roy: [7.370290243, 29.48116097, 2, 8],
+    },
+    disability: {
+      Pillai: [0.7649917993, 2.787401002, 4, 18],
+      Wilks: [0.2650425649, 3.769662934, 4, 16],
+      'Hotelling-Lawley': [2.6596598596, 4.654404754, 4, 14],
+      Roy: [2.6163479517, 11.773565782, 2, 9],
+    },
+    'treatment × disability': {
+      Pillai: [0.2335726949, 0.5950299365, 4, 18],
+      Wilks: [0.7668130175, 0.5678859591, 4, 16],
+      'Hotelling-Lawley': [0.3035958763, 0.5312927835, 4, 14],
+      Roy: [0.3019299029, 1.3586845631, 2, 9],
+    },
+  };
+  const input = {
+    dependents: ['wratr', 'wrata'],
+    factors: ['treatment', 'disability'],
+    interactions: true,
+  };
+  it('type III: every test of every term as car computes it', async () => {
+    const r = await manovaR(tf, { ...input, ssType: 'III' });
+    expect(r.n).toBe(15);
+    for (const t of r.tests) {
+      expect(t.rows.map((x) => x.term)).toEqual(Object.keys(CAR));
+      for (const x of t.rows) {
+        const [value, f, df1, df2] = CAR[x.term][t.test];
+        near(`${x.term} ${t.test}`, x.value, value, 1e-8);
+        near(`${x.term} ${t.test} F`, x.f, f, 1e-7);
+        expect([x.df1, x.df2]).toEqual([df1, df2]);
+      }
+    }
+  }, 600_000);
+  it('type I (sequential) differs on these data', async () => {
+    const r = await manovaR(tf, { ...input, ssType: 'I' });
+    const pillai = r.tests.find((t) => t.test === 'Pillai')!.rows;
+    expect(Math.abs(pillai[1].value - CAR.disability.Pillai[0])).toBeGreaterThan(1e-3);
+  }, 600_000);
+});
+
 describe('correlations and frequencies', () => {
   it.each(['pearson', 'spearman', 'kendall'] as const)(
     '%s correlations, every pair',

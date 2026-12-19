@@ -49,6 +49,11 @@ export interface RegressionInput {
   /** survival: cut points of a piecewise-constant baseline hazard (piecewise exponential model); none: Cox regression. */
   cuts?: number[];
   /**
+   * survival, Cox: tied event times by Efron's approximation (absent: R's default), Breslow's (SAS PHREG, SPSS,
+   * Stata) or the exact partial likelihood.
+   */
+  ties?: 'efron' | 'breslow' | 'exact';
+  /**
    * gaussian: a predictor whose slope varies across cases (a random slope in a one-level model, Mplus TYPE = RANDOM:
    * s | y ON x; s WITH y): the residual variance becomes sigma2 + 2 c x + tau x^2, fitted by maximum likelihood.
    */
@@ -131,6 +136,8 @@ export interface RegressionResult {
   link: string;
   formula: string;
   se: string;
+  /** Cox regression: the handling of tied event times (absent in results from before the choice: Efron). */
+  ties?: 'efron' | 'breslow' | 'exact' | null;
   /** Zero-inflated or hurdle count models (pscl). */
   zeroModel?: 'zeroinfl' | 'hurdle' | null;
   coefficients: Coefficient[];
@@ -246,6 +253,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     cluster,
     status,
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
+    ties: i.family === 'survival' && !(i.cuts ?? []).length ? (i.ties ?? 'efron') : 'efron',
     categories,
     data: rColumns(data, names),
   };

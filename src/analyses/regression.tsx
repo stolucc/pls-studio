@@ -50,6 +50,13 @@ import {
   type ResamplingOptions,
 } from './resampling';
 
+/** Cox regression's handling of tied event times. */
+export const TIES_NAME = {
+  efron: 'Efron (R’s default)',
+  breslow: 'Breslow (SAS, SPSS, Stata)',
+  exact: 'exact partial likelihood',
+} as const;
+
 /** `plot`: which predictor's partial-effect curve to show (display only). */
 export interface RegressionOptions
   extends Pick<
@@ -60,6 +67,7 @@ export interface RegressionOptions
     | 'status'
     | 'statusCensored'
     | 'cuts'
+    | 'ties'
     | 'randomSlope'
     | 'zeroModel'
     | 'zeroPart'
@@ -274,6 +282,18 @@ function RegressionOptionsForm({
               open-ended (piecewise exponential; Mplus SURVIVAL = t (20*1) with BASEHAZARD = ON).
             </div>
           </div>
+          {!(o.cuts ?? []).length && (
+            <Choice
+              label="Tied event times (Cox)"
+              value={o.ties ?? 'efron'}
+              onChange={(ties) => set({ ...o, ties })}
+              options={[
+                ['efron', TIES_NAME.efron],
+                ['breslow', TIES_NAME.breslow],
+                ['exact', TIES_NAME.exact],
+              ]}
+            />
+          )}
         </>
       )}
       {o.family === 'censored' && (
@@ -1005,6 +1025,7 @@ function RegressionView({
         {r.link && r.link !== 'logit' && r.link !== 'logistic' ? ` (${r.link} link)` : ''}:{' '}
         <code>{r.formula}</code>; {r.engine.package} {r.engine.version}.
         {r.se !== 'model' && ` ${robustSeName(r.se)} standard errors.`}
+        {r.ties && ` Tied times: ${TIES_NAME[r.ties]}.`}
         {r.lrt && (
           <>
             {' '}
@@ -1282,6 +1303,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
           ...(Array.isArray(raw.cuts) && raw.cuts.length
             ? { cuts: parseCuts(raw.cuts.filter((x) => typeof x === 'number').join(',')) }
             : {}),
+          ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
             ? {
@@ -1370,6 +1392,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       ...(o.family === 'multinomial' && o.reference === 'last' ? ['last'] : []),
       ...(o.family === 'survival'
         ? [o.statusCensored ? 'censored' : 'event', (o.cuts ?? []).join(',')]
+        : []),
+      ...(o.family === 'survival' && !(o.cuts ?? []).length && o.ties && o.ties !== 'efron'
+        ? [`ties:${o.ties}`]
         : []),
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
       ...(isZeroModel(o)

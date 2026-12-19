@@ -1451,6 +1451,9 @@ function inference(
   n: number,
   estimator: CbEstimator,
   gammaFullOf?: () => Mat,
+  // MLM / MLMV as Mplus: the expected information and the trace's U evaluated at the sample moments S
+  // (lavaan h1.information = "unstructured") instead of the model-implied Σ̂ (lavaan's default, EQS)
+  sampleH1 = false,
 ): Inference {
   const p = cm.p;
   const pairs = vechPairs(p);
@@ -1541,8 +1544,12 @@ function inference(
   const Eb = quad(Db, Wb);
 
   if (estimator === 'MLM' || estimator === 'MLMV') {
-    const WD = mm(W, Delta);
-    const cov = Einv && sandwichCov(Einv, quad(WD, Gamma));
+    // (as Mplus: the normal-theory weight of S for the model and the baseline alike)
+    const Wh = sampleH1 ? weightNT(Sinv, pairs) : W;
+    const Eh = sampleH1 ? quad(Delta, Wh) : E;
+    const EhInv = sampleH1 ? inv(Eh) : Einv;
+    const WD = mm(Wh, Delta);
+    const cov = EhInv && sandwichCov(EhInv, quad(WD, Gamma));
     const uTrace = (Wm: Mat, Dm: Mat, Em: Mat) => {
       // A singular information matrix (an unidentified model) leaves the scaled test undefined.
       const EmInv = inv(Em);
@@ -1552,8 +1559,8 @@ function inference(
       const UG = mm(U, Gamma);
       return { tr1: tr(UG), tr2: trProd(UG, UG) };
     };
-    const m0 = uTrace(W, Delta, E);
-    const b0 = uTrace(Wb, Db, Eb);
+    const m0 = uTrace(Wh, Delta, Eh);
+    const b0 = sampleH1 ? uTrace(Wh, Db, quad(Db, Wh)) : uTrace(Wb, Db, Eb);
     return {
       cov,
       ts: { chisq, baselineChisq, trU: m0.tr1, trU2: m0.tr2, trUb: b0.tr1, trU2b: b0.tr2 },
@@ -1724,7 +1731,16 @@ export function estimateCb(
   if (!core.converged)
     warnings.push(`The optimizer did not converge after ${core.iterations} iterations.`);
 
-  const { cov, ts } = inference(cm, S, input.gamma, core, n, estimator, input.gammaFull);
+  const { cov, ts } = inference(
+    cm,
+    S,
+    input.gamma,
+    core,
+    n,
+    estimator,
+    input.gammaFull,
+    spec.mimic === 'Mplus',
+  );
   if (!cov)
     warnings.push(
       'Standard errors are unavailable: the information matrix is singular, which usually means the model is not ' +

@@ -16,7 +16,7 @@ import {
   reliabilityAnalysis,
   rmAnovaAnalysis,
   ciText,
-  MANOVA_NOTE,
+  manovaNote,
   ttestAnalysis,
 } from './tests';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -27,6 +27,7 @@ import type {
   ReliabilityResult,
   RmAnovaResult,
 } from '../rengine/tests';
+import { manovaPackage, manovaRequest } from '../rengine/tests';
 import type { AnalysisCtx } from './types';
 
 const data = {
@@ -817,23 +818,45 @@ describe('fixes of the 2026-12 audit (basic statistics)', () => {
     );
     expect(html).toContain('the covariates first, then the');
   });
-  it('says the MANOVA’s tests are sequential', () => {
-    expect(MANOVA_NOTE).toContain('Sequential (type I)');
-    const html = renderToStaticMarkup(
-      <manovaAnalysis.View
-        result={{
-          dependents: ['y', 'x'],
-          factors: ['g'],
-          n: 4,
-          tests: [],
-          warnings: [],
-          engine: { package: 'stats', version: '4.6.2' },
-        }}
-        options={manovaAnalysis.defaults(ctx)}
-        current
-      />,
-    );
-    expect(html).toContain('Sequential (type I) tests');
+  it('says which sums of squares the MANOVA’s tests use: type III for new cards, type I for earlier ones', () => {
+    expect(manovaNote('I')).toContain('Sequential (type I)');
+    expect(manovaNote('III')).toContain('Type III tests');
+    // A result from before the choice (no ssType) was type I.
+    const view = (ssType?: 'I' | 'III') =>
+      renderToStaticMarkup(
+        <manovaAnalysis.View
+          result={{
+            dependents: ['y', 'x'],
+            factors: ['g'],
+            ...(ssType ? { ssType } : {}),
+            n: 4,
+            tests: [],
+            warnings: [],
+            engine: { package: 'stats', version: '4.6.2' },
+          }}
+          options={manovaAnalysis.defaults(ctx)}
+          current
+        />,
+      );
+    expect(view()).toContain('Sequential (type I) tests');
+    expect(view('III')).toContain('Type III tests');
+    expect(manovaAnalysis.defaults(ctx).ssType).toBe('III');
+    // Saved cards without the option keep type I; a saved choice is kept.
+    expect(manovaAnalysis.parseOptions({ dependents: ['y'], factors: ['g'] })?.ssType).toBe('I');
+    expect(
+      manovaAnalysis.parseOptions({ dependents: ['y'], factors: ['g'], ssType: 'III' })?.ssType,
+    ).toBe('III');
+  });
+  it('sends the MANOVA’s type of sums of squares to R, and refits when it changes', () => {
+    const o = { ...manovaAnalysis.defaults(ctx), dependents: ['y', 'x'], factors: ['g'] };
+    const typeI = { ...o, ssType: 'I' as const };
+    expect(manovaRequest(data, o)).toMatchObject({ ssType: 'III' });
+    expect(manovaRequest(data, typeI)).toMatchObject({ ssType: 'I' });
+    expect(manovaAnalysis.fingerprint(o, ctx)).not.toBe(manovaAnalysis.fingerprint(typeI, ctx));
+    expect([manovaPackage(o), manovaPackage(typeI)]).toEqual(['car', 'stats']);
+    // A card from before the choice (type I, no ssType) keeps its fingerprint: its result is not stale.
+    const { ssType: _drop, ...earlier } = typeI;
+    expect(manovaAnalysis.fingerprint(typeI, ctx)).toBe(manovaAnalysis.fingerprint(earlier, ctx));
   });
   it('refuses subject or y as the name of the one within-subject factor', () => {
     for (const factorName of ['y', 'subject']) {

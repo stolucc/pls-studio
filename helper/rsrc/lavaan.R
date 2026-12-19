@@ -83,6 +83,8 @@ PS_TWOLEVEL_GROUPS_SE <- c(
 #' "Mplus" would also hold loadings and thresholds equal whenever group.equal is empty (a configural model), so
 #' there the options it sets for the test statistic are written out instead (the same statistic, the model unchanged:
 #' gamma.wls.mplus, gls.v11.mplus, information.expected.mplus, rmsea.scaled.mplus), the equalities being the request's.
+#' With MLM or MLMV and continuous indicators model$mimic = "Mplus" is Mplus's scaled statistic: h1.information =
+#' "unstructured".
 ps_wlsmv_se <- function(req, ordinal, groups, design) {
   se <- req$model$wlsmvSe
   mimic <- req$model$mimic
@@ -99,6 +101,11 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
     } else {
       ", mimic = \"Mplus\", gamma.vcov.mplus = FALSE"
     }
+  }
+  # MLM / MLMV with continuous indicators as Mplus: the Satorra-Bentler trace (and the expected information) at the
+  # sample moments, not the model-implied ones (lavaan's default and EQS's; Brown 2015, Tables 9.6-9.7)
+  if (!is.null(mimic) && !ordinal && isTRUE(req$estimator %in% c("MLM", "MLMV"))) {
+    args <- paste0(args, ", h1.information = \"unstructured\"")
   }
   mplus <- wlsmv && is.null(se) && !design
   if (mplus) {

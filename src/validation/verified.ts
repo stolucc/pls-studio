@@ -95,9 +95,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 6.21 (printed output): the piecewise exponential model, coefficients, standard errors and log-likelihood',
         test: 'src/examples/mplus/ch6surv.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 11.1 and 11.6 (SAS PHREG, Breslow ties): age −0.22989 (SE 0.08945), treatment −2.54137 (SE 1.54632), hazard ratios .795 and .079, −2 log L 21.417, likelihood-ratio χ² 19.3233 on 2 df (estimates to 1e-4: SAS’s convergence criterion)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
     ],
     alternatives:
-      'Tied event times: Efron’s method (R’s default) only; Breslow’s (SAS, Mplus) and the exact method are not offered yet. Mplus’s example has no ties, so it does not tell them apart.',
+      'Tied event times: Efron (R’s default), Breslow (SAS, SPSS, Stata, Mplus) and the exact partial likelihood all offered, added 2026-12-19; Tabachnick & Fidell’s tied times tell Efron and Breslow apart.',
   },
   'model:cbsem:estimator:ML': {
     verified: [
@@ -942,9 +947,47 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST/SEMATECH e-Handbook 1.3.5.10 (GEAR): Levene’s test based on the median, W = 1.70591 on 9 and 90 df (5 significant digits; the handbook’s 6th differs from car::leveneTest too)',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 6.1, 6.4 and 6.5: ANCOVA with a pretest covariate (SPSS GLM, type III): treatment SS 366.201, F 6.126; covariate SS 137.895; error SS 149.439 on 5 df; and the ANOVA without it (SS 432.889, F 4.52), every printed digit',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
     ],
     alternatives:
       'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7).',
+  },
+  manova: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 7.1, 7.4 and 7.5: two-way MANOVA (treatment × disability, three per cell): Pillai, Wilks, Hotelling–Lawley and Roy for every term to SAS’s 8 decimals, F, df and p as SPSS GLM prints them; type III and type I (equal cell sizes: the same)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
+  },
+  rmanova: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 8.1, 8.4 and 8.5 (SPSS MANOVA and GLM): profile analysis of three groups × four activities: levels test SS 172.900, F 44.145, error SS 23.500 on 12 df; flatness and parallelism by Pillai, Wilks, Hotelling–Lawley and Roy, every printed digit',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Within effects: univariate tests with Greenhouse–Geisser and Huynh–Feldt corrections, and the multivariate approach (profile analysis; one within factor, added 2026-12-19) side by side, as SPSS and SAS print them. Not yet: multivariate tests with several within or between factors; the univariate within tests themselves are not printed in the book (checked against R only).',
+  },
+  km: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 11.1 and 11.5 (SPSS KM): survival and its Greenwood standard error at every event time in both groups, events, medians 3 and 10, log-rank χ² 3.747 (p .053), every printed digit',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Median CI: from the pointwise interval of the curve (Brookmeyer–Crowley, survfit); SPSS prints median ± 1.96·SE instead (control 0.434 to 5.566), not offered. The restricted mean survival time (SPSS’s Mean) is not offered.',
   },
   explore: {
     verified: [
@@ -1236,15 +1279,31 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The variance of g: the app uses Hedges (1982), 1/n1 + 1/n2 + g²/(2(n1 + n2)). Not offered: Borenstein et al. (2009) J²·V_d, RevMan’s version, Hedges’ (1983) unbiased variance (metafor vtype = "LS2", "LS3", "UB"). The variance itself is not yet verified against a printed source.',
   },
+  'model:cbsem:pooledWithin': {
+    verified: [
+      {
+        citation:
+          'Stapleton (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 13, Table 13.3 and p. 534: the pooled within-school matrix (N = 1,410, G = 100) fitted with N − G = 1,310: χ² 1.562 on 2 df, TV → ability −2.568 (SE .180), standardised −.476, in lavaan and the built-in engine',
+        test: 'src/examples/stapleton.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Pooled within groups with N − G (Muthén 1994; Stapleton 2013), the textbook convention, chosen 2026-12-19. Not offered: the total (between + within) matrix, and N with the divisor N − 1 (exact for fixed group means); the multiple-group model fits each group’s own matrix instead.',
+  },
   'model:cbsem:estimator:MLM': {
     verified: [
       {
         citation:
-          'Brown (2015), Table 9.6, EQS 6.2 robust ML on NONML.DAT (N = 870), with the Wishart (N − 1) convention: ML χ² 25.883, Satorra–Bentler χ² 10.1364 (5 significant digits), loadings with ML and robust SEs to every printed digit; Table 9.7 (Mplus): ML χ² 25.913 and 87.578 with the default N',
+          'Brown (2015), Table 9.6, EQS 6.2 robust ML on NONML.DAT (N = 870), with the Wishart (N − 1) convention: ML χ² 25.883, Satorra–Bentler χ² 10.1364 (5 significant digits), loadings with ML and robust SEs to every printed digit',
+        test: 'src/examples/brownRobust.webr.test.ts',
+      },
+      {
+        citation:
+          'Brown (2015), Table 9.7, Mplus 7.11: ML χ² 25.913 and 87.578 with N; with “Scaled χ² as Mplus” the Satorra–Bentler χ² 10.356 and 34.406, in lavaan and the built-in engine',
         test: 'src/examples/brownRobust.webr.test.ts',
       },
     ],
     alternatives:
-      'The Satorra–Bentler trace: the app (lavaan’s default) evaluates U at the model-implied moments, as EQS does; Mplus evaluates it at the sample moments (lavaan h1.information = "unstructured"), giving 10.356 and 34.406 in Brown’s Table 9.7 where the app gives 10.125 and 33.092 with N. Not offered yet, though the default convention is labelled "N (lavaan, Mplus)".',
+      'Both textbook conventions of the Satorra–Bentler scaling are offered: at the model-implied moments (lavaan’s default, EQS) and, with “Scaled χ² as Mplus”, at the sample moments (Mplus; lavaan h1.information = "unstructured"), added 2026-12-19.',
   },
 };

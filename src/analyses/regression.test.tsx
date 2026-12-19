@@ -284,8 +284,20 @@ describe('censored, inflated, multinomial (reference level) and survival models'
       reference: 'middle',
       cuts: [],
     })!;
-    for (const k of ['censoring', 'inflated', 'reference', 'status', 'statusCensored', 'cuts'])
+    for (const k of [
+      'censoring',
+      'inflated',
+      'reference',
+      'status',
+      'statusCensored',
+      'cuts',
+      'ties',
+    ])
       expect(plain, k).not.toHaveProperty(k);
+    expect(regressionAnalysis.parseOptions({ ...raw, ties: 'breslow' })).toMatchObject({
+      ties: 'breslow',
+    });
+    expect(regressionAnalysis.parseOptions({ ...raw, ties: 'average' })).not.toHaveProperty('ties');
     expect(parseCuts('1:3, 5; 7.5 0 -2 x 1')).toEqual([1, 2, 3, 5, 7.5]);
     expect(parseCuts('1:5000')).toEqual([]); // (a range of more than 1000 values is ignored)
     expect(parseCuts('')).toEqual([]);
@@ -316,6 +328,26 @@ describe('censored, inflated, multinomial (reference level) and survival models'
       regressionColumns(o({ outcome: 'y', predictors: ['a'], family: 'survival', status: 'n' })),
     ).toEqual(['y', 'a', 'n']);
     expect(regressionPackages({ family: 'survival' })).toBe('regressionSurvival');
+    // Cox ties: Efron unless chosen; only a Cox model (no cut points) sends another choice.
+    const cox = (extra: object) =>
+      regressionRequest(
+        data,
+        regressionInput(
+          o({ outcome: 'y', predictors: ['a'], family: 'survival', status: 'n', ...extra }),
+          ctx(),
+        ),
+      ).ties;
+    expect(cox({})).toBe('efron');
+    expect(cox({ ties: 'breslow' })).toBe('breslow');
+    expect(cox({ ties: 'exact' })).toBe('exact');
+    expect(cox({ ties: 'breslow', cuts: [1] })).toBe('efron');
+    const coxFp = (extra: object) =>
+      regressionAnalysis.fingerprint(
+        o({ outcome: 'y', predictors: ['a'], family: 'survival', status: 'n', ...extra }),
+        ctx(),
+      );
+    expect(coxFp({ ties: 'breslow' })).not.toBe(coxFp({}));
+    expect(coxFp({ ties: 'efron' })).toBe(coxFp({})); // (earlier results keep their fingerprint)
     expect(regressionPackages({ family: 'censored' })).toBe('regressionSurvival');
     expect(regressionPackages({ family: 'censored', inflated: true })).toBe('regression');
     expect(regressionPackages({ family: 'poisson', inflated: true })).toBe('regression');

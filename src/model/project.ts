@@ -354,7 +354,11 @@ export interface ModelState {
   information?: 'observed';
   /** CB-SEM (lavaan), WLSMV with ordinal indicators: 'lavaan': lavaan 0.7's standard errors (the observed information in the sandwich); absent: Mplus's (classic WLSMV, the expected information; the default, also for projects saved before the option). */
   wlsmvSe?: 'lavaan';
-  /** CB-SEM (lavaan), WLSMV with ordinal indicators: the test statistic as Mplus's (lavaan mimic = "Mplus"; with groups its test-statistic options, the equalities unchanged). */
+  /**
+   * CB-SEM: the test statistic as Mplus's. WLSMV with ordinal indicators (lavaan): mimic = "Mplus" (with groups its
+   * test-statistic options, the equalities unchanged). MLM / MLMV (lavaan and the built-in engine): the scaling at the
+   * sample moments, h1.information = "unstructured".
+   */
   mimic?: 'Mplus';
   /** CB-SEM (lavaan): the baseline of CFI and TLI. Absent: the covariances among exogenous observed variables stay free (Mplus; lavaan with fixed.x); 'independence': every variable uncorrelated (LISREL; lavaan when the syntax writes those covariances out). */
   baseline?: 'independence';

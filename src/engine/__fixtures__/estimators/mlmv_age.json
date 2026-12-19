@@ -6,6 +6,7 @@
   "se": "robust.sem",
   "test": ["standard", "scaled.shifted"],
   "fixed.x": true,
+  "h1.information": "structured",
   "fit": {
     "chisq": 126.100943132944,
     "df": 32,

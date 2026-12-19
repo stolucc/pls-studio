@@ -223,7 +223,7 @@ export interface State {
   setInformation: (information: 'observed' | null) => void;
   /** CB-SEM, WLSMV: lavaan 0.7's standard errors ('lavaan'), or Mplus's (null, the default). */
   setWlsmvSe: (se: 'lavaan' | null) => void;
-  /** CB-SEM, WLSMV: Mplus's test statistic (lavaan mimic = "Mplus"), or lavaan's (null). */
+  /** CB-SEM, WLSMV, MLM and MLMV: Mplus's test statistic (WLSMV: lavaan mimic = "Mplus"; MLM / MLMV: h1.information = "unstructured"), or lavaan's (null). */
   setMimic: (mimic: 'Mplus' | null) => void;
   /** CB-SEM: the CFI/TLI baseline of uncorrelated variables, or the default (null). */
   setBaseline: (baseline: 'independence' | null) => void;
