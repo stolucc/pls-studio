@@ -654,11 +654,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:SMD': {
     title: 'Standardised mean differences (Hedges’ g)',
-    features: ['rengine/meta::standardised and raw mean differences'],
+    features: [
+      'rengine/meta::standardised and raw mean differences',
+      'rengine/borenstein::standardised',
+    ],
   },
   'meta:measure:MD': {
     title: 'Raw mean differences',
-    features: ['rengine/meta::standardised and raw mean differences'],
+    features: [
+      'rengine/meta::standardised and raw mean differences',
+      'rengine/borenstein::raw mean',
+    ],
   },
   'meta:measure:OR': {
     title: 'Log odds ratios',

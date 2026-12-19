@@ -1214,4 +1214,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:measure:MD': {
+    verified: [
+      {
+        citation:
+          'Borenstein et al. (2009), ch. 4: D = X̄1 − X̄2 and V_D = S1²/n1 + S2²/n2, computed by the textbook formulas for three studies, to 1e-10',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Not offered: V_D with the pooled SD (equal variances), which Borenstein et al. (2009) and Normand (1999) also give (metafor vtype = "HO").',
+  },
+  'meta:measure:SMD': {
+    verified: [
+      {
+        citation:
+          'Borenstein et al. (2009), ch. 4: Hedges’ g = J·d with the pooled within-group SD and J = 1 − 3/(4df − 1), three studies, to 1e-5 (the app uses the exact J)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The variance of g: the app uses Hedges (1982), 1/n1 + 1/n2 + g²/(2(n1 + n2)). Not offered: Borenstein et al. (2009) J²·V_d, RevMan’s version, Hedges’ (1983) unbiased variance (metafor vtype = "LS2", "LS3", "UB"). The variance itself is not yet verified against a printed source.',
+  },
 };

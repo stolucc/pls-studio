@@ -753,6 +753,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/borenstein': {
+    title:
+      'Borenstein et al. (2009), chapter 4: mean differences and Hedges’ g by the textbook formulas',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Borenstein, Hedges, Higgins & Rothstein (2009). Introduction to Meta-Analysis, ch. 4: D, V_D, d, J and g for independent groups (formulas as set out in Wilson’s lecture notes)',
+        url: 'https://wmich.edu/sites/default/files/attachments/u58/2015/Lecture_3.pdf',
+      },
+    ],
+  },
   'rengine/raudenbush': {
     title:
       'Raudenbush (2009), Table 16.2: fixed-effect, REML random-effects and mixed-effects meta-analysis',
