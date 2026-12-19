@@ -1,0 +1,1076 @@
+// The independent verification ledger: the analyses and options of the evidence manifest (cards.ts) that reproduce a
+// textbook's worked example or another independently documented result (a published table, another program's printed
+// output, the textbook author's own program, a published simulation study within its Monte Carlo error), in the order
+// they were checked. Agreeing with the R package the app calls, on the same input, does not count: it repeats the
+// package's conventions and the app's choice of input. cards.ts merges these into CARD_EVIDENCE; cards.test.ts requires
+// a published check among each entry's evidence and the test to exist. Progress: src/validation/verificationProgress.test.ts.
+// An entry with no tick here is not verified yet (its note in cards.ts says what is missing, where known).
+
+import type { VerifiedBy } from './cards';
+
+export interface Tick {
+  verified: VerifiedBy[];
+  /** Approaches textbooks differ on, and which of them the app offers as options. */
+  alternatives?: string;
+}
+
+export const VERIFIED: Record<string, Tick> = {
+  // ---- 2026-12-19: CB-SEM maximum likelihood and its conventions; the regression card
+  'regression:gaussian': {
+    verified: [
+      {
+        citation:
+          'Anscombe (1973), all four datasets: y = 3 + 0.5x, SE of the slope 0.118, R² 0.667, residual SS 13.75, to 3 significant digits',
+        test: 'src/rengine/anscombe.webr.test.ts',
+      },
+      {
+        citation:
+          'NIST Statistical Reference Datasets, Longley (certified): every estimate and standard error (OLS, divisor N − p − 1), the residual SD and R², within 1e-7',
+        test: 'src/rengine/nist.webr.test.ts',
+      },
+      {
+        citation:
+          'Mplus User’s Guide, example 3.1 (printed output): coefficients and log-likelihood',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',
+  },
+  'regression:binomial': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 3.5 (printed output): coefficients, standard errors and log-likelihood (ML)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+  },
+  'regression:poisson': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 3.7 (printed output): coefficients, standard errors and log-likelihood (ML)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+  },
+  'regression:negbin': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 3.8 part 2 (printed output): coefficients, standard errors, dispersion and log-likelihood (ML)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+  },
+  'regression:multinomial': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 3.6 (printed output): coefficients, standard errors and log-likelihood (ML, the last category as reference)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+    alternatives: 'Reference category: the first (R) or the last (Mplus), both offered.',
+  },
+  'regression:censored': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, examples 3.2 and 3.3 (printed output): coefficients, standard errors, residual variance and log-likelihood (ML)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+  },
+  'regression:survival': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 6.20 (printed output): the Cox coefficient and its standard error',
+        test: 'src/examples/mplus/ch6surv.webr.test.ts',
+      },
+      {
+        citation:
+          'Mplus User’s Guide, example 6.21 (printed output): the piecewise exponential model, coefficients, standard errors and log-likelihood',
+        test: 'src/examples/mplus/ch6surv.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Tied event times: Efron’s method (R’s default) only; Breslow’s (SAS, Mplus) and the exact method are not offered yet. Mplus’s example has no ties, so it does not tell them apart.',
+  },
+  'model:cbsem:estimator:ML': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.1 (printed output): χ², df, log-likelihood, AIC, BIC, every estimate and standard error',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'χ² with N (lavaan, Mplus), N − 1 (the Wishart likelihood of LISREL, EQS and Amos) or the matrix as given (Kline’s scripts): model:cbsem:convention:…; standard errors from the expected (lavaan) or observed information (Mplus): model:cbsem:information:…; a pooled within-group matrix with N − G (model:cbsem:pooledWithin).',
+  },
+  'model:cbsem:convention:wishart': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, Table 4.2 and Figure 5.4 (LISREL): χ², df, coefficients and variances',
+        test: 'src/examples/bollen1989.webr.test.ts',
+      },
+      {
+        citation: 'EQS 6 Structural Equations Program Manual (Bentler), printed output: χ² and df',
+        test: 'src/examples/eqs.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:convention:asGiven': {
+    verified: [
+      {
+        citation:
+          'Kline (2023), Principles and Practice of SEM, 5th ed., chs. 9 and 11 (the book’s lavaan output): χ²',
+        test: 'src/examples/kline.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:information:observed': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.1 (printed output): every standard error',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  // ---- 2026-12-19: entries whose recorded evidence already reproduces published results (reviewed: each source is
+  // a document or another program's printed output, the comparisons estimates, not only counts). Verified for the
+  // configuration the published example uses; the entry's other options and the textbook alternatives it may lack are
+  // a second pass (an entry gets `alternatives` when that pass is done).
+  missingdata: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch11.webr.test.ts',
+      },
+    ],
+  },
+  reliability: {
+    verified: [
+      {
+        citation: 'Shrout & Fleiss (1979), table 4',
+        test: 'src/examples/cards/basic.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:icc': {
+    verified: [
+      {
+        citation: 'Shrout & Fleiss (1979), table 4',
+        test: 'src/examples/cards/basic.webr.test.ts',
+      },
+    ],
+  },
+  regression: {
+    verified: [
+      {
+        citation:
+          'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7 (printed, SAS: PROC GENMOD and GLIMMIX)',
+        test: 'src/examples/mcneish2017.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.15: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+    ],
+  },
+  maihda: {
+    verified: [
+      {
+        citation:
+          'Evans, Leckie, Subramanian, Bell & Merlo (2024), SSM - Population Health 26, 101664, Tables 2–4 (Stata)',
+        test: 'src/examples/cards/maihda.webr.test.ts',
+      },
+    ],
+  },
+  customml: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 3.10: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.23: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.28: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  'customml:normal': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.23: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  'customml:nominal': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 3.10: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch3.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.28: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  'customml:probit': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 7.28: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  bmvreg: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 6.25: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6.webr.test.ts',
+      },
+    ],
+  },
+  efa: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 4.1part1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 4.2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 4.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+    ],
+  },
+  'efa:lavaan': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 4.1part1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 4.2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 4.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+    ],
+  },
+  efa2l: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 4.5: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+    ],
+  },
+  methodvariance: {
+    verified: [
+      {
+        citation:
+          'Lindell & Whitney (2001), Journal of Applied Psychology 86(1), Tables 2 and 3 (the disattenuated values printed truncated to two decimals)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Williams & Anderson (1994), Journal of Applied Psychology 79(3), Tables 2–3 (LISREL 7; the data have exactly the means, SDs and correlations of Table 1)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Williams, Hartman & Cavazotte (2010), Organizational Research Methods 13(3), Tables 3–6 (data drawn from the Method-U Model of Table 4; the study’s data are not published)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+    ],
+  },
+  'methodvariance:marker': {
+    verified: [
+      {
+        citation:
+          'Lindell & Whitney (2001), Journal of Applied Psychology 86(1), Tables 2 and 3 (the disattenuated values printed truncated to two decimals)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Richardson, Simmering & Sturman (2009), Organizational Research Methods 12(4): the rates quoted for the data with no CMV',
+        test: 'src/analyses/methodVariance.test.ts',
+      },
+    ],
+  },
+  'methodvariance:cfamarker': {
+    verified: [
+      {
+        citation:
+          'Williams, Hartman & Cavazotte (2010), Organizational Research Methods 13(3), Tables 3–6 (data drawn from the Method-U Model of Table 4; the study’s data are not published)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Richardson, Simmering & Sturman (2009), Organizational Research Methods 12(4): the rates quoted for the data with no CMV',
+        test: 'src/analyses/methodVariance.test.ts',
+      },
+    ],
+  },
+  'methodvariance:measured': {
+    verified: [
+      {
+        citation:
+          'Williams & Anderson (1994), Journal of Applied Psychology 79(3), Tables 2–3 (LISREL 7; the data have exactly the means, SDs and correlations of Table 1)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+    ],
+  },
+  classenum: {
+    verified: [
+      {
+        citation:
+          'Bauer & Curran (2003), Psychological Methods 8(3), Tables 1 to 3: normal, class-invariant variances, 500 samples at each N',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+      {
+        citation:
+          'Bauer & Curran (2003), Psychological Methods 8(3), Tables 1 to 3: normal, class-varying variances, 500 samples at each N',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+      {
+        citation:
+          'Bauer & Curran (2003), Psychological Methods 8(3), Tables 1 to 3: skew 1, kurtosis 1, class-invariant variances, 500 samples at each N',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+    ],
+  },
+  rmseasmalldf: {
+    verified: [
+      {
+        citation:
+          'Kenny, Kaniskan & McCoach (2015), Equation 2 and Tables 1 and 2 (theoretical columns)',
+        test: 'src/engine/rmseaSmallDf.test.ts',
+      },
+      {
+        citation:
+          'Kenny, Kaniskan & McCoach (2015), Sociological Methods & Research 44(3), Tables 1 and 2: theoretical and simulated rates',
+        test: 'src/engine/rmseaSmallDf.test.ts',
+      },
+    ],
+  },
+  cmvbias: {
+    verified: [
+      {
+        citation:
+          'Siemsen, Roth & Oliveira (2010), Organizational Research Methods 13(3): the worked numbers in the text (b = .69 for 32% method variance)',
+        test: 'src/engine/cmvBias.test.ts',
+      },
+      {
+        citation:
+          'Siemsen, Roth & Oliveira (2010), Organizational Research Methods 13(3): the worked numbers of the bivariate, multivariate, quadratic and interaction cases',
+        test: 'src/engine/cmvBias.test.ts',
+      },
+    ],
+  },
+  mtmm: {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 6: the fits in the text and Table 6.4 (LISREL)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Eid (2000), Psychometrika 65(2), Application II: the fits in the text and Table 4 (LISREL 8); the covariance matrix is printed to two decimals, so χ² differs within the rounding (±.005 on each entry moves it from 5.8 to 8.3)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+      {
+        citation:
+          'Brown (2015), ch. 6: the correlated-uniqueness fit of Green et al.’s (1993) matrix (LISREL)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+    ],
+  },
+  cvi: {
+    verified: [
+      {
+        citation:
+          'Polit & Beck (2006), Table 1: the printed I-CVIs, S-CVI/UA and S-CVI/Ave (two decimals)',
+        test: 'src/examples/cards/validity.webr.test.ts',
+      },
+    ],
+  },
+  mnlfacont: {
+    verified: [
+      {
+        citation:
+          'Kolbe, Molenaar, Jak & Jorgensen (2024), Psychological Methods 29(2), Tables 1 and 2',
+        test: 'src/examples/cards/mnlfaContinuous.webr.test.ts',
+      },
+      {
+        citation: 'Kolbe et al. (2024), the final model in Mplus 7.31 (OSF: Mplus/modpartial.out)',
+        test: 'src/examples/cards/mnlfaContinuous.webr.test.ts',
+      },
+    ],
+  },
+  twin: {
+    verified: [
+      {
+        citation:
+          'Classic Mx, as hard-coded in OpenMx’s demo/UnivariateTwinAnalysis_MatrixRaw.R (omxCheckCloseEnough, ±0.001)',
+        test: 'src/examples/cards/twin.webr.test.ts',
+      },
+      {
+        citation:
+          'Classic Mx, as printed in OpenMx’s models/passing/TwinAnalysis_Multivariate_Matrix_Raw.R (3 decimals)',
+        test: 'src/examples/cards/twin.webr.test.ts',
+      },
+    ],
+  },
+  irt: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.5: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.5part2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.5part3: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5irt.webr.test.ts',
+      },
+    ],
+  },
+  'irt:twopl': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.5part2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  'irt:gpcm': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.5: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  'irt:threepl': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.5part3: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5irt.webr.test.ts',
+      },
+    ],
+  },
+  'irt:fourpl': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 5.5part4: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch5irt.webr.test.ts',
+      },
+    ],
+  },
+  'irt:mixture': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 7.27: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7int.webr.test.ts',
+      },
+    ],
+  },
+  lca: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 10.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch10.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.10: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.22: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  'lca:lca': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 7.3: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.4: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.5: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  'lca:lpa': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 7.10: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.22: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 7.9: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch7.webr.test.ts',
+      },
+    ],
+  },
+  'lca:lcga': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 8.10: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch8.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 8.9: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch8.webr.test.ts',
+      },
+    ],
+  },
+  'lca:mlca': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 10.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch10.webr.test.ts',
+      },
+    ],
+  },
+  mixture: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 10.11: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch10mix.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 10.13: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch10mix.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 10.2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch10mix.webr.test.ts',
+      },
+    ],
+  },
+  quadml: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.3: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.17: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.4: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+    ],
+  },
+  'quadml:syntax': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.3: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.17: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.4: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/quadml.webr.test.ts',
+      },
+    ],
+  },
+  'quadml:model': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 6.6 drawn on the canvas: the printed output (statmodel.com)',
+        test: 'src/rengine/quadmlCount.webr.test.ts',
+      },
+    ],
+  },
+  cbcomposites: {
+    verified: [
+      {
+        citation:
+          'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), arXiv 2509.01292, Tables 1 and 2',
+        test: 'src/examples/cards/composites.webr.test.ts',
+      },
+    ],
+  },
+  bsem: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.18: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.31: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+    ],
+  },
+  'bsem:blavaan': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 3.18: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.31: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/bsem.test.ts',
+      },
+    ],
+  },
+  minsample: {
+    verified: [
+      {
+        citation: 'Kock & Hadaya (2018): z(0.95) + z(0.80) = 2.486, n_min > (z / |β_min|)²',
+        test: 'src/examples/cards/model.webr.test.ts',
+      },
+    ],
+  },
+  mc: {
+    verified: [
+      {
+        citation:
+          'Flora & Curran (2004): full WLS, mean loading and factor correlation, and χ² rejection of the true model, Models 3 and 4, normal y*',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+      {
+        citation:
+          'Franke & Sarstedt (2019), Tables I and II, loadings .71, φ = .85, three items, N = 100 / 500: PHI.85 .04 / .04, PHI.90 .13 / .45, PHI1 .73 / 1; HTMT.85 (heuristic) .46 / .47, HTMT.90 .74 / .94; FL1 .06 / 0',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+      {
+        citation:
+          'Franke & Sarstedt (2019), Tables I and II, loadings .85 / .71, φ = .9, three items, N = 100 / 500: PHI1 .67 / 1, PHI.90 .03 / .05; FL1 (heuristic) .17 / .03, FL2 0 / 0; HTMT.90 .48 / .49',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+    ],
+  },
+  lmm: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 6.12: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6random.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 9.14: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch9random.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 9.16: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch9.webr.test.ts',
+      },
+    ],
+  },
+  glmm: {
+    verified: [
+      {
+        citation:
+          'McNeish, Stapleton & Silverman (2017), Psychological Methods 22(1), Table 7 (printed, SAS: PROC GENMOD and GLIMMIX)',
+        test: 'src/examples/mcneish2017.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 6.6: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6glmm.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 6.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:poisson': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 6.6: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:zip': {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 6.7: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6glmm.webr.test.ts',
+      },
+    ],
+  },
+  growth: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 11.1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch11.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 11.4: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch11.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 6.1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch6.webr.test.ts',
+      },
+    ],
+  },
+  gmm: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 8.1: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch8.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 8.2: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/ch8.webr.test.ts',
+      },
+    ],
+  },
+  dsem: {
+    verified: [
+      {
+        citation: 'Mplus User’s Guide, example 6.26: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/dsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 6.26b: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/dsem.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 6.27: the printed output (statmodel.com)',
+        test: 'src/examples/mplus/dsem.test.ts',
+      },
+    ],
+  },
+  'model:pls': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, chapter 6 (printed)',
+        test: 'src/examples/packages.webr.test.ts',
+      },
+      {
+        citation: 'Hair et al. (2021), PLS-SEM Using R, chapters 4 and 6',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+      {
+        citation: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'model:miiv': {
+    verified: [
+      {
+        citation: 'Bollen (1989), Structural Equations with Latent Variables, Table 4.3',
+        test: 'src/examples/bollen.webr.test.ts',
+      },
+    ],
+  },
+  'model:process': {
+    verified: [
+      { citation: 'Hayes’s PROCESS for R, every model', test: 'src/rengine/cpa.webr.test.ts' },
+      {
+        citation: 'manymome’s SAM article: printed values',
+        test: 'src/rengine/cpaSam.webr.test.ts',
+      },
+    ],
+  },
+  'builtin:pls': {
+    verified: [
+      {
+        citation: 'Hair et al. (2021), PLS-SEM Using R, chapters 4 and 6',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+      {
+        citation: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  // ---- 2026-12-19: Model-tab entries with published Mplus examples (linked to the entries in cards.ts)
+  'model:cbsem:estimator:WLSMV': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.2 (printed output): χ² (as Mplus computes it), df, every estimate and standard error',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation:
+          'Mplus User’s Guide, example 5.16 (printed output): two groups, thresholds, scale factors, estimates and standard errors',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The test statistic as Mplus computes it or lavaan’s scaled-shifted one; standard errors as Mplus or lavaan 0.7; delta or theta parameterisation: all offered.',
+  },
+  'model:cbsem:estimator:MLR': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 9.6 (printed output, two-level): χ² scaled and unscaled, log-likelihood, every estimate and robust standard error',
+        test: 'src/examples/mplus/ch9.webr.test.ts',
+      },
+      {
+        citation:
+          'Mplus User’s Guide, example 9.1a (printed output, two-level): estimates, robust standard errors, log-likelihood',
+        test: 'src/examples/mplus/ch9.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:twolevel': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 9.6 (printed output): χ², log-likelihood, AIC, BIC, every estimate and standard error',
+        test: 'src/examples/mplus/ch9.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 9.1a and 9.12 (printed output)',
+        test: 'src/examples/mplus/ch9.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:multigroup': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.14 (printed output): χ², log-likelihood, AIC, BIC, every estimate and standard error in both groups',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 5.15 and 5.18 (printed output)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:esem': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.24 (printed output): χ², log-likelihood, rotated loadings and their standard errors',
+        test: 'src/examples/mplus/ch5efa.webr.test.ts',
+      },
+      {
+        citation: 'Mplus User’s Guide, example 4.1 part 2 and 5.25 (printed output)',
+        test: 'src/examples/mplus/ch5efa.webr.test.ts',
+      },
+    ],
+  },
+  'model:missing:mi': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 11.5 and 11.6 (printed output): the pooled estimates, within Monte Carlo error of the imputations',
+        test: 'src/examples/mplus/ch11.webr.test.ts',
+      },
+    ],
+  },
+  'model:interaction:lms': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.13 (printed output): the estimates of the latent interaction model (LMS)',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:means': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 3.11 and 5.1 (printed output): intercepts, means and their standard errors',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
+  // ---- 2026-12-19: NIST Statistical Reference Datasets (certified, computed in multiple precision)
+  anova: {
+    verified: [
+      {
+        citation:
+          'NIST StRD, SiRstv and AtmWtAg (certified ANOVA tables): one-way sums of squares, mean squares, F, R² and residual SD to 7 significant digits',
+        test: 'src/rengine/nist.webr.test.ts',
+      },
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.10 (GEAR): Levene’s test based on the median, W = 1.70591 on 9 and 90 df (5 significant digits; the handbook’s 6th differs from car::leveneTest too)',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7).',
+  },
+  explore: {
+    verified: [
+      {
+        citation:
+          'NIST StRD univariate summary statistics (Michelso, Mavro, Lew, PiDigits, NumAcc4; certified): n, mean to 12 digits and SD (divisor n − 1) to 9 digits, 8 for NumAcc4 where the inputs themselves are not exact in binary',
+        test: 'src/rengine/nist.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Verified: n, mean and SD. Skewness/kurtosis (psych type 2 = SPSS/SAS G1/G2) and quantiles (types 6 and 7) are checked against R only; second pass needs a textbook source (Joanes & Gill 1998, Hyndman & Fan 1996).',
+  },
+  ttest: {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.3 (AUTO83B): Student two-sample T = −12.62059 on 326 df, pooled SD 6.34260, each sample’s n, mean, SD and SE, to every printed digit',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+    ],
+  },
+  'ttest:independent': {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.3 (AUTO83B): Student two-sample T = −12.62059 on 326 df, pooled SD 6.34260, to every printed digit',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Student and Welch both offered (textbook choice). Verified independently: Student only; Welch, Mann–Whitney, Cohen’s d and Levene still against R only.',
+  },
+  'ttest:one': {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.2 (ZARR13): T against 5 (2611.284, 6 significant digits; the handbook’s 7th digit differs from R’s too), 194 df, 95% CI (9.258242, 9.264679) to every printed digit',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Verified independently: Student t and CI. Wilcoxon signed rank and Cohen’s d still against R only.',
+  },
+  pwr: {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): the N per group or in all, as the card reports it, for six of the nine tests (below)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Verified: two means, ANOVA, two proportions, r, χ², f². One-sample and paired t and one proportion still against pwr only.',
+  },
+  'pwr:t2': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): N per group for d = .2, .5, .8 (393, 64, 26) within 1',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:anova': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): N per group for f = .10, .25, .40 with 2–7 groups, within 1',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:p2': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): N per group for h = .2, .5, .8 (392, 63, 25) within 1',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:r': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): total N for r = .1, .3, .5 (783, 85, 28) within 1',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:chisq': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): total N for w = .1, .3, .5 with 1–6 df within 1 (two misprinted cells checked against their rows: 1 df large 26 → 32, 5 df small 1293 → 1287)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:f2': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2 (α = .05, power .80): total N for f² = .02, .15, .35 with 2–8 predictors, within 5% (Cohen’s λ assumes infinite error df)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  correlation: {
+    verified: [
+      {
+        citation:
+          'Anscombe (1973), all four datasets: r = 0.816 on 11 cases, to 3 significant digits (the precision Anscombe built the data to)',
+        test: 'src/rengine/anscombe.webr.test.ts',
+      },
+    ],
+  },
+  'correlation:pearson': {
+    verified: [
+      {
+        citation:
+          'Anscombe (1973), all four datasets: r = 0.816 on 11 cases, to 3 significant digits (the precision Anscombe built the data to)',
+        test: 'src/rengine/anscombe.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Verified independently: r. The t-test of r, the Fisher-z interval and Spearman/Kendall/polychoric still against R only.',
+  },
+};

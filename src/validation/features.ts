@@ -675,6 +675,78 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['ivreg', 'REndo', 'sampleSelection'],
     script('endo.R', 'desktop R'),
   ),
+  'rengine/anscombe': {
+    title: 'Anscombe (1973): r, the regression line, its SE and R² of the four datasets',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'Anscombe, F. J. (1973). Graphs in statistical analysis. The American Statistician, 27(1), 17–21: r = 0.816, y = 3 + 0.5x, SE of the slope 0.118, R² = 0.667, residual SS 13.75 for all four datasets (table as reproduced in Dallal’s Duke STA 290 notes)',
+        url: 'https://www2.stat.duke.edu/courses/Fall03/sta290/Lectures/Anscombe.html',
+      },
+    ],
+  },
+  'rengine/cohenPower': {
+    title: 'Cohen (1992), A power primer, Table 2: N for power .80',
+    method: 'Power analysis',
+    level: 'published',
+    packages: ['pwr'],
+    sources: [
+      {
+        label:
+          'Cohen, J. (1992). A power primer. Psychological Bulletin, 112(1), 155–159, Table 2 (α = .05): two means, r, two proportions, χ² with 1–6 df, one-way ANOVA with 2–7 groups, multiple R with 2–8 predictors',
+        url: 'https://doi.org/10.1037/0033-2909.112.1.155',
+      },
+    ],
+  },
+  'rengine/nistHandbook': {
+    title: 'NIST/SEMATECH e-Handbook worked examples: t-tests and Levene’s test',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'NIST/SEMATECH e-Handbook 1.3.5.2, ZARR13.DAT: one-sample t-test against 5 and the 95% confidence interval of the mean',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm',
+      },
+      {
+        label:
+          'NIST/SEMATECH e-Handbook 1.3.5.3, AUTO83B.DAT: two-sample t-test with equal variances, each sample’s n, mean, SD and SE',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda353.htm',
+      },
+      {
+        label:
+          'NIST/SEMATECH e-Handbook 1.3.5.10, GEAR.DAT: Levene’s test based on the median (W on 9 and 90 df)',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda35a.htm',
+      },
+    ],
+  },
+  'rengine/nist': {
+    title: 'NIST Statistical Reference Datasets: certified results',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'NIST StRD, Longley (linear least squares): certified estimates, standard deviations, residual SD and R²',
+        url: 'https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/Longley.dat',
+      },
+      {
+        label:
+          'NIST StRD, SiRstv and AtmWtAg (one-way analysis of variance): certified ANOVA tables, R² and residual SD',
+        url: 'https://www.itl.nist.gov/div898/strd/anova/anova.html',
+      },
+      {
+        label:
+          'NIST StRD, Michelso, Mavro, Lew, PiDigits and NumAcc4 (univariate summary statistics): certified means and standard deviations',
+        url: 'https://www.itl.nist.gov/div898/strd/univ/homepage.html',
+      },
+    ],
+  },
   'rengine/regression': native(
     'Regression (linear, GLM, ordinal, multinomial, censored, survival, zero-inflated and hurdle counts)',
     'Regression',

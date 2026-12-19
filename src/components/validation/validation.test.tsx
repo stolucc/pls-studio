@@ -237,8 +237,8 @@ describe('the Analyses tab', () => {
     expect(text).toContain('Binomial, complementary log-log link');
     expect(text).toContain('regression:binomial:cloglog');
     expect(host.querySelectorAll('.evidence-row').length).toBe(Object.keys(CARD_EVIDENCE).length);
-    // ESEM's method check is in the record; the cloglog test is newer than it.
-    expect(row('model:cbsem:esem').textContent).toContain('1 check, 1 compared; 2 pending');
+    // ESEM's method check and Mplus example 5.25 (an ESEM model) are in the record; the cloglog test is newer.
+    expect(row('model:cbsem:esem').textContent).toContain('2 checks, 3 compared; 4 pending');
     expect(row('regression:binomial:cloglog').textContent).toContain(
       'evidence pending regeneration',
     );
@@ -265,9 +265,9 @@ describe('the Analyses tab', () => {
   it('matches checks by the card ids they carry and by the manifest’s references', () => {
     const e = CARD_EVIDENCE['model:cbsem:esem'];
     expect(checkIsFor('model:cbsem:esem', e, evidence.checks[2])).toBe(true);
-    expect(checkIsFor('model:cbsem:esem', e, evidence.checks[0])).toBe(false);
+    expect(checkIsFor('model:cbsem:esem', e, evidence.checks[1])).toBe(false);
     expect(
-      checkIsFor('model:cbsem:esem', e, { ...evidence.checks[0], cards: ['model:cbsem:esem'] }),
+      checkIsFor('model:cbsem:esem', e, { ...evidence.checks[1], cards: ['model:cbsem:esem'] }),
     ).toBe(true);
     const rows = coverage(null, ['run', 'regression'], () => 'T');
     expect(rows.map((r) => r.key).slice(0, 2)).toEqual(['run', 'regression']);

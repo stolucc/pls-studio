@@ -51,7 +51,9 @@ import { DFI_FUNCTIONS } from '../rengine/dfi';
 import { GLMM_FAMILIES } from '../rengine/glmm';
 import { CARD_EVIDENCE, evidenceClass, splitFeature } from './cards';
 import { FEATURES } from './features';
-import type { Evidence } from './types';
+import type { Check, Evidence } from './types';
+import { checkIsFor } from './coverage';
+import { VERIFIED } from './verified';
 import { cases } from '../engine/validationHarness';
 import { evidenceKinds } from './useEvidence';
 
@@ -232,6 +234,28 @@ describe('the per-analysis evidence manifest', () => {
         expect(existsSync(join(root, u.file)), `${k}: ${u.file}`).toBe(true);
         expect(u.reference.length, k).toBeGreaterThan(0);
       }
+  });
+
+  it('ticks in the verification ledger only entries the manifest has', () => {
+    expect(Object.keys(VERIFIED).filter((k) => !CARD_EVIDENCE[k])).toEqual([]);
+  });
+
+  it('backs each independently verified entry with its test and a published check among its evidence', () => {
+    const published = (c: Check) =>
+      c.level === 'published' || c.sources.some((x) => x.level === 'published');
+    for (const [k, e] of entries) {
+      if (!e.verified) continue;
+      expect(e.verified.length, `${k}: verified with no source`).toBeGreaterThan(0);
+      for (const v of e.verified) {
+        expect(v.citation.trim(), k).not.toBe('');
+        expect(existsSync(join(root, v.test)), `${k}: ${v.test}`).toBe(true);
+      }
+      if (!evidence) continue;
+      expect(
+        evidence.checks.some((c) => published(c) && checkIsFor(k, e, c)),
+        `${k}: no published check among its evidence in public/validation.json`,
+      ).toBe(true);
+    }
   });
 
   it(`has at most ${TODO_MAX} gaps (lower TODO_MAX when one is closed)`, () => {

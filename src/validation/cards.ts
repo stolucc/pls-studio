@@ -6,6 +6,8 @@
 // Evidence is named, not typed in: examples graded against a reference (record.ts against()), validated test files
 // (features.ts: their checks in public/validation.json), or plain unit tests against a reference.
 
+import { VERIFIED } from './verified';
+
 /** `key::text`: the checks of a FEATURES test file whose test names contain `text`. */
 export type FeatureRef = string;
 
@@ -24,6 +26,24 @@ export interface CardEvidence {
   todo?: string;
   /** What the evidence covers, or leaves out. */
   note?: string;
+  /**
+   * The independent verification (begun 2026-12-19): the textbook worked examples or other independently documented
+   * results (a published table, another program's printed output) this entry reproduces, each with where it is
+   * printed and the test that reproduces it. Agreeing with the R package the app calls, on the same input, is not
+   * enough: it repeats the package's conventions and the app's choice of input (the pooled within-group N passed that
+   * way and was wrong). Absent: not verified yet. cards.test.ts requires a published check among the entry's evidence.
+   */
+  verified?: VerifiedBy[];
+  /** Approaches textbooks differ on, and which of them the app offers as options. */
+  alternatives?: string;
+}
+
+/** A textbook or independent result an entry reproduces. */
+export interface VerifiedBy {
+  /** The source and the place in it: "Bollen (1989), Table 8.2". */
+  citation: string;
+  /** The test that reproduces it (a path from the repository root). */
+  test: string;
 }
 
 /** `modes`: a card whose evidence is that of its modes. */
@@ -51,7 +71,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   screen: ft('rengine/screen::distributions', 'analyses/cards'),
   explore: {
     examples: ['nortest-toothgrowth'],
-    features: ['rengine/explore', 'analyses/charts::density and Q-Q'],
+    features: ['rengine/explore', 'analyses/charts::density and Q-Q', 'rengine/nist::univariate'],
     note: 'Descriptives against psych::describe(type = 2), quantile(type = 7 and 6), shapiro.test, nortest and table() (scripts/validation/explore.R); the density and Q-Q plots against bw.nrd0, the exact Gaussian kernel estimate, qqnorm and qqline (scripts/validation/charts.R).',
   },
   missingdata: { examples: ['mplus-ex11.2', 'misty-airquality-mcar'] },
@@ -78,11 +98,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/screen::case influence'],
     note: 'Exact (refits) and approximate (influence_stat) case influence against semfindr.',
   },
-  ttest: {},
+  ttest: { features: ['rengine/nistHandbook::two-sample t-test'] },
   'ttest:independent': {
     title: 'Independent samples (Student, Welch, Mann–Whitney)',
     examples: ['stats-ttest-mtcars', 'effectsize-mtcars', 'toster-sleep'],
-    features: ['rengine/tests::independent samples', 'rengine/effects::independent samples'],
+    features: [
+      'rengine/tests::independent samples',
+      'rengine/effects::independent samples',
+      'rengine/nistHandbook::two-sample t-test',
+    ],
     note: 'Effect sizes against effectsize, equivalence tests against TOSTER’s t_TOST (scripts/validation/effects.R).',
   },
   'ttest:paired': {
@@ -93,7 +117,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'ttest:one': {
     title: 'One sample against a test value',
     examples: ['stats-ttest-sleep-one'],
-    features: ['rengine/tests::one sample', 'rengine/effects::one sample'],
+    features: [
+      'rengine/tests::one sample',
+      'rengine/effects::one sample',
+      'rengine/nistHandbook::one-sample t-test',
+    ],
   },
   'ttest:trimmed': {
     title: 'Trimmed means: Yuen’s tests, the one-sample trimmed-mean t-test (WRS2)',
@@ -115,6 +143,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/tests::two-way',
       'rengine/tests::one-way',
+      'rengine/nist::analysis of variance',
+      'rengine/nistHandbook::Levene',
       'rengine/tests::ANCOVA',
       'rengine/effects::ANOVA',
       'rengine/nonparametric::Dunn',
@@ -152,7 +182,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Against afex::aov_car with emmeans, afex’s default multivariate model (scripts/validation/emm.R).',
   },
   manova: { examples: ['stats-manova-plastic'], features: ['rengine/tests::MANOVA'] },
-  correlation: {},
+  correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',
     features: ['rengine/robust::bootstrap interval and permutation test of every pair'],
@@ -164,7 +194,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'correlation:pearson': {
     title: 'Pearson correlations',
     examples: ['stats-correlation-judges'],
-    features: ['rengine/tests::correlations, every pair', 'rengine/effects::pearson'],
+    features: [
+      'rengine/tests::correlations, every pair',
+      'rengine/effects::pearson',
+      'rengine/anscombe::Pearson',
+    ],
   },
   'correlation:spearman': {
     title: 'Spearman rank correlations',
@@ -309,7 +343,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'mplus-ex6.23',
       'mplus-ex6.24',
     ],
-    features: ['rengine/regression::Durbin', 'rengine/regression::hierarchical'],
+    features: [
+      'rengine/regression::Durbin',
+      'rengine/regression::hierarchical',
+      'rengine/nist::Longley',
+      'rengine/anscombe::simple regression',
+    ],
     note: 'mplus-ex3.9: random slope (TYPE = RANDOM). Durbin–Watson: lmtest::dwtest (scripts/validation/durbin_watson.R). Hierarchical blocks (R² change, F change), standardised β, part and partial correlations, tolerance and case diagnostics: lm, ppcor, car::vif and influence.measures on ?swiss (scripts/validation/regression_extras.R).',
   },
   'regression:binomial': {
@@ -327,7 +366,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['stats-dobson', 'faraway-gala', 'mplus-ex3.7', 'mplus-ex3.8part1', 'mplus-ex7.25'],
     note: 'mplus-ex3.8part1, ex7.25: the zero-inflated Poisson as Mplus writes it.',
   },
-  'regression:negbin': { title: 'Negative binomial', examples: ['mass-quine', 'mplus-ex3.8part2'] },
+  'regression:negbin': {
+    title: 'Negative binomial',
+    examples: ['mass-quine', 'mplus-ex3.8part2'],
+  },
   'regression:gamma': { title: 'Gamma', examples: ['stats-clotting'] },
   'regression:ordinal': { title: 'Ordinal (proportional odds, logit)', examples: ['mass-housing'] },
   'regression:ordinal:probit': {
@@ -380,6 +422,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'pcor:kendall': { title: 'Kendall partial correlations', features: ['rengine/pcor::kendall'] },
   pwr: {
     examples: ['pwr-cohen'],
+    features: ['rengine/cohenPower'],
     note: 'A priori N, achieved power and sensitivity against pwr in desktop R (scripts/validation/pwr.R).',
   },
   'pwr:t1': {
@@ -388,7 +431,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:t2': {
     title: 't-test, two independent samples (pwr.t.test)',
-    features: ['rengine/pwr::t2_'],
+    features: ['rengine/pwr::t2_', 'rengine/cohenPower::Mean difference'],
   },
   'pwr:paired': {
     title: 't-test, paired (pwr.t.test)',
@@ -396,7 +439,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:anova': {
     title: 'One-way ANOVA (pwr.anova.test)',
-    features: ['rengine/pwr::anova_'],
+    features: ['rengine/pwr::anova_', 'rengine/cohenPower::One-way ANOVA'],
   },
   'pwr:p1': {
     title: 'One proportion (pwr.p.test)',
@@ -404,19 +447,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:p2': {
     title: 'Two proportions (pwr.2p.test)',
-    features: ['rengine/pwr::p2_'],
+    features: ['rengine/pwr::p2_', 'rengine/cohenPower::Difference of proportions'],
   },
   'pwr:r': {
     title: 'Correlation (pwr.r.test)',
-    features: ['rengine/pwr::r_'],
+    features: ['rengine/pwr::r_', 'rengine/cohenPower::Significance of r'],
   },
   'pwr:chisq': {
     title: 'Chi-square test (pwr.chisq.test)',
-    features: ['rengine/pwr::chisq_'],
+    features: ['rengine/pwr::chisq_', 'rengine/cohenPower::χ² with'],
   },
   'pwr:f2': {
     title: 'Multiple regression, f² (pwr.f2.test)',
-    features: ['rengine/pwr::f2_'],
+    features: ['rengine/pwr::f2_', 'rengine/cohenPower::Multiple R'],
   },
   km: {
     examples: ['survival-aml'],
@@ -1273,17 +1316,60 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['lavaan-hs', 'lavaan-poldem', 'mplus-ex5.1', 'kline-roth'],
     features: ['rengine/lavaan'],
   },
+  'model:cbsem:convention:wishart': {
+    title: 'CB-SEM, χ² with N − 1 (Wishart likelihood: LISREL, EQS, Amos)',
+    examples: [
+      'bollen-ses',
+      'bollen-ses-error',
+      'bollen-morale',
+      'eqs-werts',
+      'eqs-bagozzi',
+      'eqs-olsson',
+    ],
+  },
+  'model:cbsem:convention:asGiven': {
+    title: 'CB-SEM, χ² with N and the covariance matrix as given (sample.cov.rescale = FALSE)',
+    examples: ['kline-roth', 'kline-romney-somatic', 'kline-romney-medical'],
+    note: 'Only χ² is printed in the book; it is the quantity the convention changes (the estimates against desktop lavaan).',
+  },
+  'model:cbsem:information:observed': {
+    title: 'CB-SEM, standard errors from the observed information (Mplus’s default for ML)',
+    examples: ['mplus-ex5.1'],
+  },
+  'model:cbsem:information:expected': {
+    title: 'CB-SEM, standard errors from the expected information (lavaan’s default for ML)',
+    examples: ['lavaan-hs', 'lavaan-poldem'],
+    note: 'Not verified independently yet: the lavaan tutorial is the package’s own output; needs a LISREL or EQS printout with standard errors.',
+  },
+  'model:cbsem:pooledWithin': {
+    title:
+      'CB-SEM, one model on several groups’ matrices: the pooled within-group matrix with N − G (Muthén 1994)',
+    features: ['rengine/pooledWithin'],
+    unit: [
+      {
+        file: 'src/engine/cbPooledWithin.test.ts',
+        reference:
+          'lavaan, likelihood = "wishart" with N − G + 1 (scripts/validation/pooled_within.R)',
+      },
+    ],
+    note: 'Not verified independently yet: the formula is Muthén’s (1994), the numbers lavaan’s; needs a published pooled-within example (Muthén 1994; Hox, Moerbeek & van de Schoot, ch. 14).',
+  },
   'model:cbsem:estimator:MLM': {
     title: 'CB-SEM, MLM (Satorra–Bentler)',
     features: ['rengine/lavaan'],
   },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
-  'model:cbsem:estimator:MLR': { title: 'CB-SEM, MLR', features: ['rengine/lavaan'] },
+  'model:cbsem:estimator:MLR': {
+    title: 'CB-SEM, MLR',
+    examples: ['mplus-ex9.1a', 'mplus-ex9.6'],
+    features: ['rengine/lavaan'],
+  },
   'model:cbsem:estimator:GLS': { title: 'CB-SEM, GLS', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:ULS': { title: 'CB-SEM, ULS', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },
   'model:cbsem:estimator:WLSMV': {
     title: 'CB-SEM, WLSMV (ordinal indicators)',
+    examples: ['mplus-ex3.4', 'mplus-ex5.2', 'mplus-ex5.3', 'mplus-ex5.16'],
     features: ['rengine/categorical', 'rengine/ordinalFit'],
   },
   'model:cbsem:estimator:2SLS': {
@@ -1303,7 +1389,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:missing:fiml': { title: 'Missing values: FIML', features: ['rengine/categorical'] },
   'model:missing:mi': {
     title: 'Missing values: multiple imputation',
-    examples: ['mice-nhanes', 'lavaanmi-hs'],
+    examples: ['mice-nhanes', 'lavaanmi-hs', 'mplus-ex11.5', 'mplus-ex11.6'],
     features: ['rengine/mi'],
   },
   'model:missing:pairwise': {
@@ -1324,7 +1410,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:interaction:lms': {
     title: 'Latent interactions: LMS (modsem)',
-    examples: ['modsem-oneint'],
+    examples: ['modsem-oneint', 'mplus-ex5.13'],
     features: ['rengine/modsem', 'rengine/modsemBoot'],
   },
   'model:interaction:qml': {
@@ -1338,17 +1424,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:multigroup': {
     title: 'Multiple groups and invariance',
-    examples: ['lavaan-hs-groups'],
+    examples: ['lavaan-hs-groups', 'mplus-ex5.14', 'mplus-ex5.15', 'mplus-ex5.18'],
     features: ['rengine/multigroup', 'rengine/groupBoot'],
   },
   'model:cbsem:twolevel': {
     title: 'Two-level SEM',
-    examples: ['lavaan-twolevel'],
+    examples: ['lavaan-twolevel', 'mplus-ex9.1a', 'mplus-ex9.6', 'mplus-ex9.12'],
     features: ['rengine/twolevel'],
   },
   'model:cbsem:esem': {
     title: 'ESEM and bifactor rotations',
-    examples: ['lavaan-hs-esem'],
+    examples: ['lavaan-hs-esem', 'mplus-ex4.1part2', 'mplus-ex5.24', 'mplus-ex5.25'],
     features: ['rengine/esem', 'examples/bifactor'],
   },
   'model:cbsem:complex': {
@@ -1358,7 +1444,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:weights': { title: 'Sampling weights', features: ['rengine/weights'] },
   'model:cbsem:means': {
     title: 'Mean structures',
-    examples: ['lavaan-hs-means'],
+    examples: ['lavaan-hs-means', 'mplus-ex3.11', 'mplus-ex5.1'],
     features: ['rengine/means'],
   },
   'model:cbsem:constraints': {
@@ -1461,6 +1547,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'builtin:nonnormal': { title: 'Non-normal data (Vale–Maurelli)', features: ['engine/nonnormal'] },
   'builtin:stats': { title: 'Distributions (t, χ²)', features: ['engine/stats'] },
 };
+
+// The independent verification (verified.ts) on the entries it ticks.
+for (const [key, tick] of Object.entries(VERIFIED))
+  if (CARD_EVIDENCE[key]) CARD_EVIDENCE[key] = { ...CARD_EVIDENCE[key], ...tick };
 
 /** The class of an entry's evidence: the strongest kind it names. */
 export function evidenceClass(e: CardEvidence): EvidenceClass {
