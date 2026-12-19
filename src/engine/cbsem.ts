@@ -27,6 +27,7 @@ import type { Dataset, MissingTreatment, ModelSpec } from './types';
 import type { AdmissibilityInfo } from './admissibility';
 import { interactionName, LAVAAN_MISSING } from './types';
 import { scoreProxies, type ScoreProxy } from './proxy';
+import { pooledGroups, pooledNote } from '../data/moments';
 
 export type CbParamKind = 'loading' | 'regression' | 'hoLoading' | 'lvcov' | 'residual' | 'rescov';
 
@@ -1164,6 +1165,11 @@ export interface CbInput {
   moderations: CbModeration[];
   /** Warnings about the data step (mean replacement refused). */
   warnings: string[];
+  /**
+   * A pooled within-group matrix of G groups: n is then N − G (the degrees of freedom left after the groups'
+   * means), and the result reports the real N, the number of cases.
+   */
+  pooled?: { cases: number; groups: number };
 }
 
 function rawInput(
@@ -1220,9 +1226,15 @@ function matrixInput(data: Dataset, spec: ModelSpec): CbInput {
     if (i < 0) throw new Error(`Indicator "${nm}" is not in the covariance matrix.`);
     return i;
   });
-  const n = mom.n;
-  if (!(n > 2)) throw new Error('The covariance matrix needs a sample size N.');
-  const SN = idx.map((a) => idx.map((b) => (mom.S[a][b] * (n - 1)) / n));
+  if (!(mom.n > 2)) throw new Error('The covariance matrix needs a sample size N.');
+  // Several groups pooled (S the pooled within-group matrix, divisor N − G): fitted with N − G degrees of freedom
+  // and the matrix as given, lavaan's likelihood = "wishart" with sample.nobs = N − G + 1 (Muthén 1994).
+  const groups = pooledGroups(mom);
+  const n = groups ? mom.n - groups : mom.n;
+  if (!(n > 2)) throw new Error('The pooled covariance matrix needs more cases than groups.');
+  const SN = groups
+    ? idx.map((a) => idx.map((b) => mom.S[a][b]))
+    : idx.map((a) => idx.map((b) => (mom.S[a][b] * (n - 1)) / n));
   const p0 = data.names.length;
   const pos = (i: number, j: number) => {
     const hi = Math.max(i, j),
@@ -1235,7 +1247,17 @@ function matrixInput(data: Dataset, spec: ModelSpec): CbInput {
         pairs.map(([c, d]) => mom.nacov![pos(idx[a], idx[b])][pos(idx[c], idx[d])]),
       )
     : null;
-  return { cm, cols: null, SN, n, gamma: () => G, dropped: 0, moderations: [], warnings: [] };
+  return {
+    cm,
+    cols: null,
+    SN,
+    n,
+    gamma: () => G,
+    dropped: 0,
+    moderations: [],
+    warnings: [],
+    ...(groups ? { pooled: { cases: mom.n, groups } } : {}),
+  };
 }
 
 // ---------- test statistics and fit indices ----------
@@ -1274,6 +1296,9 @@ function fitIndices(
   n: number,
   estimator: CbEstimator,
   ts: TestStats,
+  // the sample size of the log-likelihood, AIC and BIC: n, but N − G + 1 for a pooled within-group matrix
+  // (lavaan's sample.nobs there, so that both engines report the same values)
+  nLogl = n,
 ): CbFit {
   const p = cm.p;
   const npar = cm.params.length;
@@ -1318,13 +1343,13 @@ function fitIndices(
     let trc = 0;
     const inv = invertPD(cholesky(Sig)!);
     for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) trc += S[i][j] * inv[j][i];
-    logl = (-n / 2) * (p * Math.log(2 * Math.PI) + core.logDetSigma + trc);
+    logl = (-nLogl / 2) * (p * Math.log(2 * Math.PI) + core.logDetSigma + trc);
     // fixed.x: lavaan reports the likelihood conditional on the covariates, i.e. minus
     // the (saturated) marginal likelihood of x.
     if (kx > 0) {
       const xi = cm.covariates.map((j) => cm.m.blocks[j][0]);
       const Sxx = xi.map((a) => xi.map((b) => S[a][b]));
-      logl -= (-n / 2) * (kx * Math.log(2 * Math.PI) + logDetPD(cholesky(Sxx)!) + kx);
+      logl -= (-nLogl / 2) * (kx * Math.log(2 * Math.PI) + logDetPD(cholesky(Sxx)!) + kx);
     }
   }
   const fit: CbFit = {
@@ -1343,7 +1368,7 @@ function fitIndices(
     logl,
     npar,
     aic: -2 * logl + 2 * npar,
-    bic: -2 * logl + npar * Math.log(n),
+    bic: -2 * logl + npar * Math.log(nLogl),
   };
 
   if (ts.trU !== undefined && df > 0) {
@@ -1915,6 +1940,7 @@ export function estimateCb(
   const Sc = S.map((r, i) => r.map((v, j) => v / Math.sqrt(S[i][i] * S[j][j])));
   const htmtChecks = htmtChecked(m, Sc);
   notes.push(...htmtChecks.notes);
+  if (input.pooled) notes.push(pooledNote(input.pooled.cases, input.pooled.groups));
   const residualCor = S.map((r, i) =>
     r.map(
       (v, j) =>
@@ -1923,14 +1949,14 @@ export function estimateCb(
   );
 
   return {
-    n,
+    n: input.pooled ? input.pooled.cases : n,
     iterations: core.iterations,
     converged: core.converged,
     constructs: m.constructs,
     indicators: m.indicatorNames.map((nm, i) => ({ name: nm, construct: m.indicatorConstruct[i] })),
     estimator,
     estimates,
-    fit: fitIndices(cm, S, core, n, estimator, ts),
+    fit: fitIndices(cm, S, core, n, estimator, ts, input.pooled ? n + 1 : n),
     r2Indicators,
     r2Constructs,
     stdLoadings: st.stdLoadings,

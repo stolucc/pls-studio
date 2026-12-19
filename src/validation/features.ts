@@ -325,6 +325,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/twolevel': native('Two-level SEM', 'CB-SEM', ['lavaan'], {
     label: 'lavaan called directly in the same R',
   }),
+  'rengine/pooledWithin': native(
+    'A pooled within-group matrix: N − G degrees of freedom (Muthén 1994)',
+    'CB-SEM',
+    ['lavaan'],
+    script('pooled_within.R', 'desktop lavaan, likelihood = "wishart" with N − G + 1'),
+  ),
   'rengine/rsem': native('Robust ML (rsem)', 'CB-SEM', ['rsem'], script('rsem.R', 'desktop rsem')),
   'rengine/weights': native(
     'Sampling weights',

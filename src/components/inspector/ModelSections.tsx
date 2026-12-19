@@ -9,6 +9,7 @@ import { IconAlert } from '../icons';
 import { switchMethod } from '../../methodSwitch';
 import { exportRScript } from '../../io';
 import { processGraph } from '../../process/fromModel';
+import { pooledGroups } from '../../data/moments';
 
 // The sections of the model inspector (Inspector.tsx), each reading the store for what it shows.
 
@@ -621,34 +622,47 @@ export function EstimatorOptions() {
           </label>
         </div>
       )}
-      {['ML', 'MLM', 'MLMV', 'MLR'].includes(settings.estimator) && (
+      {pooledGroups(data?.moments) > 0 && !model.multigroup && (
         <div className="field" style={{ marginTop: 8 }}>
-          <label htmlFor="cb-convention">Sample size in χ²</label>
-          <select
-            id="cb-convention"
-            className="select"
-            disabled={readOnlyChecks}
-            value={sampleSizeConvention}
-            onChange={(e) => setConvention(e.target.value as 'lavaan' | 'wishart' | 'asGiven')}
-          >
-            <option value="lavaan">N (lavaan, Mplus)</option>
-            <option value="wishart">
-              N − 1, Wishart likelihood (LISREL, EQS, Amos, the sem package)
-            </option>
-            {data?.moments && (
-              <option value="asGiven">
-                N, the covariance matrix as given (sample.cov.rescale = FALSE)
-              </option>
-            )}
-          </select>
+          <div className="section-title">Sample size in χ²</div>
           <div className="hint">
-            Programs differ in whether χ² uses N or N − 1 and whether a covariance matrix is
-            rescaled to its maximum-likelihood version; choose the convention of the program whose
-            results you reproduce. Estimates of coefficients and loadings are the same; χ² and
-            variances differ by a factor near N / (N − 1).
+            The dataset pools {pooledGroups(data?.moments)} groups’ matrices within groups: χ² and
+            standard errors use N − G = {data!.moments!.n - pooledGroups(data?.moments)} degrees of
+            freedom with the Wishart likelihood, as each group’s mean used one (Muthén 1994). N
+            stays {data!.moments!.n}, the number of cases. A multiple-group model fits each group’s
+            own matrix instead.
           </div>
         </div>
       )}
+      {['ML', 'MLM', 'MLMV', 'MLR'].includes(settings.estimator) &&
+        !(pooledGroups(data?.moments) > 0 && !model.multigroup) && (
+          <div className="field" style={{ marginTop: 8 }}>
+            <label htmlFor="cb-convention">Sample size in χ²</label>
+            <select
+              id="cb-convention"
+              className="select"
+              disabled={readOnlyChecks}
+              value={sampleSizeConvention}
+              onChange={(e) => setConvention(e.target.value as 'lavaan' | 'wishart' | 'asGiven')}
+            >
+              <option value="lavaan">N (lavaan, Mplus)</option>
+              <option value="wishart">
+                N − 1, Wishart likelihood (LISREL, EQS, Amos, the sem package)
+              </option>
+              {data?.moments && (
+                <option value="asGiven">
+                  N, the covariance matrix as given (sample.cov.rescale = FALSE)
+                </option>
+              )}
+            </select>
+            <div className="hint">
+              Programs differ in whether χ² uses N or N − 1 and whether a covariance matrix is
+              rescaled to its maximum-likelihood version; choose the convention of the program whose
+              results you reproduce. Estimates of coefficients and loadings are the same; χ² and
+              variances differ by a factor near N / (N − 1).
+            </div>
+          </div>
+        )}
       {settings.estimator !== '2SLS' && (
         <label className="check" style={{ marginTop: 8 }}>
           <input

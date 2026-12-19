@@ -399,6 +399,22 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       inputs$S <- pick(mo$S)
       inputs$N <- mo$n
       if (!is.null(mo$means)) inputs$M <- pick_m(mo$means)
+      # Several groups' matrices, one model: S is the pooled within-group matrix (divisor N - G), fitted with N - G
+      # degrees of freedom (Muthen 1994): G is the number of groups (the call below). N stays the number of cases.
+      if (length(mo$groups) >= 2) {
+        if (!identical(req$estimator, "ML")) {
+          stop("A pooled within-group matrix is fitted by ML (N - G degrees of freedom); for other estimators fit a multiple-group model.")
+        }
+        if (identical(req$model$sampleCovRescale, FALSE)) {
+          stop("A pooled within-group matrix is fitted with N - G degrees of freedom (Wishart likelihood), not as given with N.")
+        }
+        inputs$G <- length(mo$groups)
+        # (the same text as the built-in engine's, src/data/moments.ts pooledNote)
+        ps_note(sprintf(
+          "Pooled within %d groups (N = %s): \u03c7\u00b2 and standard errors use N \u2212 G = %s degrees of freedom with the Wishart likelihood, as each group's mean used one (Muth\u00e9n 1994).",
+          inputs$G, format(mo$n), format(mo$n - inputs$G)
+        ))
+      }
     }
     robust_nacov <- req$estimator %in% c("MLM", "MLMV", "WLS") && !is.null(mo$nacov)
     if (robust_nacov) {
@@ -1344,6 +1360,9 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   # or a covariance matrix fitted as given with N (sample.cov.rescale = FALSE, as Kline's scripts).
   if (!is.null(req$model$likelihood)) {
     if (!identical(req$model$likelihood, "wishart")) stop("Invalid likelihood in the request.")
+  }
+  # (a pooled within-group matrix: always the Wishart likelihood, with N - G + 1 as the sample size)
+  if (!is.null(req$model$likelihood) || !is.null(inputs$G)) {
     extra <- paste0(extra, ", likelihood = \"wishart\"")
   }
   if (identical(req$model$sampleCovRescale, FALSE)) {
@@ -1456,7 +1475,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   # (with matrices, extra holds the group equalities of a stacked model and the bounds only: the rest was refused above)
   call <- if (matrix_input) {
     sprintf(
-      "fit <- sem(model, sample.cov = S, sample.nobs = N%s%s, estimator = \"%s\"%s)",
+      "fit <- sem(model, sample.cov = S, sample.nobs = %s%s%s, estimator = \"%s\"%s)",
+      if (is.null(inputs$G)) "N" else "N - G + 1",
       if (!is.null(inputs$NACOV)) ", NACOV = NACOV" else "",
       if (pass_m) ", sample.mean = M" else "",
       req$estimator,
@@ -1738,7 +1758,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     PS_TWOLEVEL_GROUPS_SE
   }
   # (the baseline lines travel separately: every other user of this body expects the fit call last)
-  body <- c(body, "model <- '", paste0("  ", lines), "'", call, wse$lines, twolevel_groups_se, wald)
+  pooled_lines <- if (!is.null(inputs$G)) {
+    c(
+      "# S pools the G groups' matrices within groups (divisor N - G): each group's mean used one degree of freedom.",
+      "# The Wishart likelihood with sample.nobs = N - G + 1 gives chi-square and standard errors on N - G (Muthen 1994);",
+      "# N is still the number of cases."
+    )
+  }
+  body <- c(body, "model <- '", paste0("  ", lines), "'", pooled_lines, call, wse$lines, twolevel_groups_se, wald)
   list(
     n = n, k0 = k0, comps = comps, is_cov = is_cov, ord_self = ord_self, lname = lname, mods = mods, means = means_on,
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,
@@ -2340,7 +2367,10 @@ ps_cb <- function(req_json, export = FALSE) {
       # How the standard errors were computed (lavaan's se option): standard, robust, cluster-robust, bootstrap.
       seType = as.character(fit@Options$se %||% "standard"),
       # Between clusters, n is the number of clusters.
-      n = if (is.null(g)) {
+      # (a pooled within-group matrix: the number of cases, not the N - G + 1 lavaan was given)
+      n = if (!is.null(b$inputs$G)) {
+        b$inputs$N
+      } else if (is.null(g)) {
         lavaan::lavInspect(fit, "nobs")
       } else if (between_block(g)) {
         ps_per_group(lavaan::lavInspect(fit, "nclusters"), group_of(g))

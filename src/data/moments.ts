@@ -25,6 +25,23 @@ export function pooledMoments(groups: MomentGroup[]): {
   return { S, n, ...(means ? { means } : {}) };
 }
 
+/**
+ * The number of groups G pooled into a dataset's matrix (0 for a single matrix). A single-group model fitted to a
+ * pooled within-group matrix uses N − G degrees of freedom with the Wishart likelihood: each group's mean took one
+ * (Muthén 1994; Stapleton in Hancock & Mueller 2013). The real N stays the number of cases.
+ */
+export function pooledGroups(m: MomentData | undefined): number {
+  return m?.groups && m.groups.length >= 2 ? m.groups.length : 0;
+}
+
+/** The note shown with a single-group fit to a pooled within-group matrix (the same text from both engines). */
+export function pooledNote(n: number, g: number): string {
+  return (
+    `Pooled within ${g} groups (N = ${n}): χ² and standard errors use N − G = ${n - g} degrees of freedom ` +
+    `with the Wishart likelihood, as each group's mean used one (Muthén 1994).`
+  );
+}
+
 /** A dataset's moments from its groups' matrices (S and n pooled). */
 export function momentsOfGroups(groups: MomentGroup[]): MomentData {
   return { ...pooledMoments(groups), groups };

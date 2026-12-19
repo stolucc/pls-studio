@@ -2,6 +2,7 @@
 // validateModel concatenates them in a fixed order (the order the issue list is shown in).
 import { BIFACTOR_ROTATIONS, LAVAAN_MISSING, type Dataset } from '../engine/types';
 import { processGraph } from '../process/fromModel';
+import { pooledGroups } from '../data/moments';
 import {
   constraintErrors,
   addToAdjacency,
@@ -804,6 +805,18 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
     );
   if (model.likelihood && model.sampleCovRescale === false)
     err('Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).');
+  // A single-group model on several groups' matrices is fitted to the pooled within-group matrix by ML with
+  // N − G degrees of freedom (Muthén 1994): no other estimator or convention has that rule.
+  if (pooledGroups(data?.moments) && !model.multigroup) {
+    if ((method.estimator ?? 'ML') !== 'ML')
+      err(
+        `This dataset pools ${pooledGroups(data?.moments)} groups’ matrices: a single-group model is fitted to the pooled within-group matrix by ML with N − G degrees of freedom (Muthén 1994). For ${method.estimator}, fit a multiple-group model (one matrix per group).`,
+      );
+    if (model.sampleCovRescale === false)
+      err(
+        'This dataset pools several groups’ matrices: the pooled within-group matrix is fitted with N − G degrees of freedom (Wishart likelihood), not as given with N.',
+      );
+  }
   if (model.sampleCovRescale === false && data && !data.moments)
     err('Fitting the covariance matrix as given applies to covariance-matrix input.');
   if (model.information === 'observed' && method.estimator === '2SLS')
