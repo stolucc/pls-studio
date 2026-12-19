@@ -40,6 +40,7 @@ import type { NcaPreset } from '../analyses/nca';
 import type { QcaPreset } from '../analyses/qca';
 import { c, CB, type ExConstruct, f, fan, items, v } from './define';
 import { MPLUS_EXAMPLES } from './mplus';
+import { BYRNE_EXAMPLES } from './byrne';
 import { CARD_EXAMPLES } from './cards';
 import { parseLavaanSyntax } from '../model/syntax';
 import { namesIn, parseExpr } from '../model/expr';
@@ -1629,6 +1630,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: CB('2SLS'),
   },
   ...MPLUS_EXAMPLES,
+  ...BYRNE_EXAMPLES,
   ...CARD_EXAMPLES,
   {
     id: 'bollen-union',

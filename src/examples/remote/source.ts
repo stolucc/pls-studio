@@ -49,6 +49,26 @@ export type RemoteData =
       file: string;
       page: string;
       reshape?: Reshape;
+    }
+  /**
+   * One data file inside a zip archive at a pinned URL (size and SHA-256 pinned: PINNED_FILES on the server, which
+   * passes it through because the host sends no CORS header), read as Mplus reads it: with the input's FORMAT
+   * (fixed format, convert.ts fixedFormatCsv) or, without one, as free format; NAMES as given, `missing` the input's
+   * MISSING codes. A book's companion archive: each example names its own member.
+   */
+  | {
+      kind: 'pinnedFile';
+      key: string;
+      url: string;
+      bytes: number;
+      sha256: string;
+      member: string;
+      names: string[];
+      format?: string;
+      missing?: number[];
+      file: string;
+      page: string;
+      reshape?: Reshape;
     };
 
 /** The Mplus User's Guide files (statmodel.com/usersguide/...): the only paths the server and the helper pass through. */
@@ -157,5 +177,79 @@ export const RELIGION_DATA: RemoteData = {
     suffix: '_c',
   },
 };
+/** Byrne (2012), Structural Equation Modeling with Mplus: the publisher's companion archive of the book's data files. */
+export const BYRNE_ZIP = {
+  key: 'byrne-mplus',
+  url: 'https://asset.routledge.com/rt-media/pp/resources/mplus/9781848728394.zip',
+  bytes: 203196,
+  sha256: 'f3b994fcf1540f3fa4f3f8a382d7956829458ee2ce0cb96609b167105db4c176',
+  page: 'https://www.routledge.com/Structural-Equation-Modeling-with-Mplus-Basic-Concepts-Applications-and-Programming/Byrne/p/book/9781848728394',
+} as const;
+
+/**
+ * One of Byrne's (2012) data files, read with the book's DATA and VARIABLE commands (its FORMAT, NAMES and MISSING),
+ * downloaded from the publisher when the example opens: Routledge states no licence for redistribution.
+ */
+export const byrneData = (
+  member: string,
+  names: string[],
+  opts: { format?: string; missing?: number[]; reshape?: Reshape } = {},
+): RemoteData => ({
+  kind: 'pinnedFile',
+  key: BYRNE_ZIP.key,
+  url: BYRNE_ZIP.url,
+  bytes: BYRNE_ZIP.bytes,
+  sha256: BYRNE_ZIP.sha256,
+  member,
+  names,
+  ...(opts.format ? { format: opts.format } : {}),
+  ...(opts.missing ? { missing: opts.missing } : {}),
+  file: `byrne/${member.replace(/\.dat$/i, '').toLowerCase()}.csv`,
+  page: BYRNE_ZIP.page,
+  ...(opts.reshape ? { reshape: opts.reshape } : {}),
+});
+
+/** Byrne's chapter 3 data: 265 grade-7 students, the 16 SDQ-II academic self-concept items among 46 columns. */
+export const BYRNE_ASC7 = byrneData(
+  'asc7indm.dat',
+  [
+    ...['08', '18', '28', '38', '48', '58', '01', '11', '21', '31', '41', '51'],
+    ...['06', '16', '26', '36', '46', '56', '03', '13', '23', '33', '43', '53'],
+  ]
+    .map((n) => `SPPCN${n}`)
+    .concat(
+      [
+        '01',
+        '13',
+        '25',
+        '37',
+        '04',
+        '16',
+        '28',
+        '40',
+        '10',
+        '22',
+        '34',
+        '46',
+        '07',
+        '19',
+        '31',
+        '43',
+      ].map((n) => `SDQ2N${n}`),
+      ['MASTENG1', 'MASTMAT1', 'TENG1', 'TMAT1', 'SENG1', 'SMAT1'],
+    ),
+  { format: '40F1.0,X,6F2.0' },
+);
+
+/** Byrne's chapter 4 data: 372 male elementary teachers (the calibration group), the 22 Maslach Burnout Inventory items. */
+export const BYRNE_ELEMM1 = byrneData(
+  'ELEMM1.DAT',
+  Array.from({ length: 22 }, (_, i) => `ITEM${i + 1}`),
+  { format: '22F1.0' },
+);
+
+/** The Byrne data files the examples use (each from the one pinned archive). */
+export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1];
+
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
-export const PINNED_SOURCES: RemoteData[] = [RELIGION_DATA];
+export const PINNED_SOURCES: RemoteData[] = [RELIGION_DATA, ...BYRNE_SOURCES];

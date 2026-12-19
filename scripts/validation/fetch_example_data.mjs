@@ -13,6 +13,8 @@
 //   .cache/snijders/religion.csv each pinned zip archive of two tables (PINNED_SOURCES), checked against its SHA-256
 //                                and merged as the app merges them (src/examples/remote/tables.ts); the archive in
 //                                .cache/<dir>/src/.
+//   .cache/byrne/<file>.csv      each data file of a pinned book archive (PINNED_SOURCES, pinnedFile: Byrne 2012),
+//                                read with its FORMAT as the app reads it; the archive in .cache/byrne/src/.
 //
 // The conversion is the app's own (src/examples/remote/convert.ts), so this script is the single source of the cache.
 // Reshapes (ex6.19's person-period data, ex9.16's DATA WIDETOLONG) are applied in code after loading, by the app and
@@ -28,7 +30,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { freeFormatCsv, latin1, mplusInput } from '../../src/examples/remote/convert.ts';
+import {
+  fixedFormatCsv,
+  freeFormatCsv,
+  latin1,
+  mplusInput,
+} from '../../src/examples/remote/convert.ts';
 import { mergeTablesCsv } from '../../src/examples/remote/tables.ts';
 import { zipEntries, zipEntry } from '../../src/examples/remote/unzip.ts';
 import {
@@ -160,8 +167,9 @@ async function osfSource(r) {
   return write(out, json, `${r.file}: ${r.fileName} (${r.download})`);
 }
 
-/** A pinned zip archive of two tables: the archive must be the pinned one (SHA-256); no redirect is followed. */
+/** A pinned zip archive: two tables (pinnedZip) or one data file read as Mplus reads it (pinnedFile); the archive must be the pinned one (SHA-256); no redirect is followed. */
 async function pinnedSource(r) {
+  if (r.kind === 'pinnedFile') return pinnedFileSource(r);
   const out = join(CACHE, r.file);
   const name = r.url.split('/').pop();
   const bytes = new Uint8Array(await raw(join(dirname(out), 'src'), name, r.url));
@@ -178,6 +186,27 @@ async function pinnedSource(r) {
     r.level2,
   ]);
   return write(out, csv, `${r.file}: ${rows} rows (${r.url})`);
+}
+
+/** One data file of a pinned archive (a book's companion zip), converted as the app converts it (load.ts pinnedFileCsv). */
+async function pinnedFileSource(r) {
+  const out = join(CACHE, r.file);
+  const name = r.url.split('/').pop();
+  const bytes = new Uint8Array(await raw(join(dirname(out), 'src'), name, r.url));
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (hash !== r.sha256) throw new Error(`${name}: SHA-256 ${hash}, not the pinned ${r.sha256}`);
+  const want = r.member.toLowerCase();
+  const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop().toLowerCase() === want);
+  if (!entry) throw new Error(`${name} has no ${r.member}`);
+  const text = latin1(await zipEntry(bytes, entry[1]));
+  const { csv, rows } = r.format
+    ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], r.member)
+    : freeFormatCsv(text, r.names, r.missing ?? [], r.member);
+  return write(
+    out,
+    csv,
+    `${r.file}: ${rows} rows, ${r.names.length} columns (${r.member} in ${r.url})`,
+  );
 }
 
 const keys = [...new Set([...(only ? [] : mplusKeys()), ...named])].sort((a, b) =>

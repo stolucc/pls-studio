@@ -8,7 +8,15 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { expandNames, freeFormatCsv, latin1, mplusCsv, mplusInput } from './convert';
+import {
+  expandNames,
+  fixedFormatCsv,
+  freeFormatCsv,
+  latin1,
+  mplusCsv,
+  mplusInput,
+  parseFortranFormat,
+} from './convert';
 import { testTimeout } from '../../testTimeout';
 
 const SYN1_INP =
@@ -138,4 +146,60 @@ describe.skipIf(!python || !inputs.length)('every cached Mplus example', () => {
     },
     testTimeout(120_000),
   );
+});
+
+describe('fixed format (Mplus FORMAT IS …)', () => {
+  it('reads Byrne’s formats: one column per item, a skipped column, two-column fields', () => {
+    // asc7indm.dat's format (Byrne 2012, ch. 3) on its first line
+    const line = '3433333413342233233333336546344626156666 3313 4 4 6 9';
+    const names = Array.from({ length: 46 }, (_, i) => `v${i + 1}`);
+    const { csv, rows } = fixedFormatCsv(line + '\n', '40F1.0,X,6F2.0', names);
+    expect(rows).toBe(1);
+    const row = csv.split('\n')[1].split(',');
+    expect(row.slice(0, 4)).toEqual(['3', '4', '3', '3']);
+    expect(row.slice(38, 46)).toEqual(['6', '6', '33', '13', '4', '4', '6', '9']);
+  });
+
+  it('reads a case over two lines (/) and fields with their own decimal point', () => {
+    // ELEMIND1.DAT's format (Byrne 2012, ch. 9): 19 fields on the first line, 13 on the second
+    const dat =
+      '1.001.003.673.501.001.003.003.673.674.006.006.006.006.006.006.004.004.004.00    \n' +
+      '2.002.253.401.252.801.331.331.671.001.006.806.506.67                            \n';
+    const names = Array.from({ length: 32 }, (_, i) => `x${i + 1}`);
+    const { csv, rows } = fixedFormatCsv(dat, '(19F4.2/13F4.2)', names);
+    expect(rows).toBe(1);
+    const row = csv.trim().split('\n')[1].split(',');
+    expect(row.length).toBe(32);
+    expect(row.slice(0, 3)).toEqual(['1.00', '1.00', '3.67']);
+    expect(row.slice(19, 22)).toEqual(['2.00', '2.25', '3.40']);
+    expect(row[31]).toBe('6.67');
+  });
+
+  it('applies implied decimals to fields written without a point; blanks, * and codes are missing', () => {
+    const { csv } = fixedFormatCsv(
+      '367 12  9*  \n',
+      '2F3.2,F2.0,F1,F2',
+      ['a', 'b', 'c', 'd', 'e'],
+      [9],
+    );
+    expect(csv).toBe('a,b,c,d,e\n3.67,0.12,,,\n');
+  });
+
+  it('expands repeat counts and groups, and refuses what it does not read', () => {
+    expect(parseFortranFormat('2(F1.0,X),I2').map((t) => t.kind)).toEqual([
+      'field',
+      'skip',
+      'field',
+      'skip',
+      'field',
+    ]);
+    expect(() => parseFortranFormat('3A1')).toThrow(/not read/);
+    expect(() => parseFortranFormat('(F1.0')).toThrow(/without its/);
+    expect(() => parseFortranFormat('X')).toThrow(/no fields/);
+    expect(() => fixedFormatCsv('12\n', '2F1.0', ['a'])).toThrow(/2 fields, not the 1 names/);
+    expect(() => fixedFormatCsv('12\n34\n56\n', '(2F1.0/2F1.0)', ['a', 'b', 'c', 'd'])).toThrow(
+      /3 lines do not divide into cases of 2/,
+    );
+    expect(() => fixedFormatCsv('1x\n', '2F1.0', ['a', 'b'])).toThrow(/“x” in case 1/);
+  });
 });

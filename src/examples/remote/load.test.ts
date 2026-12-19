@@ -9,6 +9,10 @@ import { downloadLinks, fetchOsf, importedDataset, remoteDataset, sha256Hex } fr
 import { mergeTablesCsv } from './tables';
 import {
   BURGOYNE_DATA,
+  BYRNE_ASC7,
+  BYRNE_ELEMM1,
+  BYRNE_SOURCES,
+  BYRNE_ZIP,
   EVANS_MAIHDA_DATA,
   OSF_SOURCES,
   osfFormat,
@@ -454,17 +458,91 @@ describe('a pinned zip archive of two tables', () => {
 
   it('pins the same archive in the app and in the server’s allowlist; McNeish et al.’s sample leaves out Turkey', () => {
     if (RELIGION_DATA.kind !== 'pinnedZip') throw new Error('RELIGION_DATA is a pinned zip');
-    expect(PINNED_SOURCES).toEqual([RELIGION_DATA]);
+    expect(PINNED_SOURCES).toEqual([RELIGION_DATA, ...BYRNE_SOURCES]);
     const server = readFileSync(
       join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
       'utf8',
     );
-    const entry = server.slice(server.indexOf(`'${RELIGION_DATA.key}':`));
-    expect(entry.slice(0, 300)).toContain(`'${RELIGION_DATA.url}'`);
-    expect(entry.slice(0, 300)).toContain(`bytes: ${RELIGION_DATA.bytes},`);
-    expect(entry.slice(0, 300)).toContain(`'${RELIGION_DATA.sha256}'`);
+    // (every pinned source, the two-table archive and each book file, is one of the server's PINNED_FILES)
+    for (const r of PINNED_SOURCES) {
+      if (r.kind !== 'pinnedZip' && r.kind !== 'pinnedFile')
+        throw new Error(`${r.kind} is not pinned`);
+      expect(server).toContain(`'${r.key}':`);
+      const entry = server.slice(server.indexOf(`'${r.key}':`));
+      expect(entry.slice(0, 300)).toContain(`'${r.url}'`);
+      expect(entry.slice(0, 300)).toContain(`bytes: ${r.bytes},`);
+      expect(entry.slice(0, 300)).toContain(`'${r.sha256}'`);
+    }
     expect(RELIGION_DATA.drop).toEqual(['Turkey']);
     expect(remoteCacheFile(RELIGION_DATA)).toBe('snijders/religion.csv');
     expect(remoteHost(RELIGION_DATA)).toBe('www.stats.ox.ac.uk');
+  });
+});
+
+describe('one data file of a pinned book archive (Byrne 2012)', () => {
+  // Two lines of elemm1.dat's 22 one-column items and the first case of asc7indm.dat (46 columns, a skipped one)
+  const ELEMM1 = '4454427272263411766262\n2217217271142211746161\n';
+  const ASC7 = '3433333413342233233333336546344626156666 3313 4 4 6 9\n';
+  const zip = storedZip({ 'ELEMM1.DAT': ELEMM1, 'asc7indm.dat': ASC7, 'other.dat': '1 2\n' });
+  const pinned = async (r: RemoteData) => ({ ...r, sha256: await sha256Hex(zip) }) as RemoteData;
+  const url = '/api/example-data/pinned/byrne-mplus';
+
+  it('reads the archive through the server, checks its SHA-256 and reads the member with the book’s FORMAT', async () => {
+    const r = await pinned(BYRNE_ELEMM1);
+    served = {
+      [url]: () => new Response(zip, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    const { data, fileName } = await remoteDataset(r);
+    expect(fileName).toBe('ELEMM1.DAT');
+    expect(asked).toEqual([url]);
+    expect(data.names).toEqual(Array.from({ length: 22 }, (_, i) => `ITEM${i + 1}`));
+    expect(Array.from(data.cols[0])).toEqual([4, 2]);
+    expect(Array.from(data.cols[21])).toEqual([2, 1]);
+
+    const asc = await remoteDataset(await pinned(BYRNE_ASC7));
+    expect(asc.data.names.length).toBe(46);
+    expect(Array.from(asc.data.cols[asc.data.names.indexOf('SDQ2N01')])).toEqual([6]);
+    expect(Array.from(asc.data.cols[asc.data.names.indexOf('MASTENG1')])).toEqual([33]);
+    expect(Array.from(asc.data.cols[45])).toEqual([9]);
+
+    const other = storedZip({ 'ELEMM1.DAT': '1'.repeat(22) + '\n' });
+    served = {
+      [url]: () => new Response(other, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    await expect(remoteDataset(r)).rejects.toThrow(/SHA-256 differs.*routledge\.com/);
+    served = {};
+    await expect(remoteDataset(r)).rejects.toThrow(/asset\.routledge\.com/);
+    expect(downloadLinks(r).map((l) => l.url)).toEqual([BYRNE_ZIP.url, BYRNE_ZIP.page]);
+  });
+
+  it('opens the archive the person downloaded (renamed by the browser too), or the data file unzipped', async () => {
+    const r = await pinned(BYRNE_ELEMM1);
+    const renamed = await importedDataset(r, [
+      { name: 'Downloads/9781848728394 (1).zip', bytes: zip },
+    ]);
+    expect(renamed.fileName).toBe('ELEMM1.DAT');
+    expect(renamed.data.cols[0].length).toBe(2);
+    const enc = new TextEncoder();
+    const loose = await importedDataset(r, [{ name: 'elemm1.dat', bytes: enc.encode(ELEMM1) }]);
+    expect(Array.from(loose.data.cols[1])).toEqual([4, 2]);
+    await expect(importedDataset(r, [{ name: 'x.dat', bytes: enc.encode('1') }])).rejects.toThrow(
+      /Choose 9781848728394\.zip \(or the ELEMM1\.DAT in it\)/,
+    );
+    const noMember = storedZip({ 'other.dat': '1\n' });
+    await expect(
+      importedDataset({ ...r, sha256: await sha256Hex(noMember) } as RemoteData, [
+        { name: '9781848728394.zip', bytes: noMember },
+      ]),
+    ).rejects.toThrow(/has no ELEMM1\.DAT/);
+  });
+
+  it('caches each file under byrne/, all from the one pinned archive at the publisher', () => {
+    expect(BYRNE_SOURCES.map(remoteCacheFile)).toEqual(['byrne/asc7indm.csv', 'byrne/elemm1.csv']);
+    for (const r of BYRNE_SOURCES) {
+      if (r.kind !== 'pinnedFile')
+        throw new Error('a Byrne source is one file of the pinned archive');
+      expect(r.key).toBe('byrne-mplus');
+      expect(remoteHost(r)).toBe('asset.routledge.com');
+    }
   });
 });

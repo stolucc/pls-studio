@@ -118,6 +118,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 5.1 (printed output): χ², df, log-likelihood, AIC, BIC, every estimate and standard error',
         test: 'src/examples/mplus/ch5.webr.test.ts',
       },
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, on the book’s data files: Tables 3.5–3.6 (N = 265, χ² 159.112 on 98 df, baseline 1703.155, CFI .961, TLI .953, RMSEA .049 with CI and p-close, every loading and factor covariance) and Figure 4.3 (N = 372, χ² 695.719 on 206 df, CFI .848, RMSEA .080 with CI), every printed digit, in lavaan and the built-in engine',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
     ],
     alternatives:
       'χ² with N (lavaan, Mplus), N − 1 (the Wishart likelihood of LISREL, EQS and Amos) or the matrix as given (Kline’s scripts): model:cbsem:convention:…; standard errors from the expected (lavaan) or observed information (Mplus): model:cbsem:information:…; a pooled within-group matrix with N − G (model:cbsem:pooledWithin).',
@@ -149,6 +154,11 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation: 'Mplus User’s Guide, example 5.1 (printed output): every standard error',
         test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+      {
+        citation:
+          'Byrne (2012), Table 3.6 (Mplus): the standard error of every loading and factor covariance, to the printed digit (the expected information misses 12 of the 18 by up to .010)',
+        test: 'src/examples/byrne.webr.test.ts',
       },
     ],
   },
@@ -946,6 +956,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 3.11 and 5.1 (printed output): intercepts, means and their standard errors',
         test: 'src/examples/mplus/ch5.webr.test.ts',
       },
+      {
+        citation:
+          'Byrne (2012), Table 3.5 and Figure 4.3 (Mplus, intercepts free): 54 free parameters, log-likelihood −6562.678, AIC 13233.356, BIC 13426.661, and SRMR with the means (.045; .070 where it is .073 without them)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
     ],
   },
   // ---- 2026-12-19: NIST Statistical Reference Datasets (certified, computed in multiple precision)
@@ -1315,6 +1330,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Brown (2015), Table 9.7, Mplus 7.11: ML χ² 25.913 and 87.578 with N; with “Scaled χ² as Mplus” the Satorra–Bentler χ² 10.356 and 34.406, in lavaan and the built-in engine',
         test: 'src/examples/brownRobust.webr.test.ts',
+      },
+      {
+        citation:
+          'Byrne (2012), Figure 4.3, Mplus MLM on the MBI data (N = 372): Satorra–Bentler χ² 588.869 on 206 df, scaling correction factor 1.181, CFI .858, TLI .841, RMSEA .071, every printed digit, in lavaan and the built-in engine',
+        test: 'src/examples/byrne.webr.test.ts',
       },
     ],
     alternatives:

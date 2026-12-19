@@ -8,7 +8,7 @@
 import { toDataset as toDatasetRaw, type RawDataFile } from '../../data/readFile';
 import { parseCsv } from '../../engine/dataset';
 import type { Dataset } from '../../engine/types';
-import { freeFormatCsv, latin1, mplusInput } from './convert';
+import { fixedFormatCsv, freeFormatCsv, latin1, mplusInput } from './convert';
 import { reshape } from './reshape';
 import { mergeTablesCsv } from './tables';
 import {
@@ -116,9 +116,10 @@ export async function osfDataset(
 }
 
 type PinnedZip = Extract<RemoteData, { kind: 'pinnedZip' }>;
+type PinnedFile = Extract<RemoteData, { kind: 'pinnedFile' }>;
 
 /** A pinned zip archive through the PLS Studio server (its host sends no CORS header). */
-export async function fetchPinned(r: PinnedZip): Promise<Uint8Array> {
+export async function fetchPinned(r: PinnedZip | PinnedFile): Promise<Uint8Array> {
   let res: Response;
   try {
     res = await fetch(`/api/example-data/pinned/${encodeURIComponent(r.key)}`, {
@@ -139,7 +140,7 @@ export async function fetchPinned(r: PinnedZip): Promise<Uint8Array> {
 }
 
 /** The archive's name, as its URL ends. */
-export const pinnedName = (r: PinnedZip) => r.url.split('/').pop()!;
+export const pinnedName = (r: PinnedZip | PinnedFile) => r.url.split('/').pop()!;
 
 /** The pinned archive's two tables as the example's dataset: checked against its SHA-256, merged, reshaped. */
 export async function pinnedDataset(bytes: Uint8Array, r: PinnedZip): Promise<Dataset> {
@@ -155,6 +156,31 @@ export async function pinnedDataset(bytes: Uint8Array, r: PinnedZip): Promise<Da
     return latin1(await zipEntry(bytes, e));
   };
   return pinnedFromTables(await text(r.level1), await text(r.level2), r);
+}
+
+/** The pinned archive's one data file as the example's dataset: the archive checked against its SHA-256, the file read as Mplus reads it. */
+export async function pinnedFileDataset(bytes: Uint8Array, r: PinnedFile): Promise<Dataset> {
+  if ((await sha256Hex(bytes)) !== r.sha256)
+    throw new Error(
+      `${pinnedName(r)} is not the file this example was made with (its SHA-256 differs): download it from ${r.page}.`,
+    );
+  const { zipEntries, zipEntry } = await import('./unzip');
+  const want = r.member.toLowerCase();
+  const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop()!.toLowerCase() === want);
+  if (!entry) throw new Error(`${pinnedName(r)} has no ${r.member}.`);
+  return pinnedFileFromText(latin1(await zipEntry(bytes, entry[1])), r);
+}
+
+/** A pinned data file's text as CSV, as the cache script converts it: with the FORMAT (fixed format) or as free format. */
+export function pinnedFileCsv(text: string, r: PinnedFile): { csv: string; rows: number } {
+  return r.format
+    ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], r.member)
+    : freeFormatCsv(text, r.names, r.missing ?? [], r.member);
+}
+
+/** A pinned data file's text as the example's dataset, reshaped. */
+export function pinnedFileFromText(text: string, r: PinnedFile): Dataset {
+  return remoteFromCsv(pinnedFileCsv(text, r).csv, r);
 }
 
 /** The two tables (as text) as the example's dataset: merged as the cache script merges them, then reshaped. */
@@ -199,6 +225,8 @@ export async function remoteDataset(r: RemoteData): Promise<{ data: Dataset; fil
     return { data: await osfDataset(await fetchOsf(r), r), fileName: r.fileName };
   if (r.kind === 'pinnedZip')
     return { data: await pinnedDataset(await fetchPinned(r), r), fileName: pinnedName(r) };
+  if (r.kind === 'pinnedFile')
+    return { data: await pinnedFileDataset(await fetchPinned(r), r), fileName: r.member };
   const fileName = r.url.split('/').pop()!;
   let res: Response;
   try {
@@ -234,7 +262,7 @@ export function downloadLinks(r: RemoteData): { label: string; url: string }[] {
       { label: `${r.fileName} (version 1)`, url: r.download },
       { label: 'Its OSF project', url: r.page },
     ];
-  if (r.kind === 'url' || r.kind === 'pinnedZip')
+  if (r.kind === 'url' || r.kind === 'pinnedZip' || r.kind === 'pinnedFile')
     return [
       { label: r.url.split('/').pop()!, url: r.url },
       { label: 'Its source', url: r.page },
@@ -295,6 +323,21 @@ export async function importedDataset(
         `Choose ${name} (or the ${r.level1} and ${r.level2} in it), downloaded from ${remoteHost(r)}.`,
       );
     return { data: pinnedFromTables(latin1(one), latin1(two), r), fileName: name };
+  }
+  if (r.kind === 'pinnedFile') {
+    // (the archive as downloaded, its SHA-256 checked; or the one data file, unzipped by the person)
+    const name = pinnedName(r);
+    const zips = files.filter((f) => base(f.name).endsWith('.zip'));
+    const zip =
+      files.find((f) => base(f.name) === name.toLowerCase()) ??
+      (zips.length === 1 ? zips[0] : undefined);
+    if (zip) return { data: await pinnedFileDataset(zip.bytes, r), fileName: r.member };
+    const one = await find(r.member);
+    if (!one)
+      throw new Error(
+        `Choose ${name} (or the ${r.member} in it), downloaded from ${remoteHost(r)}.`,
+      );
+    return { data: pinnedFileFromText(latin1(one), r), fileName: r.member };
   }
   if (r.kind === 'url') {
     const fileName = r.url.split('/').pop()!;

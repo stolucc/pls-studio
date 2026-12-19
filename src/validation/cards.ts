@@ -1333,7 +1333,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:estimator:ML': {
     title: 'CB-SEM, ML (lavaan)',
-    examples: ['lavaan-hs', 'lavaan-poldem', 'mplus-ex5.1', 'kline-roth'],
+    examples: [
+      'lavaan-hs',
+      'lavaan-poldem',
+      'mplus-ex5.1',
+      'kline-roth',
+      'byrne-ch3-asc',
+      'byrne-ch4-mbi',
+    ],
     features: ['rengine/lavaan'],
   },
   'model:cbsem:convention:wishart': {
@@ -1354,7 +1361,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:information:observed': {
     title: 'CB-SEM, standard errors from the observed information (Mplus’s default for ML)',
-    examples: ['mplus-ex5.1'],
+    examples: ['mplus-ex5.1', 'byrne-ch3-asc'],
   },
   'model:cbsem:information:expected': {
     title: 'CB-SEM, standard errors from the expected information (lavaan’s default for ML)',
@@ -1375,6 +1382,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:estimator:MLM': {
     title: 'CB-SEM, MLM (Satorra–Bentler)',
+    examples: ['byrne-ch4-mbi'],
     features: ['rengine/lavaan', 'examples/brownRobust'],
   },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
@@ -1463,7 +1471,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:weights': { title: 'Sampling weights', features: ['rengine/weights'] },
   'model:cbsem:means': {
     title: 'Mean structures',
-    examples: ['lavaan-hs-means', 'mplus-ex3.11', 'mplus-ex5.1'],
+    examples: ['lavaan-hs-means', 'mplus-ex3.11', 'mplus-ex5.1', 'byrne-ch3-asc'],
     features: ['rengine/means'],
   },
   'model:cbsem:constraints': {

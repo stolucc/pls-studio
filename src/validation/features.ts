@@ -702,6 +702,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/byrne': {
+    title:
+      'Byrne (2012), Structural Equation Modeling with Mplus: the book’s examples on its own data files (Routledge’s companion archive)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Byrne, B. M. (2012). Structural Equation Modeling with Mplus: Basic Concepts, Applications, and Programming. Routledge. Chapter 3, Tables 3.5–3.6 (four-factor CFA, ML: χ² 159.112 on 98 df, every loading and SE); chapter 4, Figure 4.3 (MBI, ML χ² 695.719 and MLM 588.869, scaling factor 1.181)',
+        url: 'https://doi.org/10.4324/9780203807644',
+      },
+    ],
+  },
   'examples/stapleton': {
     title:
       'Stapleton (2013), in Hancock & Mueller, SEM: A Second Course, ch. 13: a model fitted to the pooled within-school matrix with N − G',

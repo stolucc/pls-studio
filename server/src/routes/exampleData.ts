@@ -57,6 +57,12 @@ export const PINNED_FILES: Record<string, { url: string; bytes: number; sha256: 
     bytes: 718522,
     sha256: '27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051',
   },
+  // Byrne (2012), Structural Equation Modeling with Mplus: the publisher's companion archive of the book's data files
+  'byrne-mplus': {
+    url: 'https://asset.routledge.com/rt-media/pp/resources/mplus/9781848728394.zip',
+    bytes: 203196,
+    sha256: 'f3b994fcf1540f3fa4f3f8a382d7956829458ee2ce0cb96609b167105db4c176',
+  },
 };
 
 /** The hosts the OSF downloads and their redirects may lead to (osf.io redirects to files.osf.io). */

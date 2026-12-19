@@ -178,3 +178,128 @@ export function mplusCsv(
   if (dat === null) return null;
   return { ...freeFormatCsv(dat, info.names, info.missing, key), file: info.file };
 }
+
+/** One field of a Fortran FORMAT: `width` columns read as a number with `decimals` implied decimals; `skip` columns passed over; `next` starts the case's next line. */
+type FormatItem =
+  | { kind: 'field'; width: number; decimals: number }
+  | { kind: 'skip'; width: number }
+  | { kind: 'next' };
+
+/**
+ * A Fortran FORMAT as Mplus reads it (DATA: FORMAT IS …), as a flat list of items: Fw.d and Iw fields, X and nX
+ * skips, / for the case's next line, repeat counts (40F1.0) and parenthesised groups with a count (2(F1.0,X)).
+ * Throws on anything else (A fields, T tabs, free format given as FREE).
+ */
+export function parseFortranFormat(format: string): FormatItem[] {
+  const s = format.replace(/\s+/g, '').toUpperCase();
+  let i = 0;
+  const count = (): number => {
+    const m = /^\d+/.exec(s.slice(i));
+    if (!m) return 1;
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const list = (close: boolean): FormatItem[] => {
+    const out: FormatItem[] = [];
+    while (i < s.length) {
+      const c = s[i];
+      if (c === ',') {
+        i++;
+        continue;
+      }
+      if (c === ')') {
+        if (!close) throw new Error(`FORMAT ${format}: an unmatched “)”`);
+        i++;
+        return out;
+      }
+      if (c === '/') {
+        i++;
+        out.push({ kind: 'next' });
+        continue;
+      }
+      const n = count();
+      const d = s[i];
+      if (d === '(') {
+        i++;
+        const group = list(true);
+        for (let k = 0; k < n; k++) out.push(...group);
+      } else if (d === 'X') {
+        i++;
+        out.push({ kind: 'skip', width: n });
+      } else if (d === 'F' || d === 'I') {
+        i++;
+        const m = /^(\d+)(?:\.(\d+))?/.exec(s.slice(i));
+        if (!m) throw new Error(`FORMAT ${format}: ${d} without a width`);
+        i += m[0].length;
+        const field = { kind: 'field' as const, width: Number(m[1]), decimals: Number(m[2] ?? 0) };
+        if (field.width < 1) throw new Error(`FORMAT ${format}: a field of width 0`);
+        for (let k = 0; k < n; k++) out.push(field);
+      } else
+        throw new Error(
+          `FORMAT ${format}: “${s.slice(i, i + 4)}” is not read (only F, I, X, / and groups)`,
+        );
+    }
+    if (close) throw new Error(`FORMAT ${format}: a “(” without its “)”`);
+    return out;
+  };
+  // (Mplus writes the format with or without its outer parentheses)
+  const items = list(false);
+  if (!items.some((t) => t.kind === 'field')) throw new Error(`FORMAT ${format}: no fields`);
+  return items;
+}
+
+/**
+ * Fixed-format data (Mplus's DATA: FORMAT IS …) as CSV: a header row, then one row per case, each case `1 + the
+ * number of /` lines of the file. A field is read from its columns as written when it has a decimal point, else with
+ * the format's implied decimals (F4.2 reads 367 as 3.67); a blank field, `*` or `.` and the missing-value codes are
+ * empty cells. Throws when the fields are not as many as the names, or the lines do not divide into cases.
+ */
+export function fixedFormatCsv(
+  dat: string,
+  format: string,
+  names: string[],
+  missing: number[] = [],
+  what = 'The data',
+): { csv: string; rows: number } {
+  const items = parseFortranFormat(format);
+  const fields = items.filter((t) => t.kind === 'field').length;
+  if (fields !== names.length)
+    throw new Error(
+      `${what}: FORMAT ${format} reads ${fields} fields, not the ${names.length} names`,
+    );
+  const perCase = 1 + items.filter((t) => t.kind === 'next').length;
+  const lines = universal(dat)
+    .replace(/\0/g, '')
+    .split('\n')
+    .filter((l) => pyStrip(l) !== '');
+  if (!lines.length || lines.length % perCase)
+    throw new Error(`${what}: ${lines.length} lines do not divide into cases of ${perCase}`);
+  const codes = new Set(missing);
+  const out: string[] = [names.join(',') + '\n'];
+  for (let c = 0; c < lines.length; c += perCase) {
+    let line = 0;
+    let col = 0;
+    const row: string[] = [];
+    for (const t of items) {
+      if (t.kind === 'next') {
+        line++;
+        col = 0;
+      } else if (t.kind === 'skip') col += t.width;
+      else {
+        const v = pyStrip(lines[c + line].slice(col, col + t.width));
+        col += t.width;
+        if (v === '' || v === '*' || v === '.') {
+          row.push('');
+          continue;
+        }
+        const x = pyFloat(v);
+        if (x === undefined || Number.isNaN(x))
+          throw new Error(`${what}: “${v}” in case ${c / perCase + 1} is not a number`);
+        const value = v.includes('.') || t.decimals === 0 ? x : Number(v) / 10 ** t.decimals;
+        row.push(codes.has(value) ? '' : v.includes('.') || t.decimals === 0 ? v : String(value));
+      }
+    }
+    out.push(row.join(',') + '\n');
+  }
+  return { csv: out.join(''), rows: lines.length / perCase };
+}
