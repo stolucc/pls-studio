@@ -1178,4 +1178,40 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:method:ML': {
+    verified: [
+      {
+        citation:
+          'Viechtbauer (2005), pp. 271–272: τ² = 0.197 (creativity) and 0.013 (self-concept), 3 decimals',
+        test: 'src/rengine/viechtbauer2005.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:HS': {
+    verified: [
+      {
+        citation:
+          'Viechtbauer (2005), pp. 271–272: Hunter–Schmidt τ² = 0.228 (creativity) and 0.010 (self-concept), 3 decimals',
+        test: 'src/rengine/viechtbauer2005.webr.test.ts',
+      },
+    ],
+  },
+  'meta:method:EB': {
+    verified: [
+      {
+        citation:
+          'Berkey et al. (1995), p. 408, BCG trials with smoothed variances: τ² = 0.268, μ = −0.5429, SE 0.1842; with latitude: τ² = 0.157, b0 = −0.6303 (0.1591), b1 = −0.0268 (0.0110)',
+        test: 'src/rengine/berkey.webr.test.ts',
+      },
+    ],
+  },
+  'meta:measure:RR': {
+    verified: [
+      {
+        citation:
+          'Viechtbauer (2007), Table 2, St John’s wort trials as log risk ratios from the 2×2 counts: DL meta-regression coefficients and SEs, residual τ² = 0.0475, Q_E(13) = 27.99, Q_M(3) = 10.13, to 3 decimals',
+        test: 'src/rengine/viechtbauer2007.webr.test.ts',
+      },
+    ],
+  },
 };

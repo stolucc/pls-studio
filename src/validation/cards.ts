@@ -666,7 +666,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:RR': {
     title: 'Log risk ratios',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/viechtbauer2007'],
   },
   'meta:measure:RD': {
     title: 'Risk differences',
@@ -694,7 +694,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:ML': {
     title: 'Random effects, ML',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/viechtbauer2005'],
   },
   'meta:method:DL': {
     title: 'Random effects, DerSimonian–Laird',
@@ -714,11 +714,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:EB': {
     title: 'Random effects, empirical Bayes',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/berkey'],
   },
   'meta:method:HS': {
     title: 'Random effects, Hunter–Schmidt',
-    features: ['rengine/meta::every tau² estimator'],
+    features: ['rengine/meta::every tau² estimator', 'rengine/viechtbauer2005'],
   },
   'meta:knha': {
     title: 'Knapp–Hartung adjustment',

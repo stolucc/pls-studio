@@ -714,6 +714,45 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/viechtbauer2005': {
+    title: 'Viechtbauer (2005): τ² by HS, HE, DL, ML and REML on two Hedges & Olkin datasets',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Viechtbauer, W. (2005). Bias and efficiency of meta-analytic variance estimators in the random-effects model. Journal of Educational and Behavioral Statistics, 30(3), 261–293, pp. 271–272 (as quoted in the metafor reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:viechtbauer2005',
+      },
+    ],
+  },
+  'rengine/berkey': {
+    title: 'Berkey et al. (1995): empirical Bayes τ² and meta-regression of the BCG trials',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Berkey, C. S., Hoaglin, D. C., Mosteller, F., & Colditz, G. A. (1995). A random-effects regression model for meta-analysis. Statistics in Medicine, 14(4), 395–411, Table 1 and p. 408 (as quoted in the metafor reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:berkey1995',
+      },
+    ],
+  },
+  'rengine/viechtbauer2007': {
+    title: 'Viechtbauer (2007), Table 2: DL meta-regression of log risk ratios (St John’s wort)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Viechtbauer, W. (2007). Accounting for heterogeneity via random-effects models and moderator analyses in meta-analysis. Zeitschrift für Psychologie, 215(2), 104–121, Tables 1–2 (as quoted in the metafor reproduction)',
+        url: 'https://www.metafor-project.org/doku.php/analyses:viechtbauer2007b',
+      },
+    ],
+  },
   'rengine/raudenbush': {
     title:
       'Raudenbush (2009), Table 16.2: fixed-effect, REML random-effects and mixed-effects meta-analysis',
