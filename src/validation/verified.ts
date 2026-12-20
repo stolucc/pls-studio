@@ -1102,7 +1102,7 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
-          'Hancock & French (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 4.1: the N the α = .05 test of not-close fit (ε0 = .05) needs for power .70, .80 and .90 at ε1 = .00, .02 and .04, every printed N for df 5 to 250 (eleven rows) except the column ε1 = .04, power .90 from df 70 on, where the book is wrong (df 70: 1,236 printed, 1,436 by MacCallum, Browne & Sugawara’s formula; df 250: 450 for 511)',
+          'Hancock & French (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 4.1: the N the α = .05 test of not-close fit (ε0 = .05) needs for power .70, .80 and .90 at ε1 = .00, .02 and .04, and Table 4.2’s df = 1 column (the noncentrality for power .10 to .95: 7.85 at .80), every printed N for df 5 to 250 (eleven rows) except the column ε1 = .04, power .90 from df 70 on, where the book is wrong (df 70: 1,236 printed, 1,436 by MacCallum, Browne & Sugawara’s formula; df 250: 450 for 511)',
         test: 'src/rengine/power.webr.test.ts',
       },
     ],

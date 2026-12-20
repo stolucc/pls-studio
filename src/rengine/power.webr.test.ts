@@ -341,6 +341,18 @@ it('the test of not-close fit reproduces Hancock & French’s Table 4.1', async 
   // The book's last column (ε1 = .04, power .90) from df = 70 on is wrong: it falls below what MacCallum et al.'s
   // formula gives (df 70: 1,436, not 1,236; df 250: 511, not 450), and at df 75 it is below the column for power
   // .80 at df 70. These cells are checked against the formula (R's qchisq/pchisq, scripts below) instead.
+  // Table 4.2's df = 1 column: the noncentrality an α = .05 test needs for each power (n_max's λ).
+  for (const [power, lambda] of [
+    [0.1, 0.43],
+    [0.5, 3.84],
+    [0.7, 6.17],
+    [0.8, 7.85],
+    [0.9, 10.51],
+    [0.95, 12.99],
+  ] as const) {
+    const r = await powerR({ analysis: 'nmax', alpha: 0.05, power, gamma: 0.3, rho: 0.7 }, null);
+    near(`λ for power ${power}, df 1 (Table 4.2)`, r.lambda!, lambda, 0.005);
+  }
   const FORMULA: Record<number, number> = { 70: 1436, 100: 1059, 150: 760, 250: 511 };
   for (const [df, row] of TABLE) {
     let k = 0;
