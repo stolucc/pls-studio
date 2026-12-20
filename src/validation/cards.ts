@@ -71,7 +71,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   screen: ft('rengine/screen::distributions', 'analyses/cards'),
   explore: {
     examples: ['nortest-toothgrowth'],
-    features: ['rengine/explore', 'analyses/charts::density and Q-Q', 'rengine/nist::univariate'],
+    features: [
+      'rengine/explore',
+      'analyses/charts::density and Q-Q',
+      'rengine/nist::univariate',
+      'rengine/finneyDistefano::skewness',
+    ],
     note: 'Descriptives against psych::describe(type = 2), quantile(type = 7 and 6), shapiro.test, nortest and table() (scripts/validation/explore.R); the density and Q-Q plots against bw.nrd0, the exact Gaussian kernel estimate, qqnorm and qqline (scripts/validation/charts.R).',
   },
   missingdata: { examples: ['mplus-ex11.2', 'misty-airquality-mcar'] },
@@ -235,7 +240,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'correlation:polychoric': {
     title: 'Polychoric correlations',
-    features: ['rengine/correlationPolychoric'],
+    features: ['rengine/correlationPolychoric', 'rengine/finneyDistefano::polychoric'],
   },
   contingency: {
     examples: ['stats-contingency-party', 'stats-contingency-job', 'stats-mcnemar-performance'],

@@ -851,6 +851,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/finneyDistefano': {
+    title:
+      'Finney & DiStefano (2013), Hancock & Mueller ch. 11: skewness, kurtosis, Pearson and polychoric correlations of two Likert items',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['psych', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Finney, S. J., & DiStefano, C. (2013). Nonnormal and categorical data in structural equation modeling. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 439–492): Tables 11.1 and 11.3 and p. 458',
+      },
+    ],
+  },
   'rengine/anscombe': {
     title: 'Anscombe (1973): r, the regression line, its SE and R² of the four datasets',
     method: 'Basic statistics',

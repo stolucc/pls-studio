@@ -1105,9 +1105,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST StRD univariate summary statistics (Michelso, Mavro, Lew, PiDigits, NumAcc4; certified): n, mean to 12 digits and SD (divisor n − 1) to 9 digits, 8 for NumAcc4 where the inputs themselves are not exact in binary',
         test: 'src/rengine/nist.webr.test.ts',
       },
+      {
+        citation:
+          'Finney & DiStefano (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 11.1 (two self-esteem items, N = 120, cases from Table 11.3): skewness −.812 and −.514, kurtosis .154 and −.726, every printed digit (SPSS’s G1 and G2, psych type 2)',
+        test: 'src/rengine/finneyDistefano.webr.test.ts',
+      },
     ],
     alternatives:
-      'Verified: n, mean and SD. Skewness/kurtosis (psych type 2 = SPSS/SAS G1/G2) and quantiles (types 6 and 7) are checked against R only; second pass needs a textbook source (Joanes & Gill 1998, Hyndman & Fan 1996).',
+      'Verified: n, mean, SD, and skewness and kurtosis (psych type 2 = SPSS’s and SAS’s G1 and G2; types 1 and 3, the moment and MINITAB/BMDP forms, differ: −.802 and −.792 for the same item). Quantiles (types 6 and 7) are checked against R only.',
   },
   ttest: {
     verified: [
@@ -1214,6 +1219,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'correlation:polychoric': {
+    verified: [
+      {
+        citation:
+          'Finney & DiStefano (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., p. 458 (Table 11.3’s two self-esteem items, N = 120): the polychoric correlation .649, beside the Pearson .551, to the printed digits',
+        test: 'src/rengine/finneyDistefano.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The two-step estimate (thresholds from each item’s margins, then the correlation: lavaan’s lavCor, Olsson 1979), as the chapter; the joint maximum likelihood estimate differs slightly.',
+  },
   'correlation:pearson': {
     verified: [
       {
@@ -1223,7 +1239,7 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'Verified independently: r. The t-test of r, the Fisher-z interval and Spearman/Kendall/polychoric still against R only.',
+      'Verified independently: r (and the polychoric correlation: correlation:polychoric). The t-test of r, the Fisher-z interval and Spearman/Kendall still against R only.',
   },
   contingency: {
     verified: [
