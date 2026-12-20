@@ -877,6 +877,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'model/hershberger2013': {
+    title:
+      'Hershberger & Marcoulides (2013), Hancock & Mueller ch. 1: three equivalent path models from the replacing rules, fitted by the built-in engine',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hershberger, S. L., & Marcoulides, G. A. (2013). The problem of equivalent structural models. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 3–39): pp. 6–8 and Figure 1.1',
+      },
+    ],
+  },
   'examples/rigdon2013': {
     title:
       'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',

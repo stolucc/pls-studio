@@ -955,7 +955,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
   specsearch: ft('rengine/search::every combination'),
-  equivalent: ft('rengine/search::six hand-written', 'rengine/search::triangle'),
+  equivalent: ft(
+    'rengine/search::six hand-written',
+    'rengine/search::triangle',
+    'model/hershberger2013',
+  ),
   hypotheses: {
     examples: ['restriktor-poldem-gorica', 'bain-sesame-latent'],
     features: ['rengine/hypotheses'],

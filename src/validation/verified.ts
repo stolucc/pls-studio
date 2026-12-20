@@ -971,6 +971,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  equivalent: {
+    verified: [
+      {
+        citation:
+          'Hershberger & Marcoulides (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 1, pp. 6–8 and Figure 1.1: from the chain V1 → V2 → V3 the replacing rules give the chapter’s Models 2 and 3 (and no collider), and each model’s printed ML estimates (.470, .361, 2.000, 1.358, 1.265; .522, .433, 1.509, 1.518; .522, .361, 1.800, 1.509, 1.265) and the implied covariance .339 are reproduced by the built-in engine (added 2026-12-20)',
+        test: 'src/model/hershberger2013.test.ts',
+      },
+    ],
+  },
   'model:interaction:product': {
     verified: [
       {
