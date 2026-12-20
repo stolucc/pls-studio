@@ -101,6 +101,7 @@ export function hasGroupValues(m: ModelState): boolean {
   return (
     (m.parameters ?? []).some((t) => t.byGroup?.length) ||
     (m.correlations ?? []).some((k) => k.byGroup?.length) ||
+    m.constructs.some((c) => Object.keys(c.loadingsByGroup ?? {}).length) ||
     (m.means ?? []).some((t) => t.byGroup?.length || Array.isArray(t.bias))
   );
 }
@@ -137,6 +138,16 @@ export function codeOrderValues(m: ModelState, data: Dataset | null | undefined)
           ),
         }
       : {}),
+    constructs: m.constructs.map((c) =>
+      c.loadingsByGroup
+        ? {
+            ...c,
+            loadingsByGroup: Object.fromEntries(
+              Object.entries(c.loadingsByGroup).map(([i, v]) => [i, reorder(v)]),
+            ),
+          }
+        : c,
+    ),
     ...(m.means
       ? {
           means: m.means.map((t) => ({

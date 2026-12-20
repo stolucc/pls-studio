@@ -8,7 +8,7 @@
 import { toDataset as toDatasetRaw, type RawDataFile } from '../../data/readFile';
 import { parseCsv } from '../../engine/dataset';
 import type { Dataset } from '../../engine/types';
-import { fixedFormatCsv, freeFormatCsv, latin1, mplusInput } from './convert';
+import { fixedFormatCsv, freeFormatCsv, latin1, mplusInput, stackGroupsCsv } from './convert';
 import { reshape } from './reshape';
 import { mergeTablesCsv } from './tables';
 import {
@@ -176,10 +176,35 @@ export async function pinnedFileDataset(
       `${pinnedName(r)} is not the file this example was made with (its SHA-256 differs): download it from ${r.page}.`,
     );
   const { zipEntries, zipEntry } = await import('./unzip');
-  const want = r.member.toLowerCase();
-  const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop()!.toLowerCase() === want);
-  if (!entry) throw new Error(`${pinnedName(r)} has no ${r.member}.`);
-  return pinnedFileFromBytes(await zipEntry(bytes, entry[1]), r);
+  const entries = [...zipEntries(bytes)];
+  const memberBytes = async (member: string) => {
+    const want = member.toLowerCase();
+    const entry = entries.find(([n]) => n.split('/').pop()!.toLowerCase() === want);
+    if (!entry) throw new Error(`${pinnedName(r)} has no ${member}.`);
+    return zipEntry(bytes, entry[1]);
+  };
+  if (r.groups) {
+    const texts = new Map<string, string>();
+    for (const g of r.groups.members) texts.set(g.member, latin1(await memberBytes(g.member)));
+    return remoteFromCsv(pinnedGroupsCsv((m) => texts.get(m)!, r).csv, r);
+  }
+  return pinnedFileFromBytes(await memberBytes(r.member), r);
+}
+
+/** A pinned archive's group files (PinnedFile.groups) as one CSV with the group column, each read as Mplus reads it. */
+export function pinnedGroupsCsv(
+  textOf: (member: string) => string,
+  r: PinnedFile,
+): { csv: string; rows: number } {
+  const g = r.groups!;
+  if (r.spss) throw new Error('Group files are read as Mplus reads them, not as SPSS files.');
+  return stackGroupsCsv(
+    g.members.map((m) => ({
+      csv: pinnedFileCsv(textOf(m.member), { ...r, member: m.member }).csv,
+      value: m.value,
+    })),
+    g.column,
+  );
 }
 
 /** A pinned data file's own bytes as the example's dataset: an SPSS file read by R, a text file as Mplus reads it. */
@@ -356,6 +381,24 @@ export async function importedDataset(
       files.find((f) => base(f.name) === name.toLowerCase()) ??
       (zips.length === 1 ? zips[0] : undefined);
     if (zip) return { data: await pinnedFileDataset(zip.bytes, r), fileName: r.member };
+    if (r.groups) {
+      // (each group's file, unzipped by the person)
+      const texts = new Map<string, string>();
+      for (const g of r.groups.members) {
+        const b = await find(g.member);
+        if (!b) {
+          const all = r.groups.members.map((m) => m.member).join(', ');
+          throw new Error(
+            `Choose ${name} (or the ${all} in it), downloaded from ${remoteHost(r)}.`,
+          );
+        }
+        texts.set(g.member, latin1(b));
+      }
+      return {
+        data: remoteFromCsv(pinnedGroupsCsv((m) => texts.get(m)!, r).csv, r),
+        fileName: r.member,
+      };
+    }
     const one = await find(r.member);
     if (!one)
       throw new Error(

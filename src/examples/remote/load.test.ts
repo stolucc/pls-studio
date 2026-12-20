@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadLinks, fetchOsf, importedDataset, remoteDataset, sha256Hex } from './load';
+import { stackGroupsCsv } from './convert';
 import { mergeTablesCsv } from './tables';
 import {
   BURGOYNE_DATA,
   BYRNE_ASC7,
   BYRNE_ELEMM1,
+  BYRNE_MBI_GROUPS,
   BYRNE_SOURCES,
   BYRNE_ZIP,
   TABACHNICK_SOURCES,
@@ -546,6 +548,7 @@ describe('one data file of a pinned book archive (Byrne 2012)', () => {
       'byrne/bdihk2c2.csv',
       'byrne/allsecondary.csv',
       'byrne/hkcancer_red2.csv',
+      'byrne/mbi-elem-sec.csv',
     ]);
     for (const r of BYRNE_SOURCES) {
       if (r.kind !== 'pinnedFile')
@@ -553,6 +556,56 @@ describe('one data file of a pinned book archive (Byrne 2012)', () => {
       expect(r.key).toBe('byrne-mplus');
       expect(remoteHost(r)).toBe('asset.routledge.com');
     }
+  });
+});
+
+describe('one file per group in a pinned book archive (Byrne 2012, ch. 7)', () => {
+  // (free format, tab-separated as the book's files; two elementary teachers and one secondary)
+  const row = (v: number) => Array.from({ length: 22 }, (_, i) => (v + i) % 7).join('\t');
+  const ELEM = `${row(1)}\n${row(2)}\n`;
+  const SEC = `${row(5)}\n`;
+  const zip = storedZip({ 'mbielm1.DAT': ELEM, 'MBISEC1.DAT': SEC, 'other.dat': '1\n' });
+  const pinned = async () => ({ ...BYRNE_MBI_GROUPS, sha256: await sha256Hex(zip) }) as RemoteData;
+
+  it('stacks the groups’ files with the group column, the first file’s rows first', async () => {
+    const r = await pinned();
+    served = {
+      '/api/example-data/pinned/byrne-mplus': () =>
+        new Response(zip, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    const { data } = await remoteDataset(r);
+    expect(data.names).toEqual([...Array.from({ length: 22 }, (_, i) => `ITEM${i + 1}`), 'school']);
+    expect(Array.from(data.cols[22])).toEqual([1, 1, 2]);
+    expect(Array.from(data.cols[0])).toEqual([1, 2, 5]);
+    expect(Array.from(data.cols[21])).toEqual([(1 + 21) % 7, (2 + 21) % 7, (5 + 21) % 7]);
+  });
+
+  it('opens the unzipped files too, and asks for all of them', async () => {
+    const r = await pinned();
+    const enc = new TextEncoder();
+    const loose = await importedDataset(r, [
+      { name: 'mbisec1.dat', bytes: enc.encode(SEC) },
+      { name: 'mbielm1.dat', bytes: enc.encode(ELEM) },
+    ]);
+    expect(Array.from(loose.data.cols[22])).toEqual([1, 1, 2]);
+    await expect(
+      importedDataset(r, [{ name: 'mbielm1.dat', bytes: enc.encode(ELEM) }]),
+    ).rejects.toThrow(/or the mbielm1\.DAT, mbisec1\.DAT in it/);
+  });
+
+  it('refuses groups whose files differ in columns, or a group column the data already have', () => {
+    expect(() =>
+      stackGroupsCsv(
+        [
+          { csv: 'a,b\n1,2\n', value: 1 },
+          { csv: 'a\n1\n', value: 2 },
+        ],
+        'g',
+      ),
+    ).toThrow('same columns');
+    expect(() => stackGroupsCsv([{ csv: 'a,g\n1,2\n', value: 1 }], 'g')).toThrow(
+      'already a column',
+    );
   });
 });
 

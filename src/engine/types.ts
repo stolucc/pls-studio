@@ -39,6 +39,12 @@ export interface ConstructSpec {
   fixedLoadings?: Record<string, number>;
   /** CB-SEM (lavaan): parameter labels of loadings (by indicator name); equal labels = equal values. */
   loadingLabels?: Record<string, string>;
+  /**
+   * CB-SEM (lavaan), several groups: loadings with a value per group (by indicator name; lavaan c(...), Mplus
+   * group-specific MODEL commands): a number holds it in that group, a label names it, null leaves it free. They
+   * override the invariance level (they are not held equal across groups unless their labels say so).
+   */
+  loadingsByGroup?: Record<string, GroupValue[]>;
   /** CB-SEM (lavaan): the factor's scale from its variance fixed at 1 (every loading estimated), or by effects coding (loadings averaging 1), instead of a marker loading. */
   scaling?: 'variance' | 'effects';
   /** PLS: a categorical exogenous variable: its single column becomes k − 1 dummies forming a Mode B composite (engine/categorical.ts). */

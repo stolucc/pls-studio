@@ -255,6 +255,122 @@ describe('Byrne (2012), chapter 6: full SEM of burnout in secondary teachers, ML
   );
 });
 
+describe('Byrne (2012), chapter 7: invariance of the MBI across elementary and secondary teachers, MLM', () => {
+  // Table 7.8 (InvModel.1 to 6) and the ML χ² of the configural and partially invariant models (pp. 210 and 217).
+  // Each model is the example's configural model with Groups set as Byrne's input files set it.
+  const fitModel = async (
+    invariance: 'configural' | 'metric',
+    freeF2: string[],
+    opts: { residualCovariances?: boolean; structural?: boolean } = {},
+  ) => {
+    const ex = example('byrne-ch7-mbi-groups');
+    const data = exampleTestData(ex)!;
+    let model = exampleModel(ex);
+    const id = (name: string) => model.constructs.find((c) => c.name === name)!.id;
+    // (InvModel.5: the three common residual covariances held equal, by one label per covariance in both groups)
+    if (opts.residualCovariances) {
+      const label = ['r1', 'r2', 'r3'];
+      const pairs = [
+        ['ITEM6', 'ITEM16'],
+        ['ITEM1', 'ITEM2'],
+        ['ITEM10', 'ITEM11'],
+      ];
+      model = {
+        ...model,
+        correlations: (model.correlations ?? []).map((k) => {
+          const j = pairs.findIndex(
+            ([a, b]) => (k.a === a && k.b === b) || (k.a === b && k.b === a),
+          );
+          return j < 0 ? k : { ...k, byGroup: [label[j], label[j]] };
+        }),
+      };
+    }
+    model = {
+      ...model,
+      multigroup: {
+        column: 'school',
+        invariance,
+        free: freeF2.map((indicator) => ({
+          kind: 'loading' as const,
+          construct: id('F2'),
+          indicator,
+        })),
+        ...(opts.structural
+          ? { structural: ['lv.variances' as const, 'lv.covariances' as const] }
+          : {}),
+      },
+    };
+    const r = await estimateCbLavaan(data, toSpec(model), 'casewise', 'MLM', 'product');
+    expect(r.converged).toBe(true);
+    return r;
+  };
+  const check = (
+    r: { fit: CbFit },
+    what: string,
+    row: [number, number, number, number, number],
+  ) => {
+    const [chisq, df, cfi, rmsea, srmr] = row;
+    same(`${what}: df`, r.fit.df, df);
+    near(`${what}: χ² (MLM)`, r.fit.chisqScaled!, chisq, TOL);
+    near(`${what}: CFI`, r.fit.cfiScaled!, cfi, TOL);
+    near(`${what}: RMSEA`, r.fit.rmseaScaled!, rmsea, TOL);
+    near(`${what}: SRMR`, r.fit.srmr, srmr, TOL);
+  };
+
+  it('the configural model (InvModel.1): Table 7.8 and the ML χ² that sums the two baseline models', async () => {
+    evidence('byrne-ch7-mbi-groups', 'chapter 7, Figure 7.2 and Table 7.8', ['lavaan']);
+    const r = await run('byrne-ch7-mbi-groups', 'lavaan');
+    // (580 elementary and 692 secondary teachers)
+    same('N, elementary', r.n, 580);
+    check(r, 'InvModel.1', [958.341, 401, 0.939, 0.047, 0.051]);
+    near('scaling correction factor', r.fit.scalingFactor!, 1.242, TOL);
+    near('ML χ² (p. 210: 545.846 + 643.964)', r.fit.chisq, 1189.811, TOL);
+    // (the cross-loading of item 11 on F1 and the residual covariances are where the groups' models differ)
+    const est = (g: number, lhs: string, op: string, rhs: string) =>
+      r.groups!.results[g].estimates.find((e) => e.lhs === lhs && e.op === op && e.rhs === rhs)!
+        .est;
+    same('F1 → ITEM11, elementary', est(0, 'F1', '=~', 'ITEM11'), 0);
+    expect(est(1, 'F1', '=~', 'ITEM11')).not.toBe(0);
+  }, 600_000);
+
+  it('equal loadings (InvModel.2 to 4): the values per group stay free of the equalities', async () => {
+    const m2 = await fitModel('metric', []);
+    check(m2, 'InvModel.2', [1015.228, 421, 0.935, 0.047, 0.057]);
+    near('InvModel.2: scaling correction factor', m2.fit.scalingFactor!, 1.239, TOL);
+    // (the secondary teachers' loading of item 11 on F1, c(0, NA), estimated: not held at the elementary 0)
+    const sec = m2.groups!.results[1].estimates.find(
+      (e) => e.lhs === 'F1' && e.op === '=~' && e.rhs === 'ITEM11',
+    )!;
+    expect(Math.abs(sec.est)).toBeGreaterThan(0.1);
+    const m3 = await fitModel('metric', ['ITEM11']);
+    check(m3, 'InvModel.3', [989.427, 420, 0.938, 0.046, 0.054]);
+    near('InvModel.3: ML χ² (p. 217)', m3.fit.chisq, 1225.406, TOL);
+    near('InvModel.3: scaling correction factor (p. 217)', m3.fit.scalingFactor!, 1.239, TOL);
+    const f2 = (g: number) =>
+      m3.groups!.results[g].estimates.find(
+        (e) => e.lhs === 'F2' && e.op === '=~' && e.rhs === 'ITEM11',
+      )!.est;
+    // (p. 216: the freed loading, 1.095 for elementary and 0.581 for secondary teachers)
+    near('F2 → ITEM11, elementary', f2(0), 1.095, TOL);
+    near('F2 → ITEM11, secondary', f2(1), 0.581, TOL);
+    check(
+      await fitModel('metric', ['ITEM11', 'ITEM15']),
+      'InvModel.4',
+      [981.189, 419, 0.939, 0.046, 0.054],
+    );
+  }, 900_000);
+
+  it('equal residual covariances and factor variances and covariances (InvModel.5 and 6)', async () => {
+    const m5 = await fitModel('metric', ['ITEM11', 'ITEM15'], { residualCovariances: true });
+    check(m5, 'InvModel.5', [992.614, 422, 0.938, 0.046, 0.054]);
+    const m6 = await fitModel('metric', ['ITEM11', 'ITEM15'], {
+      residualCovariances: true,
+      structural: true,
+    });
+    check(m6, 'InvModel.6', [1004.731, 428, 0.937, 0.046, 0.059]);
+  }, 900_000);
+});
+
 type MiRow = [string, '=~' | '~~', string, number, number, number];
 // Table 3.9 (ML): MI, EPC and StdYX EPC
 const T39: MiRow[] = [

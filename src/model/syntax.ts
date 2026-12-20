@@ -222,7 +222,7 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
       for (const l of r.lhs) {
         const e = latent.get(l) ?? { terms: [] };
         for (const t of r.rhs.split('+')) {
-          const term = parseTerm(t, warn);
+          const term = parseTerm(t, warn, true);
           if (!term) continue;
           // (NA*y1 + l*y1: one loading, freed and labelled)
           const have = e.terms.find((x) => x.name === term.name);
@@ -337,10 +337,20 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
       continue;
     }
     const fixed: Record<string, number> = {},
-      labels: Record<string, string> = {};
+      labels: Record<string, string> = {},
+      perGroup: Record<string, GroupValue[]> = {};
     // A free first loading with another loading held at a value: the scale from that one (F =~ NA*y1 + y2 + 1*y3).
     const heldElsewhere = e.terms.some((t, i) => i > 0 && t.fixed !== undefined && t.fixed !== 0);
     e.terms.forEach((t, i) => {
+      // Values per group (c(0, NA)*y: a loading in some groups only); the marker's 1 holds in every group.
+      if (t.byGroup) {
+        const markerHeld = i === 0 && !c.scaling && !heldElsewhere;
+        if (!markerHeld) perGroup[t.name] = t.byGroup;
+        else
+          warn(
+            `${name}: values per group on the marker loading (${t.name}) are not kept; its 1 sets the scale in every group.`,
+          );
+      }
       if (t.fixed !== undefined && !(i === 0 && t.fixed === 1)) fixed[t.name] = t.fixed;
       if (t.label) labels[t.name] = t.label;
       if (t.free && i === 0 && !c.scaling) {
@@ -353,6 +363,7 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
     });
     if (Object.keys(fixed).length) c.fixedLoadings = fixed;
     if (Object.keys(labels).length) c.loadingLabels = labels;
+    if (Object.keys(perGroup).length) c.loadingsByGroup = perGroup;
     add(c);
   }
   const indicatorOf = new Map<string, Construct>();
@@ -374,7 +385,10 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
       delete c.fixedLoadings;
       if (Object.keys(c.loadingLabels ?? {}).some((n) => comps.includes(n)))
         warn(`${c.name}: labels on the loadings of its components are not kept.`);
+      if (Object.keys(c.loadingsByGroup ?? {}).length)
+        warn(`${c.name}: values per group on the loadings of its components are not kept.`);
       delete c.loadingLabels;
+      delete c.loadingsByGroup;
     }
   }
   /** An observed variable in the structural part: a single-indicator construct (a covariate when exogenous). */

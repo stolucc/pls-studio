@@ -72,6 +72,8 @@ export type RemoteData =
       spss?: true;
       format?: string;
       missing?: number[];
+      /** One file per group (Mplus FILE (g) IS …): these members, `member` first, stacked with `column` the group's code. */
+      groups?: { column: string; members: { member: string; value: number }[] };
       file: string;
       page: string;
       reshape?: Reshape;
@@ -199,7 +201,12 @@ export const BYRNE_ZIP = {
 export const byrneData = (
   member: string,
   names: string[],
-  opts: { format?: string; missing?: number[]; reshape?: Reshape } = {},
+  opts: {
+    format?: string;
+    missing?: number[];
+    reshape?: Reshape;
+    groups?: { column: string; members: { member: string; value: number }[]; file: string };
+  } = {},
 ): RemoteData => ({
   kind: 'pinnedFile',
   key: BYRNE_ZIP.key,
@@ -210,7 +217,8 @@ export const byrneData = (
   names,
   ...(opts.format ? { format: opts.format } : {}),
   ...(opts.missing ? { missing: opts.missing } : {}),
-  file: `byrne/${member.replace(/\.dat$/i, '').toLowerCase()}.csv`,
+  ...(opts.groups ? { groups: { column: opts.groups.column, members: opts.groups.members } } : {}),
+  file: `byrne/${opts.groups?.file ?? member.replace(/\.dat$/i, '').toLowerCase()}.csv`,
   page: BYRNE_ZIP.page,
   ...(opts.reshape ? { reshape: opts.reshape } : {}),
 });
@@ -252,6 +260,25 @@ export const BYRNE_ELEMM1 = byrneData(
   'ELEMM1.DAT',
   Array.from({ length: 22 }, (_, i) => `ITEM${i + 1}`),
   { format: '22F1.0' },
+);
+
+/**
+ * Byrne's chapter 7 data: the 22 MBI items of 580 elementary (group 1) and 692 secondary teachers (group 2), one file
+ * per group as the book's input reads them (FILE (Elem) IS mbielm1.dat; FILE (Sec) IS mbisec1.dat).
+ */
+export const BYRNE_MBI_GROUPS = byrneData(
+  'mbielm1.DAT',
+  Array.from({ length: 22 }, (_, i) => `ITEM${i + 1}`),
+  {
+    groups: {
+      column: 'school',
+      members: [
+        { member: 'mbielm1.DAT', value: 1 },
+        { member: 'mbisec1.DAT', value: 2 },
+      ],
+      file: 'mbi-elem-sec',
+    },
+  },
 );
 
 /** Byrne's chapter 6 data: 1,430 secondary teachers, 32 indicators of 12 constructs of burnout and its organisational causes. */
@@ -364,6 +391,7 @@ export const BYRNE_SOURCES: RemoteData[] = [
   BYRNE_BDI,
   BYRNE_ALLSEC,
   BYRNE_HKCANCER,
+  BYRNE_MBI_GROUPS,
 ];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */

@@ -73,6 +73,45 @@ describe('values per group in the model check', () => {
   });
 });
 
+describe('loadings per group in the model check', () => {
+  it('need groups and one entry per group, not on the marker, and not with a fixed value or label', async () => {
+    const { DEFAULT_SETTINGS } = await import('./project');
+    const { validateModel } = await import('./validate');
+    const { parseLavaanSyntax } = await import('./syntax');
+    const { model } = parseLavaanSyntax('f =~ y1 + y2 + y3');
+    const data = {
+      names: ['y1', 'y2', 'y3', 'g'],
+      cols: [0, 1, 2]
+        .map((k) => Float64Array.from({ length: 80 }, (_, i) => Math.sin(i + k)))
+        .concat([Float64Array.from({ length: 80 }, (_, i) => (i < 40 ? 1 : 2))]),
+    };
+    const settings = { ...DEFAULT_SETTINGS, method: 'cbsem' as const, engine: 'r' as const };
+    const errors = (m: typeof model) =>
+      validateModel(m, data, settings)
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message);
+    const withLoadings = (l: Record<string, (number | string | null)[]>, more = {}) => ({
+      ...model,
+      constructs: [{ ...model.constructs[0], loadingsByGroup: l, ...more }],
+    });
+    expect(errors(withLoadings({ y2: [0, null] }))).toEqual([expect.stringMatching(/no groups/)]);
+    const mg = { multigroup: { column: 'g', invariance: 'metric' as const, free: [] } };
+    expect(errors({ ...withLoadings({ y2: [0, null] }), ...mg })).toEqual([]);
+    expect(errors({ ...withLoadings({ y2: [0, null, 1] }), ...mg })).toEqual([
+      expect.stringMatching(/one entry for each of the 2 groups/),
+    ]);
+    expect(errors({ ...withLoadings({ y1: [1, null] }), ...mg })).toEqual([
+      expect.stringMatching(/marker loading \(y1\) is 1 in every group/),
+    ]);
+    expect(
+      errors({ ...withLoadings({ y1: [1, null] }, { scaling: 'variance' as const }), ...mg }),
+    ).toEqual([]);
+    expect(
+      errors({ ...withLoadings({ y2: [0, null] }, { loadingLabels: { y2: 'a' } }), ...mg }),
+    ).toEqual([expect.stringMatching(/values per group and a fixed value or label/)]);
+  });
+});
+
 describe('the order of the values per group', () => {
   it('is the order of the group codes (a text column: its categories), not the order of the rows', () => {
     const data = {

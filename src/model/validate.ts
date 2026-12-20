@@ -1601,10 +1601,30 @@ function checkMultigroup(v: Ctx): Issue[] {
   const { issues, err, warn } = sink();
   const { model, data, method, engine, assignedSet, other } = v;
   const mg = model.multigroup;
-  if (
-    !mg &&
-    [...(model.parameters ?? []), ...(model.correlations ?? [])].some((t) => t.byGroup?.length)
-  )
+  // (every list of values per group: of variances, intercepts, thresholds, covariances and loadings)
+  const groupLists = [
+    ...[...(model.parameters ?? []), ...(model.correlations ?? [])].flatMap((t) =>
+      t.byGroup?.length ? [t.byGroup] : [],
+    ),
+    ...model.constructs.flatMap((c) => Object.values(c.loadingsByGroup ?? {})),
+  ];
+  // The marker's 1 sets the factor's scale in every group: values per group go on its other loadings.
+  for (const c of model.constructs) {
+    const marker = c.indicators[0];
+    const scaled = c.scaling === 'variance' || c.markerFree;
+    if (marker && !scaled && c.loadingsByGroup?.[marker])
+      err(
+        `${c.name}: the marker loading (${marker}) is 1 in every group; give values per group to its other loadings, or scale ${c.name} by its variance.`,
+      );
+    const both = Object.keys(c.loadingsByGroup ?? {}).filter(
+      (i) => c.fixedLoadings?.[i] !== undefined || c.loadingLabels?.[i],
+    );
+    if (both.length)
+      err(
+        `${c.name} → ${both.join(', ')}: a loading has values per group and a fixed value or label.`,
+      );
+  }
+  if (!mg && groupLists.length)
     err(
       'Some parameters have values per group, but there are no groups: set a grouping column (Groups), or give one value.',
     );
@@ -1650,12 +1670,10 @@ function checkMultigroup(v: Ctx): Issue[] {
             );
           else {
             // Values per group (lavaan c(…)): one entry per group.
-            const perGroup = [...(model.parameters ?? []), ...(model.correlations ?? [])].filter(
-              (t) => t.byGroup?.length && t.byGroup.length !== counts.size,
-            );
+            const perGroup = groupLists.filter((v) => v.length !== counts.size);
             if (perGroup.length)
               err(
-                `Values per group need one entry for each of the ${counts.size} groups of “${mg.column}”; ${perGroup.length === 1 ? 'one parameter has' : `${perGroup.length} parameters have`} ${[...new Set(perGroup.map((t) => t.byGroup!.length))].join(' or ')}.`,
+                `Values per group need one entry for each of the ${counts.size} groups of “${mg.column}”; ${perGroup.length === 1 ? 'one parameter has' : `${perGroup.length} parameters have`} ${[...new Set(perGroup.map((v) => v.length))].join(' or ')}.`,
               );
             const small = [...counts].filter(([, k]) => k < 30).map(([v]) => v);
             if (small.length)

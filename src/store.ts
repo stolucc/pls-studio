@@ -217,6 +217,8 @@ export interface State {
   ) => void;
   /** CB-SEM: a drawn covariance held, labelled, given values per group, or free (null). */
   setCorrelationValue: (id: string, value: HeldValue) => void;
+  /** A loading's values per group (null or a single value: none; a single number or label goes to fixed / label). */
+  setLoadingByGroup: (construct: string, indicator: string, value: HeldValue) => void;
   /** CB-SEM with ordinal indicators: the theta parameterisation (residual variances) instead of delta (scale factors). */
   setParameterization: (p: 'theta' | null) => void;
   /** CB-SEM: standard errors from the observed information, or lavaan's default (null). */
@@ -1128,6 +1130,26 @@ export function parameterSlice(_set: SetState, get: GetState) {
         const { parameters: _p, ...rest } = m;
         return parameters.length ? { ...rest, parameters } : rest;
       }),
+    setLoadingByGroup: (construct, indicator, value) =>
+      get().commit((m) => ({
+        ...m,
+        constructs: m.constructs.map((c) => {
+          if (c.id !== construct) return c;
+          const { [indicator]: _g, ...groups } = c.loadingsByGroup ?? {};
+          const { [indicator]: _f, ...fixed } = c.fixedLoadings ?? {};
+          const { [indicator]: _l, ...labels } = c.loadingLabels ?? {};
+          const { loadingsByGroup: _a, fixedLoadings: _b, loadingLabels: _c, ...base } = c;
+          if (value && 'byGroup' in value) groups[indicator] = value.byGroup;
+          if (value && 'fixed' in value) fixed[indicator] = value.fixed;
+          if (value && 'label' in value) labels[indicator] = value.label;
+          return {
+            ...base,
+            ...(Object.keys(fixed).length ? { fixedLoadings: fixed } : {}),
+            ...(Object.keys(labels).length ? { loadingLabels: labels } : {}),
+            ...(Object.keys(groups).length ? { loadingsByGroup: groups } : {}),
+          };
+        }),
+      })),
     setCorrelationValue: (id, value) =>
       get().commit((m) => ({
         ...m,

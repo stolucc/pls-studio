@@ -270,6 +270,7 @@ const full: Construct &
   fixedLoadings: { f2: 0.5 },
   dominant: 'f2',
   loadingLabels: { f3: 'lf' },
+  loadingsByGroup: { f2: [0, null, 'lg'] },
   scaling: 'variance',
 };
 const kitchenSink: Required<ModelState> = {

@@ -37,6 +37,7 @@ import {
   freeFormatCsv,
   latin1,
   mplusInput,
+  stackGroupsCsv,
 } from '../../src/examples/remote/convert.ts';
 import { mergeTablesCsv } from '../../src/examples/remote/tables.ts';
 import { zipEntries, zipEntry } from '../../src/examples/remote/unzip.ts';
@@ -205,9 +206,27 @@ async function pinnedFileSource(r) {
   const bytes = new Uint8Array(await raw(join(dirname(out), 'src'), name, r.url));
   const hash = createHash('sha256').update(bytes).digest('hex');
   if (hash !== r.sha256) throw new Error(`${name}: SHA-256 ${hash}, not the pinned ${r.sha256}`);
-  const want = r.member.toLowerCase();
-  const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop().toLowerCase() === want);
-  if (!entry) throw new Error(`${name} has no ${r.member}`);
+  const entryOf = (member) => {
+    const want = member.toLowerCase();
+    const e = [...zipEntries(bytes)].find(([n]) => n.split('/').pop().toLowerCase() === want);
+    if (!e) throw new Error(`${name} has no ${member}`);
+    return e;
+  };
+  // (one file per group, stacked with the group column: as the app's pinnedGroupsCsv)
+  if (r.groups) {
+    const parts = [];
+    for (const g of r.groups.members) {
+      const text = latin1(await zipEntry(bytes, entryOf(g.member)[1]));
+      const one = r.format
+        ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], g.member)
+        : freeFormatCsv(text, r.names, r.missing ?? [], g.member);
+      parts.push({ csv: one.csv, value: g.value });
+    }
+    const { csv, rows } = stackGroupsCsv(parts, r.groups.column);
+    const files = r.groups.members.map((g) => g.member).join(' + ');
+    return write(out, csv, `${r.file}: ${rows} rows (${files} in ${r.url})`);
+  }
+  const entry = entryOf(r.member);
   if (r.spss) {
     // (an SPSS file: unzipped next to the archive, read by the app's R reader)
     const file = join(dirname(out), 'src', r.member);

@@ -358,6 +358,31 @@ describe('held and labelled variances, intercepts and thresholds', () => {
     ).toBe('Values per group (0.5, c)…');
     expect(has(per, { kind: 'correlation', id: 'k' }, 'set-label')).toBe(false);
   });
+
+  it('offer values per group on a loading, except the marker’s, when there are groups', () => {
+    const y2 = { kind: 'indicator' as const, construct: 'f', name: 'y2' };
+    const y1 = { kind: 'indicator' as const, construct: 'f', name: 'y1' };
+    expect(has(base, y2, 'group-values')).toBe(false);
+    const g: ModelState = { ...base, multigroup: { column: 'g', invariance: 'metric', free: [] } };
+    expect(has(g, y2, 'group-values')).toBe(true);
+    // (the marker's 1 sets the scale in every group; with the scale from the variance it is a loading like the others)
+    expect(has(g, y1, 'group-values')).toBe(false);
+    const byVariance: ModelState = {
+      ...g,
+      constructs: g.constructs.map((c) => (c.id === 'f' ? { ...c, scaling: 'variance' } : c)),
+    };
+    expect(has(byVariance, y1, 'group-values')).toBe(true);
+    const per: ModelState = {
+      ...g,
+      constructs: g.constructs.map((c) =>
+        c.id === 'f' ? { ...c, loadingsByGroup: { y2: [0, null] } } : c,
+      ),
+    };
+    expect(cb(per, y2).find((i) => i.action === 'group-values')?.label).toBe(
+      'Values per group (0, NA)…',
+    );
+    expect(has(per, y2, 'set-label')).toBe(false);
+  });
 });
 
 describe('making parcels from the menu', () => {

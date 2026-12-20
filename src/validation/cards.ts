@@ -1507,7 +1507,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:multigroup': {
     title: 'Multiple groups and invariance',
-    examples: ['lavaan-hs-groups', 'mplus-ex5.14', 'mplus-ex5.15', 'mplus-ex5.18'],
+    examples: [
+      'lavaan-hs-groups',
+      'mplus-ex5.14',
+      'mplus-ex5.15',
+      'mplus-ex5.18',
+      'byrne-ch7-mbi-groups',
+    ],
     features: ['rengine/multigroup', 'rengine/groupBoot', 'examples/thompsonGreen'],
   },
   'model:cbsem:twolevel': {

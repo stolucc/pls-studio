@@ -190,6 +190,17 @@ const heldParameter = async (target: MenuTarget, kind: 'variance' | 'intercept' 
   if (v !== undefined) st().setHeldParameter(key, v);
 };
 const groupValues = async (target: MenuTarget) => {
+  if (target.kind === 'indicator') {
+    const c = st().model.constructs.find((x) => x.id === target.construct);
+    if (!c) return;
+    const v = await heldDialog(
+      `Loading of ${target.name} per group`,
+      'Give the loading a value or label in each group (lavaan c(…); Mplus group-specific MODEL commands), e.g. 0 in a group where the indicator does not load on this factor. Values per group are not held equal across groups by the invariance level.',
+      heldText({ byGroup: c.loadingsByGroup?.[target.name] }),
+    );
+    if (v !== undefined) st().setLoadingByGroup(c.id, target.name, v);
+    return;
+  }
   if (target.kind !== 'correlation') return;
   const k = st().model.correlations?.find((x) => x.id === target.id);
   if (!k) return;

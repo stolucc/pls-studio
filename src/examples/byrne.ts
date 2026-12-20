@@ -8,7 +8,14 @@
 
 import { CB, f } from './define';
 import type { PackageExample } from './packages';
-import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_BDI, BYRNE_ELEMM1, BYRNE_HKCANCER } from './remote/source';
+import {
+  BYRNE_ALLSEC,
+  BYRNE_ASC7,
+  BYRNE_BDI,
+  BYRNE_ELEMM1,
+  BYRNE_HKCANCER,
+  BYRNE_MBI_GROUPS,
+} from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
 const BOOK = 'Byrne (2012), Structural Equation Modeling with Mplus';
@@ -194,5 +201,39 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     ].join('\n'),
     mimic: 'Mplus',
     settings: { ...CB('MLR'), missing: 'fiml' },
+  },
+  {
+    id: 'byrne-ch7-mbi-groups',
+    package: 'lavaan',
+    title:
+      'Burnout of elementary and secondary teachers: invariance across two groups, robust ML (Byrne ch. 7)',
+    source: `${BOOK}, chapter 7, Figure 7.2 and Table 7.8`,
+    links: links('chapter 7'),
+    description:
+      'The Maslach Burnout Inventory in 580 elementary (school 1) and 692 secondary teachers (school 2): the configural model of Byrne’s Figure 7.2. Both groups share the three factors, item 12’s cross-loading on F1 and three residual covariances (items 6 and 16, 1 and 2, 10 and 11); the elementary teachers add the residual covariance of items 7 and 4, the secondary teachers item 11’s loading on F1 and the residual covariance of items 9 and 19: values per group, c(NA, 0) and c(0, NA). Maximum likelihood with the Satorra–Bentler scaled χ² as Mplus computes it, intercepts free in each group. Raise the invariance level under Groups to test equal loadings (Byrne’s InvModel.2 to 4). The data are downloaded from Routledge’s companion archive when the example opens.',
+    shows:
+      'Table 7.8: the configural model gives the scaled χ² = 958.341 on 401 df, scaling correction 1.242, CFI .939, RMSEA .047, SRMR .051 (ML χ² 1189.811, the sum of the two groups’ baseline models). Equal loadings cost χ² 1015.228 on 421 df; freeing items 11 and 15 on F2 brings it to 981.189 on 419.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 7 (mbielm1.dat, mbisec1.dat)',
+      remote: BYRNE_MBI_GROUPS,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [],
+    paths: [],
+    syntax: [
+      'F1 =~ ITEM1 + ITEM2 + ITEM3 + ITEM6 + ITEM8 + ITEM13 + ITEM14 + ITEM16 + ITEM20 + ITEM12 + c(0, NA)*ITEM11',
+      'F2 =~ ITEM5 + ITEM10 + ITEM11 + ITEM15 + ITEM22',
+      'F3 =~ ITEM4 + ITEM7 + ITEM9 + ITEM12 + ITEM17 + ITEM18 + ITEM19 + ITEM21',
+      'ITEM6 ~~ ITEM16',
+      'ITEM1 ~~ ITEM2',
+      'ITEM10 ~~ ITEM11',
+      'ITEM7 ~~ c(NA, 0)*ITEM4',
+      'ITEM9 ~~ c(0, NA)*ITEM19',
+    ].join('\n'),
+    multigroup: { column: 'school', invariance: 'configural', free: [] },
+    constant: true,
+    mimic: 'Mplus',
+    settings: CB('MLM'),
   },
 ];

@@ -237,6 +237,14 @@ describe('lavaan syntax in', () => {
       }),
     ]);
     expect(cfa.model.ordered).toEqual(['u1']);
+    // Loadings with a value per group (Byrne 2012, ch. 7: a cross-loading in the second group only); not on the marker.
+    const mg = parseLavaanSyntax('F1 =~ y1 + y2 + c(0, NA)*y4\nF2 =~ c(1, 1)*y4 + y5 + c(a, b)*y6');
+    const [F1, F2] = mg.model.constructs;
+    expect(F1.loadingsByGroup).toEqual({ y4: [0, null] });
+    expect(F2.loadingsByGroup).toEqual({ y6: ['a', 'b'] });
+    expect(mg.warnings).toEqual([
+      'F2: values per group on the marker loading (y4) are not kept; its 1 sets the scale in every group.',
+    ]);
     expect(cfa.model.inequalities).toBe('rel == 0.5\nve2 > 0');
     // An ordinal variable on its own (thresholds and a covariance): an observed construct, the variable ordinal.
     const ord = parseLavaanSyntax('u1 | t*t1\nu2 | t*t1\nu1 ~~ c(cm, cd)*u2');

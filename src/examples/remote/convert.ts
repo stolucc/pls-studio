@@ -166,6 +166,29 @@ export function freeFormatCsv(
   return { csv: out.join(''), rows: values.length / names.length };
 }
 
+/**
+ * Several groups' CSVs (the same columns, one file per group, as Mplus's FILE (g1) IS …; FILE (g2) IS …) as one, with
+ * a column `column` holding each group's code: the rows of the first, then the second's, and so on.
+ */
+export function stackGroupsCsv(
+  parts: { csv: string; value: number }[],
+  column: string,
+): { csv: string; rows: number } {
+  const lines = (csv: string) => csv.split('\n').filter((l) => l !== '');
+  const header = lines(parts[0].csv)[0];
+  if (header.split(',').includes(column))
+    throw new Error(`The group column “${column}” is already a column of the data.`);
+  const out = [`${header},${column}\n`];
+  let rows = 0;
+  for (const p of parts) {
+    const [head, ...body] = lines(p.csv);
+    if (head !== header) throw new Error('The groups’ files do not have the same columns.');
+    for (const l of body) out.push(`${l},${p.value}\n`);
+    rows += body.length;
+  }
+  return { csv: out.join(''), rows };
+}
+
 /** An Mplus example's data as CSV, from its input and the data file the input names (`readDat`). Null: the input reads no data. */
 export function mplusCsv(
   key: string,

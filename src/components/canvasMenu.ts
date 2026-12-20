@@ -272,11 +272,24 @@ export function menuFor(
         edit &&
           cb &&
           held === undefined &&
-          !isMarker && {
+          !isMarker &&
+          !owner2?.loadingsByGroup?.[target.name] && {
             action: 'set-label',
             label: owner2?.loadingLabels?.[target.name]
               ? `Label (${owner2.loadingLabels[target.name]})…`
               : 'Label (for equality constraints)…',
+          },
+        // (with groups: a value per group, e.g. a cross-loading in one group only; not on the marker, whose 1 holds)
+        edit &&
+          cb &&
+          !!model.multigroup &&
+          held === undefined &&
+          !owner2?.loadingLabels?.[target.name] &&
+          (!isMarker || owner2?.scaling === 'variance' || !!owner2?.markerFree) && {
+            action: 'group-values',
+            label: owner2?.loadingsByGroup?.[target.name]
+              ? `Values per group (${heldText({ byGroup: owner2.loadingsByGroup[target.name] })})…`
+              : 'Values per group…',
           },
         edit && cb && { action: 'correlate', label: 'Correlate error (ε) with…' },
         ...groupItems(model, edit && cb, target.construct, target.name, isMarker),

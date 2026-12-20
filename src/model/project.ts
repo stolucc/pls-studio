@@ -83,6 +83,8 @@ export interface Construct {
   dominant?: string;
   /** CB-SEM: labels of loadings (by indicator name); equal labels = equal loadings. */
   loadingLabels?: Record<string, string>;
+  /** CB-SEM, several groups: loadings with a value per group (by indicator name; ConstructSpec.loadingsByGroup). */
+  loadingsByGroup?: Record<string, GroupValue[]>;
   /**
    * CB-SEM factor: its scale from a variance fixed at 1, every loading estimated (lavaan NA*y1 + …; f ~~ 1*f; Mplus
    * f BY y1* …; f@1); or by effects coding, every loading estimated and constrained to average 1 (Little, Slegers &
@@ -506,7 +508,11 @@ export function pruneMeans(model: ModelState): ModelState {
 export function pruneFixedLoadings(model: ModelState): ModelState {
   const stale = (r: Record<string, unknown> | undefined, c: Construct) =>
     !!r && Object.keys(r).some((i) => !c.indicators.includes(i));
-  if (!model.constructs.some((c) => stale(c.fixedLoadings, c) || stale(c.loadingLabels, c)))
+  if (
+    !model.constructs.some(
+      (c) => stale(c.fixedLoadings, c) || stale(c.loadingLabels, c) || stale(c.loadingsByGroup, c),
+    )
+  )
     return model;
   const keep = <T>(r: Record<string, T> | undefined, c: Construct) =>
     r ? Object.fromEntries(Object.entries(r).filter(([i]) => c.indicators.includes(i))) : {};
@@ -514,12 +520,14 @@ export function pruneFixedLoadings(model: ModelState): ModelState {
     ...model,
     constructs: model.constructs.map((c) => {
       const fixedLoadings = keep(c.fixedLoadings, c),
-        loadingLabels = keep(c.loadingLabels, c);
-      const { fixedLoadings: _f, loadingLabels: _l, ...rest } = c;
+        loadingLabels = keep(c.loadingLabels, c),
+        loadingsByGroup = keep(c.loadingsByGroup, c);
+      const { fixedLoadings: _f, loadingLabels: _l, loadingsByGroup: _g, ...rest } = c;
       return {
         ...rest,
         ...(Object.keys(fixedLoadings).length ? { fixedLoadings } : {}),
         ...(Object.keys(loadingLabels).length ? { loadingLabels } : {}),
+        ...(Object.keys(loadingsByGroup).length ? { loadingsByGroup } : {}),
       };
     }),
   };
@@ -1076,6 +1084,9 @@ function constructSpec(
     ...(c.loadingLabels && Object.keys(c.loadingLabels).length
       ? { loadingLabels: c.loadingLabels }
       : {}),
+    ...(c.loadingsByGroup && Object.keys(c.loadingsByGroup).length
+      ? { loadingsByGroup: c.loadingsByGroup }
+      : {}),
     ...((c.scaling === 'variance' || c.scaling === 'effects') &&
     (c.indicators.length > 1 || shared.has(c.indicators[0])) &&
     !c.covariate &&
@@ -1301,6 +1312,9 @@ export function labelUses(model: ModelState): Map<string, string[]> {
   for (const c of model.constructs)
     for (const [ind, l] of Object.entries(c.loadingLabels ?? {}))
       if (c.fixedLoadings?.[ind] === undefined) add(l, `${c.name} → ${ind}`);
+  for (const c of model.constructs)
+    for (const [ind, vs] of Object.entries(c.loadingsByGroup ?? {}))
+      for (const v of vs) if (typeof v === 'string') add(v, `${c.name} → ${ind}`);
   // (a correlation between constructs is shown by their names; between indicators, by the columns)
   const correlationText = (k: Correlation) => {
     const end = (id: string) => (k.kind === 'construct' ? name(id) : id);
@@ -1893,6 +1907,18 @@ const byGroupOf = (v: unknown): { byGroup?: GroupValue[] } =>
         ),
       }
     : {};
+function loadingsByGroupOf(
+  raw: unknown,
+  indicators: unknown[],
+): { loadingsByGroup?: Record<string, GroupValue[]> } {
+  if (!isObj(raw)) return {};
+  const out: Record<string, GroupValue[]> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const g = byGroupOf(v).byGroup;
+    if (indicators.includes(k) && g) out[k] = g;
+  }
+  return Object.keys(out).length ? { loadingsByGroup: out } : {};
+}
 function componentLoadingsOf(
   raw: unknown,
   components: unknown[],
@@ -2035,6 +2061,7 @@ export function parseModelState(m: unknown): ModelState {
         : {}),
       ...fixedLoadingsOf(c.fixedLoadings, c.indicators as unknown[]),
       ...loadingLabelsOf(c.loadingLabels, c.indicators as unknown[]),
+      ...loadingsByGroupOf(c.loadingsByGroup, c.indicators as unknown[]),
       ...(c.scaling === 'variance' || c.scaling === 'effects' ? { scaling: c.scaling } : {}),
     };
   });

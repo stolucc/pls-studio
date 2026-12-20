@@ -6,10 +6,14 @@
 #' "1*a + b + c": the marker loading fixed to 1, made explicit.
 #' Loadings of a factor: the marker fixed to 1 (or to the user's value), other user-fixed loadings as value*name.
 #' `free_first`: the first loading estimated as well (NA*), the scale being set elsewhere (a fixed path into the factor).
-ps_marked <- function(v, fixed = list(), labels = list(), free_first = FALSE, label_mod = function(l) paste0(ps_label(l), "*")) {
-  # Each loading's prefix: "value*" when fixed, "label*" when labelled, nothing when free
+ps_marked <- function(v, fixed = list(), labels = list(), free_first = FALSE, label_mod = function(l) paste0(ps_label(l), "*"),
+                      group_values = list(), group_mod = NULL) {
+  # Each loading's prefix: "value*" when fixed, "label*" when labelled, "c(...)*" with a value per group, nothing
+  # when free
   loading_prefix <- function(x) {
-    if (!is.null(fixed[[x]])) {
+    if (!is.null(group_values[[x]])) {
+      group_mod(group_values[[x]])
+    } else if (!is.null(fixed[[x]])) {
       paste0(ps_num(fixed[[x]]), "*")
     } else if (!is.null(labels[[x]])) {
       label_mod(labels[[x]])
@@ -701,6 +705,17 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       ""
     }
   }
+  # Parameters given a value per group (lavaan c(...)): their lavaan names, freed from the group equalities of the
+  # invariance level (group.partial), so that the values given per group hold, as Mplus's group-specific MODEL
+  # commands override its defaults. Without it lavaan would hold, say, c(0, NA)*y equal across the groups too:
+  # fixed at 0 in every group (Byrne 2012, ch. 7: a cross-loading in one group only). A covariance under both
+  # orders, as lavaan may store either.
+  by_group_partial <- character(0)
+  by_group_free <- function(lhs, op, rhs) {
+    names <- paste0(lhs, op, rhs)
+    if (identical(op, "~~") && !identical(lhs, rhs)) names <- c(names, paste0(rhs, op, lhs))
+    by_group_partial <<- c(by_group_partial, names)
+  }
   # (not in a two-level model with groups: it is written once per "group:" block, where a label is a plain label)
   ps_group_label <- function(l) {
     if (n_groups > 1 && is.null(req$model$multilevel)) {
@@ -767,6 +782,18 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       fl <- cons[[j]]$fixedLoadings %||% list()
       fixed <- setNames(fl, unname(n$iv[names(fl)]))
       ll <- cons[[j]]$loadingLabels %||% list()
+      # Loadings with a value per group (lavaan c(...)*y): not on the marker, whose 1 sets the scale in every group.
+      lg <- cons[[j]]$loadingsByGroup %||% list()
+      if (length(lg)) {
+        if (!all(names(lg) %in% n$inds[[j]])) stop("Unknown indicator in loadings per group.")
+        marker_fixed <- !identical(cons[[j]]$scaling, "variance") && !isTRUE(cons[[j]]$markerFree)
+        if (marker_fixed && n$inds[[j]][1] %in% names(lg)) {
+          stop("The marker loading's 1 sets the factor's scale in every group: give values per group to other loadings.")
+        }
+        if (any(names(lg) %in% c(names(cons[[j]]$fixedLoadings), names(ll)))) {
+          stop("A loading has both a value per group and a fixed value or label.")
+        }
+      }
       # The marker's 1 is fixed: a label on it would have no effect. With the scale from the variance, there is no marker.
       by_variance <- identical(cons[[j]]$scaling, "variance")
       if (!is.null(cons[[j]]$scaling) && !by_variance) {
@@ -774,11 +801,13 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       }
       if (!by_variance && !isTRUE(cons[[j]]$markerFree)) ll <- ll[names(ll) != n$inds[[j]][1]]
       labels <- setNames(ll, unname(n$iv[names(ll)]))
+      group_values <- setNames(lg, unname(n$iv[names(lg)]))
+      for (iv in names(group_values)) by_group_free(lname[[j]], "=~", iv)
       if (identical(cons[[j]]$type, "composite")) {
         # A composite (emergent variable): an exact weighted sum of its indicators, which covary freely
         # (lavaan >= 0.6-20 composites; the first weight fixed to 1, the composite has no disturbance).
         if (length(v) < 2) stop("A composite needs at least two indicators.")
-        if (length(fl) || length(ll)) stop("Composite weights cannot be fixed or labelled.")
+        if (length(fl) || length(ll) || length(lg)) stop("Composite weights cannot be fixed or labelled.")
         lines <- c(lines, paste(lname[[j]], "<~", ps_marked(v)))
         composites <- c(composites, n$cname[j])
         next
@@ -789,7 +818,15 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         paste(
           lname[[j]],
           "=~",
-          ps_marked(v, fixed, labels, free_first = unit_id || by_variance || isTRUE(cons[[j]]$markerFree), label_mod = ps_group_label)
+          ps_marked(
+            v,
+            fixed,
+            labels,
+            free_first = unit_id || by_variance || isTRUE(cons[[j]]$markerFree),
+            label_mod = ps_group_label,
+            group_values = group_values,
+            group_mod = function(vals) ps_mod(list(byGroup = vals))
+          )
         )
       )
       # The factor's scale from its variance (Mplus f BY y1* …; f@1): every loading estimated, the variance 1.
@@ -1026,6 +1063,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     rhs <- if (isTRUE(cv$zero)) {
       paste0("0*", b)
     } else if (!is.null(cv$byGroup)) {
+      by_group_free(a, "~~", b)
       paste0(ps_mod(cv), b)
     } else if (!is.null(cv$fixed)) {
       paste0(ps_num(cv$fixed), "*", b)
@@ -1054,6 +1092,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       lname[[t$target]]
     }
     mod <- ps_mod(t)
+    if (!is.null(t$byGroup)) {
+      switch(t$kind,
+        variance = by_group_free(tgt, "~~", tgt),
+        intercept = by_group_free(tgt, "~", "1"),
+        threshold = by_group_free(tgt, "|", paste0("t", t$threshold %||% 1)),
+        scale = by_group_free(tgt, "~*~", tgt)
+      )
+    }
     if (!nzchar(mod) && isTRUE(t$free)) mod <- "NA*"
     if (!nzchar(mod)) next
     if (identical(t$kind, "scale") && (!tgt %in% ord_iv || theta)) {
@@ -1096,6 +1142,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       lv <- lname[[mt$construct]]
       # (values per group: c(NA, 0)*1 holds the mean in a reference group, which identifies it; no marker rule then)
       term <- if (!is.null(mt$byGroup)) {
+        by_group_free(lv, "~", "1")
         paste0(ps_mod(mt), "1")
       } else if (!is.null(mt$fixed)) {
         paste0(ps_num(mt$fixed), "*1")
@@ -1416,6 +1463,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         paste0(u, op, per_group, u, note)
       }, ""))
     }
+    # (values per group override the equalities: by_group_free above)
+    if (length(equal)) partial <- unique(c(partial, by_group_partial))
     extra <- paste0(
       extra,
       if (!is.null(group_var)) sprintf(", group = \"%s\"", group_var) else "",
