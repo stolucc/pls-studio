@@ -480,7 +480,10 @@ function Tech4({ t }: { t: NonNullable<CbResult['tech4']> }) {
 
 function ModIndices({ cb }: { cb: CbResult }) {
   const [minimumText, setMinimumText] = useState(String(MI_SIGNIFICANT));
-  // undefined: not computed (the built-in engine); an error: lavaan could not compute them.
+  // An error without a table: the built-in engine's reason (an estimator it leaves to lavaan); undefined without
+  // one: not computed (results saved before the built-in engine had them); an error with a table: lavaan's.
+  if (cb.modindices === undefined && cb.modindicesError)
+    return <div className="empty-results">{cb.modindicesError}</div>;
   if (cb.modindices === undefined)
     return (
       <div className="empty-results">

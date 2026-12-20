@@ -1340,4 +1340,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Both textbook conventions of the Satorra–Bentler scaling are offered: at the model-implied moments (lavaan’s default, EQS) and, with “Scaled χ² as Mplus”, at the sample moments (Mplus; lavaan h1.information = "unstructured"), added 2026-12-19.',
   },
+  // ---- 2026-12-19: modification indices (Byrne 2012); the built-in engine's added the same day
+  'model:cbsem:modindices': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, on the book’s data files: Table 3.9 (ML) and Table 4.1 (MLM), every index, expected change and StdYX change, within Mplus’s convergence (0.005), in lavaan and the built-in engine; Table 6.3 (MLM, 17 indices of a full SEM with paths, DEC2 loading on three factors) in both engines, two of them (reverse paths of the model’s own, a nearly singular score test) within 2%',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Under MLM two conventions: Mplus’s (the ML index divided by the scaling correction factor, the ML expected changes; with “Scaled χ² as Mplus”, added 2026-12-19, both engines) and lavaan’s (modindices() of the robust fit). MLMV and MLR: lavaan’s only. The built-in engine computes them for ML and MLM as Mplus (added 2026-12-19), the same candidates as lavaan.',
+  },
 };

@@ -211,3 +211,36 @@ describe('built-in engine refuses composites', () => {
     expect(() => estimateCb(data, spec)).toThrow(/Composites in CB-SEM are estimated by lavaan/);
   });
 });
+
+describe('an indicator shared by two factors (a cross-loading)', () => {
+  // lavaan 0.6, sem(), on the same data: IMAG4 loads on Image and Expectation
+  const shared: ModelSpec = {
+    constructs: [
+      factor('Image', items('IMAG', 4)),
+      factor('Expectation', [...items('CUEX', 3), 'IMAG4']),
+      factor('Satisfaction', items('CUSA', 3)),
+    ],
+    paths: paths([
+      ['Image', 'Satisfaction'],
+      ['Expectation', 'Satisfaction'],
+    ]),
+  };
+  it('is one observed variable with a loading on each factor, as lavaan', () => {
+    const r = estimateCb(data, shared, 'casewise', 'ML');
+    expect(r.indicators.map((i) => i.name)).toEqual([
+      ...items('IMAG', 4),
+      ...items('CUEX', 3),
+      ...items('CUSA', 3),
+    ]);
+    expect(r.fit.chisq).toBeCloseTo(68.363, 2);
+    expect(r.fit.df).toBe(31);
+    expect(r.fit.npar).toBe(24);
+    const load = (lhs: string) =>
+      r.estimates.find((e) => e.op === '=~' && e.lhs === lhs && e.rhs === 'IMAG4')!;
+    near('IMAG4 on Image', load('Image').est, 1.59113135, 1e-3);
+    near('SE', load('Image').se!, 0.72234294, 1e-3);
+    near('standardised', load('Image').std, 0.96477015, 1e-3);
+    near('IMAG4 on Expectation', load('Expectation').est, -0.67261775, 1e-3);
+    near('standardised', load('Expectation').std, -0.31134977, 1e-3);
+  });
+});

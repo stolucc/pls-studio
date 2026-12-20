@@ -8,7 +8,7 @@
 
 import { CB, f } from './define';
 import type { PackageExample } from './packages';
-import { BYRNE_ASC7, BYRNE_ELEMM1 } from './remote/source';
+import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_ELEMM1 } from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
 const BOOK = 'Byrne (2012), Structural Equation Modeling with Mplus';
@@ -67,6 +67,56 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
       f('F3', item(4, 7, 9, 12, 17, 18, 19, 21)),
     ],
     paths: [],
+    constant: true,
+    mimic: 'Mplus',
+    settings: CB('MLM'),
+  },
+  {
+    id: 'byrne-ch6-burnout',
+    package: 'lavaan',
+    title: 'Causes of burnout in secondary teachers: full SEM, robust ML (Byrne ch. 6)',
+    source: `${BOOK}, chapter 6, Tables 6.2 and 6.3`,
+    links: links('chapter 6'),
+    description:
+      '1,430 secondary school teachers: 32 indicators of 12 constructs, role ambiguity (F1), role conflict (F2), work overload (F3), classroom climate (F4), decision making (F5), superior support (F6), peer support (F7), self-esteem (F8), external locus of control (F9), emotional exhaustion (F10), depersonalisation (F11) and personal accomplishment (F12); DEC2 loads on F1, F5 and F6. Byrne’s hypothesised causal structure, by maximum likelihood with the Satorra–Bentler scaled χ² as Mplus computes it, intercepts estimated. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution).',
+    shows:
+      'Table 6.2: the scaled χ² = 1554.942 on 427 df, scaling correction factor 1.117, CFI .945, TLI .936, RMSEA .043, SRMR .051. Table 6.3’s modification indices as Mplus prints them under MLM (the ML index divided by 1.117): F4 ON F11 is 81.295, the largest, with expected change −0.141.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 6 (allsecondary.dat)',
+      remote: BYRNE_ALLSEC,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [
+      f('F1', ['ROLEA1', 'ROLEA2', 'DEC2']),
+      f('F2', ['ROLEC1', 'ROLEC2']),
+      f('F3', ['WORK1', 'WORK2']),
+      f('F4', ['CCLIM1', 'CCLIM2', 'CCLIM3', 'CCLIM4']),
+      f('F5', ['DEC1', 'DEC2']),
+      f('F6', ['SSUP1', 'SSUP2', 'DEC2']),
+      f('F7', ['PSUP1', 'PSUP2']),
+      f('F8', ['SELF1', 'SELF2', 'SELF3']),
+      f('F9', ['ELC1', 'ELC2', 'ELC3', 'ELC4', 'ELC5']),
+      f('F10', ['EE1', 'EE2', 'EE3']),
+      f('F11', ['DP1', 'DP2']),
+      f('F12', ['PA1', 'PA2', 'PA3']),
+    ],
+    paths: [
+      ['F5', 'F8'],
+      ['F6', 'F8'],
+      ['F7', 'F8'],
+      ['F5', 'F9'],
+      ['F2', 'F10'],
+      ['F3', 'F10'],
+      ['F4', 'F10'],
+      ['F2', 'F11'],
+      ['F10', 'F11'],
+      ['F1', 'F12'],
+      ['F8', 'F12'],
+      ['F9', 'F12'],
+      ['F10', 'F12'],
+      ['F11', 'F12'],
+    ],
     constant: true,
     mimic: 'Mplus',
     settings: CB('MLM'),

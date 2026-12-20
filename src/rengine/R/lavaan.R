@@ -2458,7 +2458,10 @@ ps_cb <- function(req_json, export = FALSE) {
   } else {
     map_group(NULL)
   }
-  mi <- ps_cb_modindices(if (isTRUE(b$mi)) env$fit_mi else fit, back, groups)
+  # (MLM with the test statistic as Mplus's: Mplus's modification indices, ps_cb_modindices)
+  mplus_mi <- !isTRUE(b$mi) && identical(req$model$mimic, "Mplus") && identical(req$estimator, "MLM") &&
+    !ordinal
+  mi <- ps_cb_modindices(if (isTRUE(b$mi)) env$fit_mi else fit, back, groups, mplus_scaled = mplus_mi)
   out$modindices <- mi$items
   out$modindicesError <- mi$error
   out$modindicesNote <- mi$note
@@ -2523,7 +2526,11 @@ ps_per_group <- function(x, g) if (is.list(x)) x[[g]] else if (length(x) >= g) x
 
 #' Every modification index (lavaan::modindices), largest first, in the app's names:
 #' list(items, error), where error says why lavaan could not compute them (not the same as an empty list).
-ps_cb_modindices <- function(fit, back, groups) {
+#' `mplus_scaled`: MLM with the test statistic as Mplus's (model$mimic = "Mplus"). Mplus prints the ML score test
+#' divided by the model's scaling correction factor, with the ML expected parameter changes (Byrne 2012, Table 6.3:
+#' 40.137 / 1.117 = 35.930); lavaan's modindices() of the MLM fit is neither. The table is then computed so; `full`
+#' (the Diagnose misfit panel's table) stays lavaan's.
+ps_cb_modindices <- function(fit, back, groups, mplus_scaled = FALSE) {
   err <- NULL
   # (the whole table of a lavaan fit, for the Diagnose misfit panel)
   full <- NULL
@@ -2559,7 +2566,23 @@ ps_cb_modindices <- function(fit, back, groups) {
         plain@Options$test <- "standard"
         mod(plain)
       })
-      x <- full[order(full$mi, decreasing = TRUE), ]
+      x <- full
+      if (mplus_scaled) {
+        # (the ML estimates' score tests: the same fit with standard errors, the standard test and the
+        # model-implied h1 information; then each divided by the scaling correction factor)
+        plain <- fit
+        plain@Options$se <- "standard"
+        plain@Options$test <- "standard"
+        plain@Options$h1.information <- c("structured", "structured")
+        c0 <- unname(lavaan::fitMeasures(fit, "chisq.scaling.factor"))
+        if (!is.finite(c0) || c0 <= 0) stop("The scaling correction factor is not available.")
+        x <- mod(plain)
+        x$mi <- x$mi / c0
+        note <- paste(c(note, sprintf(
+          "As Mplus with MLM: each index is the maximum-likelihood one divided by the model's scaling correction factor (%.3f), and the expected parameter changes are the maximum-likelihood ones.", c0
+        )), collapse = " ")
+      }
+      x <- x[order(x$mi, decreasing = TRUE), ]
       x[!is.na(x$mi), ]
     },
     error = function(e) {

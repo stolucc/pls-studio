@@ -143,3 +143,129 @@ describe('Byrne (2012), chapter 4: three-factor CFA of the Maslach Burnout Inven
     600_000,
   );
 });
+
+// Table 6.3: modification indices (ON statements) under MLM as Mplus prints them, with the expected parameter change.
+const T63: [string, string, number, number][] = [
+  ['F2', 'F8', 35.93, 0.109],
+  ['F2', 'F11', 23.636, 0.058],
+  ['F3', 'F8', 36.336, -0.133],
+  ['F3', 'F10', 18.323, 2.682],
+  ['F3', 'F11', 37.804, -0.079],
+  ['F4', 'F10', 19.564, -3.187],
+  ['F4', 'F11', 81.295, -0.141],
+  ['F4', 'F12', 40.224, 0.114],
+  ['F5', 'F10', 12.842, 1.657],
+  ['F6', 'F8', 23.002, 2.295],
+  ['F6', 'F9', 43.709, 0.53],
+  ['F6', 'F12', 13.758, 0.164],
+  ['F7', 'F8', 14.891, 2.235],
+  ['F8', 'F1', 25.964, 0.244],
+  ['F8', 'F2', 17.305, 0.161],
+  ['F8', 'F9', 22.229, -0.136],
+  ['F8', 'F10', 29.728, -0.117],
+];
+// The indices move with the convergence criterion (Mplus's is looser than lavaan's; webR's and desktop R's lavaan
+// stop at slightly different points): within 0.01 of the printed value, the changes within 0.001. Two are the reverse of a path in the model
+// (F3 ON F10 against F10 ON F3; F4 ON F10 against F10 ON F4): their score test is nearly singular and moves by up to
+// 0.3 between runs (18.06 in webR, 18.34 in desktop R, 18.323 printed), so within 2% for them.
+const RECIPROCAL = new Set(['F3 F10', 'F4 F10']);
+
+describe('Byrne (2012), chapter 6: full SEM of burnout in secondary teachers, MLM', () => {
+  it.each([['lavaan' as const], ['builtin' as const]])(
+    '%s reproduces Table 6.2 and Table 6.3’s modification indices (as Mplus under MLM)',
+    async (engine) => {
+      if (engine === 'lavaan')
+        evidence('byrne-ch6-burnout', 'chapter 6, Tables 6.2 and 6.3', ['lavaan']);
+      const r = await run('byrne-ch6-burnout', engine);
+      expect(r.converged).toBe(true);
+      same('N', r.n, 1430);
+      // (DEC2 loads on F1, F5 and F6: one observed variable, 32 in all)
+      same('indicators', r.indicators.length, 32);
+      if (engine === 'lavaan') same('free parameters', r.fit.npar, 133);
+      same('df', r.fit.df, 427);
+      near('χ² (MLM, Satorra–Bentler as Mplus)', r.fit.chisqScaled!, 1554.942, TOL);
+      near('scaling correction factor (MLM)', r.fit.scalingFactor!, 1.117, TOL);
+      near('CFI (MLM)', r.fit.cfiScaled!, 0.945, TOL);
+      near('TLI (MLM)', r.fit.tliScaled!, 0.936, TOL);
+      near('RMSEA (MLM)', r.fit.rmseaScaled!, 0.043, TOL);
+      if (engine === 'lavaan') near('SRMR', r.fit.srmr, 0.051, TOL);
+      expect(r.modindicesNote).toMatch(
+        /divided by the model's scaling correction factor \(1\.117\)/,
+      );
+      for (const [lhs, rhs, mi, epc] of T63) {
+        const m = r.modindices?.find((x) => x.op === '~' && x.lhs === lhs && x.rhs === rhs);
+        expect(m, `${lhs} ON ${rhs}`).toBeDefined();
+        const loose = RECIPROCAL.has(`${lhs} ${rhs}`);
+        near(`MI of ${lhs} ON ${rhs}`, m!.mi, mi, loose ? 0.02 * mi : 0.01);
+        near(`EPC of ${lhs} ON ${rhs}`, m!.epc, epc, loose ? 0.03 : 0.001);
+      }
+    },
+    600_000,
+  );
+});
+
+type MiRow = [string, '=~' | '~~', string, number, number, number];
+// Table 3.9 (ML): MI, EPC and StdYX EPC
+const T39: MiRow[] = [
+  ['F2', '=~', 'SDQ2N07', 11.251, -0.563, -0.237],
+  ['SDQ2N25', '~~', 'SDQ2N01', 17.054, 0.359, 0.319],
+  ['SDQ2N31', '~~', 'SDQ2N07', 10.696, 0.305, 0.546],
+  ['SDQ2N31', '~~', 'SDQ2N19', 17.819, -0.331, -0.495],
+];
+// Table 4.1 (MLM as Mplus: the ML index divided by the scaling correction factor, the ML changes)
+const T41: MiRow[] = [
+  ['F1', '=~', 'ITEM12', 35.141, -0.313, -0.335],
+  ['F2', '=~', 'ITEM12', 11.992, -0.329, -0.232],
+  ['F3', '=~', 'ITEM1', 24.32, 0.872, 0.231],
+  ['F3', '=~', 'ITEM2', 10.741, 0.565, 0.161],
+  ['F3', '=~', 'ITEM13', 10.712, -0.583, -0.152],
+  ['ITEM2', '~~', 'ITEM1', 69.786, 0.613, 0.549],
+  ['ITEM6', '~~', 'ITEM5', 14.552, 0.354, 0.232],
+  ['ITEM7', '~~', 'ITEM4', 28.298, 0.209, 0.324],
+  ['ITEM11', '~~', 'ITEM10', 32.234, 0.58, 0.525],
+  ['ITEM12', '~~', 'ITEM3', 13.129, -0.255, -0.225],
+  ['ITEM15', '~~', 'ITEM5', 13.19, 0.313, 0.243],
+  ['ITEM16', '~~', 'ITEM6', 77.264, 0.733, 0.529],
+  ['ITEM18', '~~', 'ITEM7', 10.0, -0.145, -0.211],
+  ['ITEM19', '~~', 'ITEM18', 15.749, 0.25, 0.285],
+  ['ITEM20', '~~', 'ITEM8', 12.029, 0.23, 0.24],
+  ['ITEM20', '~~', 'ITEM13', 11.059, 0.237, 0.214],
+  ['ITEM21', '~~', 'ITEM4', 11.09, 0.201, 0.201],
+  ['ITEM21', '~~', 'ITEM7', 28.38, 0.263, 0.326],
+];
+
+/** The printed indices in the app's table (a covariance in either order); Mplus's looser convergence: within 0.005. */
+function samePrintedMi(
+  r: {
+    modindices?: { lhs: string; op: string; rhs: string; mi: number; epc: number; sepc: number }[];
+  },
+  rows: MiRow[],
+) {
+  for (const [lhs, op, rhs, mi, epc, std] of rows) {
+    const m = r.modindices?.find(
+      (x) =>
+        x.op === op &&
+        ((x.lhs === lhs && x.rhs === rhs) || (op === '~~' && x.lhs === rhs && x.rhs === lhs)),
+    );
+    expect(m, `${lhs} ${op} ${rhs}`).toBeDefined();
+    near(`MI of ${lhs} ${op} ${rhs}`, m!.mi, mi, 0.005);
+    near(`EPC of ${lhs} ${op} ${rhs}`, m!.epc, epc, TOL);
+    near(`StdYX EPC of ${lhs} ${op} ${rhs}`, m!.sepc, std, TOL);
+  }
+}
+
+describe('Byrne (2012): modification indices of chapters 3 and 4, both engines', () => {
+  it.each([['lavaan' as const], ['builtin' as const]])(
+    '%s reproduces Table 3.9 (ML) and Table 4.1 (MLM as Mplus)',
+    async (engine) => {
+      const ch3 = await run('byrne-ch3-asc', engine);
+      samePrintedMi(ch3, T39);
+      const ch4 = await run('byrne-ch4-mbi', engine);
+      expect(ch4.modindicesNote).toMatch(
+        /divided by the model's scaling correction factor \(1\.181\)/,
+      );
+      samePrintedMi(ch4, T41);
+    },
+    600_000,
+  );
+});

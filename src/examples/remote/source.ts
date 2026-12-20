@@ -248,8 +248,29 @@ export const BYRNE_ELEMM1 = byrneData(
   { format: '22F1.0' },
 );
 
+/** Byrne's chapter 6 data: 1,430 secondary teachers, 32 indicators of 12 constructs of burnout and its organisational causes. */
+export const BYRNE_ALLSEC = byrneData('allsecondary.DAT', [
+  ...['ROLEA1', 'ROLEA2', 'ROLEC1', 'ROLEC2', 'WORK1', 'WORK2', 'CCLIM1', 'CCLIM2', 'CCLIM3'],
+  ...['CCLIM4', 'DEC1', 'DEC2', 'SSUP1', 'SSUP2', 'PSUP1', 'PSUP2', 'SELF1', 'SELF2', 'SELF3'],
+  ...[
+    'ELC1',
+    'ELC2',
+    'ELC3',
+    'ELC4',
+    'ELC5',
+    'EE1',
+    'EE2',
+    'EE3',
+    'DP1',
+    'DP2',
+    'PA1',
+    'PA2',
+    'PA3',
+  ],
+]);
+
 /** The Byrne data files the examples use (each from the one pinned archive). */
-export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1];
+export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1, BYRNE_ALLSEC];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
 export const PINNED_SOURCES: RemoteData[] = [RELIGION_DATA, ...BYRNE_SOURCES];

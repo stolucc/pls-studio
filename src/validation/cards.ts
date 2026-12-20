@@ -1385,6 +1385,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch4-mbi'],
     features: ['rengine/lavaan', 'examples/brownRobust'],
   },
+  'model:cbsem:modindices': {
+    title:
+      'CB-SEM, modification indices and expected parameter changes (lavaan and the built-in engine)',
+    examples: ['byrne-ch3-asc', 'byrne-ch4-mbi', 'byrne-ch6-burnout'],
+    features: ['examples/byrne'],
+  },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:MLR': {
     title: 'CB-SEM, MLR',

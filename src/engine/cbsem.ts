@@ -28,6 +28,7 @@ import type { AdmissibilityInfo } from './admissibility';
 import { interactionName, LAVAAN_MISSING } from './types';
 import { scoreProxies, type ScoreProxy } from './proxy';
 import { pooledGroups, pooledNote } from '../data/moments';
+import { modificationIndices } from './modindices';
 
 export type CbParamKind = 'loading' | 'regression' | 'hoLoading' | 'lvcov' | 'residual' | 'rescov';
 
@@ -270,8 +271,36 @@ interface CbModel {
   fixedThetaCov?: { i: number; j: number; value: number }[];
 }
 
+/**
+ * One observed variable per indicator name: an indicator listed under several factors (a cross-loading, DEC2 in
+ * Byrne 2012, ch. 6; the A, C and E factors of a twin model) is one column of the data with a loading on each, not
+ * a copy per factor (which made Σ singular). Its construct (indicatorConstruct) is the first that lists it; every
+ * block holds the shared index, so each factor's marker and loadings stay its own.
+ */
+export function shareIndicators(m: CompiledModel): CompiledModel {
+  const first = new Map<string, number>();
+  const names: string[] = [];
+  const construct: number[] = [];
+  const to = m.indicatorNames.map((nm, i) => {
+    const seen = first.get(nm);
+    if (seen !== undefined) return seen;
+    first.set(nm, names.length);
+    names.push(nm);
+    construct.push(m.indicatorConstruct[i]);
+    return names.length - 1;
+  });
+  if (names.length === m.indicatorNames.length) return m;
+  return {
+    ...m,
+    indicatorNames: names,
+    indicatorConstruct: construct,
+    blocks: m.blocks.map((b) => b.map((i) => to[i])),
+    dominant: m.dominant.map((i) => (i < 0 ? i : to[i])),
+  };
+}
+
 function buildCbModel(spec: ModelSpec): CbModel {
-  const m = compileModel(spec);
+  const m = shareIndicators(compileModel(spec));
   const k = m.constructs.length;
   const params: ParamDef[] = [];
   const singleIndicator = m.blocks.map((b) => b.length === 1);
@@ -1607,6 +1636,8 @@ export function standardized(cm: CbModel, X: Matrices) {
   const sdEta = X.C.map((r, i) => Math.sqrt(r[i]));
   const sdX = X.Sigma.map((r, i) => Math.sqrt(r[i]));
   const stdLoadings = m.indicatorConstruct.map((j, i) => (X.L[i][j] * sdEta[j]) / sdX[i]);
+  /** The standardised loading of indicator i on construct j (a shared indicator has one per factor). */
+  const stdLoading = (i: number, j: number) => (X.L[i][j] * sdEta[j]) / sdX[i];
   const stdPaths = zeros(k, k);
   for (let t = 0; t < k; t++)
     for (const f of m.preds[t]) stdPaths[f][t] = (X.B[t][f] * sdEta[f]) / sdEta[t];
@@ -1619,7 +1650,7 @@ export function standardized(cm: CbModel, X: Matrices) {
   }
   const indirect = total.map((r, i) => r.map((v, j) => v - stdPaths[i][j]));
   const lvCor = X.C.map((r, i) => r.map((v, j) => v / (sdEta[i] * sdEta[j])));
-  return { stdLoadings, stdPaths, total, indirect, lvCor, sdEta, sdX };
+  return { stdLoadings, stdLoading, stdPaths, total, indirect, lvCor, sdEta, sdX };
 }
 
 /**
@@ -1778,7 +1809,7 @@ export function estimateCb(
         rhs: name(b[0]),
         est: 1,
         se: null,
-        std: st.stdLoadings[b[0]],
+        std: st.stdLoading(b[0], j),
       });
   });
   for (const f of userFixed) {
@@ -1790,7 +1821,7 @@ export function estimateCb(
         rhs: name(f.i),
         est: f.value,
         se: null,
-        std: st.stdLoadings[f.i],
+        std: st.stdLoading(f.i, f.j),
       });
     else if (f.kind === 'regression')
       push({
@@ -1846,7 +1877,7 @@ export function estimateCb(
         rhs: name(d.i),
         est,
         se: se(a),
-        std: st.stdLoadings[d.i],
+        std: st.stdLoading(d.i, d.j),
         index: a,
       });
     else if (d.kind === 'regression')
@@ -1941,9 +1972,9 @@ export function estimateCb(
   const r2Constructs = m.constructs.map((_, j) =>
     m.preds[j].length || isChild.has(j) ? 1 - X.Psi[j][j] / X.C[j][j] : null,
   );
-  const reliability = m.blocks.map((b) => {
+  const reliability = m.blocks.map((b, j) => {
     if (b.length === 0) return { cr: NaN, ave: NaN };
-    const l = b.map((i) => st.stdLoadings[i]);
+    const l = b.map((i) => st.stdLoading(i, j));
     const sum = l.reduce((s, v) => s + v, 0);
     const err = l.reduce((s, v) => s + (1 - v * v), 0);
     return {
@@ -1964,6 +1995,33 @@ export function estimateCb(
     ),
   );
 
+  const fit = fitIndices(cm, S, core, n, estimator, ts, input.pooled ? n + 1 : n);
+  // Modification indices (modindices.ts): the ML score tests; with MLM and the test statistic as Mplus's, Mplus's
+  // (each divided by the scaling correction factor). For the other estimators lavaan's conventions differ.
+  const mplusMlm = estimator === 'MLM' && spec.mimic === 'Mplus' && fit.scalingFactor! > 0;
+  let modindices: CbResult['modindices'];
+  let modindicesError: string | undefined;
+  let modindicesNote: string | undefined;
+  if (estimator !== 'ML' && !mplusMlm)
+    modindicesError = `The built-in engine computes modification indices for ML, and for MLM with the scaled χ² as Mplus; with ${estimator} choose “R packages” under Calculated by.`;
+  else {
+    try {
+      modindices = modificationIndices(
+        { matrices, derivatives },
+        cm,
+        core.theta,
+        S,
+        n,
+        mplusMlm ? fit.scalingFactor! : 1,
+      );
+      if (mplusMlm)
+        modindicesNote = `As Mplus with MLM: each index is the maximum-likelihood one divided by the model's scaling correction factor (${fit.scalingFactor!.toFixed(3)}), and the expected parameter changes are the maximum-likelihood ones.`;
+    } catch {
+      modindicesError =
+        'The modification indices are not available: the information matrix of the estimates is singular.';
+    }
+  }
+
   return {
     n: input.pooled ? input.pooled.cases : n,
     iterations: core.iterations,
@@ -1972,7 +2030,10 @@ export function estimateCb(
     indicators: m.indicatorNames.map((nm, i) => ({ name: nm, construct: m.indicatorConstruct[i] })),
     estimator,
     estimates,
-    fit: fitIndices(cm, S, core, n, estimator, ts, input.pooled ? n + 1 : n),
+    fit,
+    ...(modindices ? { modindices } : {}),
+    ...(modindicesError ? { modindicesError } : {}),
+    ...(modindicesNote ? { modindicesNote } : {}),
     r2Indicators,
     r2Constructs,
     stdLoadings: st.stdLoadings,

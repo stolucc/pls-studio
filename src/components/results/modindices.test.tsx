@@ -19,6 +19,13 @@ const all = [index('x4', 12.5), index('x5', 3.84), index('x6', 2.1), index('x7',
 describe('modification indices tab', () => {
   it('tells apart: not computed, lavaan could not compute them, none at all, none reaching 3.84', () => {
     expect(html({})).toContain('computed by lavaan');
+    // (the built-in engine's reason, without lavaan's prefix)
+    const builtin = html({
+      modindicesError:
+        'The built-in engine computes modification indices for ML, and for MLM with the scaled χ² as Mplus; with MLR choose “R packages” under Calculated by.',
+    });
+    expect(builtin).toContain('with MLR choose');
+    expect(builtin).not.toContain('lavaan:');
     expect(
       html({ modindices: [], modindicesError: 'not available for models with composites (<~)' }),
     ).toContain('not available for this model. lavaan: not available for models with composites');
