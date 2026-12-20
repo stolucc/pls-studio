@@ -864,14 +864,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/multivariate': {
     title:
-      'Tabachnick & Fidell (2013), chapters 9 and 12: discriminant function analysis and canonical correlation, the small-sample and the large examples, against their SPSS and SAS output',
+      'Tabachnick & Fidell (2013), chapters 9, 12 and 16: discriminant function analysis, canonical correlation and multiway frequency analysis, the small-sample and the large examples, against their SPSS and SAS output',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats'],
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 9.1, 9.3 (SPSS DISCRIMINANT) and 9.4 (SAS DISCRIM); section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, quadratic classification with cross-validation); Tables 12.1 and 12.5 (SPSS CANCORR); section 12.6, Tables 12.10 to 12.13 (SAS CANCORR)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 9.1, 9.3 (SPSS DISCRIMINANT) and 9.4 (SAS DISCRIM); section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, quadratic classification with cross-validation); Tables 12.1 and 12.5 (SPSS CANCORR); section 12.6, Tables 12.10 to 12.13 (SAS CANCORR); Tables 16.1, 16.10 (SPSS HILOGLINEAR) and 16.11 (SPSS GENLOG); section 16.6, Tables 16.14, 16.17 and 16.18 (SPSS HILOGLINEAR and LOGLINEAR)',
       },
     ],
   },

@@ -2,17 +2,30 @@
 // discriminant function analysis, the small-sample example (Table 9.1; SPSS DISCRIMINANT, Table 9.3, and SAS DISCRIM,
 // Table 9.4) and the large example (section 9.7, the book's SPSS file without its two outliers; SAS DISCRIM, Tables 9.6
 // and 9.8); chapter 12, canonical correlation, the small-sample example (Table 12.1; SPSS CANCORR, Table 12.5) and the
-// large example (section 12.6, the book's SPSS file with its log transforms; SAS CANCORR, Tables 12.10 to 12.13).
+// large example (section 12.6, the book's SPSS file with its log transforms; SAS CANCORR, Tables 12.10 to 12.13);
+// chapter 16, multiway frequency analysis, the small-sample example (Table 16.1; SPSS HILOGLINEAR and GENLOG, Tables
+// 16.10 and 16.11) and the large example (section 16.6; SPSS HILOGLINEAR and LOGLINEAR, Tables 16.14, 16.17, 16.18).
+//
+// The loglinear card fits every model to convergence. SPSS HILOGLINEAR stops its iterative proportional fitting
+// when the fitted margins are within CONVERGE (.25) of the observed ones, after as few as two cycles, so where a
+// model has no closed form its printed χ² can differ from the converged one in the third decimal, and by more for the
+// sparse four- and five-way models of the large example (.295 where the converged value is .001). Those values are
+// checked to the difference SPSS's early stop makes, or not at all, as each test says.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { TABACHNICK_CANON, TABACHNICK_DISCRIM } from '../examples/remote/source';
+import { withExampleCategories } from '../data/columns';
+import { TABACHNICK_CANON, TABACHNICK_DISCRIM, TABACHNICK_MFA } from '../examples/remote/source';
 import { exampleTestData } from '../examples/testData';
 import { PACKAGE_EXAMPLES, panelPreset } from '../examples/packages';
 import { against, example as exampleCheck, near, same } from '../validation/record';
 import {
   cancorrR,
   cancorrScriptR,
+  loglinearR,
+  loglinearScriptR,
+  type LoglinearInput,
+  type LoglinearResult,
   discrimR,
   discrimScriptR,
   type CancorrInput,
@@ -507,5 +520,249 @@ describe('Tabachnick & Fidell (2013), section 12.6: canonical correlation of att
       ],
       6,
     );
+  });
+});
+
+/** A loglinear parameter by its name ("factor = category × …"). */
+const param = (ps: LoglinearResult['saturated'], name: string) => {
+  const p = ps.find((x) => x.parameter === name);
+  expect(p, name).toBeDefined();
+  return p!;
+};
+
+describe('Tabachnick & Fidell (2013), chapter 16: multiway frequency analysis, Table 16.1', () => {
+  // Profession (1 = politician, 2 = administrator, 3 = belly dancer) by sex by reading type, as cell counts.
+  const data: Dataset = {
+    names: ['profess', 'sex', 'readtyp', 'freq'],
+    cols: [
+      Float64Array.from([1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]),
+      Float64Array.from([1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2]),
+      Float64Array.from([1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]),
+      Float64Array.from([15, 15, 10, 15, 10, 30, 5, 10, 5, 5, 10, 25]),
+    ],
+  };
+  const input: LoglinearInput = {
+    factors: ['profess', 'sex', 'readtyp'],
+    count: 'freq',
+    model: [],
+    coding: 'effect',
+    delta: 0.5,
+  };
+
+  it('Table 16.10 (SPSS HILOGLINEAR): k-way tests, partial associations and the saturated model’s parameters', async () => {
+    const r = await loglinearR(data, input);
+    same('N', r.n, 155);
+    // K-way and higher-order effects; the third row's model (all two-way terms) has no closed form: SPSS stops
+    // after two cycles (1.852), the converged value is 1.848.
+    const H = [
+      [11, 48.089, 52.097],
+      [7, 33.353, 32.994],
+    ];
+    H.forEach(([df, lr, pearson], k) => {
+      same(`df ${k + 1}`, r.higher[k].df, df);
+      near(`LR ${k + 1}`, r.higher[k].lr, lr, tol(3));
+      near(`Pearson ${k + 1}`, r.higher[k].pearson, pearson, tol(3));
+    });
+    same('df 3', r.higher[2].df, 2);
+    near('LR 3 (SPSS stops early)', r.higher[2].lr, 1.852, 0.005);
+    near('Pearson 3 (SPSS stops early)', r.higher[2].pearson, 1.917, 0.006);
+    near('k-way LR 1', r.kway[0].lr, 14.737, tol(3));
+    near('k-way Pearson 1', r.kway[0].pearson, 19.103, tol(3));
+    near('k-way LR 2 (SPSS stops early)', r.kway[1].lr, 31.5, 0.005);
+    // Partial associations: the one-way ones (closed form) to the printed digits, the two-way ones to the early stop.
+    const P: [string, number, number][] = [
+      ['profess × sex', 27.118, 0.005],
+      ['profess × readtyp', 4.412, 0.005],
+      ['sex × readtyp', 0.616, 0.005],
+      ['profess', 1.321, tol(3)],
+      ['sex', 0.161, tol(3)],
+      ['readtyp', 13.255, tol(3)],
+    ];
+    expect(r.partial.map((x) => x.effect)).toEqual(P.map(([e]) => e));
+    P.forEach(([e, chisq, t], i) => near(`partial ${e}`, r.partial[i].chisq, chisq, t));
+    // The saturated model with .5 added to every cell, effect coding: every printed estimate and standard error.
+    const S: [string, number, number][] = [
+      ['profess = 1 × sex = 1 × readtyp = 1', 0.026, 0.12],
+      ['profess = 2 × sex = 1 × readtyp = 1', -0.176, 0.129],
+      ['profess = 1 × sex = 1', 0.104, 0.12],
+      ['profess = 2 × sex = 1', 0.435, 0.129],
+      ['profess = 1 × readtyp = 1', 0.152, 0.12],
+      ['profess = 2 × readtyp = 1', -0.179, 0.129],
+      ['sex = 1 × readtyp = 1', 0.071, 0.091],
+      ['profess = 1', 0.194, 0.12],
+      ['profess = 2', 0.006, 0.129],
+      ['sex = 1', -0.007, 0.091],
+      ['readtyp = 1', -0.249, 0.091],
+    ];
+    for (const [name, est, se] of S) {
+      const p = param(r.saturated, name);
+      near(`${name}: estimate`, p.estimate, est, tol(3));
+      near(`${name}: SE`, p.se, se, tol(3));
+    }
+    expect(r.model).toBeUndefined();
+  });
+
+  it('Table 16.11 (SPSS GENLOG): the saturated model in dummy coding against the last category', async () => {
+    const r = await loglinearR(data, { ...input, coding: 'dummy' });
+    // (the book prints [profess = 2] as .887; its standard error, z (−2.420) and interval show it is −.887)
+    const G: [string, number, number][] = [
+      ['profess = 1', -0.498, 0.322],
+      ['profess = 2', -0.887, 0.367],
+      ['sex = 1', -1.534, 0.47],
+      ['readtyp = 1', -0.887, 0.367],
+      ['profess = 1 × sex = 1', 1.534, 0.592],
+      ['profess = 2 × sex = 1', 2.6, 0.591],
+      ['profess = 1 × readtyp = 1', 0.498, 0.542],
+      ['profess = 2 × readtyp = 1', 0.241, 0.641],
+      ['sex = 1 × readtyp = 1', 0.887, 0.706],
+      ['profess = 1 × sex = 1 × readtyp = 1', -0.498, 0.887],
+    ];
+    for (const [name, est, se] of G) {
+      const p = param(r.saturated, name);
+      near(`${name}: estimate`, p.estimate, est, tol(3));
+      near(`${name}: SE`, p.se, se, tol(3));
+    }
+  });
+
+  it('fits a chosen model, and writes a script that runs on its own', async () => {
+    const i = { ...input, model: [['profess', 'sex'], ['readtyp']] };
+    const r = await loglinearR(data, i);
+    // (the model (SP, R) of section 16.4: decomposable, so its expected counts are closed-form, Table 16.6)
+    expect(r.model?.terms).toEqual([['profess', 'sex'], ['readtyp']]);
+    same('model df', r.model!.df, 5);
+    const first = r.model!.cells[0];
+    expect(first.categories).toEqual(['1', '1', '1']);
+    // (politicians, male: 30; read type 1: 55; of 155)
+    near('expected (1, 1, 1)', first.expected, (30 * 55) / 155, 1e-9);
+    const s = await loglinearScriptR(data, i);
+    expect(s).toContain('loglinear <- function(tab, model, coding, delta)');
+    expect(s).toContain('model = list(c(1, 2), c(3))');
+  });
+
+  it('takes model terms that all have the same number of factors (they reach R as a matrix)', async () => {
+    const i = {
+      ...input,
+      model: [
+        ['profess', 'sex'],
+        ['profess', 'readtyp'],
+      ],
+    };
+    const r = await loglinearR(data, i);
+    expect(r.model?.terms).toEqual([
+      ['profess', 'sex'],
+      ['profess', 'readtyp'],
+    ]);
+    // (SP, PR: sex and reading type independent within profession; df 12 − 1 − 2 − 1 − 1 − 2 − 2 = 3)
+    same('model df', r.model!.df, 3);
+    // (politicians: 30 of them male, 25 of them reading type 1, of 55)
+    near('expected (1, 1, 1)', r.model!.cells[0].expected, (30 * 25) / 55, 1e-9);
+  });
+
+  it('refuses, in words, what the analysis cannot do', async () => {
+    await expect(loglinearR(data, { ...input, factors: ['profess'] })).rejects.toThrow(
+      'two and eight',
+    );
+    await expect(loglinearR(data, { ...input, model: [['profess', 'nope']] })).rejects.toThrow(
+      'distinct factors',
+    );
+    await expect(loglinearR(data, { ...input, delta: 2 })).rejects.toThrow('between 0 and 1');
+  });
+});
+
+describe('Tabachnick & Fidell (2013), section 16.6: multiway frequency analysis of therapists’ attraction to clients (SPSS HILOGLINEAR and LOGLINEAR, Tables 16.14, 16.17, 16.18)', () => {
+  it('screening tests and partial associations, the selected model’s fit and its parameters', async () => {
+    // (the home-screen example: its card's options from the example, its data from the book's file)
+    const id = 'tabachnick-ch16-loglinear';
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === id)!;
+    exampleCheck(id, {
+      title: ex.title,
+      method: 'Basic statistics',
+      packages: ['stats'],
+      definition: ex,
+    });
+    against({
+      label:
+        'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 16.6, Tables 16.14, 16.17 and 16.18: the SPSS HILOGLINEAR and LOGLINEAR output printed in the book',
+      url: 'https://www.pearson.com/en-gb/subject-catalog/p/using-multivariate-statistics-pearson-new-international-edition/P200000005532/9781292034546',
+      level: 'published',
+    });
+    const input = panelPreset(ex.panel!) as unknown as LoglinearInput;
+    expect(ex.data.remote).toBe(TABACHNICK_MFA);
+    // (with the example's category labels, as the app loads it)
+    const data = withExampleCategories(exampleTestData(ex)!, ex.labels!);
+    const r = await loglinearR(data, input);
+    same('N', r.n, 434);
+    // Table 16.14: k-way and higher-order effects (the first three; the four- and five-way models of this sparse
+    // table are where SPSS stops early: .295 against a converged .001).
+    const H = [
+      [31, 436.151, 491.346, tol(3)],
+      [26, 253.506, 364.212, tol(3)],
+      [16, 24.086, NaN, tol(3)],
+    ];
+    H.forEach(([df, lr, pearson, t], k) => {
+      same(`df ${k + 1}`, r.higher[k].df, df);
+      near(`LR ${k + 1}`, r.higher[k].lr, lr, t);
+      if (!Number.isNaN(pearson)) near(`Pearson ${k + 1}`, r.higher[k].pearson, pearson, tol(3));
+    });
+    near('k-way LR 1', r.kway[0].lr, 182.645, tol(3));
+    near('k-way LR 2', r.kway[1].lr, 229.42, tol(3));
+    // Partial associations of the one-, two- and three-way effects, to the printed digits or the 1 to 2 in the
+    // last digit SPSS's early stop makes.
+    const P: [string, number][] = [
+      ['aware', 75.203],
+      ['benefit', 55.854],
+      ['harm', 0.59],
+      ['consult', 12.679],
+      ['discomf', 38.318],
+      ['aware × benefit', 31.954],
+      ['aware × harm', 11.708],
+      ['benefit × harm', 4.688],
+      ['aware × consult', 15.947],
+      ['benefit × consult', 9.769],
+      ['harm × consult', 4.283],
+      ['aware × discomf', 0.263],
+      ['benefit × discomf', 0.313],
+      ['harm × discomf', 28.987],
+      ['consult × discomf', 21.474],
+      ['aware × benefit × harm', 6.089],
+      ['aware × benefit × consult', 0.66],
+      ['aware × harm × consult', 0.613],
+      ['benefit × harm × consult', 0.412],
+      ['aware × benefit × discomf', 0.157],
+      ['aware × harm × discomf', 0.745],
+      ['benefit × harm × discomf', 1.065],
+      ['aware × consult × discomf', 2.202],
+      ['benefit × consult × discomf', 0.423],
+      ['harm × consult × discomf', 0.055],
+    ];
+    for (const [effect, chisq] of P) {
+      const x = r.partial.find((y) => y.effect === effect);
+      expect(x, effect).toBeDefined();
+      near(`partial ${effect}`, x!.chisq, chisq, 0.0025);
+    }
+    // Table 16.17: the selected model's likelihood-ratio χ² (Pearson's depends on HILOGLINEAR's early stop).
+    same('model df', r.model!.df, 18);
+    near('model LR', r.model!.lr, 24.549, tol(3));
+    // Table 16.18 (SPSS LOGLINEAR, Newton–Raphson to convergence): every parameter to the printed digits.
+    const L: [string, number, number][] = [
+      ['aware = PROB_NOT × benefit = NEVER', 0.4275530136, 0.08643],
+      ['aware = PROB_NOT × consult = NEVER', 0.2562875811, 0.06667],
+      ['aware = PROB_NOT × harm = NEVER', 0.2055847749, 0.06127],
+      ['benefit = NEVER × consult = NEVER', 0.1915142665, 0.05724],
+      ['benefit = NEVER × harm = NEVER', 0.1381059298, 0.05766],
+      ['consult = NEVER × discomf = NEVER', 0.2649530804, 0.05507],
+      ['harm = NEVER × consult = NEVER', 0.1182768367, 0.05644],
+      ['harm = NEVER × discomf = NEVER', 0.3022378758, 0.05582],
+      ['aware = PROB_NOT', 0.7935949466, 0.09003],
+      ['benefit = NEVER', -0.617075264, 0.08537],
+      ['consult = NEVER', -0.166275582, 0.07171],
+      ['harm = NEVER', 0.0351320444, 0.06924],
+      ['discomf = NEVER', -0.301825163, 0.05544],
+    ];
+    for (const [name, est, se] of L) {
+      const p = param(r.model!.parameters, name);
+      near(`${name}: estimate`, p.estimate, est, 5e-9);
+      near(`${name}: SE`, p.se, se, tol(5));
+    }
   });
 });

@@ -324,3 +324,194 @@ ps_cancorr <- function(req_json, export = FALSE) {
     engine = list(package = "stats", version = as.character(getRversion()))
   ))
 }
+
+#' Multiway frequency analysis (loglinear models), as Tabachnick & Fidell (2013, ch. 16) run it: the screening of a
+#' table by SPSS HILOGLINEAR (tests that the k-way and higher-order effects are zero, tests of the k-way effects,
+#' partial associations, the saturated model's parameters with delta added to every cell) and the fit of a chosen
+#' hierarchical model (SPSS LOGLINEAR / GENLOG: likelihood-ratio and Pearson chi-square, parameters, expected
+#' counts and residuals). Every model is fitted to convergence; SPSS HILOGLINEAR stops its iterative proportional
+#' fitting early (CONVERGE .25), which can change its printed tests of the higher-order effects.
+PS_LOGLIN_LINES <- c(
+  "# Multiway frequency analysis (Tabachnick & Fidell 2013, ch. 16): hierarchical loglinear models.",
+  "loglinear <- function(tab, model, coding, delta) {",
+  "  f <- length(dim(tab))",
+  "  vars <- names(dimnames(tab))",
+  "  cells <- as.data.frame(as.table(tab))",
+  "",
+  "  # Expected counts of a hierarchical model given by its generating class (a list of terms, each a vector",
+  "  # of factor positions), by iterative proportional fitting to convergence (stats::loglin).",
+  "  expected <- function(margins) {",
+  "    if (!length(margins)) return(array(sum(tab) / length(tab), dim(tab)))",
+  "    loglin(tab, margins, fit = TRUE, eps = 1e-10, iter = 10000, print = FALSE)$fit",
+  "  }",
+  "  stats_of <- function(m) {",
+  "    c(lr = 2 * sum(ifelse(tab > 0, tab * log(tab / m), 0)),",
+  "      pearson = sum(ifelse(m > 0, (tab - m)^2 / m, 0)))",
+  "  }",
+  "  terms_of <- function(k) combn(seq_len(f), k, simplify = FALSE)",
+  "  df_of <- function(terms) sum(vapply(terms, function(t) prod(dim(tab)[t] - 1), 0))",
+  "  lower <- function(k) unlist(lapply(seq_len(k - 1), terms_of), recursive = FALSE)",
+  "",
+  "  # Tests that the k-way and higher-order effects are zero: the model with every term of order below k.",
+  "  higher <- t(sapply(seq_len(f), function(k) {",
+  "    s <- stats_of(expected(if (k == 1) list() else terms_of(k - 1)))",
+  "    c(k = k, df = length(tab) - 1 - df_of(lower(k)), s)",
+  "  }))",
+  "  # Tests that the k-way effects are zero: differences of successive rows.",
+  "  kway <- higher",
+  "  for (k in seq_len(f - 1)) kway[k, c(\"df\", \"lr\", \"pearson\")] <- higher[k, c(\"df\", \"lr\", \"pearson\")] -",
+  "    higher[k + 1, c(\"df\", \"lr\", \"pearson\")]",
+  "",
+  "  # Partial associations: each effect of order k (below f), the model with every k-way term against the",
+  "  # model without that one.",
+  "  partial <- NULL",
+  "  for (k in rev(seq_len(f - 1))) {",
+  "    full <- terms_of(k)",
+  "    base <- stats_of(expected(full))[[\"lr\"]]",
+  "    for (t in full) {",
+  "      reduced <- Filter(function(x) !identical(x, t), full)",
+  "      chisq <- stats_of(expected(reduced))[[\"lr\"]] - base",
+  "      df <- prod(dim(tab)[t] - 1)",
+  "      partial <- rbind(partial, data.frame(effect = paste(vars[t], collapse = \"*\"), df = df,",
+  "        chisq = chisq, p = pchisq(chisq, df, lower.tail = FALSE)))",
+  "    }",
+  "  }",
+  "",
+  "  # Parameters by maximum likelihood (Poisson GLM): effect coding (HILOGLINEAR, LOGLINEAR) or dummy",
+  "  # coding against the last category (GENLOG).",
+  "  contrast <- if (coding == \"effect\") \"contr.sum\" else \"contr.SAS\"",
+  "  old <- options(contrasts = c(contrast, \"contr.poly\"))",
+  "  on.exit(options(old))",
+  "  fit <- function(rhs, add) {",
+  "    d <- cells",
+  "    d$Freq <- d$Freq + add",
+  "    glm(as.formula(paste(\"Freq ~\", rhs)), family = poisson, data = d)",
+  "  }",
+  "  saturated <- fit(paste(vars, collapse = \" * \"), delta)",
+  "  chosen <- NULL",
+  "  if (length(model)) {",
+  "    # (the model's factors first, in the table's order, so every interaction is named in that order)",
+  "    used <- vars[sort(unique(unlist(model)))]",
+  "    terms <- vapply(model, function(t) paste(vars[t], collapse = \" * \"), \"\")",
+  "    g <- fit(paste(c(used, terms), collapse = \" + \"), 0)",
+  "    m <- fitted(g)",
+  "    chosen <- list(",
+  "      lr = deviance(g), pearson = sum(ifelse(m > 0, (cells$Freq - m)^2 / m, 0)), df = df.residual(g),",
+  "      coef = coef(summary(g)), expected = m, residual = cells$Freq - m,",
+  "      std = (cells$Freq - m) / sqrt(m))",
+  "  }",
+  "  list(higher = higher, kway = kway, partial = partial, saturated = coef(summary(saturated)),",
+  "    cells = cells, model = chosen)",
+  "}"
+)
+
+ps_loglinear <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  fac <- unlist(req$factors)
+  if (length(fac) < 2 || length(fac) > 8) stop("Choose between two and eight factors.")
+  count <- req$count %||% ""
+  if (!is.character(count) || length(count) != 1) stop("Invalid count column in the request.")
+  coding <- req$coding %||% "effect"
+  if (!coding %in% c("effect", "dummy")) stop("Invalid parameter coding in the request.")
+  delta <- ps_number(req$delta %||% 0.5, "delta")
+  if (delta < 0 || delta > 1) stop("Delta must be between 0 and 1.")
+  cols <- unique(c(fac, if (nzchar(count)) count))
+  fr <- ps_long_frame(req, cols)
+  v <- fr$v
+  fv <- unname(unlist(v[fac]))
+  # The model's generating class: terms of the chosen factors, each at most once.
+  # (terms all of one length arrive from JSON as a matrix, one term per row)
+  terms <- req$model %||% list()
+  if (is.matrix(terms)) terms <- lapply(seq_len(nrow(terms)), function(i) terms[i, ])
+  model <- lapply(terms, function(t) {
+    t <- unlist(t)
+    if (!length(t) || !is.character(t) || !all(t %in% fac) || anyDuplicated(t)) {
+      stop("Each model term must name distinct factors of the analysis.")
+    }
+    sort(match(t, fac))
+  })
+  if (anyDuplicated(model)) stop("A model term is listed twice.")
+  levels_of <- vapply(fv, function(x) length(unique(stats::na.omit(fr$data[[x]]))), 0)
+  if (any(levels_of < 2)) stop("Each factor needs at least two categories.")
+  if (prod(levels_of) > 10000) stop("The table has more than 10,000 cells.")
+  weight <- if (nzchar(count)) v[[count]] else NULL
+  if (!is.null(weight) && any(fr$data[[weight]] < 0, na.rm = TRUE)) stop("Counts cannot be negative.")
+  body <- c(
+    sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(c(fv, weight))),
+    vapply(fac, function(n) ps_bt_factor_line(req, fr, n), ""),
+    if (is.null(weight)) {
+      sprintf("tab <- table(data[, %s])", ps_q(fv))
+    } else {
+      sprintf("tab <- xtabs(%s ~ %s, data = data)", weight, paste(fv, collapse = " + "))
+    },
+    PS_LOGLIN_LINES,
+    sprintf(
+      "res <- loglinear(tab, model = list(%s), coding = \"%s\", delta = %s)",
+      paste(vapply(model, function(t) sprintf("c(%s)", paste(t, collapse = ", ")), ""), collapse = ", "),
+      coding, format(delta, digits = 15)
+    )
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script("Multiway frequency analysis (loglinear models)", character(0), inputs, body, "res"))
+  }
+  env <- ps_run(body, inputs)
+  r <- env$res
+  tab <- env$tab
+  # Parameter names in the app's words: "factor = category" for each factor of the term.
+  dn <- dimnames(tab)
+  names(dn) <- fac
+  param_rows <- function(cf) {
+    keep <- rownames(cf) != "(Intercept)"
+    lapply(which(keep), function(i) {
+      parts <- strsplit(rownames(cf)[i], ":", fixed = TRUE)[[1]]
+      label <- vapply(parts, function(p) {
+        j <- which(startsWith(p, fv))[which.max(nchar(fv[startsWith(p, fv)]))]
+        rest <- substring(p, nchar(fv[j]) + 1)
+        category <- if (coding == "effect") dn[[j]][as.integer(rest)] else rest
+        sprintf("%s = %s", fac[j], category)
+      }, "")
+      list(parameter = paste(label, collapse = " \u00d7 "), estimate = cf[i, 1], se = cf[i, 2],
+        z = cf[i, 3], p = cf[i, 4])
+    })
+  }
+  stats_rows <- function(m) lapply(seq_len(nrow(m)), function(i) list(
+    k = m[i, "k"], df = m[i, "df"], lr = m[i, "lr"], pearson = m[i, "pearson"],
+    plr = pchisq(m[i, "lr"], m[i, "df"], lower.tail = FALSE),
+    ppearson = pchisq(m[i, "pearson"], m[i, "df"], lower.tail = FALSE)
+  ))
+  cells <- r$cells
+  ps_json(list(
+    factors = fac,
+    count = count,
+    coding = coding,
+    delta = delta,
+    n = sum(tab),
+    levels = lapply(dn, I),
+    higher = stats_rows(r$higher),
+    kway = stats_rows(r$kway),
+    partial = lapply(seq_len(nrow(r$partial)), function(i) list(
+      effect = paste(fac[match(strsplit(r$partial$effect[i], "*", fixed = TRUE)[[1]], fv)], collapse = " \u00d7 "),
+      df = r$partial$df[i], chisq = r$partial$chisq[i], p = r$partial$p[i]
+    )),
+    saturated = param_rows(r$saturated),
+    model = if (is.null(r$model)) NULL else list(
+      terms = lapply(model, function(t) I(fac[t])),
+      lr = r$model$lr,
+      pearson = r$model$pearson,
+      df = r$model$df,
+      plr = pchisq(r$model$lr, r$model$df, lower.tail = FALSE),
+      ppearson = pchisq(r$model$pearson, r$model$df, lower.tail = FALSE),
+      parameters = param_rows(r$model$coef),
+      cells = lapply(seq_len(nrow(cells)), function(i) list(
+        categories = I(vapply(seq_along(fv), function(j) as.character(cells[i, j]), "")),
+        observed = cells$Freq[i],
+        expected = r$model$expected[i],
+        residual = r$model$residual[i],
+        std = r$model$std[i]
+      ))
+    ),
+    warnings = env$.warnings,
+    engine = list(package = "stats", version = as.character(getRversion()))
+  ))
+}

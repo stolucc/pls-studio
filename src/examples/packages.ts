@@ -267,6 +267,7 @@ export type CardPanelKind =
   | 'manova'
   | 'discrim'
   | 'cancorr'
+  | 'loglinear'
   | 'correlation'
   | 'contingency'
   | 'freqtest'
@@ -5140,6 +5141,11 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
         .flatMap((e) => namesIn(parseExpr(e.replace(/\b(exp|log|sqrt)\s*\(/g, '('))))
         .filter((n) => !pars.has(n) && !['exp', 'log', 'sqrt'].includes(n));
       return [...new Set([...o.outcomes, ...used])];
+    }
+    // (loglinear: its factors and counts; its model's terms name only those factors)
+    case 'loglinear': {
+      const o = panelPreset(p) as { factors?: string[]; count?: string };
+      return [...(o.factors ?? []), o.count ?? ''].filter(Boolean);
     }
     // (the further cards: the string and string-list options that name columns)
     default: {

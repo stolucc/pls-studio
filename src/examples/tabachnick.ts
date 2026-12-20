@@ -9,6 +9,7 @@ import type { PackageExample } from './packages';
 import {
   TABACHNICK_CANON,
   TABACHNICK_DISCRIM,
+  TABACHNICK_MFA,
   TABACHNICK_WISC,
   TABACHNICK_ZIP,
 } from './remote/source';
@@ -107,6 +108,52 @@ export const TABACHNICK_EXAMPLES: PackageExample[] = [
       kind: 'cancorr',
       set1: ['esteem', 'control', 'lattmar', 'attrole'],
       set2: ['ltimedrs', 'attdrug', 'lphyheal', 'menheal', 'ldruguse'],
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'tabachnick-ch16-loglinear',
+    package: 'stats',
+    title:
+      'Therapists’ attraction to clients: multiway frequency analysis (Tabachnick & Fidell ch. 16)',
+    source: `${BOOK}, section 16.6, Tables 16.14, 16.17 and 16.18 (SPSS HILOGLINEAR and LOGLINEAR)`,
+    links: links('chapter 16'),
+    description:
+      '434 therapists who had felt attracted to a client answered five yes/no questions: was the client aware of it, was it beneficial to the therapy, harmful to it, did they seek consultation, and did it cause them discomfort. The card screens the 2 × 2 × 2 × 2 × 2 table (tests of the k-way effects and every partial association) and fits the model the book selects: the eight two-way associations that matter, with every one-way effect. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'The two-way and lower effects are needed (χ² 253.5 on 26 df for two-way and higher), the three-way and higher are not (24.1 on 16 df). The selected model of eight two-way associations fits (likelihood-ratio χ² 24.55 on 18 df, p = .14). Its largest associations: awareness with benefit (λ .43), harm with discomfort (.30) and discomfort with consultation (.26).',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, chapter 16 (mfa.sav)',
+      remote: TABACHNICK_MFA,
+    },
+    // (the value labels of the book's SPSS file)
+    labels: {
+      aware: ['PROB_NOT', 'YES'],
+      benefit: ['NEVER', 'YES'],
+      harm: ['NEVER', 'YES'],
+      consult: ['NEVER', 'YES'],
+      discomf: ['NEVER', 'YES'],
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'loglinear',
+      factors: ['aware', 'benefit', 'harm', 'consult', 'discomf'],
+      count: '',
+      model: [
+        ['aware', 'benefit'],
+        ['aware', 'consult'],
+        ['aware', 'harm'],
+        ['benefit', 'consult'],
+        ['benefit', 'harm'],
+        ['consult', 'discomf'],
+        ['harm', 'consult'],
+        ['harm', 'discomf'],
+      ],
+      coding: 'effect',
+      delta: 0.5,
     },
     settings: CB('ML'),
   },

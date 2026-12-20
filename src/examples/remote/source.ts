@@ -331,11 +331,15 @@ export const TABACHNICK_CANON = tabachnickData('canon.sav', {
   ],
 });
 
+/** Tabachnick & Fidell (2013), section 16.6: five yes/no questions to 434 therapists about attraction to clients. */
+export const TABACHNICK_MFA = tabachnickData('mfa.sav');
+
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
 export const TABACHNICK_SOURCES: RemoteData[] = [
   TABACHNICK_WISC,
   TABACHNICK_DISCRIM,
   TABACHNICK_CANON,
+  TABACHNICK_MFA,
 ];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */

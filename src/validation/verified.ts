@@ -1033,6 +1033,22 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Bartlett’s χ² (SPSS) and Rao’s F (SAS) both shown. Adjusted canonical correlations: Lawley’s one-step correction, blank where it exceeds the unadjusted or previous adjusted value (SAS’s documented rule); SAS also leaves T&F’s third and fourth correlations (.089, .034) blank by an undocumented rule, where the app shows Lawley’s values. Not offered: tests of each pair by itself (no standard test exists; T&F 12.5.1), rotation of the canonical variates.',
   },
+  loglinear: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 16.1, 16.10 and 16.11 (SPSS HILOGLINEAR and GENLOG, 3 × 2 × 2 table of 155): tests of the K-way and higher-order effects and of the K-way effects, the partial associations, and the saturated model’s parameters in effect coding (HILOGLINEAR) and dummy coding (GENLOG), to the printed digits; the iterated rows within .006 (see alternatives)',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 16.6, Tables 16.14, 16.17 and 16.18 (SPSS HILOGLINEAR and LOGLINEAR, five yes/no items, 434 therapists): K-way and higher-order tests for K ≤ 3, the K-way tests, the 25 partial associations within .0025, the selected model of eight two-way terms (LR χ² 24.549 on 18 df), and its LOGLINEAR parameters to 10 digits',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Fitted to convergence only. SPSS HILOGLINEAR stops its iterative proportional fitting early by default (CONVERGE .25 and a cycle limit), so its printed tests of models without a closed form differ: by up to .006 in the small example, and in the large example for the four- and five-way rows and four-way partials (.295 printed against a converged .001), and in Table 16.17’s expected counts and Pearson χ² (22.014 printed, 21.987 converged); SPSS’s stopping rule could not be reproduced exactly, so no “as SPSS” option. Parameter coding: effect (HILOGLINEAR, LOGLINEAR) or dummy against the last category (GENLOG). Delta added to the cells for the saturated parameters: 0.5 (SPSS’s default) or any value 0–1. Not offered: stepwise backward elimination (T&F show it; the screening and partial tests give the same information), logit models with a response factor, structural zeros.',
+  },
   rmanova: {
     verified: [
       {

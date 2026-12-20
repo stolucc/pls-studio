@@ -1,5 +1,5 @@
-// Classical multivariate analyses (R/multivariate.R, base R): discriminant function analysis and canonical
-// correlation. Checked against the
+// Classical multivariate analyses (R/multivariate.R, base R): discriminant function analysis, canonical
+// correlation and multiway frequency analysis (loglinear models). Checked against the
 // SPSS and SAS output Tabachnick & Fidell (2013) print (multivariate.webr.test.ts).
 
 import type { Dataset } from '../engine/types';
@@ -183,3 +183,104 @@ export async function cancorrR(d: Dataset, i: CancorrInput): Promise<CancorrResu
 
 export const cancorrScriptR = (d: Dataset, i: CancorrInput) =>
   rScript('ps_cancorr', cancorrRequest(d, i), 'stats');
+
+export interface LoglinearInput {
+  /** The factors of the table (two to eight). */
+  factors: string[];
+  /** A column of cell counts (a table entered as one row per cell); empty: one row per case. */
+  count: string;
+  /** The terms of a hierarchical model to fit (its generating class: each term's factors); empty: screening only. */
+  model: string[][];
+  /** Parameter coding: effect (SPSS HILOGLINEAR, LOGLINEAR) or dummy against the last category (GENLOG). */
+  coding: 'effect' | 'dummy';
+  /** Added to every cell for the saturated model's parameters (SPSS's default .5). */
+  delta: number;
+}
+
+export interface LoglinearTest {
+  k: number;
+  df: number;
+  lr: number;
+  pearson: number;
+  plr: number;
+  ppearson: number;
+}
+
+export interface LoglinearParameter {
+  parameter: string;
+  estimate: number;
+  se: number;
+  z: number;
+  p: number;
+}
+
+export interface LoglinearResult {
+  factors: string[];
+  count: string;
+  coding: LoglinearInput['coding'];
+  delta: number;
+  n: number;
+  levels: Record<string, string[]>;
+  /** Tests that the k-way and higher-order effects are zero. */
+  higher: LoglinearTest[];
+  /** Tests that the k-way effects are zero. */
+  kway: LoglinearTest[];
+  partial: { effect: string; df: number; chisq: number; p: number }[];
+  /** The saturated model's parameters, with delta added to every cell. */
+  saturated: LoglinearParameter[];
+  model?: {
+    terms: string[][];
+    lr: number;
+    pearson: number;
+    df: number;
+    plr: number;
+    ppearson: number;
+    parameters: LoglinearParameter[];
+    cells: {
+      categories: string[];
+      observed: number;
+      expected: number;
+      residual: number;
+      std: number;
+    }[];
+  };
+  warnings: string[];
+  engine: REngineInfo;
+}
+
+export const loglinearRequest = (d: Dataset, i: LoglinearInput) =>
+  testRequest(d, 'loglinear', [...i.factors, i.count], i);
+
+export async function loglinearR(d: Dataset, i: LoglinearInput): Promise<LoglinearResult> {
+  const r = await rCall<Record<string, any>>('ps_loglinear', loglinearRequest(d, i), 'stats');
+  const model = r.model
+    ? {
+        ...r.model,
+        terms: rList<unknown>(r.model.terms).map((t) => rList<string>(t)),
+        parameters: rList<LoglinearParameter>(r.model.parameters),
+        cells: rList<Record<string, any>>(r.model.cells).map((c) => ({
+          ...c,
+          categories: rList<string>(c.categories),
+        })),
+      }
+    : undefined;
+  return {
+    ...r,
+    factors: rList<string>(r.factors),
+    levels: Object.fromEntries(
+      Object.entries((r.levels ?? {}) as Record<string, unknown>).map(([k, v]) => [
+        k,
+        rList<string>(v),
+      ]),
+    ),
+    higher: rList(r.higher),
+    kway: rList(r.kway),
+    partial: rList(r.partial),
+    saturated: rList(r.saturated),
+    model,
+    warnings: rStrings(r.warnings),
+  } as LoglinearResult;
+}
+
+export const loglinearScriptR = (d: Dataset, i: LoglinearInput) =>
+  rScript('ps_loglinear', loglinearRequest(d, i), 'stats');
