@@ -591,6 +591,13 @@ ps_mtmm <- function(req_json, export = FALSE) {
   if (!length(reference) || !nzchar(reference[1])) reference <- mname[1]  # (none chosen: the first method)
   if (length(reference) != 1 || !reference %in% mname) stop("Choose the reference method.")
   fixed <- identical(req$methodLoadings, "fixed")
+  # Indicators whose residual variance is held at 0 in every model (Byrne 2012, ch. 10: an improper negative one)
+  zero_res <- as.character(unlist(req$zeroResiduals))
+  # The fit as LISREL reports it (no mean structure, Bentler's SRMR; Brown 2015, Eid 2000) or as Mplus (the means
+  # estimated: Mplus's SRMR, which counts the zero mean residuals, and AIC / BIC with the means; Byrne 2012, ch. 10)
+  fit_as <- req$fitAs %||% "lisrel"
+  if (!fit_as %in% c("lisrel", "mplus")) stop("Invalid fit convention in the request.")
+  if (length(zero_res) && !all(zero_res %in% all_items)) stop("A residual held at 0 is not an indicator of the traits.")
   fr <- ps_long_frame(req, unname(all_items))
   v <- function(x) ps_lookup(fr$v, x)
   fid <- ps_ident(c(tname, mname))
@@ -602,6 +609,7 @@ ps_mtmm <- function(req_json, export = FALSE) {
     sprintf("methods <- %s", lst(mname, m_items)),
     sprintf("reference <- %s", ps_q(fid[[reference]])),
     sprintf("fixed <- %s  # CT-C(M-1): method loadings fixed at 1 (method variances free)", if (fixed) "TRUE" else "FALSE"),
+    sprintf("held_zero <- %s  # residual variances held at 0 in every model", ps_q(if (length(zero_res)) v(zero_res) else character())),
     "vars <- unlist(traits, use.names = FALSE)",
     "X <- data[complete.cases(data[, vars]), vars]",
     "n <- nrow(X)",
@@ -613,6 +621,8 @@ ps_mtmm <- function(req_json, export = FALSE) {
     "cu <- unlist(lapply(methods, function(its) sapply(pairs_of(its), function(p) sprintf('%s ~~ %s', p[1], p[2]))))",
     "method_part <- c(unlist(Map(free, names(methods), methods)), zero(names(traits), names(methods)))",
     "uncorrelated <- sapply(pairs_of(names(methods)), function(p) sprintf('%s ~~ 0*%s', p[1], p[2]))",
+    "perfect <- sapply(pairs_of(names(traits)), function(p) sprintf('%s ~~ 1*%s', p[1], p[2]))",
+    "held <- sprintf('%s ~~ 0*%s', held_zero, held_zero)",
     "others <- setdiff(names(methods), reference)",
     "m1_part <- c(unlist(lapply(others, function(m) if (fixed) sprintf('%s =~ %s', m, paste(paste0('1*', methods[[m]]), collapse = ' + ')) else free(m, methods[[m]]))),",
     "  zero(names(traits), others))",
@@ -621,16 +631,20 @@ ps_mtmm <- function(req_json, export = FALSE) {
     "  CTCU = c(trait_part, cu),  # correlated uniqueness",
     "  CTCM = c(trait_part, method_part),  # correlated traits, correlated methods",
     "  CTUM = c(trait_part, method_part, uncorrelated),  # correlated traits, uncorrelated methods",
-    "  CTCM1 = c(trait_part, m1_part)  # CT-C(M-1), the reference method without a factor",
+    "  CTCM1 = c(trait_part, m1_part),  # CT-C(M-1), the reference method without a factor",
+    "  NTCM = unlist(Map(free, names(methods), methods)),  # no traits, correlated methods (Widaman 1985)",
+    "  PCTCM = c(trait_part, method_part, perfect)  # traits perfectly correlated, correlated methods (Widaman 1985)",
     ")",
-    "fits <- lapply(models, function(m) suppressWarnings(cfa(paste(m, collapse = '\\n'), data = X)))",
+    "models <- lapply(models, function(m) c(m, held))",
+    sprintf("mplus <- %s  # the fit as Mplus reports it: means estimated, Mplus's SRMR", if (fit_as == "mplus") "TRUE" else "FALSE"),
+    "fits <- lapply(models, function(m) suppressWarnings(cfa(paste(m, collapse = '\\n'), data = X, meanstructure = mplus)))",
     "# (more parameters than variances and covariances: not identified, whatever the optimiser returns)",
     "identified <- function(f) length(vars) * (length(vars) + 1) / 2 - lavInspect(f, 'npar') >= 0",
     "ok <- function(f) identified(f) && lavInspect(f, 'converged')",
     "proper <- function(f) ok(f) && isTRUE(suppressWarnings(lavInspect(f, 'post.check')))",
     "fit_table <- t(sapply(fits, function(f) {",
     "  if (!ok(f)) return(rep(NA_real_, 12))",
-    "  fm <- fitMeasures(f, c('chisq', 'df', 'pvalue', 'cfi', 'tli', 'rmsea', 'rmsea.ci.lower', 'rmsea.ci.upper', 'srmr', 'aic', 'bic', 'npar'))",
+    "  fm <- fitMeasures(f, c('chisq', 'df', 'pvalue', 'cfi', 'tli', 'rmsea', 'rmsea.ci.lower', 'rmsea.ci.upper', if (mplus) 'srmr_mplus' else 'srmr', 'aic', 'bic', 'npar'))",
     "  c(fm[1:11], caic = unname(fm['chisq'] + fm['npar'] * (1 + log(n))))  # CAIC as LISREL computes it",
     "}))",
     "colnames(fit_table) <- c('chisq', 'df', 'p', 'cfi', 'tli', 'rmsea', 'rmsea_lo', 'rmsea_hi', 'srmr', 'aic', 'bic', 'caic')",
@@ -663,11 +677,21 @@ ps_mtmm <- function(req_json, export = FALSE) {
     "  list(traits = cors(ss, names(traits)), methods = cors(ss, names(methods)), indicators = components(ss),",
     "    uniqueness = if (m == 'CTCU') uniq(fits[[m]]))",
     "})",
-    "names(detail) <- names(fits)"
+    "names(detail) <- names(fits)",
+    "# Widaman's (1985) nested comparisons with the correlated traits/correlated methods model: convergent validity",
+    "# (against no traits), discriminant validity of the traits (against perfectly correlated traits) and of the",
+    "# methods (against uncorrelated methods); the difference in chi-square, df and CFI (Byrne 2012, Table 10.4)",
+    "compare <- function(other) {",
+    "  a <- fit_table['CTCM', ]; b <- fit_table[other, ]",
+    "  d <- unname(b['chisq'] - a['chisq']); k <- unname(b['df'] - a['df'])",
+    "  c(chisq = d, df = k, cfi = unname(a['cfi'] - b['cfi']), p = pchisq(d, k, lower.tail = FALSE))",
+    "}",
+    "widaman <- t(sapply(c(convergent = 'NTCM', traits = 'PCTCM', methods = 'CTUM'), compare))"
   )
   report <- c(
     "data.frame(fit_table, identified = sapply(fits, identified), converged = sapply(fits, ok), proper = sapply(fits, proper))",
     "detail$CTCU$uniqueness",
+    "widaman",
     "detail$CTCM1$traits",
     "detail$CTCM1$methods",
     "with(detail$CTCM1$indicators, data.frame(item, consistency = trait_share, specificity = method_share, reliability = trait_share + method_share, consistency_T = trait_share / (trait_share + method_share)))"
@@ -689,7 +713,11 @@ ps_mtmm <- function(req_json, export = FALSE) {
       r
     })
   }
-  label <- c(CT = "Correlated traits", CTCU = "Correlated uniqueness", CTCM = "Correlated traits, correlated methods", CTUM = "Correlated traits, uncorrelated methods", CTCM1 = "CT-C(M-1)")
+  label <- c(
+    CT = "Correlated traits", CTCU = "Correlated uniqueness", CTCM = "Correlated traits, correlated methods",
+    CTUM = "Correlated traits, uncorrelated methods", CTCM1 = "CT-C(M-1)", NTCM = "No traits, correlated methods",
+    PCTCM = "Perfectly correlated traits, correlated methods"
+  )
   models <- lapply(names(env$fits), function(m) {
     f <- env$fits[[m]]
     ft <- env$fit_table[m, ]
@@ -705,8 +733,13 @@ ps_mtmm <- function(req_json, export = FALSE) {
       )
     )
   })
+  comparisons <- lapply(rownames(env$widaman), function(k) {
+    w <- env$widaman[k, ]
+    c(list(kind = k), lapply(as.list(w), function(x) if (is.finite(x)) unname(x) else NULL))
+  })
   ps_json(list(
-    n = env$n, reference = reference, fixed = fixed, models = models,
+    n = env$n, reference = reference, fixed = fixed, models = models, comparisons = comparisons,
+    zeroResiduals = I(zero_res), fitAs = fit_as,
     warnings = env$.warnings, engine = ps_engine("lavaan")
   ))
 }

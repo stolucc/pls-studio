@@ -250,8 +250,22 @@ export interface MtmmInput {
   methods: { name: string; indicators: string[] }[];
   reference: string;
   methodLoadings: 'free' | 'fixed';
+  /** Indicators whose residual variance is held at 0 in every model (an improper negative one; Byrne 2012, ch. 10). */
+  zeroResiduals?: string[];
+  /** The fit as LISREL reports it (no means, Bentler's SRMR) or as Mplus (means estimated, Mplus's SRMR). */
+  fitAs?: 'lisrel' | 'mplus';
 }
-export type MtmmModelId = 'CT' | 'CTCU' | 'CTCM' | 'CTUM' | 'CTCM1';
+/** NTCM and PCTCM: Widaman's (1985) no traits and perfectly correlated traits, both with correlated methods. */
+export type MtmmModelId = 'CT' | 'CTCU' | 'CTCM' | 'CTUM' | 'CTCM1' | 'NTCM' | 'PCTCM';
+/** Widaman's comparison of the correlated traits/correlated methods model with a nested one: convergent validity
+ *  (no traits), discriminant validity of the traits (perfectly correlated) and of the methods (uncorrelated). */
+export interface MtmmComparison {
+  kind: 'convergent' | 'traits' | 'methods';
+  chisq?: number;
+  df?: number;
+  cfi?: number;
+  p?: number;
+}
 export interface MtmmModel {
   id: MtmmModelId;
   model: string;
@@ -294,6 +308,9 @@ export interface MtmmResult {
   reference: string;
   fixed: boolean;
   models: MtmmModel[];
+  comparisons: MtmmComparison[];
+  zeroResiduals: string[];
+  fitAs: 'lisrel' | 'mplus';
   warnings: string[];
   engine: REngineInfo;
 }
@@ -316,6 +333,8 @@ export async function mtmmR(d: Dataset, i: MtmmInput): Promise<MtmmResult> {
       indicators: rList(m.indicators),
       uniqueness: rList(m.uniqueness),
     })),
+    comparisons: rList<MtmmComparison>(r.comparisons),
+    zeroResiduals: rStrings(r.zeroResiduals),
     warnings: rStrings(r.warnings),
   } as MtmmResult;
 }

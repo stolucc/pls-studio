@@ -15,6 +15,7 @@ import {
   BYRNE_ELEMM1,
   BYRNE_HKCANCER,
   BYRNE_MBI_GROUPS,
+  BYRNE_IND7MT,
 } from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
@@ -235,5 +236,40 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     constant: true,
     mimic: 'Mplus',
     settings: CB('MLM'),
+  },
+  {
+    id: 'byrne-ch10-mtmm',
+    package: 'lavaan',
+    title:
+      'Self-concept rated by students, teachers, parents and peers: Widaman’s MTMM model comparisons (Byrne ch. 10)',
+    source: `${BOOK}, chapter 10, Tables 10.3 and 10.4`,
+    links: links('chapter 10'),
+    description:
+      '193 grade-7 students: social, academic, English and mathematics self-concept (SC, AC, EC, MC), each rated by the student, a teacher, a parent and a peer (SELF, TCH, PAR, PEER). The multitrait-multimethod card fits Widaman’s (1985) general CFA models: correlated traits with correlated methods (Byrne’s Model 1), no traits (Model 2), perfectly correlated traits (Model 3) and uncorrelated methods (Model 4), with the residual variance of ACSELF held at 0 in every model, as Byrne does after it came out negative. The fit is as Mplus reports it (Mplus’s SRMR); ML. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution). Opens its card on the Analyses tab.',
+    shows:
+      'Table 10.3: χ² 77.164 on 77 df (CFI 1.000, RMSEA .003, SRMR .042) with traits and methods; 335.635 on 99 without traits; 216.164 on 83 with perfectly correlated traits; 111.117 on 83 with uncorrelated methods. Table 10.4: convergent validity Δχ²(22) = 258.471, ΔCFI .171; discriminant validity of the traits Δχ²(6) = 139.000, ΔCFI .096, and of the methods Δχ²(6) = 33.953, ΔCFI .020.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 10 (ind7mt.dat)',
+      remote: BYRNE_IND7MT,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [
+      f('SC', ['SCSELF', 'SCTCH', 'SCPAR', 'SCPEER']),
+      f('AC', ['ACSELF', 'ACTCH', 'ACPAR', 'ACPEER']),
+      f('EC', ['ECSELF', 'ECTCH', 'ECPAR', 'ECPEER']),
+      f('MC', ['MCSELF', 'MCTCH', 'MCPAR', 'MCPEER']),
+    ],
+    paths: [],
+    panel: {
+      kind: 'mtmm',
+      traits: [],
+      methods: [],
+      reference: 'SELF',
+      methodLoadings: 'free',
+      zeroResiduals: ['ACSELF'],
+      fitAs: 'mplus',
+    },
+    settings: CB('ML'),
   },
 ];

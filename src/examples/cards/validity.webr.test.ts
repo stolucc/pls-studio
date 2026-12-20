@@ -41,6 +41,7 @@ import {
   exampleModel,
   examplePanels,
   exampleSettings,
+  PACKAGE_EXAMPLES,
   panelPreset,
   type ExamplePanel,
   type PackageExample,
@@ -52,7 +53,8 @@ beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
 
 const ex = (id: string) => {
-  const e = CARD_VALIDITY.find((x) => x.id === id);
+  // (the card examples, or a book's example that opens this card: byrne-ch10-mtmm)
+  const e = CARD_VALIDITY.find((x) => x.id === id) ?? PACKAGE_EXAMPLES.find((x) => x.id === id);
   if (!e) throw new Error(`No example ${id}`);
   return e;
 };
@@ -392,6 +394,47 @@ function lisrelIncremental(data: Dataset, chisq: number, df: number) {
   };
 }
 
+it('byrne-ch10-mtmm: Widaman’s four general CFA models and their comparisons (Byrne 2012, Tables 10.3 and 10.4)', async () => {
+  const { r, model } = await mtmmRun('byrne-ch10-mtmm');
+  against({
+    label:
+      'Byrne (2012), Structural Equation Modeling with Mplus, ch. 10, Tables 10.3 and 10.4: the Mplus output printed in the book',
+    url: 'https://doi.org/10.4324/9780203807644',
+    level: 'published',
+  });
+  same('n', r.n, 193);
+  // Table 10.3 (ACSELF's residual variance held at 0 in every model): χ², df, CFI, RMSEA and its interval, SRMR
+  const T103: [MtmmModelId, string, number, number, number, number, number, number, number][] = [
+    ['CTCM', 'Model 1', 77.164, 77, 1, 0.003, 0, 0.041, 0.042],
+    ['NTCM', 'Model 2', 335.635, 99, 0.829, 0.111, 0.098, 0.124, 0.084],
+    ['PCTCM', 'Model 3', 216.164, 83, 0.904, 0.091, 0.076, 0.106, 0.071],
+    ['CTUM', 'Model 4', 111.117, 83, 0.98, 0.042, 0.017, 0.061, 0.067],
+  ];
+  for (const [id, what, chisq, df, cfi, rmsea, lo, hi, srmr] of T103) {
+    const m = model(id);
+    near(`${what}: χ²`, m.chisq!, chisq, 0.0005);
+    same(`${what}: df`, m.df!, df);
+    near(`${what}: CFI`, m.cfi!, cfi, 0.0005);
+    near(`${what}: RMSEA`, m.rmsea!, rmsea, 0.0005);
+    near(`${what}: RMSEA, lower limit`, m.rmsea_lo!, lo, 0.0005);
+    near(`${what}: RMSEA, upper limit`, m.rmsea_hi!, hi, 0.0005);
+    near(`${what}: SRMR (Mplus’s)`, m.srmr!, srmr, 0.0005);
+  }
+  // Table 10.4: Widaman's comparisons with Model 1
+  const T104: [string, number, number, number][] = [
+    ['convergent', 258.471, 22, 0.171],
+    ['traits', 139, 6, 0.096],
+    ['methods', 33.953, 6, 0.02],
+  ];
+  for (const [kind, chisq, df, cfi] of T104) {
+    const k = r.comparisons.find((x) => x.kind === kind)!;
+    near(`${kind}: Δχ²`, k.chisq!, chisq, 0.001);
+    same(`${kind}: Δdf`, k.df!, df);
+    near(`${kind}: ΔCFI`, k.cfi!, cfi, 0.0005);
+    expect(k.p!).toBeLessThan(0.001);
+  }
+}, 300_000);
+
 it('brown-cluster-a-mtmm: Brown’s traits-only and correlated-uniqueness models of Table 6.1 (Table 6.4)', async () => {
   const { r, model, data } = await mtmmRun('brown-cluster-a-mtmm');
   against({
@@ -480,7 +523,8 @@ it('green-mood-mtmm: Green, Goldman & Salovey’s happy and sad mood, correlated
     level: 'published',
   });
   same('n', r.n, 304);
-  same('methods by position', r.models.length, 5);
+  // (all seven models: CT, CU, CTCM, CTUM, CT-C(M−1) and Widaman's no traits and perfectly correlated traits)
+  same('models fitted', r.models.length, 7);
   same('reference: the first method by position', r.reference, 'ACL');
   const cu = model('CTCU');
   same('correlated uniqueness: proper', String(cu.proper), 'true');
