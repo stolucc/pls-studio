@@ -224,6 +224,7 @@ const AUTHORS_BY_ID: Record<string, string[]> = {
   'lavaan-poldem': ['Bollen'],
   'miivsem-bollen': ['Bollen'],
   'bollen-union': ['Bollen'],
+  'bollen-sympathy-anger': ['Bollen', 'Reisenzein'],
   'bollen-felson': ['Bollen'],
   'bollen-accessibility': ['Bollen'],
   'cardata-duncan': ['Fox', 'Weisberg'],

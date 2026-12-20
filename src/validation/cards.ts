@@ -1470,12 +1470,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:gfi': {
     title:
       'CB-SEM, Jöreskog and Sörbom’s GFI and AGFI (ML, GLS, ULS; lavaan and the built-in engine)',
-    examples: ['bollen-democracy-panel', 'bollen-cause-mimic'],
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:hoelter': {
+    title: 'CB-SEM, Hoelter’s critical N (α = .05 and .01)',
+    examples: ['bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
   'model:cbsem:incremental': {
     title: 'CB-SEM, NFI (Δ1), RFI (ρ1) and IFI (Δ2)',
-    examples: ['bollen-democracy-panel', 'bollen-cause-mimic'],
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
   'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },

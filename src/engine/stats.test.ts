@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bootQuantile, mulberry32, quantileSorted, sd, standardize, tTestP } from './stats';
+import {
+  bootQuantile,
+  chisqQuantile,
+  mulberry32,
+  quantileSorted,
+  sd,
+  standardize,
+  tTestP,
+} from './stats';
 import { invert, SingularMatrixError, transpose } from './linalg';
 
 describe('tTestP', () => {
@@ -177,5 +185,14 @@ describe('bootQuantile (boot.ci’s interval limits)', () => {
     const many = Float64Array.from({ length: 5000 }, () => rand()).sort();
     expect(Math.abs(bootQuantile(many, 0.025) - quantileSorted(many, 0.025))).toBeLessThan(1e-3);
     expect(bootQuantile(new Float64Array(0), 0.5)).toBeNaN();
+  });
+});
+
+describe('chisqQuantile', () => {
+  it('inverts chisqCdf (R qchisq)', () => {
+    expect(chisqQuantile(0.95, 8)).toBeCloseTo(15.50731306, 6);
+    expect(chisqQuantile(0.99, 8)).toBeCloseTo(20.09023503, 6);
+    expect(chisqQuantile(0.95, 1)).toBeCloseTo(3.841458821, 6);
+    expect(chisqQuantile(0.5, 300)).toBeCloseTo(299.3334, 3);
   });
 });

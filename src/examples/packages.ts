@@ -1843,6 +1843,29 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: CB('ML'),
   },
   {
+    id: 'bollen-sympathy-anger',
+    package: 'MIIVsem',
+    title: 'Sympathy and anger: Bollen’s overall fit measures (Bollen 1989, ch. 7)',
+    source: 'MIIVsem, ?reisenzein1986',
+    links: [
+      { label: '?reisenzein1986', url: 'https://rdrr.io/cran/MIIVsem/man/reisenzein1986.html' },
+      {
+        label: 'Bollen (1989), Structural Equations with Latent Variables',
+        url: 'https://doi.org/10.1002/9781118619179',
+      },
+    ],
+    description:
+      'Reisenzein’s (1986) sympathy and anger items (N = 138), the two-factor CFA Bollen uses in chapter 7 to illustrate the overall fit measures: χ² 9.6 on 8 df, Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94 and Hoelter’s critical N 222. With N − 1 as LISREL (the Wishart likelihood).',
+    shows:
+      'The fit table gives every measure Bollen lists: χ² 9.58 on 8 df, NFI .98, IFI 1.00, RFI .96, TLI .99, GFI .98, AGFI .94, and Hoelter’s critical N 222.7 at α = .05, an excellent fit for N = 138.',
+    data: { package: 'MIIVsem', name: 'reisenzein1986' },
+    tags: ['CFA', 'Textbook example'],
+    constructs: [f('sympathy', ['Z5', 'Z6', 'Z7']), f('anger', ['Z8', 'Z9', 'Z10'])],
+    paths: [],
+    likelihood: 'wishart',
+    settings: CB('ML'),
+  },
+  {
     id: 'miivsem-hs',
     package: 'MIIVsem',
     title: 'Holzinger & Swineford CFA by MIIV-2SLS',

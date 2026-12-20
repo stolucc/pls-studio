@@ -27,6 +27,7 @@ export type FitHelpId =
   | 'srmr'
   | 'gfi'
   | 'agfi'
+  | 'hoelter'
   | 'logl'
   | 'aic'
   | 'bic'
@@ -267,6 +268,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `As GFI, it depends on sample size. ${GUIDANCE}`,
     sources: ['bollen1989book'],
   },
+  hoelter: {
+    title: 'Hoelter’s critical N',
+    measures:
+      'The sample size at which the model’s χ² would just reach significance at α: (N − 1) χ²_crit / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277).',
+    read: 'Higher is better: the χ² test would reject the model only in samples larger than this.',
+    cutoff: 'Hoelter suggested ≥ 200.',
+    caveat: `It depends on N and on χ², so it inherits the χ² test’s sensitivity to sample size; it is not a test of fit on its own. ${GUIDANCE}`,
+    sources: ['hoelter1983', 'bollen1989book'],
+  },
   logl: {
     title: 'Log-likelihood',
     measures:
@@ -365,6 +375,8 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   SRMR: 'srmr',
   GFI: 'gfi',
   AGFI: 'agfi',
+  'Hoelter’s CN (α = .05)': 'hoelter',
+  'Hoelter’s CN (α = .01)': 'hoelter',
   'Log-likelihood': 'logl',
   AIC: 'aic',
   BIC: 'bic',

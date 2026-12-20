@@ -3,7 +3,7 @@ import type { BootstrapResult } from '../../engine/types';
 import { fmt, fmtP, pIs } from '../../format';
 import { useState } from 'react';
 import { johnsonNeyman } from '../../engine/jn';
-import { normalP, pnorm } from '../../engine/stats';
+import { chisqQuantile, normalP, pnorm } from '../../engine/stats';
 import { mcIndirect, type McIndirect } from '../../engine/mcci';
 import { mediationPairs } from '../../reporting/mediation';
 import { MediationNeedsBoot, MediationReport, totalOf, typeCell } from './MediationPanel';
@@ -158,6 +158,26 @@ export function incrementalIndices(f: {
   };
 }
 
+/**
+ * Hoelter's critical N: the sample size at which the χ² shown would just reach significance at α,
+ * (N − 1) χ²_crit(df) / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277, with LISREL's χ² = (N − 1) F).
+ * Undefined without degrees of freedom or with a χ² of 0.
+ */
+export function hoelterCn(chisq: number, df: number, n: number, alpha: number): number | undefined {
+  if (!(df > 0) || !(chisq > 0) || !Number.isFinite(chisq)) return undefined;
+  return ((n - 1) * chisqQuantile(1 - alpha, df)) / chisq + 1;
+}
+
+function hoelterRows(f: CbResult['fit'], n: number): Row[] {
+  const rows: Row[] = [];
+  for (const alpha of [0.05, 0.01]) {
+    const cn = hoelterCn(f.chisq, f.df, n, alpha);
+    if (cn !== undefined)
+      rows.push([c(`Hoelter’s CN (α = ${String(alpha).slice(1)})`), c(cn.toFixed(1)), c(null)]);
+  }
+  return rows;
+}
+
 function incrementalRows(f: CbResult['fit']): Row[] {
   const idx = incrementalIndices(f);
   if (!idx) return [];
@@ -234,6 +254,7 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
     ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
     ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
+    ...hoelterRows(f, cb.n),
     ...(f.c2
       ? [
           [c('χ² (normal-theory WLS, C2; LISREL 8)'), c(f.c2.chisq), c(null)],

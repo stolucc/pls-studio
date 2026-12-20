@@ -820,6 +820,20 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         'book',
       ),
   },
+  hoelter1983: {
+    cite: 'Hoelter, 1983',
+    entry: () =>
+      art({
+        author: 'Hoelter, Jon W.',
+        title: 'The analysis of covariance structures: Goodness-of-fit indices',
+        journal: 'Sociological Methods \\& Research',
+        year: '1983',
+        volume: '11',
+        number: '3',
+        pages: '325--344',
+        doi: '10.1177/0049124183011003003',
+      }),
+  },
   tucker1973: {
     cite: 'Tucker & Lewis, 1973',
     entry: () =>

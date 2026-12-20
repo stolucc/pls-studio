@@ -1510,6 +1510,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Bollen’s GLS AGFI .85 is not reproduced (.835 by the LISREL formula from GFI .905).',
   },
+  'model:cbsem:hoelter': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), p. 282 (Reisenzein’s sympathy and anger CFA, N = 138, MIIVsem’s reisenzein1986): CN 222 at α = .05 (the app 222.7, (N − 1) χ²_crit / χ² + 1 from the Wishart χ² 9.58), with Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94, χ²/df 1.2 and the standardised χ² 0.4 (added 2026-12-20)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'From the χ² shown and N − 1 (LISREL’s χ² = (N − 1) F); with lavaan’s default χ² (N F) the same model gives 221.1. Bollen prints whole cases (222 for 222.7).',
+  },
   'model:cbsem:incremental': {
     verified: [
       {

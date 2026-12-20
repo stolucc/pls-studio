@@ -4,15 +4,17 @@
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { incrementalIndices } from '../components/results/CbTabs';
+import { hoelterCn, incrementalIndices } from '../components/results/CbTabs';
 import { estimateCb, type CbResult } from '../engine/cbsem';
-import type { ModelSpec } from '../engine/types';
+import type { Dataset, ModelSpec } from '../engine/types';
 import { DEFAULT_SETTINGS, toSpec, type ModelState } from '../model/project';
+import { rCall, type RPackage } from '../rengine/bridge';
 import { estimateCbLavaan } from '../rengine/lavaan';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { against, example, near, same } from '../validation/record';
 import { builtinDefinition } from '../validation/textbook';
 import { makeCauseExample, makeDemocracyPanelExample, makeUnionExample } from './bollen1989';
+import { exampleModel, PACKAGE_EXAMPLES } from './packages';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
@@ -204,4 +206,42 @@ it('the MIMIC model of chapter 9: GFI .98, AGFI .91 in lavaan and the built-in e
   expect(r.fit.gfi).toBeCloseTo(b.fit.gfi!, 5);
   expect(r.fit.agfi).toBeCloseTo(b.fit.agfi!, 5);
   expect(r.fit.gfi).toBeCloseTo(0.9756, 4);
+}, 600_000);
+
+it('sympathy and anger (ch. 7): every overall fit measure Bollen lists, with Hoelter’s critical N', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'bollen-sympathy-anger')!;
+  example(ex.id, { title: ex.title, method: 'CB-SEM', packages: [ex.package], definition: ex });
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: ex.data.package, name: ex.data.name, na: [] },
+    ex.data.package as RPackage,
+  );
+  const data: Dataset = {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+  const model = exampleModel(ex);
+  expect(model.likelihood).toBe('wishart');
+  const r = await estimateCbLavaan(data, toSpec(model), 'casewise', 'ML');
+  expect(r.n).toBe(138);
+  against(BOOK);
+  // Bollen (1989), p. 282: χ² 9.6 (df 8), Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94, CN 222 (α = .05),
+  // χ²/df 1.2, standardised χ² 0.4
+  same('df (Bollen)', r.fit.df, 8);
+  near('χ² (Bollen)', r.fit.chisq, 9.6, 0.05);
+  const idx = incrementalIndices(r.fit)!;
+  near('Δ1, NFI (Bollen)', idx.nfi, 0.98, 0.005);
+  near('Δ2, IFI (Bollen)', idx.ifi, 1.0, 0.005);
+  near('ρ1, RFI (Bollen)', idx.rfi, 0.96, 0.005);
+  near('ρ2, TLI (Bollen)', r.fit.tli, 0.99, 0.005);
+  near('GFI (Bollen)', r.fit.gfi!, 0.98, 0.005);
+  near('AGFI (Bollen)', r.fit.agfi!, 0.94, 0.005);
+  // (Bollen prints the critical N as a whole number of cases: 222.70 truncated)
+  near('Hoelter’s CN, α = .05 (Bollen)', hoelterCn(r.fit.chisq, r.fit.df, r.n, 0.05)!, 222.5, 0.5);
+  near('χ²/df (Bollen)', r.fit.chisq / r.fit.df, 1.2, 0.05);
+  near('standardised χ² (Bollen)', (r.fit.chisq - r.fit.df) / Math.sqrt(2 * r.fit.df), 0.4, 0.05);
+  // the built-in engine on the same data
+  const b = estimateCb(data, toSpec(model), 'casewise', 'ML');
+  expect(b.fit.gfi).toBeCloseTo(r.fit.gfi!, 5);
+  expect(b.fit.agfi).toBeCloseTo(r.fit.agfi!, 5);
 }, 600_000);

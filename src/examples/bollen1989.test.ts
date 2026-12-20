@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { estimateCb } from '../engine/cbsem';
-import { incrementalIndices } from '../components/results/CbTabs';
+import { hoelterCn, incrementalIndices } from '../components/results/CbTabs';
 import {
   DEFAULT_SETTINGS,
   parseProject,
@@ -340,5 +340,15 @@ describe('the democracy panel model: overall fit as Table 8.4 (Bollen 1989)', ()
     expect(Math.abs(idx.ifi - 0.94)).toBeLessThan(0.005);
     expect(Math.abs(idx.rfi - 0.83)).toBeLessThan(0.005);
     expect(Math.abs(cb.fit.tli - 0.85)).toBeLessThan(0.005);
+  });
+});
+
+describe('Hoelter’s critical N (Bollen 1989, p. 282)', () => {
+  it('the sympathy and anger CFA: (N − 1) χ²_crit / χ² + 1 = 222.7 (Bollen: 222); none without df', () => {
+    // (χ² 9.5826 on 8 df, N = 138: lavaan's Wishart fit of the two factors, R 137 * qchisq(.95, 8) / χ² + 1 = 222.705)
+    expect(hoelterCn(9.582563, 8, 138, 0.05)).toBeCloseTo(222.705, 2);
+    expect(hoelterCn(9.582563, 8, 138, 0.01)!).toBeGreaterThan(222.705);
+    expect(hoelterCn(0, 0, 138, 0.05)).toBeUndefined();
+    expect(hoelterCn(3, 0, 138, 0.05)).toBeUndefined();
   });
 });
