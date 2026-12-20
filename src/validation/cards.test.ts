@@ -78,6 +78,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
     'bootstrap',
+    'commonality',
   ],
   customml: CUSTOMML_TYPES,
   did: DID_DESIGNS,

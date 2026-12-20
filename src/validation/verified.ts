@@ -42,6 +42,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',
   },
+  'regression:commonality': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 5.6.1.3, Tables 5.1, 5.10 and 5.11 (the six-case small example): the R² of every subset (Table 5.10) and the unique and common parts by Table 5.11’s equations. The book substitutes R for R² in Table 5.11 (MOTIV’s unique part .838 − .786 = .052; with R², .702 − .618 = .084): the app gives the parts of R², which add up to R² (added 2026-12-20)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+  },
   'regression:binomial': {
     verified: [
       {

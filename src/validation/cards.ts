@@ -357,6 +357,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/regression::HC0'],
     note: 'Robust (HC0, HC3) and cluster standard errors against sandwich; each family below.',
   },
+  'regression:commonality': {
+    title: 'Commonality analysis of a linear regression (unique and common parts of R²)',
+    examples: ['tabachnick-ch5-commonality'],
+  },
   'regression:bootstrap': {
     title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
     features: ['rengine/robust::bootstrap intervals of the coefficients'],

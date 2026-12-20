@@ -30,6 +30,40 @@ const links = (chapter: string) => [
 
 export const TABACHNICK_EXAMPLES: PackageExample[] = [
   {
+    id: 'tabachnick-ch5-commonality',
+    package: 'stats',
+    title: 'Reading comprehension: commonality analysis of R² (Tabachnick & Fidell ch. 5)',
+    source: `${BOOK}, section 5.6.1.3, Tables 5.1, 5.10 and 5.11`,
+    links: links('chapter 5'),
+    description:
+      'The book’s small hypothetical example (Table 5.1, six students): reading comprehension (COMPR) predicted from motivation (MOTIV), qualifications (QUAL) and grade (GRADE). The regression card with commonality analysis splits R² = .702 into the part each predictor explains alone and the parts sets of them explain together, from the R² of every subset of the predictors. The six cases are printed in the book. Opens its card on the Analyses tab.',
+    shows:
+      'Unique parts: MOTIV .084, QUAL .031, GRADE .061 (with R²; Table 5.11 subtracts R values instead and prints .052, .019, .038). Most of R² is shared: QUAL and GRADE together .266, all three .216, so with six cases no predictor stands out on its own.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, Table 5.1 (six cases, printed in the book)',
+      file: 'examples/tabachnick/small-regression.csv',
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'regression',
+      family: 'gaussian',
+      link: 'identity',
+      outcome: 'COMPR',
+      predictors: ['MOTIV', 'QUAL', 'GRADE'],
+      categorical: [],
+      interactions: [],
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      commonality: true,
+    },
+    settings: CB('ML'),
+  },
+  {
     id: 'tabachnick-ch5-regression',
     package: 'stats',
     title:

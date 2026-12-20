@@ -116,11 +116,19 @@ ps_regression <- function(req_json, export = FALSE) {
   # residuals, leverage and influence.
   blocks <- Filter(length, ps_string_rows(req$blocks %||% list()))
   case_diag <- isTRUE(req$caseDiagnostics)
+  common <- isTRUE(req$commonality)
   lm_plain <- family == "gaussian" && !own && !zmod
   if ((length(blocks) || case_diag) && !lm_plain) {
     stop("Blocks and case diagnostics are available for a linear regression.")
   }
   if (length(blocks) > 20) stop("At most 20 blocks.")
+  if (common) {
+    n_terms <- length(preds) + length(unlist(blocks))
+    if (!lm_plain || nzchar(wcol) || length(ints)) {
+      stop("Commonality analysis is available for an unweighted linear regression without interaction terms.")
+    }
+    if (n_terms < 2 || n_terms > 10) stop("Commonality analysis needs 2 to 10 predictors.")
+  }
   block_vars <- unlist(blocks)
   if (anyDuplicated(block_vars) || any(block_vars %in% c(y, preds, unlist(ints)))) {
     stop("Each predictor enters in one block only, and not as the outcome.")
@@ -387,6 +395,7 @@ ps_regression <- function(req_json, export = FALSE) {
     # (standardised coefficients and the part and partial correlations of an unweighted linear model)
     if (lm_plain && !nzchar(wcol)) PS_LM_DETAILS_LINES,
     if (case_diag) PS_CASE_LINES,
+    if (common) PS_COMMONALITY_LINES,
     ps_rs_regression_lines(rs, fml, conf)
   )
   inputs <- list(data = fr$data)
@@ -440,6 +449,7 @@ ps_regression <- function(req_json, export = FALSE) {
       if (length(blocks)) "block_table",
       if (lm_plain && !nzchar(wcol)) "if (exists(\"details\")) details",
       if (case_diag) "head(case_table[order(-case_table$cooks), ], 20)  # the most influential cases",
+      if (common) "commonality",
       if (!is.null(rs)) "boots"
     )
   }
@@ -965,7 +975,37 @@ PS_CASE_LINES <- c(
   "case_dfbetas <- dfbetas(fit)"
 )
 
-#' The linear model's extras read back from the script's environment: blocks, per-term details and case diagnostics.
+#' Script lines: commonality analysis (Reichwein Zientek & Thompson 2006; Tabachnick & Fidell 2013, section 5.6.1.3).
+#' Every subset of the model's terms is fitted to the same cases; R2 is then split into each term's unique part and
+#' the part each set of terms shares: with g(B) = R2(all) - R2(all but B), a set S's coefficient is the sum over its
+#' subsets B of (-1)^(|S| - |B|) g(B) (the subsets' R2 by Moebius inversion). The coefficients add up to R2.
+PS_COMMONALITY_LINES <- c(
+  "# Commonality analysis: R-squared of every subset of the terms, split into unique and common parts",
+  "cm_terms <- attr(terms(fit), \"term.labels\")",
+  "cm_k <- length(cm_terms)",
+  "cm_full <- 2^cm_k - 1",
+  "cm_in <- function(mask) cm_terms[bitwAnd(mask, 2^(seq_len(cm_k) - 1)) > 0]",
+  "cm_r2 <- vapply(seq_len(cm_full), function(mask) {",
+  "  summary(lm(reformulate(cm_in(mask), response = formula(fit)[[2]]), data = data))$r.squared",
+  "}, 0)",
+  "cm_r2_of <- function(mask) if (mask == 0) 0 else cm_r2[mask]",
+  "cm_g <- function(mask) cm_r2_of(cm_full) - cm_r2_of(bitwXor(cm_full, mask))",
+  "cm_bits <- function(mask) sum(bitwAnd(mask, 2^(seq_len(cm_k) - 1)) > 0)",
+  "cm_coef <- vapply(seq_len(cm_full), function(s) {",
+  "  subs <- Filter(function(b) bitwAnd(b, s) == b, seq_len(s))",
+  "  sum(vapply(subs, function(b) (-1)^(cm_bits(s) - cm_bits(b)) * cm_g(b), 0))",
+  "}, 0)",
+  "commonality <- data.frame(",
+  "  set = vapply(seq_len(cm_full), function(m) paste(cm_in(m), collapse = \" & \"), \"\"),",
+  "  size = vapply(seq_len(cm_full), cm_bits, 0),",
+  "  coefficient = cm_coef,",
+  "  percent = 100 * cm_coef / cm_r2_of(cm_full)",
+  ")",
+  "commonality <- commonality[order(commonality$size, seq_len(cm_full)), ]"
+)
+
+#' The linear model's extras read back from the script's environment: blocks, per-term details, commonality and
+#' case diagnostics.
 ps_lm_extras <- function(env, nm) {
   out <- list()
   bt <- env$block_table
@@ -976,6 +1016,17 @@ ps_lm_extras <- function(env, nm) {
   if (!is.null(d)) {
     terms <- nm(rownames(d))
     out$details <- lapply(seq_len(nrow(d)), function(i) c(list(term = terms[i]), as.list(d[i, ])))
+  }
+  cm <- env$commonality
+  if (!is.null(cm)) {
+    out$commonality <- lapply(seq_len(nrow(cm)), function(i) {
+      list(
+        set = I(nm(strsplit(cm$set[i], " & ", fixed = TRUE)[[1]])),
+        size = cm$size[i],
+        coefficient = cm$coefficient[i],
+        percent = cm$percent[i]
+      )
+    })
   }
   ct <- env$case_table
   if (!is.null(ct)) {
