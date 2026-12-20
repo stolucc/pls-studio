@@ -223,6 +223,8 @@ export interface State {
   setInformation: (information: 'observed' | null) => void;
   /** CB-SEM, WLSMV: lavaan 0.7's standard errors ('lavaan'), or Mplus's (null, the default). */
   setWlsmvSe: (se: 'lavaan' | null) => void;
+  /** CB-SEM, WLSMV: Mplus 5's mean- and variance-adjusted test with estimated df, or the default (null). */
+  setWlsmvTest: (test: 'meanVariance' | null) => void;
   /** CB-SEM, WLSMV, MLM and MLMV: Mplus's test statistic (WLSMV: lavaan mimic = "Mplus"; MLM / MLMV: h1.information = "unstructured"), or lavaan's (null). */
   setMimic: (mimic: 'Mplus' | null) => void;
   /** CB-SEM, ML: also report LISREL 8's indices from the normal-theory WLS χ² (C2). */
@@ -1149,6 +1151,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         const { wlsmvSe: _s, ...rest } = m;
         return se ? { ...rest, wlsmvSe: se } : rest;
+      }),
+    setWlsmvTest: (test) =>
+      get().commit((m) => {
+        const { wlsmvTest: _t, ...rest } = m;
+        return test ? { ...rest, wlsmvTest: test } : rest;
       }),
     setMimic: (mimic) =>
       get().commit((m) => {

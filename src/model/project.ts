@@ -56,7 +56,11 @@ export interface Construct {
   components?: string[];
   /** CB-SEM: loadings on components held at values (by component id); a value for the first component replaces the marker's 1 (a latent curve: 1, 1, 1 and 0, 1, 2). */
   componentLoadings?: Record<string, number>;
-  /** CB-SEM higher-order factor: the first component's loading is estimated too; the scale comes from a path into this factor held at a value (Brown 2015, Table 8.12: STRESS BY SATIS* OPTIM; STRESS ON X1@1). */
+  /**
+   * CB-SEM: the first loading is estimated too. A higher-order factor: the scale comes from a path into it held at a
+   * value (Brown 2015, Table 8.12: STRESS BY SATIS* OPTIM; STRESS ON X1@1). A first-order factor: from another loading
+   * held at a value (lavaan F =~ NA*y1 + y2 + 1*y3; Byrne 2012, ch. 5).
+   */
   markerFree?: boolean;
   /** CB-SEM observed covariate (single indicator): lavaan fixed.x semantics. */
   covariate?: boolean;
@@ -354,6 +358,13 @@ export interface ModelState {
   information?: 'observed';
   /** CB-SEM (lavaan), WLSMV with ordinal indicators: 'lavaan': lavaan 0.7's standard errors (the observed information in the sandwich); absent: Mplus's (classic WLSMV, the expected information; the default, also for projects saved before the option). */
   wlsmvSe?: 'lavaan';
+  /**
+   * CB-SEM (lavaan), WLSMV with ordinal indicators, one group: 'meanVariance': the test statistic of Mplus 5 and earlier,
+   * the mean- and variance-adjusted χ² with its degrees of freedom estimated and rounded to the nearest integer
+   * (Asparouhov & Muthén 2010, eqs. 2–3; lavaan test = "mean.var.adjusted" with mimic = "Mplus"); absent: the scaled and
+   * shifted χ² with the model's df (Mplus 6 and later, lavaan's WLSMV).
+   */
+  wlsmvTest?: 'meanVariance';
   /**
    * CB-SEM: the test statistic as Mplus's. WLSMV with ordinal indicators (lavaan): mimic = "Mplus" (with groups its
    * test-statistic options, the equalities unchanged). MLM / MLMV (lavaan and the built-in engine): the scaling at the
@@ -1036,7 +1047,7 @@ function constructSpec(
           ),
         }
       : {}),
-    ...(components.length && c.markerFree ? { markerFree: true } : {}),
+    ...(c.markerFree && (components.length || c.indicators.length > 1) ? { markerFree: true } : {}),
     ...(c.covariate ? { covariate: true } : {}),
     ...(c.reliability !== undefined && singleIndicator ? { reliability: c.reliability } : {}),
     ...(c.freeError && c.reliability === undefined && singleIndicator ? { freeError: true } : {}),
@@ -1071,6 +1082,8 @@ function constructSpec(
     !components.length
       ? { scaling: c.scaling }
       : {}),
+    // (a higher-order factor scaled by its variance: every component loading estimated, the variance 1)
+    ...(c.scaling === 'variance' && components.length > 1 ? { scaling: 'variance' as const } : {}),
   };
 }
 
@@ -1115,6 +1128,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.bounds ? { bounds: model.bounds } : {}),
     ...(model.meatHc ? { meatHc: model.meatHc } : {}),
     ...(model.wlsmvSe ? { wlsmvSe: model.wlsmvSe } : {}),
+    ...(model.wlsmvTest ? { wlsmvTest: model.wlsmvTest } : {}),
     ...(model.mimic ? { mimic: model.mimic } : {}),
     ...(model.baseline ? { baseline: model.baseline } : {}),
     ...(model.likelihood ? { likelihood: model.likelihood } : {}),
@@ -1985,7 +1999,9 @@ export function parseModelState(m: unknown): ModelState {
         ? { components: c.components.slice(0, 100).map((x: unknown) => str(x, 64)) }
         : {}),
       ...componentLoadingsOf(c.componentLoadings, Array.isArray(c.components) ? c.components : []),
-      ...(c.markerFree === true && Array.isArray(c.components) && c.components.length
+      ...(c.markerFree === true &&
+      ((Array.isArray(c.components) && c.components.length) ||
+        (Array.isArray(c.indicators) && c.indicators.length > 1))
         ? { markerFree: true }
         : {}),
       ...(c.covariate === true ? { covariate: true } : {}),
@@ -2230,6 +2246,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.bounds === 'standard' || m.bounds === 'wide' ? { bounds: m.bounds } : {}),
     ...(m.meatHc === 'HC1' || m.meatHc === 'HC2' || m.meatHc === 'HC3' ? { meatHc: m.meatHc } : {}),
     ...(m.wlsmvSe === 'lavaan' ? { wlsmvSe: 'lavaan' as const } : {}),
+    ...(m.wlsmvTest === 'meanVariance' ? { wlsmvTest: 'meanVariance' as const } : {}),
     ...(m.mimic === 'Mplus' ? { mimic: 'Mplus' as const } : {}),
     ...(m.baseline === 'independence' ? { baseline: 'independence' as const } : {}),
     ...(m.likelihood === 'wishart' ? { likelihood: 'wishart' as const } : {}),

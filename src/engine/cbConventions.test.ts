@@ -98,6 +98,20 @@ describe('the built-in engine’s identification and sample-size options, as lav
     matches(estimateCb(data, { ...model(), sampleCovRescale: false }), ref.asGiven);
   });
 
+  it('estimates a first loading with the scale from another loading held at 1 (markerFree)', () => {
+    const spec = model();
+    spec.constructs[0] = { ...spec.constructs[0], markerFree: true, fixedLoadings: { x2: 1 } };
+    spec.constructs[1] = { ...spec.constructs[1], markerFree: true, fixedLoadings: { y2: 1 } };
+    const r = estimateCb(data, spec);
+    matches(r, ref.markerFree);
+    const fixed = r.estimates.filter((e) => e.se === null).map((e) => `${e.lhs} ${e.op} ${e.rhs}`);
+    expect(fixed).toEqual(['ind60 =~ x2', 'dem60 =~ y2']);
+    // (without a held loading the factor has no scale)
+    const bare = model();
+    bare.constructs[0] = { ...bare.constructs[0], markerFree: true };
+    expect(() => estimateCb(data, bare)).toThrow(/hold another loading at a value/);
+  });
+
   it('refuses what it does not estimate: effects coding, the conventions with other estimators or raw data', () => {
     expect(() => estimateCb(data, model('effects'))).toThrow(
       /Effects coding is estimated by lavaan/,

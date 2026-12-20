@@ -307,7 +307,15 @@ export const TABACHNICK_WISC = tabachnickData('wiscsem.sav');
 export const TABACHNICK_SOURCES: RemoteData[] = [TABACHNICK_WISC];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */
-export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1, BYRNE_ALLSEC];
+/** Chapter 5: the Chinese Beck Depression Inventory II of 486 Hong Kong adolescents (free format, ordinal 0–3). */
+export const BYRNE_BDI = byrneData('bdihk2c2.dat', [
+  'LINKVAR',
+  'GENDER',
+  'AGE',
+  ...Array.from({ length: 20 }, (_, i) => `CBDI2_${i + 1}`),
+]);
+
+export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1, BYRNE_BDI, BYRNE_ALLSEC];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
 export const PINNED_SOURCES: RemoteData[] = [

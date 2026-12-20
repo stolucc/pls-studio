@@ -516,6 +516,7 @@ export function EstimatorOptions() {
   const setSettings = useStore((s) => s.setSettings);
   const setInformation = useStore((s) => s.setInformation);
   const setParameterization = useStore((s) => s.setParameterization);
+  const setWlsmvTest = useStore((s) => s.setWlsmvTest);
   const setWlsmvSe = useStore((s) => s.setWlsmvSe);
   const setMimic = useStore((s) => s.setMimic);
   const setBaseline = useStore((s) => s.setBaseline);
@@ -621,6 +622,30 @@ export function EstimatorOptions() {
               </span>
             </span>
           </label>
+          <label htmlFor="cb-wlsmv-test" style={{ marginTop: 8 }}>
+            Test statistic
+          </label>
+          <select
+            id="cb-wlsmv-test"
+            className="select"
+            disabled={readOnlyChecks}
+            value={model.wlsmvTest ?? 'scaledShifted'}
+            onChange={(e) =>
+              setWlsmvTest(e.target.value === 'meanVariance' ? 'meanVariance' : null)
+            }
+          >
+            <option value="scaledShifted">
+              Scaled and shifted, the model’s df (Mplus 6 and later, lavaan)
+            </option>
+            <option value="meanVariance">
+              Mean- and variance-adjusted, estimated df (Mplus 5 and earlier)
+            </option>
+          </select>
+          <div className="hint">
+            {model.wlsmvTest === 'meanVariance'
+              ? 'The χ² of Mplus 5 and earlier (Satterthwaite’s correction): scaled to match the mean and variance of a χ² whose degrees of freedom are estimated as the integer closest to tr(M)² / tr(M²) (Asparouhov & Muthén 2010, eqs. 2–3), with Mplus’s handling of the statistic (lavaan test = “mean.var.adjusted” with mimic = “Mplus”). CFI, TLI and RMSEA follow from it. One group. Byrne (2012, Table 5.3): χ² = 200.504 on 82 df.'
+              : 'Mplus 6 and later, and lavaan’s WLSMV: scaled and shifted to the model’s own degrees of freedom (Asparouhov & Muthén 2010). Estimates and standard errors do not depend on the test statistic.'}
+          </div>
         </div>
       )}
       {pooledGroups(data?.moments) > 0 && !model.multigroup && (

@@ -139,6 +139,34 @@ describe('Inspector markup', () => {
     expect(show({ ...plsc, bootInadmissible: 'drop' }, [])).not.toContain('uses |ρA|');
   });
 
+  it('WLSMV offers Mplus 5’s test statistic, which reaches the lavaan request', () => {
+    useStore.getState().newProject();
+    useStore.setState({
+      model: { ...model, ordered: ['a1'] },
+      data,
+      settings: { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'WLSMV' },
+      selection: { nodes: [], edges: [] },
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<Inspector />));
+    const sel = host.querySelector<HTMLSelectElement>('#cb-wlsmv-test')!;
+    expect(sel.value).toBe('scaledShifted');
+    act(() => {
+      sel.value = 'meanVariance';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    act(() => root.unmount());
+    const m = useStore.getState().model;
+    expect(m.wlsmvTest).toBe('meanVariance');
+    const req = cbRequest(data, toSpec(m), 'casewise', 'WLSMV') as {
+      model: { wlsmvTest?: string };
+    };
+    expect(req.model.wlsmvTest).toBe('meanVariance');
+    useStore.getState().setWlsmvTest(null);
+    expect(useStore.getState().model.wlsmvTest).toBeUndefined();
+  });
+
   it('ML offers LISREL’s C2, which reaches the lavaan request and the built-in engine; MLM does not offer it', () => {
     const label = 'Also LISREL 8’s fit from the normal-theory χ² (C2)';
     expect(show({ method: 'cbsem', estimator: 'MLM' }, [])).not.toContain(label);

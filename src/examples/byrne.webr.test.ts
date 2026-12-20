@@ -170,6 +170,55 @@ const T63: [string, string, number, number][] = [
 // 0.3 between runs (18.06 in webR, 18.34 in desktop R, 18.323 printed), so within 2% for them.
 const RECIPROCAL = new Set(['F3 F10', 'F4 F10']);
 
+// Table 5.4: loadings of the first-order factors (estimate, SE).
+const T54: [string, string, number, number][] = [
+  ['F1', 'CBDI2_1', 1.173, 0.063],
+  ['F1', 'CBDI2_2', 1.178, 0.064],
+  ['F1', 'CBDI2_5', 0.976, 0.07],
+  ['F1', 'CBDI2_6', 0.874, 0.068],
+  ['F1', 'CBDI2_7', 1.233, 0.068],
+  ['F1', 'CBDI2_8', 1.034, 0.064],
+  ['F1', 'CBDI2_9', 0.959, 0.075],
+  ['F1', 'CBDI2_10', 0.831, 0.079],
+  ['F1', 'CBDI2_14', 1.233, 0.068],
+  ['F2', 'CBDI2_4', 0.884, 0.042],
+  ['F2', 'CBDI2_11', 0.939, 0.041],
+  ['F2', 'CBDI2_13', 0.931, 0.043],
+  ['F2', 'CBDI2_17', 0.936, 0.044],
+  ['F2', 'CBDI2_19', 0.807, 0.045],
+];
+
+describe('Byrne (2012), chapter 5: second-order CFA of the C-BDI-II, ordinal items, WLSMV', () => {
+  it('lavaan reproduces Tables 5.3 and 5.4 with Mplus 5’s test statistic (estimated df)', async () => {
+    evidence('byrne-ch5-bdi', 'chapter 5, Tables 5.3 and 5.4', ['lavaan']);
+    const r = await run('byrne-ch5-bdi', 'lavaan');
+    expect(r.converged).toBe(true);
+    same('N', r.n, 486);
+    near('χ² (mean- and variance-adjusted)', r.fit.chisqScaled!, 200.504, TOL);
+    same('estimated df', r.fit.dfScaled!, 82);
+    near('CFI', r.fit.cfiScaled!, 0.958, TOL);
+    near('TLI', r.fit.tliScaled!, 0.987, TOL);
+    near('RMSEA', r.fit.rmseaScaled!, 0.055, TOL);
+    for (const [lhs, rhs, est, se] of T54) {
+      const e = r.estimates.find((p) => p.op === '=~' && p.lhs === lhs && p.rhs === rhs);
+      expect(e, `${lhs} =~ ${rhs}`).toBeDefined();
+      near(`${lhs} =~ ${rhs}`, e!.est, est, TOL);
+      near(`SE of ${lhs} =~ ${rhs}`, e!.se!, se, TOL);
+    }
+    // The default, Mplus 6's scaled and shifted statistic, on the model's own df.
+    const ex = example('byrne-ch5-bdi');
+    const d = await estimateCbLavaan(
+      exampleTestData(ex)!,
+      toSpec({ ...exampleModel(ex), wlsmvTest: undefined }),
+      'casewise',
+      'WLSMV',
+      'product',
+    );
+    same('df (scaled and shifted)', d.fit.dfScaled!, 168);
+    near('χ² (scaled and shifted)', d.fit.chisqScaled!, 337.457, TOL);
+  }, 600_000);
+});
+
 describe('Byrne (2012), chapter 6: full SEM of burnout in secondary teachers, MLM', () => {
   it.each([['lavaan' as const], ['builtin' as const]])(
     '%s reproduces Table 6.2 and Table 6.3’s modification indices (as Mplus under MLM)',

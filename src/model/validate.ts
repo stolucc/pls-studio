@@ -110,6 +110,24 @@ const distinct = (col: ArrayLike<number>) =>
 function checkComponentsOrIndicators(v: Ctx, c: Construct, err: Report, warn: Report) {
   const { model, method, engine, pkg, approach } = v;
   const higher = (c.components?.length ?? 0) > 0;
+  // A first-order factor with its first loading estimated: the scale must come from another loading held at a value.
+  if (!higher && c.markerFree && c.indicators.length > 1) {
+    const held = Object.entries(c.fixedLoadings ?? {}).some(
+      ([ind, val]) => ind !== c.indicators[0] && c.indicators.includes(ind) && val !== 0,
+    );
+    if (method.method !== 'cbsem')
+      err(`"${c.name}": an estimated first loading is a CB-SEM option.`, c.id);
+    else if (!held)
+      err(
+        `"${c.name}": with the first loading estimated, hold another loading at a value (e.g. 1) to set its scale.`,
+        c.id,
+      );
+    else if (method.estimator === '2SLS')
+      err(
+        `"${c.name}": MIIV-2SLS scales each factor by its first indicator; keep that loading at 1.`,
+        c.id,
+      );
+  }
   if (higher) {
     if (method.method === 'pls') {
       // PLS: cSEM's two-stage approach (stage 1 the components, stage 2 the second-order construct from their scores).
@@ -163,6 +181,15 @@ function checkComponentsOrIndicators(v: Ctx, c: Construct, err: Report, warn: Re
       else if (method.estimator === '2SLS')
         err(
           `"${c.name}": MIIV-2SLS scales each factor by its first component; keep that loading at 1.`,
+          c.id,
+        );
+    }
+    if (c.scaling === 'variance') {
+      if (method.method !== 'cbsem')
+        err(`"${c.name}": a higher-order factor scaled by its variance is a CB-SEM option.`, c.id);
+      else if (engine === 'builtin')
+        err(
+          `"${c.name}": a higher-order factor scaled by its variance is estimated by lavaan. Choose “R packages” under Calculated by.`,
           c.id,
         );
     }
@@ -810,6 +837,16 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
     );
   if (model.likelihood && model.sampleCovRescale === false)
     err('Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).');
+  if (model.wlsmvTest && method.estimator === 'WLSMV') {
+    if (!ordered.length)
+      err(
+        'Mplus 5’s WLSMV test statistic is for ordinal indicators: mark them ordinal, or choose the default test.',
+      );
+    if (model.multigroup)
+      err(
+        'Mplus 5’s WLSMV test statistic is available for one group: choose the default test with groups.',
+      );
+  }
   if (model.lisrelC2) {
     if ((method.estimator ?? 'ML') !== 'ML' || ordered.length)
       err(

@@ -1358,6 +1358,28 @@ export const VERIFIED: Record<string, Tick> = {
       'Under MLM two conventions: Mplus’s (the ML index divided by the scaling correction factor, the ML expected changes; with “Scaled χ² as Mplus”, added 2026-12-19, both engines) and lavaan’s (modindices() of the robust fit). MLMV and MLR: lavaan’s only. The built-in engine computes them for ML and MLM as Mplus (added 2026-12-19), the same candidates as lavaan.',
   },
   // ---- 2026-12-20: Tabachnick & Fidell's data files (SPSS, downloaded at use)
+  'model:cbsem:wlsmvTest:meanVariance': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, Tables 5.3 and 5.4 (C-BDI-II, 20 ordinal items, WLSMV, on the book’s bdihk2c2.dat): χ² 200.504 on 82 estimated df, CFI .958, TLI .987, RMSEA .055, every first-order loading and standard error (option added 2026-12-20; the df rule from Asparouhov & Muthén 2010, eqs. 2–3)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Mplus 6 and later and lavaan’s WLSMV: the scaled and shifted χ² on the model’s df (the default; 337.457 on 168 df for Byrne’s model). Mplus 5 and earlier: the mean- and variance-adjusted χ² on estimated df, rounded to the nearest integer (lavaan’s own mean.var.adjusted keeps the unrounded df unless mimic = "Mplus").',
+  },
+  'model:cbsem:markerFree': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Table 5.4 (Mplus: F1 BY CBDI2_1* … CBDI2_3@1 …, the second-order F4 BY F1* F2 F3 with F4@1): the first-order loadings and standard errors, in lavaan (the built-in engine’s first-order case against lavaan: src/engine/cbConventions.test.ts; added 2026-12-20, the import had fixed the first loading too and dropped the second-order scaling)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The marker is the first indicator (the default), another indicator (its loading held at 1, the first estimated), or none (the variance at 1). A higher-order factor: its first component, or its variance at 1 (lavaan only), or a path into it held at a value.',
+  },
   'model:cbsem:lisrelC2': {
     verified: [
       {

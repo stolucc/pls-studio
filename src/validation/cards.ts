@@ -1397,6 +1397,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick'],
   },
+  'model:cbsem:wlsmvTest:meanVariance': {
+    title: 'CB-SEM, WLSMV: Mplus 5’s mean- and variance-adjusted χ² with estimated df',
+    examples: ['byrne-ch5-bdi'],
+    features: ['examples/byrne'],
+  },
+  'model:cbsem:markerFree': {
+    title:
+      'CB-SEM, a first loading estimated with the scale from another held loading; a higher-order factor scaled by its variance',
+    examples: ['byrne-ch5-bdi'],
+    features: ['examples/byrne'],
+  },
   'model:cbsem:lisrelC2': {
     title:
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',

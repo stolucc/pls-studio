@@ -2223,7 +2223,7 @@ describe('higher-order factor with its first loading estimated', () => {
     expect(errors(scaled, { estimator: '2SLS' })[0]).toMatch(/MIIV-2SLS scales each factor/);
     expect(errors(scaled, { engine: 'builtin' })[0]).toMatch(/estimated by lavaan/);
   });
-  it('is kept in the spec and in project files, for higher-order factors only', () => {
+  it('is kept in the spec and in project files, for higher-order factors and first-order factors of two or more indicators', () => {
     const scaled = { ...base, paths: [{ id: 'p', from: 'X', to: 'H', fixed: 1 }] };
     expect(toSpec(scaled).constructs.find((c) => c.name === 'H')!.markerFree).toBe(true);
     expect(
@@ -2235,7 +2235,8 @@ describe('higher-order factor with its first loading estimated', () => {
       ...base,
       constructs: base.constructs.map((c) => (c.id === 'A' ? { ...c, markerFree: true } : c)),
     };
-    expect(toSpec(first).constructs.find((c) => c.name === 'A')!.markerFree).toBeUndefined();
+    // (a first-order factor: its scale from another loading held at a value, validated separately)
+    expect(toSpec(first).constructs.find((c) => c.name === 'A')!.markerFree).toBe(true);
   });
 });
 
@@ -2298,6 +2299,24 @@ describe('fit conventions of other programs: CFI/TLI baseline, Wishart likelihoo
     expect(p.baseline).toBeUndefined();
     expect(p.likelihood).toBeUndefined();
     expect(p.sampleCovRescale).toBeUndefined();
+  });
+  it('Mplus 5’s WLSMV test: kept in the spec and project files, ordinal indicators, one group', () => {
+    const om: ModelState = { ...m, ordered: ['a1', 'a2', 'a3'] };
+    expect(toSpec({ ...om, wlsmvTest: 'meanVariance' }).wlsmvTest).toBe('meanVariance');
+    expect(
+      parseProject(
+        serializeProject({ ...om, wlsmvTest: 'meanVariance' }, DEFAULT_SETTINGS, null, null),
+      ).model.wlsmvTest,
+    ).toBe('meanVariance');
+    const f = JSON.parse(serializeProject(om, DEFAULT_SETTINGS, null, null));
+    f.model.wlsmvTest = 'satterthwaite';
+    expect(parseProject(JSON.stringify(f)).model.wlsmvTest).toBeUndefined();
+    const msgs = (model: ModelState) =>
+      validateModel(model, raw, { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'WLSMV' })
+        .filter((i) => i.level === 'error' && /Mplus 5/.test(i.message))
+        .map((i) => i.message);
+    expect(msgs({ ...om, wlsmvTest: 'meanVariance' })).toEqual([]);
+    expect(msgs({ ...m, wlsmvTest: 'meanVariance' })[0]).toMatch(/ordinal indicators/);
   });
   it('LISREL’s C2: kept in the spec and project files (true only), ML with one group and no means', () => {
     expect(toSpec({ ...m, lisrelC2: true }).lisrelC2).toBe(true);

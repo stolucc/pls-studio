@@ -423,6 +423,66 @@ describe('factors scaled by their variance, and direct effects on indicators (Mp
       parseProject(serializeProject(bare.model, CB, null, null)).model.constructs[0].scaling,
     ).toBeUndefined();
   });
+  it('f =~ NA*y1 + 1*y2 + … imports as a free first loading with the scale from y2 (markerFree): the spec, the Mplus input, a saved project, the validation', () => {
+    const { model, warnings } = parseLavaanSyntax(
+      'f =~ NA*y1 + 1*y2 + y3\ng =~ y4 + y5 + y6\nf ~~ g',
+    );
+    expect(warnings).toEqual([]);
+    const f = model.constructs.find((c) => c.name === 'f')!;
+    expect(f).toMatchObject({ markerFree: true, fixedLoadings: { y2: 1 } });
+    expect(f.scaling).toBeUndefined();
+    expect(toSpec(model).constructs.find((c) => c.name === 'f')).toMatchObject({
+      markerFree: true,
+      fixedLoadings: { y2: 1 },
+    });
+    expect(toMplus(model, CB, null, null, 'p').inp).toContain('f BY y1* y2@1 y3*;');
+    const back = parseProject(serializeProject(model, CB, null, null)).model;
+    expect(back.constructs.find((c) => c.name === 'f')!.markerFree).toBe(true);
+    const errors = (m: ModelState) =>
+      validateModel(m, null, CB)
+        .filter((i) => i.level === 'error' && /first loading/.test(i.message))
+        .map((i) => i.message);
+    expect(errors(model)).toEqual([]);
+    const unscaled = {
+      ...model,
+      constructs: model.constructs.map((c) =>
+        c.name === 'f' ? { ...c, fixedLoadings: undefined } : c,
+      ),
+    };
+    expect(errors(unscaled)[0]).toMatch(/hold another loading at a value/);
+  });
+  it('a higher-order factor g =~ NA*f1 + f2 + f3 with g ~~ 1*g keeps its variance scaling, to lavaan only', () => {
+    const { model, warnings } = parseLavaanSyntax(
+      [
+        'f1 =~ y1 + y2 + y3',
+        'f2 =~ y4 + y5 + y6',
+        'f3 =~ y7 + y8 + y9',
+        'g =~ NA*f1 + f2 + f3',
+        'g ~~ 1*g',
+      ].join('\n'),
+    );
+    expect(warnings).toEqual([]);
+    const g = model.constructs.find((c) => c.name === 'g')!;
+    expect(g.components?.length).toBe(3);
+    expect(g.scaling).toBe('variance');
+    expect(toSpec(model).constructs.find((c) => c.name === 'g')!.scaling).toBe('variance');
+    const inp = toMplus(model, CB, null, null, 'p').inp;
+    expect(inp).toContain('g BY f1* f2 f3;');
+    expect(inp).toContain('g@1;');
+    // held component loadings (a latent curve of factors) are written as held
+    const curve = parseLavaanSyntax(
+      'f1 =~ y1 + y2\nf2 =~ y3 + y4\nf3 =~ y5 + y6\ni =~ 1*f1 + 1*f2 + 1*f3\ns =~ 0*f1 + 1*f2 + 2*f3',
+    ).model;
+    const curveInp = toMplus(curve, CB, null, null, 'p').inp;
+    expect(curveInp).toContain('i BY f1 f2@1 f3@1;');
+    expect(curveInp).toContain('s BY f1@0 f2@1 f3@2;');
+    const errs = (engine: 'r' | 'builtin') =>
+      validateModel(model, null, { ...CB, engine })
+        .filter((i) => i.level === 'error' && /scaled by its variance/.test(i.message))
+        .map((i) => i.message);
+    expect(errs('r')).toEqual([]);
+    expect(errs('builtin')[0]).toMatch(/estimated by lavaan/);
+  });
   it('effects coding (loadings constrained to average 1) imports as a scaling: the spec, the Mplus input, a saved project, the validation', () => {
     const { model, warnings } = parseLavaanSyntax(
       [

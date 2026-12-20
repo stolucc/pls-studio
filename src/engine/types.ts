@@ -223,6 +223,8 @@ export interface ModelSpec {
    * the estimates divided by N rather than N − G.
    */
   wlsmvSe?: 'lavaan';
+  /** CB-SEM (lavaan), WLSMV: 'meanVariance': Mplus 5's mean- and variance-adjusted χ² with estimated (rounded) df. */
+  wlsmvTest?: 'meanVariance';
   /**
    * CB-SEM: Mplus's test statistic. WLSMV with ordinal indicators (lavaan): mimic = "Mplus", gamma.vcov.mplus = FALSE.
    * MLM / MLMV: the scaling and the expected information at the sample moments (lavaan h1.information = "unstructured").

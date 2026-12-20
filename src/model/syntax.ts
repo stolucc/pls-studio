@@ -338,13 +338,18 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
     }
     const fixed: Record<string, number> = {},
       labels: Record<string, string> = {};
+    // A free first loading with another loading held at a value: the scale from that one (F =~ NA*y1 + y2 + 1*y3).
+    const heldElsewhere = e.terms.some((t, i) => i > 0 && t.fixed !== undefined && t.fixed !== 0);
     e.terms.forEach((t, i) => {
       if (t.fixed !== undefined && !(i === 0 && t.fixed === 1)) fixed[t.name] = t.fixed;
       if (t.label) labels[t.name] = t.label;
-      if (t.free && i === 0 && !c.scaling)
-        warn(
-          `${name}: a free first loading (NA*${t.name}) is not kept without its variance fixed (${name} ~~ 1*${name}); the first indicator is the marker.`,
-        );
+      if (t.free && i === 0 && !c.scaling) {
+        if (heldElsewhere) c.markerFree = true;
+        else
+          warn(
+            `${name}: a free first loading (NA*${t.name}) is not kept without its variance fixed (${name} ~~ 1*${name}) or another loading held at a value; the first indicator is the marker.`,
+          );
+      }
     });
     if (Object.keys(fixed).length) c.fixedLoadings = fixed;
     if (Object.keys(labels).length) c.loadingLabels = labels;
@@ -814,7 +819,17 @@ export function toMplus(
   // Measurement.
   for (const c of model.constructs) {
     if (c.components?.length) {
-      lines.push(`${nm(c.name)} BY ${c.components.map((id) => lvName(byId.get(id)!)).join(' ')};`);
+      // Component loadings held at values (@), the first estimated (*) when the scale comes from elsewhere or the
+      // factor's variance; otherwise Mplus fixes the first at 1, as the app does.
+      const terms = c.components.map((id, k) => {
+        const held = c.componentLoadings?.[id];
+        let value = '';
+        if (held !== undefined) value = `@${held}`;
+        else if (k === 0 && (c.markerFree || c.scaling === 'variance')) value = '*';
+        return `${lvName(byId.get(id)!)}${value}`;
+      });
+      lines.push(`${nm(c.name)} BY ${terms.join(' ')};`);
+      if (c.scaling === 'variance') lines.push(`${nm(c.name)}@1;`);
       continue;
     }
     if (c.covariate || c.indicators.length === 1) {
@@ -833,7 +848,7 @@ export function toMplus(
       // Free (*), except the first loading, which Mplus fixes at 1, unless the factor is scaled by its variance.
       let value = '*';
       if (fixed !== undefined) value = `@${fixed}`;
-      else if (k === 0 && c.scaling !== 'variance') value = '';
+      else if (k === 0 && c.scaling !== 'variance' && !c.markerFree) value = '';
       return `${nm(i)}${value}${mplusLabel(c.loadingLabels?.[i])}`;
     });
     if (c.scaling === 'effects')

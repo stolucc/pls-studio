@@ -543,6 +543,7 @@ describe('one data file of a pinned book archive (Byrne 2012)', () => {
     expect(BYRNE_SOURCES.map(remoteCacheFile)).toEqual([
       'byrne/asc7indm.csv',
       'byrne/elemm1.csv',
+      'byrne/bdihk2c2.csv',
       'byrne/allsecondary.csv',
     ]);
     for (const r of BYRNE_SOURCES) {

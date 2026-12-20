@@ -76,6 +76,19 @@ PS_TWOLEVEL_GROUPS_SE <- c(
   "fit <- mlr_clusters(fit)"
 )
 
+#' Whether the request asks for Mplus 5's WLSMV test statistic (model$wlsmvTest = "meanVariance").
+ps_wlsmv_old_test <- function(req) {
+  t <- req$model$wlsmvTest
+  if (!is.null(t) && !identical(t, "meanVariance")) stop("Invalid WLSMV test statistic in the request.")
+  !is.null(t) && isTRUE(req$estimator %in% c("WLSMV", "ULSMV"))
+}
+
+#' fitMeasures' choice of scaled test: lavaan reports its first robust test, the scaled and shifted one WLSMV always
+#' computes; with Mplus 5's statistic requested the mean- and variance-adjusted one.
+ps_cb_fm_args <- function(req) {
+  if (ps_wlsmv_old_test(req)) list(scaled.test = "mean.var.adjusted") else list()
+}
+
 #' The WLSMV conventions of a CB-SEM request: `args` for the lavaan call, `lines` after it.
 #' Standard errors as Mplus's unless model$wlsmvSe is "lavaan" (lavaan 0.7's observed information in the sandwich);
 #' with sampling clusters or weights lavaan's own (design-based) standard errors are kept. model$mimic = "Mplus":
@@ -93,14 +106,23 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
   }
   if (!is.null(mimic) && !identical(mimic, "Mplus")) stop("Invalid test statistic in the request.")
   wlsmv <- ordinal && isTRUE(req$estimator %in% c("WLSMV", "ULSMV"))
-  args <- ""
+  # Mplus 5's test statistic (model$wlsmvTest = "meanVariance"): the mean- and variance-adjusted chi-square with its
+  # degrees of freedom estimated and rounded to the nearest integer (Asparouhov & Muthen 2010, eqs. 2-3), which lavaan
+  # gives with test = "mean.var.adjusted" under mimic = "Mplus" (ps_cb_scaled_test picks it for the fit measures).
+  old_test <- ps_wlsmv_old_test(req)
+  if (old_test) {
+    if (!wlsmv) stop("Mplus 5's WLSMV test statistic is for WLSMV with ordinal indicators.")
+    if (groups) stop("Mplus 5's WLSMV test statistic is available for one group.")
+    mimic <- "Mplus"
+  }
+  args <- if (old_test) ", test = \"mean.var.adjusted\"" else ""
   # (both apply to WLSMV with ordinal indicators only; with another estimator they are kept for when it comes back)
   if (!is.null(mimic) && wlsmv) {
-    args <- if (groups) {
+    args <- paste0(args, if (groups) {
       ", gamma.wls.mplus = TRUE, gls.v11.mplus = TRUE, information.expected.mplus = TRUE, rmsea.scaled.mplus = TRUE, gamma.vcov.mplus = FALSE"
     } else {
       ", mimic = \"Mplus\", gamma.vcov.mplus = FALSE"
-    }
+    })
   }
   # MLM / MLMV with continuous indicators as Mplus: the Satorra-Bentler trace (and the expected information) at the
   # sample moments, not the model-implied ones (lavaan's default and EQS's; Brown 2015, Tables 9.6-9.7)
@@ -685,6 +707,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     if (is_cov[j] || ord_self[j] || n$cname[j] %in% in_block) next
     # The first loading of each factor is fixed to 1 (marker / scaling indicator); written explicitly.
     if (length(comps[[j]])) {
+      ho_variance <- identical(cons[[j]]$scaling, "variance")
+      if (!is.null(cons[[j]]$scaling) && !ho_variance) stop("Invalid factor scaling in the request.")
       # Component loadings held at values (a latent curve: 1, 1, 1 and 0, 1, 2), keyed by the components' lavaan names.
       cl <- cons[[j]]$componentLoadings %||% list()
       fixed_c <- setNames(cl, unname(lname[names(cl)]))
@@ -693,9 +717,15 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         paste(
           lname[[j]],
           "=~",
-          ps_marked(lname[comps[[j]]], fixed_c, free_first = isTRUE(cons[[j]]$markerFree) || unit_id)
+          ps_marked(lname[comps[[j]]], fixed_c, free_first = isTRUE(cons[[j]]$markerFree) || unit_id || ho_variance)
         )
       )
+      if (ho_variance && !unit_id && !(n$cname[j] %in% var_set)) {
+        lines <- c(
+          lines,
+          paste0(lname[[j]], " ~~ 1*", lname[[j]], "   # scale: the variance fixed at 1, every component loading estimated")
+        )
+      }
     } else {
       v <- unname(n$iv[n$inds[[j]]])
       fl <- cons[[j]]$fixedLoadings %||% list()
@@ -706,7 +736,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       if (!is.null(cons[[j]]$scaling) && !by_variance) {
         stop("Invalid factor scaling in the request.")
       }
-      if (!by_variance) ll <- ll[names(ll) != n$inds[[j]][1]]
+      if (!by_variance && !isTRUE(cons[[j]]$markerFree)) ll <- ll[names(ll) != n$inds[[j]][1]]
       labels <- setNames(ll, unname(n$iv[names(ll)]))
       if (identical(cons[[j]]$type, "composite")) {
         # A composite (emergent variable): an exact weighted sum of its indicators, which covary freely
@@ -723,7 +753,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         paste(
           lname[[j]],
           "=~",
-          ps_marked(v, fixed, labels, free_first = unit_id || by_variance, label_mod = ps_group_label)
+          ps_marked(v, fixed, labels, free_first = unit_id || by_variance || isTRUE(cons[[j]]$markerFree), label_mod = ps_group_label)
         )
       )
       # The factor's scale from its variance (Mplus f BY y1* …; f@1): every loading estimated, the variance 1.
@@ -1929,6 +1959,8 @@ ps_cb <- function(req_json, export = FALSE) {
       c(if (isTRUE(b$mi)) {
         "summary(fit_mi, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)"
       } else if (length(b$baseline)) "summary(fit, standardized = TRUE, rsquare = TRUE); fitMeasures(fit, baseline.model = fit_baseline)" else "summary(fit, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)",
+      # Mplus 5's WLSMV statistic: the fit measures from the mean- and variance-adjusted test (summary prints both)
+      if (ps_wlsmv_old_test(req)) "fitMeasures(fit, fm.args = list(scaled.test = \"mean.var.adjusted\"))",
       # LISREL 8's normal-theory WLS chi-square (C2), from which the app derives RMSEA, NCP, AIC, CAIC and ECVI as LISREL 8
       if (isTRUE(req$model$lisrelC2)) "lavTest(fit, test = \"browne.residual.nt.model\")  # LISREL 8's C2")
     ))
@@ -2335,9 +2367,9 @@ ps_cb <- function(req_json, export = FALSE) {
     fm <- if (isTRUE(b$mi)) {
       lavaan::fitMeasures(env$fit_mi)
     } else if (exists("fit_baseline", envir = env, inherits = FALSE)) {
-      lavaan::fitMeasures(fit, baseline.model = env$fit_baseline)
+      lavaan::fitMeasures(fit, baseline.model = env$fit_baseline, fm.args = ps_cb_fm_args(req))
     } else {
-      lavaan::fitMeasures(fit)
+      lavaan::fitMeasures(fit, fm.args = ps_cb_fm_args(req))
     }
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {

@@ -3,7 +3,9 @@
 #   unitVariance: every factor scaled by its variance (NA* and F ~~ 1*F; for the endogenous dem60 its residual
 #                 variance), lavaan's normal likelihood with N;
 #   wishart:      the same model with likelihood = "wishart" (N - 1, as LISREL, EQS and Amos);
-#   asGiven:      marker scaling, the matrix fitted as given with N (sample.cov.rescale = FALSE, Kline's scripts).
+#   asGiven:      marker scaling, the matrix fitted as given with N (sample.cov.rescale = FALSE, Kline's scripts);
+#   markerFree:   the first loadings estimated, each factor's scale from its second loading held at 1
+#                 (F =~ NA*y1 + 1*y2 + ..., as Byrne's Mplus inputs in chapter 5).
 #   R_LIBS=/path/to/lib Rscript scripts/validation/cb_conventions.R
 
 suppressPackageStartupMessages({
@@ -35,6 +37,9 @@ one <- function(fit) {
     ))
   )
 }
+markerFree <- "ind60 =~ NA*x1 + 1*x2 + x3
+dem60 =~ NA*y1 + 1*y2 + y3 + y4
+dem60 ~ ind60"
 out <- list(
   lavaan = as.character(packageVersion("lavaan")),
   names = vars,
@@ -42,7 +47,8 @@ out <- list(
   S = unname(S),
   unitVariance = one(sem(unitVar, sample.cov = S, sample.nobs = N)),
   wishart = one(sem(unitVar, sample.cov = S, sample.nobs = N, likelihood = "wishart")),
-  asGiven = one(sem(marker, sample.cov = S, sample.nobs = N, sample.cov.rescale = FALSE))
+  asGiven = one(sem(marker, sample.cov = S, sample.nobs = N, sample.cov.rescale = FALSE)),
+  markerFree = one(sem(markerFree, sample.cov = S, sample.nobs = N))
 )
 write(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "src/engine/__fixtures__/cbConventions/reference.json")
 cat("written\n")

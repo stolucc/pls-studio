@@ -8,7 +8,7 @@
 
 import { CB, f } from './define';
 import type { PackageExample } from './packages';
-import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_ELEMM1 } from './remote/source';
+import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_BDI, BYRNE_ELEMM1 } from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
 const BOOK = 'Byrne (2012), Structural Equation Modeling with Mplus';
@@ -70,6 +70,35 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     constant: true,
     mimic: 'Mplus',
     settings: CB('MLM'),
+  },
+  {
+    id: 'byrne-ch5-bdi',
+    package: 'lavaan',
+    title:
+      'Depression in Hong Kong adolescents: second-order CFA of ordinal items, WLSMV (Byrne ch. 5)',
+    source: `${BOOK}, chapter 5, Tables 5.3 and 5.4`,
+    links: links('chapter 5'),
+    description:
+      '486 Hong Kong adolescents answered the 20 items of the Chinese Beck Depression Inventory II, each scored 0 to 3 and treated as ordered categorical. Three first-order factors (negative attitude, F1; performance difficulty, F2; somatic elements, F3) and a general depression factor F4 above them, with variance 1; one loading of each first-order factor fixed at 1, as Byrne’s Mplus input does, and the residual variances of F1 and F3 held equal. Estimated by WLSMV with the test statistic Byrne’s Mplus printed: the mean- and variance-adjusted χ² with estimated degrees of freedom of Mplus 5 and earlier, and Mplus’s standard errors. The data are not distributed with the app (the publisher states no licence): they are downloaded from Routledge’s companion archive when the example opens.',
+    shows:
+      'Table 5.3: χ² = 200.504 on 82 estimated df, CFI .958, TLI .987, RMSEA .055; Table 5.4: the loadings with their standard errors (CBDI2_1 1.173, SE .063; CBDI2_4 0.884, SE .042). With Mplus 6’s scaled and shifted statistic (the default) the same model gives χ² = 337.457 on its 168 df.',
+    data: { package: 'lavaan', name: 'Byrne (2012), chapter 5 (bdihk2c2.dat)', remote: BYRNE_BDI },
+    tags: [BYRNE_TAG],
+    constructs: [],
+    paths: [],
+    syntax: [
+      'F1 =~ NA*CBDI2_1 + CBDI2_2 + 1*CBDI2_3 + CBDI2_5 + CBDI2_6 + CBDI2_7 + CBDI2_8 + CBDI2_9 + CBDI2_10 + CBDI2_14',
+      'F2 =~ NA*CBDI2_4 + CBDI2_11 + 1*CBDI2_12 + CBDI2_13 + CBDI2_17 + CBDI2_19',
+      'F3 =~ NA*CBDI2_15 + 1*CBDI2_16 + CBDI2_18 + CBDI2_20',
+      'F4 =~ NA*F1 + F2 + F3',
+      'F4 ~~ 1*F4',
+      'F1 ~~ e*F1',
+      'F3 ~~ e*F3',
+    ].join('\n'),
+    ordered: Array.from({ length: 20 }, (_, i) => `CBDI2_${i + 1}`),
+    mimic: 'Mplus',
+    wlsmvTest: 'meanVariance',
+    settings: CB('WLSMV'),
   },
   {
     id: 'byrne-ch6-burnout',

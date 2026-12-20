@@ -350,6 +350,8 @@ interface CbModel {
    * the (residual) variance fixed at 1 in fixedPsi.
    */
   unitVariance?: number[];
+  /** First-order factors whose first loading is free too (their scale from another loading held at a value). */
+  markerFree?: number[];
   /**
    * fixed.x = FALSE (lavaan's choice for GLS and ULS): the covariates' variances and their covariances among
    * themselves are free parameters instead of being held at the sample values (freeCovariates()).
@@ -429,12 +431,29 @@ function buildCbModel(spec: ModelSpec): CbModel {
     throw new Error(
       'Effects coding is estimated by lavaan: choose “R packages” under Calculated by.',
     );
+  if (spec.constructs.some((c) => c.components?.length && (c.markerFree || c.scaling)))
+    throw new Error(
+      'A higher-order factor scaled by its variance or with its first component loading estimated is estimated by lavaan: choose “R packages” under Calculated by.',
+    );
   const unitVariance = spec.constructs.flatMap((c, j) =>
     c.scaling === 'variance' && m.blocks[j].length > 1 ? [j] : [],
   );
+  // A first-order factor whose first loading is estimated, its scale from another loading held at a value (fixValues).
+  const markerFree = spec.constructs.flatMap((c, j) =>
+    c.markerFree && !c.components?.length && m.blocks[j].length > 1 ? [j] : [],
+  );
+  for (const j of markerFree) {
+    const held = Object.entries(spec.constructs[j].fixedLoadings ?? {}).some(
+      ([ind, v]) => ind !== m.indicatorNames[m.blocks[j][0]] && v !== 0,
+    );
+    if (!held)
+      throw new Error(
+        `"${m.constructs[j]}": with its first loading estimated, hold another loading at a value to set its scale.`,
+      );
+  }
 
   m.blocks.forEach((b, j) =>
-    (unitVariance.includes(j) ? b : b.slice(1)).forEach((i) =>
+    (unitVariance.includes(j) || markerFree.includes(j) ? b : b.slice(1)).forEach((i) =>
       params.push({ kind: 'loading', i, j }),
     ),
   );
@@ -477,6 +496,7 @@ function buildCbModel(spec: ModelSpec): CbModel {
     covariates,
     fixedPsi: [],
     ...(unitVariance.length ? { unitVariance } : {}),
+    ...(markerFree.length ? { markerFree } : {}),
   });
 }
 
@@ -1944,6 +1964,7 @@ export function estimateCb(
     if (
       b.length &&
       !cm.unitVariance?.includes(j) &&
+      !cm.markerFree?.includes(j) &&
       !userFixed.some((f) => f.kind === 'loading' && f.i === b[0] && f.j === j)
     )
       push({
