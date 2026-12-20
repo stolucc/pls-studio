@@ -839,6 +839,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)',
         test: 'src/rengine/published.webr.test.ts',
       },
+      {
+        citation:
+          'Rigdon (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Tables 3.3 to 3.5 (SmartPLS 2, path weighting, on data with Table 3.2’s moments exactly): Mode A and Mode B R², the four paths, each construct’s communality, the proxy correlations, every Mode B weight and every Mode A loading and weight, to the printed three decimals ±.0015 (the matrix is printed to three decimals); the built-in engine. The chapter’s PLS redundancies (.207, .312; .229, .281) are not its stated product of communality and R² and are not reproduced',
+        test: 'src/examples/rigdon2013.webr.test.ts',
+      },
     ],
   },
   'model:miiv': {

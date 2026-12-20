@@ -851,6 +851,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/rigdon2013': {
+    title:
+      'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Rigdon, E. E. (2013). Partial least squares path modeling. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 81–116): Tables 3.2 to 3.5 and p. 101',
+      },
+    ],
+  },
   'rengine/finneyDistefano': {
     title:
       'Finney & DiStefano (2013), Hancock & Mueller ch. 11: skewness, kurtosis, Pearson and polychoric correlations of two Likert items',

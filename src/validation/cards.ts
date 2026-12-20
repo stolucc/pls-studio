@@ -1257,6 +1257,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/published',
       'rengine/pls::reproduces the reference',
       'rengine/pls::sum-score',
+      'examples/rigdon2013',
     ],
   },
   'model:plsc': {
