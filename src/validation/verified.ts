@@ -138,6 +138,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'EQS 6 Structural Equations Program Manual (Bentler), printed output: χ² and df',
         test: 'src/examples/eqs.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 14.13 and 14.15 (LISREL, on the book’s wiscsem.sav): the minimum fit χ² 70.236 on 43 df, the independence χ² 516.237, every loading and standard error, in lavaan and the built-in engine (whose Wishart likelihood was added 2026-12-20, and gives every fit measure as lavaan’s: src/engine/cbConventions.test.ts)',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
     ],
   },
   'model:cbsem:convention:asGiven': {
@@ -1351,5 +1356,28 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Under MLM two conventions: Mplus’s (the ML index divided by the scaling correction factor, the ML expected changes; with “Scaled χ² as Mplus”, added 2026-12-19, both engines) and lavaan’s (modindices() of the robust fit). MLMV and MLR: lavaan’s only. The built-in engine computes them for ML and MLM as Mplus (added 2026-12-19), the same candidates as lavaan.',
+  },
+  // ---- 2026-12-20: Tabachnick & Fidell's data files (SPSS, downloaded at use)
+  'model:cbsem:rmr': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 14.13 (LISREL, on the book’s wiscsem.sav): RMR .468, in lavaan and the built-in engine (added 2026-12-20)',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'With a mean structure lavaan’s RMR averages the mean residuals too (as its SRMR does, and Mplus’s SRMR); LISREL’s and the built-in engine’s use the covariances only. The residuals are those of the fitted matrix, so the RMR depends on the sample-size convention (N or N − 1).',
+  },
+  'model:cbsem:scaling:variance': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 14.15 (LISREL, factor variances fixed at 1, every loading free, on the book’s wiscsem.sav): every loading and standard error, in lavaan and the built-in engine (added 2026-12-20: it had used the marker scaling whatever was chosen; an endogenous factor’s residual variance at 1 as lavaan: src/engine/cbConventions.test.ts)',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'A marker indicator (loading 1; the default), the factor’s variance at 1 (here), or effects coding (loadings averaging 1, lavaan only). χ² is the same under each; the unstandardised estimates and their Wald tests are not.',
   },
 };

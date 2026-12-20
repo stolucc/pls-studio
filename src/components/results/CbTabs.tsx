@@ -191,6 +191,7 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
         ]
       : []),
     [c('SRMR'), c(f.srmr), c(null), ...dfiCol(dfi, 'SRMR')],
+    ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
     ...(ml
       ? [
           [c('Log-likelihood'), c(f.logl, '', 2), c(null)],

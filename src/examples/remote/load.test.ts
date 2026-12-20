@@ -13,6 +13,9 @@ import {
   BYRNE_ELEMM1,
   BYRNE_SOURCES,
   BYRNE_ZIP,
+  TABACHNICK_SOURCES,
+  TABACHNICK_WISC,
+  TABACHNICK_ZIP,
   EVANS_MAIHDA_DATA,
   OSF_SOURCES,
   osfFormat,
@@ -458,7 +461,7 @@ describe('a pinned zip archive of two tables', () => {
 
   it('pins the same archive in the app and in the server’s allowlist; McNeish et al.’s sample leaves out Turkey', () => {
     if (RELIGION_DATA.kind !== 'pinnedZip') throw new Error('RELIGION_DATA is a pinned zip');
-    expect(PINNED_SOURCES).toEqual([RELIGION_DATA, ...BYRNE_SOURCES]);
+    expect(PINNED_SOURCES).toEqual([RELIGION_DATA, ...BYRNE_SOURCES, ...TABACHNICK_SOURCES]);
     const server = readFileSync(
       join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
       'utf8',
@@ -548,5 +551,45 @@ describe('one data file of a pinned book archive (Byrne 2012)', () => {
       expect(r.key).toBe('byrne-mplus');
       expect(remoteHost(r)).toBe('asset.routledge.com');
     }
+  });
+});
+
+describe('an SPSS file of a pinned book archive (Tabachnick & Fidell)', () => {
+  const sav = new TextEncoder().encode('$FL2 stand-in bytes');
+  const zip = storedZip({ 'wiscsem.sav': '$FL2 stand-in bytes', 'other.sav': 'x' });
+  const pinned = async () => ({ ...TABACHNICK_WISC, sha256: await sha256Hex(zip) }) as RemoteData;
+
+  it('reads the member through the app’s R reader (ps_read_data, as an opened .sav), named by the member', async () => {
+    const r = await pinned();
+    const url = '/api/example-data/pinned/tabachnick-spss';
+    served = {
+      [url]: () => new Response(zip, { headers: { 'content-type': 'application/octet-stream' } }),
+    };
+    bridge.calls = [];
+    const { data, fileName } = await remoteDataset(r);
+    expect(fileName).toBe('wiscsem.sav');
+    expect(asked).toEqual([url]);
+    expect(bridge.calls.map((c) => [c.fn, c.req.format])).toEqual([['ps_read_data', 'sav']]);
+    expect(atob(bridge.calls[0].req.data as string)).toBe('$FL2 stand-in bytes');
+    expect(data.names).toEqual(['a', 'b']);
+    expect(downloadLinks(r).map((l) => l.url)).toEqual([TABACHNICK_ZIP.url, TABACHNICK_ZIP.page]);
+  });
+
+  it('opens the archive the person downloaded, or the .sav unzipped', async () => {
+    const r = await pinned();
+    bridge.calls = [];
+    expect((await importedDataset(r, [{ name: 'SPSS7.zip', bytes: zip }])).fileName).toBe(
+      'wiscsem.sav',
+    );
+    expect((await importedDataset(r, [{ name: 'WISCSEM.SAV', bytes: sav }])).data.names).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(bridge.calls.length).toBe(2);
+  });
+
+  it('caches the files as R’s reader output under tabachnick/, from Dropbox’s content host', () => {
+    expect(TABACHNICK_SOURCES.map(remoteCacheFile)).toEqual(['tabachnick/wiscsem.json']);
+    expect(remoteHost(TABACHNICK_WISC)).toBe('dl.dropboxusercontent.com');
   });
 });

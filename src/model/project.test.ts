@@ -2299,11 +2299,12 @@ describe('fit conventions of other programs: CFI/TLI baseline, Wishart likelihoo
     expect(p.likelihood).toBeUndefined();
     expect(p.sampleCovRescale).toBeUndefined();
   });
-  it('are lavaan options for the ML estimators; the matrix as given needs matrix input; one convention at a time', () => {
+  it('apply to the ML estimators (the built-in engine: ML only); the matrix as given needs matrix input; one convention at a time', () => {
     expect(errors({ ...m, likelihood: 'wishart' }, raw)).toEqual([]);
-    expect(errors({ ...m, likelihood: 'wishart' }, raw, { engine: 'builtin' })[0]).toMatch(
-      /lavaan options/,
-    );
+    expect(errors({ ...m, likelihood: 'wishart' }, raw, { engine: 'builtin' })).toEqual([]);
+    expect(
+      errors({ ...m, likelihood: 'wishart' }, raw, { engine: 'builtin', estimator: 'MLM' })[0],
+    ).toMatch(/built-in engine applies the Wishart likelihood .* with ML/);
     expect(errors({ ...m, likelihood: 'wishart' }, raw, { estimator: 'ULS' })[0]).toMatch(
       /maximum-likelihood/,
     );

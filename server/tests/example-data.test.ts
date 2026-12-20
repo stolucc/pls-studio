@@ -469,4 +469,22 @@ describe('pinned example files', () => {
     expect(f.bytes).toBe(718522);
     expect(f.sha256).toBe('27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051');
   });
+
+  it('pins the two book archives at their hosts: Byrne’s at Routledge, Tabachnick & Fidell’s at Dropbox’s content host', () => {
+    expect(Object.keys(PINNED_FILES).sort()).toEqual([
+      'byrne-mplus',
+      'snijders-religion',
+      'tabachnick-spss',
+    ]);
+    for (const f of Object.values(PINNED_FILES)) {
+      const url = new URL(f.url);
+      expect(url.protocol).toBe('https:');
+      expect(url.username + url.password).toBe('');
+      expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(new URL(PINNED_FILES['byrne-mplus'].url).host).toBe('asset.routledge.com');
+    // (www.dropbox.com answers with a redirect, which the route does not follow: the content host answers 200)
+    expect(new URL(PINNED_FILES['tabachnick-spss'].url).host).toBe('dl.dropboxusercontent.com');
+    expect(PINNED_FILES['tabachnick-spss'].bytes).toBe(105681);
+  });
 });

@@ -716,6 +716,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/tabachnick': {
+    title:
+      'Tabachnick & Fidell, Using Multivariate Statistics: the book’s examples on its own SPSS data files',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using Multivariate Statistics (6th ed.). Pearson. Section 14.6.1, Tables 14.13 and 14.15 (two-factor CFA of the WISC, LISREL: χ² 70.236 on 43 df, independence χ² 516.237, RMR .468, every loading and SE)',
+        url: 'https://www.pearson.com/en-gb/subject-catalog/p/using-multivariate-statistics-pearson-new-international-edition/P200000005532/9781292034546',
+      },
+    ],
+  },
   'examples/stapleton': {
     title:
       'Stapleton (2013), in Hancock & Mueller, SEM: A Second Course, ch. 13: a model fitted to the pooled within-school matrix with N − G',

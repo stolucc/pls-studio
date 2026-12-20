@@ -132,6 +132,14 @@ describe('the Model fit tab and the Dynamic fit cutoffs card', () => {
     useAnalyses.setState({ results: {}, running: {}, selected: null });
   });
 
+  it('shows the RMR when the engine gives one, and no row otherwise', () => {
+    expect(html()).not.toContain('>RMR<');
+    const withRmr = { ...cb, fit: { ...fit, rmr: 0.468 } } as CbResult;
+    const out = render(<CbTab tab="fit" cb={withRmr} boot={null} />);
+    expect(out).toContain('>RMR<');
+    expect(out).toContain('0.468');
+  });
+
   it('offers a link to the card and no cutoff column without a run', () => {
     const out = html();
     expect(out).toContain('Dynamic cutoffs for this model…');

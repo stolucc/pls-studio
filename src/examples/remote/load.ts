@@ -103,16 +103,16 @@ export async function osfDataset(
     throw new Error(
       `${r.fileName} is not the file this example was made with (its SHA-256 differs): download version 1 from ${r.page}.`,
     );
+  return remoteFromRaw(await readByR(bytes, osfFormat(r)), r);
+}
+
+/** A .sav or .dta file's bytes read by R, as opening the file in the app reads it (ps_read_data). */
+async function readByR(bytes: Uint8Array, format: 'sav' | 'dta'): Promise<RawDataFile> {
   const { rCall } = await import('../../rengine/bridge');
   let b64 = '';
   for (let i = 0; i < bytes.length; i += 0x8000)
     b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const raw = await rCall<RawDataFile>(
-    'ps_read_data',
-    { format: osfFormat(r), data: btoa(b64) },
-    'readData',
-  );
-  return remoteFromRaw(raw, r);
+  return rCall<RawDataFile>('ps_read_data', { format, data: btoa(b64) }, 'readData');
 }
 
 type PinnedZip = Extract<RemoteData, { kind: 'pinnedZip' }>;
@@ -168,7 +168,14 @@ export async function pinnedFileDataset(bytes: Uint8Array, r: PinnedFile): Promi
   const want = r.member.toLowerCase();
   const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop()!.toLowerCase() === want);
   if (!entry) throw new Error(`${pinnedName(r)} has no ${r.member}.`);
-  return pinnedFileFromText(latin1(await zipEntry(bytes, entry[1])), r);
+  return pinnedFileFromBytes(await zipEntry(bytes, entry[1]), r);
+}
+
+/** A pinned data file's own bytes as the example's dataset: an SPSS file read by R, a text file as Mplus reads it. */
+export async function pinnedFileFromBytes(bytes: Uint8Array, r: PinnedFile): Promise<Dataset> {
+  return r.spss
+    ? remoteFromRaw(await readByR(bytes, 'sav'), r)
+    : pinnedFileFromText(latin1(bytes), r);
 }
 
 /** A pinned data file's text as CSV, as the cache script converts it: with the FORMAT (fixed format) or as free format. */
@@ -193,7 +200,10 @@ const toDatasetSync = (raw: RawDataFile, name: string) => toDatasetRaw(raw, name
 
 /** What R's reader returned for an OSF file (ps_read_data) as the example's dataset, reshaped. */
 export function remoteFromRaw(raw: RawDataFile, r: RemoteData): Dataset {
-  const data = toDatasetSync(raw, r.kind === 'osf' ? r.fileName : 'data');
+  const data = toDatasetSync(
+    raw,
+    r.kind === 'osf' ? r.fileName : r.kind === 'pinnedFile' ? r.member : 'data',
+  );
   return r.reshape ? reshape(data, r.reshape) : data;
 }
 
@@ -337,7 +347,7 @@ export async function importedDataset(
       throw new Error(
         `Choose ${name} (or the ${r.member} in it), downloaded from ${remoteHost(r)}.`,
       );
-    return { data: pinnedFileFromText(latin1(one), r), fileName: r.member };
+    return { data: await pinnedFileFromBytes(one, r), fileName: r.member };
   }
   if (r.kind === 'url') {
     const fileName = r.url.split('/').pop()!;

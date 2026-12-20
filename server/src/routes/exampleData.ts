@@ -63,6 +63,12 @@ export const PINNED_FILES: Record<string, { url: string; bytes: number; sha256: 
     bytes: 203196,
     sha256: 'f3b994fcf1540f3fa4f3f8a382d7956829458ee2ce0cb96609b167105db4c176',
   },
+  // Tabachnick & Fidell, Using Multivariate Statistics: the book's SPSS data sets (Dropbox's content host: no redirect)
+  'tabachnick-spss': {
+    url: 'https://dl.dropboxusercontent.com/scl/fi/z7uuls87uhowpa8uqzp7v/SPSS7.zip?rlkey=rbxuq7t2if4o7tct0krv0exj8&dl=1',
+    bytes: 105681,
+    sha256: '9d3c2904bcbfb8784ffb99a1d58eb1b17bbba7a41dd73982dbbd703b8fbd15e0',
+  },
 };
 
 /** The hosts the OSF downloads and their redirects may lead to (osf.io redirects to files.osf.io). */

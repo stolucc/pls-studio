@@ -90,6 +90,11 @@ export interface CbFit {
   rmseaHigh: number;
   rmseaP: number;
   srmr: number;
+  /**
+   * Root mean square residual (Jöreskog & Sörbom): the unstandardised residuals S − Σ̂, as LISREL and EQS print it
+   * (lavaan's rmr: with a mean structure the mean residuals count too). Undefined where the engine gives none.
+   */
+  rmr?: number;
   aic: number;
   bic: number;
   logl: number;
@@ -261,6 +266,11 @@ interface CbModel {
   /** Ψ entries fixed at sample values (covariates), set per sample by bindSample(). */
   fixedPsi: { i: number; j: number; value: number }[];
   /**
+   * Factors scaled by their variance (lavaan's NA* and F ~~ 1*F): every loading free, the marker's included, and
+   * the (residual) variance fixed at 1 in fixedPsi.
+   */
+  unitVariance?: number[];
+  /**
    * fixed.x = FALSE (lavaan's choice for GLS and ULS): the covariates' variances and their covariances among
    * themselves are free parameters instead of being held at the sample values (freeCovariates()).
    */
@@ -334,8 +344,20 @@ function buildCbModel(spec: ModelSpec): CbModel {
     }
   }
   const isCov = new Set(covariates);
+  // Factors scaled by their variance: the marker's loading is free too (fixValues holds the variance at 1).
+  if (spec.constructs.some((c) => c.scaling === 'effects'))
+    throw new Error(
+      'Effects coding is estimated by lavaan: choose “R packages” under Calculated by.',
+    );
+  const unitVariance = spec.constructs.flatMap((c, j) =>
+    c.scaling === 'variance' && m.blocks[j].length > 1 ? [j] : [],
+  );
 
-  m.blocks.forEach((b, j) => b.slice(1).forEach((i) => params.push({ kind: 'loading', i, j })));
+  m.blocks.forEach((b, j) =>
+    (unitVariance.includes(j) ? b : b.slice(1)).forEach((i) =>
+      params.push({ kind: 'loading', i, j }),
+    ),
+  );
   for (let t = 0; t < k; t++)
     for (const f of m.preds[t]) params.push({ kind: 'regression', i: t, j: f });
   for (const h of ho)
@@ -374,6 +396,7 @@ function buildCbModel(spec: ModelSpec): CbModel {
     ho,
     covariates,
     fixedPsi: [],
+    ...(unitVariance.length ? { unitVariance } : {}),
   });
 }
 
@@ -410,6 +433,11 @@ function fixValues(spec: ModelSpec, cm: CbModel): CbModel {
       fixedCoef.push({ kind: 'loading', i, j, value });
     }
   });
+  for (const j of cm.unitVariance ?? []) {
+    if (!take((x) => x.kind === 'lvcov' && x.i === j && x.j === j))
+      throw new Error(`The variance of ${m.constructs[j]} cannot be fixed at 1.`);
+    fixedPsi.push({ i: j, j, value: 1 });
+  }
   for (const cv of spec.covariances ?? []) {
     if (cv.fixed === undefined || cv.zero) continue;
     if (cv.kind === 'construct') {
@@ -736,8 +764,11 @@ function startValues(cm: CbModel, S: Mat, strategy: StartStrategy = 'fabin'): nu
     scale[par] = 0.5 * mean(kids);
     for (const h of cm.ho.filter((x) => x.parent === par)) scale[h.child] *= 0.5;
   }
+  const unitVariance = new Set(cm.unitVariance ?? []);
   return cm.params.map((d) => {
-    if (d.kind === 'loading') return lambda.get(d.i) ?? 1;
+    // (a factor with its variance at 1: the loadings in indicator units per factor SD)
+    if (d.kind === 'loading')
+      return (lambda.get(d.i) ?? 1) * (unitVariance.has(d.j) ? Math.sqrt(scale[d.j]) : 1);
     if (d.kind === 'hoLoading') return 1;
     if (d.kind === 'regression') return 0;
     if (d.kind === 'lvcov') {
@@ -1199,6 +1230,29 @@ export interface CbInput {
    * means), and the result reports the real N, the number of cases.
    */
   pooled?: { cases: number; groups: number };
+  /** The Wishart likelihood: n is then N − 1, and the result reports the real N, the number of cases. */
+  wishartCases?: number;
+}
+
+/**
+ * The sample-size conventions of lavaan's likelihood = "wishart" and sample.cov.rescale = FALSE. The Wishart
+ * likelihood fits the unbiased matrix (divisor N − 1) with N − 1 in χ² and the standard errors, as LISREL, EQS and
+ * Amos do; a covariance matrix "as given" is fitted unrescaled with N, as Kline's lavaan scripts do. The
+ * log-likelihood keeps lavaan's sample size (N). A pooled within-group matrix already has its own (matrixInput).
+ */
+function conventionInput(input: CbInput, spec: ModelSpec, estimator: CbEstimator): CbInput {
+  const asGiven = spec.sampleCovRescale === false;
+  if ((!spec.likelihood && !asGiven) || input.pooled) return input;
+  if (estimator !== 'ML')
+    throw new Error(
+      `The built-in engine applies the Wishart likelihood and an unrescaled covariance matrix with ML; with ${estimator} choose “R packages” under Calculated by.`,
+    );
+  if (asGiven && input.cols)
+    throw new Error('An unrescaled covariance matrix applies to covariance-matrix input.');
+  const n = input.n;
+  // (SN has divisor N: × N / (N − 1) gives the unbiased matrix, which is the matrix as given for matrix input)
+  const SN = input.SN.map((r) => r.map((v) => (v * n) / (n - 1)));
+  return asGiven ? { ...input, SN } : { ...input, SN, n: n - 1, wishartCases: n };
 }
 
 function rawInput(
@@ -1359,13 +1413,18 @@ function fitIndices(
 
   const Sig = core.X.Sigma;
   let ss = 0;
+  let ssRaw = 0;
   // Bentler's SRMR: residuals scaled by the observed standard deviations (as lavaan).
   for (let i = 0; i < p; i++)
     for (let j = 0; j <= i; j++) {
-      const r = (S[i][j] - Sig[i][j]) / Math.sqrt(S[i][i] * S[j][j]);
+      const raw = S[i][j] - Sig[i][j];
+      const r = raw / Math.sqrt(S[i][i] * S[j][j]);
       ss += r * r;
+      ssRaw += raw * raw;
     }
   const srmr = Math.sqrt(ss / ((p * (p + 1)) / 2));
+  // The RMR: the same average of the unstandardised residuals.
+  const rmr = Math.sqrt(ssRaw / ((p * (p + 1)) / 2));
   // Log-likelihood (and AIC/BIC) are only meaningful for the ML family.
   let logl = NaN;
   if (estimator !== 'GLS' && estimator !== 'ULS') {
@@ -1394,6 +1453,7 @@ function fitIndices(
     rmseaHigh,
     rmseaP,
     srmr,
+    rmr,
     logl,
     npar,
     aic: -2 * logl + 2 * npar,
@@ -1725,7 +1785,7 @@ export function estimateCb(
       'Parameter labels, equality constraints, defined parameters and Wald tests are estimated by lavaan: choose the R engine.',
     );
   }
-  const input = prepareCb(data, spec, missing);
+  const input = conventionInput(prepareCb(data, spec, missing), spec, estimator);
   const { dropped, moderations, n } = input;
   if (n < 3) throw new Error('Not enough complete observations to estimate the model.');
   if (!input.cols && estimator === 'MLR')
@@ -1801,7 +1861,11 @@ export function estimateCb(
 
   const userFixed = cm.fixedCoef ?? [];
   m.blocks.forEach((b, j) => {
-    if (b.length && !userFixed.some((f) => f.kind === 'loading' && f.i === b[0] && f.j === j))
+    if (
+      b.length &&
+      !cm.unitVariance?.includes(j) &&
+      !userFixed.some((f) => f.kind === 'loading' && f.i === b[0] && f.j === j)
+    )
       push({
         kind: 'fixed-loading',
         lhs: lv(j),
@@ -1995,7 +2059,15 @@ export function estimateCb(
     ),
   );
 
-  const fit = fitIndices(cm, S, core, n, estimator, ts, input.pooled ? n + 1 : n);
+  const fit = fitIndices(
+    cm,
+    S,
+    core,
+    n,
+    estimator,
+    ts,
+    input.pooled || input.wishartCases ? n + 1 : n,
+  );
   // Modification indices (modindices.ts): the ML score tests; with MLM and the test statistic as Mplus's, Mplus's
   // (each divided by the scaling correction factor). For the other estimators lavaan's conventions differ.
   const mplusMlm = estimator === 'MLM' && spec.mimic === 'Mplus' && fit.scalingFactor! > 0;
@@ -2023,7 +2095,7 @@ export function estimateCb(
   }
 
   return {
-    n: input.pooled ? input.pooled.cases : n,
+    n: input.pooled?.cases ?? input.wishartCases ?? n,
     iterations: core.iterations,
     converged: core.converged,
     constructs: m.constructs,

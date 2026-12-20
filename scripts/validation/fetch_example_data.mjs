@@ -15,6 +15,8 @@
 //                                .cache/<dir>/src/.
 //   .cache/byrne/<file>.csv      each data file of a pinned book archive (PINNED_SOURCES, pinnedFile: Byrne 2012),
 //                                read with its FORMAT as the app reads it; the archive in .cache/byrne/src/.
+//   .cache/tabachnick/<f>.json   each SPSS file of a pinned book archive (pinnedFile with spss: Tabachnick & Fidell),
+//                                read by the app's R reader as an OSF file is; the archive in .cache/tabachnick/src/.
 //
 // The conversion is the app's own (src/examples/remote/convert.ts), so this script is the single source of the cache.
 // Reshapes (ex6.19's person-period data, ex9.16's DATA WIDETOLONG) are applied in code after loading, by the app and
@@ -143,8 +145,17 @@ async function osfSource(r) {
   const hash = createHash('sha256').update(bytes).digest('hex');
   if (hash !== r.sha256)
     throw new Error(`${r.fileName}: SHA-256 ${hash}, not the pinned ${r.sha256}`);
+  return write(
+    out,
+    readByR(join(src, r.fileName), osfFormat(r)),
+    `${r.file}: ${r.fileName} (${r.download})`,
+  );
+}
+
+/** A .sav or .dta file read by the app's own R reader (ps_read_data), as JSON; R needs haven (the helper's library). */
+function readByR(file, format) {
   const lib = join(homedir(), '.pls-studio-helper', 'library');
-  const json = execFileSync(
+  return execFileSync(
     'Rscript',
     [
       '-e',
@@ -154,8 +165,8 @@ async function osfSource(r) {
         'req <- jsonlite::toJSON(list(format = commandArgs(TRUE)[2], data = jsonlite::base64_enc(bytes)), auto_unbox = TRUE)',
         'cat(ps_read_data(req))',
       ].join('; '),
-      join(src, r.fileName),
-      osfFormat(r),
+      file,
+      format,
     ],
     {
       cwd: ROOT,
@@ -164,7 +175,6 @@ async function osfSource(r) {
       env: { ...process.env, R_LIBS: process.env.R_LIBS ?? (existsSync(lib) ? lib : '') },
     },
   );
-  return write(out, json, `${r.file}: ${r.fileName} (${r.download})`);
 }
 
 /** A pinned zip archive: two tables (pinnedZip) or one data file read as Mplus reads it (pinnedFile); the archive must be the pinned one (SHA-256); no redirect is followed. */
@@ -198,6 +208,12 @@ async function pinnedFileSource(r) {
   const want = r.member.toLowerCase();
   const entry = [...zipEntries(bytes)].find(([n]) => n.split('/').pop().toLowerCase() === want);
   if (!entry) throw new Error(`${name} has no ${r.member}`);
+  if (r.spss) {
+    // (an SPSS file: unzipped next to the archive, read by the app's R reader)
+    const file = join(dirname(out), 'src', r.member);
+    writeFileSync(file, await zipEntry(bytes, entry[1]));
+    return write(out, readByR(file, 'sav'), `${r.file}: ${r.member} in ${r.url}`);
+  }
   const text = latin1(await zipEntry(bytes, entry[1]));
   const { csv, rows } = r.format
     ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], r.member)

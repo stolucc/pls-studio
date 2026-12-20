@@ -2368,6 +2368,7 @@ ps_cb <- function(req_json, export = FALSE) {
       "rmsea.scaled",
       "rmsea.robust",
       "srmr",
+      "rmr",
       "logl",
       "aic",
       "bic"

@@ -773,6 +773,7 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
   const lavaanOnly = [
     ordered.length && 'ordinal indicators',
     model.information === 'observed' && 'Standard errors from the observed information',
+    model.constructs.some((c) => c.scaling === 'effects') && 'effects coding',
     method.estimator === 'WLSMV' && 'WLSMV',
     missingChoice === 'fiml' && 'FIML',
     missingChoice === 'pairwise' && 'pairwise deletion',
@@ -792,9 +793,13 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
     err(
       'Mean replacement would put non-category values into ordinal indicators; choose casewise deletion.',
     );
-  if ((model.likelihood || model.sampleCovRescale === false) && engine === 'builtin')
+  if (
+    (model.likelihood || model.sampleCovRescale === false) &&
+    engine === 'builtin' &&
+    (method.estimator ?? 'ML') !== 'ML'
+  )
     err(
-      'The Wishart likelihood and an unrescaled covariance matrix are lavaan options: choose “R packages” under Calculated by.',
+      'The built-in engine applies the Wishart likelihood and an unrescaled covariance matrix with ML: for the other estimators choose “R packages” under Calculated by.',
     );
   if (
     (model.likelihood || model.sampleCovRescale === false) &&

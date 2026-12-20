@@ -1352,6 +1352,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'eqs-werts',
       'eqs-bagozzi',
       'eqs-olsson',
+      'tabachnick-ch14-wisc',
     ],
   },
   'model:cbsem:convention:asGiven': {
@@ -1390,6 +1391,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'CB-SEM, modification indices and expected parameter changes (lavaan and the built-in engine)',
     examples: ['byrne-ch3-asc', 'byrne-ch4-mbi', 'byrne-ch6-burnout'],
     features: ['examples/byrne'],
+  },
+  'model:cbsem:scaling:variance': {
+    title: 'CB-SEM, factors scaled by their variance (lavaan and the built-in engine)',
+    examples: ['tabachnick-ch14-wisc'],
+    features: ['examples/tabachnick'],
+  },
+  'model:cbsem:rmr': {
+    title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',
+    examples: ['tabachnick-ch14-wisc'],
+    features: ['examples/tabachnick'],
   },
   'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
   'model:cbsem:estimator:MLR': {

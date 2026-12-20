@@ -109,11 +109,11 @@ describe('Bollen (1989) examples', () => {
     ]);
     expect(pairs(every.sesError)).toEqual(['income ~~ prestige']);
   });
-  it('the built-in engine reproduces the air-quality fit (one factor, no lavaan options)', () => {
+  it('the built-in engine reproduces the air-quality fit (one factor, the Wishart likelihood)', () => {
     const cb = estimateCb(every.air.data, toSpec(every.air.model), 'casewise', 'ML');
     expect(cb.fit.df).toBe(2);
-    // (normal likelihood with N: 16.039 × 57 / 56)
-    expect(cb.fit.chisq).toBeCloseTo((16.039 * 57) / 56, 1);
+    // (the Wishart likelihood, N − 1, as LISREL: the built-in engine applies it since 2026-12-20)
+    expect(cb.fit.chisq).toBeCloseTo(16.039, 2);
   });
 });
 
@@ -136,8 +136,8 @@ describe('cause indicators of status (Bollen 1989, Figures 7.6 and 9.1)', () => 
     for (const ex of [every.causeMimic, every.causeReflective]) {
       const cb = estimateCb(ex.data, toSpec(ex.model), 'casewise', 'ML');
       expect(cb.fit.df).toBe(4);
-      // (normal likelihood with N; native lavaan with N − 1: 26.535, the book 26.6)
-      expect(cb.fit.chisq).toBeCloseTo((26.535 * 432) / 431, 2);
+      // (the Wishart likelihood, N − 1, as lavaan's run of the example: 26.535, the book 26.6)
+      expect(cb.fit.chisq).toBeCloseTo(26.535, 2);
     }
   });
 });

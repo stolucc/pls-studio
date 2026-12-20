@@ -22,8 +22,10 @@ export function remoteTestData(r: RemoteData): Dataset {
       `${file} is missing: run npm run data:fetch (these data are downloaded from their source, not kept in the repository).`,
     );
   const text = readFileSync(file, 'utf8');
-  // (an OSF file: R's reader's output, converted as the app converts it)
-  return r.kind === 'osf' ? remoteFromRaw(JSON.parse(text), r) : remoteFromCsv(text, r);
+  // (an OSF file or a pinned SPSS file: R's reader's output, converted as the app converts it)
+  return r.kind === 'osf' || (r.kind === 'pinnedFile' && r.spss)
+    ? remoteFromRaw(JSON.parse(text), r)
+    : remoteFromCsv(text, r);
 }
 
 /** The example's data when it comes from a file (shipped or downloaded); null when it comes from an R package. */

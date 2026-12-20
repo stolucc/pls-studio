@@ -54,7 +54,8 @@ export type RemoteData =
    * One data file inside a zip archive at a pinned URL (size and SHA-256 pinned: PINNED_FILES on the server, which
    * passes it through because the host sends no CORS header), read as Mplus reads it: with the input's FORMAT
    * (fixed format, convert.ts fixedFormatCsv) or, without one, as free format; NAMES as given, `missing` the input's
-   * MISSING codes. A book's companion archive: each example names its own member.
+   * MISSING codes. A book's companion archive: each example names its own member. `spss`: the member is an SPSS
+   * .sav file, read by R as an opened .sav is (ps_read_data; `names` empty, the file's own).
    */
   | {
       kind: 'pinnedFile';
@@ -64,6 +65,7 @@ export type RemoteData =
       sha256: string;
       member: string;
       names: string[];
+      spss?: true;
       format?: string;
       missing?: number[];
       file: string;
@@ -269,8 +271,47 @@ export const BYRNE_ALLSEC = byrneData('allsecondary.DAT', [
   ],
 ]);
 
+/**
+ * Tabachnick & Fidell, Using Multivariate Statistics: the data sets of the book's examples (SPSS files, the 7th
+ * edition's set; each example's test checks its file against the 6th edition's printed output), shared by a reader of the book on Dropbox (the publisher's companion site
+ * is gone). Not redistributed (the book is in print): downloaded when an example opens, pinned by size and SHA-256.
+ * Dropbox's content host, which answers without a redirect (www.dropbox.com redirects to it).
+ */
+export const TABACHNICK_ZIP = {
+  key: 'tabachnick-spss',
+  url: 'https://dl.dropboxusercontent.com/scl/fi/z7uuls87uhowpa8uqzp7v/SPSS7.zip?rlkey=rbxuq7t2if4o7tct0krv0exj8&dl=1',
+  bytes: 105681,
+  sha256: '9d3c2904bcbfb8784ffb99a1d58eb1b17bbba7a41dd73982dbbd703b8fbd15e0',
+  page: 'https://www.dropbox.com/scl/fi/z7uuls87uhowpa8uqzp7v/SPSS7.zip?rlkey=rbxuq7t2if4o7tct0krv0exj8&dl=0',
+} as const;
+
+/** One of Tabachnick & Fidell's SPSS data files, read by R. */
+export const tabachnickData = (member: string, reshape?: Reshape): RemoteData => ({
+  kind: 'pinnedFile',
+  key: TABACHNICK_ZIP.key,
+  url: TABACHNICK_ZIP.url,
+  bytes: TABACHNICK_ZIP.bytes,
+  sha256: TABACHNICK_ZIP.sha256,
+  member,
+  names: [],
+  spss: true,
+  file: `tabachnick/${member.replace(/\.sav$/i, '').toLowerCase()}.json`,
+  page: TABACHNICK_ZIP.page,
+  ...(reshape ? { reshape } : {}),
+});
+
+/** Tabachnick & Fidell (2013), section 14.6.1: the WISC-R subtests of 175 children referred for a learning disability. */
+export const TABACHNICK_WISC = tabachnickData('wiscsem.sav');
+
+/** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
+export const TABACHNICK_SOURCES: RemoteData[] = [TABACHNICK_WISC];
+
 /** The Byrne data files the examples use (each from the one pinned archive). */
 export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1, BYRNE_ALLSEC];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
-export const PINNED_SOURCES: RemoteData[] = [RELIGION_DATA, ...BYRNE_SOURCES];
+export const PINNED_SOURCES: RemoteData[] = [
+  RELIGION_DATA,
+  ...BYRNE_SOURCES,
+  ...TABACHNICK_SOURCES,
+];

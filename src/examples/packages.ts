@@ -41,6 +41,7 @@ import type { QcaPreset } from '../analyses/qca';
 import { c, CB, type ExConstruct, f, fan, items, v } from './define';
 import { MPLUS_EXAMPLES } from './mplus';
 import { BYRNE_EXAMPLES } from './byrne';
+import { TABACHNICK_EXAMPLES } from './tabachnick';
 import { CARD_EXAMPLES } from './cards';
 import { parseLavaanSyntax } from '../model/syntax';
 import { namesIn, parseExpr } from '../model/expr';
@@ -395,6 +396,8 @@ export interface PackageExample {
   ordered?: string[];
   /** CB-SEM: standard errors from the observed information (Mplus's ML default). */
   information?: 'observed';
+  /** Wishart likelihood (LISREL/EQS: the fit function uses N − 1). */
+  likelihood?: 'wishart';
   /** CB-SEM, WLSMV: Mplus's test statistic (lavaan mimic = "Mplus"), where the example compares Mplus's χ². */
   mimic?: 'Mplus';
   /** CB-SEM, ordinal indicators: the theta parameterisation (Mplus PARAMETERIZATION = THETA). */
@@ -1631,6 +1634,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
   },
   ...MPLUS_EXAMPLES,
   ...BYRNE_EXAMPLES,
+  ...TABACHNICK_EXAMPLES,
   ...CARD_EXAMPLES,
   {
     id: 'bollen-union',
@@ -5295,6 +5299,7 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
         }
       : {}),
     ...(ex.information ? { information: ex.information } : {}),
+    ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
     ...(ex.positiveVariances ? { positiveVariances: true } : {}),
@@ -5370,6 +5375,7 @@ function fromSyntax(ex: PackageExample): ModelState {
         }
       : {}),
     ...(ex.information ? { information: ex.information } : {}),
+    ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
     ...(ex.positiveVariances ? { positiveVariances: true } : {}),
