@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { estimateCb, type CbEstimator, type CbFit } from '../engine/cbsem';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { validateModel } from '../model/validate';
 import { estimateCbLavaan } from '../rengine/lavaan';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { against, example as exampleCheck, near, same } from '../validation/record';
@@ -368,6 +369,243 @@ describe('Byrne (2012), chapter 7: invariance of the MBI across elementary and s
       structural: true,
     });
     check(m6, 'InvModel.6', [1004.731, 428, 0.937, 0.046, 0.059]);
+  }, 900_000);
+});
+
+describe('Byrne (2012), chapter 8: latent means of Australian and Nigerian adolescents, MLR with missing data', () => {
+  // The invariance sequence of pp. 242–253 and the latent means of Table 8.5. Each model is lavaan syntax as Byrne's
+  // input files set it, with the example's data and settings.
+  const NONINVARIANT = [
+    'F2:SDQ24',
+    'F2:SDQ40',
+    'F4:SDQ26',
+    'F4:SDQ19',
+    'F1:SDQ38',
+    'F3:SDQ52',
+    'F1:SDQ22',
+  ];
+  const I9 = ['SDQ7', 'SDQ10', 'SDQ24', 'SDQ36', 'SDQ64', 'SDQ28', 'SDQ38', 'SDQ40', 'SDQ46'];
+  const I27 = [
+    ...I9,
+    ...['SDQ1', 'SDQ15', 'SDQ22', 'SDQ8', 'SDQ62', 'SDQ54', 'SDQ32', 'SDQ48', 'SDQ60'],
+    ...['SDQ44', 'SDQ34', 'SDQ69', 'SDQ50', 'SDQ52', 'SDQ19', 'SDQ42', 'SDQ26', 'SDQ14'],
+  ];
+  const FACTORS: [string, string[]][] = [
+    ['F1', ['SDQ1', 'SDQ8', 'SDQ15', 'SDQ22', 'SDQ38', 'SDQ46', 'SDQ54', 'SDQ62', 'SDQ32']],
+    ['F2', ['SDQ3', 'SDQ10', 'SDQ24', 'SDQ32', 'SDQ40', 'SDQ48', 'SDQ56', 'SDQ64']],
+    ['F3', ['SDQ7', 'SDQ14', 'SDQ28', 'SDQ36', 'SDQ44', 'SDQ52', 'SDQ60', 'SDQ69', 'SDQ38']],
+    ['F4', ['SDQ5', 'SDQ19', 'SDQ26', 'SDQ34', 'SDQ42', 'SDQ50', 'SDQ58', 'SDQ66']],
+  ];
+  /** The model: loadings released per group (`released`), the residual covariance of 26 and 19 equal or not,
+   *  intercepts released per group, and the factors' variances and means 1 and 0 in both groups or, with
+   *  `means`, in the Australian group only. */
+  const syntax = (o: {
+    released?: string[];
+    equalCovariance?: boolean;
+    intercepts?: string[];
+    means?: boolean;
+  }) => {
+    const lines = FACTORS.map(([f, items]) => {
+      const terms = items.map((item, k) => {
+        if (k === 0) return `NA*${item}`;
+        return o.released?.includes(`${f}:${item}`) ? `c(NA, NA)*${item}` : item;
+      });
+      return `${f} =~ ${terms.join(' + ')}`;
+    });
+    lines.push(o.equalCovariance ? 'SDQ26 ~~ r*SDQ19' : 'SDQ26 ~~ SDQ19');
+    lines.push('SDQ40 ~~ c(NA, 0)*SDQ24');
+    for (const [f] of FACTORS) {
+      lines.push(o.means ? `${f} ~~ c(1, NA)*${f}` : `${f} ~~ 1*${f}`);
+      lines.push(o.means ? `${f} ~ c(0, NA)*1` : `${f} ~ 0*1`);
+    }
+    for (const item of o.intercepts ?? []) lines.push(`${item} ~ c(NA, NA)*1`);
+    return lines.join('\n');
+  };
+  const modelOf = (
+    invariance: 'configural' | 'metric' | 'scalar',
+    o: Parameters<typeof syntax>[0],
+  ) => {
+    const ex = example('byrne-ch8-sdq-means');
+    return exampleModel({
+      ...ex,
+      syntax: syntax(o),
+      multigroup: { column: 'country', invariance, free: [] },
+    });
+  };
+  const fitModel = async (
+    invariance: 'configural' | 'metric' | 'scalar',
+    o: Parameters<typeof syntax>[0],
+  ) => {
+    const ex = example('byrne-ch8-sdq-means');
+    const r = await estimateCbLavaan(
+      exampleTestData(ex)!,
+      toSpec(modelOf(invariance, o)),
+      'fiml',
+      'MLR',
+      'product',
+    );
+    expect(r.converged).toBe(true);
+    return r;
+  };
+  const check = (
+    r: { fit: CbFit },
+    what: string,
+    row: [number, number, number, number],
+    chisqTol = TOL,
+  ) => {
+    const [chisq, df, cfi, rmsea] = row;
+    same(`${what}: df`, r.fit.df, df);
+    near(`${what}: χ² (MLR)`, r.fit.chisqScaled!, chisq, chisqTol);
+    near(`${what}: CFI`, r.fit.cfiScaled!, cfi, TOL);
+    near(`${what}: RMSEA`, r.fit.rmseaScaled!, rmsea, TOL);
+  };
+
+  it('the final model (Figure 8.8, nine intercepts free): fit and the Nigerian latent means of Table 8.5', async () => {
+    evidence('byrne-ch8-sdq-means', 'chapter 8, Figure 8.8 and Table 8.5', ['lavaan']);
+    const r = await run('byrne-ch8-sdq-means', 'lavaan');
+    same('N, Australian', r.n, 497);
+    check(r, 'latent means model', [1699.564, 952, 0.915, 0.04]);
+    near('SRMR', r.fit.srmr, 0.057, TOL);
+    const mean = (f: string) =>
+      r.groups!.results[1].estimates.find((e) => e.lhs === f && e.op === '~1')!;
+    const T85: [string, number, number, number][] = [
+      ['F1', 0.97, 0.062, 15.527],
+      ['F2', -0.097, 0.072, -1.35],
+      ['F3', 0.383, 0.07, 5.509],
+      ['F4', -0.167, 0.066, -2.512],
+    ];
+    for (const [f, est, se, z] of T85) {
+      near(`${f} mean, Nigerian: estimate`, mean(f).est, est, TOL);
+      near(`${f} mean, Nigerian: SE`, mean(f).se!, se, TOL);
+      near(`${f} mean, Nigerian: z`, mean(f).est / mean(f).se!, z, TOL);
+    }
+  }, 900_000);
+
+  it('configural model and equal loadings (pp. 242–243)', async () => {
+    // (lavaan converges to 1575.4735: Mplus's 1575.474 is within its own convergence, not the last printed digit)
+    check(await fitModel('configural', {}), 'configural', [1575.474, 909, 0.924, 0.039], 0.001);
+    check(await fitModel('metric', {}), 'all loadings equal', [1744.821, 943, 0.909, 0.042]);
+  }, 1_200_000);
+
+  it('seven loadings released and the residual covariance equal (pp. 244–245)', async () => {
+    check(
+      await fitModel('metric', { released: NONINVARIANT }),
+      'seven loadings released',
+      [1646.326, 936, 0.919, 0.04],
+    );
+    check(
+      await fitModel('metric', { released: NONINVARIANT, equalCovariance: true }),
+      'residual covariance equal',
+      [1644.489, 937, 0.92, 0.04],
+      // (lavaan converges to 1644.4896 in webR and desktop R alike: within Mplus's convergence, as the configural)
+      0.001,
+    );
+  }, 1_200_000);
+
+  it('equal intercepts and the 27 released (pp. 247–248)', async () => {
+    const base = { released: NONINVARIANT, equalCovariance: true };
+    check(await fitModel('scalar', base), 'all intercepts equal', [2327.916, 969, 0.846, 0.054]);
+    check(
+      await fitModel('scalar', { ...base, intercepts: ['SDQ7'] }),
+      'SDQ7 released',
+      [2264.088, 968, 0.853, 0.053],
+    );
+    // (CFI: the book prints .919; the χ² and the baseline give .9198)
+    const r27 = await fitModel('scalar', { ...base, intercepts: I27 });
+    same('27 released: df', r27.fit.df, 942);
+    near('27 released: χ² (MLR)', r27.fit.chisqScaled!, 1649.972, TOL);
+    near('27 released: RMSEA', r27.fit.rmseaScaled!, 0.04, TOL);
+    near('27 released: SRMR', r27.fit.srmr, 0.082, TOL);
+  }, 1_200_000);
+
+  it('the means with all 27 intercepts released are refused: F1 and F3 have no anchor (p. 252)', () => {
+    const ex = example('byrne-ch8-sdq-means');
+    const model = modelOf('scalar', {
+      released: NONINVARIANT,
+      equalCovariance: true,
+      intercepts: I27,
+      means: true,
+    });
+    const errors = validateModel(model, exampleTestData(ex)!, {
+      ...DEFAULT_SETTINGS,
+      ...ex.settings,
+    })
+      .filter((i) => i.level === 'error')
+      .map((i) => i.message);
+    expect(errors.filter((m) => /is not identified/.test(m))).toEqual([
+      expect.stringMatching(/^The mean of F1 in group 2 is not identified/),
+      expect.stringMatching(/^The mean of F3 in group 2 is not identified/),
+    ]);
+    // (the example's nine released intercepts leave every factor an anchor)
+    const final = validateModel(exampleModel(ex), exampleTestData(ex)!, {
+      ...DEFAULT_SETTINGS,
+      ...ex.settings,
+    });
+    expect(final.filter((i) => /is not identified/.test(i.message))).toEqual([]);
+  });
+});
+
+describe('Byrne (2012), chapter 9: the causal structure in calibration and validation samples, MLM', () => {
+  // Tables 9.5 and 9.6 and the calibration sample's baseline model (p. 275): Mplus's MLM statistic, each group's
+  // contribution to it, CFI, RMSEA and SRMR.
+  const checkFit = (
+    r: { fit: CbFit; groups?: { chisq?: { scaled?: number[] } } },
+    what: string,
+    row: [number, number, number, number, number, number],
+  ) => {
+    const [chisq, df, scf, cfi, rmsea, srmr] = row;
+    same(`${what}: df`, r.fit.df, df);
+    near(`${what}: χ² (MLM)`, r.fit.chisqScaled!, chisq, TOL);
+    near(`${what}: scaling correction factor`, r.fit.scalingFactor!, scf, TOL);
+    near(`${what}: CFI`, r.fit.cfiScaled!, cfi, TOL);
+    near(`${what}: RMSEA`, r.fit.rmseaScaled!, rmsea, TOL);
+    near(`${what}: SRMR`, r.fit.srmr, srmr, TOL);
+  };
+
+  it('loadings, intercepts and paths equal (Figure 9.9, Table 9.6), each sample’s contribution', async () => {
+    evidence('byrne-ch9-causal-groups', 'chapter 9, Figure 9.9 and Tables 9.5–9.6', ['lavaan']);
+    const r = await run('byrne-ch9-causal-groups', 'lavaan');
+    same('N, calibration', r.n, 602);
+    checkFit(r, 'equality constraints', [1554.974, 724, 1.082, 0.948, 0.044, 0.058]);
+    const contrib = r.groups!.chisq!.scaled!;
+    near('χ² contribution, calibration', contrib[0], 758.47, TOL);
+    near('χ² contribution, validation', contrib[1], 796.504, TOL);
+  }, 900_000);
+
+  it('the configural model (Figure 9.8, Table 9.5) and the calibration baseline (p. 275)', async () => {
+    const ex = example('byrne-ch9-causal-groups');
+    const data = exampleTestData(ex)!;
+    const model = exampleModel(ex);
+    const configural = await estimateCbLavaan(
+      data,
+      toSpec({ ...model, multigroup: { column: 'sample', invariance: 'configural', free: [] } }),
+      'casewise',
+      'MLM',
+      'product',
+    );
+    checkFit(configural, 'configural', [1497.972, 668, 1.083, 0.948, 0.045, 0.056]);
+    const contrib = configural.groups!.chisq!.scaled!;
+    near('configural: χ² contribution, calibration', contrib[0], 729.143, TOL);
+    near('configural: χ² contribution, validation', contrib[1], 768.829, TOL);
+    // (the calibration sample alone: χ² 728.213 on 334 df, CFI .950, RMSEA .044, SRMR .051)
+    const sample = data.names.indexOf('sample');
+    const rows = Array.from(data.cols[sample], (v) => v === 1);
+    const calibration = {
+      ...data,
+      cols: data.cols.map((col) => Float64Array.from(col.filter((_, i) => rows[i]))),
+    };
+    const base = await estimateCbLavaan(
+      calibration,
+      toSpec({ ...model, multigroup: undefined }),
+      'casewise',
+      'MLM',
+      'product',
+    );
+    same('baseline: df', base.fit.df, 334);
+    near('baseline: χ² (MLM)', base.fit.chisqScaled!, 728.213, TOL);
+    near('baseline: CFI', base.fit.cfiScaled!, 0.95, TOL);
+    near('baseline: RMSEA', base.fit.rmseaScaled!, 0.044, TOL);
+    near('baseline: SRMR', base.fit.srmr, 0.051, TOL);
   }, 900_000);
 });
 

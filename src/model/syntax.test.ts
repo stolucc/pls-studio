@@ -602,3 +602,12 @@ describe('factors scaled by their variance, and direct effects on indicators (Mp
     ).toEqual([]);
   });
 });
+
+describe('a factor mean held at 0 in the syntax', () => {
+  it('is kept (F ~ 0*1): with intercepts equal across groups lavaan would otherwise free it after the first group', () => {
+    const r = parseLavaanSyntax('F =~ y1 + y2 + y3\nF ~ 0*1');
+    const f = r.model.constructs.find((c) => c.name === 'F')!;
+    expect(r.model.means).toEqual([expect.objectContaining({ target: f.id, fixed: 0 })]);
+    expect(r.model.constant).toBeTruthy();
+  });
+});

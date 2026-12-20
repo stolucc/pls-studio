@@ -531,3 +531,70 @@ describe('survey strata in CB-SEM', () => {
     ).toContain('error: Strata of a survey design cannot be combined with multiple groups here.');
   });
 });
+
+describe('latent means not identified by group-specific intercepts (Byrne 2012, ch. 8)', () => {
+  const names = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'g'];
+  const data = cols(names, 120, (k, i) => (k === 6 ? 1 + (i % 2) : ((i * (k + 3)) % 7) + 1));
+  const settings = { ...DEFAULT_SETTINGS, method: 'cbsem', engine: 'r' } as Settings;
+  const base = (extra: Partial<ModelState>): ModelState =>
+    ({
+      constructs: [C('A', 'F1', ['a1', 'a2', 'a3']), C('B', 'F2', ['b1', 'b2', 'b3'])],
+      paths: [],
+      moderations: [],
+      constant: { x: 0, y: 0 },
+      multigroup: { column: 'g', invariance: 'scalar', free: [] },
+      ...extra,
+    }) as ModelState;
+  const errors = (m: ModelState) =>
+    validateModel(m, data, settings)
+      .filter((i) => i.level === 'error')
+      .map((i) => i.message);
+  const freeIn2 = (indicator: string) => ({
+    id: `p-${indicator}`,
+    kind: 'intercept' as const,
+    target: indicator,
+    indicator: true,
+    byGroup: [null, null],
+  });
+  const text = (c: string) =>
+    `The mean of ${c} in group 2 is not identified: every one of its indicators’ intercepts is estimated separately there. Hold at least one of them equal across groups (or at a value), or fix the mean.`;
+
+  it('flags a construct whose every intercept is freed while its mean is free in group 2', () => {
+    const m = base({ parameters: ['a1', 'a2', 'a3', 'b1'].map(freeIn2) });
+    expect(errors(m)).toContain(text('F1'));
+    // (F2 keeps two intercepts held equal: its mean is identified)
+    expect(errors(m)).not.toContain(text('F2'));
+  });
+
+  it('the same through the Groups panel: intercepts freed across groups', () => {
+    const free = ['a1', 'a2', 'a3'].map((i) => ({ kind: 'intercept' as const, indicator: i }));
+    const m = base({ multigroup: { column: 'g', invariance: 'scalar', free } });
+    expect(errors(m)).toContain(text('F1'));
+  });
+
+  it('accepts one intercept held equal, a mean held at a value, or no mean structure', () => {
+    expect(errors(base({ parameters: ['a1', 'a2'].map(freeIn2) }))).not.toContain(text('F1'));
+    const held = base({
+      parameters: ['a1', 'a2', 'a3'].map(freeIn2),
+      means: [{ id: 'm', target: 'A', byGroup: [0, 0] }],
+    });
+    expect(errors(held)).not.toContain(text('F1'));
+    const noMeans = base({ constant: undefined, parameters: ['a1', 'a2', 'a3'].map(freeIn2) });
+    expect(errors(noMeans)).not.toContain(text('F1'));
+  });
+
+  it('configural groups with means free per group: unidentified, every intercept is free', () => {
+    const m = base({
+      multigroup: { column: 'g', invariance: 'configural', free: [] },
+      means: [{ id: 'm', target: 'B', byGroup: [0, null] }],
+    });
+    expect(errors(m)).toContain(text('F2'));
+    expect(errors(m)).not.toContain(text('F1'));
+  });
+
+  it('an intercept labelled equal in two groups anchors the mean', () => {
+    const tied = { ...freeIn2('a3'), byGroup: ['t', 't'] };
+    const m = base({ parameters: [freeIn2('a1'), freeIn2('a2'), tied] });
+    expect(errors(m)).not.toContain(text('F1'));
+  });
+});

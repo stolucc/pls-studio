@@ -643,7 +643,8 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
         warn(`${l} ~ 1: “${l}” is not in the model; its intercept was skipped.`);
         continue;
       }
-      if (term.fixed === 0 && c.indicators.length > 1) continue;
+      // (F ~ 0*1 is kept: lavaan's default 0 holds in one group, but with intercepts equal across groups lavaan frees
+      //  the means after the first group, and the syntax holds them at 0 in every group, as Mplus's [F1-F4@0])
       if (!means.some((m) => m.target === c.id))
         means.push({
           id: newId('mt'),

@@ -89,6 +89,21 @@ ps_wlsmv_old_test <- function(req) {
 
 #' fitMeasures' choice of scaled test: lavaan reports its first robust test, the scaled and shifted one WLSMV always
 #' computes; with Mplus 5's statistic requested the mean- and variance-adjusted one.
+#' Each group's contribution to the χ² (Mplus's "Chi-Square Contributions From Each Group"): lavaan's stat.group of
+#' the standard test and, with a robust estimator, of the test the fit measures report (the scaled test's group
+#' contributions are the standard ones divided by the scaling factor). NULL when lavaan gives none.
+ps_cb_group_chisq <- function(fit, req) {
+  ts <- lavaan::lavInspect(fit, "test")
+  standard <- ts$standard$stat.group
+  if (is.null(standard)) {
+    return(NULL)
+  }
+  robust <- setdiff(names(ts), "standard")
+  if (ps_wlsmv_old_test(req) && "mean.var.adjusted" %in% robust) robust <- "mean.var.adjusted"
+  scaled <- if (length(robust)) ts[[robust[1]]]$stat.group else NULL
+  list(standard = as.numeric(standard), scaled = if (!is.null(scaled)) as.numeric(scaled))
+}
+
 ps_cb_fm_args <- function(req) {
   if (ps_wlsmv_old_test(req)) list(scaled.test = "mean.var.adjusted") else list()
 }
@@ -2577,6 +2592,7 @@ ps_cb <- function(req_json, export = FALSE) {
       labels = as.character(groups),
       results = per,
       score = if (levels2 || isTRUE(b$mi)) list() else ps_cb_score(fit, back),
+      chisq = if (levels2 || isTRUE(b$mi)) NULL else ps_cb_group_chisq(fit, req),
       levels = levels2,
       icc = if (levels2) as.list(setNames(as.numeric(icc), nm(names(icc)))) else NULL
     )))

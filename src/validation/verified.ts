@@ -921,12 +921,22 @@ export const VERIFIED: Record<string, Tick> = {
       },
       {
         citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 9, Tables 9.5 and 9.6 and p. 275 (calibration N = 602, validation N = 601, MLM): the configural model and loadings, intercepts and structural paths equal, χ², df, scaling factor, each group’s χ² contribution, CFI, RMSEA and SRMR, and the calibration baseline',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 8, pp. 242–253 and Table 8.5 (SDQ-I, Australian N = 497 vs Nigerian N = 463 with missing answers, MLR and FIML): the eight models of the invariance sequence (χ², df, CFI, RMSEA to the printed digits) and the Nigerian latent means (estimate, SE, z)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+      {
+        citation:
           'Byrne (2012), Structural Equation Modeling with Mplus, ch. 7, Table 7.8 (MBI, elementary N = 580 vs secondary N = 692, MLM): InvModel.1–6 (configural; loadings equal with the group-specific cross-loading and residual covariances kept free; equal residual covariances; equal structural variances and covariances): χ², df, CFI, RMSEA, SRMR and scaling factors to the printed digits',
         test: 'src/examples/byrne.webr.test.ts',
       },
     ],
     alternatives:
-      'Found by Byrne ch. 7 (fixed 2026-12-20): a value given per group (c(0, NA)) under an invariance level was silently equated by lavaan, e.g. a cross-loading estimated in one group only became 0 in both under equal loadings (422 df instead of 421); per-group values now override the invariance level, and loadings can be given per group. Byrne’s scaled Δχ² column is not reproduced: exact Satorra–Bentler (2001) gives 57.308, 30.307, 21.626, 10.637, 12.124 where Table 7.8 prints 59.052, 30.595, 21.975, 5.356, 12.165; only two rows follow from the rounded scaling factors, and p. 217 computes 30.294 for the row the table prints as 30.595. Found by Thompson & Green (fixed 2026-12-19): a construct mean freed while the others are held equal was silently held equal too (lavaan ignores group.partial for latent means under group.equal = "means"). CFI uses lavaan’s baseline; the chapter recommends a null model with zero loadings and equal intercepts (Widaman & Thompson 2003), not offered.',
+      'Found by Byrne ch. 7 (fixed 2026-12-20): a value given per group (c(0, NA)) under an invariance level was silently equated by lavaan, e.g. a cross-loading estimated in one group only became 0 in both under equal loadings (422 df instead of 421); per-group values now override the invariance level, and loadings can be given per group. Byrne’s scaled Δχ² column is not reproduced: exact Satorra–Bentler (2001) gives 57.308, 30.307, 21.626, 10.637, 12.124 where Table 7.8 prints 59.052, 30.595, 21.975, 5.356, 12.165; only two rows follow from the rounded scaling factors, and p. 217 computes 30.294 for the row the table prints as 30.595. Added for Byrne ch. 9 (2026-12-20): each group’s contribution to the χ² (Mplus’s contributions from each group), standard and scaled, in the fit table. Byrne’s scaled Δχ²(56) = 56.172 is not exact: the Satorra–Bentler (2001) difference from the printed models is 56.193. Found by Byrne ch. 8 (fixed 2026-12-20): (1) a latent mean free in a group while every intercept of its indicators is free there is unidentified, and lavaan fits it without a warning; the model check now refuses it (Byrne’s own explanation, more free intercepts than loadings, is not the cause: all of F1’s and F3’s intercepts were freed); (2) F ~ 0*1 in imported syntax was dropped as lavaan’s default, so with equal intercepts lavaan freed the means after the first group (965 df instead of Byrne’s 969); it is now kept. Not reproduced in ch. 8: SRMR of the equal-intercepts models (.124, book .128) and of the seven-released model (.0834, book .084); CFI of the 27-released model (.9198, book .919); Table 8.5 gives z −1.350 for F2, the text −1.372. Found by Thompson & Green (fixed 2026-12-19): a construct mean freed while the others are held equal was silently held equal too (lavaan ignores group.partial for latent means under group.equal = "means"). CFI uses lavaan’s baseline; the chapter recommends a null model with zero loadings and equal intercepts (Widaman & Thompson 2003), not offered.',
   },
   'model:cbsem:esem': {
     verified: [

@@ -131,6 +131,13 @@ export const LAVAAN_FIT: Record<string, keyof CbFit> = {
 };
 
 const num = (v: unknown) => (typeof v === 'number' ? v : NaN);
+/** A list of numbers from R (one number arrives unboxed). */
+const numbers = (v: unknown): number[] => (Array.isArray(v) ? v : [v]).map(num);
+/** Each group's χ² contribution (ps_cb_group_chisq). */
+const parseGroupChisq = (v: any): { standard: number[]; scaled?: number[] } => ({
+  standard: numbers(v.standard),
+  ...(v.scaled !== undefined && v.scaled !== null ? { scaled: numbers(v.scaled) } : {}),
+});
 /** A list of R objects, or one unboxed object, as an array; none for a missing (or empty) value. */
 const objectList = (v: any): any[] => {
   if (Array.isArray(v)) return v;
@@ -314,6 +321,9 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
               df: num(t.df),
               p: num(t.p),
             })),
+            ...(raw.groups.chisq?.standard !== undefined
+              ? { chisq: parseGroupChisq(raw.groups.chisq) }
+              : {}),
             ...(raw.groups.levels
               ? {
                   levels: true,

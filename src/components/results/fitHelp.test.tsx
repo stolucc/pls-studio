@@ -123,6 +123,7 @@ describe('the help text', () => {
       ...Object.values(CB_FIT_ROWS),
       ...Object.values(PLS_FIT_ROWS),
       'plsTest',
+      'groupChisq',
     ]);
     expect([...used].sort()).toEqual(Object.keys(FIT_HELP).sort());
   });
@@ -154,6 +155,24 @@ describe('the fit tables', () => {
     for (const c of cells) {
       expect(c.tip, c.label).toBe(!CB_RUN_ROWS.includes(c.label));
     }
+  });
+
+  it('CB-SEM with groups: each group’s χ² contribution, standard and scaled, with its help', () => {
+    const groups = {
+      labels: ['calibration', 'validation'],
+      results: [],
+      score: [],
+      chisq: { standard: [812.25, 870.56], scaled: [758.47, 796.504] },
+    };
+    act(() => root.render(<CbTab tab="fit" cb={{ ...cb, groups } as CbResult} boot={null} />));
+    const rows = [...host.querySelectorAll('table.grid tbody tr')].filter((tr) =>
+      tr.textContent?.startsWith('χ² contribution'),
+    );
+    expect(rows.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))).toEqual([
+      ['χ² contribution, calibration', '812.250', '758.470'],
+      ['χ² contribution, validation', '870.560', '796.504'],
+    ]);
+    expect(rows.every((tr) => tr.querySelector('.help-tip-btn'))).toBe(true);
   });
 
   it('PLS-SEM: SRMR, d_ULS and d_G have info buttons, and so has the bootstrap test', () => {

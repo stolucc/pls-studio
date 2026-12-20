@@ -3,6 +3,7 @@
 import { BIFACTOR_ROTATIONS, LAVAAN_MISSING, type Dataset } from '../engine/types';
 import { processGraph } from '../process/fromModel';
 import { pooledGroups } from '../data/moments';
+import { groupOrder } from './heldValue';
 import {
   constraintErrors,
   addToAdjacency,
@@ -1597,6 +1598,56 @@ export function plsMultilevelIssues(
 }
 
 /** Multiple groups and values per group (CB-SEM). */
+/**
+ * Latent means left unidentified by group-specific intercepts: a construct's mean is estimated in a group while
+ * every one of its indicators' intercepts is estimated there on its own (free in that group, not held at a value,
+ * nor equal to another group's). The mean then shifts with the intercepts and has no value of its own; lavaan fits
+ * such a model without a warning (Byrne 2012, ch. 8: all 27 non-invariant intercepts freed with the Nigerian means).
+ * Group k is the k-th group in the order values per group go to them. Mean labels are not judged.
+ */
+export function unidentifiedGroupMeans(
+  model: ModelState,
+  groups: number,
+): { construct: string; group: number }[] {
+  const mg = model.multigroup;
+  if (!mg || !model.constant || mg.meanStructure === false || groups < 2) return [];
+  const heldIntercepts = mg.invariance === 'scalar' || mg.invariance === 'strict';
+  const meansEqual = mg.structural?.includes('means') ?? false;
+  const meanFree = (id: string, k: number): boolean => {
+    const t = (model.means ?? []).find((m) => m.target === id);
+    if (t) return t.byGroup?.length ? t.byGroup[k] === null : false;
+    // (no mean arrow: lavaan frees the latent means after the first group when the intercepts are held equal)
+    const freed = mg.free.some((f) => f.kind === 'mean' && f.construct === id);
+    return k > 0 && heldIntercepts && (!meansEqual || freed);
+  };
+  const anchored = (indicator: string, k: number): boolean => {
+    const p = (model.parameters ?? []).find(
+      (t) => t.kind === 'intercept' && t.indicator && t.target === indicator,
+    );
+    if (p?.byGroup?.length) {
+      const v = p.byGroup[k];
+      if (typeof v === 'number') return true;
+      if (typeof v === 'string') return p.byGroup.some((w, j) => j !== k && w === v);
+      return false;
+    }
+    if (p && (p.fixed !== undefined || p.label)) return true;
+    const freed = mg.free.some((f) => f.kind === 'intercept' && f.indicator === indicator);
+    return heldIntercepts && !freed;
+  };
+  const out: { construct: string; group: number }[] = [];
+  for (const c of model.constructs) {
+    if (c.type === 'composite' || c.covariate || c.components?.length || !c.indicators.length)
+      continue;
+    for (let k = 0; k < groups; k++)
+      if (meanFree(c.id, k) && !c.indicators.some((i) => anchored(i, k)))
+        out.push({ construct: c.name, group: k });
+  }
+  return out;
+}
+
+const unidentifiedMeanText = (construct: string, group: string): string =>
+  `The mean of ${construct} in group ${group} is not identified: every one of its indicators’ intercepts is estimated separately there. Hold at least one of them equal across groups (or at a value), or fix the mean.`;
+
 function checkMultigroup(v: Ctx): Issue[] {
   const { issues, err, warn } = sink();
   const { model, data, method, engine, assignedSet, other } = v;
@@ -1655,6 +1706,9 @@ function checkMultigroup(v: Ctx): Issue[] {
           err(
             'With one covariance matrix per group the groups are those matrices: no grouping column applies.',
           );
+        const order = groupOrder(data, mg.column);
+        for (const u of unidentifiedGroupMeans(model, data.moments.groups.length))
+          err(unidentifiedMeanText(u.construct, order[u.group] ?? String(u.group + 1)));
       } else if (data) {
         const col = data.cols[data.names.indexOf(mg.column)];
         if (!col) err(`The grouping column “${mg.column}” is not in the dataset.`);
@@ -1675,6 +1729,9 @@ function checkMultigroup(v: Ctx): Issue[] {
               err(
                 `Values per group need one entry for each of the ${counts.size} groups of “${mg.column}”; ${perGroup.length === 1 ? 'one parameter has' : `${perGroup.length} parameters have`} ${[...new Set(perGroup.map((v) => v.length))].join(' or ')}.`,
               );
+            const order = groupOrder(data, mg.column, model.groupValueOrder === 'appearance');
+            for (const u of unidentifiedGroupMeans(model, counts.size))
+              err(unidentifiedMeanText(u.construct, order[u.group] ?? String(u.group + 1)));
             const small = [...counts].filter(([, k]) => k < 30).map(([v]) => v);
             if (small.length)
               warn(

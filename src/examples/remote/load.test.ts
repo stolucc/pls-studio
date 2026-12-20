@@ -549,6 +549,8 @@ describe('one data file of a pinned book archive (Byrne 2012)', () => {
       'byrne/allsecondary.csv',
       'byrne/hkcancer_red2.csv',
       'byrne/mbi-elem-sec.csv',
+      'byrne/sdq-austr-niger.csv',
+      'byrne/elemind-calib-valid.csv',
     ]);
     for (const r of BYRNE_SOURCES) {
       if (r.kind !== 'pinnedFile')

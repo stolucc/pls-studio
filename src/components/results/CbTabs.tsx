@@ -40,7 +40,7 @@ import { dfiFitSlot } from './dfiSlot';
 import { FitGuide, openComparisonCard } from './FitGuide';
 import { MisfitPanel } from './MisfitPanel';
 import { AdmissibilityPanel, WarningList } from './Admissibility';
-import { withFitHelp } from './FitHelpTip';
+import { FitHelpTip, withFitHelp } from './FitHelpTip';
 import { CbNegativeLoadings } from './NegativeLoadingNote';
 import { CORRELATION_HEAT, HTMT_HEAT, RESIDUAL_HEAT, STANDARDISED_LOADING_HEAT } from './heatmap';
 import { CB_FIT_ROWS } from '../../reporting/fitHelp';
@@ -139,6 +139,17 @@ function dfiCol(dfi: DfiForFit | null, index: 'χ²' | 'CFI' | 'RMSEA' | 'SRMR')
   return [{ ...c(`${cell.text} — ${cell.verdict}`, verdictCls), bold: cell.ok !== null }];
 }
 
+/** Each group's contribution to the χ² (several groups): the standard and, with a robust estimator, the scaled one. */
+function groupChisqRows(cb: CbResult): Row[] {
+  const g = cb.groups;
+  if (!g?.chisq || g.levels) return [];
+  return g.labels.map((label, k) => [
+    { ...c(`χ² contribution, ${label}`), tip: <FitHelpTip id="groupChisq" /> },
+    c(g.chisq!.standard[k] ?? null),
+    c(g.chisq!.scaled?.[k] ?? null),
+  ]);
+}
+
 export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
   const f = cb.fit;
   const card = (k: string, v: string, cls?: string) => (
@@ -174,6 +185,7 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     [c('df'), c(String(f.df)), c(f.dfScaled !== undefined ? String(f.dfScaled) : null)],
     [c('p'), c(Number.isNaN(f.pvalue) ? null : f.pvalue, '', 4), c(f.pvalueScaled ?? null, '', 4)],
     [c('Scaling factor'), c(null), c(f.scalingFactor ?? null)],
+    ...groupChisqRows(cb),
     ...(f.shiftParameter !== undefined
       ? [[c('Shift parameter'), c(null), c(f.shiftParameter)]]
       : []),

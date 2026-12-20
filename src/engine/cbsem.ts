@@ -218,6 +218,9 @@ export interface CbResult {
     labels: string[];
     results: CbResult[];
     score: { param: string; groups: string[]; x2: number; df: number; p: number }[];
+    /** Each group's contribution to the χ² (Mplus's contributions from each group): the standard test's and, with a
+     *  robust estimator, the scaled test's. */
+    chisq?: { standard: number[]; scaled?: number[] };
     /** Two-level model: the "groups" are the within and between levels; intraclass correlations of the indicators. */
     levels?: boolean;
     icc?: Record<string, number>;

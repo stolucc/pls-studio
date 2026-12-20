@@ -1513,6 +1513,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'mplus-ex5.15',
       'mplus-ex5.18',
       'byrne-ch7-mbi-groups',
+      'byrne-ch8-sdq-means',
+      'byrne-ch9-causal-groups',
     ],
     features: ['rengine/multigroup', 'rengine/groupBoot', 'examples/thompsonGreen'],
   },

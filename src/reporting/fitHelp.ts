@@ -8,6 +8,7 @@
 /** The indices that have help. */
 export type FitHelpId =
   | 'chisq'
+  | 'groupChisq'
   | 'df'
   | 'p'
   | 'scalingFactor'
@@ -93,6 +94,13 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat:
       'A non-significant p does not prove the model right (small samples have little power), and with ' +
       'large samples almost every model is rejected. Read it with the approximate fit indices and the residuals.',
+    sources: [],
+  },
+  groupChisq: {
+    title: 'χ² contribution of a group',
+    measures:
+      'With several groups, the share of the χ² that comes from each group: the contributions add up to the χ² (the scaled ones to the scaled χ²). Mplus prints them as the contributions from each group.',
+    read: 'Not a test of its own. A group whose share is much larger than its share of the cases fits the model less well.',
     sources: [],
   },
   scalingFactor: {

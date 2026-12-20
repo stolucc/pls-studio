@@ -281,6 +281,51 @@ export const BYRNE_MBI_GROUPS = byrneData(
   },
 );
 
+/** Chapter 8: the 32 SDQ-I items of 497 Australian (country 1) and 463 Nigerian adolescents (country 2), one file per
+ *  country (free format, missing values coded *). */
+export const BYRNE_SDQ_GROUPS = byrneData(
+  'austr32.DAT',
+  [
+    ...['SDQ1', 'SDQ3', 'SDQ5', 'SDQ7', 'SDQ8', 'SDQ10', 'SDQ14', 'SDQ15', 'SDQ19', 'SDQ22'],
+    ...['SDQ24', 'SDQ26', 'SDQ28', 'SDQ32', 'SDQ34', 'SDQ36', 'SDQ38', 'SDQ40', 'SDQ42', 'SDQ44'],
+    ...['SDQ46', 'SDQ48', 'SDQ50', 'SDQ52', 'SDQ54', 'SDQ56', 'SDQ58', 'SDQ60', 'SDQ62', 'SDQ64'],
+    ...['SDQ66', 'SDQ69'],
+  ],
+  {
+    groups: {
+      column: 'country',
+      members: [
+        { member: 'austr32.DAT', value: 1 },
+        { member: 'niger32.dat', value: 2 },
+      ],
+      file: 'sdq-austr-niger',
+    },
+  },
+);
+
+/** Chapter 9: 1,203 elementary teachers split at random into a calibration (sample 1, 602) and a validation sample
+ *  (sample 2, 601), one file each, the 32 indicators of chapter 6 in two records per case (FORMAT 19F4.2/13F4.2). */
+export const BYRNE_ELEMIND_GROUPS = byrneData(
+  'ELEMIND1.DAT',
+  [
+    ...['ROLEA1', 'ROLEA2', 'ROLEC1', 'ROLEC2', 'WORK1', 'WORK2', 'CCLIM1', 'CCLIM2', 'CCLIM3'],
+    ...['CCLIM4', 'DEC1', 'DEC2', 'SSUP1', 'SSUP2', 'PSUP1', 'PSUP2', 'SELF1', 'SELF2', 'SELF3'],
+    ...['ELC1', 'ELC2', 'ELC3', 'ELC4', 'ELC5', 'EE1', 'EE2', 'EE3', 'DP1', 'DP2', 'PA1', 'PA2'],
+    'PA3',
+  ],
+  {
+    format: '19F4.2/13F4.2',
+    groups: {
+      column: 'sample',
+      members: [
+        { member: 'ELEMIND1.DAT', value: 1 },
+        { member: 'ELEMIND2.DAT', value: 2 },
+      ],
+      file: 'elemind-calib-valid',
+    },
+  },
+);
+
 /** Byrne's chapter 6 data: 1,430 secondary teachers, 32 indicators of 12 constructs of burnout and its organisational causes. */
 export const BYRNE_ALLSEC = byrneData('allsecondary.DAT', [
   ...['ROLEA1', 'ROLEA2', 'ROLEC1', 'ROLEC2', 'WORK1', 'WORK2', 'CCLIM1', 'CCLIM2', 'CCLIM3'],
@@ -392,6 +437,8 @@ export const BYRNE_SOURCES: RemoteData[] = [
   BYRNE_ALLSEC,
   BYRNE_HKCANCER,
   BYRNE_MBI_GROUPS,
+  BYRNE_SDQ_GROUPS,
+  BYRNE_ELEMIND_GROUPS,
 ];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
