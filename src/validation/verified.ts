@@ -33,6 +33,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 3.1 (printed output): coefficients and log-likelihood',
         test: 'src/examples/mplus/ch3.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 5.17 and 5.20 (SPSS REGRESSION, 465 women, the book’s regress.sav with its log and square-root transforms): R², adjusted R², the SE of the estimate, every B, SE, t and 95% interval, β, zero-order, partial and part correlations, and the sequential blocks’ R², R² change and F change, to the printed digits (added 2026-12-20)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
     ],
     alternatives:
       'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',

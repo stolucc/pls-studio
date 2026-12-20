@@ -364,6 +364,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:gaussian': {
     title: 'Linear (OLS)',
     examples: [
+      'tabachnick-ch5-regression',
       'datasets-attitude',
       'datasets-swiss',
       'cardata-duncan',

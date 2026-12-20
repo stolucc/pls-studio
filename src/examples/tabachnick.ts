@@ -10,6 +10,7 @@ import {
   TABACHNICK_CANON,
   TABACHNICK_DISCRIM,
   TABACHNICK_MFA,
+  TABACHNICK_REGRESS,
   TABACHNICK_WISC,
   TABACHNICK_ZIP,
 } from './remote/source';
@@ -28,6 +29,46 @@ const links = (chapter: string) => [
 ];
 
 export const TABACHNICK_EXAMPLES: PackageExample[] = [
+  {
+    id: 'tabachnick-ch5-regression',
+    package: 'stats',
+    title:
+      'Visits to health professionals: sequential multiple regression (Tabachnick & Fidell ch. 5)',
+    source: `${BOOK}, sections 5.7.2 and 5.7.3, Tables 5.17 and 5.20 (SPSS REGRESSION)`,
+    links: links('chapter 5'),
+    description:
+      'The number of visits to health professionals of 465 women predicted from physical health symptoms, mental health symptoms and stress from life changes. As the book, visits and physical symptoms are log-transformed and stress square-rooted (computed columns), and the woman with missing values is left out. The predictors are entered in three blocks, physical symptoms first, then stress, then mental health symptoms (Table 5.20); the full model is the standard regression of Table 5.17. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'R² .377 (F(3, 461) = 92.90): physical symptoms explain .343, stress adds .033 (F change 24.77), mental health symptoms nothing (.000, p = .669). In the full model physical symptoms (B 1.040, β .516) and stress (B .016, β .188) are significant; their squared part correlations, .439² and .172², are the variance each explains uniquely.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, chapter 5 (regress.sav)',
+      remote: TABACHNICK_REGRESS,
+    },
+    computed: [
+      { name: 'ltimedrs', expr: 'log10(timedrs + 1)' },
+      { name: 'lphyheal', expr: 'log10(phyheal)' },
+      { name: 'sstress', expr: 'sqrt(stress)' },
+    ],
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'regression',
+      family: 'gaussian',
+      link: 'identity',
+      outcome: 'ltimedrs',
+      predictors: ['lphyheal'],
+      categorical: [],
+      interactions: [],
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      blocks: [['sstress'], ['menheal']],
+    },
+    settings: CB('ML'),
+  },
   {
     id: 'tabachnick-ch14-wisc',
     package: 'lavaan',
