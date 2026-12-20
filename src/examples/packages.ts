@@ -265,6 +265,7 @@ export type CardPanelKind =
   | 'anova'
   | 'rmanova'
   | 'manova'
+  | 'discrim'
   | 'correlation'
   | 'contingency'
   | 'freqtest'

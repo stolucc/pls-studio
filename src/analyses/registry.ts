@@ -102,6 +102,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   maihdaAnalysis,
   twinAnalysis,
   kmAnalysis,
+  discrimAnalysis,
   customMlAnalysis,
   bmvregAnalysis,
   didAnalysis,
@@ -191,6 +192,7 @@ import { dsepAnalysis } from './dsep';
 import { tvemAnalysis } from './tvem';
 import { dpmAnalysis } from './dpm';
 import { kmAnalysis } from './km';
+import { discrimAnalysis } from './discrim';
 import { metaSemAnalysis } from './metasem';
 import { semTreeAnalysis } from './semtree';
 import { plsMultilevelAnalysis } from './plsMultilevel';

@@ -862,6 +862,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/multivariate': {
+    title:
+      'Tabachnick & Fidell (2013), chapter 9: discriminant function analysis, the small-sample and the large example, against their SPSS and SAS output',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 9.1, 9.3 (SPSS DISCRIMINANT) and 9.4 (SAS DISCRIM); section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, quadratic classification with cross-validation)',
+      },
+    ],
+  },
   'rengine/tabachnick': {
     title:
       'Tabachnick & Fidell (2013): small-sample ANCOVA, MANOVA, profile analysis, logistic regression, Kaplan–Meier and Cox examples against their SPSS and SAS output',

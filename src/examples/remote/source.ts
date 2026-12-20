@@ -9,7 +9,9 @@ export type Reshape =
   /** Mplus's DATA WIDETOLONG: each set of wide columns becomes one long column, a row per id and repetition (0, 1, ...). */
   | { kind: 'wideToLong'; wide: string[][]; long: string[]; id: string; repetition: string }
   /** Grand-mean centring: a copy of each column minus its mean over the rows, named with `suffix` added. */
-  | { kind: 'centre'; columns: string[]; suffix: string };
+  | { kind: 'centre'; columns: string[]; suffix: string }
+  /** Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`. */
+  | { kind: 'dropRows'; column: string; values: number[] };
 
 export type RemoteData =
   /** An Mplus User's Guide example (e.g. '6.19'): its input exN.M.inp and the .dat it names, from statmodel.com. */
@@ -303,8 +305,18 @@ export const tabachnickData = (member: string, reshape?: Reshape): RemoteData =>
 /** Tabachnick & Fidell (2013), section 14.6.1: the WISC-R subtests of 175 children referred for a learning disability. */
 export const TABACHNICK_WISC = tabachnickData('wiscsem.sav');
 
+/**
+ * Tabachnick & Fidell (2013), section 9.7: work status and four attitudes of 465 women, without the two multivariate
+ * outliers the book deletes (cases 346 and 407; section 9.7.1.4).
+ */
+export const TABACHNICK_DISCRIM = tabachnickData('discrim.sav', {
+  kind: 'dropRows',
+  column: 'CASESEQ',
+  values: [346, 407],
+});
+
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
-export const TABACHNICK_SOURCES: RemoteData[] = [TABACHNICK_WISC];
+export const TABACHNICK_SOURCES: RemoteData[] = [TABACHNICK_WISC, TABACHNICK_DISCRIM];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */
 /** Chapter 5: the Chinese Beck Depression Inventory II of 486 Hong Kong adolescents (free format, ordinal 0–3). */

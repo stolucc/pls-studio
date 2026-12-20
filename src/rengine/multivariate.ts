@@ -1,0 +1,110 @@
+// Classical multivariate analyses (R/multivariate.R, base R): discriminant function analysis. Checked against the
+// SPSS and SAS output Tabachnick & Fidell (2013) print (multivariate.webr.test.ts).
+
+import type { Dataset } from '../engine/types';
+import { rCall, rScript, rStrings } from './bridge';
+import type { REngineInfo } from './lavaan';
+import { rList, rNum } from './rjson';
+import { testRequest } from './tests';
+
+export interface DiscrimInput {
+  /** The grouping variable (its categories, or its distinct values, are the groups). */
+  group: string;
+  predictors: string[];
+  /** Prior probabilities of the groups: equal (SPSS's default) or proportional to the group sizes. */
+  priors: 'equal' | 'proportional';
+  /** Classification by the pooled covariance matrix (linear) or each group's own (quadratic). */
+  rule: 'linear' | 'quadratic';
+  /** Also classify each case by the functions computed without it (leave-one-out). */
+  crossValidate: boolean;
+}
+
+/** A peel-off test of the discriminant functions m to q together. */
+export interface DiscrimTest {
+  lambda: number;
+  /** Bartlett's chi-square (SPSS). */
+  chisq: number;
+  df: number;
+  p: number;
+  /** Rao's F (SAS). */
+  f: number;
+  df1: number;
+  df2: number;
+  pf: number;
+}
+
+export interface DiscrimResult {
+  group: string;
+  predictors: string[];
+  priors: DiscrimInput['priors'];
+  rule: DiscrimInput['rule'];
+  n: number;
+  groups: string[];
+  groupN: number[];
+  prior: number[];
+  /** Group means, a row per group. */
+  means: number[][];
+  functions: {
+    eigen: number;
+    canr: number;
+    /** Lawley's adjusted canonical correlation (SAS); absent where the adjustment fails. */
+    adjusted?: number;
+    se: number;
+  }[];
+  tests: DiscrimTest[];
+  /** Tests of equality of group means, a predictor at a time. */
+  univariate: { lambda: number; f: number; df1: number; df2: number; p: number }[];
+  /** Raw coefficients, a row per predictor, then the constant. */
+  raw: number[][];
+  standardized: number[][];
+  structure: number[][];
+  centroids: number[][];
+  /** Fisher's classification functions, a column per group: a row per predictor, then the constant. */
+  classification: number[][];
+  /** Classification counts, a row per actual group, a column per predicted group. */
+  resubstitution: number[][];
+  crossValidated?: number[][];
+  /** Box's test of equal covariance matrices; absent when a group's covariance matrix is singular. */
+  box?: { M: number; chisq: number; df: number; p: number };
+  warnings: string[];
+  engine: REngineInfo;
+}
+
+const discrimColumns = (i: DiscrimInput) => [i.group, ...i.predictors];
+
+export const discrimRequest = (d: Dataset, i: DiscrimInput) =>
+  testRequest(d, 'discrim', discrimColumns(i), i);
+
+const rows = (v: unknown) => rList<unknown>(v).map((r) => rList<number>(r));
+
+export async function discrimR(d: Dataset, i: DiscrimInput): Promise<DiscrimResult> {
+  const r = await rCall<Record<string, any>>('ps_discrim', discrimRequest(d, i), 'stats');
+  return {
+    ...r,
+    predictors: rList<string>(r.predictors),
+    groups: rList<string>(r.groups),
+    groupN: rList<number>(r.groupN),
+    prior: rList<number>(r.prior),
+    means: rows(r.means),
+    functions: rList<Record<string, any>>(r.functions).map((f) => ({
+      eigen: f.eigen,
+      canr: f.canr,
+      ...(rNum(f.adjusted) !== null ? { adjusted: f.adjusted } : {}),
+      se: f.se,
+    })),
+    tests: rList(r.tests),
+    univariate: rList(r.univariate),
+    raw: rows(r.raw),
+    standardized: rows(r.standardized),
+    structure: rows(r.structure),
+    centroids: rows(r.centroids),
+    classification: rows(r.classification),
+    resubstitution: rows(r.resubstitution),
+    crossValidated: r.crossValidated ? rows(r.crossValidated) : undefined,
+    box: r.box ?? undefined,
+    warnings: rStrings(r.warnings),
+  } as DiscrimResult;
+}
+
+export const discrimScriptR = (d: Dataset, i: DiscrimInput) =>
+  rScript('ps_discrim', discrimRequest(d, i), 'stats');

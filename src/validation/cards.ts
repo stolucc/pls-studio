@@ -190,6 +190,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['stats-manova-plastic'],
     features: ['rengine/tests::MANOVA', 'rengine/tabachnick::chapter 7'],
   },
+  discrim: {
+    examples: ['tabachnick-ch9-discrim'],
+    features: ['rengine/multivariate::discriminant'],
+  },
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',

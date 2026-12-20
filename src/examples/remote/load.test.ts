@@ -591,7 +591,10 @@ describe('an SPSS file of a pinned book archive (Tabachnick & Fidell)', () => {
   });
 
   it('caches the files as R’s reader output under tabachnick/, from Dropbox’s content host', () => {
-    expect(TABACHNICK_SOURCES.map(remoteCacheFile)).toEqual(['tabachnick/wiscsem.json']);
+    expect(TABACHNICK_SOURCES.map(remoteCacheFile)).toEqual([
+      'tabachnick/wiscsem.json',
+      'tabachnick/discrim.json',
+    ]);
     expect(remoteHost(TABACHNICK_WISC)).toBe('dl.dropboxusercontent.com');
   });
 });

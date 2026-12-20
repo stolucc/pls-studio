@@ -1001,6 +1001,22 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
   },
+  discrim: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 9.1, 9.3 and 9.4: small-sample discriminant analysis (three groups, four predictors): eigenvalues, canonical correlations, adjusted canonical correlation and its standard error, Wilks’ λ with Bartlett’s χ² (SPSS) and Rao’s F (SAS), standardized coefficients, structure matrix, centroids, Fisher’s classification functions and the classification table, every printed digit',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, 456 women): canonical and adjusted canonical correlations with standard errors, likelihood ratios and Rao’s F, univariate F, pooled within canonical structure, class means on the canonical variables, Box’s χ² 50.753826 on 20 df, and the quadratic classification with proportional priors, resubstitution and leave-one-out, every count',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Priors equal (SPSS’s default) or proportional; classification linear (pooled covariance matrix) or quadratic (SAS POOL = NO); resubstitution and leave-one-out. Bartlett’s χ² (SPSS) and Rao’s F (SAS) both shown. Not offered: stepwise entry (SPSS’s Wilks’ λ, Mahalanobis or Rao’s V criteria), Box’s F approximation (SPSS prints F; SAS and the app χ²), separate-groups covariance in SPSS’s sense (it changes only the classification, which the quadratic rule covers).',
+  },
   rmanova: {
     verified: [
       {

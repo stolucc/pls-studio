@@ -12,7 +12,7 @@ const column = (d: Dataset, name: string) => {
 
 /**
  * The reshaped data. Long forms: id and period (or repetition) first, then the long columns, then the others in their
- * order. Centring: the data with the centred copies added at the end.
+ * order. Centring: the data with the centred copies added at the end. Dropped rows: the other rows, in their order.
  */
 export function reshape(d: Dataset, r: Reshape): Dataset {
   const n = d.cols[0]?.length ?? 0;
@@ -34,6 +34,17 @@ export function reshape(d: Dataset, r: Reshape): Dataset {
     if (names.some((k) => d.names.includes(k)))
       throw new Error(`The data already have a column ${names.find((k) => d.names.includes(k))}.`);
     return { ...d, names: [...d.names, ...names], cols: [...d.cols, ...added] };
+  }
+  if (r.kind === 'dropRows') {
+    const c = column(d, r.column);
+    const drop = new Set(r.values);
+    const keep: number[] = [];
+    for (let i = 0; i < n; i++) if (!drop.has(c[i])) keep.push(i);
+    if (keep.length !== n - r.values.length)
+      throw new Error(
+        `The data do not have exactly one row for each of ${r.column} ${r.values.join(', ')}.`,
+      );
+    return { ...d, cols: d.cols.map((col) => Float64Array.from(keep, (i) => col[i])) };
   }
   if (r.kind === 'personPeriod') {
     const events = r.events.map((e) => column(d, e));

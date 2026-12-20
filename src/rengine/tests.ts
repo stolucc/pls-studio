@@ -548,7 +548,7 @@ export const ttestPackage = (
 const effectsPackage = (i: { effectSizes?: boolean }): RPackage =>
   i.effectSizes ? 'effectsize' : 'stats';
 /** The request: the named columns only (missing values as null) and the category names of text columns. */
-function testRequest(data: Dataset, kind: string, columns: string[], fields: object) {
+export function testRequest(data: Dataset, kind: string, columns: string[], fields: object) {
   if (data.moments && data.cols.length === 0)
     throw new Error('This test needs raw data; the dataset is a covariance matrix.');
   const names = [...new Set(columns.filter(Boolean))];

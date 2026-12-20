@@ -6,7 +6,7 @@
 
 import { CB } from './define';
 import type { PackageExample } from './packages';
-import { TABACHNICK_WISC, TABACHNICK_ZIP } from './remote/source';
+import { TABACHNICK_DISCRIM, TABACHNICK_WISC, TABACHNICK_ZIP } from './remote/source';
 
 export const TABACHNICK_TAG = 'Tabachnick & Fidell';
 const BOOK = 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed.';
@@ -49,6 +49,35 @@ export const TABACHNICK_EXAMPLES: PackageExample[] = [
     ].join('\n'),
     likelihood: 'wishart',
     lisrelC2: true,
+    settings: CB('ML'),
+  },
+  {
+    id: 'tabachnick-ch9-discrim',
+    package: 'stats',
+    title:
+      'Work status from attitudes: discriminant analysis with quadratic classification (Tabachnick & Fidell ch. 9)',
+    source: `${BOOK}, section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM)`,
+    links: links('chapter 9'),
+    description:
+      '465 women in three groups of work status (working, happy housewife, unhappy housewife) answered four attitude scales: locus of control, attitude to current marital status, to the role of women and to housework. As the book, the two multivariate outliers (cases 346 and 407) are left out, leaving 456 women with complete data. The discriminant analysis enters all four attitudes; the groups’ covariance matrices differ (Box’s test), so the cases are classified by the quadratic rule with priors proportional to the group sizes, and again leaving each case out. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'Two discriminant functions, canonical correlations .267 and .184 (Wilks’ λ .897, F(8, 900) = 6.27; the second alone F(3, 451) = 5.29). The first separates the happy housewives from the others, mainly by attitudes to marital status, housework and the role of women. Box’s χ² = 50.75 on 20 df, so the quadratic rule. Left out one at a time, 52.6% of the women are classified correctly.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, chapter 9 (discrim.sav)',
+      remote: TABACHNICK_DISCRIM,
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'discrim',
+      group: 'WORKSTAT',
+      predictors: ['CONTROL', 'ATTMAR', 'ATTROLE', 'ATTHOUSE'],
+      priors: 'proportional',
+      rule: 'quadratic',
+      crossValidate: true,
+    },
     settings: CB('ML'),
   },
 ];

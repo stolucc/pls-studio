@@ -16,6 +16,25 @@ const ds = (cols: Record<string, number[]>): Dataset => ({
 const rows = (d: Dataset) => Array.from(d.cols[0], (_, i) => d.cols.map((c) => c[i]));
 
 describe('reshapes after loading', () => {
+  it('dropped rows: the rows with the listed case numbers left out, the others in their order', () => {
+    const d = reshape(ds({ id: [3, 1, 4, 2], x: [30, 10, 40, 20] }), {
+      kind: 'dropRows',
+      column: 'id',
+      values: [4, 1],
+    });
+    expect(rows(d)).toEqual([
+      [3, 30],
+      [2, 20],
+    ]);
+    // (a case number that is missing, or there twice, is an error rather than a silent miscount)
+    expect(() =>
+      reshape(ds({ id: [1, 2] }), { kind: 'dropRows', column: 'id', values: [5] }),
+    ).toThrow('exactly one row');
+    expect(() =>
+      reshape(ds({ id: [1, 1, 2] }), { kind: 'dropRows', column: 'id', values: [1] }),
+    ).toThrow('exactly one row');
+  });
+
   it('person-period: a row per period at risk, until the event or the first missing period', () => {
     const d = reshape(ds({ u1: [0, 1, 0], u2: [1, NaN, 0], u3: [NaN, NaN, NaN], x: [5, 6, 7] }), {
       kind: 'personPeriod',
