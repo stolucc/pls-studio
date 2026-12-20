@@ -1033,6 +1033,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Bartlett’s χ² (SPSS) and Rao’s F (SAS) both shown. Adjusted canonical correlations: Lawley’s one-step correction, blank where it exceeds the unadjusted or previous adjusted value (SAS’s documented rule); SAS also leaves T&F’s third and fourth correlations (.089, .034) blank by an undocumented rule, where the app shows Lawley’s values. Not offered: tests of each pair by itself (no standard test exists; T&F 12.5.1), rotation of the canonical variates.',
   },
+  arima: {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook of Statistical Methods, section 6.4.4.10 (Box–Jenkins analysis of seasonal data, Series G, the airline model ARIMA(0,1,1)(0,1,1)12 of log passengers): MA −0.4018 (SE .0896), seasonal MA −0.5569 (.0731), residual SD .0367, log-likelihood 244.7, AIC −483.4, Box–Ljung Q 29.4935 on 28 df, every printed digit; the first forecast 450.7261 and all 24 forecast limits (rebuilt with NIST’s z = 1.645, within one unit of the last printed digit)',
+        test: 'src/rengine/timeseries.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Estimation: exact ML started from conditional sums of squares (R’s default), ML, or CSS. Forecasts of a logged series: median exp(μ) or mean exp(μ + SE²/2) with each step’s own forecast variance; NIST’s later point forecasts add half the one-step variance at every horizon (reproduced in the test, not offered), and its limits use z = 1.645 where the card uses the exact quantile. Not reproduced: NIST 6.4.4.9 (Series F, AR(2), Dataplot, method unstated): R’s CSS, ML and CSS-ML give φ1 −.340 to −.341 against the printed −.3198. Tabachnick & Fidell’s chapter 18 (time series) is an online chapter not available here, so its examples are not checked. Not offered: automatic order selection, transfer-function (dynamic regression) models with lags of the input, forecasts with interventions (they need the interventions’ future values).',
+  },
   loglinear: {
     verified: [
       {

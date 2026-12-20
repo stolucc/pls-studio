@@ -862,6 +862,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/timeseries': {
+    title:
+      'NIST/SEMATECH e-Handbook of Statistical Methods, section 6.4.4.10: Box–Jenkins analysis of seasonal data, the airline model, against its printed R output and forecasts',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'NIST/SEMATECH e-Handbook of Statistical Methods (2012), section 6.4.4.10, Box-Jenkins Analysis of Seasonal Data (Box & Jenkins 1970, Series G)',
+        url: 'https://www.itl.nist.gov/div898/handbook/pmc/section4/pmc44a.htm',
+      },
+    ],
+  },
   'rengine/multivariate': {
     title:
       'Tabachnick & Fidell (2013), chapters 9, 12 and 16: discriminant function analysis, canonical correlation and multiway frequency analysis, the small-sample and the large examples, against their SPSS and SAS output',

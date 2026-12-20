@@ -32,6 +32,7 @@ import networkR from './R/network.R?raw';
 import segmentR from './R/segment.R?raw';
 import testsR from './R/tests.R?raw';
 import multivariateR from './R/multivariate.R?raw';
+import timeseriesR from './R/timeseries.R?raw';
 import emmR from './R/emm.R?raw';
 import robustR from './R/robust.R?raw';
 import bayesR from './R/bayes.R?raw';
@@ -109,6 +110,7 @@ export const SOURCES = {
   network: networkR,
   tests: testsR,
   multivariate: multivariateR,
+  timeseries: timeseriesR,
   agreement: agreementR,
   nonparametric: nonparametricR,
   emm: emmR,

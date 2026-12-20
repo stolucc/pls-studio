@@ -240,6 +240,7 @@ button, input, select { font: inherit; color: inherit; }
 .field { display: grid; gap: 5px; margin-bottom: 10px; }
 .field > label { font-size: 12px; font-weight: 500; color: var(--text-2); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
 .segmented { display: flex; flex-wrap: wrap; background: var(--surface-3); border-radius: 8px; padding: 2px; gap: 2px; }
 .segmented button {

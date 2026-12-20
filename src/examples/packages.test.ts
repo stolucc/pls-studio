@@ -217,11 +217,11 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
     }
     for (const p of examplePanels(e))
       expect(panelColumns(p).length, e.id).toBeGreaterThanOrEqual(
-        ['freqtest', 'bbinomial', 'chart', 'customml'].includes(p.kind) ||
+        ['freqtest', 'bbinomial', 'chart', 'customml', 'arima'].includes(p.kind) ||
           (p as { type?: string }).type === 'one'
           ? 1
           : 2,
-      ); // (a binomial test, a one-sample t-test, a chart of one variable and a nominal custom likelihood have one column)
+      ); // (a binomial test, a one-sample t-test, a chart of one variable, a nominal custom likelihood and a time series have one column)
   }
 });
 

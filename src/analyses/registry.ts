@@ -105,6 +105,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   discrimAnalysis,
   cancorrAnalysis,
   loglinearAnalysis,
+  arimaAnalysis,
   customMlAnalysis,
   bmvregAnalysis,
   didAnalysis,
@@ -197,6 +198,7 @@ import { kmAnalysis } from './km';
 import { discrimAnalysis } from './discrim';
 import { cancorrAnalysis } from './cancorr';
 import { loglinearAnalysis } from './loglinear';
+import { arimaAnalysis } from './arima';
 import { metaSemAnalysis } from './metasem';
 import { semTreeAnalysis } from './semtree';
 import { plsMultilevelAnalysis } from './plsMultilevel';

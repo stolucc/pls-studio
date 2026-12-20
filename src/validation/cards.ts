@@ -202,6 +202,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch16-loglinear'],
     features: ['rengine/multivariate::multiway frequency'],
   },
+  arima: {
+    examples: ['nist-airline-arima'],
+    features: ['rengine/timeseries::NIST'],
+  },
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',

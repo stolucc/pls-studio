@@ -268,6 +268,7 @@ export type CardPanelKind =
   | 'discrim'
   | 'cancorr'
   | 'loglinear'
+  | 'arima'
   | 'correlation'
   | 'contingency'
   | 'freqtest'
@@ -1162,6 +1163,48 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       weights: '',
       se: 'model',
       cluster: '',
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'nist-airline-arima',
+    package: 'stats',
+    title: 'ARIMA: the airline model of monthly passengers (Box & Jenkins Series G)',
+    source:
+      'NIST/SEMATECH e-Handbook of Statistical Methods, section 6.4.4.10 (Box & Jenkins 1970, Series G; R’s AirPassengers)',
+    links: [
+      {
+        label: 'NIST e-Handbook 6.4.4.10',
+        url: 'https://www.itl.nist.gov/div898/handbook/pmc/section4/pmc44a.htm',
+      },
+      { label: '?arima', url: 'https://rdrr.io/r/stats/arima.html' },
+    ],
+    description:
+      'International airline passengers, monthly totals 1949–1960 (thousands). The log of the series, differenced once and once seasonally (period 12), is fitted with an MA(1) and a seasonal MA(1) term: Box and Jenkins’s airline model. The card shows the correlograms used to choose it, the estimates, the Ljung–Box test of the residuals and twelve forecasts with 90% limits. Opens its card on the Analyses tab.',
+    shows:
+      'Both moving-average terms are clearly needed: θ = −0.402 (SE 0.090) and Θ = −0.557 (SE 0.073); residual SD 0.0367, log-likelihood 244.7, AIC −483.4. The residuals look like white noise (Ljung–Box Q = 29.49 on 28 df, p = .39). The forecasts keep the seasonal shape: about 451 thousand for January 1961, 670 thousand for July.',
+    data: {
+      package: 'stats',
+      name: 'AirPassengers (Box & Jenkins Series G)',
+      file: 'examples/timeseries/airline.csv',
+    },
+    constructs: [],
+    paths: [],
+    tags: ['Time series'],
+    panel: {
+      kind: 'arima',
+      series: 'passengers',
+      transform: 'log',
+      order: [0, 1, 1],
+      seasonal: [0, 1, 1],
+      period: 12,
+      mean: false,
+      method: 'CSS-ML',
+      interventions: [],
+      h: 12,
+      level: 90,
+      backtransform: 'mean',
+      lags: 30,
     },
     settings: CB('ML'),
   },
@@ -5141,6 +5184,11 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
         .flatMap((e) => namesIn(parseExpr(e.replace(/\b(exp|log|sqrt)\s*\(/g, '('))))
         .filter((n) => !pars.has(n) && !['exp', 'log', 'sqrt'].includes(n));
       return [...new Set([...o.outcomes, ...used])];
+    }
+    // (ARIMA: the series and its intervention columns)
+    case 'arima': {
+      const o = panelPreset(p) as { series?: string; interventions?: string[] };
+      return [o.series ?? '', ...(o.interventions ?? [])].filter(Boolean);
     }
     // (loglinear: its factors and counts; its model's terms name only those factors)
     case 'loglinear': {
