@@ -326,6 +326,19 @@ export const BYRNE_ELEMIND_GROUPS = byrneData(
   },
 );
 
+/** Chapter 10: 193 grade-7 students, four self-concept traits (social, academic, English, mathematics) each rated by
+ *  four methods (self, teacher, parent, peer): free format. */
+export const BYRNE_IND7MT = byrneData(
+  'ind7mt.DAT',
+  ['SC', 'AC', 'EC', 'MC'].flatMap((t) => ['SELF', 'TCH', 'PAR', 'PEER'].map((m) => `${t}${m}`)),
+);
+
+/** Byrne's chapter 12 data: 5,482 respondents in 27 countries, the 18 items of the Family Values (FV) Scale. */
+export const BYRNE_FVSCALE = byrneData('FVScale.DAT', [
+  'COUNTRY',
+  ...Array.from({ length: 18 }, (_, j) => `FV${j + 1}`),
+]);
+
 /** Byrne's chapter 6 data: 1,430 secondary teachers, 32 indicators of 12 constructs of burnout and its organisational causes. */
 export const BYRNE_ALLSEC = byrneData('allsecondary.DAT', [
   ...['ROLEA1', 'ROLEA2', 'ROLEC1', 'ROLEC2', 'WORK1', 'WORK2', 'CCLIM1', 'CCLIM2', 'CCLIM3'],
@@ -439,6 +452,8 @@ export const BYRNE_SOURCES: RemoteData[] = [
   BYRNE_MBI_GROUPS,
   BYRNE_SDQ_GROUPS,
   BYRNE_ELEMIND_GROUPS,
+  BYRNE_IND7MT,
+  BYRNE_FVSCALE,
 ];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */

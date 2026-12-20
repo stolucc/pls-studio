@@ -17,12 +17,19 @@ export type FitHelpId =
   | 'baselineDf'
   | 'cfi'
   | 'tli'
+  | 'nfi'
+  | 'rfi'
+  | 'ifi'
   | 'rmsea'
   | 'rmseaCi'
   | 'rmseaP'
   | 'scaledIncremental'
   | 'rmseaScaled'
   | 'srmr'
+  | 'srmrNoMean'
+  | 'gfi'
+  | 'agfi'
+  | 'hoelter'
   | 'logl'
   | 'aic'
   | 'bic'
@@ -154,6 +161,33 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `In the robust column, the robust TLI (Brosseau-Liard & Savalei 2014) is the one to report. ${GUIDANCE}`,
     sources: ['tucker1973', 'hu1999', 'brosseau2014', 'marsh2004rules'],
   },
+  nfi: {
+    title: 'NFI (normed fit index, Bentler–Bonett Δ1)',
+    measures:
+      'The share of the baseline model’s χ² that the model removes: (χ²_baseline − χ²) / χ²_baseline (Bentler & Bonett 1980; Bollen 1989, p. 270).',
+    read: 'Higher is better, at most 1.',
+    cutoff: 'Older work used ≥ .90; it rises with sample size, so CFI is preferred.',
+    caveat: `It is biased downwards in small samples and does not reward parsimony. ${GUIDANCE}`,
+    sources: ['bentler1980', 'bollen1989book'],
+  },
+  rfi: {
+    title: 'RFI (relative fit index, Bollen’s ρ1)',
+    measures:
+      'Like NFI, but compares χ²/df of the model and the baseline: 1 − (χ²/df) / (χ²_baseline/df_baseline) (Bollen 1986).',
+    read: 'Higher is better, at most 1.',
+    cutoff: 'No widely accepted cutoff; older work used ≥ .90.',
+    caveat: `Its mean still depends on sample size. ${GUIDANCE}`,
+    sources: ['bollen1986', 'bollen1989book'],
+  },
+  ifi: {
+    title: 'IFI (incremental fit index, Bollen’s Δ2)',
+    measures:
+      'NFI with the model’s expected χ² (its df) taken out of the denominator: (χ²_baseline − χ²) / (χ²_baseline − df) (Bollen 1989).',
+    read: 'Higher is better. It can exceed 1 when χ² is below its df.',
+    cutoff: '≥ .95, as for CFI.',
+    caveat: GUIDANCE,
+    sources: ['bollen1989ifi', 'bollen1989book'],
+  },
   rmsea: {
     title: 'RMSEA (root mean square error of approximation)',
     measures:
@@ -224,6 +258,42 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
       `Look at the largest residuals (Residuals tab) to see where the misfit is. ${GUIDANCE}`,
     sources: ['hu1999', 'marsh2004rules', 'mcneish2023'],
     dynamic: true,
+  },
+  srmrNoMean: {
+    title: 'SRMR over the covariances only',
+    measures:
+      'Bentler’s SRMR without the means: the average standardised residual of the variances and covariances alone, as EQS and LISREL print it for a model with means (Hancock, Harring & Lawrence 2013, p. 317). The SRMR row above counts the mean residuals too, as lavaan does.',
+    read: 'Lower is better; 0 is perfect fit.',
+    cutoff: '≤ .08 (Hu & Bentler 1999).',
+    caveat: `Shown for models with a mean structure, to compare with EQS or LISREL output. ${GUIDANCE}`,
+    sources: ['hu1999', 'hancock2013growth'],
+  },
+  gfi: {
+    title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
+    measures:
+      'The share of the observed (co)variances the model reproduces, by the estimator’s own fit function: ML, GLS or ULS (Bollen 1989, pp. 276–277).',
+    read: 'Higher is better, at most 1.',
+    cutoff: 'Older work used ≥ .90; it rises with sample size and the number of variables.',
+    caveat: `Reported for comparison with LISREL output; most guidance now prefers CFI, RMSEA and SRMR. ${GUIDANCE}`,
+    sources: ['bollen1989book'],
+  },
+  agfi: {
+    title: 'AGFI (adjusted goodness-of-fit index)',
+    measures:
+      'GFI adjusted for degrees of freedom: 1 − p(p + 1) / (2 df) · (1 − GFI) (Bollen 1989, p. 277).',
+    read: 'Higher is better; it can be negative for badly fitting models with few df.',
+    cutoff: 'Older work used ≥ .90.',
+    caveat: `As GFI, it depends on sample size. ${GUIDANCE}`,
+    sources: ['bollen1989book'],
+  },
+  hoelter: {
+    title: 'Hoelter’s critical N',
+    measures:
+      'The sample size at which the model’s χ² would just reach significance at α: (N − 1) χ²_crit / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277).',
+    read: 'Higher is better: the χ² test would reject the model only in samples larger than this.',
+    cutoff: 'Hoelter suggested ≥ 200.',
+    caveat: `It depends on N and on χ², so it inherits the χ² test’s sensitivity to sample size; it is not a test of fit on its own. ${GUIDANCE}`,
+    sources: ['hoelter1983', 'bollen1989book'],
   },
   logl: {
     title: 'Log-likelihood',
@@ -312,12 +382,20 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'df (baseline)': 'baselineDf',
   CFI: 'cfi',
   TLI: 'tli',
+  NFI: 'nfi',
+  RFI: 'rfi',
+  IFI: 'ifi',
   RMSEA: 'rmsea',
   'RMSEA 90% CI': 'rmseaCi',
   'p (RMSEA ≤ .05)': 'rmseaP',
   'CFI / TLI (scaled)': 'scaledIncremental',
   'RMSEA (scaled)': 'rmseaScaled',
   SRMR: 'srmr',
+  'SRMR (covariances only)': 'srmrNoMean',
+  GFI: 'gfi',
+  AGFI: 'agfi',
+  'Hoelter’s CN (α = .05)': 'hoelter',
+  'Hoelter’s CN (α = .01)': 'hoelter',
   'Log-likelihood': 'logl',
   AIC: 'aic',
   BIC: 'bic',

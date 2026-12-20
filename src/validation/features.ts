@@ -31,6 +31,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   // Examples: graded per example with verify().
   'examples/bollen': 'examples',
   'examples/bollen1989': 'examples',
+  'examples/bollenFit': 'examples',
   'examples/bollencurran': 'examples',
   'examples/brown': 'examples',
   'examples/builtin': 'examples',
@@ -104,6 +105,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/model.flora': 'examples',
   'examples/cards/dfi': 'examples',
   'examples/cards/validity': 'examples',
+  'examples/cards/muml': 'examples',
   'examples/cards/scoretest': 'examples',
   'examples/cards/lcs': 'examples',
   'examples/cards/hypotheses': 'examples',
@@ -846,6 +848,45 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Raudenbush, S. W. (2009). Analyzing effect sizes: random-effects models. In The Handbook of Research Synthesis and Meta-Analysis (2nd ed.), Tables 16.1–16.2 (the book’s values as quoted in Viechtbauer’s reproduction)',
         url: 'https://www.metafor-project.org/doku.php/analyses:raudenbush2009',
+      },
+    ],
+  },
+  'examples/hancockHarring2013': {
+    title:
+      'Hancock, Harring & Lawrence (2013), Hancock & Mueller ch. 8: linear latent growth of math proficiency (EQS/LISREL)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Hancock, G. R., Harring, J. R., & Lawrence, F. R. (2013). Using latent growth modeling to evaluate longitudinal change. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 309–341): p. 317',
+      },
+    ],
+  },
+  'examples/rigdon2013': {
+    title:
+      'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Rigdon, E. E. (2013). Partial least squares path modeling. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 81–116): Tables 3.2 to 3.5 and p. 101',
+      },
+    ],
+  },
+  'rengine/finneyDistefano': {
+    title:
+      'Finney & DiStefano (2013), Hancock & Mueller ch. 11: skewness, kurtosis, Pearson and polychoric correlations of two Likert items',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['psych', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Finney, S. J., & DiStefano, C. (2013). Nonnormal and categorical data in structural equation modeling. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 439–492): Tables 11.1 and 11.3 and p. 458',
       },
     ],
   },

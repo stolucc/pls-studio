@@ -144,6 +144,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
       guidedinvariance: 'group',
       scoretest: 'covariate',
       lsem: 'moderator',
+      muml: 'cluster',
     };
     if (
       [

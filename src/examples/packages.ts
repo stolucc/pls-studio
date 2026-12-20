@@ -304,6 +304,7 @@ export type CardPanelKind =
   | 'cvi'
   | 'methodvariance'
   | 'mtmm'
+  | 'muml'
   | 'cmvbias'
   | 'rmseasmalldf'
   | 'classenum'
@@ -404,6 +405,8 @@ export interface PackageExample {
   likelihood?: 'wishart';
   /** CB-SEM, ML: also LISREL 8's indices from the normal-theory WLS χ² (C2). */
   lisrelC2?: true;
+  /** CB-SEM, ULS: LISREL's weighting of the covariances (each twice). */
+  ulsWeights?: 'lisrel';
   /** CB-SEM, WLSMV: Mplus 5's mean- and variance-adjusted test with estimated df. */
   wlsmvTest?: 'meanVariance';
   /** CB-SEM, WLSMV: Mplus's test statistic (lavaan mimic = "Mplus"), where the example compares Mplus's χ². */
@@ -989,6 +992,45 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       covariates: ['x1', 'x2'],
       timeVarying: items('c', 4),
     },
+    settings: CB('ML'),
+  },
+  {
+    id: 'hancock-harring-linear-growth',
+    package: 'lavaan',
+    title:
+      'Linear latent growth: math proficiency from grade 9 to 12 (Hancock, Harring & Lawrence 2013)',
+    source:
+      'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), Structural Equation Modeling: A Second Course (2nd ed.), ch. 8, pp. 316–318 and Appendix',
+    links: [
+      {
+        label: 'Hancock & Mueller (2013), SEM: A Second Course',
+        url: 'https://www.infoagepub.com/products/Structural-Equation-Modeling-2nd-Edition',
+      },
+      { label: '?growth (lavaan)', url: 'https://rdrr.io/cran/lavaan/man/growth.html' },
+    ],
+    description:
+      'A standardised math test given to the same 1,000 girls in grades 9, 10, 11 and 12 (the chapter’s hypothetical data). A linear growth model: the intercept factor has loadings 1 at every grade, the slope factor 0, 1, 2 and 3, the measures’ intercepts are held at 0 so the two factors’ means carry the average trajectory, and the factors’ variances and covariance describe how girls differ. Fitted with N − 1 (the Wishart likelihood), as EQS and LISREL in the chapter’s appendix. The data are 1,000 cases drawn so that their means and covariance matrix are those the chapter prints (scripts/validation/hancockHarring2013.R).',
+    shows:
+      'The chapter’s estimates (p. 317): intercept mean 32.863 (z 76.35), slope mean 3.654 (z 34.48), intercept variance 148.71 (z 17.48), slope variance 3.61 (z 4.97) and their covariance −7.21 (z −3.95): girls start at different levels and grow at different rates, and those who start higher grow a little more slowly. SRMR .010 is the row “SRMR (covariances only)”, as EQS prints it; lavaan’s SRMR with the means is .012.',
+    data: {
+      package: 'lavaan',
+      name: 'Hancock, Harring & Lawrence (2013), math proficiency of 1,000 girls (the chapter’s moments)',
+      file: 'examples/hancockharring/math-proficiency.csv',
+    },
+    constructs: [],
+    paths: [],
+    syntax: [
+      'Intercept =~ 1*math9 + 1*math10 + 1*math11 + 1*math12',
+      'Slope =~ 0*math9 + 1*math10 + 2*math11 + 3*math12',
+      'math9 ~ 0*1',
+      'math10 ~ 0*1',
+      'math11 ~ 0*1',
+      'math12 ~ 0*1',
+      'Intercept ~ 1',
+      'Slope ~ 1',
+      'Intercept ~~ Slope',
+    ].join('\n'),
+    likelihood: 'wishart',
     settings: CB('ML'),
   },
   {
@@ -1837,6 +1879,29 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       ['sympathy', 'helping'],
       ['anger', 'helping'],
     ],
+    settings: CB('ML'),
+  },
+  {
+    id: 'bollen-sympathy-anger',
+    package: 'MIIVsem',
+    title: 'Sympathy and anger: Bollen’s overall fit measures (Bollen 1989, ch. 7)',
+    source: 'MIIVsem, ?reisenzein1986',
+    links: [
+      { label: '?reisenzein1986', url: 'https://rdrr.io/cran/MIIVsem/man/reisenzein1986.html' },
+      {
+        label: 'Bollen (1989), Structural Equations with Latent Variables',
+        url: 'https://doi.org/10.1002/9781118619179',
+      },
+    ],
+    description:
+      'Reisenzein’s (1986) sympathy and anger items (N = 138), the two-factor CFA Bollen uses in chapter 7 to illustrate the overall fit measures: χ² 9.6 on 8 df, Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94 and Hoelter’s critical N 222. With N − 1 as LISREL (the Wishart likelihood).',
+    shows:
+      'The fit table gives every measure Bollen lists: χ² 9.58 on 8 df, NFI .98, IFI 1.00, RFI .96, TLI .99, GFI .98, AGFI .94, and Hoelter’s critical N 222.7 at α = .05, an excellent fit for N = 138.',
+    data: { package: 'MIIVsem', name: 'reisenzein1986' },
+    tags: ['CFA', 'Textbook example'],
+    constructs: [f('sympathy', ['Z5', 'Z6', 'Z7']), f('anger', ['Z8', 'Z9', 'Z10'])],
+    paths: [],
+    likelihood: 'wishart',
     settings: CB('ML'),
   },
   {
@@ -5044,6 +5109,11 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
       const o = panelPreset(p) as { items?: string[]; cluster?: string };
       return [...(o.items ?? []), ...(o.cluster ? [o.cluster] : [])];
     }
+    // (the two-level CFA card: the cluster column; its factors are the diagram's, `between` is a choice)
+    case 'muml': {
+      const o = panelPreset(p) as { cluster?: string };
+      return o.cluster ? [o.cluster] : [];
+    }
     case 'glmm':
       return glmmColumns(p);
     // (with repeated measures in columns: the measures and the time-varying covariates' columns, not the names they create)
@@ -5364,6 +5434,7 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(ex.ulsWeights ? { ulsWeights: ex.ulsWeights } : {}),
     ...(ex.wlsmvTest ? { wlsmvTest: ex.wlsmvTest } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
@@ -5442,6 +5513,7 @@ function fromSyntax(ex: PackageExample): ModelState {
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(ex.ulsWeights ? { ulsWeights: ex.ulsWeights } : {}),
     ...(ex.wlsmvTest ? { wlsmvTest: ex.wlsmvTest } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),

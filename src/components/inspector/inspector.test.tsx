@@ -195,6 +195,35 @@ describe('Inspector markup', () => {
     expect(useStore.getState().model.lisrelC2).toBeUndefined();
   });
 
+  it('ULS offers LISREL’s weighting, which reaches the lavaan request and the built-in engine; ML does not offer it', () => {
+    const label = 'ULS as LISREL and EQS';
+    expect(show({ method: 'cbsem', estimator: 'ML' }, [])).not.toContain(label);
+    useStore.getState().newProject();
+    useStore.setState({
+      model: { ...model, ordered: [] },
+      data,
+      settings: { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ULS' },
+      selection: { nodes: [], edges: [] },
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<Inspector />));
+    const box = [...host.querySelectorAll('label.check')]
+      .find((l) => l.textContent!.includes(label))!
+      .querySelector('input')!;
+    expect(box.checked).toBe(false);
+    act(() => box.click());
+    act(() => root.unmount());
+    const m = useStore.getState().model;
+    expect(m.ulsWeights).toBe('lisrel');
+    expect(toSpec(m).ulsWeights).toBe('lisrel');
+    const req = cbRequest(data, toSpec(m), 'casewise', 'ULS') as { model: { ulsWeights?: string } };
+    expect(req.model.ulsWeights).toBe('lisrel');
+    // (both engines against Bollen's ULS column: src/examples/bollen1989.test.ts, bollenFit.webr.test.ts)
+    useStore.getState().setUlsWeights(false);
+    expect(useStore.getState().model.ulsWeights).toBeUndefined();
+  });
+
   it('MLM, MLMV and MLR offer the fit as Mplus prints it, which reaches the lavaan request; ML does not offer it', () => {
     const ml = show({ method: 'cbsem', estimator: 'ML' }, []);
     expect(ml).not.toContain('Fit as Mplus');

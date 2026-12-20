@@ -17,6 +17,7 @@ import {
   type Settings,
 } from '../model/project';
 import { covFromCor } from './kline';
+import { makePoldemExample } from './poldem';
 import type { BuiltinExample } from './textbook';
 
 const C = (name: string, indicators: string[], extra: Partial<Construct> = {}): Construct => ({
@@ -338,6 +339,67 @@ export function makeDemocracyCfaExample(
     model,
     settings,
   );
+}
+
+// ---- McDonald and Clelland (1984): union sentiment of southern nonunion textile workers (ch. 4; N = 173)
+// y1 deference (submissiveness) to managers, y2 support for labor activism, y3 sentiment towards unions,
+// x1 years worked in the textile mill, x2 age. Table 4.3 fits it by ML, GLS and ULS.
+export const UNION_NAMES = ['deference', 'activism', 'sentiment', 'years', 'age'];
+export const UNION_S = lowerToFull(
+  [
+    14.61, -5.25, 11.017, -8.057, 11.087, 31.971, -0.482, 0.677, 1.559, 1.021, -18.857, 17.861,
+    28.25, 7.139, 215.662,
+  ],
+  5,
+);
+export function makeUnionExample(settings: Settings): BuiltinExample {
+  const [deference, activism, sentiment, years, age] = UNION_NAMES.map((n) => C(n, [n]));
+  // Years and age are exogenous with free variances and covariance (the book's Φ); the disturbances are uncorrelated.
+  const model: ModelState = {
+    constructs: [years, age, deference, activism, sentiment],
+    paths: [
+      P(age, deference),
+      P(deference, activism),
+      P(age, activism),
+      P(deference, sentiment),
+      P(activism, sentiment),
+      P(years, sentiment),
+    ],
+    moderations: [],
+  };
+  return finish(
+    'Union sentiment of textile workers (McDonald & Clelland 1984)',
+    { names: UNION_NAMES, cols: [], moments: { S: UNION_S, n: 173 } },
+    `${BOLLEN}, ch. 4: covariance matrix`,
+    model,
+    settings,
+  );
+}
+
+// ---- Industrialisation and political democracy, 1960 to 1965 (ch. 8; N = 75): the panel model with the
+// loadings of each democracy indicator equal over the waves and six error covariances (Tables 8.3 and 8.4).
+export function makeDemocracyPanelExample(settings: Settings): BuiltinExample {
+  const base = makePoldemExample(settings);
+  const labels: Record<string, Record<string, string>> = {
+    dem60: { y2: 'a', y3: 'b', y4: 'c' },
+    dem65: { y6: 'a', y7: 'b', y8: 'c' },
+  };
+  const constructs = base.model.constructs.map((c) =>
+    labels[c.name] ? { ...c, loadingLabels: labels[c.name] } : c,
+  );
+  return {
+    name: 'Industrialisation and political democracy, loadings equal over time (Bollen 1989, ch. 8)',
+    data: base.data,
+    info: base.info,
+    model: { ...base.model, constructs, likelihood: 'wishart' },
+    settings: {
+      ...base.settings,
+      method: 'cbsem',
+      estimator: 'ML',
+      consistent: false,
+      engine: 'r',
+    },
+  };
 }
 
 // ---- Cermak: perceived air quality, a one-factor CFA that fits poorly (ch. 7; N = 57)

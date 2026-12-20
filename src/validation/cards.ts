@@ -71,7 +71,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   screen: ft('rengine/screen::distributions', 'analyses/cards'),
   explore: {
     examples: ['nortest-toothgrowth'],
-    features: ['rengine/explore', 'analyses/charts::density and Q-Q', 'rengine/nist::univariate'],
+    features: [
+      'rengine/explore',
+      'analyses/charts::density and Q-Q',
+      'rengine/nist::univariate',
+      'rengine/finneyDistefano::skewness',
+    ],
     note: 'Descriptives against psych::describe(type = 2), quantile(type = 7 and 6), shapiro.test, nortest and table() (scripts/validation/explore.R); the density and Q-Q plots against bw.nrd0, the exact Gaussian kernel estimate, qqnorm and qqline (scripts/validation/charts.R).',
   },
   missingdata: { examples: ['mplus-ex11.2', 'misty-airquality-mcar'] },
@@ -235,7 +240,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'correlation:polychoric': {
     title: 'Polychoric correlations',
-    features: ['rengine/correlationPolychoric'],
+    features: ['rengine/correlationPolychoric', 'rengine/finneyDistefano::polychoric'],
   },
   contingency: {
     examples: ['stats-contingency-party', 'stats-contingency-job', 'stats-mcnemar-performance'],
@@ -542,6 +547,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R).',
   },
   efa2l: ex('mplus-ex4.5', 'lavaan-efa2l-twolevel'),
+  muml: {
+    examples: ['byrne-ch12-muml'],
+    note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
+  },
   cmb: {},
   'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
   'cmb:vif': { title: 'Full-collinearity VIFs (Kock)', examples: ['seminr-corprep-cmb'] },
@@ -1214,6 +1223,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'nls-growth-distal-final',
       'nls-growth-exponential',
       'nls-growth-quadratic',
+      'hancock-harring-linear-growth',
     ],
     features: ['rengine/longitudinal::growth matches lavaan', 'rengine/longitudinal::time-varying'],
   },
@@ -1248,6 +1258,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/published',
       'rengine/pls::reproduces the reference',
       'rengine/pls::sum-score',
+      'examples/rigdon2013',
     ],
   },
   'model:plsc': {
@@ -1447,8 +1458,43 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex9.1a', 'mplus-ex9.6'],
     features: ['rengine/lavaan'],
   },
-  'model:cbsem:estimator:GLS': { title: 'CB-SEM, GLS', features: ['rengine/lavaan'] },
-  'model:cbsem:estimator:ULS': { title: 'CB-SEM, ULS', features: ['rengine/lavaan'] },
+  'model:cbsem:estimator:GLS': {
+    title: 'CB-SEM, GLS',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:estimator:ULS': {
+    title: 'CB-SEM, ULS',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:ulsWeights': {
+    title:
+      'CB-SEM, ULS as LISREL and EQS (each covariance weighted twice; lavaan and the built-in engine)',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:gfi': {
+    title:
+      'CB-SEM, Jöreskog and Sörbom’s GFI and AGFI (ML, GLS, ULS; lavaan and the built-in engine)',
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:srmrNoMean': {
+    title: 'CB-SEM, the SRMR over the covariances only (EQS and LISREL), for a model with means',
+    examples: ['hancock-harring-linear-growth'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:hoelter': {
+    title: 'CB-SEM, Hoelter’s critical N (α = .05 and .01)',
+    examples: ['bollen-sympathy-anger'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:incremental': {
+    title: 'CB-SEM, NFI (Δ1), RFI (ρ1) and IFI (Δ2)',
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
+    features: ['rengine/lavaan'],
+  },
   'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },
   'model:cbsem:estimator:WLSMV': {
     title: 'CB-SEM, WLSMV (ordinal indicators)',

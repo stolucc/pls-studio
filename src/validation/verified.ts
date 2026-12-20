@@ -313,6 +313,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  muml: {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 12, Tables 12.3–12.6 (Mplus, ESTIMATOR = MUML): χ² 1245.684 on 150 df, CFI, TLI, RMSEA and its interval, SRMR within and between, every estimate, SE and standardised value of both levels, the quasi-average cluster size 201.354',
+        test: 'src/examples/cards/muml.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan has no MUML estimator: the card fits Muthén’s (1994) two-group form (S_PW and S_B, the between part through phantom variables scaled by √c), Wishart likelihood, and reports χ² as Mplus does, (N − G) F_W + G F_B (Mplus’s convention, found by reproducing Table 12.4; Muthén 1994 gives the fitting function only). z values differ from Byrne’s in the third decimal (e.g. 36.369 against 36.372): Mplus’s standard errors differ in the fifth significant digit by a convention not documented. Between FV18 on F1 is 1.0915 here, printed 1.092 (a rounding boundary). The ICCs are Muthén’s (1994) estimates, (S_B − S_PW) / c over the total; Mplus’s Table 12.3 values are .003 to .030 higher (FV1 .405 against .412), and neither these, the two-level ML ICCs (lavaan, .396) nor ten other variants reproduce them: not ticked.',
+  },
   methodvariance: {
     verified: [
       {
@@ -783,6 +794,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 6.1: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch6.webr.test.ts',
       },
+      {
+        citation:
+          'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 8, p. 317 (linear growth of 1,000 girls’ math proficiency, EQS/LISREL with N − 1, on data with the printed moments exactly): the growth factors’ means, variances and covariance and all five z values (variances within 1 part in 2,000, a convergence difference; z ±.002), SRMR .010 over the covariances, the RMSEA interval .000 to .056. The printed RMSEA .027 is not reproduced (.026 by every convention) (added 2026-12-20)',
+        test: 'src/examples/hancockHarring2013.webr.test.ts',
+      },
     ],
   },
   gmm: {
@@ -827,6 +843,11 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)',
         test: 'src/rengine/published.webr.test.ts',
+      },
+      {
+        citation:
+          'Rigdon (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Tables 3.3 to 3.5 (SmartPLS 2, path weighting, on data with Table 3.2’s moments exactly): Mode A and Mode B R², the four paths, each construct’s communality, the proxy correlations, every Mode B weight and every Mode A loading and weight, to the printed three decimals ±.0015 (the matrix is printed to three decimals); the built-in engine. The chapter’s PLS redundancies (.207, .312; .229, .281) are not its stated product of communality and R² and are not reproduced',
+        test: 'src/examples/rigdon2013.webr.test.ts',
       },
     ],
   },
@@ -1097,6 +1118,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Median CI: from the pointwise interval of the curve (Brookmeyer–Crowley, survfit); SPSS prints median ± 1.96·SE instead (control 0.434 to 5.566), not offered. The restricted mean survival time (SPSS’s Mean) is not offered.',
   },
+  sempower: {
+    verified: [
+      {
+        citation:
+          'Hancock & French (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 4.1: the N the α = .05 test of not-close fit (ε0 = .05) needs for power .70, .80 and .90 at ε1 = .00, .02 and .04, and Table 4.2’s df = 1 column (the noncentrality for power .10 to .95: 7.85 at .80), every printed N for df 5 to 250 (eleven rows) except the column ε1 = .04, power .90 from df 70 on, where the book is wrong (df 70: 1,236 printed, 1,436 by MacCallum, Browne & Sugawara’s formula; df 250: 450 for 511)',
+        test: 'src/rengine/power.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The test of close fit (H0: ε ≤ ε0) or of not-close fit (H0: ε ≥ ε0, Hancock & Freeman 2001); N from the noncentral χ² with (N − 1) df ε², as MacCallum et al. (1996) and semTools; Preacher & Coffman’s online utility gives one more case in some settings (df 8, ε1 .02, power .80: 1,182 against 1,181).',
+  },
   explore: {
     verified: [
       {
@@ -1104,9 +1136,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST StRD univariate summary statistics (Michelso, Mavro, Lew, PiDigits, NumAcc4; certified): n, mean to 12 digits and SD (divisor n − 1) to 9 digits, 8 for NumAcc4 where the inputs themselves are not exact in binary',
         test: 'src/rengine/nist.webr.test.ts',
       },
+      {
+        citation:
+          'Finney & DiStefano (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 11.1 (two self-esteem items, N = 120, cases from Table 11.3): skewness −.812 and −.514, kurtosis .154 and −.726, every printed digit (SPSS’s G1 and G2, psych type 2)',
+        test: 'src/rengine/finneyDistefano.webr.test.ts',
+      },
     ],
     alternatives:
-      'Verified: n, mean and SD. Skewness/kurtosis (psych type 2 = SPSS/SAS G1/G2) and quantiles (types 6 and 7) are checked against R only; second pass needs a textbook source (Joanes & Gill 1998, Hyndman & Fan 1996).',
+      'Verified: n, mean, SD, and skewness and kurtosis (psych type 2 = SPSS’s and SAS’s G1 and G2; types 1 and 3, the moment and MINITAB/BMDP forms, differ: −.802 and −.792 for the same item). Quantiles (types 6 and 7) are checked against R only.',
   },
   ttest: {
     verified: [
@@ -1213,6 +1250,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'correlation:polychoric': {
+    verified: [
+      {
+        citation:
+          'Finney & DiStefano (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., p. 458 (Table 11.3’s two self-esteem items, N = 120): the polychoric correlation .649, beside the Pearson .551, to the printed digits',
+        test: 'src/rengine/finneyDistefano.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The two-step estimate (thresholds from each item’s margins, then the correlation: lavaan’s lavCor, Olsson 1979), as the chapter; the joint maximum likelihood estimate differs slightly.',
+  },
   'correlation:pearson': {
     verified: [
       {
@@ -1222,7 +1270,7 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'Verified independently: r. The t-test of r, the Fisher-z interval and Spearman/Kendall/polychoric still against R only.',
+      'Verified independently: r (and the polychoric correlation: correlation:polychoric). The t-test of r, the Fisher-z interval and Spearman/Kendall still against R only.',
   },
   contingency: {
     verified: [
@@ -1464,6 +1512,83 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'The RMSEA interval of a robust χ²: Mplus’s (the scaled χ² taken as an ordinary noncentral χ²) or lavaan’s robust one (Savalei). The SRMR: Bentler’s (residual covariances over the observed standard deviations; lavaan, EQS, and Mplus with the expected information) or Mplus’s with the observed information (correlation residuals, means counted).',
+  },
+  'model:cbsem:estimator:GLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, Table 4.3 (union sentiment, LISREL VI on the printed matrix): every GLS estimate to the printed three decimals (φ11 1.014, ψ33 19.343), χ² 1.25 on 3 df; Table 8.3 (the democracy panel, on lavaan’s PoliticalDemocracy): γ11 1.81 (.45), γ21 .72, β21 .80, λ6 2.24, λ7 1.89, χ² 38.6 on 38 df, in lavaan and the built-in engine',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bollen’s GLS AGFI (.85 printed) is not reproduced: the LISREL formula gives .835 from GLS .905 (GFI printed .91); his GLS normed and nonnormed indices (Δ1 1.00, ρ1 .99) are not reproduced from the GLS χ² against the GLS baseline either (unrecorded baseline).',
+  },
+  'model:cbsem:estimator:ULS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 4.3 and Table 8.3: ULS estimates as LISREL computes them (see model:cbsem:ulsWeights); with lavaan’s equal weights the same models give γ31 1.326 and φ11 .821 (the book 1.332 and .774). From a covariance matrix lavaan 0.7 needs the asymptotic covariance of the moments for ULS standard errors: the app passes the normal-theory one (before 2026-12-20 every ULS fit to a matrix stopped with an error); the standard errors and Browne’s residual χ² agree with the built-in engine',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'ULS weighting: lavaan’s (variances and covariances alike) or LISREL’s and EQS’s ½ tr[(S − Σ)²] (each covariance twice): model:cbsem:ulsWeights. Standard errors: the normal-theory sandwich (lavaan robust.sem.nt, the built-in engine); LISREL prints none for ULS in Bollen’s tables.',
+  },
+  'model:cbsem:ulsWeights': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 4.3 (union sentiment, ULS column): γ12 −.087, γ22 .058, γ31 1.332, β21 −.284, β31 −.192, β32 .846, ψ11 12.959, ψ33 18.838, φ11 .774, φ21 7.139 to the printed three decimals (ψ22 8.479 against 8.475, LISREL VI’s convergence); Table 8.3 (democracy panel, ULS): λ6 2.06, λ7 1.62, γ11 1.32, γ21 .41, β21 .92; in lavaan (WLS with the weights, then ULS’s standard errors and test at those estimates) and the built-in engine (option added 2026-12-20)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s ULS (all moments weighted alike, the default) or LISREL’s and EQS’s (Bollen 1989, p. 111). They agree when the model fits the variances exactly.',
+  },
+  'model:cbsem:gfi': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 8.4 (democracy panel): ML GFI .92, AGFI .86; GLS GFI .91; ULS GFI .99, AGFI .99; ch. 9 (the MIMIC model of subjective status): GFI .98, AGFI .91; in lavaan and the built-in engine (added 2026-12-20). lavaan 0.7.3’s own fitMeasures() gfi gives 1.000 for models with residual covariances (its AGFI is right): the app computes both from the fitted matrices',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bollen’s GLS AGFI .85 is not reproduced (.835 by the LISREL formula from GFI .905).',
+  },
+  'model:cbsem:srmrNoMean': {
+    verified: [
+      {
+        citation:
+          'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 8, p. 317: SRMR .010 for the linear growth model (EQS); lavaan’s SRMR with the means is .012 (added 2026-12-20)',
+        test: 'src/examples/hancockHarring2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
+  },
+  'model:cbsem:hoelter': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), p. 282 (Reisenzein’s sympathy and anger CFA, N = 138, MIIVsem’s reisenzein1986): CN 222 at α = .05 (the app 222.7, (N − 1) χ²_crit / χ² + 1 from the Wishart χ² 9.58), with Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94, χ²/df 1.2 and the standardised χ² 0.4 (added 2026-12-20)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'From the χ² shown and N − 1 (LISREL’s χ² = (N − 1) F); with lavaan’s default χ² (N F) the same model gives 221.1. Bollen prints whole cases (222 for 222.7).',
+  },
+  'model:cbsem:incremental': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 8.4 (democracy panel, ML): Δ1 (NFI) .95, Δ2 (IFI) 1.00, ρ1 (RFI) .92, ρ2 (TLI) 1.00; ch. 9 (MIMIC): Δ1 .93, Δ2 .94, ρ1 .83, ρ2 .85, with the baseline’s exogenous covariance free (356.34 on 9 df against the book’s 355.59 from the printed matrix)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'From the minimum fit χ² and the baseline of uncorrelated variables (exogenous observed covariances free, as lavaan and Bollen ch. 9); not from a robust χ².',
   },
   'model:cbsem:lisrelC2': {
     verified: [

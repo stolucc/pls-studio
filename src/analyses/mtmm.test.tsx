@@ -52,13 +52,21 @@ describe('multitrait-multimethod card', () => {
         methods: [{ name: 'I', indicators: ['PARI', 1] }, 'junk'],
         reference: 3,
         methodLoadings: 'equal',
+        zeroResiduals: ['PARI', 7],
+        fitAs: 'eqs',
       }),
     ).toEqual({
       traits: ['PAR'],
       methods: [{ name: 'I', indicators: ['PARI'] }],
       reference: '',
       methodLoadings: 'free',
+      zeroResiduals: ['PARI'],
+      fitAs: 'lisrel',
     });
+    // (a project saved before the options: LISREL's fit, no residual held)
+    expect(
+      mt.parseOptions({ traits: [], methods: [], reference: '', methodLoadings: 'free' }),
+    ).toEqual(o);
   });
 
   it('assigns methods by position, named by the indicators’ common suffix', () => {
@@ -119,6 +127,10 @@ describe('multitrait-multimethod card', () => {
     expect(set.reference).toBe('Other');
     expect(set.methodLoadings).toBe('fixed');
     expect(mtmmInput({ ...o, reference: 'nope' }, two).reference).toBe('I');
+    // residuals held at 0: only the chosen traits' indicators; the fit convention as set
+    const held = mtmmInput({ ...o, zeroResiduals: ['PARC', 'x1'], fitAs: 'mplus' }, two);
+    expect(held.zeroResiduals).toEqual(['PARC']);
+    expect(held.fitAs).toBe('mplus');
   });
 
   it('says what it still needs: a model, two traits, a method for every indicator, two indicators a method', () => {
@@ -178,6 +190,17 @@ describe('multitrait-multimethod card', () => {
       expect(html).toContain(`aria-label="Method of ${item}"`);
     expect(html).toContain('aria-label="Name of method 1" value="I"');
     expect(html).toContain('By position');
+    expect(html).toContain('aria-label="Residual variance of PARI held at 0"');
+    expect(html).toContain('Fit as');
+    const held = renderToStaticMarkup(
+      <mt.Options
+        options={{ ...o, zeroResiduals: ['SZTC'] }}
+        set={() => {}}
+        ctx={two}
+        disabled={false}
+      />,
+    );
+    expect(held).toMatch(/aria-label="Residual variance of SZTC held at 0" checked=""/);
     expect(html).not.toContain('Back to positions');
     const set = renderToStaticMarkup(
       <mt.Options
@@ -246,6 +269,13 @@ describe('multitrait-multimethod card', () => {
       reference: 'I',
       fixed: true,
       models,
+      comparisons: [
+        { kind: 'convergent', chisq: 258.471, df: 22, cfi: 0.171, p: 1e-40 },
+        { kind: 'traits', chisq: 139, df: 6, cfi: 0.096, p: 1e-27 },
+        { kind: 'methods' },
+      ],
+      zeroResiduals: ['PARI'],
+      fitAs: 'mplus',
       warnings: [],
       engine: { package: 'lavaan', version: '0.7-3' },
     };
@@ -264,5 +294,11 @@ describe('multitrait-multimethod card', () => {
     // CT-C(M−1): the reference item has no method specificity or Con(T); the other's Con(T) is .64 / (.64 + .36)
     expect(html).toContain('0.640');
     expect(html).not.toContain('Correlated traits, correlated methods: trait correlations');
+    // Widaman's comparisons, the residual held at 0 and the fit convention
+    expect(html).toContain('Widaman’s (1985) model comparisons');
+    expect(html).toContain('Convergent validity: no traits');
+    expect(html).toContain('258.471');
+    expect(html).toContain('Residual variance held at 0 in every model: PARI.');
+    expect(html).toContain('fit as Mplus reports it');
   });
 });

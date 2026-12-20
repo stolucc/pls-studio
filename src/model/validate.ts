@@ -848,6 +848,12 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
         'Mplus 5’s WLSMV test statistic is available for one group: choose the default test with groups.',
       );
   }
+  if (model.ulsWeights === 'lisrel') {
+    if ((method.estimator ?? 'ML') !== 'ULS' || ordered.length)
+      err('LISREL’s ULS weighting applies to the ULS estimator with continuous indicators.');
+    if (model.multigroup || model.multilevel || model.constant || model.means?.length)
+      err('LISREL’s ULS weighting is available for a single group without means or intercepts.');
+  }
   if (model.lisrelC2) {
     if ((method.estimator ?? 'ML') !== 'ML' || ordered.length)
       err(

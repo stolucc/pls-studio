@@ -230,6 +230,13 @@ export function chisqCdf(x: number, df: number): number {
   return x <= 0 ? 0 : gammaP(df / 2, x / 2);
 }
 
+/** The p-quantile of the chi-square distribution with df degrees of freedom (bisection on chisqCdf). */
+export function chisqQuantile(p: number, df: number): number {
+  let hi = df + 10 * Math.sqrt(2 * df) + 10;
+  while (chisqCdf(hi, df) < p) hi *= 2;
+  return bisect((x) => chisqCdf(x, df) - p, 0, hi, 1e-12);
+}
+
 /** Noncentral chi-square CDF as a Poisson mixture of central chi-squares. */
 export function ncChisqCdf(x: number, df: number, ncp: number): number {
   if (ncp <= 0) return chisqCdf(x, df);

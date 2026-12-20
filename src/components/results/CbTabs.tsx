@@ -3,7 +3,7 @@ import type { BootstrapResult } from '../../engine/types';
 import { fmt, fmtP, pIs } from '../../format';
 import { useState } from 'react';
 import { johnsonNeyman } from '../../engine/jn';
-import { normalP, pnorm } from '../../engine/stats';
+import { chisqQuantile, normalP, pnorm } from '../../engine/stats';
 import { mcIndirect, type McIndirect } from '../../engine/mcci';
 import { mediationPairs } from '../../reporting/mediation';
 import { MediationNeedsBoot, MediationReport, totalOf, typeCell } from './MediationPanel';
@@ -150,6 +150,55 @@ function groupChisqRows(cb: CbResult): Row[] {
   ]);
 }
 
+/**
+ * Bentler and Bonett's NFI, Bollen's RFI (ρ1) and IFI (Δ2), from the (unscaled) χ² and the baseline's
+ * (Bollen 1989, pp. 270–275). None without a baseline χ² or with zero df.
+ */
+export function incrementalIndices(f: {
+  chisq: number;
+  df: number;
+  baselineChisq: number;
+  baselineDf: number;
+}): { nfi: number; rfi: number; ifi: number } | null {
+  const { chisq, df, baselineChisq: cb, baselineDf: db } = f;
+  if (!(cb > 0) || !(db > 0) || !(df > 0) || !Number.isFinite(chisq)) return null;
+  return {
+    nfi: (cb - chisq) / cb,
+    rfi: (cb / db - chisq / df) / (cb / db),
+    ifi: (cb - chisq) / (cb - df),
+  };
+}
+
+/**
+ * Hoelter's critical N: the sample size at which the χ² shown would just reach significance at α,
+ * (N − 1) χ²_crit(df) / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277, with LISREL's χ² = (N − 1) F).
+ * Undefined without degrees of freedom or with a χ² of 0.
+ */
+export function hoelterCn(chisq: number, df: number, n: number, alpha: number): number | undefined {
+  if (!(df > 0) || !(chisq > 0) || !Number.isFinite(chisq)) return undefined;
+  return ((n - 1) * chisqQuantile(1 - alpha, df)) / chisq + 1;
+}
+
+function hoelterRows(f: CbResult['fit'], n: number): Row[] {
+  const rows: Row[] = [];
+  for (const alpha of [0.05, 0.01]) {
+    const cn = hoelterCn(f.chisq, f.df, n, alpha);
+    if (cn !== undefined)
+      rows.push([c(`Hoelter’s CN (α = ${String(alpha).slice(1)})`), c(cn.toFixed(1)), c(null)]);
+  }
+  return rows;
+}
+
+function incrementalRows(f: CbResult['fit']): Row[] {
+  const idx = incrementalIndices(f);
+  if (!idx) return [];
+  return [
+    [c('NFI'), c(idx.nfi), c(null)],
+    [c('RFI'), c(idx.rfi), c(null)],
+    [c('IFI'), c(idx.ifi), c(null)],
+  ];
+}
+
 export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
   const f = cb.fit;
   const card = (k: string, v: string, cls?: string) => (
@@ -193,6 +242,7 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     [c('df (baseline)'), c(String(f.baselineDf)), c(null)],
     [c('CFI'), c(f.cfi), c(f.cfiRobust ?? null), ...dfiCol(dfi, 'CFI')],
     [c('TLI'), c(f.tli), c(f.tliRobust ?? null)],
+    ...incrementalRows(f),
     [c('RMSEA'), c(f.rmsea), c(f.rmseaRobust ?? null), ...dfiCol(dfi, 'RMSEA')],
     [c('RMSEA 90% CI'), c(`[${fmt(f.rmseaLow)}, ${fmt(f.rmseaHigh)}]`), c(null)],
     [c('p (RMSEA ≤ .05)'), c(f.rmseaP), c(null)],
@@ -213,7 +263,13 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
         ]
       : []),
     [c('SRMR'), c(f.srmr), c(null), ...dfiCol(dfi, 'SRMR')],
+    ...(f.srmrNoMean !== undefined && Number.isFinite(f.srmrNoMean)
+      ? [[c('SRMR (covariances only)'), c(f.srmrNoMean), c(null)]]
+      : []),
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
+    ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
+    ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
+    ...hoelterRows(f, cb.n),
     ...(f.c2
       ? [
           [c('χ² (normal-theory WLS, C2; LISREL 8)'), c(f.c2.chisq), c(null)],

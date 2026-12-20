@@ -369,7 +369,7 @@
     },
     "converged": true,
     "maxRelDiff": 3.86037685720021e-15,
-    "elapsed": 1.618
+    "elapsed": 1.697
   },
   "asem": {
     "parameters": [
@@ -901,7 +901,7 @@
     },
     "converged": true,
     "maxRelDiff": 3.93968850712803e-15,
-    "elapsed": 1.631
+    "elapsed": 1.665
   },
   "bcfa": {
     "parameters": [
@@ -1263,7 +1263,7 @@
     },
     "converged": true,
     "maxRelDiff": 3.99476993474586e-15,
-    "elapsed": 1.095
+    "elapsed": 1.111
   },
   "vsMcmc": {
     "marker": {
@@ -1778,7 +1778,7 @@
     "src/rengine/R/longitudinal.R": "fab53a2e30b494ccb91acb6c7af4cd78",
     "src/rengine/R/regression.R": "9e1e21ff4df1c9db42cd01122f6dcdea",
     "src/rengine/R/tests.R": "2b7fe3133035d2f9b6afed83e83cb1f1",
-    "src/rengine/R/lavaan.R": "874df7eca5b80bbc57fd1b98d8f3c0d8",
+    "src/rengine/R/lavaan.R": "81cc7badd51ae6bb290afd9c1fec64de",
     "src/rengine/R/bayes.R": "6d31c5c7491a54874eb36068af1d9f42"
   },
   "versions": {

@@ -6,7 +6,13 @@
 
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import { fmt } from '../format';
-import type { MtmmInput, MtmmModel, MtmmModelId, MtmmResult } from '../rengine/validity';
+import type {
+  MtmmComparison,
+  MtmmInput,
+  MtmmModel,
+  MtmmModelId,
+  MtmmResult,
+} from '../rengine/validity';
 import { Choice, columnsFingerprint, isObj, name, names, oneOf, rawData } from './common';
 import { FactorPicker, factorsBlocked, chosen } from './invariance';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
@@ -19,6 +25,9 @@ export interface MtmmOptions {
   methods: { name: string; indicators: string[] }[];
   reference: string;
   methodLoadings: MtmmInput['methodLoadings'];
+  /** Indicators whose residual variance is held at 0 (by name). */
+  zeroResiduals: string[];
+  fitAs: NonNullable<MtmmInput['fitAs']>;
 }
 
 /** The longest common suffix of some names (separators trimmed from its front). */
@@ -62,7 +71,14 @@ export function mtmmInput(o: MtmmOptions, ctx: AnalysisCtx): MtmmInput {
   const reference = methods.some((m) => m.name === o.reference)
     ? o.reference
     : (methods[0]?.name ?? '');
-  return { traits, methods, reference, methodLoadings: o.methodLoadings };
+  return {
+    traits,
+    methods,
+    reference,
+    methodLoadings: o.methodLoadings,
+    zeroResiduals: o.zeroResiduals.filter((x) => items.has(x)),
+    fitAs: o.fitAs,
+  };
 }
 
 /** Why the design cannot be fitted (null when it can). */
@@ -96,6 +112,13 @@ function MtmmForm({ options: o, set, ctx, disabled }: OptionsProps<MtmmOptions>)
             ? [...m.indicators.filter((x) => x !== item), item]
             : m.indicators.filter((x) => x !== item),
       })),
+    });
+  const heldZero = (item: string, on: boolean) =>
+    set({
+      ...o,
+      zeroResiduals: on
+        ? [...o.zeroResiduals.filter((x) => x !== item), item]
+        : o.zeroResiduals.filter((x) => x !== item),
     });
   const rename = (from: string, to: string) =>
     set({
@@ -142,6 +165,9 @@ function MtmmForm({ options: o, set, ctx, disabled }: OptionsProps<MtmmOptions>)
             <th>Indicator</th>
             <th>Trait</th>
             <th>Method</th>
+            <th title="The residual variance held at 0 in every model (an improper, negative one)">
+              Residual at 0
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -164,6 +190,14 @@ function MtmmForm({ options: o, set, ctx, disabled }: OptionsProps<MtmmOptions>)
                       </option>
                     ))}
                   </select>
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Residual variance of ${item} held at 0`}
+                    checked={o.zeroResiduals.includes(item)}
+                    onChange={(e) => heldZero(item, e.target.checked)}
+                  />
                 </td>
               </tr>
             )),
@@ -194,6 +228,16 @@ function MtmmForm({ options: o, set, ctx, disabled }: OptionsProps<MtmmOptions>)
           ['fixed', 'Fixed at 1'],
         ]}
         hint="Eid (2000) fixes them at 1 (method variances free) when each method has only two indicators, as in his applications; with three or more traits they can be free."
+      />
+      <Choice
+        label="Fit as"
+        value={o.fitAs}
+        onChange={(fitAs) => set({ ...o, fitAs })}
+        options={[
+          ['lisrel', 'LISREL'],
+          ['mplus', 'Mplus'],
+        ]}
+        hint="LISREL (Brown 2015, Eid 2000): no mean structure, Bentler’s SRMR. Mplus (Byrne 2012): the means estimated, so the SRMR counts their zero residuals (smaller) and AIC / BIC count the means. χ², CFI and RMSEA are the same."
       />
     </fieldset>
   );
@@ -330,8 +374,14 @@ function Details({ m, r }: { m: MtmmModel; r: MtmmResult }) {
   );
 }
 
+const COMPARISON: Record<MtmmComparison['kind'], string> = {
+  convergent: 'Convergent validity: no traits',
+  traits: 'Discriminant validity, traits: perfectly correlated',
+  methods: 'Discriminant validity, methods: uncorrelated',
+};
+
 function MtmmView({ result: r }: { result: MtmmResult }) {
-  const order: MtmmModelId[] = ['CTCM1', 'CTCU', 'CTCM', 'CTUM', 'CT'];
+  const order: MtmmModelId[] = ['CTCM1', 'CTCU', 'CTCM', 'CTUM', 'PCTCM', 'NTCM', 'CT'];
   const shown = order.map((id) => by(r, id)).filter((m): m is MtmmModel => !!m);
   const skipped = r.models.filter((m) => !shown.includes(m)).map((m) => m.model);
   return (
@@ -369,7 +419,22 @@ function MtmmView({ result: r }: { result: MtmmResult }) {
             c(s, cls),
           ];
         })}
-        note={`Correlated traits: one factor per trait, no method effects. Correlated uniqueness: the residuals of each method’s indicators correlated (Marsh 1989). Correlated / uncorrelated methods: a factor per method besides the traits, uncorrelated with them. CT-C(M−1): a factor per method but the reference method ${r.reference}, the method factors correlated with each other (Eid 2000). Traits and methods have variance 1. CAIC as LISREL computes it, χ² + npar (1 + ln N), smaller is better. CFI and TLI use lavaan’s ML baseline; LISREL’s, a normal-theory weighted least squares χ², is larger, so LISREL reports higher values for a misfitting model. Models with a factor per method are often not identified or improper (Kenny & Kashy 1992); their estimates are not shown. lavaan ML, complete cases.`}
+        note={`Correlated traits: one factor per trait, no method effects. Correlated uniqueness: the residuals of each method’s indicators correlated (Marsh 1989). Correlated / uncorrelated methods: a factor per method besides the traits, uncorrelated with them. CT-C(M−1): a factor per method but the reference method ${r.reference}, the method factors correlated with each other (Eid 2000). No traits and perfectly correlated traits (correlations held at 1), both with correlated methods: Widaman’s (1985) nested models. Traits and methods have variance 1.${r.zeroResiduals.length ? ` Residual variance held at 0 in every model: ${r.zeroResiduals.join(', ')}.` : ''} CAIC as LISREL computes it, χ² + npar (1 + ln N), smaller is better. CFI and TLI use lavaan’s ML baseline; LISREL’s, a normal-theory weighted least squares χ², is larger, so LISREL reports higher values for a misfitting model. Models with a factor per method are often not identified or improper (Kenny & Kashy 1992); their estimates are not shown. lavaan ML, complete cases${r.fitAs === 'mplus' ? '; fit as Mplus reports it (means estimated, Mplus’s SRMR, AIC and BIC with the means)' : ''}.`}
+      />
+      <Table
+        title="Widaman’s (1985) model comparisons"
+        file="mtmm-widaman"
+        columns={['Comparison', 'Δχ²', 'Δdf', 'ΔCFI', 'p']}
+        rows={r.comparisons.map(
+          (k): Row => [
+            c(COMPARISON[k.kind]),
+            c(k.chisq ?? null),
+            c(k.df ?? null, undefined, 0),
+            c(k.cfi ?? null),
+            pCell(k.p ?? null),
+          ],
+        )}
+        note="Each against correlated traits, correlated methods. Convergent validity: no traits instead (a large Δχ² and ΔCFI: the traits matter). Discriminant validity of the traits: perfectly correlated traits instead (large: the traits are distinct). Discriminant validity of the methods: uncorrelated methods instead (small: little shared method bias). Byrne (2012, ch. 10) reads ΔCFI against Cheung & Rensvold’s (2002) .01. Empty when a model is not identified or does not converge."
       />
       {skipped.length > 0 && (
         <p className="hint">
@@ -393,7 +458,14 @@ export const mtmmAnalysis: AnalysisType<MtmmOptions, MtmmResult> = {
   title: 'Multitrait-multimethod',
   sub: 'CFA models of an MTMM matrix: correlated uniqueness, method factors, CT-C(M−1)',
   group: 'Measurement',
-  defaults: () => ({ traits: [], methods: [], reference: '', methodLoadings: 'free' }),
+  defaults: () => ({
+    traits: [],
+    methods: [],
+    reference: '',
+    methodLoadings: 'free',
+    zeroResiduals: [],
+    fitAs: 'lisrel',
+  }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
@@ -401,6 +473,8 @@ export const mtmmAnalysis: AnalysisType<MtmmOptions, MtmmResult> = {
           methods: parseMethods(raw.methods),
           reference: name(raw.reference),
           methodLoadings: oneOf(raw.methodLoadings, ['free', 'fixed'] as const, 'free'),
+          zeroResiduals: names(raw.zeroResiduals),
+          fitAs: oneOf(raw.fitAs, ['lisrel', 'mplus'] as const, 'lisrel'),
         }
       : null,
   Options: MtmmForm,
@@ -417,5 +491,5 @@ export const mtmmAnalysis: AnalysisType<MtmmOptions, MtmmResult> = {
   run: async (o, ctx) => (await engine()).mtmmR(rawData(ctx)!, mtmmInput(o, ctx)),
   script: async (o, ctx) => (await engine()).mtmmScriptR(rawData(ctx)!, mtmmInput(o, ctx)),
   summary: (o) =>
-    `${o.methods.length ? 'methods set' : 'methods by position'} · reference ${o.reference || 'first'}`,
+    `${o.methods.length ? 'methods set' : 'methods by position'} · reference ${o.reference || 'first'}${o.zeroResiduals.length ? ` · ${o.zeroResiduals.length} residual${o.zeroResiduals.length === 1 ? '' : 's'} at 0` : ''}${o.fitAs === 'mplus' ? ' · fit as Mplus' : ''}`,
 };

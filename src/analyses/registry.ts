@@ -65,6 +65,7 @@ import { bsemAnalysis } from './bsem';
 import { snapshotAnalysis } from './snapshot';
 import { bmvregAnalysis, customMlAnalysis } from './customml';
 import { twoLevelEfaAnalysis } from './twolevelefa';
+import { mumlAnalysis } from './muml';
 import { REPORTING_ANALYSES } from './reporting';
 import {
   alignmentAnalysis,
@@ -112,6 +113,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   medsensAnalysis,
   efaAnalysis,
   twoLevelEfaAnalysis,
+  mumlAnalysis,
   ...VALIDITY_TYPES,
   scoreTestAnalysis,
   guidedInvarianceAnalysis,

@@ -17,6 +17,8 @@ import {
   BYRNE_MBI_GROUPS,
   BYRNE_SDQ_GROUPS,
   BYRNE_ELEMIND_GROUPS,
+  BYRNE_IND7MT,
+  BYRNE_FVSCALE,
 } from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
@@ -327,5 +329,70 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     constant: true,
     mimic: 'Mplus',
     settings: CB('MLM'),
+  },
+  {
+    id: 'byrne-ch10-mtmm',
+    package: 'lavaan',
+    title:
+      'Self-concept rated by students, teachers, parents and peers: Widaman’s MTMM model comparisons (Byrne ch. 10)',
+    source: `${BOOK}, chapter 10, Tables 10.3 and 10.4`,
+    links: links('chapter 10'),
+    description:
+      '193 grade-7 students: social, academic, English and mathematics self-concept (SC, AC, EC, MC), each rated by the student, a teacher, a parent and a peer (SELF, TCH, PAR, PEER). The multitrait-multimethod card fits Widaman’s (1985) general CFA models: correlated traits with correlated methods (Byrne’s Model 1), no traits (Model 2), perfectly correlated traits (Model 3) and uncorrelated methods (Model 4), with the residual variance of ACSELF held at 0 in every model, as Byrne does after it came out negative. The fit is as Mplus reports it (Mplus’s SRMR); ML. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution). Opens its card on the Analyses tab.',
+    shows:
+      'Table 10.3: χ² 77.164 on 77 df (CFI 1.000, RMSEA .003, SRMR .042) with traits and methods; 335.635 on 99 without traits; 216.164 on 83 with perfectly correlated traits; 111.117 on 83 with uncorrelated methods. Table 10.4: convergent validity Δχ²(22) = 258.471, ΔCFI .171; discriminant validity of the traits Δχ²(6) = 139.000, ΔCFI .096, and of the methods Δχ²(6) = 33.953, ΔCFI .020.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 10 (ind7mt.dat)',
+      remote: BYRNE_IND7MT,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [
+      f('SC', ['SCSELF', 'SCTCH', 'SCPAR', 'SCPEER']),
+      f('AC', ['ACSELF', 'ACTCH', 'ACPAR', 'ACPEER']),
+      f('EC', ['ECSELF', 'ECTCH', 'ECPAR', 'ECPEER']),
+      f('MC', ['MCSELF', 'MCTCH', 'MCPAR', 'MCPEER']),
+    ],
+    paths: [],
+    panel: {
+      kind: 'mtmm',
+      traits: [],
+      methods: [],
+      reference: 'SELF',
+      methodLoadings: 'free',
+      zeroResiduals: ['ACSELF'],
+      fitAs: 'mplus',
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'byrne-ch12-muml',
+    package: 'lavaan',
+    title: 'Family values within and between 27 countries: a two-level CFA by MUML (Byrne ch. 12)',
+    source: `${BOOK}, chapter 12, Tables 12.3 to 12.6`,
+    links: links('chapter 12'),
+    description:
+      '5,482 respondents in 27 countries answer 14 items of the Family Values Scale. Two factors hold within countries, with FV9 and FV14 loading on both; between countries the same two factors, FV9 and FV14 on the second only. The two-level CFA card fits it by Muthén’s (1994) MUML estimator, Byrne’s final analysis: the pooled within-country and the between-country covariance matrices fitted together, the fit as Mplus reports it. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution). Opens its card on the Analyses tab.',
+    shows:
+      'Table 12.4: χ² 1245.684 on 150 df, CFI .940, TLI .928, RMSEA .037 (90% interval .035 to .038), SRMR .036 within and .112 between. Tables 12.5 and 12.6: the loadings, variances and residual variances of each level with their standard errors and standardised values (e.g. FV3 on F1: 0.957 (0.026) within, 0.864 (0.108) between; the between factors covary 0.331, correlation .816). The ICCs (Table 12.3) are Muthén’s estimates and differ from Mplus’s in the third decimal.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 12 (FVScale.dat)',
+      remote: BYRNE_FVSCALE,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [
+      f('F1', ['FV1', 'FV3', 'FV4', 'FV6', 'FV15', 'FV18', 'FV9', 'FV14']),
+      f('F2', ['FV2', 'FV5', 'FV8', 'FV9', 'FV10', 'FV11', 'FV12', 'FV14']),
+    ],
+    paths: [],
+    panel: {
+      kind: 'muml',
+      factors: [],
+      cluster: 'COUNTRY',
+      between: 'factors',
+      betweenOf: { FV9: 'F2', FV14: 'F2' },
+    },
+    settings: CB('ML'),
   },
 ];
