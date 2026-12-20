@@ -312,3 +312,58 @@ it('the power-planning example’s cards equal semTools and Hancock & Feng’s T
   same('n_max for γ = .30, |ρ| ≤ .70 (the paper: 169)', n.n!, 169);
   same('Table 2 row for γ = .30', n.grid!.n.join(' '), fitNmax.nmax.printed[2].join(' '));
 }, 600_000);
+
+// Hancock & French (2013), "Power analysis in structural equation modeling", in Hancock & Mueller (eds.), SEM: A Second
+// Course, 2nd ed., Table 4.1: the N an α = .05 test of not-close fit (ε0 = .05) needs for power .70, .80 and .90 when
+// the model's RMSEA is ε1 = .00, .02 or .04, df 5 to 250 (from MacCallum, Browne & Sugawara's 1996 programs).
+it('the test of not-close fit reproduces Hancock & French’s Table 4.1', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'hancock-power-planning')!;
+  example(ex.id, { title: ex.title, method: 'Analyses', packages: ['stats'], definition: ex });
+  against({
+    label:
+      'Hancock & French (2013), in Hancock & Mueller (eds.), Structural Equation Modeling: A Second Course, 2nd ed., Table 4.1',
+    level: 'published',
+  });
+  // df: [ε1 = .00 at power .70, .80, .90; ε1 = .02 …; ε1 = .04 …]
+  const TABLE: [number, number[]][] = [
+    [5, [929, 1099, 1354, 1379, 1707, 2234, 9616, 12568, 17328]],
+    [10, [586, 690, 842, 821, 997, 1273, 4930, 6406, 8786]],
+    [15, [452, 530, 644, 616, 741, 934, 3364, 4349, 5936]],
+    [20, [377, 441, 535, 505, 604, 756, 2579, 3319, 4510]],
+    [30, [294, 343, 414, 386, 458, 567, 1789, 2285, 3081]],
+    [50, [217, 252, 303, 278, 328, 402, 1150, 1451, 1933]],
+    [65, [186, 216, 259, 237, 278, 339, 924, 1158, 1532]],
+    [70, [178, 207, 248, 226, 266, 323, 870, 1088, 1236]],
+    [100, [145, 168, 201, 183, 213, 258, 655, 811, 917]],
+    [150, [116, 134, 160, 144, 168, 202, 481, 590, 662]],
+    [250, [88, 101, 120, 108, 125, 150, 333, 403, 450]],
+  ];
+  // The book's last column (ε1 = .04, power .90) from df = 70 on is wrong: it falls below what MacCallum et al.'s
+  // formula gives (df 70: 1,436, not 1,236; df 250: 511, not 450), and at df 75 it is below the column for power
+  // .80 at df 70. These cells are checked against the formula (R's qchisq/pchisq, scripts below) instead.
+  const FORMULA: Record<number, number> = { 70: 1436, 100: 1059, 150: 760, 250: 511 };
+  for (const [df, row] of TABLE) {
+    let k = 0;
+    for (const ea of [0, 0.02, 0.04])
+      for (const power of [0.7, 0.8, 0.9]) {
+        const r = await powerR(
+          {
+            analysis: 'rmseafit',
+            alpha: 0.05,
+            test: 'notclose',
+            e0: 0.05,
+            ea,
+            df,
+            type: 'apriori',
+            power,
+          },
+          null,
+        );
+        const printed = row[k++];
+        if (ea === 0.04 && power === 0.9 && df >= 70) {
+          expect(r.n, `df ${df}, ε1 ${ea}, power ${power} (formula)`).toBe(FORMULA[df]);
+          expect(printed).toBeLessThan(FORMULA[df]);
+        } else same(`N, df ${df}, ε1 = ${ea}, power ${power}`, r.n!, printed);
+      }
+  }
+}, 900_000);

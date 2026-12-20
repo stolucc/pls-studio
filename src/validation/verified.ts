@@ -1098,6 +1098,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Median CI: from the pointwise interval of the curve (Brookmeyer–Crowley, survfit); SPSS prints median ± 1.96·SE instead (control 0.434 to 5.566), not offered. The restricted mean survival time (SPSS’s Mean) is not offered.',
   },
+  sempower: {
+    verified: [
+      {
+        citation:
+          'Hancock & French (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Table 4.1: the N the α = .05 test of not-close fit (ε0 = .05) needs for power .70, .80 and .90 at ε1 = .00, .02 and .04, every printed N for df 5 to 250 (eleven rows) except the column ε1 = .04, power .90 from df 70 on, where the book is wrong (df 70: 1,236 printed, 1,436 by MacCallum, Browne & Sugawara’s formula; df 250: 450 for 511)',
+        test: 'src/rengine/power.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The test of close fit (H0: ε ≤ ε0) or of not-close fit (H0: ε ≥ ε0, Hancock & Freeman 2001); N from the noncentral χ² with (N − 1) df ε², as MacCallum et al. (1996) and semTools; Preacher & Coffman’s online utility gives one more case in some settings (df 8, ε1 .02, power .80: 1,182 against 1,181).',
+  },
   explore: {
     verified: [
       {
