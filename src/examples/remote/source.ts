@@ -378,12 +378,16 @@ export const TABACHNICK_MFA = tabachnickData('mfa.sav');
 export const TABACHNICK_REGRESS = tabachnickData('regress.sav');
 
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
+/** Tabachnick & Fidell (2013), section 15.7: nightly annoyance by aircraft noise of 50 people in 24 houses (747 nights). */
+export const TABACHNICK_MLM = tabachnickData('mlm.sav');
+
 export const TABACHNICK_SOURCES: RemoteData[] = [
   TABACHNICK_WISC,
   TABACHNICK_DISCRIM,
   TABACHNICK_CANON,
   TABACHNICK_MFA,
   TABACHNICK_REGRESS,
+  TABACHNICK_MLM,
 ];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */

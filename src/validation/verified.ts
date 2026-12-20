@@ -759,6 +759,20 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 9.16: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch9.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 15.25: three-level intercept-only model (printed, SPSS MIXED)',
+        test: 'src/rengine/tabachnickMultilevel.webr.test.ts',
+      },
+    ],
+  },
+  'lmm:waldVariances': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 15.25: estimates of covariance parameters (printed, SPSS MIXED)',
+        test: 'src/rengine/tabachnickMultilevel.webr.test.ts',
+      },
     ],
   },
   glmm: {

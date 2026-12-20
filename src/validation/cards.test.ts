@@ -106,7 +106,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   apim: APIM_MODES,
   anova: [...EMM_MODES, 'trimmed', 'permutation'],
   rmanova: ['emmeans'],
-  lmm: ['emmeans'],
+  lmm: ['emmeans', 'waldVariances'],
   // MatchIt's methods (nearest, optimal, full, …) share one code path; weighting is WeightIt's.
   match: [...new Set(MATCH_METHODS.map((m) => (m === 'weighting' ? 'weighting' : 'matchit')))],
 };

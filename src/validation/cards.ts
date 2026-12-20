@@ -1197,9 +1197,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'mplus-ex9.16',
       'nlme-hsb-null',
       'lee-hancock-icc-negligible',
+      'tabachnick-ch15-multilevel',
     ],
     features: ['rengine/mixed::random intercepts', 'rengine/mixed::within / between'],
     note: 'The negligible-effect test of the ICC against Lee & Hancock’s (2026) own R code (Appendix C) in desktop R, on High School and Beyond and Demo.twolevel (scripts/validation/iccNest.R); the paper’s printed example reproduced from its summaries.',
+  },
+  'lmm:waldVariances': {
+    title: 'Wald tests of the variances (as SPSS MIXED)',
+    examples: ['tabachnick-ch15-multilevel'],
+    features: ['rengine/tabachnickMultilevel'],
+    note: 'Standard errors from the observed information at the maximum of the likelihood (Newton steps from lme4’s solution), Wald z, and a variance’s 95% interval on the log scale, against Tabachnick & Fidell’s SPSS MIXED output (Table 15.25).',
   },
   'lmm:emmeans': {
     title: 'Categorical predictors and their estimated marginal means (emmeans on lmer)',

@@ -33,10 +33,10 @@ ps_lmm <- function(req_json, export = FALSE) {
   # Wide repeated measures, several outcomes, more cluster levels, interaction terms, uncorrelated slopes, a residual
   # variance per occasion or robust standard errors: the general version below (nlme where lme4 cannot).
   needs_general <- !is.null(req$repeated) || length(req$outcomes) || length(req$levels) || length(req$independent) ||
-    length(req$interactions) || !is.null(req$residuals) || !is.null(req$se)
+    length(req$interactions) || !is.null(req$residuals) || !is.null(req$se) || isTRUE(req$varianceTests)
   if (needs_general) {
     if (length(req$factors) || !is.null(req$emm)) {
-      stop("Categorical predictors and marginal means are for one cluster level, one row per observation, without interaction terms, uncorrelated slopes or robust standard errors.")
+      stop("Categorical predictors and marginal means are for one cluster level, one row per observation, without interaction terms, uncorrelated slopes, robust standard errors or Wald tests of the variances.")
     }
     return(ps_lmm_ext(req, export))
   }
@@ -358,6 +358,10 @@ ps_lmm_ext <- function(req, export) {
   resid <- req$residuals %||% "equal"
   if (!resid %in% c("equal", "occasion")) stop("Invalid residual variances in the request.")
   if (robust && reml) stop("Robust standard errors (Mplus's MLR) go with ML estimation.")
+  # Wald tests of the variances and covariances (as SPSS MIXED prints them): standard errors from the information
+  # at the maximum of the likelihood.
+  vt <- isTRUE(req$varianceTests)
+  if (vt && reml) stop("Wald tests of the variances go with ML estimation.")
   if (wide && stacked) stop("Repeated measures in columns and several outcomes are alternatives.")
   if (center != "none" && (wide || stacked || length(lv))) {
     stop("Centring is available with one row per observation and one cluster level; centre the predictors as computed columns.")
@@ -656,6 +660,13 @@ ps_lmm_ext <- function(req, export) {
         sprintf("mlr <- mlr_fit(long$%s, X, beta, long$%s, blocks)", y_id, top),
         "beta <- mlr$beta; blocks <- mlr$blocks"
       )
+    } else if (vt) {
+      c(
+        "# Standard errors of the variances and covariances from the observed information at the maximum",
+        "# (Newton steps from lme4's solution while the scores are not yet zero); the fixed effects stay lme4's.",
+        sprintf("mlr <- mlr_fit(long$%s, X, beta, long$%s, blocks, steps = 20)", y_id, top),
+        "blocks <- mlr$blocks"
+      )
     },
     if (!stacked) "r2 <- lmm_r2(X, beta, blocks)"
   )
@@ -667,6 +678,7 @@ ps_lmm_ext <- function(req, export) {
       c(
         "summary(fit)",
         if (robust) "data.frame(estimate = mlr$est, se_model = mlr$model, se_mlr = mlr$robust)  # every parameter, Mplus's MLR standard errors",
+        if (vt && !robust) "data.frame(estimate = mlr$est, se = mlr$model, z = mlr$est / mlr$model)  # Wald tests of every parameter",
         if (!stacked) "r2"
       )
     ))
@@ -735,12 +747,20 @@ ps_lmm_ext <- function(req, export) {
   })
   # Variance components: higher levels first, the residual last; standard errors (MLR) where computed.
   th_se <- function(b, u, v) {
-    if (robust) {
+    if (robust || vt) {
       k <- which(mlr$th[, 1] == b & mlr$th[, 2] == u & mlr$th[, 3] == v)
-      if (length(k)) mlr$robust[p + k] else NULL
+      if (length(k)) (if (robust) mlr$robust else mlr$model)[p + k] else NULL
     } else {
       NULL
     }
+  }
+  # Wald test of a variance or covariance: z, two-sided p; the 95% interval of a variance on the log scale
+  # (positive, as SPSS MIXED), of a covariance on the original scale.
+  wald <- function(est, s, variance) {
+    if (!vt || is.null(s) || !is.finite(s) || s <= 0) return(list())
+    zq <- stats::qnorm(0.975)
+    ci <- if (variance && est > 0) est * exp(c(-1, 1) * zq * s / est) else est + c(-1, 1) * zq * s
+    list(z = est / s, p = 2 * stats::pnorm(-abs(est / s)), ciLow = ci[1], ciHigh = ci[2])
   }
   ord <- order(vapply(blocks, function(B) if (identical(B$level, "Residual")) Inf else -match(B$level, gid), 0))
   random <- list()
@@ -760,18 +780,23 @@ ps_lmm_ext <- function(req, export) {
       } else {
         ms[as.integer(B$names[u])]
       }
-      random[[length(random) + 1]] <- list(
-        group = grp, a = a, b = NULL,
-        variance = B$G[u, u], sd = sqrt(max(B$G[u, u], 0)), se = th_se(b, u, u)
+      s_uu <- th_se(b, u, u)
+      random[[length(random) + 1]] <- c(
+        list(group = grp, a = a, b = NULL, variance = B$G[u, u], sd = sqrt(max(B$G[u, u], 0)), se = s_uu),
+        wald(B$G[u, u], s_uu, TRUE)
       )
     }
     if (B$type == "symm" && q > 1) {
       for (v in seq_len(q - 1)) {
         for (u in (v + 1):q) {
           # (sd: the correlation)
-          random[[length(random) + 1]] <- list(
-            group = grp, a = disp(B$names[v]), b = disp(B$names[u]),
-            variance = B$G[u, v], sd = B$G[u, v] / sqrt(B$G[u, u] * B$G[v, v]), se = th_se(b, u, v)
+          s_uv <- th_se(b, u, v)
+          random[[length(random) + 1]] <- c(
+            list(
+              group = grp, a = disp(B$names[v]), b = disp(B$names[u]),
+              variance = B$G[u, v], sd = B$G[u, v] / sqrt(B$G[u, u] * B$G[v, v]), se = s_uv
+            ),
+            wald(B$G[u, v], s_uv, FALSE)
           )
         }
       }
@@ -781,7 +806,7 @@ ps_lmm_ext <- function(req, export) {
     q <- ncol(B$Z)
     if (B$type == "diag") q else q * (q + 1) / 2
   }, 0))
-  ll <- if (robust) mlr$ll else as.numeric(stats::logLik(fit))
+  ll <- if (robust || vt) mlr$ll else as.numeric(stats::logLik(fit))
   npar <- p + K
   # BIC with the number of cases (rows of the data): wide repeated measures and stacked outcomes count persons, as Mplus.
   ncase <- if (wide) {
@@ -791,7 +816,7 @@ ps_lmm_ext <- function(req, export) {
   } else {
     nrow(d)
   }
-  if (robust && mlr$steps > 0 && mlr$gain > 1e-4) {
+  if ((robust || vt) && mlr$steps > 0 && mlr$gain > 1e-4) {
     ps_note(sprintf("The %s solution was refined by %d Newton step%s to the maximum of the likelihood (log-likelihood %+.4f).", pkg, mlr$steps, if (mlr$steps > 1) "s" else "", mlr$gain))
   }
   ps_json(list(

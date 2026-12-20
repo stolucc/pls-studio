@@ -956,6 +956,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/tabachnickMultilevel': {
+    title:
+      'Tabachnick & Fidell (2013), chapter 15: the three-level intercept-only model (nights in people in houses) with Wald tests of the variances, against the SPSS MIXED output',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lme4'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: section 15.7, Table 15.25 (SPSS MIXED)',
+      },
+    ],
+  },
   'rengine/tabachnick': {
     title:
       'Tabachnick & Fidell (2013): small-sample ANCOVA, MANOVA, profile analysis, logistic regression, Kaplan–Meier and Cox examples against their SPSS and SAS output',
