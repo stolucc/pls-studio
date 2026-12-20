@@ -177,6 +177,22 @@ ps_cb_mplus_srmr <- function(fm, fit, req) {
   fm
 }
 
+#' Bentler's SRMR over the covariances only, as EQS and LISREL print it, for a model with a mean structure (lavaan's
+#' srmr_bentler_nomean); lavaan's SRMR there counts the mean residuals too. Hancock, Harring & Lawrence (2013,
+#' p. 317), linear growth model fitted in EQS: SRMR .010 (lavaan's with the means .012). Not with Mplus's SRMR
+#' (model$mimic), nor for ordinal indicators.
+ps_cb_srmr_nomean <- function(fm, fit, req) {
+  if (!is.null(req$model$mimic) || isTRUE(lavaan::lavInspect(fit, "categorical"))) {
+    return(fm)
+  }
+  if (!isTRUE(lavaan::lavInspect(fit, "meanstructure"))) {
+    return(fm)
+  }
+  v <- fm[["srmr_bentler_nomean"]] %||% NA
+  if (is.finite(v)) fm[["srmr.nomean"]] <- v
+  fm
+}
+
 #' A complex survey design with strata (Mplus TYPE = COMPLEX with STRATIFICATION): the lines that compute the
 #' design-based means and covariances and their covariance matrix (survey package), and the fit call that fits the
 #' model to them. This is lavaan.survey's method (Oberski 2014): Gamma = the design-based covariance matrix of the
@@ -2514,6 +2530,7 @@ ps_cb <- function(req_json, export = FALSE) {
       lavaan::fitMeasures(fit, fm.args = ps_cb_fm_args(req))
     }
     if (!isTRUE(b$mi)) fm <- ps_cb_mplus_srmr(fm, fit, req)
+    fm <- ps_cb_srmr_nomean(fm, fit, req)
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]
@@ -2548,6 +2565,7 @@ ps_cb <- function(req_json, export = FALSE) {
       "rmsea.pvalue.scaled",
       "rmsea.robust",
       "srmr",
+      "srmr.nomean",
       "rmr",
       "logl",
       "aic",

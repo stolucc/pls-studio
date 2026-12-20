@@ -1223,6 +1223,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'nls-growth-distal-final',
       'nls-growth-exponential',
       'nls-growth-quadratic',
+      'hancock-harring-linear-growth',
     ],
     features: ['rengine/longitudinal::growth matches lavaan', 'rengine/longitudinal::time-varying'],
   },
@@ -1477,6 +1478,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title:
       'CB-SEM, Jöreskog and Sörbom’s GFI and AGFI (ML, GLS, ULS; lavaan and the built-in engine)',
     examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:srmrNoMean': {
+    title: 'CB-SEM, the SRMR over the covariances only (EQS and LISREL), for a model with means',
+    examples: ['hancock-harring-linear-growth'],
     features: ['rengine/lavaan'],
   },
   'model:cbsem:hoelter': {

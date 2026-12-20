@@ -851,6 +851,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/hancockHarring2013': {
+    title:
+      'Hancock, Harring & Lawrence (2013), Hancock & Mueller ch. 8: linear latent growth of math proficiency (EQS/LISREL)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Hancock, G. R., Harring, J. R., & Lawrence, F. R. (2013). Using latent growth modeling to evaluate longitudinal change. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 309–341): p. 317',
+      },
+    ],
+  },
   'examples/rigdon2013': {
     title:
       'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',

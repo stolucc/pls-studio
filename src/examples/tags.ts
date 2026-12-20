@@ -293,6 +293,7 @@ const AUTHORS_BY_ID: Record<string, string[]> = {
   'lavaan-poldem-sam': ['Rosseel', 'Loh', 'Skrondal', 'Laake'],
   'modsem-oneint-sam': ['Rosseel', 'Burghgraeve', 'Loh', 'Schermelleh-Engel'],
   'hancock-buehl-second-order-growth': ['Hancock', 'Buehl'],
+  'hancock-harring-linear-growth': ['Hancock', 'Harring', 'Lawrence'],
   'burgoyne-composites': ['Henseler', 'Yu', 'Schamberger', 'Hancock', 'Schuberth', 'Burgoyne'],
   'lavaan-poldem-iv': ['Bollen', 'Burghgraeve', 'De Neve', 'Rosseel'],
   'lme4-dyestuff-reml': ['Bates', 'McNeish'],

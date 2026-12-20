@@ -91,6 +91,11 @@ export interface CbFit {
   rmseaP: number;
   srmr: number;
   /**
+   * Bentler's SRMR over the covariances only, as EQS and LISREL print it, for a model with a mean structure
+   * (lavaan's srmr_bentler_nomean; srmr there counts the mean residuals too). Undefined without means.
+   */
+  srmrNoMean?: number;
+  /**
    * Root mean square residual (Jöreskog & Sörbom): the unstandardised residuals S − Σ̂, as LISREL and EQS print it
    * (lavaan's rmr: with a mean structure the mean residuals count too). Undefined where the engine gives none.
    */

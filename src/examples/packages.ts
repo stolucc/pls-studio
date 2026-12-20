@@ -995,6 +995,45 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: CB('ML'),
   },
   {
+    id: 'hancock-harring-linear-growth',
+    package: 'lavaan',
+    title:
+      'Linear latent growth: math proficiency from grade 9 to 12 (Hancock, Harring & Lawrence 2013)',
+    source:
+      'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), Structural Equation Modeling: A Second Course (2nd ed.), ch. 8, pp. 316–318 and Appendix',
+    links: [
+      {
+        label: 'Hancock & Mueller (2013), SEM: A Second Course',
+        url: 'https://www.infoagepub.com/products/Structural-Equation-Modeling-2nd-Edition',
+      },
+      { label: '?growth (lavaan)', url: 'https://rdrr.io/cran/lavaan/man/growth.html' },
+    ],
+    description:
+      'A standardised math test given to the same 1,000 girls in grades 9, 10, 11 and 12 (the chapter’s hypothetical data). A linear growth model: the intercept factor has loadings 1 at every grade, the slope factor 0, 1, 2 and 3, the measures’ intercepts are held at 0 so the two factors’ means carry the average trajectory, and the factors’ variances and covariance describe how girls differ. Fitted with N − 1 (the Wishart likelihood), as EQS and LISREL in the chapter’s appendix. The data are 1,000 cases drawn so that their means and covariance matrix are those the chapter prints (scripts/validation/hancockHarring2013.R).',
+    shows:
+      'The chapter’s estimates (p. 317): intercept mean 32.863 (z 76.35), slope mean 3.654 (z 34.48), intercept variance 148.71 (z 17.48), slope variance 3.61 (z 4.97) and their covariance −7.21 (z −3.95): girls start at different levels and grow at different rates, and those who start higher grow a little more slowly. SRMR .010 is the row “SRMR (covariances only)”, as EQS prints it; lavaan’s SRMR with the means is .012.',
+    data: {
+      package: 'lavaan',
+      name: 'Hancock, Harring & Lawrence (2013), math proficiency of 1,000 girls (the chapter’s moments)',
+      file: 'examples/hancockharring/math-proficiency.csv',
+    },
+    constructs: [],
+    paths: [],
+    syntax: [
+      'Intercept =~ 1*math9 + 1*math10 + 1*math11 + 1*math12',
+      'Slope =~ 0*math9 + 1*math10 + 2*math11 + 3*math12',
+      'math9 ~ 0*1',
+      'math10 ~ 0*1',
+      'math11 ~ 0*1',
+      'math12 ~ 0*1',
+      'Intercept ~ 1',
+      'Slope ~ 1',
+      'Intercept ~~ Slope',
+    ].join('\n'),
+    likelihood: 'wishart',
+    settings: CB('ML'),
+  },
+  {
     id: 'hancock-buehl-second-order-growth',
     package: 'lavaan',
     title:

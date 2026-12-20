@@ -25,6 +25,7 @@ export type FitHelpId =
   | 'scaledIncremental'
   | 'rmseaScaled'
   | 'srmr'
+  | 'srmrNoMean'
   | 'gfi'
   | 'agfi'
   | 'hoelter'
@@ -250,6 +251,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     sources: ['hu1999', 'marsh2004rules', 'mcneish2023'],
     dynamic: true,
   },
+  srmrNoMean: {
+    title: 'SRMR over the covariances only',
+    measures:
+      'Bentler’s SRMR without the means: the average standardised residual of the variances and covariances alone, as EQS and LISREL print it for a model with means (Hancock, Harring & Lawrence 2013, p. 317). The SRMR row above counts the mean residuals too, as lavaan does.',
+    read: 'Lower is better; 0 is perfect fit.',
+    cutoff: '≤ .08 (Hu & Bentler 1999).',
+    caveat: `Shown for models with a mean structure, to compare with EQS or LISREL output. ${GUIDANCE}`,
+    sources: ['hu1999', 'hancock2013growth'],
+  },
   gfi: {
     title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
     measures:
@@ -373,6 +383,7 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'CFI / TLI (scaled)': 'scaledIncremental',
   'RMSEA (scaled)': 'rmseaScaled',
   SRMR: 'srmr',
+  'SRMR (covariances only)': 'srmrNoMean',
   GFI: 'gfi',
   AGFI: 'agfi',
   'Hoelter’s CN (α = .05)': 'hoelter',

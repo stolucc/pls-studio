@@ -124,6 +124,7 @@ export const LAVAAN_FIT: Record<string, keyof CbFit> = {
   'rmsea.pvalue.scaled': 'rmseaScaledP',
   'rmsea.robust': 'rmseaRobust',
   srmr: 'srmr',
+  'srmr.nomean': 'srmrNoMean',
   rmr: 'rmr',
   logl: 'logl',
   aic: 'aic',

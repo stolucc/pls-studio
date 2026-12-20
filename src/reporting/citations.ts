@@ -848,6 +848,24 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1007/BF02291170',
       }),
   },
+  hancock2013growth: {
+    cite: 'Hancock, Harring & Lawrence, 2013',
+    entry: () =>
+      art(
+        {
+          author: 'Hancock, Gregory R. and Harring, Jeffrey R. and Lawrence, Frank R.',
+          title: 'Using latent growth modeling to evaluate longitudinal change',
+          booktitle: 'Structural Equation Modeling: A Second Course',
+          editor: 'Hancock, Gregory R. and Mueller, Ralph O.',
+          edition: '2',
+          publisher: 'Information Age Publishing',
+          address: 'Charlotte, NC',
+          year: '2013',
+          pages: '309--341',
+        },
+        'incollection',
+      ),
+  },
   browne1993: {
     cite: 'Browne & Cudeck, 1993',
     entry: () =>

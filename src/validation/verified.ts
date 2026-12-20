@@ -794,6 +794,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 6.1: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch6.webr.test.ts',
       },
+      {
+        citation:
+          'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 8, p. 317 (linear growth of 1,000 girls’ math proficiency, EQS/LISREL with N − 1, on data with the printed moments exactly): the growth factors’ means, variances and covariance and all five z values (variances within 1 part in 2,000, a convergence difference; z ±.002), SRMR .010 over the covariances, the RMSEA interval .000 to .056. The printed RMSEA .027 is not reproduced (.026 by every convention) (added 2026-12-20)',
+        test: 'src/examples/hancockHarring2013.webr.test.ts',
+      },
     ],
   },
   gmm: {
@@ -1541,6 +1546,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Bollen’s GLS AGFI .85 is not reproduced (.835 by the LISREL formula from GFI .905).',
+  },
+  'model:cbsem:srmrNoMean': {
+    verified: [
+      {
+        citation:
+          'Hancock, Harring & Lawrence (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 8, p. 317: SRMR .010 for the linear growth model (EQS); lavaan’s SRMR with the means is .012 (added 2026-12-20)',
+        test: 'src/examples/hancockHarring2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
   },
   'model:cbsem:hoelter': {
     verified: [
