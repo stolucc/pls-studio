@@ -301,6 +301,29 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 4.7: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch4.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.12, 13.15, 13.16: principal factors with varimax (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  'efa:pa': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 13.15: communalities of principal factor extraction (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  'efa:sas': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.15 and 13.16: communalities and rotated loadings (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
     ],
   },
   'efa:lavaan': {

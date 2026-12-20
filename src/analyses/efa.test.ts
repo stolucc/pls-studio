@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_EFA } from '../model/efa';
+import { DEFAULT_EFA, parseEfaDesign } from '../model/efa';
+import { efaRequest } from '../rengine/efa';
 import { DEFAULT_SETTINGS } from '../model/project';
 import { efaAnalysis as t } from './efa';
 import { cardStatus } from './store';
@@ -77,6 +78,29 @@ describe('factor analysis / PCA card', () => {
       'oblique rotation',
     );
     expect(t.blocked({ ...five, criterion: 'parallel', parallel: 10 }, ctx())).toBeNull();
+  });
+
+  it('the SAS and SPSS convention: principal axis with varimax or no rotation, read from files, in the request', () => {
+    const sas = {
+      ...d,
+      method: 'pa' as const,
+      rotation: 'varimax' as const,
+      convention: 'SAS' as const,
+    };
+    expect(t.blocked(sas, ctx())).toBeNull();
+    expect(t.blocked({ ...sas, rotation: 'none' }, ctx())).toBeNull();
+    const msg =
+      'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.';
+    expect(t.blocked({ ...sas, rotation: 'promax' }, ctx())).toBe(msg);
+    expect(t.blocked({ ...sas, method: 'minres' }, ctx())).toBe(msg);
+    expect(parseEfaDesign(sas)?.convention).toBe('SAS');
+    expect(parseEfaDesign({ ...sas, convention: 'SPSS' })).not.toHaveProperty('convention');
+    const data = {
+      names: ['a', 'b', 'c', 'd'],
+      cols: [1, 2, 3, 4].map(() => Float64Array.from([1, 2, 3])),
+    };
+    expect(efaRequest(data, sas, 1)).toMatchObject({ convention: 'SAS' });
+    expect(efaRequest(data, d, 1)).not.toHaveProperty('convention');
   });
 
   it('changing the display threshold does not make the result stale', () => {

@@ -157,6 +157,7 @@ export function efaRequest(data: Dataset, d: EfaDesign, seed: number) {
         }
       : {}),
     ...(d.compare && d.method !== 'lavaan' ? { compare: d.compare } : {}),
+    ...(d.convention === 'SAS' ? { convention: 'SAS' } : {}),
     ...(d.schmid ? { schmid: true } : {}),
     data: rColumns(data, d.vars),
   };

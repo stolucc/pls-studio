@@ -101,6 +101,16 @@ ps_efa <- function(req_json, export = FALSE) {
     method
   }
   compare <- ps_efa_compare(req$compare, lav, carg)
+  # SAS's and SPSS's principal axis factoring: iterated until the largest change in a communality is below .001 (at
+  # most 30 iterations; psych stops on the change in their sum), and varimax iterated to convergence (psych keeps
+  # stats::varimax's default tolerance, 1e-5, which can leave loadings off in the third decimal).
+  if (!is.null(req$convention) && !identical(req$convention, "SAS")) {
+    stop("Invalid convention in the request.")
+  }
+  sas <- identical(req$convention, "SAS")
+  if (sas && !(method == "pa" && rotation %in% c("varimax", "none"))) {
+    stop("The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.")
+  }
   schmid <- isTRUE(req$schmid)
   if (schmid && !(method %in% c("minres", "ml", "pa"))) {
     stop("The Schmid-Leiman solution needs a psych factor extraction (minimum residual, maximum likelihood or principal axis).")
@@ -214,6 +224,38 @@ ps_efa <- function(req_json, export = FALSE) {
           "comparison <- t(sapply(fits, fitMeasures, %s))",
           if (poly) "c(\"npar\", \"chisq.scaled\", \"df.scaled\", \"pvalue.scaled\")" else "c(\"npar\", \"logl\", \"chisq\", \"df\", \"pvalue\", \"aic\", \"bic\")"
         )
+      )
+    } else if (sas) {
+      c(
+        "# Principal axis as SAS and SPSS iterate it: until the largest change in a communality is below .001",
+        "# (at most 30 iterations); psych's fa then gives the solution from those communalities.",
+        "h2 <- smc(R)",
+        "for (it in seq_len(30)) {",
+        "  Rh <- R",
+        "  diag(Rh) <- h2",
+        "  e <- eigen(Rh, symmetric = TRUE)",
+        "  h2_new <- rowSums((e$vectors[, seq_len(k), drop = FALSE] %*% diag(sqrt(pmax(e$values[seq_len(k)], 0)), k))^2)",
+        "  if (max(abs(h2_new - h2)) < 0.001) break",
+        "  h2 <- h2_new",
+        "}",
+        sprintf(
+          "fit <- suppressWarnings(fa(R, nfactors = k, n.obs = n%s, fm = \"pa\", rotate = \"none\", SMC = h2, max.iter = 1))",
+          if (listwise) "" else ", np.obs = n_pairs"
+        ),
+        if (rotation == "varimax") {
+          c(
+            "# Varimax iterated to convergence (psych stops at stats::varimax's default tolerance, 1e-5); factors in",
+            "# the order of their variance, each with a positive sum of loadings, as psych orders them.",
+            "rot <- varimax(fit$loadings, eps = 1e-14)",
+            "L <- unclass(rot$loadings)",
+            "L <- L[, order(-colSums(L^2)), drop = FALSE]",
+            "L <- sweep(L, 2, ifelse(colSums(L) < 0, -1, 1), `*`)",
+            "fit$loadings <- structure(L, class = \"loadings\")",
+            "ss <- colSums(L^2)",
+            "fit$Vaccounted <- rbind(`SS loadings` = ss, `Proportion Var` = ss / nrow(L), `Cumulative Var` = cumsum(ss) / nrow(L))",
+            "fit$complexity <- rowSums(L^2)^2 / rowSums(L^4)"
+          )
+        }
       )
     } else {
       sprintf("fit <- %s", call)

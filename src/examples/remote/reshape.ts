@@ -54,7 +54,11 @@ export function reshape(d: Dataset, r: Reshape): Dataset {
     const drop = new Set(r.values);
     const keep: number[] = [];
     for (let i = 0; i < n; i++) if (!drop.has(c[i])) keep.push(i);
-    if (keep.length !== n - r.values.length)
+    if (r.count !== undefined && keep.length !== n - r.count)
+      throw new Error(
+        `The data do not have exactly ${r.count} rows with ${r.column} ${r.values.join(', ')}.`,
+      );
+    if (r.count === undefined && keep.length !== n - r.values.length)
       throw new Error(
         `The data do not have exactly one row for each of ${r.column} ${r.values.join(', ')}.`,
       );

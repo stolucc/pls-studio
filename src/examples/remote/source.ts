@@ -10,8 +10,11 @@ export type Reshape =
   | { kind: 'wideToLong'; wide: string[][]; long: string[]; id: string; repetition: string }
   /** Grand-mean centring: a copy of each column minus its mean over the rows, named with `suffix` added. */
   | { kind: 'centre'; columns: string[]; suffix: string }
-  /** Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`. */
-  | { kind: 'dropRows'; column: string; values: number[] }
+  /**
+   * Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`,
+   * one row each, or `count` rows in all (e.g. every case a flag column marks).
+   */
+  | { kind: 'dropRows'; column: string; values: number[]; count?: number }
   /** Log transforms the source applies: log10(column + add) as a new column, added at the end. */
   | { kind: 'log10'; columns: { from: string; to: string; add: number }[] };
 
@@ -378,6 +381,17 @@ export const TABACHNICK_MFA = tabachnickData('mfa.sav');
 export const TABACHNICK_REGRESS = tabachnickData('regress.sav');
 
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
+/**
+ * Tabachnick & Fidell (2013), section 13.7: the 44 Bem Sex Role Inventory items of 351 women with complete
+ * responses, without the 11 multivariate outliers the book deletes (coded 1 in the file's DUMMY; section 13.7.1.4).
+ */
+export const TABACHNICK_FACTOR = tabachnickData('factorlev.sav', {
+  kind: 'dropRows',
+  column: 'DUMMY',
+  values: [1],
+  count: 11,
+});
+
 /** Tabachnick & Fidell (2013), section 15.7: nightly annoyance by aircraft noise of 50 people in 24 houses (747 nights). */
 export const TABACHNICK_MLM = tabachnickData('mlm.sav');
 
@@ -388,6 +402,7 @@ export const TABACHNICK_SOURCES: RemoteData[] = [
   TABACHNICK_MFA,
   TABACHNICK_REGRESS,
   TABACHNICK_MLM,
+  TABACHNICK_FACTOR,
 ];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */

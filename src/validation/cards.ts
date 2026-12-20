@@ -533,6 +533,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'efa:pa': {
     title: 'Principal axis factoring (psych)',
+    examples: ['tabachnick-ch13-factor'],
     features: ['rengine/efa::principal axis'],
     note: 'psych::fa(fm = "pa") on bfi (scripts/validation/efa_pa.R).',
   },
@@ -541,6 +542,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex4.1part1', 'mplus-ex4.2', 'mplus-ex4.7'],
   },
   'efa:pca': { title: 'Principal components (psych)', features: ['rengine/efa::Harman.5'] },
+  'efa:sas': {
+    title: 'Principal axis and varimax iterated as SAS and SPSS',
+    examples: ['tabachnick-ch13-factor'],
+    features: ['rengine/tabachnickFactor'],
+    note: 'Communalities iterated until the largest change is below .001, varimax to convergence; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.15, 13.16).',
+  },
   'efa:congruence': {
     title: 'Tucker’s congruence with a second solution (psych::factor.congruence)',
     features: ['rengine/efa::Tucker congruence'],
