@@ -139,6 +139,35 @@ function dfiCol(dfi: DfiForFit | null, index: 'χ²' | 'CFI' | 'RMSEA' | 'SRMR')
   return [{ ...c(`${cell.text} — ${cell.verdict}`, verdictCls), bold: cell.ok !== null }];
 }
 
+/**
+ * Bentler and Bonett's NFI, Bollen's RFI (ρ1) and IFI (Δ2), from the (unscaled) χ² and the baseline's
+ * (Bollen 1989, pp. 270–275). None without a baseline χ² or with zero df.
+ */
+export function incrementalIndices(f: {
+  chisq: number;
+  df: number;
+  baselineChisq: number;
+  baselineDf: number;
+}): { nfi: number; rfi: number; ifi: number } | null {
+  const { chisq, df, baselineChisq: cb, baselineDf: db } = f;
+  if (!(cb > 0) || !(db > 0) || !(df > 0) || !Number.isFinite(chisq)) return null;
+  return {
+    nfi: (cb - chisq) / cb,
+    rfi: (cb / db - chisq / df) / (cb / db),
+    ifi: (cb - chisq) / (cb - df),
+  };
+}
+
+function incrementalRows(f: CbResult['fit']): Row[] {
+  const idx = incrementalIndices(f);
+  if (!idx) return [];
+  return [
+    [c('NFI'), c(idx.nfi), c(null)],
+    [c('RFI'), c(idx.rfi), c(null)],
+    [c('IFI'), c(idx.ifi), c(null)],
+  ];
+}
+
 export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
   const f = cb.fit;
   const card = (k: string, v: string, cls?: string) => (
@@ -181,6 +210,7 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     [c('df (baseline)'), c(String(f.baselineDf)), c(null)],
     [c('CFI'), c(f.cfi), c(f.cfiRobust ?? null), ...dfiCol(dfi, 'CFI')],
     [c('TLI'), c(f.tli), c(f.tliRobust ?? null)],
+    ...incrementalRows(f),
     [c('RMSEA'), c(f.rmsea), c(f.rmseaRobust ?? null), ...dfiCol(dfi, 'RMSEA')],
     [c('RMSEA 90% CI'), c(`[${fmt(f.rmseaLow)}, ${fmt(f.rmseaHigh)}]`), c(null)],
     [c('p (RMSEA ≤ .05)'), c(f.rmseaP), c(null)],
@@ -202,6 +232,8 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
       : []),
     [c('SRMR'), c(f.srmr), c(null), ...dfiCol(dfi, 'SRMR')],
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
+    ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
+    ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
     ...(f.c2
       ? [
           [c('χ² (normal-theory WLS, C2; LISREL 8)'), c(f.c2.chisq), c(null)],

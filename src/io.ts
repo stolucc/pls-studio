@@ -587,6 +587,8 @@ export type ExampleId =
   | 'bollen-democracy-cfa'
   | 'bollen-democracy-cfa-errors'
   | 'bollen-air'
+  | 'bollen-union-estimators'
+  | 'bollen-democracy-panel'
   | 'bollen-cause-mimic'
   | 'bollen-cause-index'
   | 'bollen-cause-reflective'
@@ -793,6 +795,16 @@ export const BUILTIN: Record<
       ),
     toast:
       'Bollen (1989), ch. 7: the two-wave democracy CFA with six correlated errors, N = 75 (R engine). Press Calculate.',
+  },
+  'bollen-union-estimators': {
+    make: () => import('./examples/bollen1989').then((m) => m.makeUnionExample),
+    toast:
+      'Bollen (1989), ch. 4: union sentiment of 173 textile workers, a path model on observed variables (R engine). Press Calculate; then try GLS and ULS (with “ULS as LISREL and EQS”) under Estimator.',
+  },
+  'bollen-democracy-panel': {
+    make: () => import('./examples/bollen1989').then((m) => m.makeDemocracyPanelExample),
+    toast:
+      'Bollen (1989), ch. 8: industrialisation and political democracy, loadings equal over time, N = 75 (R engine). Press Calculate; the fit table adds GFI, AGFI, NFI, RFI and IFI as Table 8.4.',
   },
   'bollen-air': {
     make: () => import('./examples/bollen1989').then((m) => m.makeAirQualityExample),

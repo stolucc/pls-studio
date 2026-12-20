@@ -763,6 +763,36 @@ export const EXAMPLES = [
       'The six error covariances bring χ² down to 15.25 on 16 df (Bollen: 15.1), a good fit, from 46.67 on 22 df without them: the shared sources and the repeated indicators matter.',
   },
   {
+    id: 'bollen-union-estimators' as const,
+    authors: ['Bollen'] as string[],
+    title: 'Union sentiment by ML, GLS and ULS (Bollen 1989, ch. 4)',
+    tags: ['CB-SEM', 'Path analysis', 'Covariance input', 'Textbook example'],
+    links: [
+      {
+        label: 'Bollen (1989), Structural Equations with Latent Variables',
+        url: 'https://doi.org/10.1002/9781118619179',
+      },
+    ],
+    body: 'McDonald and Clelland’s survey of 173 southern textile workers: age lowers deference to managers and raises support for labour activism, which, with years in the mill, drives sentiment towards unions. Table 4.3 fits the model by ML, GLS and ULS.',
+    shows:
+      'ML and GLS agree (χ² 1.25 on 3 df). ULS differs where the variances are not fitted exactly; with “ULS as LISREL and EQS” the app reproduces Bollen’s ULS column (years → sentiment 1.332), lavaan’s weighting gives 1.326.',
+  },
+  {
+    id: 'bollen-democracy-panel' as const,
+    authors: ['Bollen'] as string[],
+    title: 'Industrialisation and democracy, loadings equal over time (Bollen 1989, ch. 8)',
+    tags: ['CB-SEM', 'Structural regression', 'Longitudinal', 'Textbook example'],
+    links: [
+      {
+        label: 'Bollen (1989), Structural Equations with Latent Variables',
+        url: 'https://doi.org/10.1002/9781118619179',
+      },
+    ],
+    body: 'The panel model of chapter 8: industrialisation in 1960 drives political democracy in 1960 and 1965, each democracy indicator with the same loading in both years and six error covariances. χ² = 39.64 on 38 df (Bollen: 39.6).',
+    shows:
+      'Table 8.4’s fit: χ² 39.6 on 38 df, NFI .95, RFI .92, IFI 1.00, TLI 1.00, GFI .92, AGFI .86, all in the fit table.',
+  },
+  {
     id: 'bollen-air' as const,
     authors: ['Bollen'] as string[],
     title: 'Perceived air quality: a poorly fitting factor (Bollen 1989, ch. 7)',

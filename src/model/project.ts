@@ -385,6 +385,8 @@ export interface ModelState {
    * fit χ²).
    */
   lisrelC2?: true;
+  /** CB-SEM, ULS: LISREL's and EQS's ½ tr[(S − Σ)²], each covariance weighted twice (lavaan weights all alike). */
+  ulsWeights?: 'lisrel';
   /** CB-SEM: multiple groups by a data column, with measurement invariance (constructs by id in `free`). */
   multigroup?: MultigroupSpec;
   /**
@@ -1145,6 +1147,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.likelihood ? { likelihood: model.likelihood } : {}),
     ...(model.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(model.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(model.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(model.multigroup
       ? {
           multigroup: {
@@ -2279,6 +2282,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.likelihood === 'wishart' ? { likelihood: 'wishart' as const } : {}),
     ...(m.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(m.lisrelC2 === true ? { lisrelC2: true as const } : {}),
+    ...(m.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(typeof m.inequalities === 'string' && m.inequalities.trim()
       ? { inequalities: str(m.inequalities, 2000) }
       : {}),

@@ -1466,6 +1466,61 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The RMSEA interval of a robust χ²: Mplus’s (the scaled χ² taken as an ordinary noncentral χ²) or lavaan’s robust one (Savalei). The SRMR: Bentler’s (residual covariances over the observed standard deviations; lavaan, EQS, and Mplus with the expected information) or Mplus’s with the observed information (correlation residuals, means counted).',
   },
+  'model:cbsem:estimator:GLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, Table 4.3 (union sentiment, LISREL VI on the printed matrix): every GLS estimate to the printed three decimals (φ11 1.014, ψ33 19.343), χ² 1.25 on 3 df; Table 8.3 (the democracy panel, on lavaan’s PoliticalDemocracy): γ11 1.81 (.45), γ21 .72, β21 .80, λ6 2.24, λ7 1.89, χ² 38.6 on 38 df, in lavaan and the built-in engine',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bollen’s GLS AGFI (.85 printed) is not reproduced: the LISREL formula gives .835 from GLS .905 (GFI printed .91); his GLS normed and nonnormed indices (Δ1 1.00, ρ1 .99) are not reproduced from the GLS χ² against the GLS baseline either (unrecorded baseline).',
+  },
+  'model:cbsem:estimator:ULS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 4.3 and Table 8.3: ULS estimates as LISREL computes them (see model:cbsem:ulsWeights); with lavaan’s equal weights the same models give γ31 1.326 and φ11 .821 (the book 1.332 and .774). From a covariance matrix lavaan 0.7 needs the asymptotic covariance of the moments for ULS standard errors: the app passes the normal-theory one (before 2026-12-20 every ULS fit to a matrix stopped with an error); the standard errors and Browne’s residual χ² agree with the built-in engine',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'ULS weighting: lavaan’s (variances and covariances alike) or LISREL’s and EQS’s ½ tr[(S − Σ)²] (each covariance twice): model:cbsem:ulsWeights. Standard errors: the normal-theory sandwich (lavaan robust.sem.nt, the built-in engine); LISREL prints none for ULS in Bollen’s tables.',
+  },
+  'model:cbsem:ulsWeights': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 4.3 (union sentiment, ULS column): γ12 −.087, γ22 .058, γ31 1.332, β21 −.284, β31 −.192, β32 .846, ψ11 12.959, ψ33 18.838, φ11 .774, φ21 7.139 to the printed three decimals (ψ22 8.479 against 8.475, LISREL VI’s convergence); Table 8.3 (democracy panel, ULS): λ6 2.06, λ7 1.62, γ11 1.32, γ21 .41, β21 .92; in lavaan (WLS with the weights, then ULS’s standard errors and test at those estimates) and the built-in engine (option added 2026-12-20)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s ULS (all moments weighted alike, the default) or LISREL’s and EQS’s (Bollen 1989, p. 111). They agree when the model fits the variances exactly.',
+  },
+  'model:cbsem:gfi': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 8.4 (democracy panel): ML GFI .92, AGFI .86; GLS GFI .91; ULS GFI .99, AGFI .99; ch. 9 (the MIMIC model of subjective status): GFI .98, AGFI .91; in lavaan and the built-in engine (added 2026-12-20). lavaan 0.7.3’s own fitMeasures() gfi gives 1.000 for models with residual covariances (its AGFI is right): the app computes both from the fitted matrices',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bollen’s GLS AGFI .85 is not reproduced (.835 by the LISREL formula from GFI .905).',
+  },
+  'model:cbsem:incremental': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Table 8.4 (democracy panel, ML): Δ1 (NFI) .95, Δ2 (IFI) 1.00, ρ1 (RFI) .92, ρ2 (TLI) 1.00; ch. 9 (MIMIC): Δ1 .93, Δ2 .94, ρ1 .83, ρ2 .85, with the baseline’s exogenous covariance free (356.34 on 9 df against the book’s 355.59 from the printed matrix)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'From the minimum fit χ² and the baseline of uncorrelated variables (exogenous observed covariances free, as lavaan and Bollen ch. 9); not from a robust χ².',
+  },
   'model:cbsem:lisrelC2': {
     verified: [
       {

@@ -89,6 +89,7 @@ it('the textbook matrix examples open as CB-SEM projects with maximum likelihood
     'bollen-democracy-cfa',
     'bollen-democracy-cfa-errors',
     'bollen-air',
+    'bollen-union-estimators',
     'bollen-cause-mimic',
     'bollen-cause-index',
     'bollen-cause-reflective',

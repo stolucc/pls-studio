@@ -763,6 +763,63 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1037/0033-2909.107.2.238',
       }),
   },
+  bentler1980: {
+    cite: 'Bentler & Bonett, 1980',
+    entry: () =>
+      art({
+        author: 'Bentler, Peter M. and Bonett, Douglas G.',
+        title: 'Significance tests and goodness of fit in the analysis of covariance structures',
+        journal: 'Psychological Bulletin',
+        year: '1980',
+        volume: '88',
+        number: '3',
+        pages: '588--606',
+        doi: '10.1037/0033-2909.88.3.588',
+      }),
+  },
+  bollen1986: {
+    cite: 'Bollen, 1986',
+    entry: () =>
+      art({
+        author: 'Bollen, Kenneth A.',
+        title: "Sample size and Bentler and Bonett's nonnormed fit index",
+        journal: 'Psychometrika',
+        year: '1986',
+        volume: '51',
+        number: '3',
+        pages: '375--377',
+        doi: '10.1007/BF02294061',
+      }),
+  },
+  bollen1989ifi: {
+    cite: 'Bollen, 1989a',
+    entry: () =>
+      art({
+        author: 'Bollen, Kenneth A.',
+        title: 'A new incremental fit index for general structural equation models',
+        journal: 'Sociological Methods \\& Research',
+        year: '1989',
+        volume: '17',
+        number: '3',
+        pages: '303--316',
+        doi: '10.1177/0049124189017003004',
+      }),
+  },
+  bollen1989book: {
+    cite: 'Bollen, 1989b',
+    entry: () =>
+      art(
+        {
+          author: 'Bollen, Kenneth A.',
+          title: 'Structural Equations with Latent Variables',
+          publisher: 'Wiley',
+          address: 'New York',
+          year: '1989',
+          doi: '10.1002/9781118619179',
+        },
+        'book',
+      ),
+  },
   tucker1973: {
     cite: 'Tucker & Lewis, 1973',
     entry: () =>

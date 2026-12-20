@@ -1451,8 +1451,33 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex9.1a', 'mplus-ex9.6'],
     features: ['rengine/lavaan'],
   },
-  'model:cbsem:estimator:GLS': { title: 'CB-SEM, GLS', features: ['rengine/lavaan'] },
-  'model:cbsem:estimator:ULS': { title: 'CB-SEM, ULS', features: ['rengine/lavaan'] },
+  'model:cbsem:estimator:GLS': {
+    title: 'CB-SEM, GLS',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:estimator:ULS': {
+    title: 'CB-SEM, ULS',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:ulsWeights': {
+    title:
+      'CB-SEM, ULS as LISREL and EQS (each covariance weighted twice; lavaan and the built-in engine)',
+    examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:gfi': {
+    title:
+      'CB-SEM, Jöreskog and Sörbom’s GFI and AGFI (ML, GLS, ULS; lavaan and the built-in engine)',
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic'],
+    features: ['rengine/lavaan'],
+  },
+  'model:cbsem:incremental': {
+    title: 'CB-SEM, NFI (Δ1), RFI (ρ1) and IFI (Δ2)',
+    examples: ['bollen-democracy-panel', 'bollen-cause-mimic'],
+    features: ['rengine/lavaan'],
+  },
   'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },
   'model:cbsem:estimator:WLSMV': {
     title: 'CB-SEM, WLSMV (ordinal indicators)',

@@ -231,6 +231,9 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
   // LISREL 8's indices from the normal-theory WLS χ² (ps_cb_c2), derived as for the built-in engine.
   if (typeof raw.c2?.stat === 'number')
     fit.c2 = lisrelC2Indices(raw.c2.stat, fit.df!, raw.c2.n, num(raw.n), fit.npar!);
+  // Jöreskog and Sörbom's GFI and AGFI (ps_cb_gfi): ML, GLS and ULS without means.
+  if (typeof raw.gfi?.gfi === 'number') fit.gfi = raw.gfi.gfi;
+  if (typeof raw.gfi?.agfi === 'number') fit.agfi = raw.gfi.agfi;
   const estimates: CbEstimate[] = objectList(raw.estimates).map((e) => ({
     kind: e.kind,
     lhs: e.lhs,

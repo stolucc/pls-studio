@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { estimateCb } from '../engine/cbsem';
+import { incrementalIndices } from '../components/results/CbTabs';
 import {
   DEFAULT_SETTINGS,
   parseProject,
@@ -18,11 +19,13 @@ import {
   lowerToFull,
   makeAirQualityExample,
   makeCauseExample,
+  makeDemocracyPanelExample,
   makeDemocracyCfaExample,
   makeMoraleExample,
   makeSesErrorExample,
   makeSesExample,
   makeSesGroupsExample,
+  makeUnionExample,
   MORALE_GROUPS,
   SES_WHITES,
 } from './bollen1989';
@@ -38,6 +41,7 @@ const every = {
   causeMimic: makeCauseExample(DEFAULT_SETTINGS, 'mimic'),
   causeIndex: makeCauseExample(DEFAULT_SETTINGS, 'index'),
   causeReflective: makeCauseExample(DEFAULT_SETTINGS, 'reflective'),
+  union: makeUnionExample(DEFAULT_SETTINGS),
 };
 
 describe('Bollen (1989) examples', () => {
@@ -188,5 +192,153 @@ describe('a single indicator with an estimated error variance', () => {
     expect(() => estimateCb(sesError.data, toSpec(sesError.model), 'casewise', 'ML')).toThrow(
       /estimated error variance/,
     );
+  });
+});
+
+describe('union sentiment by ML, GLS and ULS (Bollen 1989, Table 4.3)', () => {
+  const ex = every.union;
+  // (the least-squares estimators use N − 1 themselves: the Wishart likelihood is an ML option)
+  const { likelihood: _l, ...lsModel } = ex.model;
+  const run = (estimator: 'ML' | 'GLS' | 'ULS', lisrel = false) =>
+    estimateCb(
+      ex.data,
+      {
+        ...toSpec(estimator === 'ML' ? ex.model : lsModel),
+        ...(lisrel ? { ulsWeights: 'lisrel' as const } : {}),
+      },
+      'casewise',
+      estimator,
+    );
+  const est = (cb: ReturnType<typeof run>, op: '~' | '~~', lhs: string, rhs: string) => {
+    const e = cb.estimates.find(
+      (x) =>
+        x.op === op &&
+        ((x.lhs === lhs && x.rhs === rhs) || (op === '~~' && x.lhs === rhs && x.rhs === lhs)),
+    );
+    expect(e, `${lhs} ${op} ${rhs}`).toBeTruthy();
+    return e!.est;
+  };
+  // The book's columns (parameter: [lhs, op, rhs]), to its three decimals.
+  const KEYS = {
+    g12: ['deference', '~', 'age'],
+    g22: ['activism', '~', 'age'],
+    g31: ['sentiment', '~', 'years'],
+    b21: ['activism', '~', 'deference'],
+    b31: ['sentiment', '~', 'deference'],
+    b32: ['sentiment', '~', 'activism'],
+    psi11: ['deference', '~~', 'deference'],
+    psi22: ['activism', '~~', 'activism'],
+    psi33: ['sentiment', '~~', 'sentiment'],
+    phi11: ['years', '~~', 'years'],
+    phi21: ['years', '~~', 'age'],
+    phi22: ['age', '~~', 'age'],
+  } as const;
+  const BOOK = {
+    GLS: {
+      g12: -0.088,
+      g22: 0.058,
+      g31: 0.861,
+      b21: -0.288,
+      b31: -0.214,
+      b32: 0.853,
+      psi11: 12.904,
+      psi22: 8.444,
+      psi33: 19.343,
+      phi11: 1.014,
+      phi21: 7.139,
+      phi22: 214.843,
+    },
+    ML: {
+      g12: -0.087,
+      g22: 0.058,
+      g31: 0.86,
+      b21: -0.285,
+      b31: -0.218,
+      b32: 0.85,
+      psi11: 12.961,
+      psi22: 8.489,
+      psi33: 19.454,
+      phi11: 1.021,
+      phi21: 7.139,
+      phi22: 215.662,
+    },
+    ULS: {
+      g12: -0.087,
+      g22: 0.058,
+      g31: 1.332,
+      b21: -0.284,
+      b31: -0.192,
+      b32: 0.846,
+      psi11: 12.959,
+      psi22: 8.475,
+      psi33: 18.838,
+      phi11: 0.774,
+      phi21: 7.139,
+      phi22: 215.663,
+    },
+  };
+  // Three printed decimals of estimates from a covariance matrix printed to three decimals: a few differ in the last
+  // digit (ML γ31 .861 against .860, ψ22 8.488 against 8.489; ULS ψ22 8.479 against 8.475, from LISREL VI's convergence).
+  const TOL = (v: number) => Math.max(0.0015, Math.abs(v) * 0.0006);
+  it.each(['GLS', 'ML'] as const)('%s: every estimate as printed', (e) => {
+    const cb = run(e);
+    for (const [k, v] of Object.entries(BOOK[e])) {
+      const [l, op, r] = KEYS[k as keyof typeof KEYS];
+      expect(Math.abs(est(cb, op, l, r) - v), `${e} ${k}`).toBeLessThanOrEqual(TOL(v));
+    }
+    // χ² on 3 df: GLS 1.25, ML 1.26 in the book (the Wishart likelihood for ML, as LISREL)
+    expect(cb.fit.df).toBe(3);
+    expect(cb.fit.chisq).toBeCloseTo(e === 'GLS' ? 1.244 : 1.251, 2);
+  });
+  it('ULS as LISREL (each covariance weighted twice) reproduces the book; lavaan’s equal weights do not', () => {
+    const lisrel = run('ULS', true);
+    for (const [k, v] of Object.entries(BOOK.ULS)) {
+      const [l, op, r] = KEYS[k as keyof typeof KEYS];
+      expect(Math.abs(est(lisrel, op, l, r) - v), `ULS ${k}`).toBeLessThanOrEqual(
+        k === 'psi22' ? 0.005 : TOL(v),
+      );
+    }
+    // lavaan's weighting moves γ31 and φ11 away from the printed values (1.326 and .821).
+    const equal = run('ULS');
+    expect(Math.abs(est(equal, '~', 'sentiment', 'years') - 1.332)).toBeGreaterThan(0.004);
+    expect(Math.abs(est(equal, '~~', 'years', 'years') - 0.774)).toBeGreaterThan(0.04);
+  });
+  it('ULS as LISREL is refused for other estimators and with groups', () => {
+    const m = { ...lsModel, ulsWeights: 'lisrel' as const };
+    const errs = (estimator: 'ML' | 'ULS') =>
+      validateModel(m, ex.data, { ...ex.settings, estimator })
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message);
+    expect(errs('ULS')).toEqual([]);
+    expect(errs('ML').join(' ')).toMatch(/LISREL’s ULS weighting applies to the ULS estimator/);
+  });
+});
+
+describe('the democracy panel model: overall fit as Table 8.4 (Bollen 1989)', () => {
+  const ex = makeDemocracyPanelExample(DEFAULT_SETTINGS);
+  it('is a valid project with the three loadings equal over the waves', () => {
+    expect(
+      validateModel(ex.model, ex.data, ex.settings).filter((i) => i.level === 'error'),
+    ).toEqual([]);
+    const labels = toSpec(ex.model)
+      .constructs.filter((c) => c.loadingLabels)
+      .map((c) => Object.values(c.loadingLabels!).sort());
+    expect(labels).toEqual([
+      ['a', 'b', 'c'],
+      ['a', 'b', 'c'],
+    ]);
+  });
+  it('the MIMIC model of chapter 9 by the built-in engine: GFI .98, AGFI .91, Δ1 .93, Δ2 .94, ρ1 .83, ρ2 .85', () => {
+    const cb = estimateCb(every.causeMimic.data, toSpec(every.causeMimic.model), 'casewise', 'ML');
+    // (the baseline keeps the exogenous covariance free, as the book: 356.34 on 9 df, the book 355.59 on 9 df)
+    expect(cb.fit.baselineDf).toBe(9);
+    expect(cb.fit.baselineChisq).toBeCloseTo(356.34, 1);
+    const idx = incrementalIndices(cb.fit)!;
+    expect(cb.fit.gfi!).toBeCloseTo(0.9756, 4);
+    expect(cb.fit.agfi!).toBeCloseTo(0.9086, 4);
+    expect(Math.abs(idx.nfi - 0.93)).toBeLessThan(0.005);
+    expect(Math.abs(idx.ifi - 0.94)).toBeLessThan(0.005);
+    expect(Math.abs(idx.rfi - 0.83)).toBeLessThan(0.005);
+    expect(Math.abs(cb.fit.tli - 0.85)).toBeLessThan(0.005);
   });
 });

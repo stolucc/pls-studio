@@ -95,6 +95,12 @@ export interface CbFit {
    * (lavaan's rmr: with a mean structure the mean residuals count too). Undefined where the engine gives none.
    */
   rmr?: number;
+  /**
+   * Jöreskog and Sörbom's goodness-of-fit index and its df-adjusted version, as LISREL prints them for ML, GLS and
+   * ULS (Bollen 1989, pp. 276–277): undefined for other estimators, with means, or (AGFI) with several groups.
+   */
+  gfi?: number;
+  agfi?: number;
   aic: number;
   bic: number;
   logl: number;
@@ -357,6 +363,8 @@ interface CbModel {
   unitVariance?: number[];
   /** First-order factors whose first loading is free too (their scale from another loading held at a value). */
   markerFree?: number[];
+  /** ULS as LISREL and EQS define it, ½ tr[(S − Σ)²]: each covariance weighted twice against a variance. */
+  ulsLisrel?: boolean;
   /**
    * fixed.x = FALSE (lavaan's choice for GLS and ULS): the covariates' variances and their covariances among
    * themselves are free parameters instead of being held at the sample values (freeCovariates()).
@@ -1194,11 +1202,18 @@ export function fitEstimator(
   const cm = modelFor(cm0, S, estimator);
   if (estimator !== 'GLS' && estimator !== 'ULS') return fitCb(cm, S, init, maxIter);
   const pairs = vechPairs(cm.p);
-  const V =
-    estimator === 'GLS'
-      ? weightNT(invertPD(cholesky(S)!), pairs)
-      : pairs.map((_, a) => pairs.map((__, b) => (a === b ? 1 : 0)));
+  const V = estimator === 'GLS' ? weightNT(invertPD(cholesky(S)!), pairs) : ulsWeights(pairs, cm);
   return fitLS(cm, S, V, pairs, init, maxIter);
+}
+
+/**
+ * ULS's weight matrix over the distinct (co)variances: the identity (lavaan), or with LISREL's and EQS's
+ * ½ tr[(S − Σ)²] each covariance counted twice against a variance (Bollen 1989, p. 111).
+ */
+function ulsWeights(pairs: [number, number][], cm: CbModel): Mat {
+  return pairs.map(([i, j], a) =>
+    pairs.map((_, b) => (a !== b ? 0 : cm.ulsLisrel && i !== j ? 2 : 1)),
+  );
 }
 
 // ---------- data ----------
@@ -1229,6 +1244,11 @@ export interface CbModeration {
  * predictor times the i-th indicator of the moderator, in listed order.
  */
 export function prepareCb(data: Dataset, spec: ModelSpec, missing: MissingTreatment): CbInput {
+  const input = prepareCbData(data, spec, missing);
+  return spec.ulsWeights === 'lisrel' ? { ...input, cm: { ...input.cm, ulsLisrel: true } } : input;
+}
+
+function prepareCbData(data: Dataset, spec: ModelSpec, missing: MissingTreatment): CbInput {
   if (data.moments && data.cols.length === 0) return matrixInput(data, spec);
   // Mean replacement shrinks every variance and covariance of an indicator with missing values
   // (lavaan has no such option): CB-SEM deletes incomplete cases instead, as lavaan's default.
@@ -1519,6 +1539,40 @@ export function srmrMplus(S: Mat, Sigma: Mat, withMeans = true): number {
   return Math.sqrt(ss / ((p * (p + 1)) / 2 + (withMeans ? p : 0)));
 }
 
+/**
+ * Jöreskog and Sörbom's GFI for one group (Bollen 1989, pp. 276–277):
+ * ML 1 − tr[(Σ̂⁻¹S − I)²] / tr[(Σ̂⁻¹S)²], GLS 1 − tr[(I − S⁻¹Σ̂)²] / p, ULS 1 − tr[(S − Σ̂)²] / tr(S²).
+ * The ML formula serves the robust ML estimators too (their estimates are ML's). Undefined for other estimators.
+ */
+export function gfiOf(S: Mat, Sigma: Mat, estimator: CbEstimator): number | undefined {
+  const p = S.length;
+  // tr(A²) of a square matrix
+  const trSq = (A: Mat) => {
+    let t = 0;
+    for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) t += A[i][j] * A[j][i];
+    return t;
+  };
+  const minusI = (A: Mat) => A.map((r, i) => r.map((v, j) => (i === j ? v - 1 : v)));
+  if (estimator === 'ML' || estimator === 'MLM' || estimator === 'MLMV' || estimator === 'MLR') {
+    const A = mm(invertPD(cholesky(Sigma)!), S);
+    return 1 - trSq(minusI(A)) / trSq(A);
+  }
+  if (estimator === 'GLS') {
+    const A = mm(invertPD(cholesky(S)!), Sigma);
+    return 1 - trSq(minusI(A)) / p;
+  }
+  if (estimator === 'ULS') {
+    const D = S.map((r, i) => r.map((v, j) => v - Sigma[i][j]));
+    return 1 - trSq(D) / trSq(S);
+  }
+  return undefined;
+}
+
+/** LISREL's AGFI from the GFI: 1 − p(p + 1) / (2 df) · (1 − GFI). Undefined without degrees of freedom. */
+export function agfiOf(gfi: number, p: number, df: number): number | undefined {
+  return df > 0 ? 1 - ((p * (p + 1)) / (2 * df)) * (1 - gfi) : undefined;
+}
+
 function fitIndices(
   cm: CbModel,
   S: Mat,
@@ -1596,6 +1650,12 @@ function fitIndices(
     aic: -2 * logl + 2 * npar,
     bic: -2 * logl + npar * Math.log(nLogl),
   };
+  const gfi = gfiOf(S, Sig, estimator);
+  if (gfi !== undefined) {
+    fit.gfi = gfi;
+    const agfi = agfiOf(gfi, p, df);
+    if (agfi !== undefined) fit.agfi = agfi;
+  }
 
   if (ts.trU !== undefined && df > 0) {
     let scaled: number, scaledB: number, c: number, cb: number, rmseaScaled: number;
@@ -1709,8 +1769,7 @@ function inference(
     // (fixed.x = FALSE: the covariates are random, so their (co)variances are data moments with
     // free parameters, in the model and in the baseline.)
     const Wnt = weightNT(Sinv, pairs);
-    const V =
-      estimator === 'GLS' ? Wnt : pairs.map((_, a) => pairs.map((__, b) => (a === b ? 1 : 0)));
+    const V = estimator === 'GLS' ? Wnt : ulsWeights(pairs, cm);
     const E = quad(Delta, V);
     const Einv = inv(E);
     // Baseline: free variances of the outcomes and a free covariance block of the covariates.
@@ -1728,11 +1787,11 @@ function inference(
       };
     }
     // ULS, lavaan ≥ 0.6.17 defaults: se = "robust.sem.nt", the sandwich
-    // (ΔᵀΔ)⁻¹ Δᵀ Γ_NT Δ (ΔᵀΔ)⁻¹ / (N − 1) with the normal-theory Γ of the (unbiased) S,
+    // (ΔᵀVΔ)⁻¹ ΔᵀV Γ_NT VΔ (ΔᵀVΔ)⁻¹ / (N − 1) with the normal-theory Γ of the (unbiased) S (V the ULS weights),
     // and test = "browne.residual.nt", Browne's (1984) residual-based statistic
     // with the normal-theory weight, (N − 1)·[rᵀWr − rᵀWΔ(ΔᵀWΔ)⁻¹ΔᵀWr],
     // for the model and for the baseline (fit indices use it, as fitMeasures does).
-    const cov = Einv && sandwichCov(Einv, quad(Delta, gammaNT(S, pairs)), n - 1);
+    const cov = Einv && sandwichCov(Einv, quad(mm(V, Delta), gammaNT(S, pairs)), n - 1);
     const r = s.map((v, a) => v - sigma[a]);
     return {
       cov,

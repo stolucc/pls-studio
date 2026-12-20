@@ -522,6 +522,7 @@ export function EstimatorOptions() {
   const setBaseline = useStore((s) => s.setBaseline);
   const setConvention = useStore((s) => s.setConvention);
   const setLisrelC2 = useStore((s) => s.setLisrelC2);
+  const setUlsWeights = useStore((s) => s.setUlsWeights);
   const readOnlyChecks = useStore((s) => s.cloud?.role === 'viewer');
   let sampleSizeConvention: 'lavaan' | 'wishart' | 'asGiven' = 'lavaan';
   if (model.likelihood === 'wishart') sampleSizeConvention = 'wishart';
@@ -689,6 +690,26 @@ export function EstimatorOptions() {
             </div>
           </div>
         )}
+      {(settings.estimator === 'ULS' || model.ulsWeights) && (
+        <label className="check" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={model.ulsWeights === 'lisrel'}
+            disabled={readOnlyChecks}
+            onChange={(e) => setUlsWeights(e.target.checked)}
+          />
+          <span>
+            ULS as LISREL and EQS
+            <br />
+            <span className="hint">
+              LISREL, EQS and Bollen (1989, p. 111) minimise ½ tr[(S − Σ)²], in which each
+              covariance counts twice and each variance once; lavaan weights them alike. Estimates
+              differ when the variances are not fitted exactly (Bollen 1989, Table 4.3). Single
+              group, no means, continuous indicators.
+            </span>
+          </span>
+        </label>
+      )}
       {(settings.estimator === 'ML' || model.lisrelC2) && (
         <label className="check" style={{ marginTop: 8 }}>
           <input

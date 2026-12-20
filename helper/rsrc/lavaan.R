@@ -1609,6 +1609,51 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     }
     extra <- paste0(extra, sprintf(", aux = %s", ps_q(unname(aux_id))))
   }
+  # ULS as LISREL and EQS define it, F = 1/2 tr[(S - Sigma)^2], each covariance counted twice (Bollen 1989, p. 111);
+  # lavaan's ULS weights the variances and the covariances alike. lavaan's ULS does not follow a WLS.V of its own
+  # (it diverges), so the estimates come from its WLS with those weights; a second ULS pass at those estimates,
+  # without iterations, gives the standard errors (the sandwich with the weights) and Browne's residual test.
+  uls_lisrel <- identical(req$model$ulsWeights, "lisrel")
+  uls_lines <- NULL
+  if (uls_lisrel) {
+    if (!identical(req$estimator, "ULS")) stop("LISREL's ULS weighting is an option of the ULS estimator.")
+    refused <- !is.null(group_var) || matrix_groups || !is.null(inputs$G) || means_on || length(ordered) ||
+      !is.null(ml) || !is.null(req$model$mimic) || !is.null(strata_var) || !is.null(complex_var) ||
+      !is.null(weight_var) || !is.null(cluster_var)
+    if (refused) {
+      stop("LISREL's ULS weighting is available for one group of continuous indicators without a mean structure.")
+    }
+    uls_lines <- c(
+      "# ULS as LISREL and EQS: 1/2 tr[(S - Sigma)^2], each covariance weighted twice against a variance",
+      "ov <- lavNames(lavaanify(model), \"ov\")",
+      "k <- which(lower.tri(diag(length(ov)), diag = TRUE), arr.ind = TRUE)",
+      "W_ULS <- diag(ifelse(k[, 1] == k[, 2], 1, 2))"
+    )
+    extra <- paste0(extra, ", WLS.V = W_ULS")
+  }
+  # From a matrix lavaan's ULS standard errors (the sandwich) need the asymptotic covariance of the (co)variances:
+  # the normal-theory one, Gamma[ij, ml] = s_im s_jl + s_il s_jm, as the built-in engine uses.
+  if (matrix_input && identical(req$estimator, "ULS") && is.null(inputs$NACOV)) {
+    if (!uls_lisrel) {
+      uls_lines <- c(
+        "ov <- lavNames(lavaanify(model), \"ov\")",
+        "k <- which(lower.tri(diag(length(ov)), diag = TRUE), arr.ind = TRUE)"
+      )
+    }
+    uls_lines <- c(
+      uls_lines,
+      "# The normal-theory asymptotic covariance of the (co)variances, for the standard errors",
+      "S_ov <- S[ov, ov]",
+      "NACOV <- matrix(0, nrow(k), nrow(k))",
+      "for (r in seq_len(nrow(k))) {",
+      "  for (q in seq_len(nrow(k))) {",
+      "    NACOV[r, q] <- S_ov[k[r, 1], k[q, 1]] * S_ov[k[r, 2], k[q, 2]] +",
+      "      S_ov[k[r, 1], k[q, 2]] * S_ov[k[r, 2], k[q, 1]]",
+      "  }",
+      "}"
+    )
+    extra <- paste0(extra, ", NACOV = NACOV")
+  }
   # (with matrices, extra holds the group equalities of a stacked model and the bounds only: the rest was refused above)
   call <- if (matrix_input) {
     sprintf(
@@ -1621,6 +1666,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     )
   } else {
     sprintf("fit <- sem(model, data = data, estimator = \"%s\"%s)", req$estimator, extra)
+  }
+  if (uls_lisrel) {
+    prefit <- sub("^fit <- sem\\(", "fit_lisrel <- sem(", call)
+    prefit <- sub("estimator = \"ULS\"", "estimator = \"WLS\"", prefit, fixed = TRUE)
+    prefit <- sub(", NACOV = NACOV", "", prefit, fixed = TRUE)
+    prefit <- sub("\\)$", ", se = \"none\", test = \"none\")", prefit)
+    uls_lines <- c(uls_lines, "# The estimates: lavaan's WLS with these weights", prefit, "# Standard errors and test at those estimates")
+    call <- sub("\\)$", ", start = fit_lisrel, optim.method = \"none\")", call)
   }
   # Multiple imputation (mice, then lavaan.mi's Rubin pooling); a lavaan fit to the first imputed data set
   # serves as the template for the model's structure, every reported number is pooled.
@@ -1863,6 +1916,10 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     bmodel <- c(paste(ov, "~~", ov), paste(pairs[1, ], "~~", pairs[2, ]), if (means_on) paste(ov, "~ 1"))
     bcall <- sub("^fit <- sem\\(model", "fit_baseline <- sem(baseline_model", call)
     # (the baseline has no group equalities or bounds)
+    # (nor LISREL's ULS weights: the baseline fits the variances exactly whatever the weights)
+    for (drop in c(", start = fit_lisrel", ", optim\\.method = \"none\"", ", WLS\\.V = W_ULS")) {
+      bcall <- gsub(drop, "", bcall)
+    }
     for (drop in c(", group\\.equal = c\\([^)]*\\)", ", group\\.partial = c\\([^)]*\\)", ", bounds = \"pos\\.var\"")) {
       bcall <- gsub(drop, "", bcall)
     }
@@ -1902,7 +1959,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "# N is still the number of cases."
     )
   }
-  body <- c(body, "model <- '", paste0("  ", lines), "'", pooled_lines, call, wse$lines, twolevel_groups_se, wald)
+  body <- c(body, "model <- '", paste0("  ", lines), "'", pooled_lines, uls_lines, call, wse$lines, twolevel_groups_se, wald)
   list(
     n = n, k0 = k0, comps = comps, is_cov = is_cov, ord_self = ord_self, lname = lname, mods = mods, means = means_on,
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,
@@ -2561,6 +2618,7 @@ ps_cb <- function(req_json, export = FALSE) {
       }),
       warnings = env$.warnings, droppedRows = n_in - sum(lavaan::lavInspect(fit, "nobs")),
       c2 = if (isTRUE(req$model$lisrelC2)) ps_cb_c2(fit),
+      gfi = ps_try(ps_cb_gfi(fit, if (!is.null(g)) group_of(g)), "Jöreskog and Sörbom's GFI and AGFI"),
       engine = ps_engine("lavaan")
     )
   }
@@ -2668,6 +2726,49 @@ ps_cb_c2 <- function(fit) {
   n <- if (identical(fit@Options$likelihood, "wishart")) nobs - 1 else nobs
   R <- (S - Sigma) %*% solve(Sigma)
   list(stat = n / 2 * sum(diag(R %*% R)), n = n)
+}
+
+#' Jöreskog and Sörbom's goodness-of-fit index as LISREL computes it for each group (Bollen 1989, pp. 276-277;
+#' Table 8.4), from the sample covariance matrix S and the model-implied one: ML 1 - tr[(Sigma^-1 S - I)^2] /
+#' tr[(Sigma^-1 S)^2]; GLS 1 - tr[(I - S^-1 Sigma)^2] / p; ULS 1 - tr[(S - Sigma)^2] / tr(S^2). AGFI (one group)
+#' 1 - p (p + 1) / (2 df) (1 - GFI). Covariance structures only: none with a mean structure, ordinal indicators
+#' or two levels. (lavaan 0.7.3's own gfi is 1 for models with residual covariances, so it is not used.)
+#' `g`: with groups, the group whose GFI is reported (LISREL gives each group's; AGFI only for one group).
+ps_cb_gfi <- function(fit, g = NULL) {
+  if (isTRUE(lavaan::lavInspect(fit, "categorical")) || isTRUE(lavaan::lavInspect(fit, "meanstructure")) ||
+    lavaan::lavInspect(fit, "nlevels") > 1L || !isTRUE(lavaan::lavInspect(fit, "converged"))) {
+    return(NULL)
+  }
+  est <- lavaan::lavInspect(fit, "options")$estimator
+  if (!est %in% c("ML", "GLS", "ULS")) {
+    return(NULL)
+  }
+  S <- lavaan::lavTech(fit, "sampstat")
+  Sig <- lavaan::lavTech(fit, "implied")
+  tr <- function(A) sum(diag(A))
+  gfi <- vapply(seq_along(S), function(g) {
+    s <- S[[g]]$cov
+    m <- Sig[[g]]$cov
+    p <- nrow(s)
+    I <- diag(p)
+    switch(est,
+      ML = {
+        A <- solve(m, s)
+        1 - tr((A - I) %*% (A - I)) / tr(A %*% A)
+      },
+      GLS = {
+        A <- I - solve(s, m)
+        1 - tr(A %*% A) / p
+      },
+      ULS = 1 - tr((s - m) %*% (s - m)) / tr(s %*% s)
+    )
+  }, 0)
+  if (length(gfi) > 1) {
+    return(if (is.null(g)) NULL else list(gfi = unname(gfi[[g]])))
+  }
+  df <- unname(lavaan::fitMeasures(fit, "df"))
+  p <- nrow(S[[1]]$cov)
+  list(gfi = unname(gfi[[1]]), agfi = if (df > 0) 1 - p * (p + 1) / (2 * df) * (1 - gfi[[1]]))
 }
 
 ps_cb_modindices <- function(fit, back, groups, mplus_scaled = FALSE) {

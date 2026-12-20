@@ -31,6 +31,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   // Examples: graded per example with verify().
   'examples/bollen': 'examples',
   'examples/bollen1989': 'examples',
+  'examples/bollenFit': 'examples',
   'examples/bollencurran': 'examples',
   'examples/brown': 'examples',
   'examples/builtin': 'examples',

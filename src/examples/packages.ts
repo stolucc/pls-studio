@@ -405,6 +405,8 @@ export interface PackageExample {
   likelihood?: 'wishart';
   /** CB-SEM, ML: also LISREL 8's indices from the normal-theory WLS χ² (C2). */
   lisrelC2?: true;
+  /** CB-SEM, ULS: LISREL's weighting of the covariances (each twice). */
+  ulsWeights?: 'lisrel';
   /** CB-SEM, WLSMV: Mplus 5's mean- and variance-adjusted test with estimated df. */
   wlsmvTest?: 'meanVariance';
   /** CB-SEM, WLSMV: Mplus's test statistic (lavaan mimic = "Mplus"), where the example compares Mplus's χ². */
@@ -5370,6 +5372,7 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(ex.ulsWeights ? { ulsWeights: ex.ulsWeights } : {}),
     ...(ex.wlsmvTest ? { wlsmvTest: ex.wlsmvTest } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
@@ -5448,6 +5451,7 @@ function fromSyntax(ex: PackageExample): ModelState {
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
     ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(ex.ulsWeights ? { ulsWeights: ex.ulsWeights } : {}),
     ...(ex.wlsmvTest ? { wlsmvTest: ex.wlsmvTest } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
