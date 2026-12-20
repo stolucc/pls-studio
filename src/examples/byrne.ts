@@ -8,7 +8,7 @@
 
 import { CB, f } from './define';
 import type { PackageExample } from './packages';
-import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_BDI, BYRNE_ELEMM1 } from './remote/source';
+import { BYRNE_ALLSEC, BYRNE_ASC7, BYRNE_BDI, BYRNE_ELEMM1, BYRNE_HKCANCER } from './remote/source';
 
 export const BYRNE_TAG = 'Byrne (2012)';
 const BOOK = 'Byrne (2012), Structural Equation Modeling with Mplus';
@@ -149,5 +149,50 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     constant: true,
     mimic: 'Mplus',
     settings: CB('MLM'),
+  },
+  {
+    id: 'byrne-ch11-growth',
+    package: 'lavaan',
+    title:
+      'Mood and social adjustment after breast cancer surgery: parallel growth curves, MLR with missing data (Byrne ch. 11)',
+    source: `${BOOK}, chapter 11, Figure 11.8 and Table 11.7`,
+    links: links('chapter 11'),
+    description:
+      '405 Hong Kong women after breast cancer surgery, assessed 1, 4 and 8 months later on mood (MOOD2–MOOD4) and social adjustment (SOCADJ2–SOCADJ4); 19 have no scores and some miss an occasion. Two linear growth processes with time scores 0, 1 and 2.33 (the months scaled to the first interval), intercept I and slope S of each; the residuals of MOOD3 and SOCADJ3 covary, and the four growth-factor covariances Byrne found non-significant are held at 0 (her final model). Robust ML (Mplus’s MLR, the Yuan–Bentler χ²) with full-information ML for the missing scores, and the fit as Mplus prints it: the RMSEA interval from the scaled χ² and Mplus’s SRMR. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution).',
+    shows:
+      'Table 11.7: the scaled χ² = 13.530 on 10 df (p .1955), scaling correction factor 1.247, CFI .993, TLI .990, RMSEA .030 with 90% interval .000 to .067 and probability of close fit .778, SRMR .040. lavaan’s own robust interval for the same fit is .000 to .063: tick “Fit as Mplus” off to see it.',
+    data: {
+      package: 'lavaan',
+      name: 'Byrne (2012), chapter 11 (hkcancer_red2.dat)',
+      remote: BYRNE_HKCANCER,
+    },
+    tags: [BYRNE_TAG],
+    constructs: [],
+    paths: [],
+    syntax: [
+      'I1 =~ 1*MOOD2 + 1*MOOD3 + 1*MOOD4',
+      'S1 =~ 0*MOOD2 + 1*MOOD3 + 2.33*MOOD4',
+      'I2 =~ 1*SOCADJ2 + 1*SOCADJ3 + 1*SOCADJ4',
+      'S2 =~ 0*SOCADJ2 + 1*SOCADJ3 + 2.33*SOCADJ4',
+      'I1 ~~ 0*S1',
+      'I2 ~~ 0*S1',
+      'I1 ~~ 0*S2',
+      'S1 ~~ 0*S2',
+      'I1 ~~ I2',
+      'I2 ~~ S2',
+      'MOOD3 ~~ SOCADJ3',
+      'I1 ~ 1',
+      'S1 ~ 1',
+      'I2 ~ 1',
+      'S2 ~ 1',
+      'MOOD2 ~ 0*1',
+      'MOOD3 ~ 0*1',
+      'MOOD4 ~ 0*1',
+      'SOCADJ2 ~ 0*1',
+      'SOCADJ3 ~ 0*1',
+      'SOCADJ4 ~ 0*1',
+    ].join('\n'),
+    mimic: 'Mplus',
+    settings: { ...CB('MLR'), missing: 'fiml' },
   },
 ];

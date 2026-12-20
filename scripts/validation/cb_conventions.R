@@ -6,6 +6,10 @@
 #   asGiven:      marker scaling, the matrix fitted as given with N (sample.cov.rescale = FALSE, Kline's scripts);
 #   markerFree:   the first loadings estimated, each factor's scale from its second loading held at 1
 #                 (F =~ NA*y1 + 1*y2 + ..., as Byrne's Mplus inputs in chapter 5).
+#   mlrMplus:     the raw data, marker scaling, MLR with the fit as Mplus prints it: lavaan's mimic = "Mplus" (which
+#                 adds the saturated means), for the SRMR (srmr_mplus) and the RMSEA interval and test of close fit
+#                 from the scaled chi-square (rmsea.scaled.mplus); mlr: the same without mimic (lavaan's SRMR and robust
+#                 interval), for the contrast.
 #   R_LIBS=/path/to/lib Rscript scripts/validation/cb_conventions.R
 
 suppressPackageStartupMessages({
@@ -37,6 +41,8 @@ one <- function(fit) {
     ))
   )
 }
+robust <- c("chisq", "chisq.scaled", "df", "rmsea.scaled", "rmsea.ci.lower.scaled", "rmsea.ci.upper.scaled",
+            "rmsea.pvalue.scaled", "srmr", "srmr_bentler", "srmr_mplus")
 markerFree <- "ind60 =~ NA*x1 + 1*x2 + x3
 dem60 =~ NA*y1 + 1*y2 + y3 + y4
 dem60 ~ ind60"
@@ -48,7 +54,10 @@ out <- list(
   unitVariance = one(sem(unitVar, sample.cov = S, sample.nobs = N)),
   wishart = one(sem(unitVar, sample.cov = S, sample.nobs = N, likelihood = "wishart")),
   asGiven = one(sem(marker, sample.cov = S, sample.nobs = N, sample.cov.rescale = FALSE)),
-  markerFree = one(sem(markerFree, sample.cov = S, sample.nobs = N))
+  markerFree = one(sem(markerFree, sample.cov = S, sample.nobs = N)),
+  raw = unname(lapply(vars, function(v) PoliticalDemocracy[[v]])),
+  mlrMplus = as.list(fitMeasures(sem(marker, PoliticalDemocracy, estimator = "MLR", mimic = "Mplus"), robust)),
+  mlr = as.list(fitMeasures(sem(marker, PoliticalDemocracy, estimator = "MLR"), robust))
 )
 write(toJSON(out, auto_unbox = TRUE, digits = NA, pretty = TRUE), "src/engine/__fixtures__/cbConventions/reference.json")
 cat("written\n")

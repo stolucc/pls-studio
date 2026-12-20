@@ -111,6 +111,11 @@ export interface CbFit {
   cfiRobust?: number;
   tliRobust?: number;
   rmseaScaled?: number;
+  /** The RMSEA interval and test of close fit from the scaled chi-square (lavaan's rmsea.ci.lower.scaled etc.; the
+   *  built-in engine gives them with the fit as Mplus's, from the scaled chi-square as an ordinary one). */
+  rmseaScaledLow?: number;
+  rmseaScaledHigh?: number;
+  rmseaScaledP?: number;
   rmseaRobust?: number;
   /** LISREL 8's indices from the normal-theory WLS χ² (the lisrelC2 option). */
   c2?: LisrelC2;
@@ -1472,6 +1477,48 @@ const tliOf = (x2: number, df: number, x2b: number, dfb: number, c = 1, cb = 1) 
 const rmseaOf = (x2: number, df: number, n: number, c = 1) =>
   df > 0 ? Math.sqrt(Math.max(x2 / n / df - c / n, 0)) : 0;
 
+/**
+ * The RMSEA's 90% interval, by inverting the noncentral chi-square in its noncentrality parameter, and the test of
+ * close fit (H0: RMSEA ≤ .05), from a chi-square `x2` on `df` degrees of freedom with sample size `n`.
+ */
+export function rmseaInterval(
+  x2: number,
+  df: number,
+  n: number,
+): { low: number; high: number; p: number } {
+  if (!(df > 0)) return { low: 0, high: 0, p: NaN };
+  const ciFor = (target: number) => {
+    const f = (ncp: number) => ncChisqCdf(x2, df, ncp) - target;
+    if (f(0) < 0) return 0;
+    let hi = Math.max(10, x2);
+    while (f(hi) > 0 && hi < 1e7) hi *= 2;
+    return Math.sqrt(bisect(f, 0, hi, 1e-9) / (n * df));
+  };
+  return { low: ciFor(0.95), high: ciFor(0.05), p: 1 - ncChisqCdf(x2, df, n * df * 0.05 ** 2) };
+}
+
+/**
+ * Mplus's SRMR with the observed information (MLR): the differences between the observed and the model-implied
+ * correlations, plus each variance's residual as a proportion of the observed variance (lavaan's srmr_mplus,
+ * with the means saturated: Mplus fits them for raw data, their residuals are zero but counted). With the expected
+ * information (MLM, MLMV) Mplus prints Bentler's, the engine's default.
+ */
+export function srmrMplus(S: Mat, Sigma: Mat, withMeans = true): number {
+  const p = S.length;
+  let ss = 0;
+  for (let i = 0; i < p; i++) {
+    const v = (S[i][i] - Sigma[i][i]) / S[i][i];
+    ss += v * v;
+    for (let j = 0; j < i; j++) {
+      const r =
+        S[i][j] / Math.sqrt(S[i][i] * S[j][j]) - Sigma[i][j] / Math.sqrt(Sigma[i][i] * Sigma[j][j]);
+      ss += r * r;
+    }
+  }
+  // Mplus estimates the means of raw data always: their p residuals are zero here but counted (withMeans).
+  return Math.sqrt(ss / ((p * (p + 1)) / 2 + (withMeans ? p : 0)));
+}
+
 function fitIndices(
   cm: CbModel,
   S: Mat,
@@ -1499,17 +1546,7 @@ function fitIndices(
   const nR = estimator === 'GLS' || estimator === 'ULS' ? n - 1 : n;
   const rmsea = rmseaOf(chisq, df, nR);
 
-  // 90% CI by inverting the noncentral chi-square in its noncentrality parameter.
-  const ciFor = (target: number) => {
-    const f = (ncp: number) => ncChisqCdf(chisq, df, ncp) - target;
-    if (f(0) < 0) return 0;
-    let hi = Math.max(10, chisq);
-    while (f(hi) > 0 && hi < 1e7) hi *= 2;
-    return Math.sqrt(bisect(f, 0, hi, 1e-9) / (nR * df));
-  };
-  const rmseaLow = df > 0 ? ciFor(0.95) : 0;
-  const rmseaHigh = df > 0 ? ciFor(0.05) : 0;
-  const rmseaP = df > 0 ? 1 - ncChisqCdf(chisq, df, nR * df * 0.05 ** 2) : NaN;
+  const { low: rmseaLow, high: rmseaHigh, p: rmseaP } = rmseaInterval(chisq, df, nR);
 
   const Sig = core.X.Sigma;
   let ss = 0;
@@ -2169,6 +2206,16 @@ export function estimateCb(
     ts,
     input.pooled || input.wishartCases ? n + 1 : n,
   );
+  // Robust ML as Mplus prints it (spec.mimic): the RMSEA interval and test of close fit from the scaled chi-square
+  // taken as an ordinary one (lavaan rmsea.scaled.mplus), and with MLR (the observed information) Mplus's SRMR
+  // (Byrne 2012, Tables 11.3 and 11.7).
+  if (spec.mimic === 'Mplus' && fit.chisqScaled !== undefined) {
+    const ci = rmseaInterval(fit.chisqScaled, fit.df, n);
+    fit.rmseaScaledLow = ci.low;
+    fit.rmseaScaledHigh = ci.high;
+    fit.rmseaScaledP = ci.p;
+    if (estimator === 'MLR') fit.srmr = srmrMplus(S, X.Sigma);
+  }
   if (spec.lisrelC2) {
     if (estimator !== 'ML')
       throw new Error('LISREL’s normal-theory WLS χ² (C2) is reported with ML.');

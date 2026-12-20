@@ -129,12 +129,48 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
   if (!is.null(mimic) && !ordinal && isTRUE(req$estimator %in% c("MLM", "MLMV"))) {
     args <- paste0(args, ", h1.information = \"unstructured\"")
   }
+  # Robust ML as Mplus (MLM, MLMV or MLR with continuous indicators): the RMSEA interval and test of close fit
+  # from the scaled chi-square as if it were an ordinary one, as Mplus prints them (Byrne 2012, Tables 11.3 and
+  # 11.7: .072-.138 and .000-.067); lavaan's own robust interval differs. The SRMR is picked after the fit
+  # (ps_cb_mplus_srmr).
+  if (!is.null(mimic) && !ordinal && isTRUE(req$estimator %in% c("MLM", "MLMV", "MLR"))) {
+    args <- paste0(args, ", rmsea.scaled.mplus = TRUE")
+  }
   mplus <- wlsmv && is.null(se) && !design
   if (mplus) {
     list(args = paste0(args, ", information.bread = \"expected\""), lines = ps_mplus_se_lines())
   } else {
     list(args = args, lines = character(0))
   }
+}
+
+#' The SRMR as Mplus prints it, with model$mimic = "Mplus" and continuous indicators. Mplus computes it two ways:
+#' with the expected information (MLM, MLMV) Bentler's, the residual covariances divided by the observed standard
+#' deviations; with the observed information (MLR, and ML with missing data) the differences between the observed
+#' and the model-implied correlations, plus the variances and the means as proportions. lavaan's mimic = "Mplus"
+#' chooses the same way (lavaan's srmr_bentler and srmr_mplus); the app writes mimic's options out for several
+#' groups, so the choice is made here. Byrne (2012): ch. 9, MLM, SRMR .058 (Bentler's; Mplus's way .060);
+#' ch. 8, MLR with missing data, .093 (Mplus's way; Bentler's .097). Without the option, lavaan's SRMR is kept.
+ps_cb_mplus_srmr <- function(fm, fit, req) {
+  if (is.null(req$model$mimic) || isTRUE(lavaan::lavInspect(fit, "categorical"))) {
+    return(fm)
+  }
+  info <- lavaan::lavInspect(fit, "options")$information[1]
+  if (identical(info, "expected")) {
+    if (is.finite(fm[["srmr_bentler"]] %||% NA)) fm[["srmr"]] <- fm[["srmr_bentler"]]
+    return(fm)
+  }
+  if (!is.finite(fm[["srmr_mplus"]] %||% NA)) {
+    return(fm)
+  }
+  fm[["srmr"]] <- fm[["srmr_mplus"]]
+  # Mplus estimates the means of raw data always: without a mean structure here the p mean residuals are zero but
+  # still counted, as lavaan's mimic = "Mplus" (which adds the means) gives.
+  if (!isTRUE(lavaan::lavInspect(fit, "meanstructure")) && !is.null(fit@Data@X[[1]])) {
+    p <- length(lavaan::lavNames(fit, "ov"))
+    fm[["srmr"]] <- fm[["srmr_mplus"]] * sqrt((p * (p + 1) / 2) / (p * (p + 1) / 2 + p))
+  }
+  fm
 }
 
 #' A complex survey design with strata (Mplus TYPE = COMPLEX with STRATIFICATION): the lines that compute the
@@ -2371,6 +2407,7 @@ ps_cb <- function(req_json, export = FALSE) {
     } else {
       lavaan::fitMeasures(fit, fm.args = ps_cb_fm_args(req))
     }
+    if (!isTRUE(b$mi)) fm <- ps_cb_mplus_srmr(fm, fit, req)
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]
@@ -2400,6 +2437,9 @@ ps_cb <- function(req_json, export = FALSE) {
       "rmsea.ci.upper",
       "rmsea.pvalue",
       "rmsea.scaled",
+      "rmsea.ci.lower.scaled",
+      "rmsea.ci.upper.scaled",
+      "rmsea.pvalue.scaled",
       "rmsea.robust",
       "srmr",
       "rmr",

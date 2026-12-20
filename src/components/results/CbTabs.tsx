@@ -188,6 +188,16 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
       ? [
           [c('CFI / TLI (scaled)'), c(null), c(`${fmt(f.cfiScaled)} / ${fmt(f.tliScaled)}`)],
           [c('RMSEA (scaled)'), c(null), c(f.rmseaScaled ?? null)],
+          ...(f.rmseaScaledLow !== undefined && Number.isFinite(f.rmseaScaledLow)
+            ? [
+                [
+                  c('RMSEA 90% CI (scaled)'),
+                  c(null),
+                  c(`[${fmt(f.rmseaScaledLow)}, ${fmt(f.rmseaScaledHigh)}]`),
+                ],
+                [c('p (RMSEA ≤ .05, scaled)'), c(null), c(f.rmseaScaledP ?? null)],
+              ]
+            : []),
         ]
       : []),
     [c('SRMR'), c(f.srmr), c(null), ...dfiCol(dfi, 'SRMR')],

@@ -112,6 +112,24 @@ describe('the built-in engine’s identification and sample-size options, as lav
     expect(() => estimateCb(data, bare)).toThrow(/hold another loading at a value/);
   });
 
+  it('gives robust ML’s fit as Mplus prints it (MLR): RMSEA interval from the scaled χ², Mplus’s SRMR', () => {
+    const raw: Dataset = { names: ref.names, cols: ref.raw.map((c) => Float64Array.from(c)) };
+    const plain = estimateCb(raw, model(), 'casewise', 'MLR');
+    const mplus = estimateCb(raw, { ...model(), mimic: 'Mplus' }, 'casewise', 'MLR');
+    const l = ref.mlrMplus;
+    expect(mplus.fit.chisqScaled!).toBeCloseTo(l['chisq.scaled'], 3);
+    expect(mplus.fit.rmseaScaled!).toBeCloseTo(l['rmsea.scaled'], 4);
+    expect(mplus.fit.rmseaScaledLow!).toBeCloseTo(l['rmsea.ci.lower.scaled'], 4);
+    expect(mplus.fit.rmseaScaledHigh!).toBeCloseTo(l['rmsea.ci.upper.scaled'], 4);
+    expect(mplus.fit.rmseaScaledP!).toBeCloseTo(l['rmsea.pvalue.scaled'], 4);
+    // Mplus's SRMR (correlation residuals; the saturated means' zero residuals counted), not Bentler's
+    expect(mplus.fit.srmr).toBeCloseTo(l.srmr, 5);
+    expect(plain.fit.srmr).toBeCloseTo(ref.mlr.srmr_bentler, 5);
+    expect(Math.abs(plain.fit.srmr - mplus.fit.srmr)).toBeGreaterThan(0.004);
+    // without the option the engine gives no scaled interval (lavaan's own robust one is not computed here)
+    expect(plain.fit.rmseaScaledLow).toBeUndefined();
+  });
+
   it('refuses what it does not estimate: effects coding, the conventions with other estimators or raw data', () => {
     expect(() => estimateCb(data, model('effects'))).toThrow(
       /Effects coding is estimated by lavaan/,

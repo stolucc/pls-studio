@@ -315,7 +315,20 @@ export const BYRNE_BDI = byrneData('bdihk2c2.dat', [
   ...Array.from({ length: 20 }, (_, i) => `CBDI2_${i + 1}`),
 ]);
 
-export const BYRNE_SOURCES: RemoteData[] = [BYRNE_ASC7, BYRNE_ELEMM1, BYRNE_BDI, BYRNE_ALLSEC];
+/** Chapter 11: mood and social adjustment of 405 Hong Kong women after breast cancer surgery, three occasions (free format,
+ *  missing values coded *). */
+export const BYRNE_HKCANCER = byrneData('hkcancer_red2.dat', [
+  ...['AGE_GP', 'SURG_TX', 'MOOD2', 'MOOD3', 'MOOD4', 'SOCADJ2', 'SOCADJ3', 'SOCADJ4'],
+  ...['AGE', 'AGE2', 'SURG_TX2'],
+]);
+
+export const BYRNE_SOURCES: RemoteData[] = [
+  BYRNE_ASC7,
+  BYRNE_ELEMM1,
+  BYRNE_BDI,
+  BYRNE_ALLSEC,
+  BYRNE_HKCANCER,
+];
 
 /** The pinned zip archives the server passes through (the same keys, URLs and hashes as server/src/routes/exampleData.ts). */
 export const PINNED_SOURCES: RemoteData[] = [

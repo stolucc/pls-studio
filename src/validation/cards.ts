@@ -1408,6 +1408,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch5-bdi'],
     features: ['examples/byrne'],
   },
+  'model:cbsem:mimic:fit': {
+    title:
+      'CB-SEM, robust ML: the RMSEA interval, test of close fit and SRMR as Mplus prints them (lavaan and the built-in engine)',
+    examples: ['byrne-ch11-growth'],
+    features: ['examples/byrne'],
+  },
   'model:cbsem:lisrelC2': {
     title:
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',

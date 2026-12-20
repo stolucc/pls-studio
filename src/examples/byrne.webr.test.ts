@@ -43,10 +43,12 @@ const run = async (id: string, engine: 'lavaan' | 'builtin', estimator?: CbEstim
       ? model
       : { ...model, constant: undefined, means: [], information: undefined },
   );
-  const est = estimator ?? ({ ...DEFAULT_SETTINGS, ...ex.settings }.estimator as CbEstimator);
+  const settings = { ...DEFAULT_SETTINGS, ...ex.settings };
+  const est = estimator ?? (settings.estimator as CbEstimator);
+  const missing = settings.missing === 'fiml' ? 'fiml' : 'casewise';
   return engine === 'lavaan'
-    ? estimateCbLavaan(data, spec, 'casewise', est, 'product')
-    : estimateCb(data, spec, 'casewise', est);
+    ? estimateCbLavaan(data, spec, missing, est, 'product')
+    : estimateCb(data, spec, missing, est);
 };
 
 // Table 3.6: the loadings (F BY item) and factor covariances (F WITH F), estimate and SE.
@@ -317,4 +319,26 @@ describe('Byrne (2012): modification indices of chapters 3 and 4, both engines',
     },
     600_000,
   );
+});
+
+describe('Byrne (2012), chapter 11: parallel latent growth curves, MLR with missing data', () => {
+  it('lavaan reproduces Table 11.7, the fit as Mplus prints it', async () => {
+    evidence('byrne-ch11-growth', 'chapter 11, Table 11.7', ['lavaan']);
+    const r = await run('byrne-ch11-growth', 'lavaan');
+    expect(r.converged).toBe(true);
+    const f: CbFit = r.fit;
+    same('df', f.df, 10);
+    near('χ² (MLR, Yuan–Bentler)', f.chisqScaled!, 13.53, TOL);
+    near('p', f.pvalueScaled!, 0.1955, 0.00005 + 1e-9);
+    near('scaling correction factor (MLR)', f.scalingFactor!, 1.247, TOL);
+    near('CFI', f.cfiScaled!, 0.993, TOL);
+    near('TLI', f.tliScaled!, 0.99, TOL);
+    near('RMSEA', f.rmseaScaled!, 0.03, TOL);
+    // Mplus's interval and test of close fit: from the scaled χ² as an ordinary one (lavaan's own: .000 to .063, .811)
+    near('RMSEA, 90% CI lower', f.rmseaScaledLow!, 0, TOL);
+    near('RMSEA, 90% CI upper', f.rmseaScaledHigh!, 0.067, TOL);
+    near('Probability RMSEA <= .05', f.rmseaScaledP!, 0.778, TOL);
+    // Mplus's SRMR with the observed information: correlation residuals, means included (Bentler's would be .030)
+    near('SRMR', f.srmr, 0.04, TOL);
+  }, 600_000);
 });

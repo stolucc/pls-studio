@@ -195,10 +195,12 @@ describe('Inspector markup', () => {
     expect(useStore.getState().model.lisrelC2).toBeUndefined();
   });
 
-  it('MLM and MLMV offer Mplus’s scaled χ², which reaches the lavaan request; ML does not offer it', () => {
-    const label = 'Scaled χ² as Mplus';
-    expect(show({ method: 'cbsem', estimator: 'ML' }, [])).not.toContain(label);
-    for (const estimator of ['MLM', 'MLMV'] as const) {
+  it('MLM, MLMV and MLR offer the fit as Mplus prints it, which reaches the lavaan request; ML does not offer it', () => {
+    const ml = show({ method: 'cbsem', estimator: 'ML' }, []);
+    expect(ml).not.toContain('Fit as Mplus');
+    expect(ml).not.toContain('Scaled χ² and fit as Mplus');
+    for (const estimator of ['MLM', 'MLMV', 'MLR'] as const) {
+      const label = estimator === 'MLR' ? 'Fit as Mplus' : 'Scaled χ² and fit as Mplus';
       useStore.getState().newProject();
       useStore.setState({
         model: { ...model, ordered: [] },

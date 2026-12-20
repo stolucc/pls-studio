@@ -711,7 +711,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Byrne, B. M. (2012). Structural Equation Modeling with Mplus: Basic Concepts, Applications, and Programming. Routledge. Chapter 3, Tables 3.5–3.6 (four-factor CFA, ML: χ² 159.112 on 98 df, every loading and SE); chapter 4, Figure 4.3 (MBI, ML χ² 695.719 and MLM 588.869, scaling factor 1.181); chapter 5, Tables 5.3–5.4 (C-BDI-II, WLSMV with Mplus 5’s test, χ² 200.504 on 82 df, loadings and SEs)',
+          'Byrne, B. M. (2012). Structural Equation Modeling with Mplus: Basic Concepts, Applications, and Programming. Routledge. Chapter 3, Tables 3.5–3.6 (four-factor CFA, ML: χ² 159.112 on 98 df, every loading and SE); chapter 4, Figure 4.3 (MBI, ML χ² 695.719 and MLM 588.869, scaling factor 1.181); chapter 5, Tables 5.3–5.4 (C-BDI-II, WLSMV with Mplus 5’s test, χ² 200.504 on 82 df, loadings and SEs); chapter 6, Tables 6.2–6.3 (full SEM, MLM χ² 1554.942, modification indices); chapter 11, Table 11.7 (parallel growth, MLR with missing data: χ² 13.530, RMSEA .030 (.000, .067), SRMR .040)',
         url: 'https://doi.org/10.4324/9780203807644',
       },
     ],

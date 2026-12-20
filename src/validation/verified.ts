@@ -1380,6 +1380,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The marker is the first indicator (the default), another indicator (its loading held at 1, the first estimated), or none (the variance at 1). A higher-order factor: its first component, or its variance at 1 (lavaan only), or a path into it held at a value.',
   },
+  'model:cbsem:mimic:fit': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Table 11.7 (parallel growth curves, MLR with full-information ML, on the book’s hkcancer_red2.dat): χ² 13.530 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 with 90% interval .000 to .067 and p-close .778, SRMR .040 (option extended to MLR 2026-12-20; lavaan’s own robust interval is .000 to .063 and Bentler’s SRMR .030); the built-in engine against lavaan’s mimic = "Mplus" on raw data: src/engine/cbConventions.test.ts',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The RMSEA interval of a robust χ²: Mplus’s (the scaled χ² taken as an ordinary noncentral χ²) or lavaan’s robust one (Savalei). The SRMR: Bentler’s (residual covariances over the observed standard deviations; lavaan, EQS, and Mplus with the expected information) or Mplus’s with the observed information (correlation residuals, means counted).',
+  },
   'model:cbsem:lisrelC2': {
     verified: [
       {
