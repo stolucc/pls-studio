@@ -4,7 +4,7 @@
 
 export interface ZipEntry {
   path: string;
-  data: Uint8Array | string;
+  data: Uint8Array<ArrayBuffer> | string;
 }
 
 const CRC_TABLE = (() => {
@@ -22,7 +22,7 @@ export function crc32(b: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-async function deflate(b: Uint8Array): Promise<Uint8Array | null> {
+async function deflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null> {
   if (typeof CompressionStream === 'undefined') return null;
   try {
     const out = await new Response(

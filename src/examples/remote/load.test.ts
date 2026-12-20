@@ -339,7 +339,7 @@ describe('downloaded example data', () => {
 });
 
 /** A zip archive of stored (uncompressed) files, as unzip.ts reads it. */
-function storedZip(files: Record<string, string>): Uint8Array {
+function storedZip(files: Record<string, string>): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder();
   const parts: number[] = [];
   const central: number[] = [];

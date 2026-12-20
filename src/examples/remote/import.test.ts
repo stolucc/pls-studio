@@ -9,7 +9,7 @@ const INP =
 const DAT = '1 0 1  0.5\n0 999 1 -1.25\n1 1 0 2\n';
 
 /** A zip archive of `files` (deflated, or stored when `store`), as statmodel.com's chapter archives are laid out. */
-function zip(files: Record<string, string>, store = false): Uint8Array {
+function zip(files: Record<string, string>, store = false): Uint8Array<ArrayBuffer> {
   const parts: Buffer[] = [],
     central: Buffer[] = [];
   let off = 0;

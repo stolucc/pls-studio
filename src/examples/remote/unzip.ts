@@ -43,9 +43,9 @@ export function zipEntries(
 
 /** One entry's contents. */
 export async function zipEntry(
-  zip: Uint8Array,
+  zip: Uint8Array<ArrayBuffer>,
   e: { method: number; offset: number; size: number; usize: number },
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const raw = zip.subarray(e.offset, e.offset + e.size);
   if (e.method === 0) return raw.slice();
   if (e.method !== 8)

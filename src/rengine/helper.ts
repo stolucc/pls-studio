@@ -433,7 +433,7 @@ export const helperConnected = () =>
  * (GET /example-data/statmodel/<path>): statmodel.com sends no CORS header, so the browser cannot read it itself.
  * Throws HelperUnavailable (the caller asks the server instead), also from helpers without the route.
  */
-export async function helperExampleData(path: string): Promise<Uint8Array> {
+export async function helperExampleData(path: string): Promise<Uint8Array<ArrayBuffer>> {
   const r = await helperFetch(`/example-data/statmodel/${path}`, { headers: auth() }, 60_000);
   if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('text/plain'))
     throw new HelperUnavailable(`The helper answered ${r.status}.`);

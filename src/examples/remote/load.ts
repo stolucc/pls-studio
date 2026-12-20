@@ -29,7 +29,10 @@ function unreachable(r: RemoteData, how: string): Error {
 }
 
 /** A file of the Mplus User's Guide from statmodel.com: through the desktop helper when it is connected, else the server. */
-export async function fetchStatmodel(path: string, r: RemoteData): Promise<Uint8Array> {
+export async function fetchStatmodel(
+  path: string,
+  r: RemoteData,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (!statmodelPath(path))
     throw new Error(`${path} is not a file of the Mplus User’s Guide examples.`);
   const { helperConnected, helperExampleData } = await import('../../rengine/helper');
@@ -68,13 +71,15 @@ export async function fetchStatmodel(path: string, r: RemoteData): Promise<Uint8
 }
 
 /** The SHA-256 of bytes, as hex. */
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
+export async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** A pinned OSF file through the PLS Studio server (OSF's download redirects send no CORS header). */
-export async function fetchOsf(r: Extract<RemoteData, { kind: 'osf' }>): Promise<Uint8Array> {
+export async function fetchOsf(
+  r: Extract<RemoteData, { kind: 'osf' }>,
+): Promise<Uint8Array<ArrayBuffer>> {
   let res: Response;
   try {
     res = await fetch(`/api/example-data/osf/${encodeURIComponent(r.key)}`, {
@@ -96,7 +101,7 @@ export async function fetchOsf(r: Extract<RemoteData, { kind: 'osf' }>): Promise
 
 /** The pinned OSF file's bytes as the example's dataset: checked against its SHA-256, read by R as an opened .sav or .dta is. */
 export async function osfDataset(
-  bytes: Uint8Array,
+  bytes: Uint8Array<ArrayBuffer>,
   r: Extract<RemoteData, { kind: 'osf' }>,
 ): Promise<Dataset> {
   if ((await sha256Hex(bytes)) !== r.sha256)
@@ -119,7 +124,7 @@ type PinnedZip = Extract<RemoteData, { kind: 'pinnedZip' }>;
 type PinnedFile = Extract<RemoteData, { kind: 'pinnedFile' }>;
 
 /** A pinned zip archive through the PLS Studio server (its host sends no CORS header). */
-export async function fetchPinned(r: PinnedZip | PinnedFile): Promise<Uint8Array> {
+export async function fetchPinned(r: PinnedZip | PinnedFile): Promise<Uint8Array<ArrayBuffer>> {
   let res: Response;
   try {
     res = await fetch(`/api/example-data/pinned/${encodeURIComponent(r.key)}`, {
@@ -143,7 +148,10 @@ export async function fetchPinned(r: PinnedZip | PinnedFile): Promise<Uint8Array
 export const pinnedName = (r: PinnedZip | PinnedFile) => r.url.split('/').pop()!;
 
 /** The pinned archive's two tables as the example's dataset: checked against its SHA-256, merged, reshaped. */
-export async function pinnedDataset(bytes: Uint8Array, r: PinnedZip): Promise<Dataset> {
+export async function pinnedDataset(
+  bytes: Uint8Array<ArrayBuffer>,
+  r: PinnedZip,
+): Promise<Dataset> {
   if ((await sha256Hex(bytes)) !== r.sha256)
     throw new Error(
       `${pinnedName(r)} is not the file this example was made with (its SHA-256 differs): download it from ${r.page}.`,
@@ -159,7 +167,10 @@ export async function pinnedDataset(bytes: Uint8Array, r: PinnedZip): Promise<Da
 }
 
 /** The pinned archive's one data file as the example's dataset: the archive checked against its SHA-256, the file read as Mplus reads it. */
-export async function pinnedFileDataset(bytes: Uint8Array, r: PinnedFile): Promise<Dataset> {
+export async function pinnedFileDataset(
+  bytes: Uint8Array<ArrayBuffer>,
+  r: PinnedFile,
+): Promise<Dataset> {
   if ((await sha256Hex(bytes)) !== r.sha256)
     throw new Error(
       `${pinnedName(r)} is not the file this example was made with (its SHA-256 differs): download it from ${r.page}.`,
@@ -172,7 +183,10 @@ export async function pinnedFileDataset(bytes: Uint8Array, r: PinnedFile): Promi
 }
 
 /** A pinned data file's own bytes as the example's dataset: an SPSS file read by R, a text file as Mplus reads it. */
-export async function pinnedFileFromBytes(bytes: Uint8Array, r: PinnedFile): Promise<Dataset> {
+export async function pinnedFileFromBytes(
+  bytes: Uint8Array<ArrayBuffer>,
+  r: PinnedFile,
+): Promise<Dataset> {
   return r.spss
     ? remoteFromRaw(await readByR(bytes, 'sav'), r)
     : pinnedFileFromText(latin1(bytes), r);
@@ -262,7 +276,7 @@ export async function remoteDataset(r: RemoteData): Promise<{ data: Dataset; fil
 /** A file a person downloaded from the source themselves and chose in the app. */
 export interface ChosenFile {
   name: string;
-  bytes: Uint8Array;
+  bytes: Uint8Array<ArrayBuffer>;
 }
 
 /** Where a person can download an example's files themselves: its page and, for Mplus, its chapter's zip archive. */
@@ -299,7 +313,7 @@ export async function importedDataset(
   const base = (n: string) => n.split(/[\\/]/).pop()!.toLowerCase();
   const { zipEntries, zipEntry } = await import('./unzip');
   /** The chosen file named `name` (any folder, any case), loose or inside a chosen zip archive. */
-  const find = async (name: string): Promise<Uint8Array | null> => {
+  const find = async (name: string): Promise<Uint8Array<ArrayBuffer> | null> => {
     const want = name.toLowerCase();
     const loose = files.find((f) => base(f.name) === want);
     if (loose) return loose.bytes;
