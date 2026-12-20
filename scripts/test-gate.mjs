@@ -1,6 +1,6 @@
 // The local gate before a commit (npm run test:gate): CI does not run (README, "Validation"), and plain `npm test`
 // leaves out every *.webr.test.ts, so it checks nothing of the R bridge. In order, stopping at the first failure:
-//   1. type check (tsc -b), 2. lint (eslint), 3. formatting (prettier --check),
+//   1. type check (tsc -b), 2. lint (oxlint), 3. formatting (prettier --check),
 //   4. the unit tests (vitest run: no R),
 //   5. the bridge's most important webR tests with R in desktop R (WEBR_TESTS=1 PS_NATIVE_R=1: the helper's R workers
 //      and library, src/rengine/nativeR.ts), under a minute: request validation and code injection, quoting,
@@ -47,7 +47,7 @@ export const GATE_R_TESTS = [
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const STEPS = [
   { name: 'type check', args: ['tsc', '-b'] },
-  { name: 'lint', args: ['eslint', '.'] },
+  { name: 'lint', args: ['oxlint'] },
   {
     name: 'formatting',
     args: [
@@ -58,7 +58,6 @@ const STEPS = [
       'server/src/**/*.ts',
       'server/tests/**/*.ts',
       'vite.config.ts',
-      'eslint.config.js',
       'server/vitest.config.ts',
     ],
   },

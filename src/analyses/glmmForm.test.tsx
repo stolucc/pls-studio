@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The GLMM card's form through the life of a project: the "import raw data" message, the full form once data arrive,
 // and the message again when the data are closed, in one mounted component. Its hook sits above the early return
-// (eslint's rules-of-hooks enforces that; React itself only notices a dropped hook once a component has two).
+// (the linter's rules-of-hooks rule enforces that; React itself only notices a dropped hook once a component has two).
 
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
