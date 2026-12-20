@@ -225,6 +225,8 @@ export interface State {
   setWlsmvSe: (se: 'lavaan' | null) => void;
   /** CB-SEM, WLSMV, MLM and MLMV: Mplus's test statistic (WLSMV: lavaan mimic = "Mplus"; MLM / MLMV: h1.information = "unstructured"), or lavaan's (null). */
   setMimic: (mimic: 'Mplus' | null) => void;
+  /** CB-SEM, ML: also report LISREL 8's indices from the normal-theory WLS χ² (C2). */
+  setLisrelC2: (on: boolean) => void;
   /** CB-SEM: the CFI/TLI baseline of uncorrelated variables, or the default (null). */
   setBaseline: (baseline: 'independence' | null) => void;
   /** CB-SEM: the sample-size convention of χ²: lavaan's (N), Wishart (N − 1), or the matrix as given with N. */
@@ -1152,6 +1154,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         const { mimic: _m, ...rest } = m;
         return mimic ? { ...rest, mimic } : rest;
+      }),
+    setLisrelC2: (on) =>
+      get().commit((m) => {
+        const { lisrelC2: _c, ...rest } = m;
+        return on ? { ...rest, lisrelC2: true } : rest;
       }),
     setBaseline: (baseline) =>
       get().commit((m) => {

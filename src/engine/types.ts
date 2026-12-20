@@ -234,6 +234,8 @@ export interface ModelSpec {
   likelihood?: 'wishart';
   /** CB-SEM (lavaan): sample.cov.rescale = FALSE (covariance-matrix input fitted as given). */
   sampleCovRescale?: false;
+  /** CB-SEM, ML: also LISREL 8's fit from the normal-theory WLS χ² (C2): RMSEA, NCP, AIC, CAIC and ECVI from it. */
+  lisrelC2?: true;
   /** CB-SEM (lavaan): multiple-group analysis by a grouping column, with a level of measurement invariance. */
   multigroup?: MultigroupSpec;
   /** Sampling (survey) weights from this column: CB-SEM, lavaan's sampling.weights (robust standard errors); PLS-SEM, weighted PLS (built-in engine). */

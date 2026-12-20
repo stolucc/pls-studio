@@ -366,6 +366,12 @@ export interface ModelState {
   likelihood?: 'wishart';
   /** CB-SEM (lavaan), covariance-matrix input: false fits the matrix as given instead of rescaling it by (N − 1)/N (lavaan's sample.cov.rescale = FALSE; Kline's scripts). */
   sampleCovRescale?: false;
+  /**
+   * CB-SEM, ML: also LISREL 8's indices from its normal-theory weighted least squares χ² (C2), from which LISREL 8
+   * computes RMSEA, its interval and test of close fit, NCP, AIC, CAIC and ECVI (CFI and NNFI stay on the minimum
+   * fit χ²).
+   */
+  lisrelC2?: true;
   /** CB-SEM: multiple groups by a data column, with measurement invariance (constructs by id in `free`). */
   multigroup?: MultigroupSpec;
   /**
@@ -1113,6 +1119,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.baseline ? { baseline: model.baseline } : {}),
     ...(model.likelihood ? { likelihood: model.likelihood } : {}),
     ...(model.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
+    ...(model.lisrelC2 ? { lisrelC2: true as const } : {}),
     ...(model.multigroup
       ? {
           multigroup: {
@@ -2227,6 +2234,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.baseline === 'independence' ? { baseline: 'independence' as const } : {}),
     ...(m.likelihood === 'wishart' ? { likelihood: 'wishart' as const } : {}),
     ...(m.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
+    ...(m.lisrelC2 === true ? { lisrelC2: true as const } : {}),
     ...(typeof m.inequalities === 'string' && m.inequalities.trim()
       ? { inequalities: str(m.inequalities, 2000) }
       : {}),

@@ -1358,6 +1358,17 @@ export const VERIFIED: Record<string, Tick> = {
       'Under MLM two conventions: Mplus’s (the ML index divided by the scaling correction factor, the ML expected changes; with “Scaled χ² as Mplus”, added 2026-12-19, both engines) and lavaan’s (modindices() of the robust fit). MLMV and MLR: lavaan’s only. The built-in engine computes them for ML and MLM as Mplus (added 2026-12-19), the same candidates as lavaan.',
   },
   // ---- 2026-12-20: Tabachnick & Fidell's data files (SPSS, downloaded at use)
+  'model:cbsem:lisrelC2': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 14.13 (LISREL 8, on the book’s wiscsem.sav): the normal-theory WLS χ² 71.045 (p .00454), RMSEA .0612 (.0342, .0859), p-close .221, NCP 28.045 (8.745, 55.235), AIC 117.045, CAIC 212.835, ECVI .673 (.562, .829), every printed digit, in lavaan and the built-in engine (option added 2026-12-20); the exported script reports C2 with lavaan’s lavTest(test = "browne.residual.nt.model")',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'LISREL 8 computes RMSEA, NCP, AIC and ECVI from C2 and CFI/NNFI from the minimum fit χ²; lavaan, Mplus, EQS and LISREL 9 use the minimum fit (ML) χ² throughout (the default here).',
+  },
   'model:cbsem:rmr': {
     verified: [
       {

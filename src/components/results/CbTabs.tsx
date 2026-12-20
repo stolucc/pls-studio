@@ -192,6 +192,26 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
       : []),
     [c('SRMR'), c(f.srmr), c(null), ...dfiCol(dfi, 'SRMR')],
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
+    ...(f.c2
+      ? [
+          [c('χ² (normal-theory WLS, C2; LISREL 8)'), c(f.c2.chisq), c(null)],
+          [c('p (C2)'), c(f.c2.pvalue), c(null)],
+          [c('RMSEA from C2'), c(f.c2.rmsea), c(null)],
+          [c('RMSEA 90% CI (C2)'), c(`[${fmt(f.c2.rmseaLow)}, ${fmt(f.c2.rmseaHigh)}]`), c(null)],
+          [c('p (RMSEA ≤ .05) (C2)'), c(f.c2.rmseaP), c(null)],
+          [
+            c('NCP (C2)'),
+            c(`${fmt(f.c2.ncp)} [${fmt(f.c2.ncpLow)}, ${fmt(f.c2.ncpHigh)}]`),
+            c(null),
+          ],
+          [c('AIC / CAIC (C2)'), c(`${fmt(f.c2.aic, 3)} / ${fmt(f.c2.caic, 3)}`), c(null)],
+          [
+            c('ECVI (C2)'),
+            c(`${fmt(f.c2.ecvi)} [${fmt(f.c2.ecviLow)}, ${fmt(f.c2.ecviHigh)}]`),
+            c(null),
+          ],
+        ]
+      : []),
     ...(ml
       ? [
           [c('Log-likelihood'), c(f.logl, '', 2), c(null)],

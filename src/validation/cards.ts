@@ -1397,6 +1397,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick'],
   },
+  'model:cbsem:lisrelC2': {
+    title:
+      'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
+    examples: ['tabachnick-ch14-wisc'],
+    features: ['examples/tabachnick'],
+  },
   'model:cbsem:rmr': {
     title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],

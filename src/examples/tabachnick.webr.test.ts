@@ -2,9 +2,10 @@
 // by R; the tests read them from the cache that npm run data:fetch fills) against the output the book prints.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { estimateCb } from '../engine/cbsem';
+import { estimateCb, type LisrelC2 } from '../engine/cbsem';
 import { toSpec } from '../model/project';
-import { estimateCbLavaan } from '../rengine/lavaan';
+import { rScript } from '../rengine/bridge';
+import { cbRequest, estimateCbLavaan } from '../rengine/lavaan';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { against, example as exampleCheck, near, same } from '../validation/record';
 import { exampleModel, PACKAGE_EXAMPLES } from './packages';
@@ -37,6 +38,28 @@ const T1415: [string, string, number, number][] = [
   ['PERFORM', 'CODING', 0.208, 0.256],
 ];
 
+// Table 14.13: LISREL 8's indices from the normal-theory WLS χ² (C2), as printed (RMSEA to four decimals).
+const T1413_C2: [keyof LisrelC2, number, number][] = [
+  ['chisq', 71.045, TOL],
+  ['pvalue', 0.00454, 0.000005 + 1e-9],
+  ['rmsea', 0.0612, 0.00005 + 1e-9],
+  ['rmseaLow', 0.0342, 0.00005 + 1e-9],
+  ['rmseaHigh', 0.0859, 0.00005 + 1e-9],
+  ['rmseaP', 0.221, TOL],
+  ['ncp', 28.045, TOL],
+  ['ncpLow', 8.745, TOL],
+  ['ncpHigh', 55.235, TOL],
+  ['aic', 117.045, TOL],
+  ['caic', 212.835, TOL],
+  ['ecvi', 0.673, TOL],
+  ['ecviLow', 0.562, TOL],
+  ['ecviHigh', 0.829, TOL],
+];
+const checkC2 = (c2: LisrelC2 | undefined, who: string) => {
+  expect(c2, `${who}: C2`).toBeDefined();
+  for (const [k, v, tol] of T1413_C2) near(`${k} (C2, ${who})`, c2![k], v, tol);
+};
+
 describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)', () => {
   it('lavaan reproduces Tables 14.13 and 14.15', async () => {
     const id = 'tabachnick-ch14-wisc';
@@ -68,6 +91,15 @@ describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)',
       near(`${lhs} =~ ${rhs}`, e!.est, est, TOL);
       near(`SE of ${lhs} =~ ${rhs}`, e!.se!, se, TOL);
     }
+    checkC2(r.fit.c2, 'lavaan');
+    // The exported script reports C2 with lavaan's own test.
+    const script = await rScript(
+      'ps_cb',
+      cbRequest(exampleTestData(ex)!, toSpec(exampleModel(ex)), 'casewise', 'ML', 'product'),
+      'lavaan',
+    );
+    expect(script).toContain('lavTest(fit, test = "browne.residual.nt.model")');
+    expect(script).toContain('likelihood = "wishart"');
   }, 600_000);
 
   it('the built-in engine reproduces them, and lavaan’s fit with the Wishart likelihood', async () => {
@@ -87,6 +119,7 @@ describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)',
       near(`${lhs} =~ ${rhs}`, e!.est, est, TOL);
       near(`SE of ${lhs} =~ ${rhs}`, e!.se!, se, TOL);
     }
+    checkC2(r.fit.c2, 'built-in');
     // Every fit measure as lavaan's with likelihood = "wishart" (RMSEA, the log-likelihood and AIC/BIC included).
     const l = await estimateCbLavaan(data, spec, 'casewise', 'ML', 'product');
     for (const k of [

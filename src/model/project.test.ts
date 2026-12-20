@@ -2299,6 +2299,27 @@ describe('fit conventions of other programs: CFI/TLI baseline, Wishart likelihoo
     expect(p.likelihood).toBeUndefined();
     expect(p.sampleCovRescale).toBeUndefined();
   });
+  it('LISREL’s C2: kept in the spec and project files (true only), ML with one group and no means', () => {
+    expect(toSpec({ ...m, lisrelC2: true }).lisrelC2).toBe(true);
+    expect(toSpec(m).lisrelC2).toBeUndefined();
+    const back = parseProject(
+      serializeProject({ ...m, lisrelC2: true }, DEFAULT_SETTINGS, null, null),
+    ).model;
+    expect(back.lisrelC2).toBe(true);
+    const f = JSON.parse(serializeProject(m, DEFAULT_SETTINGS, null, null));
+    f.model.lisrelC2 = 'yes';
+    expect(parseProject(JSON.stringify(f)).model.lisrelC2).toBeUndefined();
+    const c2 = (model: ModelState, s: Partial<Settings> = {}) =>
+      validateModel(model, raw, { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ML', ...s })
+        .filter((i) => i.level === 'error' && /C2/.test(i.message))
+        .map((i) => i.message);
+    expect(c2({ ...m, lisrelC2: true })).toEqual([]);
+    expect(c2({ ...m, lisrelC2: true }, { engine: 'builtin' })).toEqual([]);
+    expect(c2({ ...m, lisrelC2: true }, { estimator: 'MLM' })[0]).toMatch(/ML estimator/);
+    expect(c2({ ...m, lisrelC2: true, constant: { x: 0, y: 0 } })[0]).toMatch(
+      /single group without means/,
+    );
+  });
   it('apply to the ML estimators (the built-in engine: ML only); the matrix as given needs matrix input; one convention at a time', () => {
     expect(errors({ ...m, likelihood: 'wishart' }, raw)).toEqual([]);
     expect(errors({ ...m, likelihood: 'wishart' }, raw, { engine: 'builtin' })).toEqual([]);

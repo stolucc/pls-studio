@@ -520,6 +520,7 @@ export function EstimatorOptions() {
   const setMimic = useStore((s) => s.setMimic);
   const setBaseline = useStore((s) => s.setBaseline);
   const setConvention = useStore((s) => s.setConvention);
+  const setLisrelC2 = useStore((s) => s.setLisrelC2);
   const readOnlyChecks = useStore((s) => s.cloud?.role === 'viewer');
   let sampleSizeConvention: 'lavaan' | 'wishart' | 'asGiven' = 'lavaan';
   if (model.likelihood === 'wishart') sampleSizeConvention = 'wishart';
@@ -663,6 +664,27 @@ export function EstimatorOptions() {
             </div>
           </div>
         )}
+      {(settings.estimator === 'ML' || model.lisrelC2) && (
+        <label className="check" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={!!model.lisrelC2}
+            disabled={readOnlyChecks}
+            onChange={(e) => setLisrelC2(e.target.checked)}
+          />
+          <span>
+            Also LISREL 8’s fit from the normal-theory χ² (C2)
+            <br />
+            <span className="hint">
+              LISREL 8 prints two χ²: the minimum fit function χ² (the one shown above, used for CFI
+              and NNFI) and the normal-theory weighted least squares χ², C2, from which it computes
+              RMSEA with its interval and test of close fit, NCP, AIC, CAIC and ECVI. Tick to add
+              those, as LISREL 8 prints them (Tabachnick &amp; Fidell 2013, Table 14.13: C2 =
+              71.045, RMSEA .0612 beside the minimum fit χ² of 70.236). Single group, no means.
+            </span>
+          </span>
+        </label>
+      )}
       {(settings.estimator === 'MLM' || settings.estimator === 'MLMV') && (
         <label className="check" style={{ marginTop: 8 }}>
           <input

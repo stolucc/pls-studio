@@ -112,6 +112,86 @@ export interface CbFit {
   tliRobust?: number;
   rmseaScaled?: number;
   rmseaRobust?: number;
+  /** LISREL 8's indices from the normal-theory WLS χ² (the lisrelC2 option). */
+  c2?: LisrelC2;
+}
+
+/**
+ * LISREL 8's fit from its normal-theory weighted least squares χ², C2 = n/2 · tr[((S − Σ̂)Σ̂⁻¹)²] (Browne 1974;
+ * Jöreskog & Sörbom), with n the χ²'s own multiplier (N − 1 with the Wishart likelihood): RMSEA with its 90% interval
+ * and test of close fit, NCP = C2 − df, AIC = C2 + 2q, CAIC = C2 + q(1 + ln N), ECVI = AIC / n.
+ */
+export interface LisrelC2 {
+  chisq: number;
+  pvalue: number;
+  /** The noncentrality parameter C2 − df (0 if negative) and its 90% interval. */
+  ncp: number;
+  ncpLow: number;
+  ncpHigh: number;
+  rmsea: number;
+  rmseaLow: number;
+  rmseaHigh: number;
+  rmseaP: number;
+  aic: number;
+  caic: number;
+  /** ECVI = AIC / n, and its 90% interval from the NCP's. */
+  ecvi: number;
+  ecviLow: number;
+  ecviHigh: number;
+}
+
+/** LISREL 8's indices from C2 (the statistic from either engine): n the χ² multiplier, N the cases, q the free parameters. */
+export function lisrelC2Indices(
+  c2: number,
+  df: number,
+  n: number,
+  cases: number,
+  q: number,
+): LisrelC2 {
+  // The 90% interval of the noncentrality parameter, by inverting the noncentral χ² distribution of C2.
+  const ncpBound = (target: number) => {
+    if (!(df > 0)) return 0;
+    const f = (ncp: number) => ncChisqCdf(c2, df, ncp) - target;
+    if (f(0) < 0) return 0;
+    let hi = Math.max(10, c2);
+    while (f(hi) > 0 && hi < 1e7) hi *= 2;
+    return bisect(f, 0, hi, 1e-9);
+  };
+  const ncpLow = ncpBound(0.95);
+  const ncpHigh = ncpBound(0.05);
+  const rmseaFrom = (ncp: number) => (df > 0 ? Math.sqrt(ncp / (n * df)) : 0);
+  return {
+    chisq: c2,
+    pvalue: df > 0 ? 1 - chisqCdf(c2, df) : NaN,
+    ncp: Math.max(c2 - df, 0),
+    ncpLow,
+    ncpHigh,
+    rmsea: rmseaOf(c2, df, n),
+    rmseaLow: rmseaFrom(ncpLow),
+    rmseaHigh: rmseaFrom(ncpHigh),
+    rmseaP: df > 0 ? 1 - ncChisqCdf(c2, df, n * df * 0.05 ** 2) : NaN,
+    aic: c2 + 2 * q,
+    caic: c2 + q * (1 + Math.log(cases)),
+    ecvi: (c2 + 2 * q) / n,
+    ecviLow: (ncpLow + df + 2 * q) / n,
+    ecviHigh: (ncpHigh + df + 2 * q) / n,
+  };
+}
+
+/** C2's statistic: n/2 · tr[((S − Σ̂)Σ̂⁻¹)²]. */
+export function lisrelC2Statistic(S: Mat, Sigma: Mat, n: number): number {
+  const inv = invertPD(cholesky(Sigma)!);
+  const p = S.length;
+  const R = zeros(p, p);
+  for (let i = 0; i < p; i++)
+    for (let j = 0; j < p; j++) {
+      let s = 0;
+      for (let k = 0; k < p; k++) s += (S[i][k] - Sigma[i][k]) * inv[k][j];
+      R[i][j] = s;
+    }
+  let tr = 0;
+  for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) tr += R[i][j] * R[j][i];
+  return (n / 2) * tr;
 }
 
 /** Bifactor indices of one ESEM block (Rodriguez, Reise & Haviland 2016), from the standardised solution. */
@@ -2068,6 +2148,17 @@ export function estimateCb(
     ts,
     input.pooled || input.wishartCases ? n + 1 : n,
   );
+  if (spec.lisrelC2) {
+    if (estimator !== 'ML')
+      throw new Error('LISREL’s normal-theory WLS χ² (C2) is reported with ML.');
+    fit.c2 = lisrelC2Indices(
+      lisrelC2Statistic(S, X.Sigma, n),
+      fit.df,
+      n,
+      input.pooled?.cases ?? input.wishartCases ?? n,
+      fit.npar,
+    );
+  }
   // Modification indices (modindices.ts): the ML score tests; with MLM and the test statistic as Mplus's, Mplus's
   // (each divided by the scaling correction factor). For the other estimators lavaan's conventions differ.
   const mplusMlm = estimator === 'MLM' && spec.mimic === 'Mplus' && fit.scalingFactor! > 0;

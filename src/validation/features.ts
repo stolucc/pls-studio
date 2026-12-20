@@ -725,7 +725,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using Multivariate Statistics (6th ed.). Pearson. Section 14.6.1, Tables 14.13 and 14.15 (two-factor CFA of the WISC, LISREL: χ² 70.236 on 43 df, independence χ² 516.237, RMR .468, every loading and SE)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using Multivariate Statistics (6th ed.). Pearson. Section 14.6.1, Tables 14.13 and 14.15 (two-factor CFA of the WISC, LISREL: χ² 70.236 on 43 df, independence χ² 516.237, RMR .468, every loading and SE; C2 71.045 with RMSEA, NCP, AIC, CAIC, ECVI)',
         url: 'https://www.pearson.com/en-gb/subject-catalog/p/using-multivariate-statistics-pearson-new-international-edition/P200000005532/9781292034546',
       },
     ],

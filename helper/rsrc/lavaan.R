@@ -1928,7 +1928,9 @@ ps_cb <- function(req_json, export = FALSE) {
       # (multiple imputation: the results pooled over the imputed data sets, fit_mi, as the app reports them; fit is one imputation)
       c(if (isTRUE(b$mi)) {
         "summary(fit_mi, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)"
-      } else if (length(b$baseline)) "summary(fit, standardized = TRUE, rsquare = TRUE); fitMeasures(fit, baseline.model = fit_baseline)" else "summary(fit, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)")
+      } else if (length(b$baseline)) "summary(fit, standardized = TRUE, rsquare = TRUE); fitMeasures(fit, baseline.model = fit_baseline)" else "summary(fit, fit.measures = TRUE, standardized = TRUE, rsquare = TRUE)",
+      # LISREL 8's normal-theory WLS chi-square (C2), from which the app derives RMSEA, NCP, AIC, CAIC and ECVI as LISREL 8
+      if (isTRUE(req$model$lisrelC2)) "lavTest(fit, test = \"browne.residual.nt.model\")  # LISREL 8's C2")
     ))
   }
   env <- ps_run(body, b$inputs)
@@ -2437,6 +2439,7 @@ ps_cb <- function(req_json, export = FALSE) {
         )
       }),
       warnings = env$.warnings, droppedRows = n_in - sum(lavaan::lavInspect(fit, "nobs")),
+      c2 = if (isTRUE(req$model$lisrelC2)) ps_cb_c2(fit),
       engine = ps_engine("lavaan")
     )
   }
@@ -2531,6 +2534,21 @@ ps_per_group <- function(x, g) if (is.list(x)) x[[g]] else if (length(x) >= g) x
 #' divided by the model's scaling correction factor, with the ML expected parameter changes (Byrne 2012, Table 6.3:
 #' 40.137 / 1.117 = 35.930); lavaan's modindices() of the MLM fit is neither. The table is then computed so; `full`
 #' (the Diagnose misfit panel's table) stays lavaan's.
+# LISREL 8's normal-theory weighted least squares chi-square, C2 = n/2 tr[((S - Sigma) Sigma^-1)^2] (Browne 1974;
+# lavaan's test = "browne.residual.nt.model"), with n the chi-square's multiplier (N - 1 with the Wishart likelihood);
+# the indices from it are derived in TypeScript (lisrelC2Indices), as for the built-in engine.
+ps_cb_c2 <- function(fit) {
+  if (lavaan::lavInspect(fit, "ngroups") != 1L || lavaan::lavInspect(fit, "meanstructure")) {
+    stop("LISREL's normal-theory WLS chi-square (C2) is reported for a single group without a mean structure.")
+  }
+  S <- lavaan::lavInspect(fit, "sampstat")$cov
+  Sigma <- lavaan::lavInspect(fit, "implied")$cov
+  nobs <- lavaan::lavInspect(fit, "nobs")
+  n <- if (identical(fit@Options$likelihood, "wishart")) nobs - 1 else nobs
+  R <- (S - Sigma) %*% solve(Sigma)
+  list(stat = n / 2 * sum(diag(R %*% R)), n = n)
+}
+
 ps_cb_modindices <- function(fit, back, groups, mplus_scaled = FALSE) {
   err <- NULL
   # (the whole table of a lavaan fit, for the Diagnose misfit panel)

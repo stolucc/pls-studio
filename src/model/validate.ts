@@ -810,6 +810,16 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
     );
   if (model.likelihood && model.sampleCovRescale === false)
     err('Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).');
+  if (model.lisrelC2) {
+    if ((method.estimator ?? 'ML') !== 'ML' || ordered.length)
+      err(
+        'LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.',
+      );
+    if (model.multigroup || model.multilevel || model.constant || model.means?.length)
+      err(
+        'LISREL’s normal-theory WLS χ² (C2) is reported for a single group without means or intercepts.',
+      );
+  }
   // A single-group model on several groups' matrices is fitted to the pooled within-group matrix by ML with
   // N − G degrees of freedom (Muthén 1994): no other estimator or convention has that rule.
   if (pooledGroups(data?.moments) && !model.multigroup) {

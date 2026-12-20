@@ -398,6 +398,8 @@ export interface PackageExample {
   information?: 'observed';
   /** Wishart likelihood (LISREL/EQS: the fit function uses N − 1). */
   likelihood?: 'wishart';
+  /** CB-SEM, ML: also LISREL 8's indices from the normal-theory WLS χ² (C2). */
+  lisrelC2?: true;
   /** CB-SEM, WLSMV: Mplus's test statistic (lavaan mimic = "Mplus"), where the example compares Mplus's χ². */
   mimic?: 'Mplus';
   /** CB-SEM, ordinal indicators: the theta parameterisation (Mplus PARAMETERIZATION = THETA). */
@@ -5300,6 +5302,7 @@ function exampleModelAsWritten(ex: PackageExample): ModelState {
       : {}),
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
+    ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
     ...(ex.positiveVariances ? { positiveVariances: true } : {}),
@@ -5376,6 +5379,7 @@ function fromSyntax(ex: PackageExample): ModelState {
       : {}),
     ...(ex.information ? { information: ex.information } : {}),
     ...(ex.likelihood ? { likelihood: ex.likelihood } : {}),
+    ...(ex.lisrelC2 ? { lisrelC2: true as const } : {}),
     ...(ex.mimic ? { mimic: ex.mimic } : {}),
     ...(ex.parameterization ? { parameterization: ex.parameterization } : {}),
     ...(ex.positiveVariances ? { positiveVariances: true } : {}),

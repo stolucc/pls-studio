@@ -139,6 +139,34 @@ describe('Inspector markup', () => {
     expect(show({ ...plsc, bootInadmissible: 'drop' }, [])).not.toContain('uses |ρA|');
   });
 
+  it('ML offers LISREL’s C2, which reaches the lavaan request and the built-in engine; MLM does not offer it', () => {
+    const label = 'Also LISREL 8’s fit from the normal-theory χ² (C2)';
+    expect(show({ method: 'cbsem', estimator: 'MLM' }, [])).not.toContain(label);
+    useStore.getState().newProject();
+    useStore.setState({
+      model: { ...model, ordered: [] },
+      data,
+      settings: { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ML' },
+      selection: { nodes: [], edges: [] },
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<Inspector />));
+    const box = [...host.querySelectorAll('label.check')]
+      .find((l) => l.textContent!.includes(label))!
+      .querySelector('input')!;
+    expect(box.checked).toBe(false);
+    act(() => box.click());
+    act(() => root.unmount());
+    const m = useStore.getState().model;
+    expect(m.lisrelC2).toBe(true);
+    const req = cbRequest(data, toSpec(m), 'casewise', 'ML') as { model: { lisrelC2?: boolean } };
+    expect(req.model.lisrelC2).toBe(true);
+    // (the built-in engine's C2: src/examples/tabachnick.webr.test.ts, against the book)
+    useStore.getState().setLisrelC2(false);
+    expect(useStore.getState().model.lisrelC2).toBeUndefined();
+  });
+
   it('MLM and MLMV offer Mplus’s scaled χ², which reaches the lavaan request; ML does not offer it', () => {
     const label = 'Scaled χ² as Mplus';
     expect(show({ method: 'cbsem', estimator: 'ML' }, [])).not.toContain(label);

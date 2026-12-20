@@ -321,6 +321,7 @@ const kitchenSink: Required<ModelState> = {
   baseline: 'independence',
   likelihood: 'wishart',
   sampleCovRescale: false,
+  lisrelC2: true,
   multigroup: {
     column: 'g',
     invariance: 'scalar',

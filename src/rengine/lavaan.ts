@@ -2,7 +2,13 @@
 // R/lavaan.R; this module builds the request and turns lavaan's output into
 // the app's CbResult, so every view works unchanged.
 
-import type { CbEstimate, CbEstimator, CbFit, CbResult } from '../engine/cbsem';
+import {
+  lisrelC2Indices,
+  type CbEstimate,
+  type CbEstimator,
+  type CbFit,
+  type CbResult,
+} from '../engine/cbsem';
 import type { Dataset, MissingTreatment, ModelSpec, MomentData } from '../engine/types';
 import { rCall, rScript, rStrings } from './bridge';
 import { rColumns, rList } from './rjson';
@@ -219,6 +225,9 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
   ] as const) {
     if (fit[key] === undefined) fit[key] = NaN;
   }
+  // LISREL 8's indices from the normal-theory WLS χ² (ps_cb_c2), derived as for the built-in engine.
+  if (typeof raw.c2?.stat === 'number')
+    fit.c2 = lisrelC2Indices(raw.c2.stat, fit.df!, raw.c2.n, num(raw.n), fit.npar!);
   const estimates: CbEstimate[] = objectList(raw.estimates).map((e) => ({
     kind: e.kind,
     lhs: e.lhs,

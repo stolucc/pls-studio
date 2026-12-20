@@ -9210,27 +9210,32 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "tabachnick-ch14-wisc (cbsem 2sls)": [
     "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
+    "error: LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.",
   ],
   "tabachnick-ch14-wisc (cbsem builtin wlsmv fiml)": [
     "error: WLSMV, FIML are estimated by lavaan: choose “R packages” under Calculated by.",
     "error: The built-in engine applies the Wishart likelihood and an unrescaled covariance matrix with ML: for the other estimators choose “R packages” under Calculated by.",
     "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
+    "error: LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.",
     "error: FIML needs the ML or MLR estimator (MLR adds robust standard errors and test statistic).",
   ],
   "tabachnick-ch14-wisc (cbsem mi lms)": [
     "error: With multiple imputation choose the ML or MLR estimator.",
     "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
+    "error: LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.",
     "error: With multiple imputation choose the ML or MLR estimator.",
     "error: Auxiliary variables of the imputation not in the data: nope.",
     "error: Nominal variables of the imputation must be among its variables (the model's or the auxiliary ones): zz.",
   ],
   "tabachnick-ch14-wisc (cbsem rml pairwise)": [
     "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
+    "error: LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.",
     "error: Pairwise deletion works with the ML or ULS estimator (lavaan has no robust standard errors with it); for robust results use the two-stage approach or FIML.",
     "error: Pairwise deletion cannot be combined with robust ML (rsem).",
   ],
   "tabachnick-ch14-wisc (cbsem wls twostage)": [
     "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
+    "error: LISREL’s normal-theory WLS χ² (C2) is reported with the ML estimator and continuous indicators.",
     "error: The two-stage approach works with the ML, MLR, GLS or ULS estimator.",
   ],
   "tabachnick-ch14-wisc (cbsem)": [],
