@@ -542,6 +542,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R).',
   },
   efa2l: ex('mplus-ex4.5', 'lavaan-efa2l-twolevel'),
+  muml: {
+    examples: ['byrne-ch12-muml'],
+    note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
+  },
   cmb: {},
   'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
   'cmb:vif': { title: 'Full-collinearity VIFs (Kock)', examples: ['seminr-corprep-cmb'] },

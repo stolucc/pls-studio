@@ -104,6 +104,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'examples/cards/model.flora': 'examples',
   'examples/cards/dfi': 'examples',
   'examples/cards/validity': 'examples',
+  'examples/cards/muml': 'examples',
   'examples/cards/scoretest': 'examples',
   'examples/cards/lcs': 'examples',
   'examples/cards/hypotheses': 'examples',

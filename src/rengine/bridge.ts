@@ -38,6 +38,7 @@ import robustR from './R/robust.R?raw';
 import bayesR from './R/bayes.R?raw';
 import customMlR from './R/customml.R?raw';
 import twoLevelEfaR from './R/twolevelefa.R?raw';
+import mumlR from './R/muml.R?raw';
 import glmmR from './R/glmm.R?raw';
 import quadmlR from './R/quadml.R?raw';
 import dsemR from './R/dsem.R?raw';
@@ -118,6 +119,7 @@ export const SOURCES = {
   bayes: bayesR,
   customml: customMlR,
   twolevelefa: twoLevelEfaR,
+  muml: mumlR,
   glmm: glmmR,
   quadml: quadmlR,
   dsem: dsemR,

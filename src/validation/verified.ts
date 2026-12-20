@@ -313,6 +313,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  muml: {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 12, Tables 12.3–12.6 (Mplus, ESTIMATOR = MUML): χ² 1245.684 on 150 df, CFI, TLI, RMSEA and its interval, SRMR within and between, every estimate, SE and standardised value of both levels, the quasi-average cluster size 201.354',
+        test: 'src/examples/cards/muml.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan has no MUML estimator: the card fits Muthén’s (1994) two-group form (S_PW and S_B, the between part through phantom variables scaled by √c), Wishart likelihood, and reports χ² as Mplus does, (N − G) F_W + G F_B (Mplus’s convention, found by reproducing Table 12.4; Muthén 1994 gives the fitting function only). z values differ from Byrne’s in the third decimal (e.g. 36.369 against 36.372): Mplus’s standard errors differ in the fifth significant digit by a convention not documented. Between FV18 on F1 is 1.0915 here, printed 1.092 (a rounding boundary). The ICCs are Muthén’s (1994) estimates, (S_B − S_PW) / c over the total; Mplus’s Table 12.3 values are .003 to .030 higher (FV1 .405 against .412), and neither these, the two-level ML ICCs (lavaan, .396) nor ten other variants reproduce them: not ticked.',
+  },
   methodvariance: {
     verified: [
       {

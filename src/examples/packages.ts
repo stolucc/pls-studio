@@ -304,6 +304,7 @@ export type CardPanelKind =
   | 'cvi'
   | 'methodvariance'
   | 'mtmm'
+  | 'muml'
   | 'cmvbias'
   | 'rmseasmalldf'
   | 'classenum'
@@ -5043,6 +5044,11 @@ export function panelColumns(p: ExamplePanel, names?: string[]): string[] {
     case 'efa2l': {
       const o = panelPreset(p) as { items?: string[]; cluster?: string };
       return [...(o.items ?? []), ...(o.cluster ? [o.cluster] : [])];
+    }
+    // (the two-level CFA card: the cluster column; its factors are the diagram's, `between` is a choice)
+    case 'muml': {
+      const o = panelPreset(p) as { cluster?: string };
+      return o.cluster ? [o.cluster] : [];
     }
     case 'glmm':
       return glmmColumns(p);
