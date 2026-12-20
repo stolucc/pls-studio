@@ -971,6 +971,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:interaction:product': {
+    verified: [
+      {
+        citation:
+          'Marsh, Wen, Hau & Nagengast (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 7: the unconstrained product-indicator models from Appendices A and C (LISREL, N − 1): interaction γ .429, .319, .137, φ .951, 1.106, 1.223, standardised .423, .338, .153 and Wen, Marsh & Hau’s appropriately standardised interaction .142 (Eq. 7.17, shown under each product-indicator interaction); quadratic γ .391 (SE .028, z 14.20) and −.164 (SE .023, z −7.21), R² .399. The chapter’s quadratic fit (χ² 79.4 on 37 df) belongs to another model than Appendix C’s (24 df) and is not checked (added 2026-12-20)',
+        test: 'src/examples/marsh2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The usual standardised interaction (the Std. column) standardises the product factor itself; the appropriately standardised one (Wen, Marsh & Hau 2010) is the effect of the product of the standardised factors. Both are shown.',
+  },
   'model:interaction:lms': {
     verified: [
       {

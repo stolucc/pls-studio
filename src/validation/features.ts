@@ -864,6 +864,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/marsh2013': {
+    title:
+      'Marsh, Wen, Hau & Nagengast (2013), Hancock & Mueller ch. 7: latent interaction and quadratic effects by the unconstrained product-indicator approach (LISREL)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Marsh, H. W., Wen, Z., Hau, K.-T., & Nagengast, B. (2013). Structural equation models of latent interaction and quadratic effects. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 267–308): pp. 287–288 and 296, Appendices A and C',
+      },
+    ],
+  },
   'examples/rigdon2013': {
     title:
       'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',

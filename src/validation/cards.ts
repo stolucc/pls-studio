@@ -1535,7 +1535,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:interaction:product': {
     title: 'Latent interactions: product indicators',
-    features: ['engine/validation::cbmod_'],
+    features: ['engine/validation::cbmod_', 'examples/marsh2013'],
   },
   'model:interaction:lms': {
     title: 'Latent interactions: LMS (modsem)',
