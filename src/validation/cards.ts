@@ -194,6 +194,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch9-discrim'],
     features: ['rengine/multivariate::discriminant'],
   },
+  cancorr: {
+    examples: ['tabachnick-ch12-cancorr'],
+    features: ['rengine/multivariate::canonical correlation'],
+  },
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',

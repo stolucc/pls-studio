@@ -1,15 +1,23 @@
 // The classical multivariate cards (R/multivariate.R) against the output Tabachnick & Fidell (2013) print: chapter 9,
 // discriminant function analysis, the small-sample example (Table 9.1; SPSS DISCRIMINANT, Table 9.3, and SAS DISCRIM,
 // Table 9.4) and the large example (section 9.7, the book's SPSS file without its two outliers; SAS DISCRIM, Tables 9.6
-// and 9.8).
+// and 9.8); chapter 12, canonical correlation, the small-sample example (Table 12.1; SPSS CANCORR, Table 12.5) and the
+// large example (section 12.6, the book's SPSS file with its log transforms; SAS CANCORR, Tables 12.10 to 12.13).
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { TABACHNICK_DISCRIM } from '../examples/remote/source';
+import { TABACHNICK_CANON, TABACHNICK_DISCRIM } from '../examples/remote/source';
 import { exampleTestData } from '../examples/testData';
 import { PACKAGE_EXAMPLES, panelPreset } from '../examples/packages';
 import { against, example as exampleCheck, near, same } from '../validation/record';
-import { discrimR, discrimScriptR, type DiscrimInput } from './multivariate';
+import {
+  cancorrR,
+  cancorrScriptR,
+  discrimR,
+  discrimScriptR,
+  type CancorrInput,
+  type DiscrimInput,
+} from './multivariate';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime, 300_000);
@@ -238,5 +246,266 @@ describe('Tabachnick & Fidell (2013), section 9.7: discriminant analysis of work
       [78, 53, 5],
       [60, 13, 8],
     ]);
+  });
+});
+
+/** Every cell of a printed matrix (rows of the printed table) against the result's, to the printed decimals. */
+const matrix = (what: string, got: number[][], want: number[][], decimals: number) =>
+  want.forEach((row, i) =>
+    row.forEach((v, j) => near(`${what} ${i + 1},${j + 1}`, got[i][j], v, tol(decimals))),
+  );
+
+describe('Tabachnick & Fidell (2013), chapter 12: canonical correlation, Table 12.1', () => {
+  // Eight belly dancers: top shimmies (TS) and circles (TC), bottom shimmies (BS) and circles (BC).
+  const data: Dataset = {
+    names: ['TS', 'TC', 'BS', 'BC'],
+    cols: [
+      Float64Array.from([1, 7, 4.6, 1, 7, 7, 7, 7]),
+      Float64Array.from([1, 1, 5.6, 6.6, 4.9, 7, 1, 1]),
+      Float64Array.from([1, 7, 7, 1, 7, 6.4, 7, 2.4]),
+      Float64Array.from([1, 1, 7, 5.9, 2.9, 3.8, 1, 1]),
+    ],
+  };
+  const input: CancorrInput = { set1: ['TS', 'TC'], set2: ['BS', 'BC'] };
+
+  it('Table 12.5 (SPSS CANCORR): correlations, tests, coefficients, loadings, cross loadings and redundancy', async () => {
+    const r = await cancorrR(data, input);
+    same('N', r.n, 8);
+    matrix(
+      'between-set correlation',
+      r.between,
+      [
+        [0.758, -0.3408],
+        [0.1096, 0.857],
+      ],
+      4,
+    );
+    near('canonical r 1', r.correlations[0].r, 0.914, tol(3));
+    near('canonical r 2', r.correlations[1].r, 0.762, tol(3));
+    const T = [
+      [0.069, 12.045, 4, 0.017],
+      [0.419, 3.918, 1, 0.048],
+    ];
+    T.forEach(([lambda, chisq, df, p], m) => {
+      near(`Wilks ${m + 1}`, r.tests[m].lambda, lambda, tol(3));
+      near(`chi-square ${m + 1}`, r.tests[m].chisq, chisq, tol(3));
+      same(`df ${m + 1}`, r.tests[m].df, df);
+      near(`p ${m + 1}`, r.tests[m].p, p, tol(3));
+    });
+    matrix(
+      'standardized set 1',
+      r.standardized1,
+      [
+        [-0.625, 0.797],
+        [0.686, 0.746],
+      ],
+      3,
+    );
+    matrix(
+      'raw set 1',
+      r.raw1,
+      [
+        [-0.23, 0.293],
+        [0.249, 0.27],
+      ],
+      3,
+    );
+    matrix(
+      'standardized set 2',
+      r.standardized2,
+      [
+        [-0.482, 0.878],
+        [0.901, 0.437],
+      ],
+      3,
+    );
+    matrix(
+      'raw set 2',
+      r.raw2,
+      [
+        [-0.17, 0.309],
+        [0.372, 0.18],
+      ],
+      3,
+    );
+    matrix(
+      'loadings set 1',
+      r.loadings1,
+      [
+        [-0.736, 0.677],
+        [0.787, 0.617],
+      ],
+      3,
+    );
+    matrix(
+      'cross loadings set 1',
+      r.cross1,
+      [
+        [-0.673, 0.516],
+        [0.719, 0.471],
+      ],
+      3,
+    );
+    matrix(
+      'loadings set 2',
+      r.loadings2,
+      [
+        [-0.436, 0.9],
+        [0.876, 0.482],
+      ],
+      3,
+    );
+    matrix(
+      'cross loadings set 2',
+      r.cross2,
+      [
+        [-0.399, 0.686],
+        [0.801, 0.367],
+      ],
+      3,
+    );
+    // Redundancy: each set's variance explained by its own and by the opposite variates.
+    matrix(
+      'redundancy',
+      [r.own1, r.opposite1, r.own2, r.opposite2],
+      [
+        [0.58, 0.42],
+        [0.485, 0.244],
+        [0.479, 0.521],
+        [0.4, 0.303],
+      ],
+      3,
+    );
+  });
+
+  it('writes a script that runs on its own', async () => {
+    const s = await cancorrScriptR(data, input);
+    expect(s).toContain('cancorr <- function(X, Y)');
+  });
+
+  it('refuses, in words, what the analysis cannot do', async () => {
+    await expect(cancorrR(data, { set1: ['TS'], set2: ['TS', 'BC'] })).rejects.toThrow('both sets');
+    const twice: Dataset = {
+      names: [...data.names, 'TS2'],
+      cols: [...data.cols, Float64Array.from(data.cols[0], (x) => 2 * x)],
+    };
+    await expect(cancorrR(twice, { set1: ['TS', 'TS2'], set2: ['BS', 'BC'] })).rejects.toThrow(
+      'linearly dependent',
+    );
+  });
+});
+
+describe('Tabachnick & Fidell (2013), section 12.6: canonical correlation of attitudes and health (SAS CANCORR, Tables 12.10 to 12.13)', () => {
+  it('canonical and adjusted correlations, Rao’s F, loadings, redundancy and raw coefficients', async () => {
+    // (the home-screen example: its card's options from the example, its data from the book's file)
+    const id = 'tabachnick-ch12-cancorr';
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === id)!;
+    exampleCheck(id, {
+      title: ex.title,
+      method: 'Basic statistics',
+      packages: ['stats'],
+      definition: ex,
+    });
+    against({
+      label:
+        'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 12.6, Tables 12.10 to 12.13: the SAS CANCORR output printed in the book',
+      url: 'https://www.pearson.com/en-gb/subject-catalog/p/using-multivariate-statistics-pearson-new-international-edition/P200000005532/9781292034546',
+      level: 'published',
+    });
+    const input = panelPreset(ex.panel!) as unknown as CancorrInput;
+    expect(input).toEqual({
+      set1: ['esteem', 'control', 'lattmar', 'attrole'],
+      set2: ['ltimedrs', 'attdrug', 'lphyheal', 'menheal', 'ldruguse'],
+    });
+    expect(ex.data.remote).toBe(TABACHNICK_CANON);
+    const r = await cancorrR(exampleTestData(ex)!, input);
+    same('N', r.n, 459);
+    // Table 12.10: canonical correlations, adjusted (SAS leaves the third and fourth blank), standard errors.
+    const C = [
+      [0.378924, 0.357472, 0.040018],
+      [0.268386, 0.255318, 0.043361],
+      [0.088734, NaN, 0.046359],
+      [0.034287, NaN, 0.046672],
+    ];
+    C.forEach(([canr, adjusted, se], j) => {
+      near(`canonical r ${j + 1}`, r.correlations[j].r, canr, tol(6));
+      if (!Number.isNaN(adjusted))
+        near(`adjusted ${j + 1}`, r.correlations[j].adjusted!, adjusted, tol(6));
+      near(`SE ${j + 1}`, r.correlations[j].se, se, tol(6));
+    });
+    // Likelihood ratios and Rao's F with their degrees of freedom.
+    const T = [
+      [0.7875437, 5.58, 20, 1493.4],
+      [0.91957989, 3.2, 12, 1193.5],
+      [0.99095995, 0.69, 6, 904],
+      [0.99882441, 0.27, 2, 453],
+    ];
+    T.forEach(([lambda, f, df1, df2], m) => {
+      near(`likelihood ratio ${m + 1}`, r.tests[m].lambda, lambda, tol(8));
+      near(`F ${m + 1}`, r.tests[m].f, f, tol(2));
+      same(`df1 ${m + 1}`, r.tests[m].df1, df1);
+      near(`df2 ${m + 1}`, r.tests[m].df2, df2, tol(1));
+    });
+    near('p (F) 3', r.tests[2].pf, 0.6613, tol(4));
+    // Table 12.11: canonical structure.
+    matrix(
+      'loadings VAR',
+      r.loadings1,
+      [
+        [0.5958, 0.6005, -0.2862, -0.45],
+        [0.7836, 0.1478, -0.1771, 0.5769],
+        [0.7302, -0.3166, 0.4341, -0.4221],
+        [-0.0937, 0.7829, 0.6045, 0.1133],
+      ],
+      4,
+    );
+    matrix(
+      'loadings WITH',
+      r.loadings2,
+      [
+        [0.1229, -0.3589, -0.8601, 0.249],
+        [0.0765, 0.5593, -0.0332, 0.405],
+        [0.4082, -0.0479, -0.6397, -0.5047],
+        [0.9677, -0.1434, -0.1887, 0.0655],
+        [0.2764, -0.5479, 0.0165, -0.0051],
+      ],
+      4,
+    );
+    // Table 12.12: standardized variance explained by their own and by the opposite canonical variables.
+    matrix(
+      'redundancy',
+      [r.own1, r.opposite1, r.own2.slice(0, 4), r.opposite2.slice(0, 4)],
+      [
+        [0.3777, 0.2739, 0.1668, 0.1816],
+        [0.0542, 0.0197, 0.0013, 0.0002],
+        [0.2401, 0.1529, 0.2372, 0.097],
+        [0.0345, 0.011, 0.0019, 0.0001],
+      ],
+      4,
+    );
+    // Table 12.13: raw coefficients of the first two variates.
+    matrix(
+      'raw VAR',
+      r.raw1.map((row) => row.slice(0, 2)),
+      [
+        [0.0619490461, 0.1551478815],
+        [0.465185442, 0.0213951395],
+        [3.4017147794, -2.916036329],
+        [-0.012933183, 0.0919237888],
+      ],
+      6,
+    );
+    matrix(
+      'raw WITH',
+      r.raw2.map((row) => row.slice(0, 2)),
+      [
+        [-0.64318212, -0.925366063],
+        [0.0396639542, 0.6733109169],
+        [0.2081929915, 2.1591824353],
+        [0.2563584017, 0.0085859621],
+        [-0.122004514, -1.693255583],
+      ],
+      6,
+    );
   });
 });

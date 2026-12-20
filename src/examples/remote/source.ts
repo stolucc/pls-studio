@@ -11,7 +11,9 @@ export type Reshape =
   /** Grand-mean centring: a copy of each column minus its mean over the rows, named with `suffix` added. */
   | { kind: 'centre'; columns: string[]; suffix: string }
   /** Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`. */
-  | { kind: 'dropRows'; column: string; values: number[] };
+  | { kind: 'dropRows'; column: string; values: number[] }
+  /** Log transforms the source applies: log10(column + add) as a new column, added at the end. */
+  | { kind: 'log10'; columns: { from: string; to: string; add: number }[] };
 
 export type RemoteData =
   /** An Mplus User's Guide example (e.g. '6.19'): its input exN.M.inp and the .dat it names, from statmodel.com. */
@@ -315,8 +317,26 @@ export const TABACHNICK_DISCRIM = tabachnickData('discrim.sav', {
   values: [346, 407],
 });
 
+/**
+ * Tabachnick & Fidell (2013), section 12.6: attitudes and health of 465 women, with the book's log transforms of
+ * attitude to marital status, visits to health professionals, physical health symptoms and drug use (Table 12.9).
+ */
+export const TABACHNICK_CANON = tabachnickData('canon.sav', {
+  kind: 'log10',
+  columns: [
+    { from: 'timedrs', to: 'ltimedrs', add: 1 },
+    { from: 'phyheal', to: 'lphyheal', add: 0 },
+    { from: 'attmar', to: 'lattmar', add: 0 },
+    { from: 'druguse', to: 'ldruguse', add: 1 },
+  ],
+});
+
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
-export const TABACHNICK_SOURCES: RemoteData[] = [TABACHNICK_WISC, TABACHNICK_DISCRIM];
+export const TABACHNICK_SOURCES: RemoteData[] = [
+  TABACHNICK_WISC,
+  TABACHNICK_DISCRIM,
+  TABACHNICK_CANON,
+];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */
 /** Chapter 5: the Chinese Beck Depression Inventory II of 486 Hong Kong adolescents (free format, ordinal 0–3). */

@@ -266,6 +266,7 @@ export type CardPanelKind =
   | 'rmanova'
   | 'manova'
   | 'discrim'
+  | 'cancorr'
   | 'correlation'
   | 'contingency'
   | 'freqtest'
@@ -5204,6 +5205,9 @@ const COLUMN_OPTIONS = [
   'descriptive',
   'moreBetween',
   'strata',
+  // (canonical correlation: its two sets of variables)
+  'set1',
+  'set2',
 ];
 
 /**

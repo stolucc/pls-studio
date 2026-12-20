@@ -1,6 +1,7 @@
 # Classical multivariate analyses (Tabachnick & Fidell 2013, chapters 9, 12 and 16), in base R: discriminant
-# function analysis. Each card's statistics are written out as script lines (the exported R script runs the same
-# lines), and each is checked against the SPSS and SAS output the book prints (src/rengine/multivariate.webr.test.ts).
+# function analysis and canonical correlation. Each card's statistics are written out as script lines (the exported
+# R script runs the same lines), and each is checked against the SPSS and SAS output the book prints
+# (src/rengine/multivariate.webr.test.ts).
 
 #' Discriminant function analysis (direct entry), as SPSS DISCRIMINANT and SAS DISCRIM / CANDISC print it:
 #' the canonical discriminant functions of the predictors' within-group (W) and between-group (B) SSCP
@@ -200,6 +201,125 @@ ps_discrim <- function(req_json, export = FALSE) {
     resubstitution = table_rows(r$resub),
     crossValidated = table_rows(r$cv),
     box = if (is.null(r$box)) NULL else as.list(r$box),
+    warnings = env$.warnings,
+    engine = list(package = "stats", version = as.character(getRversion()))
+  ))
+}
+
+#' Canonical correlation analysis of two sets of variables, as SPSS CANCORR and SAS CANCORR print it (Tabachnick &
+#' Fidell 2013, ch. 12): the canonical correlations with Lawley's adjusted values and standard errors, the peel-off
+#' tests, standardized and raw coefficients, loadings and cross loadings, and the redundancy analysis.
+PS_CANCORR_LINES <- c(
+  "# Canonical correlation analysis (Tabachnick & Fidell 2013, ch. 12; SPSS CANCORR, SAS CANCORR).",
+  "cancorr <- function(X, Y) {",
+  "  N <- nrow(X)",
+  "  p <- ncol(X)",
+  "  q <- ncol(Y)",
+  "  s <- min(p, q)",
+  "  cc <- cancor(scale(X), scale(Y))",
+  "  r <- cc$cor[1:s]",
+  "  # Standardized coefficients (canonical variates with variance 1), each pair turned so that the first",
+  "  # set's coefficients sum to a positive number (the orientation SPSS and SAS print).",
+  "  A <- cc$xcoef[, 1:s, drop = FALSE] * sqrt(N - 1)",
+  "  B <- cc$ycoef[, 1:s, drop = FALSE] * sqrt(N - 1)",
+  "  turn <- ifelse(colSums(A) < 0, -1, 1)",
+  "  A <- sweep(A, 2, turn, `*`)",
+  "  B <- sweep(B, 2, turn, `*`)",
+  "  rownames(A) <- colnames(X)",
+  "  rownames(B) <- colnames(Y)",
+  "",
+  "  # Lawley's (1959) adjusted canonical correlations, as SAS CANCORR (one step, n = N - 1), missing where",
+  "  # the adjustment fails: above the unadjusted value or above the previous adjusted one.",
+  "  adj <- sapply(1:s, function(i) {",
+  "    o <- r[-i]",
+  "    bias <- p + q - 2 - r[i]^2 + 2 * (1 - r[i]^2) * sum(o^2 / (r[i]^2 - o^2))",
+  "    r[i] - (1 - r[i]^2) / (2 * (N - 1) * r[i]) * bias",
+  "  })",
+  "  for (i in 1:s) {",
+  "    fails <- !is.finite(adj[i]) || adj[i] > r[i] || (i > 1 && (is.na(adj[i - 1]) || adj[i] > adj[i - 1]))",
+  "    if (fails) adj[i] <- NA",
+  "  }",
+  "",
+  "  # Peel-off tests: correlations m to s together. Bartlett's chi-square (SPSS) and Rao's F (SAS).",
+  "  tests <- t(sapply(1:s, function(m) {",
+  "    lambda <- prod(1 - r[m:s]^2)",
+  "    pp <- p - m + 1",
+  "    qq <- q - m + 1",
+  "    chisq <- -(N - 1 - (p + q + 1) / 2) * log(lambda)",
+  "    t_ <- if (pp^2 + qq^2 - 5 > 0) sqrt((pp^2 * qq^2 - 4) / (pp^2 + qq^2 - 5)) else 1",
+  "    df1 <- pp * qq",
+  "    df2 <- t_ * ((N - m) - (pp + qq + 1) / 2) - (pp * qq - 2) / 2",
+  "    f <- (1 - lambda^(1 / t_)) / lambda^(1 / t_) * df2 / df1",
+  "    c(lambda = lambda, chisq = chisq, df = pp * qq, p = pchisq(chisq, pp * qq, lower.tail = FALSE),",
+  "      f = f, df1 = df1, df2 = df2, pf = pf(f, df1, df2, lower.tail = FALSE))",
+  "  }))",
+  "",
+  "  # Loadings (correlations of each set's variables with its own variates), cross loadings (with the",
+  "  # other set's variates), raw coefficients, and the redundancy analysis.",
+  "  load_x <- cor(X) %*% A",
+  "  load_y <- cor(Y) %*% B",
+  "  own_x <- colMeans(load_x^2)",
+  "  own_y <- colMeans(load_y^2)",
+  "  list(N = N, r = r, adj = adj, se = (1 - r^2) / sqrt(N - 1), tests = tests, rxy = cor(X, Y),",
+  "    std_x = A, std_y = B, raw_x = A / apply(X, 2, sd), raw_y = B / apply(Y, 2, sd),",
+  "    load_x = load_x, load_y = load_y,",
+  "    cross_x = sweep(load_x, 2, r, `*`), cross_y = sweep(load_y, 2, r, `*`),",
+  "    own_x = own_x, opp_x = own_x * r^2, own_y = own_y, opp_y = own_y * r^2)",
+  "}"
+)
+
+ps_cancorr <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  xs <- unlist(req$set1)
+  ys <- unlist(req$set2)
+  if (!length(xs) || !length(ys)) stop("Choose the variables of both sets.")
+  if (length(intersect(xs, ys))) stop("A variable cannot be in both sets.")
+  fr <- ps_long_frame(req, unique(c(xs, ys)))
+  v <- fr$v
+  xv <- unname(unlist(v[xs]))
+  yv <- unname(unlist(v[ys]))
+  complete <- fr$data[stats::complete.cases(fr$data[, c(xv, yv)]), , drop = FALSE]
+  if (nrow(complete) <= length(xs) + length(ys)) {
+    stop("Too few cases: canonical correlation needs more cases than variables.")
+  }
+  if (qr(scale(as.matrix(complete[, c(xv, yv)]), scale = FALSE))$rank < length(xs) + length(ys)) {
+    stop("The variables are linearly dependent (or one is constant): leave one out.")
+  }
+  body <- c(
+    sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(c(xv, yv))),
+    PS_CANCORR_LINES,
+    sprintf("res <- cancorr(as.matrix(data[, %s]), as.matrix(data[, %s]))", ps_q(xv), ps_q(yv))
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script("Canonical correlation analysis", character(0), inputs, body, "res"))
+  }
+  env <- ps_run(body, inputs)
+  r <- env$res
+  s <- length(r$r)
+  ps_json(list(
+    set1 = xs,
+    set2 = ys,
+    n = r$N,
+    correlations = lapply(seq_len(s), function(j) list(
+      r = r$r[j],
+      adjusted = if (is.na(r$adj[j])) NULL else r$adj[j],
+      se = r$se[j]
+    )),
+    tests = lapply(seq_len(s), function(m) as.list(r$tests[m, ])),
+    between = ps_rows(r$rxy),
+    standardized1 = ps_rows(r$std_x),
+    standardized2 = ps_rows(r$std_y),
+    raw1 = ps_rows(r$raw_x),
+    raw2 = ps_rows(r$raw_y),
+    loadings1 = ps_rows(r$load_x),
+    loadings2 = ps_rows(r$load_y),
+    cross1 = ps_rows(r$cross_x),
+    cross2 = ps_rows(r$cross_y),
+    own1 = I(r$own_x),
+    opposite1 = I(r$opp_x),
+    own2 = I(r$own_y),
+    opposite2 = I(r$opp_y),
     warnings = env$.warnings,
     engine = list(package = "stats", version = as.character(getRversion()))
   ))

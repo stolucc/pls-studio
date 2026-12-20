@@ -1,4 +1,5 @@
-// Classical multivariate analyses (R/multivariate.R, base R): discriminant function analysis. Checked against the
+// Classical multivariate analyses (R/multivariate.R, base R): discriminant function analysis and canonical
+// correlation. Checked against the
 // SPSS and SAS output Tabachnick & Fidell (2013) print (multivariate.webr.test.ts).
 
 import type { Dataset } from '../engine/types';
@@ -108,3 +109,77 @@ export async function discrimR(d: Dataset, i: DiscrimInput): Promise<DiscrimResu
 
 export const discrimScriptR = (d: Dataset, i: DiscrimInput) =>
   rScript('ps_discrim', discrimRequest(d, i), 'stats');
+
+export interface CancorrInput {
+  set1: string[];
+  set2: string[];
+}
+
+/** A peel-off test of the canonical correlations m to s together. */
+export type CancorrTest = DiscrimTest;
+
+export interface CancorrResult {
+  set1: string[];
+  set2: string[];
+  n: number;
+  correlations: {
+    r: number;
+    /** Lawley's adjusted canonical correlation (SAS); absent where the adjustment fails. */
+    adjusted?: number;
+    se: number;
+  }[];
+  tests: CancorrTest[];
+  /** Correlations between the sets: a row per variable of set 1, a column per variable of set 2. */
+  between: number[][];
+  /** Coefficients and loadings: a row per variable of the set, a column per canonical variate. */
+  standardized1: number[][];
+  standardized2: number[][];
+  raw1: number[][];
+  raw2: number[][];
+  loadings1: number[][];
+  loadings2: number[][];
+  cross1: number[][];
+  cross2: number[][];
+  /** Redundancy: the proportion of each set's variance its own variates, and the other set's, explain. */
+  own1: number[];
+  opposite1: number[];
+  own2: number[];
+  opposite2: number[];
+  warnings: string[];
+  engine: REngineInfo;
+}
+
+export const cancorrRequest = (d: Dataset, i: CancorrInput) =>
+  testRequest(d, 'cancorr', [...i.set1, ...i.set2], i);
+
+export async function cancorrR(d: Dataset, i: CancorrInput): Promise<CancorrResult> {
+  const r = await rCall<Record<string, any>>('ps_cancorr', cancorrRequest(d, i), 'stats');
+  return {
+    ...r,
+    set1: rList<string>(r.set1),
+    set2: rList<string>(r.set2),
+    correlations: rList<Record<string, any>>(r.correlations).map((f) => ({
+      r: f.r,
+      ...(rNum(f.adjusted) !== null ? { adjusted: f.adjusted } : {}),
+      se: f.se,
+    })),
+    tests: rList(r.tests),
+    between: rows(r.between),
+    standardized1: rows(r.standardized1),
+    standardized2: rows(r.standardized2),
+    raw1: rows(r.raw1),
+    raw2: rows(r.raw2),
+    loadings1: rows(r.loadings1),
+    loadings2: rows(r.loadings2),
+    cross1: rows(r.cross1),
+    cross2: rows(r.cross2),
+    own1: rList<number>(r.own1),
+    opposite1: rList<number>(r.opposite1),
+    own2: rList<number>(r.own2),
+    opposite2: rList<number>(r.opposite2),
+    warnings: rStrings(r.warnings),
+  } as CancorrResult;
+}
+
+export const cancorrScriptR = (d: Dataset, i: CancorrInput) =>
+  rScript('ps_cancorr', cancorrRequest(d, i), 'stats');

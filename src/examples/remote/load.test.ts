@@ -594,6 +594,7 @@ describe('an SPSS file of a pinned book archive (Tabachnick & Fidell)', () => {
     expect(TABACHNICK_SOURCES.map(remoteCacheFile)).toEqual([
       'tabachnick/wiscsem.json',
       'tabachnick/discrim.json',
+      'tabachnick/canon.json',
     ]);
     expect(remoteHost(TABACHNICK_WISC)).toBe('dl.dropboxusercontent.com');
   });

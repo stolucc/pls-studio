@@ -103,6 +103,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   twinAnalysis,
   kmAnalysis,
   discrimAnalysis,
+  cancorrAnalysis,
   customMlAnalysis,
   bmvregAnalysis,
   didAnalysis,
@@ -193,6 +194,7 @@ import { tvemAnalysis } from './tvem';
 import { dpmAnalysis } from './dpm';
 import { kmAnalysis } from './km';
 import { discrimAnalysis } from './discrim';
+import { cancorrAnalysis } from './cancorr';
 import { metaSemAnalysis } from './metasem';
 import { semTreeAnalysis } from './semtree';
 import { plsMultilevelAnalysis } from './plsMultilevel';

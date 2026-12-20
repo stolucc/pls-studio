@@ -6,7 +6,12 @@
 
 import { CB } from './define';
 import type { PackageExample } from './packages';
-import { TABACHNICK_DISCRIM, TABACHNICK_WISC, TABACHNICK_ZIP } from './remote/source';
+import {
+  TABACHNICK_CANON,
+  TABACHNICK_DISCRIM,
+  TABACHNICK_WISC,
+  TABACHNICK_ZIP,
+} from './remote/source';
 
 export const TABACHNICK_TAG = 'Tabachnick & Fidell';
 const BOOK = 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed.';
@@ -77,6 +82,31 @@ export const TABACHNICK_EXAMPLES: PackageExample[] = [
       priors: 'proportional',
       rule: 'quadratic',
       crossValidate: true,
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'tabachnick-ch12-cancorr',
+    package: 'stats',
+    title: 'Attitudes and health: canonical correlation (Tabachnick & Fidell ch. 12)',
+    source: `${BOOK}, section 12.6, Tables 12.10 to 12.13 (SAS CANCORR)`,
+    links: links('chapter 12'),
+    description:
+      'Two sets of variables measured on 465 women: four attitudes (self-esteem, locus of control, attitude to current marital status, attitude to the role of women) and five health measures (visits to health professionals, attitude to medication, physical and mental health symptoms, drug use). As the book, attitude to marital status, visits, physical symptoms and drug use are log-transformed (log10, adding 1 where a count can be 0), and the women with a missing value are left out, leaving 459. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'Four pairs of canonical variates; the first two are significant (r = .379 and .268; Rao’s F(20, 1493.4) = 5.58 for all four, F(12, 1193.5) = 3.20 from the second on), the last two are not. The first pair links locus of control, marital attitude and self-esteem with mental health symptoms; the second links attitudes to the role of women with less drug use and more favourable attitudes to medication. Redundancies are small: the health variates explain 7% of the attitudes’ variance.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, chapter 12 (canon.sav)',
+      remote: TABACHNICK_CANON,
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'cancorr',
+      set1: ['esteem', 'control', 'lattmar', 'attrole'],
+      set2: ['ltimedrs', 'attdrug', 'lphyheal', 'menheal', 'ldruguse'],
     },
     settings: CB('ML'),
   },

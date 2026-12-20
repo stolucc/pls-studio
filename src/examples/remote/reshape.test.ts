@@ -16,6 +16,28 @@ const ds = (cols: Record<string, number[]>): Dataset => ({
 const rows = (d: Dataset) => Array.from(d.cols[0], (_, i) => d.cols.map((c) => c[i]));
 
 describe('reshapes after loading', () => {
+  it('log10: new columns log10(x + add) at the end, missing kept missing, an undefined log an error', () => {
+    const d = reshape(ds({ x: [9, 99, NaN], y: [10, 100, 1] }), {
+      kind: 'log10',
+      columns: [
+        { from: 'x', to: 'lx', add: 1 },
+        { from: 'y', to: 'ly', add: 0 },
+      ],
+    });
+    expect(d.names).toEqual(['x', 'y', 'lx', 'ly']);
+    expect(rows(d)).toEqual([
+      [9, 10, 1, 1],
+      [99, 100, 2, 2],
+      [NaN, 1, NaN, 0],
+    ]);
+    expect(() =>
+      reshape(ds({ x: [0] }), { kind: 'log10', columns: [{ from: 'x', to: 'lx', add: 0 }] }),
+    ).toThrow('undefined');
+    expect(() =>
+      reshape(ds({ x: [1] }), { kind: 'log10', columns: [{ from: 'x', to: 'x', add: 0 }] }),
+    ).toThrow('already have');
+  });
+
   it('dropped rows: the rows with the listed case numbers left out, the others in their order', () => {
     const d = reshape(ds({ id: [3, 1, 4, 2], x: [30, 10, 40, 20] }), {
       kind: 'dropRows',

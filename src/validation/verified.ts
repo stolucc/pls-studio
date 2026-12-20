@@ -1017,6 +1017,22 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Priors equal (SPSS’s default) or proportional; classification linear (pooled covariance matrix) or quadratic (SAS POOL = NO); resubstitution and leave-one-out. Bartlett’s χ² (SPSS) and Rao’s F (SAS) both shown. Not offered: stepwise entry (SPSS’s Wilks’ λ, Mahalanobis or Rao’s V criteria), Box’s F approximation (SPSS prints F; SAS and the app χ²), separate-groups covariance in SPSS’s sense (it changes only the classification, which the quadratic rule covers).',
   },
+  cancorr: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 12.1 and 12.5 (SPSS CANCORR, eight cases): the correlations between the sets, canonical correlations, Wilks’ λ with Bartlett’s χ², standardized and raw coefficients, loadings, cross loadings and the redundancy analysis, every printed digit',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 12.6, Tables 12.10 to 12.13 (SAS CANCORR, 459 women, the book’s log transforms): canonical correlations, Lawley’s adjusted correlations (the two SAS prints), standard errors, likelihood ratios with Rao’s F and its df, the canonical structure of both sets, the redundancy analysis, and the raw coefficients to SAS’s 10 digits',
+        test: 'src/rengine/multivariate.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bartlett’s χ² (SPSS) and Rao’s F (SAS) both shown. Adjusted canonical correlations: Lawley’s one-step correction, blank where it exceeds the unadjusted or previous adjusted value (SAS’s documented rule); SAS also leaves T&F’s third and fourth correlations (.089, .034) blank by an undocumented rule, where the app shows Lawley’s values. Not offered: tests of each pair by itself (no standard test exists; T&F 12.5.1), rotation of the canonical variates.',
+  },
   rmanova: {
     verified: [
       {

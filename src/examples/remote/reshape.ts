@@ -35,6 +35,20 @@ export function reshape(d: Dataset, r: Reshape): Dataset {
       throw new Error(`The data already have a column ${names.find((k) => d.names.includes(k))}.`);
     return { ...d, names: [...d.names, ...names], cols: [...d.cols, ...added] };
   }
+  if (r.kind === 'log10') {
+    // (a missing value stays missing; a value whose log is undefined is an error, not a silent missing value)
+    const added = r.columns.map(({ from, add }) =>
+      Float64Array.from(column(d, from), (v) => {
+        if (Number.isNaN(v)) return NaN;
+        if (v + add <= 0) throw new Error(`log10(${from} + ${add}) is undefined for ${v}.`);
+        return Math.log10(v + add);
+      }),
+    );
+    const names = r.columns.map((c) => c.to);
+    const taken = names.find((k) => d.names.includes(k));
+    if (taken) throw new Error(`The data already have a column ${taken}.`);
+    return { ...d, names: [...d.names, ...names], cols: [...d.cols, ...added] };
+  }
   if (r.kind === 'dropRows') {
     const c = column(d, r.column);
     const drop = new Set(r.values);
