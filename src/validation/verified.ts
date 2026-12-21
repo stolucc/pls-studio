@@ -1743,6 +1743,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Test: exact (binom.test, the default) or the large-sample z without a continuity correction (Hollander, Wolfe & Chicken eq. 2.9). Interval: Clopper–Pearson (default), Wilson (score), Agresti–Coull or Laplace–Wald (options added 2026-12-21).',
   },
+  'freqtest:cochran': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Nonparametric Statistics for the Behavioral Sciences, Table 7.1 and eq. 7.2 (18 matched sets of housewives, 3 interview styles): Q = 16.7 on 2 df, p < .001. Q depends on the data only through the margins Siegel prints (G = 13, 13, 3; ΣL = 29; ΣL² = 63), so the rows are rebuilt to match them; the app gives exactly 400/24 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Q against χ² on k − 1 df (Cochran 1950; Siegel); the pairs by McNemar’s test with the continuity correction and the exact binomial test, both adjusted.',
+  },
   'correlation:spearman': {
     verified: [
       {

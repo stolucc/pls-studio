@@ -905,7 +905,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/hollander': {
     title:
-      'Hollander, Wolfe & Chicken (2014): the binomial test (exact and large-sample) with Wilson’s interval, Kendall’s τ (exact and large-sample) and Spearman’s rs with ties, by t or z, on the book’s printed data',
+      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Kendall’s τ (exact and large-sample), Spearman’s rs with ties, by t or z, and Cochran’s Q, on the books’ printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
@@ -913,6 +913,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       {
         label:
           'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 8.1 and 8.5, Tables 8.1 and 8.9',
+      },
+      {
+        label:
+          'Siegel, S. (1956). Nonparametric Statistics for the Behavioral Sciences. McGraw-Hill: Table 7.1 and eq. 7.2 (Cochran’s Q)',
       },
     ],
   },

@@ -196,3 +196,36 @@ it('ch. 2: the other intervals follow their formulas (Comments 19–21), one-sid
   expect(script).toContain('z <- (B - n * 0.5) / sqrt(n * 0.5 * (1 - 0.5))');
   expect(script).toContain('Wilson (score) interval');
 }, 300_000);
+
+it('Siegel (1956), Table 7.1: Cochran’s Q from the printed margins', async () => {
+  // Q depends on the data only through the column totals (G = 13, 13, 3), the row totals' sum (ΣL = 29) and sum of
+  // squares (ΣL² = 63) and N = 18 (Siegel's eq. 7.2), which Siegel prints; his table's rows are rebuilt to match:
+  // 3 rows 1 1 1, 8 rows 1 1 0, 2 rows 1 0 0, 2 rows 0 1 0, 3 rows 0 0 0.
+  const rows = [
+    ...Array<number[]>(3).fill([1, 1, 1]),
+    ...Array<number[]>(8).fill([1, 1, 0]),
+    ...Array<number[]>(2).fill([1, 0, 0]),
+    ...Array<number[]>(2).fill([0, 1, 0]),
+    ...Array<number[]>(3).fill([0, 0, 0]),
+  ];
+  const data: Dataset = {
+    names: ['i1', 'i2', 'i3'],
+    cols: [0, 1, 2].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const r = await freqTestR(data, {
+    type: 'cochran',
+    variable: '',
+    testValue: 0.5,
+    proportions: [],
+    alternative: 'two.sided',
+    confidence: 0.95,
+    vars: ['i1', 'i2', 'i3'],
+  });
+  same('N', r.n, 18);
+  // Q = (3 − 1)[3(13² + 13² + 3²) − 29²] / (3 · 29 − 63) = 400/24 = 16.7, df 2, p < .001.
+  near('Q', r.cochran!.stat, 16.7, 0.05 + 1e-9);
+  near('Q (exactly 400/24)', r.cochran!.stat, 400 / 24, 1e-9);
+  same('df', r.cochran!.df, 2);
+  expect(r.cochran!.p).toBeLessThan(0.001);
+  near('shares of “yes”', r.proportions![2], 3 / 18, 1e-12);
+}, 300_000);

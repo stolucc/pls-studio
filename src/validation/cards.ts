@@ -277,7 +277,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'freqtest:cochran': {
     title: 'Cochran’s Q with pairwise McNemar tests',
-    features: ['rengine/nonparametric::Cochran'],
+    features: ['rengine/nonparametric::Cochran', 'examples/hollander'],
     note: 'Q against DescTools::CochranQTest; the pairs against mcnemar.test and binom.test (scripts/validation/nonparametric.R).',
   },
   reliability: {},
