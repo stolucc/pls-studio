@@ -4,23 +4,32 @@
 // interval (.699, .972), exact one-sided P .0002). Ch. 3, Wilcoxon's signed-rank test of the Hamilton scale
 // (Examples 3.1, 3.3, 3.4: T+ = 5, exact P .02, T* = −2.07 with P .0192, Hodges–Lehmann −.460, exact 96% interval
 // (−.786, −.010)); ch. 4, the rank-sum test of the chorioamnion data (Examples 4.1, 4.3, 4.4: two-sided exact P .2544,
-// one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
+// one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 6,
+// Kruskal–Wallis on the mucociliary clearance data (Example 6.1: H = .771, χ² P .68, exact P .7108) and the
+// Jonckheere–Terpstra test on Hundal's data (Example 6.2: J = 79, var 150.29, J* = 2.04, P .0207, exact P .0231); ch. 7,
+// Friedman's test with ties on the rounding-first-base times (Example 7.1: S = 11.1, P .0039) and Page's test on the
+// cotton strength data (Example 7.2: L = 158, L* = 2.66, P .0039; exact critical value 155 at .0097). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
 // prints P = 0.03996). Run with npm run test:webr.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import {
+  anovaR,
+  anovaScriptR,
   correlationR,
   correlationScriptR,
   freqTestR,
   freqTestScriptR,
+  reliabilityR,
+  rmAnovaR,
   ttestR,
   ttestScriptR,
   type CorrelationInput,
   type FreqTestInput,
   type TTestInput,
 } from '../rengine/tests';
+import { pcorR } from '../rengine/pcor';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -324,4 +333,240 @@ it('ch. 3: the signed-rank test of paired data, exact and large-sample, with Hod
   expect(corrected.rows[0].rankExact ?? null).toBeNull();
   const script = await ttestScriptR(data, { ...paired, rankP: 'normal', rankCi: true });
   expect(script).toContain('exact = FALSE, correct = FALSE, conf.int = TRUE, conf.level = 0.95');
+}, 300_000);
+
+it('ch. 6: Kruskal–Wallis, by χ² and exactly (Example 6.1)', async () => {
+  // Table 6.1: normal subjects, obstructive airway disease, asbestosis.
+  const y = [2.9, 3.0, 2.5, 2.6, 3.2, 3.8, 2.7, 4.0, 2.4, 2.8, 3.4, 3.7, 2.2, 2.0];
+  const g = [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3];
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const input = {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III' as const,
+    interactions: true,
+    confidence: 0.95,
+  };
+  const r = await anovaR(data, { ...input, kruskalExact: true });
+  near('H', r.kruskal!.stat, 0.771, 0.0005 + 1e-9);
+  near('large-sample P (.68)', r.kruskal!.p, 0.68, 0.005 + 1e-9);
+  near('exact P (pKW .7108)', r.kruskalExact!.p!, 0.7108, 0.00005 + 1e-9);
+  same('assignments 14!/(5! 4! 5!)', r.kruskalExact!.arrangements, 252252);
+  const plain = await anovaR(data, input);
+  expect(plain.kruskalExact ?? null).toBeNull();
+  const script = await anovaScriptR(data, { ...input, kruskalExact: true });
+  expect(script).toContain('kruskalExact <- local({');
+  // Above a million assignments the exact p is not computed, and the count says why.
+  const big = await anovaR(
+    {
+      names: ['y', 'g'],
+      cols: [
+        Float64Array.from({ length: 30 }, (_, i) => (i * 7) % 30),
+        Float64Array.from({ length: 30 }, (_, i) => (i % 3) + 1),
+      ],
+    },
+    { ...input, kruskalExact: true },
+  );
+  expect(big.kruskalExact!.p ?? null).toBeNull();
+  expect(big.kruskalExact!.arrangements).toBeGreaterThan(1e6);
+}, 300_000);
+
+it('ch. 6: the Jonckheere–Terpstra test of ordered alternatives, with ties (Example 6.2)', async () => {
+  // Table 6.6: pieces processed with no, rough and accurate information about one's output.
+  const y = [40, 35, 38, 43, 44, 41, 38, 40, 47, 44, 40, 42, 48, 40, 45, 43, 46, 44];
+  const g = y.map((_, i) => Math.floor(i / 6) + 1);
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const input = {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III' as const,
+    interactions: true,
+    confidence: 0.95,
+  };
+  const r = await anovaR(data, { ...input, jonckheere: 'increasing' });
+  const j = r.jonckheere!;
+  expect(j.direction).toBe('increasing');
+  same('J = 22 + 30.5 + 26.5', j.J, 79);
+  same('E0(J)', j.mean, 54);
+  near('ties-corrected var0(J)', j.var, 150.29, 0.005 + 1e-9);
+  near('J*', j.z, 2.04, 0.005 + 1e-9);
+  near('large-sample P', j.p, 0.0207, 0.00005 + 1e-9);
+  // The book's exact P .0231 (pJCK) is read from the null distribution of untied data (as its critical value
+  // cJCK(.0490) = 75 is); the exact P given the ties is .0210 (the recursion is checked against every assignment in
+  // the next test; 200,000 random assignments gave .0212).
+  near('exact P, untied tables (pJCK)', j.pExactUntied!, 0.0231, 0.00005 + 1e-9);
+  near('exact P given the ties', j.pExact!, 0.021, 0.0005 + 1e-9);
+  // Decreasing: the levels reversed, J = 108 − 79.
+  const d = await anovaR(data, { ...input, jonckheere: 'decreasing' });
+  same('J, decreasing', d.jonckheere!.J, 29);
+  near('J*, decreasing', d.jonckheere!.z, -2.04, 0.005 + 1e-9);
+  expect((await anovaR(data, input)).jonckheere ?? null).toBeNull();
+  const script = await anovaScriptR(data, { ...input, jonckheere: 'increasing' });
+  expect(script).toContain('jonckheere <- local({');
+}, 300_000);
+
+it('the Jonckheere–Terpstra exact p without ties matches every assignment', async () => {
+  // 3, 2 and 3 cases: 8!/(3! 2! 3!) = 560 assignments, enumerated in R: 17 reach the observed J.
+  const y = [1.2, 3.4, 2.2, 5.1, 4.4, 6.3, 2.9, 7.7];
+  const g = [1, 1, 1, 2, 2, 3, 3, 3];
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const r = await anovaR(data, {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III',
+    interactions: true,
+    confidence: 0.95,
+    jonckheere: 'increasing',
+  });
+  near('exact P', r.jonckheere!.pExact!, 17 / 560, 1e-12);
+  expect(r.jonckheere!.pExactUntied ?? null).toBeNull();
+}, 300_000);
+
+it('ch. 7: Friedman’s test with ties (Example 7.1)', async () => {
+  // Table 7.1: round out, narrow angle, wide angle; 22 players.
+  const out = [
+    5.4, 5.85, 5.2, 5.55, 5.9, 5.45, 5.4, 5.45, 5.25, 5.85, 5.25, 5.65, 5.6, 5.05, 5.5, 5.45, 5.55,
+    5.45, 5.5, 5.65, 5.7, 6.3,
+  ];
+  const narrow = [
+    5.5, 5.7, 5.6, 5.5, 5.85, 5.55, 5.4, 5.5, 5.15, 5.8, 5.2, 5.55, 5.35, 5.0, 5.5, 5.55, 5.55, 5.5,
+    5.45, 5.6, 5.65, 6.3,
+  ];
+  const wide = [
+    5.55, 5.75, 5.5, 5.4, 5.7, 5.6, 5.35, 5.35, 5.0, 5.7, 5.1, 5.45, 5.45, 4.95, 5.4, 5.5, 5.35,
+    5.55, 5.25, 5.4, 5.55, 6.25,
+  ];
+  const data: Dataset = {
+    names: ['out', 'narrow', 'wide'],
+    cols: [Float64Array.from(out), Float64Array.from(narrow), Float64Array.from(wide)],
+  };
+  const r = await rmAnovaR(data, {
+    levels: ['out', 'narrow', 'wide'],
+    factorName: 'method',
+    between: '',
+  });
+  // S = 12[(53 − 44)² + (47 − 44)² + (32 − 44)²] / [22 · 3 · 4 − (6 + 6 + 6 + 6)/2] = 11.1, P .0039
+  near('S (ties-corrected)', r.friedman!.stat, 11.1, 0.05 + 1e-9);
+  near('S exactly 2808/252', r.friedman!.stat, 2808 / 252, 1e-9);
+  // The book's .0039 is 1 − pchisq(11.1, 2), from S rounded to 11.1; S = 11.143 gives .0038.
+  near('P (.0039 from the rounded S)', r.friedman!.p, 0.0039, 0.0001 + 1e-9);
+  near('P from S = 11.143', r.friedman!.p, 0.0038, 0.00005 + 1e-9);
+}, 300_000);
+
+it('ch. 7: Page’s test of ordered alternatives (Example 7.2)', async () => {
+  // Table 7.5: strength index of cotton at 144, 108, 72, 54 and 36 lb of potash per acre; three blocks.
+  const cols = [
+    [7.46, 7.68, 7.21],
+    [7.17, 7.57, 7.8],
+    [7.76, 7.73, 7.74],
+    [8.14, 8.15, 7.87],
+    [7.63, 8.0, 7.93],
+  ];
+  const levels = ['k144', 'k108', 'k72', 'k54', 'k36'];
+  const data: Dataset = { names: levels, cols: cols.map((x) => Float64Array.from(x)) };
+  const input = { levels, factorName: 'potash', between: '' };
+  const r = await rmAnovaR(data, { ...input, page: 'increasing' });
+  const p = r.page!;
+  expect(p.direction).toBe('increasing');
+  // Three subjects and five levels: too few for Mauchly's test and the multivariate tests, which are left out
+  // (with a warning saying why); the univariate and rank tests remain.
+  expect(r.sphericity).toBeNull();
+  expect(r.warnings.join(' ')).toContain('too few subjects for Mauchly');
+  expect(r.friedman).not.toBeNull();
+  same('L = 5 + 2(5) + 3(9) + 4(14) + 5(12)', p.L, 158);
+  same('E0(L)', p.mean, 135);
+  same('var0(L)', p.var, 75);
+  near('L* = 23 / √75', p.z, 2.66, 0.005 + 1e-9);
+  // The book's .0039 is 1 − pnorm(2.66), from L* rounded; L* = 23/√75 = 2.6558 gives .00396.
+  near('large-sample P (.0039 from the rounded L*)', p.p, 0.0039, 0.0001 + 1e-9);
+  near('large-sample P from L* = 2.6558', p.p, 0.003956, 0.0000005 + 1e-9);
+  // The book prints the exact critical value, cPage(.0097, 5, 3) = 155: P0(L ≥ 155) = .0097. Swapping the first
+  // block's values at 108 and 72 lb (ranks 1 and 4) gives L = 158 − 3 = 155 and so that P. L = 158 itself has
+  // P .002492 (counted over all 120³ orders in R).
+  near('exact P(L ≥ 158)', p.pExact!, 0.002492477, 1e-9);
+  const swappedCols = cols.map((x) => [...x]);
+  [swappedCols[1][0], swappedCols[2][0]] = [swappedCols[2][0], swappedCols[1][0]];
+  const swapped = await rmAnovaR(
+    { names: levels, cols: swappedCols.map((x) => Float64Array.from(x)) },
+    { ...input, page: 'increasing' },
+  );
+  same('L with the swap', swapped.page!.L, 155);
+  near('exact P(L ≥ 155) = .0097', swapped.page!.pExact!, 0.0097, 0.00005 + 1e-9);
+  const d = await rmAnovaR(data, { ...input, page: 'decreasing' });
+  same('L, decreasing', d.page!.L, 112);
+  expect((await rmAnovaR(data, input)).page ?? null).toBeNull();
+}, 300_000);
+
+it('Siegel (1956), Tables 9.11 and 9.13: Kendall’s W, and with Kendall’s (1948) ties corrected', async () => {
+  const raters = (cols: number[][]): Dataset => ({
+    names: ['X', 'Y', 'Z'],
+    cols: cols.map((x) => Float64Array.from(x)),
+  });
+  const input = { type: 'kendallw' as const, vars: ['X', 'Y', 'Z'], confidence: 0.95 };
+  // Table 9.11: three executives rank six applicants; s = 25.5, W = 25.5 / 157.5 = .16.
+  const jobs = await reliabilityR(
+    raters([
+      [1, 6, 3, 2, 5, 4],
+      [1, 5, 6, 4, 2, 3],
+      [6, 3, 2, 5, 4, 1],
+    ]),
+    input,
+  );
+  near('Table 9.11: W (.16)', jobs.kendall![0].w, 0.16, 0.005 + 1e-9);
+  near('Table 9.11: W = 25.5 / 157.5', jobs.kendall![0].w, 25.5 / 157.5, 1e-12);
+  // Table 9.13: ten entities ranked on three variables, with ties (Kendall 1948a, p. 83): s = 591, ΣT = 9.5.
+  const tied = await reliabilityR(
+    raters([
+      [1, 4.5, 2, 4.5, 3, 7.5, 6, 9, 7.5, 10],
+      [2.5, 1, 2.5, 4.5, 4.5, 8, 9, 6.5, 10, 6.5],
+      [2, 1, 4.5, 4.5, 4.5, 4.5, 8, 8, 8, 10],
+    ]),
+    input,
+  );
+  const [plain, corrected] = tied.kendall!;
+  near('Table 9.13: W uncorrected (.796)', plain.w, 0.796, 0.0005 + 1e-9);
+  near('Table 9.13: W corrected for ties (.828)', corrected.w, 0.828, 0.0005 + 1e-9);
+  near('Table 9.13: W corrected = 591 / (742.5 − 3 · 9.5)', corrected.w, 591 / 714, 1e-12);
+}, 300_000);
+
+it('Siegel (1956), pp. 224–228: Kendall’s partial rank correlation τxy.z', async () => {
+  const ranks = (x: number[], y: number[], z: number[]): Dataset => ({
+    names: ['X', 'Y', 'Z'],
+    cols: [x, y, z].map((c) => Float64Array.from(c)),
+  });
+  const input = { vars: ['X', 'Y'], controls: ['Z'], method: 'kendall' as const };
+  // p. 224: four subjects; Table 9.8 gives A = 4, B = 0, C = 1, D = 1, so τxy.z = 4 / √40 = .63 (eq. 9.12).
+  const four = await pcorR(ranks([3, 1, 2, 4], [2, 1, 3, 4], [1, 2, 3, 4]), input);
+  near('p. 226: τxy.z (.63)', four.pairs[0].partial.r, 0.63, 0.005 + 1e-9);
+  near(
+    'p. 226: τxy.z = (AD − BC) / √((A+B)(C+D)(A+C)(B+D))',
+    four.pairs[0].partial.r,
+    4 / Math.sqrt(40),
+    1e-12,
+  );
+  // Table 9.10: twelve subjects' ranks on social status striving (X), authoritarianism (Y) and
+  // conformity (Z, with ties). Siegel's τxy = .67, τxz = .39 and τyz = .36 (ties corrected, eq. 9.10).
+  const data = ranks(
+    [3, 4, 2, 1, 8, 11, 10, 6, 7, 12, 5, 9],
+    [2, 6, 5, 1, 10, 9, 8, 3, 4, 12, 7, 11],
+    [1.5, 1.5, 3.5, 3.5, 5, 6, 7, 8, 9, 10.5, 10.5, 12],
+  );
+  const r = await pcorR(data, input);
+  // His .62 comes from the two-decimal τs in eq. 9.13; the unrounded τs give .614.
+  const rounded = (0.67 - 0.36 * 0.39) / Math.sqrt((1 - 0.36 ** 2) * (1 - 0.39 ** 2));
+  near('p. 228: eq. 9.13 with the printed τs (.62)', rounded, 0.62, 0.005 + 1e-9);
+  // (Kendall τb of the table, as R's cor(method = "kendall") gives them)
+  const txy = 2 / 3;
+  const txz = 0.38770175;
+  const tyz = 0.35668561;
+  near(
+    'τxy.z by eq. 9.13 from the unrounded τs',
+    r.pairs[0].partial.r,
+    (txy - txz * tyz) / Math.sqrt((1 - txz ** 2) * (1 - tyz ** 2)),
+    1e-5,
+  );
+  near('τxy.z (.614)', r.pairs[0].partial.r, 0.6135709, 1e-6);
 }, 300_000);

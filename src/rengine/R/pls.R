@@ -26,6 +26,13 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   }
   comps <- lapply(cons, function(c) as.character(unlist(c$components)))
   hoc <- lengths(comps) > 0
+  # Repeated indicators: a higher-order construct reflected in its dimensions (paths construct -> dimension,
+  # reflective-reflective; Becker, Klein & Wetzels 2012) or formed by them (dimension -> construct, the default).
+  refl <- vapply(cons, function(c) {
+    d <- c$hocDirection %||% "formative"
+    if (!identical(d, "formative") && !identical(d, "reflective")) stop("Invalid higher-order direction in the request.")
+    identical(d, "reflective")
+  }, TRUE) & hoc
   o <- req$options
   paths <- req$model$paths
   mods <- req$model$moderations
@@ -40,6 +47,21 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   # Repeated indicators: a second-order construct is measured by copies of its dimensions' indicators.
   rep_items <- function(j) unlist(lapply(match(comps[[j]], n$cname), ivs))
   comp_cv <- function(j) cv[match(comps[[j]], n$cname)]
+  # Repeated indicators, the structural equations around the higher-order constructs: each formative one is predicted
+  # by its dimensions (dims_in), each reflective one predicts its dimensions (refl_of: the reflective constructs
+  # whose dimension t is).
+  dims_in <- function(t) {
+    j <- match(t, n$cname)
+    if (repeated && hoc[j] && !refl[j]) comp_cv(j) else character(0)
+  }
+  refl_of <- function(t) {
+    if (!repeated) return(character(0))
+    cv[vapply(seq_len(k0), function(j) refl[j] && t %in% comps[[j]], TRUE)]
+  }
+  rep_ends <- function() {
+    if (!repeated) return(ends)
+    union(union(ends, n$cname[hoc & !refl]), unlist(lapply(which(refl), function(j) comps[[j]])))
+  }
   inputs <- list(data = ps_frame(req, n))
   body <- character(0)
 
@@ -75,9 +97,15 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     if (any(lengths(n$inds[hoc]) > 0)) {
       stop("A second-order construct is measured by its components only, not by indicators of its own.")
     }
-    lvs <- unlist(lapply(c(paths, mods), function(p) c(p$from, p$to, p$moderator)))
+    # (With repeated indicators the dimensions are in the model, so antecedents may lead to them: the extended repeated
+    # indicators approach, Becker, Klein & Wetzels 2012; Hair et al. 2018, Exhibit 2.13. They predict nothing else.)
+    lvs <- unlist(lapply(c(paths, mods), function(p) c(p$from, if (!repeated) p$to, p$moderator)))
     if (any(first %in% lvs)) {
-      stop("The components of a second-order construct cannot take part in the structural model (two-stage approach); connect the second-order construct instead.")
+      stop(if (repeated) {
+        "The components of a second-order construct can only be predicted (repeated indicators): connect the second-order construct to the outcomes instead."
+      } else {
+        "The components of a second-order construct cannot take part in the structural model (two-stage approach); connect the second-order construct instead."
+      })
     }
     if (length(mods) && any(n$cname[hoc] %in% unlist(lapply(mods, function(m) c(m$from, m$moderator))))) {
       stop("Interactions with a second-order construct are not supported.")
@@ -143,11 +171,11 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
         )
       )
     }, "")
-    # (Repeated indicators: the dimensions predict the second-order construct, as on cSEM's help page.)
-    for (t in if (repeated) union(ends, n$cname[hoc]) else ends) {
+    # (Repeated indicators: the dimensions predict a formative second-order construct, as on cSEM's help page; a
+    # reflective one predicts its dimensions.)
+    for (t in rep_ends()) {
       extra <- int_l[term_of[vapply(mods, function(m) m$to == t, TRUE)]]
-      dims <- if (repeated && hoc[match(t, n$cname)]) comp_cv(match(t, n$cname)) else character(0)
-      lines <- c(lines, paste(n$cv[[t]], "~", paste(c(from_to(t), dims, extra), collapse = " + ")))
+      lines <- c(lines, paste(n$cv[[t]], "~", paste(c(from_to(t), refl_of(t), dims_in(t), extra), collapse = " + ")))
     }
     # Mode A, Mode B, or sum scores ("unit": equal weights on the standardised indicators).
     # (A second-order construct is weighted in cSEM's second stage by its type: Mode A for a common factor, Mode B for a composite.)
@@ -210,7 +238,11 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
       if (repeated) {
         c(
           "# Second-order constructs: the repeated indicators approach, written out as on cSEM's help page (?csem):",
-          "# the dimensions' indicators are copied (*_rep) to measure the second-order construct, and the dimensions predict it.",
+          if (any(refl[hoc])) {
+            "# the dimensions' indicators are copied (*_rep) to measure the second-order construct; a reflective one predicts its dimensions, a formative one is predicted by them."
+          } else {
+            "# the dimensions' indicators are copied (*_rep) to measure the second-order construct, and the dimensions predict it."
+          },
           sprintf("rep_items <- c(%s)", paste(ps_q(unique(unlist(lapply(which(hoc), rep_items)))), collapse = ", ")),
           "data <- cbind(data, setNames(data[rep_items], paste0(rep_items, \"_rep\")))"
         )
@@ -267,17 +299,21 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
         ""
       )
     )
-    sm <- vapply(if (repeated) union(ends, n$cname[hoc]) else ends, function(t) {
+    sm <- vapply(rep_ends(), function(t) {
       extra <- int_l[term_of[vapply(mods, function(m) m$to == t, TRUE)]]
-      dims <- if (repeated && hoc[match(t, n$cname)]) comp_cv(match(t, n$cname)) else character(0) # (repeated indicators: the dimensions predict the construct)
-      sprintf("paths(from = %s, to = \"%s\")", ps_q(c(from_to(t), dims, extra)), n$cv[[t]])
+      # (repeated indicators: the dimensions predict a formative construct; a reflective one predicts its dimensions)
+      sprintf("paths(from = %s, to = \"%s\")", ps_q(c(from_to(t), refl_of(t), dims_in(t), extra)), n$cv[[t]])
     }, "")
     body <- c(
       "suppressPackageStartupMessages(library(seminr))", ps_missing_code(req$missing),
       if (repeated) {
         c(
           "# Second-order constructs: the repeated indicators approach (Lohmoeller 1989; Becker, Klein & Wetzels 2012): the dimensions'",
-          "# items measure the second-order construct too, and the dimensions predict it (seminr allows an item in several constructs)."
+          if (any(refl[hoc])) {
+            "# items measure the second-order construct too; a reflective one predicts its dimensions, a formative one is predicted by them."
+          } else {
+            "# items measure the second-order construct too, and the dimensions predict it (seminr allows an item in several constructs)."
+          }
         )
       },
       "measurement <- constructs(", paste0("  ", mm, c(rep(",", length(mm) - 1), "")), ")",
@@ -310,6 +346,7 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     comps = comps,
     two = two,
     repeated = repeated,
+    refl = refl,
     hoc_approach = hoc_approach,
     ord = ord
   )
@@ -526,6 +563,9 @@ ps_pls_out <- function(req, b, env) {
       if (is.list(h) && !is.null(h$htmts)) h <- h$htmts
       out <- matrix(NA_real_, K, K)
       if (is.matrix(h)) {
+        # (cSEM fills the lower triangle in its own order of the constructs, which need not be the app's: made
+        # symmetric first, so each pair is found whichever way round cSEM put it)
+        h[upper.tri(h)] <- t(h)[upper.tri(h)]
         m <- mat(h, all_l, all_l)
         out[lower.tri(out)] <- m[lower.tri(m)]
       }
@@ -536,6 +576,27 @@ ps_pls_out <- function(req, b, env) {
     htmt_flags <- NULL
     S <- fit1$Estimates$Indicator_VCV
     if (is.matrix(S)) {
+      # cSEM's HTMT covers common factors only; seminr (Hair et al. 2021, ch. 8: SC with COMP .850, with LIKE .802)
+      # and the built-in engine also report it for composites. The pairs cSEM leaves out are filled with the same
+      # formula (Henseler, Ringle & Sarstedt 2015; HTMT2: Roemer, Schuberth & Henseler 2021): the mean absolute
+      # (HTMT2: geometric mean) correlation between the two blocks over the root of the product of each block's mean
+      # within-block correlation (1 for a single indicator).
+      blk_all <- lapply(n$inds, function(x) intersect(unname(n$iv[x]), rownames(S)))
+      mono <- function(b, geo) {
+        if (length(b) < 2) return(1)
+        v <- abs(S[b, b][upper.tri(diag(length(b)))])
+        if (geo) exp(mean(log(v))) else mean(v)
+      }
+      for (i in seq_len(k0)) {
+        for (j in seq_len(i - 1L)) {
+          bi <- blk_all[[i]]
+          bj <- blk_all[[j]]
+          if (b$hoc[i] || b$hoc[j] || !length(bi) || !length(bj)) next
+          v <- abs(S[bi, bj])
+          if (is.na(htmt1[i, j])) htmt1[i, j] <- mean(v) / sqrt(mono(bi, FALSE) * mono(bj, FALSE))
+          if (is.na(htmt2[i, j])) htmt2[i, j] <- exp(mean(log(v))) / sqrt(mono(bi, TRUE) * mono(bj, TRUE))
+        }
+      }
       fac <- which(b$type[seq_len(k0)] == "factor" & !b$hoc[seq_len(k0)])
       blk <- lapply(n$inds, function(x) intersect(unname(n$iv[x]), rownames(S)))
       within <- integer(0)
@@ -572,7 +633,17 @@ ps_pls_out <- function(req, b, env) {
     }
     f2 <- untemp(safe(cSEM::calculatef2(fit2), "Effect sizes f² (cSEM::calculatef2)"))
     fsq <- if (is.matrix(f2)) t(mat(f2, all_l, all_l)) else matrix(NA_real_, K, K)
+    # Inner VIFs: cSEM 0.6 gave a matrix (outcomes by predictors); later versions a list by outcome, each a named
+    # vector over its predictors (the bridge read only the matrix, so every cSEM model had blank VIFs).
     vif <- if (is.matrix(e$VIF)) t(mat(e$VIF, all_l, all_l)) else matrix(NA_real_, K, K)
+    if (is.list(e$VIF)) {
+      for (t in names(e$VIF)) {
+        v <- e$VIF[[t]]
+        if (!is.numeric(v) || is.null(names(v))) next
+        to <- match(t, all_l)
+        for (f in names(v)) if (!is.na(to) && f %in% all_l) vif[match(f, all_l), to] <- v[[f]]
+      }
+    }
     vb <- safe(cSEM::calculateVIFModeB(fit1), "Indicator VIFs (cSEM::calculateVIFModeB)")
     # (cSEM returns a construct x indicator matrix, zero off the block; older versions a list per construct.)
     vif_outer <- vapply(seq_along(item_l), function(i) {
@@ -642,9 +713,14 @@ ps_pls_out <- function(req, b, env) {
 
   has <- matrix(FALSE, K, K)
   for (p in req$model$paths) has[match(p$from, constructs), match(p$to, constructs)] <- TRUE
-  # Repeated indicators: the dimensions' paths to their second-order construct are part of the model.
+  # Repeated indicators: the paths between a second-order construct and its dimensions are part of the model (from
+  # the dimensions, or to them for a reflective construct).
   if (isTRUE(b$repeated)) {
-    for (j in which(b$hoc)) for (k in match(b$comps[[j]], n$cname)) has[k, j] <- TRUE
+    for (j in which(b$hoc)) {
+      for (k in match(b$comps[[j]], n$cname)) {
+        if (b$refl[j]) has[j, k] <- TRUE else has[k, j] <- TRUE
+      }
+    }
   }
   for (q in seq_along(mods)) has[k0 + b$term_of[q], match(mods[[q]]$to, constructs)] <- TRUE
   total <- solve(diag(K) - B) - diag(K)
@@ -696,14 +772,23 @@ ps_pls_out <- function(req, b, env) {
         })
       }), recursive = FALSE)
     } else if (isTRUE(b$repeated)) {
-      # Repeated indicators: a dimension's loading is its correlation with the second-order construct's scores, its weight the path coefficient.
+      # Repeated indicators: a dimension's loading is its correlation with the second-order construct's scores (for a
+      # reflective construct, the path to the dimension); its weight the path coefficient from the dimension, or for a
+      # reflective construct the coefficient of the dimension in the regression of the construct's scores on its
+      # dimensions' (Sarstedt et al. 2019, eq. 6).
       unlist(lapply(which(b$hoc), function(j) {
-        lapply(match(b$comps[[j]], n$cname), function(k) {
+        ks <- match(b$comps[[j]], n$cname)
+        w <- if (b$refl[j]) {
+          stats::coef(stats::lm(scale(scores[, j]) ~ scale(scores[, ks])))[-1]
+        } else {
+          B[ks, j]
+        }
+        lapply(seq_along(ks), function(i) {
           list(
             construct = j - 1L,
-            component = k - 1L,
-            loading = unname(stats::cor(scores[, k], scores[, j])),
-            weight = B[k, j]
+            component = ks[i] - 1L,
+            loading = unname(stats::cor(scores[, ks[i]], scores[, j])),
+            weight = unname(w[i])
           )
         })
       }), recursive = FALSE)
@@ -730,7 +815,10 @@ ps_pls_out <- function(req, b, env) {
     moderations = lapply(seq_along(mods), function(q) {
       list(
         from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + b$term_of[q] - 1L,
-        method = if (b$pkg == "seminr") mods[[q]]$method %||% "two_stage" else "two_stage"
+        # (cSEM forms the products of the construct scores inside its own estimation, .approach_nl = "sequential":
+        # not the two-stage approach, whose first stage leaves the terms out. Hair et al. 2021, ch. 8: CUSA -> CUSL
+        # .467 two-stage (seminr, the built-in engine), .465 cSEM.)
+        method = if (b$pkg == "seminr") mods[[q]]$method %||% "two_stage" else "csem_scores"
       )
     }),
     # How the constructs were weighted (PLS-PM with each construct's mode, or GSCA / PCA / sum scores for all) and second-order constructs estimated.

@@ -6,7 +6,7 @@
 //   Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), Partial Least Squares
 //   Structural Equation Modeling (PLS-SEM) Using R (Springer, open access,
 //   doi:10.1007/978-3-030-80519-7): the corporate reputation models on
-//   corp_rep_data (N = 344, -99 missing, mean replacement), chapters 4 and 6.
+//   corp_rep_data (N = 344, -99 missing, mean replacement), chapters 4, 6 and 8.
 //   The same models and data are the SmartPLS case study of the authors'
 //   Primer on PLS-SEM.
 //
@@ -20,11 +20,13 @@
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ipma } from '../engine/ipma';
 import { estimatePls } from '../engine/pls';
 import type { Dataset, ModelSpec, PlsOptions, PlsResult } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { against, example } from '../validation/record';
+import { ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -229,6 +231,159 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
     }, 600_000);
   });
 
+  // Chapter 8: the extended model with switching costs (SC, four reflective items) moderating CUSA -> CUSL, the
+  // interaction term built by the two-stage approach (section 8.7).
+  describe.each(ENGINES)('moderated model, %s', (engine) => {
+    it('reproduces the simple effect, the interaction effect and SC’s HTMT values of chapter 8', async () => {
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+      const base = toSpec(exampleModel(ex));
+      const spec: ModelSpec = {
+        ...base,
+        constructs: [
+          ...base.constructs,
+          {
+            name: 'SC',
+            type: 'composite',
+            mode: 'A',
+            indicators: ['switch_1', 'switch_2', 'switch_3', 'switch_4'],
+          },
+        ],
+        paths: [...base.paths, { from: 'SC', to: 'CUSL' }],
+        moderations: [{ from: 'CUSA', moderator: 'SC', to: 'CUSL', method: 'two_stage' }],
+      };
+      const r = await estimate(engine, data, spec, options('path'));
+      expect(r.n).toBe(344);
+      const c = checks(r);
+      // Section 8.7: "the interaction term (CUSA*SC) has a negative effect on CUSL of −0.071, whereas the simple
+      // effect of CUSA on CUSL is 0.467".
+      const m = r.moderations.find((x) => x.from === 'CUSA' && x.moderator === 'SC');
+      expect(m, 'the CUSA × SC term').toBeDefined();
+      const int = r.pathCoef[m!.construct][c.at('CUSL')];
+      if (engine === 'cSEM') {
+        // cSEM has no two-stage approach: it forms the product of the construct scores within its own
+        // estimation, and says so; its simple effect is .465 and the interaction −.0715 (−.072), not the two-stage
+        // .467 and −.071.
+        expect(m!.method).toBe('csem_scores');
+        expect(r.pathCoef[c.at('CUSA')][c.at('CUSL')]).toBeCloseTo(0.4652, 4);
+        expect(int).toBeCloseTo(-0.0715, 4);
+      } else {
+        expect(m!.method ?? 'two_stage').toBe('two_stage');
+        c.paths({ 'CUSA -> CUSL': 0.467 });
+        printed(int, -0.071, 'CUSA × SC -> CUSL');
+      }
+      // "SC exhibits increased HTMT values only with COMP (0.850) and LIKE (0.802)".
+      const htmt = (a: string, b: string) => {
+        const [i, j] = [c.at(a), c.at(b)];
+        return i > j ? r.htmt[i][j] : r.htmt[j][i];
+      };
+      printed(htmt('SC', 'COMP'), 0.85, 'HTMT SC, COMP');
+      printed(htmt('SC', 'LIKE'), 0.802, 'HTMT SC, LIKE');
+    }, 600_000);
+  });
+
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, ch. 2: corporate reputation (REPU) as a
+  // higher-order construct of COMP and LIKE by repeated indicators, the factor weighting scheme (SmartPLS 3).
+  describe.each(['seminr', 'cSEM'] as const)(
+    'higher-order REPU (repeated indicators), %s',
+    (engine) => {
+      const hcm = (direction: 'reflective' | 'formative', mode: 'A' | 'B'): ModelSpec => {
+        const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+        const base = toSpec(exampleModel(ex));
+        const antecedents = ['QUAL', 'PERF', 'CSOR', 'ATTR'];
+        return {
+          constructs: [
+            ...base.constructs,
+            {
+              name: 'REPU',
+              mode,
+              type: 'composite',
+              indicators: [],
+              components: ['COMP', 'LIKE'],
+              ...(direction === 'reflective' ? { hocDirection: 'reflective' as const } : {}),
+            },
+          ],
+          paths: [
+            ...antecedents.map((f) => ({ from: f, to: 'REPU' })),
+            // Exhibit 2.13: the antecedents' indirect paths via the dimensions (the formative set-up's total effects)
+            ...(direction === 'formative'
+              ? antecedents.flatMap((f) => [
+                  { from: f, to: 'COMP' },
+                  { from: f, to: 'LIKE' },
+                ])
+              : []),
+            { from: 'REPU', to: 'CUSA' },
+            { from: 'REPU', to: 'CUSL' },
+            { from: 'CUSA', to: 'CUSL' },
+          ],
+        };
+      };
+      const opts = { ...options('factor'), hocApproach: 'repeated' as const };
+
+      it('reflective-reflective (Exhibit 2.10): loadings on the dimensions, paths, R² and the dimensions’ quality', async () => {
+        const r = await estimate(engine, data, hcm('reflective', 'A'), opts);
+        expect(r.n).toBe(344);
+        const c = checks(r);
+        // "the HCM’s loadings are 0.914 for LIKE and 0.891 for COMP" (paths REPU -> dimension)
+        c.paths({ 'REPU -> LIKE': 0.914, 'REPU -> COMP': 0.891 });
+        for (const [k, v] of [
+          ['LIKE', 0.914],
+          ['COMP', 0.891],
+        ] as const) {
+          const h = r.higherOrder!.find((x) => r.constructs[x.component] === k)!;
+          printed(h.loading, v, `loading of ${k}`);
+        }
+        expect(r.hasPath[c.at('REPU')][c.at('COMP')]).toBe(true);
+        expect(r.hasPath[c.at('COMP')][c.at('REPU')]).toBe(false);
+        // "QUAL (0.444) and PERF (0.228) ... CSOR (0.130) and ATTR (0.142) ... REPU ... CSUA (0.527), which is in turn
+        // strongly related to CUSL (0.527) ... REPU and CUSL ... (0.308)"; R² 0.715, 0.277, 0.543.
+        c.paths({
+          'QUAL -> REPU': 0.444,
+          'PERF -> REPU': 0.228,
+          'CSOR -> REPU': 0.13,
+          'ATTR -> REPU': 0.142,
+          'REPU -> CUSA': 0.527,
+          'CUSA -> CUSL': 0.527,
+          'REPU -> CUSL': 0.308,
+        });
+        c.r2({ REPU: 0.715, CUSA: 0.277, CUSL: 0.543 });
+        // LIKE: AVE 0.747, ρC 0.899, α 0.831; COMP: AVE 0.691, ρC 0.870, α 0.776; HTMT COMP-LIKE 0.780 (Exhibit 2.11).
+        for (const [k, q] of [
+          ['LIKE', { ave: 0.747, rhoC: 0.899, alpha: 0.831 }],
+          ['COMP', { ave: 0.691, rhoC: 0.87, alpha: 0.776 }],
+        ] as const) {
+          const got = r.quality[c.at(k)];
+          printed(got.ave, q.ave, `AVE ${k}`);
+          printed(got.rhoC, q.rhoC, `ρC ${k}`);
+          printed(got.alpha, q.alpha, `α ${k}`);
+        }
+        const [i, j] = [c.at('COMP'), c.at('LIKE')];
+        printed(i > j ? r.htmt[i][j] : r.htmt[j][i], 0.78, 'HTMT COMP, LIKE');
+      }, 600_000);
+
+      it('reflective-formative, extended (Exhibits 2.13 and 2.14): total effects on REPU and the VIFs', async () => {
+        const r = await estimate(engine, data, hcm('formative', 'A'), opts);
+        const c = checks(r);
+        // "the two LOCs have highly similar effects on REPU (0.522 for COMP and 0.583 for LIKE) ... QUAL has the
+        // strongest effect (0.444), followed by PERF (0.227), ATTR (0.142), and CSOR (0.132)".
+        c.total({
+          'COMP -> REPU': 0.522,
+          'LIKE -> REPU': 0.583,
+          'QUAL -> REPU': 0.444,
+          'PERF -> REPU': 0.227,
+          'ATTR -> REPU': 0.142,
+          'CSOR -> REPU': 0.132,
+        });
+        // "the VIF values of COMP (2.719) and LIKE (2.296) ... the VIF value of QUAL is relatively high (4.202)"
+        for (const [k, v] of [
+          ['COMP', 2.719],
+          ['LIKE', 2.296],
+          ['QUAL', 4.202],
+        ] as const)
+          printed(r.vifInner?.[c.at(k)][c.at('REPU')], v, `VIF ${k} -> REPU`);
+      }, 600_000);
+    },
+  );
+
   it('the example as it opens (its own settings: seminr, path scheme, mean replacement) reproduces chapter 6', async () => {
     const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
     example(ex.id, { title: ex.title, method: 'PLS-SEM', packages: ['seminr'], definition: ex });
@@ -276,6 +431,48 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
       'COMP -> CUSL': 0.0,
     });
   }, 600_000);
+
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3: the IPMA of
+  // the extended model for CUSL in SmartPLS 3, indicators rescaled from their 1-7 scale.
+  // Exhibit 3.28: construct performances; Exhibit 3.30: importance and performance of QUAL's
+  // indicators. Exhibit 3.28 prints QUAL's performance as 64.228: the converged estimate is
+  // 64.226 in cSEM at every tolerance and convergence criterion, and from the printed rescaled
+  // weights and indicator performances, so that one value is checked to ±.003.
+  describe.each(['cSEM', 'built-in'] as const)('importance-performance map, %s', (engine) => {
+    it('reproduces the construct and QUAL indicator IPMA of Advanced Issues chapter 3', async () => {
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+      const spec = toSpec(exampleModel(ex));
+      const io = { target: 'CUSL', rescale: true, min: 1, max: 7 };
+      const r =
+        engine === 'cSEM'
+          ? await ipmaR(data, spec, options('path'), io)
+          : ipma(data, spec, options('path'), io);
+      const perf = (n: string) => r.constructs.find((c) => c.name === n)!.performance;
+      const imp = (n: string) => r.constructs.find((c) => c.name === n)!.importance;
+      printed(r.targetPerformance, 72.377, 'CUSL performance');
+      const shown = {
+        PERF: 63.616,
+        CSOR: 49.445,
+        ATTR: 60.969,
+        COMP: 67.725,
+        LIKE: 57.541,
+        CUSA: 74.004,
+      };
+      for (const [k, v] of Object.entries(shown)) printed(perf(k), v, `${k} performance`);
+      expect(Math.abs(perf('QUAL') - 64.228), 'QUAL performance').toBeLessThan(0.003);
+      // Importance on CUSL (unstandardized total effects of the rescaled scores).
+      for (const k of ['QUAL', 'PERF', 'CSOR', 'ATTR', 'COMP', 'LIKE', 'CUSA']) {
+        expect(Number.isFinite(imp(k)), k).toBe(true);
+      }
+      const q = (i: number) => r.indicators.find((x) => x.name === `qual_${i}`)!;
+      const importance = [0.051, 0.01, 0.025, -0.001, 0.039, 0.091, 0.052, 0.047];
+      const performance = [67.539, 56.202, 68.023, 56.88, 66.86, 65.407, 56.638, 63.953];
+      importance.forEach((v, i) => printed(q(i + 1).importance, v, `qual_${i + 1} importance`));
+      performance.forEach((v, i) => printed(q(i + 1).performance, v, `qual_${i + 1} performance`));
+      // SmartPLS warns about qual_4's weight of -0.005 (standardized); the app lists it too.
+      expect(r.negativeWeights).toEqual(['qual_4']);
+    }, 600_000);
+  });
 });
 
 describe('Monecke & Leisch (2012), semPLS: ECSI on mobi', () => {

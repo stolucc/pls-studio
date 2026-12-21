@@ -80,6 +80,8 @@ export interface TTestInput {
   rankP?: RankP;
   /** The Hodges–Lehmann estimate and its interval with Wilcoxon's test. */
   rankCi?: boolean;
+  /** Independent samples: the centre of Levene's test (absent: median). */
+  leveneCenter?: LeveneCenter;
   alternative: Alternative;
   confidence: number;
   /** Effect sizes with confidence intervals (effectsize). */
@@ -124,11 +126,50 @@ export interface TTestResult {
   rows: TTestRow[];
   rankP?: RankP | null;
   rankCi?: boolean | null;
+  /** The centre of Levene's test (absent in results from before the option: median). */
+  leveneCenter?: LeveneCenter | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];
   engine: REngineInfo;
 }
 export type RankP = 'corrected' | 'normal' | 'exact';
+/**
+ * Levene's test: absolute deviations from each group's median (Brown–Forsythe; NIST, car's default) or mean
+ * (Levene 1960; SPSS).
+ */
+export type LeveneCenter = 'median' | 'mean';
+/** The ordered alternative of the Jonckheere–Terpstra test: along the factor's levels or against them. */
+export type JonckheereDirection = 'increasing' | 'decreasing';
+/** Page's test (Hollander, Wolfe & Chicken 2014, sec. 7.2). */
+export interface PageResult {
+  direction: JonckheereDirection;
+  /** The sum of j R_j over the levels' within-block rank sums. */
+  L: number;
+  mean: number;
+  /** The null variance over the permutations of each block's ranks (ties included). */
+  var: number;
+  z: number;
+  /** Upper-tail normal p of z. */
+  p: number;
+  /** Exact p (null above 8 levels). */
+  pExact: number | null;
+}
+/** The Jonckheere–Terpstra test (Hollander, Wolfe & Chicken 2014, sec. 6.2). */
+export interface JonckheereResult {
+  direction: JonckheereDirection;
+  /** The sum of the Mann–Whitney counts of every ordered pair of groups (ties 1/2). */
+  J: number;
+  mean: number;
+  /** The null variance, corrected for ties. */
+  var: number;
+  z: number;
+  /** Upper-tail normal p of z. */
+  p: number;
+  /** Exact p given the ties (null when the recursion is too large). */
+  pExact: number | null;
+  /** With ties: the exact p from the null distribution of untied data (the tables); absent without ties. */
+  pExactUntied?: number | null;
+}
 
 export interface AnovaInput {
   dependent: string;
@@ -143,6 +184,12 @@ export interface AnovaInput {
   seed?: number;
   /** One factor: the adjustment of Dunn's comparisons (absent: Holm). */
   adjust?: PAdjust;
+  /** One factor: Kruskal–Wallis's exact p too (every assignment of the ranks; up to a million). */
+  kruskalExact?: boolean;
+  /** The centre of Levene's test (absent: median). */
+  leveneCenter?: LeveneCenter;
+  /** One factor: the Jonckheere–Terpstra test, levels in their order or reversed (absent: none). */
+  jonckheere?: JonckheereDirection;
   /** Estimated marginal means, post hoc tests, simple effects, contrasts (emmeans); absent: none. */
   emm?: EmmOptions | null;
   /** Robust ANOVA on trimmed means (one or two factors), permutation test (one factor); absent: none. */
@@ -177,11 +224,19 @@ export interface AnovaResult {
   residual: { ss: number; df: number; ms: number };
   n: number;
   levene: { stat: number; df1: number; df2: number; p: number };
+  /** The centre of Levene's test (absent in results from before the option: median). */
+  leveneCenter?: LeveneCenter | null;
+  /** Bartlett's test across the cells (null when a cell has fewer than two cases; absent in older results). */
+  bartlett?: HTest | null;
   shapiro: HTest | null;
   welch: HTest | null;
   /** One factor: why Welch's ANOVA was not run (a group with fewer than two cases); absent or null: it was. */
   welchUnavailable?: string | null;
   kruskal: HTest | null;
+  /** Kruskal–Wallis's exact p (NA above a million assignments) and the number of assignments. */
+  kruskalExact?: { p: number | null; arrangements: number } | null;
+  /** One factor, when asked for: the Jonckheere–Terpstra test. */
+  jonckheere?: JonckheereResult | null;
   tukey: { comparison: string; diff: number; ciLow: number; ciHigh: number; p: number }[] | null;
   /** One factor: pairwise Wilcoxon rank-sum tests after Kruskal-Wallis, p adjusted by Holm (absent in results from before they were added). */
   pairwiseRank?: { comparison: string; pHolm: number }[] | null;
@@ -217,6 +272,8 @@ export interface RmAnovaInput {
   moreBetween?: string[];
   /** One within factor, no between factor: the adjustment of Conover's comparisons (absent: Holm). */
   adjust?: PAdjust;
+  /** One within factor, no between factor: Page's test, levels in their order or reversed (absent: none). */
+  page?: JonckheereDirection;
   /** Estimated marginal means (emmeans on the multivariate model of the cells); absent: none. */
   emm?: EmmOptions | null;
   /** The confidence level of the marginal means' intervals (default 0.95). */
@@ -270,6 +327,8 @@ export interface RmAnovaResult {
    */
   multivariate?: MultivariateTest[];
   friedman: HTest | null;
+  /** One within factor, no between factor, when asked for: Page's test of ordered alternatives. */
+  page?: PageResult | null;
   /** One within factor, no between factor: Conover's test of every pair of levels after Friedman, adjusted by `adjust`. */
   conover?: { comparison: string; t: number; df: number; p: number; pAdjusted: number }[];
   adjust?: PAdjust;
@@ -648,6 +707,8 @@ export async function anovaR(d: Dataset, i: AnovaInput): Promise<AnovaResult> {
     covariates: rList<string>(r.covariates),
     table: rList<AnovaRow>(r.table),
     shapiro: htest(r.shapiro),
+    bartlett: htest(r.bartlett),
+    jonckheere: r.jonckheere ? rObj<JonckheereResult>(r.jonckheere) : null,
     welch: htest(r.welch),
     kruskal: htest(r.kruskal),
     tukey: r.tukey ? rList(r.tukey) : null,
@@ -689,6 +750,7 @@ export async function rmAnovaR(d: Dataset, i: RmAnovaInput): Promise<RmAnovaResu
     betweenTable: rList<RmRow>(r.betweenTable),
     corrected: rList(r.corrected),
     friedman: htest(r.friedman),
+    page: r.page ? rObj<PageResult>(r.page) : null,
     ...(r.conover ? { conover: rList(r.conover) } : {}),
     cells: rList(r.cells),
     posthoc: rList(r.posthoc),

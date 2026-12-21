@@ -517,8 +517,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     level: 'published',
     packages: ['seminr', 'cSEM'],
     sources: [
-      { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4 and 6' },
+      { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4, 6 and 8' },
       { label: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)' },
+      {
+        label:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapters 2 and 3',
+      },
     ],
   },
   'rengine/barcomb': {
@@ -892,31 +896,45 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/howell': {
     title:
-      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, on the book’s printed data',
+      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, and SPSS’s independent-samples t-tests with the mean-centred Levene test, on the book’s printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
     sources: [
       {
         label:
-          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.8, 17.3, 17.4, 19.1 and 20.3',
+          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.6, 16.8, 17.3, 17.4, 19.1 and 20.3, the SPSS output on p. 434',
       },
     ],
   },
   'examples/hollander': {
     title:
-      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Wilcoxon’s signed-rank and rank-sum tests (exact and large-sample) with the Hodges–Lehmann estimates and intervals, Kendall’s τ, Spearman’s rs with ties, by t or z, and Cochran’s Q, on the books’ printed data',
+      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Wilcoxon’s signed-rank and rank-sum tests (exact and large-sample) with the Hodges–Lehmann estimates and intervals, Kendall’s τ, Spearman’s rs with ties, by t or z, Cochran’s Q, Kendall’s W with and without ties, Kendall’s partial rank correlation, the Kruskal–Wallis test (exact and χ²), the Jonckheere–Terpstra test with ties, Friedman’s test with ties and Page’s test, on the books’ printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
     sources: [
       {
         label:
-          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 3.1, 3.3, 3.4, 4.1, 4.3, 4.4, 8.1 and 8.5, Tables 3.1, 4.1, 8.1 and 8.9',
+          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 3.1, 3.3, 3.4, 4.1, 4.3, 4.4, 6.1, 6.2, 7.1, 7.2, 8.1 and 8.5, Tables 3.1, 4.1, 6.1, 6.6, 7.1, 7.5, 8.1 and 8.9',
       },
       {
         label:
-          'Siegel, S. (1956). Nonparametric Statistics for the Behavioral Sciences. McGraw-Hill: Table 7.1 and eq. 7.2 (Cochran’s Q)',
+          'Siegel, S. (1956). Nonparametric Statistics for the Behavioral Sciences. McGraw-Hill: Table 7.1 and eq. 7.2 (Cochran’s Q); Tables 9.11 and 9.13, eqs. 9.15 and 9.16 (Kendall’s W); pp. 224–228, Table 9.10, eqs. 9.12 and 9.13 (Kendall’s partial τ)',
+      },
+    ],
+  },
+  'examples/krippendorff': {
+    title:
+      'Krippendorff (2011): Krippendorff’s α for binary and nominal data with two observers, and for four observers with missing values at the nominal, ordinal, interval and ratio levels, on the paper’s printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['irr'],
+    sources: [
+      {
+        label:
+          'Krippendorff, K. (2011). Computing Krippendorff’s Alpha-Reliability. Annenberg School for Communication, University of Pennsylvania: examples A–D (α = .095, .692; .743, .815, .849, .797)',
+        url: 'https://www.asc.upenn.edu/sites/default/files/2021-03/Computing%20Krippendorff%27s%20Alpha-Reliability.pdf',
       },
     ],
   },
@@ -1014,14 +1032,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnickFactor': {
     title:
-      'Tabachnick & Fidell (2013), chapter 13: principal factors of the 44 Bem Sex Role Inventory items with varimax, iterated as SAS and SPSS, against the SAS FACTOR output',
+      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax, iterated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables',
     method: 'Measurement',
     level: 'published',
     packages: ['psych'],
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: section 13.7, Tables 13.12, 13.15 and 13.16 (SAS FACTOR)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: sections 13.4.6 and 13.7, Tables 13.2, 13.5, 13.6, 13.12, 13.15 and 13.16 (IBM SPSS and SAS FACTOR)',
       },
     ],
   },
@@ -1052,20 +1070,26 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/cohenPower': {
-    title: 'Cohen (1992), A power primer, Table 2: N for power .80',
+    title:
+      'Cohen (1992), A power primer, Table 2: N for power .80 (all eight tests); the G*Power 3.1 manual’s paired and one-sample t-tests',
     method: 'Power analysis',
     level: 'published',
     packages: ['pwr'],
     sources: [
       {
         label:
-          'Cohen, J. (1992). A power primer. Psychological Bulletin, 112(1), 155–159, Table 2 (α = .05): two means, r, two proportions, χ² with 1–6 df, one-way ANOVA with 2–7 groups, multiple R with 2–8 predictors',
+          'Cohen, J. (1992). A power primer. Psychological Bulletin, 112(1), 155–159, Table 2 (α = .05): two means, r, the difference of two rs, the sign test, two proportions, χ² with 1–6 df, one-way ANOVA with 2–7 groups, multiple R with 2–8 predictors',
         url: 'https://doi.org/10.1037/0033-2909.112.1.155',
+      },
+      {
+        label:
+          'Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. G*Power 3.1 manual, chapters 19 (matched pairs), 20 (one sample) and 27 (two independent correlations): the worked examples’ power and N',
+        url: 'https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf',
       },
     ],
   },
   'rengine/nistHandbook': {
-    title: 'NIST/SEMATECH e-Handbook worked examples: t-tests and Levene’s test',
+    title: 'NIST/SEMATECH e-Handbook worked examples: t-tests, Levene’s and Bartlett’s tests',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats'],
@@ -1084,6 +1108,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'NIST/SEMATECH e-Handbook 1.3.5.10, GEAR.DAT: Levene’s test based on the median (W on 9 and 90 df)',
         url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda35a.htm',
+      },
+      {
+        label: 'NIST/SEMATECH e-Handbook 1.3.5.7, GEAR.DAT: Bartlett’s test (T on 9 df)',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda357.htm',
       },
     ],
   },

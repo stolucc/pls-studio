@@ -300,7 +300,7 @@ const HOC_APPROACH = {
   },
   repeated: {
     label: 'Repeated indicators',
-    hint: 'Repeated indicators (Lohmöller, 1989; Becker, Klein & Wetzels, 2012): the dimensions’ indicators also measure the second-order construct, and the dimensions predict it. Written out as on cSEM’s help page (indicators copied) and as a seminr composite of the repeated items. Antecedents of the second-order construct are absorbed by its dimensions (R² near 1): with antecedents, use a two-stage approach.',
+    hint: 'Repeated indicators (Lohmöller, 1989; Becker, Klein & Wetzels, 2012): the dimensions’ indicators also measure the second-order construct. Formed by its dimensions, it is predicted by them, which absorbs its antecedents (R² near 1): draw paths from the antecedents to the dimensions too (the extended approach) and read their total effects, or use a two-stage approach. Reflected in its dimensions, it predicts them (reflective-reflective type). Written out as on cSEM’s help page (indicators copied) and as a seminr composite of the repeated items.',
   },
 };
 
@@ -308,6 +308,9 @@ const HOC_APPROACH = {
 export function HocApproach() {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
+  const constructs = useStore((s) => s.model.constructs);
+  const hocs = constructs.filter((c) => c.components?.length);
+  const update = useStore((s) => s.updateConstruct);
   return (
     <div className="section">
       <div className="section-title">Second-order constructs</div>
@@ -329,6 +332,34 @@ export function HocApproach() {
           ? HOC_APPROACH[settings.hocApproach].hint
           : HOC_APPROACH.repeated.hint}
       </div>
+      {settings.hocApproach === 'repeated' &&
+        hocs.map((c) => (
+          <div key={c.id} style={{ marginTop: 8 }}>
+            <div className="hint">{c.name}: its dimensions</div>
+            <div
+              className="segmented"
+              role="radiogroup"
+              aria-label={`How ${c.name} relates to its dimensions`}
+            >
+              {(
+                [
+                  [undefined, 'Form it (dimensions → construct)'],
+                  ['reflective', 'Reflect it (construct → dimensions)'],
+                ] as const
+              ).map(([dir, label]) => (
+                <button
+                  key={label}
+                  role="radio"
+                  aria-checked={c.hocDirection === dir}
+                  className={c.hocDirection === dir ? 'on' : ''}
+                  onClick={() => update(c.id, { hocDirection: dir })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

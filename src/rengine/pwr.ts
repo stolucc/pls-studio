@@ -6,7 +6,7 @@ import type { REngineInfo } from './lavaan';
 import { rList } from './rjson';
 
 /** The tests pwr covers: one-sample, two-sample and paired t, one-way ANOVA, one and two proportions, r, χ², f². */
-export type PwrTest = 't1' | 't2' | 'paired' | 'anova' | 'p1' | 'p2' | 'r' | 'chisq' | 'f2';
+export type PwrTest = 't1' | 't2' | 'paired' | 'anova' | 'p1' | 'p2' | 'r' | 'q' | 'chisq' | 'f2';
 /** What is solved for: the N (a priori), the power (achieved) or the effect size (sensitivity). */
 export type PwrSolve = 'n' | 'power' | 'effect';
 export type PwrAlternative = 'two.sided' | 'less' | 'greater';
@@ -17,12 +17,12 @@ export interface PwrInput {
   solve: PwrSolve;
   alpha: number;
   alternative?: PwrAlternative;
-  /** The effect size (d, f, h, r, w or f²); proportions may give it as two proportions instead. */
+  /** The effect size (d, f, h, r, q, w or f²); proportions may give it as two proportions instead. */
   effect?: number;
   effectFrom?: 'es' | 'props';
   prop1?: number;
   prop2?: number;
-  /** N: per group for two samples, ANOVA and two proportions; pairs for paired; the total otherwise. */
+  /** N: per group for two samples, ANOVA, two proportions and two correlations; pairs for paired; the total otherwise. */
   n?: number;
   power?: number;
   /** ANOVA: the number of groups; χ²: the degrees of freedom; f²: the predictors tested (numerator df). */

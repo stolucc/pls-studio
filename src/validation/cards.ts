@@ -112,6 +112,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/effects::independent samples',
       'rengine/nistHandbook::two-sample t-test',
       'examples/hollander',
+      'examples/howell',
     ],
     note: 'Effect sizes against effectsize, equivalence tests against TOSTER’s t_TOST (scripts/validation/effects.R).',
   },
@@ -161,6 +162,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/effects::ANOVA',
       'rengine/nonparametric::Dunn',
       'rengine/tabachnick::chapter 6',
+      'examples/hollander',
     ],
     note: 'Dunn’s test after Kruskal–Wallis against dunn.test (scripts/validation/nonparametric.R).',
   },
@@ -190,6 +192,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/tests::repeated measures',
       'rengine/nonparametric::Conover',
       'rengine/tabachnick::chapter 8',
+      'examples/hollander',
     ],
     note: 'Conover’s test after Friedman against PMCMRplus::frdAllPairsConoverTest (scripts/validation/nonparametric.R).',
   },
@@ -318,7 +321,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kripp': {
     title: 'Krippendorff’s alpha with a bootstrap interval (irr)',
     examples: ['irr-kripp-alpha'],
-    features: ['rengine/agreement::Krippendorff'],
+    features: ['rengine/agreement::Krippendorff', 'examples/krippendorff'],
     note: 'The bootstrap over the units against a loop written in desktop R with the same seed.',
   },
   'reliability:gwet': {
@@ -329,7 +332,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kendallw': {
     title: 'Kendall’s W, with the correction for ties (irr)',
     examples: ['irr-kendall-anxiety'],
-    features: ['rengine/agreement::Kendall'],
+    features: ['rengine/agreement::Kendall', 'examples/hollander::Kendall’s W'],
   },
   'reliability:blandaltman': {
     title: 'Bland–Altman limits of agreement',
@@ -480,7 +483,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pcor:pearson': { title: 'Pearson partial correlations', features: ['rengine/pcor::pearson'] },
   'pcor:spearman': { title: 'Spearman partial correlations', features: ['rengine/pcor::spearman'] },
-  'pcor:kendall': { title: 'Kendall partial correlations', features: ['rengine/pcor::kendall'] },
+  'pcor:kendall': {
+    title: 'Kendall partial correlations',
+    features: ['rengine/pcor::kendall', 'examples/hollander::partial rank'],
+  },
   pwr: {
     examples: ['pwr-cohen'],
     features: ['rengine/cohenPower'],
@@ -488,7 +494,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:t1': {
     title: 't-test, one sample (pwr.t.test)',
-    features: ['rengine/pwr::t1_'],
+    features: ['rengine/pwr::t1_', 'rengine/cohenPower::one sample'],
   },
   'pwr:t2': {
     title: 't-test, two independent samples (pwr.t.test)',
@@ -496,7 +502,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:paired': {
     title: 't-test, paired (pwr.t.test)',
-    features: ['rengine/pwr::paired_'],
+    features: ['rengine/pwr::paired_', 'rengine/cohenPower::matched pairs'],
   },
   'pwr:anova': {
     title: 'One-way ANOVA (pwr.anova.test)',
@@ -504,7 +510,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:p1': {
     title: 'One proportion (pwr.p.test)',
-    features: ['rengine/pwr::p1_'],
+    features: ['rengine/pwr::p1_', 'rengine/cohenPower::sign test'],
   },
   'pwr:p2': {
     title: 'Two proportions (pwr.2p.test)',
@@ -513,6 +519,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'pwr:r': {
     title: 'Correlation (pwr.r.test)',
     features: ['rengine/pwr::r_', 'rengine/cohenPower::Significance of r'],
+  },
+  'pwr:q': {
+    title: 'Two independent correlations, Cohen’s q (Fisher’s z, normal theory)',
+    features: [
+      'rengine/cohenPower::independent rs',
+      'rengine/cohenPower::two independent correlations',
+    ],
   },
   'pwr:chisq': {
     title: 'Chi-square test (pwr.chisq.test)',
@@ -1337,7 +1350,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
     examples: ['csem-2ndorder-repeated', 'seminr-hoc'],
-    features: ['rengine/hoc::repeated indicators'],
+    features: ['rengine/hoc::repeated indicators', 'rengine/published::higher-order REPU'],
   },
   'model:hocCheck': {
     title:
@@ -1365,7 +1378,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:pls:interaction': {
     title: 'PLS interaction terms (two-stage, orthogonal, product indicator)',
     examples: ['seminr-interaction-methods'],
-    features: ['engine/interactionMethods'],
+    features: ['engine/interactionMethods', 'rengine/published::moderated'],
   },
   'model:pls:htmtInference': {
     title: 'HTMT inference (bootstrap upper bound) and the failed-HTMT helper',
@@ -1402,7 +1415,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:ipma': {
     title: 'Importance–performance map (cSEM)',
-    features: ['rengine/analyses::reproduces the reference'],
+    features: [
+      'rengine/analyses::reproduces the reference',
+      'rengine/published::importance-performance map',
+    ],
   },
   'model:miiv': {
     title: 'MIIV-2SLS (MIIVsem)',
@@ -1702,7 +1718,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Built-in MIIV-2SLS',
     features: ['engine/validation::miiv_', 'engine/miivVariance'],
   },
-  'builtin:ipma': { title: 'Built-in IPMA', features: ['engine/validation::ipma_'] },
+  'builtin:ipma': {
+    title: 'Built-in IPMA',
+    features: ['engine/validation::ipma_', 'rengine/published::importance-performance map'],
+  },
   'builtin:mcci': {
     title: 'Built-in Monte Carlo CIs of indirect effects',
     features: ['engine/validation::mcci_'],
@@ -1729,7 +1748,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:interaction': {
     title: 'PLS interaction methods',
-    features: ['engine/interactionMethods'],
+    features: ['engine/interactionMethods', 'rengine/published::moderated'],
   },
   'builtin:plscNonlinear': {
     title: 'Nonlinear PLSc (interactions, quadratic terms)',

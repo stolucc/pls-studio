@@ -250,7 +250,12 @@ describe('shared projects from before explicit correlations', () => {
 // model later fails typechecking here until it is added, and then must survive
 // both a project file and the shared document.
 const full: Construct &
-  Required<Omit<Construct, 'categorical' | 'components' | 'componentLoadings' | 'markerFree'>> = {
+  Required<
+    Omit<
+      Construct,
+      'categorical' | 'components' | 'componentLoadings' | 'markerFree' | 'hocDirection'
+    >
+  > = {
   id: 'f',
   name: 'Full',
   type: 'factor',
@@ -290,6 +295,7 @@ const kitchenSink: Required<ModelState> = {
       components: ['a', 'b'],
       componentLoadings: { b: 2 },
       markerFree: true,
+      hocDirection: 'reflective',
     },
   ],
   paths: [

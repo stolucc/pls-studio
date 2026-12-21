@@ -209,8 +209,10 @@ ps_cb_mplus_srmr <- function(fm, fit, req) {
 #' Raykov & Marcoulides (2006), EQS output: 18.891, 48.276, 10.724 (with means). For ML on complete continuous data.
 ps_cb_rls <- function(fm, fit, req) {
   opt <- lavaan::lavInspect(fit, "options")
+  # (not for two-level fits: EQS's RLS statistic is defined for one level, and their sample statistics come
+  # per level, so the single-level formula below has no matrix to work on)
   if (!identical(opt$estimator, "ML") || isTRUE(lavaan::lavInspect(fit, "categorical")) ||
-    !(opt$missing %in% c("listwise", "default"))) {
+    !(opt$missing %in% c("listwise", "default")) || lavaan::lavInspect(fit, "nlevels") > 1L) {
     return(fm)
   }
   ss <- lavaan::lavInspect(fit, "sampstat")

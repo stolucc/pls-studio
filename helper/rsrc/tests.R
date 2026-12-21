@@ -80,6 +80,28 @@ ps_desc <- function(x) {
   )
 }
 
+#' Levene's test centres the absolute deviations on each group's median (Brown-Forsythe; NIST, car's default) or
+#' on its mean (Levene 1960; SPSS's Levene test).
+ps_levene_center <- function(req) {
+  center <- req$leveneCenter %||% "median"
+  if (!identical(center, "median") && !identical(center, "mean")) stop("Invalid Levene centre in the request.")
+  center
+}
+
+#' The R call of Levene's test of y across the groups g (both R expressions) with this centre.
+ps_levene_call <- function(y, g, center) {
+  sprintf(
+    "anova(lm(abs(%s - ave(%s, %s, FUN = %s)) ~ %s))  # Levene's test (%s-centred%s)",
+    y,
+    y,
+    g,
+    center,
+    g,
+    center,
+    if (center == "median") ", Brown-Forsythe" else ""
+  )
+}
+
 #' t-tests: one sample, paired samples, independent samples (Student, Welch), with
 #' the Wilcoxon signed-rank / Mann-Whitney tests, Cohen's d and the rank-biserial
 #' correlation, Shapiro-Wilk and (independent samples) Levene's test.
@@ -100,6 +122,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   rank_p <- req$rankP %||% "corrected"
   if (!rank_p %in% c("corrected", "normal", "exact")) stop("Invalid Wilcoxon p-value in the request.")
   rank_ci <- isTRUE(req$rankCi)
+  levene_center <- ps_levene_center(req)
   rank_args <- paste0(
     switch(rank_p, corrected = "exact = FALSE", normal = "exact = FALSE, correct = FALSE", exact = "exact = TRUE"),
     if (rank_ci) sprintf(", conf.int = TRUE, conf.level = %s", format(conf)) else ""
@@ -198,10 +221,7 @@ ps_ttest <- function(req_json, export = FALSE) {
           r,
           r
         ),
-        sprintf(
-          "%s$levene <- anova(lm(abs(y - ave(y, gg, FUN = median)) ~ gg))  # Levene's test (median-centred, Brown-Forsythe)",
-          r
-        ),
+        sprintf("%s$levene <- %s", r, ps_levene_call("y", "gg", levene_center)),
         sprintf(
           "%s$shapiro <- lapply(list(y1, y2), function(z) if (length(z) >= 3 && length(z) <= 5000) shapiro.test(z))",
           r
@@ -281,6 +301,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   ps_json(list(
     type = type, alternative = alt, testValue = mu, confidence = conf, groups = groups, rows = rows,
     rankP = if (rank) rank_p else NULL, rankCi = if (rank && rank_ci) TRUE else NULL,
+    leveneCenter = levene_center,
     resampling = if (is.null(rs)) NULL else rs[c("trim", "resamples", "seed")],
     warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
   ))
@@ -314,6 +335,16 @@ ps_anova <- function(req_json, export = FALSE) {
   )
   fml <- sprintf("%s ~ %s", v[[y]], rhs)
   oneway <- length(fac) == 1 && !length(cov)
+  # One factor: also Kruskal-Wallis's exact p (every assignment of the ranks to the groups), as Hollander, Wolfe &
+  # Chicken (2014, sec. 6.1) tabulate it; only up to a million assignments.
+  kw_exact <- oneway && isTRUE(req$kruskalExact)
+  # One factor: the Jonckheere-Terpstra test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 6.2),
+  # the levels in their order ("increasing") or reversed ("decreasing").
+  jt <- if (oneway) req$jonckheere else NULL
+  if (!is.null(jt) && !identical(jt, "increasing") && !identical(jt, "decreasing")) {
+    stop("Invalid Jonckheere-Terpstra direction in the request.")
+  }
+  levene_center <- ps_levene_center(req)
   adjust <- ps_p_adjust(req)
   conf <- ps_bt_conf(req)
   # Marginal means, post hoc tests, simple effects, contrasts (emmeans; R/emm.R).
@@ -343,11 +374,9 @@ ps_anova <- function(req_json, export = FALSE) {
     "res <- residuals(fit)",
     "shapiro <- if (length(res) >= 3 && length(res) <= 5000) shapiro.test(res)  # normality of the residuals",
     sprintf("cells <- interaction(data[, %s], drop = TRUE)", ps_q(unname(unlist(v[fac])))),
-    sprintf(
-      "levene <- anova(lm(abs(data$%s - ave(data$%s, cells, FUN = median)) ~ cells))  # Levene's test (median-centred)",
-      v[[y]],
-      v[[y]]
-    ),
+    sprintf("levene <- %s", ps_levene_call(sprintf("data$%s", v[[y]]), "cells", levene_center)),
+    "# Bartlett's test (normal theory; NIST e-Handbook 1.3.5.7): every cell needs two cases.",
+    sprintf("bartlett <- if (all(table(cells) >= 2)) bartlett.test(data$%s, cells)", v[[y]]),
     if (oneway) {
       c(
         "# Welch's ANOVA needs at least two cases in every group (each group's variance).",
@@ -356,6 +385,8 @@ ps_anova <- function(req_json, export = FALSE) {
         sprintf("  oneway.test(%s, data = data, var.equal = FALSE)", fml),
         "}",
         sprintf("kruskal <- kruskal.test(%s, data = data)", fml),
+        if (kw_exact) ps_kw_exact_lines(v[[y]], v[[fac[1]]]),
+        if (!is.null(jt)) ps_jt_lines(v[[y]], v[[fac[1]]], jt),
         sprintf("tukey <- TukeyHSD(aov(%s, data = data), conf.level = %s)", fml, format(conf)),
         "# After Kruskal-Wallis: pairwise Wilcoxon rank-sum tests, p adjusted by Holm's method.",
         sprintf(
@@ -377,7 +408,8 @@ ps_anova <- function(req_json, export = FALSE) {
       "tab",
       "shapiro",
       "levene",
-      if (oneway) c("welch", "kruskal", "tukey", "pwRank", "dunn"),
+      "bartlett",
+      if (oneway) c("welch", "kruskal", if (kw_exact) "kruskalExact", if (!is.null(jt)) "jonckheere", "tukey", "pwRank", "dunn"),
       if (es) c("es", if (oneway) "epsilon2"),
       ps_emm_report(emm),
       if (!is.null(rs) && rs$trimmed) "robust",
@@ -433,6 +465,8 @@ ps_anova <- function(req_json, export = FALSE) {
     residual = list(ss = ssres, df = dfres, ms = msres),
     n = nrow(d),
     levene = list(stat = env$levene$`F value`[1], df1 = env$levene$Df[1], df2 = env$levene$Df[2], p = env$levene$`Pr(>F)`[1]),
+    leveneCenter = levene_center,
+    bartlett = ps_htest(env$bartlett),
     shapiro = ps_htest(env$shapiro),
     welch = if (oneway) ps_htest(env$welch) else NULL,
     welchDf2 = if (oneway && !is.null(env$welch)) unname(env$welch$parameter[2]) else NULL,
@@ -445,6 +479,12 @@ ps_anova <- function(req_json, export = FALSE) {
       NULL
     },
     kruskal = if (oneway) ps_htest(env$kruskal) else NULL,
+    kruskalExact = if (oneway && kw_exact) {
+      list(p = env$kruskalExact$p, arrangements = env$kruskalExact$arrangements)
+    } else {
+      NULL
+    },
+    jonckheere = if (!is.null(jt)) c(list(direction = jt), env$jonckheere) else NULL,
     tukey = tk,
     pairwiseRank = if (oneway) {
       m <- env$pwRank$p.value
@@ -520,6 +560,12 @@ ps_rmanova <- function(req_json, export = FALSE) {
   W <- ps_q(unname(unlist(v[within])))
   bt <- nzchar(between)
   adjust <- ps_p_adjust(req)
+  # Without a between factor: Page's test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 7.2), the
+  # levels in their order ("increasing") or reversed ("decreasing").
+  page <- if (!bt) req$page else NULL
+  if (!is.null(page) && !identical(page, "increasing") && !identical(page, "decreasing")) {
+    stop("Invalid direction of Page's test in the request.")
+  }
   body <- c(
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[c(within, if (bt) between)])))),
     if (bt) ps_bt_factor_line(req, fr, between),
@@ -538,11 +584,17 @@ ps_rmanova <- function(req_json, export = FALSE) {
       fname
     ),
     sprintf("mlm <- lm(Y ~ %s)", if (bt) sprintf("data$%s", v[[between]]) else "1"),
-    "mauchly <- mauchly.test(mlm, X = ~ 1)",
-    "spher <- anova(mlm, X = ~ 1, test = \"Spherical\")  # Greenhouse-Geisser and Huynh-Feldt corrections",
+    "# Mauchly's test, the corrections and the multivariate tests need the residuals' rank to reach the number of",
+    "# contrasts: at least as many residual degrees of freedom as levels minus one.",
+    "enough <- df.residual(mlm) >= ncol(Y) - 1",
+    "mauchly <- if (enough) mauchly.test(mlm, X = ~ 1)",
+    "spher <- if (enough) anova(mlm, X = ~ 1, test = \"Spherical\")  # Greenhouse-Geisser and Huynh-Feldt corrections",
     "# The multivariate approach (profile analysis: flatness, and parallelism with a between factor), no sphericity needed",
-    "multivariate <- lapply(c(\"Pillai\", \"Wilks\", \"Hotelling-Lawley\", \"Roy\"), function(t) anova(mlm, X = ~ 1, test = t))",
+    "multivariate <- if (enough) {",
+    "  lapply(c(\"Pillai\", \"Wilks\", \"Hotelling-Lawley\", \"Roy\"), function(t) anova(mlm, X = ~ 1, test = t))",
+    "}",
     if (!bt) c("friedman <- friedman.test(Y)", ps_conover_lines(adjust)),
+    if (!is.null(page)) ps_page_lines(page),
     "# Post hoc: every pair of levels by a paired t-test, p adjusted by Holm's method.",
     "pairs <- combn(ncol(Y), 2, simplify = FALSE)",
     "posthoc <- lapply(pairs, function(p) t.test(Y[, p[1]], Y[, p[2]], paired = TRUE))",
@@ -558,6 +610,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
       "spher",
       "multivariate",
       if (!bt) c("friedman", "conover"),
+      if (!is.null(page)) "page",
       "data.frame(pair = vapply(pairs, paste, \"\", collapse = \" - \"), p = vapply(posthoc, function(h) h$p.value, 0), pHolm)",
       ps_emm_report(emm$o)
     )
@@ -597,22 +650,34 @@ ps_rmanova <- function(req_json, export = FALSE) {
     })
   }
   sp <- env$spher
-  # (rows of anova.mlm: (Intercept) is the within factor, the between factor its interaction with it)
-  k <- ncol(env$Y) - 1
-  S <- crossprod(residuals(env$mlm)) / df.residual(env$mlm)
-  C <- stats::contr.poly(ncol(env$Y))
-  M <- t(C) %*% S %*% C
-  gg <- sum(diag(M))^2 / (k * sum(diag(M %*% M)))
-  n <- df.residual(env$mlm)
-  hf <- min(1, ((n + 1) * k * gg - 2) / (k * (n - k * gg)))
-  corr <- lapply(
-    seq_len(nrow(sp) - 1),
-    function(i) list(term = if (i == 1) fname else paste(fname, "\u00d7", between), p = sp[i, "Pr(>F)"], pGG = sp[i, "G-G Pr"], pHF = sp[i, "H-F Pr"])
-  )
+  warn <- env$.warnings
+  if (!env$enough) {
+    sph_out <- NULL
+    corr <- list()
+    warn <- c(warn, sprintf(
+      "With %d subjects and %d levels there are too few subjects for Mauchly's test, the sphericity corrections and the multivariate tests (they need at least as many residual degrees of freedom as levels minus one); the univariate, Friedman and post hoc tests are reported.",
+      nrow(env$Y),
+      ncol(env$Y)
+    ))
+  } else {
+    # (rows of anova.mlm: (Intercept) is the within factor, the between factor its interaction with it)
+    k <- ncol(env$Y) - 1
+    S <- crossprod(residuals(env$mlm)) / df.residual(env$mlm)
+    C <- stats::contr.poly(ncol(env$Y))
+    M <- t(C) %*% S %*% C
+    gg <- sum(diag(M))^2 / (k * sum(diag(M %*% M)))
+    n <- df.residual(env$mlm)
+    hf <- min(1, ((n + 1) * k * gg - 2) / (k * (n - k * gg)))
+    sph_out <- list(w = unname(env$mauchly$statistic), p = env$mauchly$p.value, gg = gg, hf = hf)
+    corr <- lapply(
+      seq_len(nrow(sp) - 1),
+      function(i) list(term = if (i == 1) fname else paste(fname, "\u00d7", between), p = sp[i, "Pr(>F)"], pGG = sp[i, "G-G Pr"], pHF = sp[i, "H-F Pr"])
+    )
+  }
   ps_json(list(
     factorName = fname, levels = within, between = between, n = nrow(env$Y),
     within = pe(ws, res_w), betweenTable = pe(bs, res_b),
-    sphericity = list(w = unname(env$mauchly$statistic), p = env$mauchly$p.value, gg = gg, hf = hf), corrected = corr,
+    sphericity = sph_out, corrected = corr,
     multivariate = lapply(env$multivariate, function(a) {
       # (rows of anova.mlm with X = ~ 1: (Intercept) is the within factor, the between factor its interaction)
       list(test = colnames(a)[2], rows = lapply(seq_len(nrow(a) - 1), function(i) {
@@ -623,6 +688,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
       }))
     }),
     friedman = if (!bt) ps_htest(env$friedman) else NULL,
+    page = if (!is.null(page)) c(list(direction = page), env$page) else NULL,
     conover = if (!bt) ps_conover_result(env, within),
     adjust = if (!bt) adjust,
     posthoc = lapply(seq_along(env$pairs), function(i) {
@@ -639,7 +705,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
     }),
     cells = lapply(within, function(l) c(list(cell = l), ps_desc(env$Y[, v[[l]]]))),
     emm = ps_emm_result(env, emm$o, emm$rn, ps_bt_conf(req)),
-    warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
+    warnings = warn, engine = list(package = "stats", version = as.character(getRversion()))
   ))
 }
 
@@ -1573,6 +1639,163 @@ ps_binom_ci_lines <- function(method, alt, conf) {
     sprintf("  h$conf.int <- structure(%s, conf.level = attr(h$conf.int, \"conf.level\"))", ci),
     "  h",
     "}), names(tests))"
+  )
+}
+
+#' Kruskal-Wallis's exact p: the share of all N! / (n1! ... nk!) assignments of the (mid)ranks to groups of the
+#' observed sizes whose statistic is at least the observed one (Hollander, Wolfe & Chicken 2014, sec. 6.1; with ties,
+#' the exact conditional distribution of the midranks). The statistic is compared without its tie correction, a
+#' constant over the assignments. NA, with the count, above a million assignments.
+ps_kw_exact_lines <- function(y, g) {
+  c(
+    "# Kruskal-Wallis's exact p: every assignment of the ranks to groups of these sizes (up to a million).",
+    "kruskalExact <- local({",
+    sprintf("  ok <- !is.na(data$%s) & !is.na(data$%s)", y, g),
+    sprintf("  r <- rank(data$%s[ok])", y),
+    sprintf("  gg <- droplevels(factor(data$%s[ok]))", g),
+    "  n <- as.vector(table(gg))",
+    "  N <- length(r)",
+    "  arrangements <- exp(lfactorial(N) - sum(lfactorial(n)))",
+    "  if (arrangements > 1e6) return(list(p = NA_real_, arrangements = arrangements))",
+    "  observed <- sum(tapply(r, gg, sum)^2 / n)",
+    "  # The sum of R_j^2 / n_j over every split of the ranks (by index) into groups of sizes n.",
+    "  splits <- function(idx, j) {",
+    "    if (j == length(n)) return(sum(r[idx])^2 / n[j])",
+    "    cm <- utils::combn(length(idx), n[j])",
+    "    unlist(lapply(seq_len(ncol(cm)), function(c) sum(r[idx[cm[, c]]])^2 / n[j] + splits(idx[-cm[, c]], j + 1)))",
+    "  }",
+    "  all <- splits(seq_len(N), 1)",
+    "  list(p = mean(all >= observed - 1e-9 * abs(observed)), arrangements = round(arrangements))",
+    "})"
+  )
+}
+
+#' Page's test of ordered alternatives in a randomized complete block design (Hollander, Wolfe & Chicken 2014,
+#' sec. 7.2) on the matrix Y (rows: blocks; columns: the levels in order): L = sum of j R_j over the within-block
+#' rank sums (midranks with ties), its null mean and variance (over the permutations of each block's ranks; with no
+#' ties HWC's (7.12), (7.13)), L* and its upper-tail normal p, and the exact p (each block's permutations convolved;
+#' up to 8 levels).
+ps_page_lines <- function(direction) {
+  c(
+    sprintf(
+      "# Page's test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 7.2), %s.",
+      if (direction == "increasing") "levels in their order" else "levels in reverse order"
+    ),
+    "page <- local({",
+    if (direction == "decreasing") "  Y <- Y[, rev(seq_len(ncol(Y))), drop = FALSE]",
+    "  k <- ncol(Y)",
+    "  n <- nrow(Y)",
+    "  j <- seq_len(k)",
+    "  ranks <- t(apply(Y, 1, rank))  # within-block ranks, midranks for ties",
+    "  L <- sum(j * colSums(ranks))  # (7.10)",
+    "  # Each block's sum of j * rank has mean (k + 1) / 2 * sum(j) and, over the permutations of its ranks, variance",
+    "  # sum((j - mean(j))^2) * sum((r - mean(r))^2) / (k - 1).",
+    "  mean0 <- n * k * (k + 1)^2 / 4",
+    "  var0 <- sum(apply(ranks, 1, function(r) sum((j - mean(j))^2) * sum((r - mean(r))^2) / (k - 1)))",
+    "  z <- (L - mean0) / sqrt(var0)",
+    "  # Exact: the distribution of 2L, the convolution of each block's over the k! orders of its ranks.",
+    "  exact <- if (k <= 8) {",
+    "    orders <- function(v) {",
+    "      if (length(v) == 1) return(matrix(v, 1, 1))",
+    "      do.call(rbind, lapply(seq_along(v), function(i) cbind(v[i], orders(v[-i]))))",
+    "    }",
+    "    perms <- orders(j)",
+    "    dist <- 1",
+    "    for (b in seq_len(n)) {",
+    "      twice <- round(2 * (perms %*% (ranks[b, ] * 1)))",
+    "      block <- tabulate(twice + 1, nbins = max(twice) + 1) / nrow(perms)",
+    "      dist <- stats::convolve(dist, rev(block), type = \"open\")",
+    "    }",
+    "    dist <- pmax(dist, 0)",
+    "    sum(dist[seq_along(dist) - 1 >= round(2 * L)])",
+    "  } else {",
+    "    NA_real_",
+    "  }",
+    "  list(L = L, mean = mean0, var = var0, z = z, p = pnorm(z, lower.tail = FALSE), pExact = exact)",
+    "})"
+  )
+}
+
+#' The Jonckheere-Terpstra test (Hollander, Wolfe & Chicken 2014, sec. 6.2) of y across the levels of g in their
+#' order (or reversed): J, the sum of the Mann-Whitney counts of every ordered pair of groups (ties counted 1/2), its
+#' null mean, the tie-corrected variance (6.19), J* and its upper-tail normal p; the exact p conditional on the ties
+#' (every assignment of the observed values to groups of these sizes, by a recursion over the tied blocks), and,
+#' with ties, the exact p from the null distribution of untied data, the tables HWC read (as their pJCK).
+ps_jt_lines <- function(y, g, direction) {
+  c(
+    sprintf(
+      "# Jonckheere-Terpstra test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 6.2), %s.",
+      if (direction == "increasing") "levels in their order" else "levels in reverse order"
+    ),
+    "jonckheere <- local({",
+    sprintf("  ok <- !is.na(data$%s) & !is.na(data$%s)", y, g),
+    sprintf("  x <- data$%s[ok]", y),
+    sprintf("  gg <- droplevels(factor(data$%s[ok]))", g),
+    if (direction == "decreasing") "  gg <- factor(gg, levels = rev(levels(gg)))",
+    "  k <- nlevels(gg)",
+    "  gi <- as.integer(gg)",
+    "  n <- as.vector(table(gg))",
+    "  N <- sum(n)",
+    "  # J: the Mann-Whitney counts of every pair of groups u < v, ties counted 1/2 (6.12, 6.13)",
+    "  J <- 0",
+    "  for (u in 1:(k - 1)) {",
+    "    for (v in (u + 1):k) {",
+    "      a <- x[gi == u]",
+    "      b <- x[gi == v]",
+    "      J <- J + sum(outer(a, b, \"<\")) + 0.5 * sum(outer(a, b, \"==\"))",
+    "    }",
+    "  }",
+    "  ties <- as.vector(table(x))",
+    "  mean0 <- (N^2 - sum(n^2)) / 4",
+    "  # The null variance corrected for ties (6.19); without ties it is (6.16).",
+    "  var0 <- (N * (N - 1) * (2 * N + 5) - sum(n * (n - 1) * (2 * n + 5)) -",
+    "    sum(ties * (ties - 1) * (2 * ties + 5))) / 72 +",
+    "    sum(n * (n - 1) * (n - 2)) * sum(ties * (ties - 1) * (ties - 2)) / (36 * N * (N - 1) * (N - 2)) +",
+    "    sum(n * (n - 1)) * sum(ties * (ties - 1)) / (8 * N * (N - 1))",
+    "  z <- (J - mean0) / sqrt(var0)",
+    "  # The exact null distribution of 2J given these tied blocks: the blocks in increasing order, each split among",
+    "  # the groups' remaining places (hypergeometric); the state is how many places of each group are filled.",
+    "  exact <- function(blocks) {",
+    "    dims <- n + 1",
+    "    step <- cumprod(c(1, dims[-k]))",
+    "    states <- prod(dims)",
+    "    top <- N^2 - sum(n^2)",
+    "    if (states * (top + 1) > 5e6) return(NULL)",
+    "    P <- matrix(0, states, top + 1)",
+    "    P[1, 1] <- 1",
+    "    splits <- function(t, parts) {",
+    "      if (parts == 1) return(matrix(t, 1, 1))",
+    "      do.call(rbind, lapply(0:t, function(c1) cbind(c1, splits(t - c1, parts - 1))))",
+    "    }",
+    "    for (t in blocks) {",
+    "      ways <- splits(t, k)",
+    "      Q <- matrix(0, states, top + 1)",
+    "      for (s in which(rowSums(P) > 0)) {",
+    "        filled <- ((s - 1) %/% step) %% dims",
+    "        left <- n - filled",
+    "        below <- cumsum(c(0, filled[-k]))",
+    "        for (w in seq_len(nrow(ways))) {",
+    "          cw <- ways[w, ]",
+    "          if (any(cw > left)) next",
+    "          prob <- prod(choose(left, cw)) / choose(sum(left), t)",
+    "          same <- cumsum(c(0, cw[-k]))",
+    "          add <- sum(cw * (2 * below + same))",
+    "          to <- s + sum(cw * step)",
+    "          from <- which(P[s, ] > 0)",
+    "          Q[to, from + add] <- Q[to, from + add] + prob * P[s, from]",
+    "        }",
+    "      }",
+    "      P <- Q",
+    "    }",
+    "    P[states, ]",
+    "  }",
+    "  upper <- function(dist) if (is.null(dist)) NA_real_ else sum(dist[(round(2 * J) + 1):length(dist)])",
+    "  list(",
+    "    J = J, mean = mean0, var = var0, z = z, p = pnorm(z, lower.tail = FALSE),",
+    "    pExact = upper(exact(ties)),",
+    "    pExactUntied = if (any(ties > 1)) upper(exact(rep(1, N))) else NULL",
+    "  )",
+    "})"
   )
 }
 

@@ -1,7 +1,8 @@
 // Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed.: worked examples whose data the book
 // prints. The paired t-test of ch. 13 (Everitt's family-therapy group, MASS's anorexia, Table 13.1 and the SPSS output
 // of Figure 13.3), Wilcoxon's matched-pairs signed-ranks test of ch. 20 (Ramsey & Schafer's twins, Table 20.3) and the
-// χ² goodness-of-fit test of ch. 19 (Table 19.1). Run with npm run test:webr.
+// χ² goodness-of-fit test of ch. 19 (Table 19.1), and the one-way ANOVA of Table 16.6 with SPSS's t-tests and their
+// mean-centred Levene test (p. 434). Run with npm run test:webr.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import type { EmmOptions } from '../rengine/emm';
@@ -231,4 +232,89 @@ it('ch. 17: the Eysenck factorial ANOVA and its simple effects (Tables 17.3 and 
   near('A at Adjective', f('Adjective'), 9.0, 0.005 + 1e-9);
   near('A at Imagery', f('Imagery'), 10.99, 0.005 + 1e-9);
   near('A at Intentional', f('Intentional'), 33.2, 0.005 + 1e-9);
+}, 300_000);
+
+it('ch. 16: the maternal-adaptation ANOVA and SPSS’s t-tests with the mean-centred Levene test (Table 16.6)', async () => {
+  // Table 16.6 (a): LBW-Experimental, LBW-Control and Full-Term mothers.
+  const lbwExp = [
+    24, 10, 16, 13, 11, 15, 29, 13, 12, 12, 19, 16, 14, 11, 12, 11, 11, 12, 12, 27, 22, 13, 13, 16,
+    13, 13, 17, 13, 14,
+  ];
+  const lbwControl = [
+    21, 17, 13, 19, 18, 25, 10, 18, 16, 24, 13, 18, 17, 21, 11, 25, 27, 16, 16, 29, 11, 26, 14, 21,
+    19, 17, 13,
+  ];
+  const fullTerm = [
+    12, 12, 12, 25, 17, 20, 14, 18, 14, 16, 18, 14, 13, 18, 12, 10, 15, 20, 13, 13, 12, 11, 15, 17,
+    20, 13, 15, 23, 13, 11, 16, 10, 13, 20, 12, 11, 11,
+  ];
+  const all = layout(
+    [lbwExp, lbwControl, fullTerm].map((scores, i) => ({ codes: [i + 1], scores })),
+    ['group'],
+  );
+  const a = await anovaR(all, {
+    dependent: 'y',
+    factors: ['group'],
+    covariates: [],
+    ssType: 'I',
+    interactions: false,
+    confidence: 0.95,
+  });
+  // Table 16.6 (c)
+  near('SS group', a.table[0].ss, 226.932, 0.0005 + 1e-9);
+  near('SS error', a.residual.ss, 1845.993, 0.0005 + 1e-9);
+  near('MS error', a.residual.ms, 20.511, 0.0005 + 1e-9);
+  near('F', a.table[0].f, 5.53, 0.005 + 1e-9);
+  // The SPSS t-tests of p. 434, each on two of the groups.
+  const pair = (x: number[], y: number[]) =>
+    layout(
+      [x, y].map((scores, i) => ({ codes: [i + 1], scores })),
+      ['group'],
+    );
+  const T2: TTestInput = {
+    type: 'independent',
+    vars: ['y'],
+    pairs: [],
+    group: 'group',
+    testValue: 0,
+    student: true,
+    welch: true,
+    rank: false,
+    alternative: 'two.sided',
+    confidence: 0.95,
+    leveneCenter: 'mean',
+  };
+  const r12 = await ttestR(pair(lbwExp, lbwControl), T2);
+  expect(r12.leveneCenter).toBe('mean');
+  const x12 = r12.rows[0];
+  near('1 vs 2: Levene F', x12.levene!.stat, 0.44, 0.0005 + 1e-9);
+  near('1 vs 2: Levene p', x12.levene!.p, 0.51, 0.0005 + 1e-9);
+  near('1 vs 2: t', x12.student!.stat, -2.518, 0.0005 + 1e-9);
+  near('1 vs 2: p', x12.student!.p, 0.015, 0.0005 + 1e-9);
+  near('1 vs 2: Welch t', x12.welch!.stat, -2.512, 0.0005 + 1e-9);
+  near('1 vs 2: Welch df', x12.welch!.df as number, 53.005, 0.0005 + 1e-9);
+  const r23 = await ttestR(pair(lbwControl, fullTerm), T2);
+  const x23 = r23.rows[0];
+  near('2 vs 3: Levene F', x23.levene!.stat, 2.885, 0.0005 + 1e-9);
+  near('2 vs 3: Levene p', x23.levene!.p, 0.094, 0.0005 + 1e-9);
+  near('2 vs 3: t', x23.student!.stat, 3.154, 0.0005 + 1e-9);
+  near('2 vs 3: p', x23.student!.p, 0.002, 0.0005 + 1e-9);
+  near('2 vs 3: Welch t', x23.welch!.stat, 2.997, 0.0005 + 1e-9);
+  near('2 vs 3: Welch df', x23.welch!.df as number, 44.664, 0.0005 + 1e-9);
+  // The default, median-centred (Brown–Forsythe), is not SPSS's test: F .940 where SPSS prints .440.
+  const med = await ttestR(pair(lbwExp, lbwControl), { ...T2, leveneCenter: undefined });
+  expect(med.leveneCenter).toBe('median');
+  near('1 vs 2: median-centred Levene F', med.rows[0].levene!.stat, 0.9399, 0.00005 + 1e-9);
+  // The ANOVA card's Levene test takes the same choice.
+  const am = await anovaR(pair(lbwControl, fullTerm), {
+    dependent: 'y',
+    factors: ['group'],
+    covariates: [],
+    ssType: 'I',
+    interactions: false,
+    confidence: 0.95,
+    leveneCenter: 'mean',
+  });
+  expect(am.leveneCenter).toBe('mean');
+  near('ANOVA card: mean-centred Levene F', am.levene.stat, 2.885, 0.0005 + 1e-9);
 }, 300_000);

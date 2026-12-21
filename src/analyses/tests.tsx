@@ -22,7 +22,11 @@ import type {
   FreqTestResult,
   BayesReliabilityResult,
   HTest,
+  JonckheereDirection,
+  JonckheereResult,
+  PageResult,
   KappaTable,
+  LeveneCenter,
   PairedTests,
   GwetWeights,
   KrippLevel,
@@ -97,6 +101,62 @@ export const BINOM_INTERVALS = [
   'agresti',
   'wald',
 ] as const satisfies readonly BinomInterval[];
+export const LEVENE_CENTERS = ['median', 'mean'] as const satisfies readonly LeveneCenter[];
+export const JONCKHEERE_DIRECTIONS = [
+  'increasing',
+  'decreasing',
+] as const satisfies readonly JonckheereDirection[];
+
+/** The Jonckheere–Terpstra test's rows: J* with its normal p, the exact p given the ties, and the untied tables'. */
+function jonckheereRows(j: JonckheereResult): Row[] {
+  const exact = (p: number | null | undefined) =>
+    p === null || p === undefined || !Number.isFinite(p)
+      ? c('not computed (too many groups or cases)', 'dim')
+      : pCell(p);
+  const label = `Jonckheere–Terpstra, ${j.direction} (J = ${fmt(j.J, 1)})`;
+  return [
+    [c(`${label}: J*, normal`), c(j.z), c(null), pCell(j.p)],
+    [c(`${label}: exact p`), c(j.J), c(null), exact(j.pExact)],
+    ...(j.pExactUntied !== undefined && j.pExactUntied !== null
+      ? [[c(`${label}: exact p, untied tables`), c(j.J), c(null), exact(j.pExactUntied)] as Row]
+      : []),
+  ];
+}
+
+/** The centre of Levene's test from a project file: only when it is not the median (the default). */
+function leveneCenterPart(raw: Record<string, unknown>): { leveneCenter?: LeveneCenter } {
+  return raw.leveneCenter === 'mean' ? { leveneCenter: 'mean' } : {};
+}
+
+/** Levene's test, labelled with its centre. */
+function leveneLabel(df1: number, df2: number, center: LeveneCenter | null | undefined) {
+  return `Levene F(${df1}, ${df2}), ${center === 'mean' ? 'mean' : 'median'}-centred`;
+}
+
+/** The choice of Levene's centre. */
+function LeveneChoice(props: {
+  value: LeveneCenter | undefined;
+  onChange: (v: LeveneCenter | undefined) => void;
+}) {
+  return (
+    <div className="field">
+      <Choice
+        label="Levene’s test"
+        value={props.value ?? 'median'}
+        onChange={(v) => props.onChange(v === 'median' ? undefined : v)}
+        options={[
+          ['median', 'Median-centred (Brown–Forsythe)'],
+          ['mean', 'Mean-centred (SPSS)'],
+        ]}
+      />
+      <div className="hint">
+        Absolute deviations from each group’s median (Brown–Forsythe; NIST, R’s car) or from its
+        mean (Levene 1960; SPSS’s Levene test). The median is more robust to skewed data.
+      </div>
+    </div>
+  );
+}
+
 export const RELIABILITY_TYPES = [
   'scale',
   'icc',
@@ -453,6 +513,15 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
           </div>
         </div>
       )}
+      {o.type === 'independent' && (
+        <LeveneChoice
+          value={o.leveneCenter}
+          onChange={(v) => {
+            const { leveneCenter: _l, ...rest } = o;
+            set(v ? { ...rest, leveneCenter: v } : rest);
+          }}
+        />
+      )}
       <Choice
         label="Alternative hypothesis"
         value={o.alternative}
@@ -759,7 +828,7 @@ function TTestView({ r }: { r: TTestResult }) {
       ? [
           [
             c(x.label),
-            c(`Levene F(${x.levene.df1}, ${x.levene.df2})`),
+            c(leveneLabel(x.levene.df1, x.levene.df2, r.leveneCenter)),
             c(x.levene.stat),
             pCell(x.levene.p),
           ] as Row,
@@ -823,9 +892,11 @@ const ttestCols = (o: TTestOptions) =>
     : [...o.vars, o.type === 'independent' ? o.group : '']
   ).filter(Boolean);
 const ttestInput = (o: TTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): TTestInput => {
-  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, ...rest } = o;
+  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, leveneCenter, ...rest } =
+    o;
   return {
     ...rest,
+    ...(o.type === 'independent' && leveneCenter === 'mean' ? { leveneCenter } : {}),
     ...(o.rank && rankP && rankP !== 'corrected' ? { rankP } : {}),
     ...(o.rank && rankCi ? { rankCi: true } : {}),
     vars: o.type === 'paired' ? [] : o.vars,
@@ -906,6 +977,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
           tostUnits: oneOf(raw.tostUnits, ['raw', 'smd'] as const, 'smd'),
           ...(raw.rankP === 'normal' || raw.rankP === 'exact' ? { rankP: raw.rankP } : {}),
           ...(raw.rankCi === true ? { rankCi: true } : {}),
+          ...leveneCenterPart(raw),
           ...resamplingPart(raw),
         }
       : null,
@@ -940,6 +1012,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
       ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
       ...(o.rank && o.rankCi ? ['rankCi'] : []),
+      ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
@@ -967,11 +1040,15 @@ export type AnovaOptions = Omit<AnovaInput, 'confidence' | 'effectSizes' | 'seed
  * resampling.
  */
 const anovaInput = (o: AnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): AnovaInput => {
-  const { effectSizes, ...rest } = o;
+  const { effectSizes, kruskalExact, leveneCenter, jonckheere, ...rest } = o;
+  const oneway = o.factors.length === 1 && !o.covariates.length;
   return {
     ...rest,
+    ...(jonckheere && oneway ? { jonckheere } : {}),
+    ...(leveneCenter === 'mean' ? { leveneCenter } : {}),
     confidence: ctx.settings.confidence,
     ...(effectSizes ? { effectSizes: true } : {}),
+    ...(kruskalExact && oneway ? { kruskalExact: true } : {}),
     ...(effectSizes || o.resampling ? { seed: ctx.settings.seed } : {}),
   };
 };
@@ -1036,12 +1113,56 @@ function AnovaForm({ options: o, set, ctx, disabled }: OptionsProps<AnovaOptions
         onChange={(effectSizes) => set({ ...o, effectSizes })}
         what="η², partial η², ω² and partial ω² for every term; with one factor, ε² of Kruskal–Wallis"
       />
+      <LeveneChoice
+        value={o.leveneCenter}
+        onChange={(v) => {
+          const { leveneCenter: _l, ...rest } = o;
+          set(v ? { ...rest, leveneCenter: v } : rest);
+        }}
+      />
       {o.factors.length === 1 && !o.covariates.length && (
-        <AdjustChoice
-          o={o}
-          set={set}
-          label="Dunn’s test after Kruskal–Wallis: p-value adjustment"
-        />
+        <>
+          <AdjustChoice
+            o={o}
+            set={set}
+            label="Dunn’s test after Kruskal–Wallis: p-value adjustment"
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!o.kruskalExact}
+              onChange={(e) => {
+                const { kruskalExact: _k, ...rest } = o;
+                set(e.target.checked ? { ...rest, kruskalExact: true } : rest);
+              }}
+            />{' '}
+            Kruskal–Wallis exact p
+          </label>
+          <div className="hint">
+            Every assignment of the ranks to groups of the observed sizes (Hollander, Wolfe &
+            Chicken 2014), next to the χ² approximation; for small samples, up to a million
+            assignments.
+          </div>
+          <Choice
+            label="Ordered alternative (Jonckheere–Terpstra)"
+            value={o.jonckheere ?? 'none'}
+            onChange={(v) => {
+              const { jonckheere: _j, ...rest } = o;
+              set(v === 'none' ? rest : { ...rest, jonckheere: v });
+            }}
+            options={[
+              ['none', 'None'],
+              ['increasing', 'Increasing along the levels'],
+              ['decreasing', 'Decreasing along the levels'],
+            ]}
+          />
+          <div className="hint">
+            Tests whether the groups’ values rise (or fall) in the order of the factor’s levels,
+            chosen before seeing the data (Hollander, Wolfe & Chicken 2014, sec. 6.2): J* with the
+            variance corrected for ties, the exact p given the ties and, with ties, the exact p of
+            the published tables (which assume none).
+          </div>
+        </>
       )}
       <EmmFields value={o.emm} factors={o.factors} games set={(emm) => set(withEmm(o, emm))} />
       <ResamplingFields
@@ -1165,6 +1286,22 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
                   ] as Row,
                 ]
               : []),
+            ...(r.kruskalExact
+              ? [
+                  [
+                    c('Kruskal–Wallis, exact p'),
+                    c(r.kruskal?.stat ?? null),
+                    c(null),
+                    r.kruskalExact.p === null || !Number.isFinite(r.kruskalExact.p)
+                      ? c(
+                          `not computed: ${fmt(r.kruskalExact.arrangements, 0)} assignments (over a million)`,
+                          'dim',
+                        )
+                      : pCell(r.kruskalExact.p),
+                  ] as Row,
+                ]
+              : []),
+            ...(r.jonckheere ? jonckheereRows(r.jonckheere) : []),
           ]}
           note="Welch’s ANOVA does not assume equal variances; Kruskal–Wallis compares the groups’ ranks."
         />
@@ -1225,10 +1362,19 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
         columns={['Test', 'Statistic', 'p']}
         rows={[
           [
-            c(`Levene F(${r.levene.df1}, ${r.levene.df2}), median-centred`),
+            c(leveneLabel(r.levene.df1, r.levene.df2, r.leveneCenter)),
             c(r.levene.stat),
             pCell(r.levene.p),
           ],
+          ...(r.bartlett
+            ? [
+                [
+                  c(`Bartlett χ²(${r.bartlett.df ?? ''})`),
+                  c(r.bartlett.stat),
+                  pCell(r.bartlett.p),
+                ] as Row,
+              ]
+            : []),
           ...(r.shapiro
             ? [[c('Shapiro–Wilk W (residuals)'), c(r.shapiro.stat), pCell(r.shapiro.p)] as Row]
             : []),
@@ -1286,6 +1432,11 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
           interactions: raw.interactions !== false,
           effectSizes: flag(raw.effectSizes),
           ...parseAdjust(raw),
+          ...(raw.kruskalExact === true ? { kruskalExact: true } : {}),
+          ...leveneCenterPart(raw),
+          ...(raw.jonckheere === 'increasing' || raw.jonckheere === 'decreasing'
+            ? { jonckheere: raw.jonckheere }
+            : {}),
           ...emmPart(raw),
           ...resamplingPart(raw),
         }
@@ -1317,6 +1468,11 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
       // (only when set: earlier fingerprints are unchanged)
       ...(o.effectSizes ? ['es', ctx.settings.seed] : []),
       ...(o.adjust ? [o.adjust] : []),
+      ...(o.kruskalExact && o.factors.length === 1 && !o.covariates.length ? ['kwExact'] : []),
+      ...(o.leveneCenter === 'mean' ? ['leveneMean'] : []),
+      ...(o.jonckheere && o.factors.length === 1 && !o.covariates.length
+        ? [`jt:${o.jonckheere}`]
+        : []),
       emmFingerprint(o.emm),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
@@ -1365,10 +1521,53 @@ function RmForm({ options: o, set, ctx, disabled }: OptionsProps<RmAnovaOptions>
         />
       )}
       {!isMulti(o) && !o.between && (
-        <AdjustChoice o={o} set={set} label="Conover’s test after Friedman: p-value adjustment" />
+        <>
+          <AdjustChoice o={o} set={set} label="Conover’s test after Friedman: p-value adjustment" />
+          <Choice
+            label="Ordered alternative (Page’s test)"
+            value={o.page ?? 'none'}
+            onChange={(v) => {
+              const { page: _p, ...rest } = o;
+              set(v === 'none' ? rest : { ...rest, page: v });
+            }}
+            options={[
+              ['none', 'None'],
+              ['increasing', 'Increasing along the levels'],
+              ['decreasing', 'Decreasing along the levels'],
+            ]}
+          />
+          <div className="hint">
+            Tests whether the values rise (or fall) in the order of the columns, chosen before
+            seeing the data (Hollander, Wolfe & Chicken 2014, sec. 7.2): L* with its normal p, and
+            the exact p (up to 8 levels).
+          </div>
+        </>
       )}
       <EmmFields value={o.emm} factors={rmFactors(o)} set={(emm) => set(withEmm(o, emm))} />
     </fieldset>
+  );
+}
+
+/** Page's test: L, L* with its normal p, and the exact p. */
+function PageTable({ p }: { p: PageResult }) {
+  return (
+    <Table
+      title={`Page’s test of ordered alternatives (${p.direction} along the levels)`}
+      file="rmanova-page"
+      columns={['L', 'E₀(L)', 'L*', 'p (normal)', 'p (exact)']}
+      rows={[
+        [
+          c(p.L),
+          c(p.mean),
+          c(p.z),
+          pCell(p.p),
+          p.pExact === null || !Number.isFinite(p.pExact)
+            ? c('not computed (over 8 levels)', 'dim')
+            : pCell(p.pExact),
+        ],
+      ]}
+      note="One-sided: large L supports the chosen order. Ranks within each subject; ties get midranks."
+    />
   );
 }
 
@@ -1505,6 +1704,7 @@ function RmView({ r }: { r: RmAnovaResult }) {
           rows={[[c(r.friedman.stat), c(df(r.friedman)), pCell(r.friedman.p)]]}
         />
       )}
+      {r.page && <PageTable p={r.page} />}
       {r.conover && r.conover.length > 0 && (
         <Table
           title="Post hoc after Friedman (Conover’s test)"
@@ -1557,8 +1757,16 @@ function RmView({ r }: { r: RmAnovaResult }) {
 }
 
 /** The request: the settings' confidence level when marginal means are asked for (an older card's request is unchanged). */
-const rmInput = (o: RmAnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): RmAnovaInput =>
-  o.emm ? { ...o, confidence: ctx.settings.confidence } : o;
+const rmInput = (o: RmAnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): RmAnovaInput => {
+  const { page, ...rest } = o;
+  return {
+    ...rest,
+    ...(page && rmOneWay(o) ? { page } : {}),
+    ...(o.emm ? { confidence: ctx.settings.confidence } : {}),
+  };
+};
+/** One within factor and no between factor: Friedman's, Conover's and Page's tests apply. */
+const rmOneWay = (o: RmAnovaOptions) => !isMulti(o) && !o.between;
 const rmCols = (o: RmAnovaOptions) => [...designColumns(o), ...(o.moreBetween ?? [])];
 const withoutMore = (o: RmAnovaOptions): RmAnovaOptions => {
   const { moreBetween: _m, ...rest } = o;
@@ -1597,6 +1805,7 @@ export const rmAnovaAnalysis: AnalysisType<RmAnovaOptions, RmAnovaResult> = {
       ...parseWithinDesign(raw),
       ...(more.length ? { moreBetween: more } : {}),
       ...parseAdjust(raw),
+      ...(raw.page === 'increasing' || raw.page === 'decreasing' ? { page: raw.page } : {}),
       ...emmPart(raw),
     };
   },
@@ -1638,6 +1847,7 @@ export const rmAnovaAnalysis: AnalysisType<RmAnovaOptions, RmAnovaResult> = {
       ...(o.moreBetween?.length ? ['|', ...o.moreBetween] : []),
       // (only when set: earlier fingerprints are unchanged)
       ...(o.adjust ? ['adjust', o.adjust] : []),
+      ...(o.page && rmOneWay(o) ? [`page:${o.page}`] : []),
       ...(o.emm ? [emmFingerprint(o.emm), ctx.settings.confidence] : []),
     ]),
   run: async (o, ctx) =>

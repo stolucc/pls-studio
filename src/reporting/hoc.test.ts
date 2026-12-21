@@ -267,6 +267,26 @@ describe('a formative HOC', () => {
     expect(line(c, 'hoc-weights').detail).toBe('Every weight is significant.');
   });
 
+  it('a construct reflected in its dimensions has no bootstrapped weights and an ordinary R²', () => {
+    const b = boot([stat('path:L1:H', 0.6, true), stat('path:L2:H', 0.5, true)]);
+    const run = (reflected: boolean) => {
+      const { model, pls } = fixture({ ...f, approach: 'repeated' });
+      const h = model.constructs.find((k) => k.name === 'H')!;
+      if (reflected) h.hocDirection = 'reflective';
+      pls.rSquared[3] = 0.95;
+      const [c] = hocChecks({ model, pls, boot: b, approach: 'repeated', plsPackage: 'cSEM' });
+      return c;
+    };
+    const formed = run(false);
+    expect(line(formed, 'hoc-weights').detail).toBe('Every weight is significant.');
+    expect(formed.ignore.some((x) => x.what === 'R² of H')).toBe(true);
+    // Reflected: the H → dimension paths are not weights, so none is read as one.
+    const reflected = run(true);
+    expect(line(reflected, 'hoc-weights').detail).not.toContain('Every weight is significant');
+    expect(line(reflected, 'hoc-weights').detail).toContain('are not weights');
+    expect(reflected.ignore.some((x) => x.what === 'R² of H')).toBe(false);
+  });
+
   it('flags a weight whose sign differs from its loading’s', () => {
     const c = check(f, null, (p) => {
       p.higherOrder![1].weight = -0.2;

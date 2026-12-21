@@ -306,7 +306,7 @@ function bootSignificance(loading: BootstrapStat | undefined, weight: BootstrapS
 
 const HOC_NOTE = {
   repeated:
-    'Repeated indicators: the dimensions’ indicators measure the second-order construct too, and the dimensions predict it. Loading: a dimension’s correlation with the second-order construct’s scores; weight: its path coefficient. Overall fit is not reported (the copied indicators make the model-implied matrix singular).',
+    'Repeated indicators: the dimensions’ indicators measure the second-order construct too. Loading: a dimension’s correlation with the second-order construct’s scores. Weight: when the construct is formed by its dimensions, their path coefficients; when it is reflected in them, the coefficients of a regression of its scores on theirs. Overall fit is not reported (the copied indicators make the model-implied matrix singular).',
   embedded:
     'cSEM’s embedded two-stage approach (.approach_2ndorder = "mixed"): stage 1 uses the repeated indicators, so the second-order construct is in the model from the start; stage 2 measures it by its dimensions’ scores (corrected for attenuation when it is a common factor). Its paths and R² are stage 2’s.',
   disjoint:
@@ -846,6 +846,7 @@ function Moderation({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | nul
     two_stage: 'two-stage',
     orthogonal: 'orthogonalising',
     product_indicator: 'product indicators',
+    csem_scores: 'cSEM (products of scores)',
   };
   const methods = new Set(pls.moderations.map((mo) => mo.method ?? 'two_stage'));
   const threeRows: Row[] = (pls.threeWay ?? []).map((t) => {
@@ -882,7 +883,9 @@ function Moderation({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | nul
           <>
             {methods.size === 1 && methods.has('two_stage')
               ? 'Two-stage approach (Henseler & Chin 2010): the product of the standardised construct scores of the first stage.'
-              : 'Orthogonalising: products of indicators residualised on the main-effect indicators (Little, Bovaird & Widaman 2006); product indicators: every product of a predictor and a moderator indicator as the term’s indicators (Chin, Marcolin & Newsted 2003); two-stage: the product of the standardised scores (Henseler & Chin 2010).'}{' '}
+              : methods.size === 1 && methods.has('csem_scores')
+                ? 'cSEM forms the products of the construct scores within its own estimation (its .approach_nl = "sequential"); this is not the two-stage approach and gives slightly different estimates (choose seminr or the built-in engine for the two-stage approach).'
+                : 'Orthogonalising: products of indicators residualised on the main-effect indicators (Little, Bovaird & Widaman 2006); product indicators: every product of a predictor and a moderator indicator as the term’s indicators (Chin, Marcolin & Newsted 2003); two-stage: the product of the standardised scores (Henseler & Chin 2010).'}{' '}
             β is per unit of the (standardised) interaction term, so the slope of the predictor at
             moderator level m (in SD) is β_x + β_int·m; for a quadratic term X², the slope of X at x
             (in SD) is β_x + 2β_q·x. f²: 0.005 small, 0.01 medium, 0.025 large for interactions

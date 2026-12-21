@@ -195,6 +195,7 @@ export interface State {
         | 'componentLoadings'
         | 'markerFree'
         | 'scaling'
+        | 'hocDirection'
       >
     >,
   ) => void;

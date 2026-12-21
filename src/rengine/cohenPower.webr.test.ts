@@ -1,5 +1,6 @@
 // The Power (standard tests) card against Cohen (1992), "A power primer", Psychological Bulletin 112(1), 155–159,
-// Table 2: the N for power .80 at α = .05 (two-sided) for small, medium and large effects (Table 1's conventions).
+// Table 2: the N for power .80 at α = .05 (two-sided) for small, medium and large effects (Table 1's conventions),
+// all eight tests (the sign test through one proportion's h, the difference of two rs through Fisher's z).
 // It checks the card's conventions as the textbook defines them: N per group for two means, two proportions and
 // the ANOVA; the total N for r, χ² and multiple R; the effect sizes d, r, h, w, f and f².
 //
@@ -51,6 +52,23 @@ const ROWS: Row[] = [
     input: { test: 'r' },
     effects: [0.1, 0.3, 0.5],
     cohen: [783, 85, 28],
+  },
+  {
+    // (Fisher's z: n = 2 ((z_α + z_β) / q)² + 3 per group, Cohen 1988 ch. 4; the card's normal-theory test)
+    label: '3. Difference between independent rs (q, N per group)',
+    input: { test: 'q' },
+    effects: [0.1, 0.3, 0.5],
+    cohen: [1573, 177, 66],
+  },
+  {
+    // The sign test of P = .5 against P = .5 + g, Cohen's g = .05, .15, .25 as Cohen's h of one proportion. Cohen
+    // tabled the sign test from the binomial; the arcsine test needs 782, 85 and 29.
+    label: '4. P = .5 and the sign test (g as h, one proportion, N)',
+    input: { test: 'p1' },
+    effects: [0.05, 0.15, 0.25].map(
+      (g) => 2 * Math.asin(Math.sqrt(0.5 + g)) - 2 * Math.asin(Math.sqrt(0.5)),
+    ) as [number, number, number],
+    cohen: [783, 85, 30],
   },
   {
     label: '5. Difference of proportions (h, N per group)',
@@ -123,4 +141,58 @@ describe('Cohen (1992) Table 2: N for power .80 at α = .05', () => {
     },
     300_000,
   );
+});
+
+// The G*Power 3.1 manual (Faul, Erdfelder, Buchner & Lang; Heinrich-Heine-Universität Düsseldorf), chapters 19 and
+// 20: exact noncentral-t power of the matched-pairs and one-sample t-tests, printed to six decimals; chapter 27: the
+// z test of two independent correlations.
+// https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf
+describe('G*Power 3.1 manual, chapters 19, 20 and 27: the paired and one-sample t-tests, two correlations', () => {
+  it('ch. 19: matched pairs, post hoc power (Cohen 1969, p. 48)', async () => {
+    const r = await pwrR({ test: 'paired', solve: 'power', alpha: 0.05, effect: 0.421637, n: 50 });
+    near('power at dz = .421637, 50 pairs', r.power, 0.832114, 5e-7);
+    const r0 = await pwrR({
+      test: 'paired',
+      solve: 'power',
+      alpha: 0.05,
+      effect: 0.2828427,
+      n: 50,
+    });
+    near('power at dz = .2828427 (no correlation)', r0.power, 0.500352, 5e-7);
+  }, 300_000);
+  it('ch. 27: two independent correlations, equal groups (Cohen 1988, Example 4.3)', async () => {
+    // r1 = .75, r2 = .88: q = −.4028126; at the power of the unequal design (.726352), equal groups need 84 each.
+    const r = await pwrR({
+      test: 'q',
+      solve: 'n',
+      alpha: 0.05,
+      effect: -0.4028126,
+      power: 0.726352,
+    });
+    near('N per group', r.nNeeded, 84, 0);
+  }, 300_000);
+  it('ch. 20: one sample, a priori N and the actual power at it', async () => {
+    const one = await pwrR({
+      test: 't1',
+      solve: 'n',
+      alpha: 0.05,
+      alternative: 'greater',
+      effect: 0.625,
+      power: 0.95,
+    });
+    near('N for d = .625, one-tailed, power .95', one.nNeeded, 30, 0);
+    const at30 = await pwrR({
+      test: 't1',
+      solve: 'power',
+      alpha: 0.05,
+      alternative: 'greater',
+      effect: 0.625,
+      n: 30,
+    });
+    near('actual power at N = 30', at30.power, 0.955144, 5e-7);
+    const two = await pwrR({ test: 't1', solve: 'n', alpha: 0.01, effect: 0.1, power: 0.9 });
+    near('N for d = .1, two-tailed, α .01, power .90', two.nNeeded, 1492, 0);
+    const at1492 = await pwrR({ test: 't1', solve: 'power', alpha: 0.01, effect: 0.1, n: 1492 });
+    near('actual power at N = 1492', at1492.power, 0.900169, 5e-7);
+  }, 300_000);
 });

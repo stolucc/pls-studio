@@ -333,6 +333,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 13.15: communalities of principal factor extraction (printed, SAS FACTOR)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 13.2, 13.5 and 13.6 (the five skiers, four variables, two factors): the eigenvalues of the correlation matrix (SPSS, 2.016 … .004), the iterated communalities .96982841 … .9957417, the rotated factors’ variances 1.9946455 and 1.9194235 and every varimax loading (SAS FACTOR, 5 decimals) (added 2026-12-21)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
     ],
   },
   'efa:ml': {
@@ -360,6 +365,11 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.15 and 13.16: communalities and rotated loadings (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Table 13.6: the small-sample example’s communalities and varimax loadings, every printed digit (SAS FACTOR, method = prinit) (added 2026-12-21)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
     ],
@@ -1145,9 +1155,29 @@ export const VERIFIED: Record<string, Tick> = {
           'Tabachnick & Fidell (2013), Tables 6.1, 6.4 and 6.5: ANCOVA with a pretest covariate (SPSS GLM, type III): treatment SS 366.201, F 6.126; covariate SS 137.895; error SS 149.439 on 5 df; and the ANOVA without it (SS 432.889, F 4.52), every printed digit',
         test: 'src/rengine/tabachnick.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 6.1 and Table 6.1: Kruskal–Wallis H = .771, large-sample p .68 and exact p .7108 over 252,252 rank splits, every printed digit',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 6.2 and Table 6.6 (Hundal’s output data, with ties): the Jonckheere–Terpstra J = 79, E0(J) = 54, the ties-corrected variance 150.29, J* = 2.04 with P .0207, and the exact P .0231 of the untied null distribution (pJCK); the exact P given the ties (.0210) checked against complete enumeration on smaller data (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.7 (GEAR): Bartlett’s T = 20.78580 on 9 df (6 significant digits; R’s bartlett.test gives 20.785873)',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+      {
+        citation:
+          'Howell (2010), Table 16.6 (maternal adaptation, three groups): SS group 226.932, SS error 1845.993, MS error 20.511, F 5.53; the mean-centred Levene test as SPSS prints it (p. 434)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
     ],
     alternatives:
-      'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7).',
+      'Levene: median-centred (Brown–Forsythe; NIST, car default) or mean-centred (Levene 1960; SPSS) (option added 2026-12-21); Bartlett’s test (NIST 1.3.5.7) next to it when every cell has two cases (added 2026-12-21). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21). Jonckheere–Terpstra test of ordered alternatives on request (one factor; added 2026-12-21): J* with the ties-corrected variance, the exact p given the ties, and with ties also the exact p of the untied tables, which Hollander, Wolfe & Chicken’s pJCK and printed tables use.',
   },
   manova: {
     verified: [
@@ -1226,9 +1256,19 @@ export const VERIFIED: Record<string, Tick> = {
           'Tabachnick & Fidell (2013), Tables 8.1, 8.4 and 8.5 (SPSS MANOVA and GLM): profile analysis of three groups × four activities: levels test SS 172.900, F 44.145, error SS 23.500 on 12 df; flatness and parallelism by Pillai, Wilks, Hotelling–Lawley and Roy, every printed digit',
         test: 'src/rengine/tabachnick.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 7.1 and Table 7.1: Friedman’s S with tied ranks (2808/252 = 11.14) and p .0039; the book’s p comes from S rounded to 11.1 (.0038 from the exact S)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 7.2 and Table 7.5 (cotton strength, 5 levels in 3 blocks): Page’s L = 158, E0(L) = 135, var0(L) = 75, L* = 2.66 with P .0039 (from L* rounded; .00396 from 23/√75), and the exact critical value P0(L ≥ 155) = .0097 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Within effects: univariate tests with Greenhouse–Geisser and Huynh–Feldt corrections, and the multivariate approach (profile analysis; one within factor, added 2026-12-19) side by side, as SPSS and SAS print them. Not yet: multivariate tests with several within or between factors; the univariate within tests themselves are not printed in the book (checked against R only).',
+      'Within effects: univariate tests with Greenhouse–Geisser and Huynh–Feldt corrections, and the multivariate approach (profile analysis; one within factor, added 2026-12-19) side by side, as SPSS and SAS print them. Page’s test of ordered alternatives on request (one within factor, no between factor; normal and exact p, added 2026-12-21). With fewer subjects than levels Mauchly’s test, the corrections and the multivariate tests are left out with a warning (before 2026-12-21 the card failed). Not yet: multivariate tests with several within or between factors; the univariate within tests themselves are not printed in the book (checked against R only).',
   },
   km: {
     verified: [
@@ -1289,9 +1329,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Hollander, Wolfe & Chicken (2014), Examples 4.1, 4.3 and 4.4 (Table 4.1, chorioamnion permeability, 10 and 5 tissues): the rank-sum test’s exact P .2544 two-sided and .127 one-sided, the large-sample W* = −1.225 with P .110 (no continuity correction), the Hodges–Lehmann estimate −.305 and the exact 96% interval (−.76, .15) (sign as the book’s Y − X) (added 2026-12-21)',
         test: 'src/examples/hollander.webr.test.ts',
       },
+      {
+        citation:
+          'Howell (2010), Table 16.6 and the SPSS output on p. 434 (maternal adaptation, two pairs of groups): the mean-centred Levene F .440 (p .510) and 2.885 (.094), Student t −2.518 and 3.154, Welch t −2.512 and 2.997 on 53.005 and 44.664 df, every printed digit (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
     ],
     alternatives:
-      'Student and Welch both offered (textbook choice). Verified independently: Student and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Welch, Cohen’s d and Levene still against R only. Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
+      'Student and Welch both offered (textbook choice). Verified independently: Student, Welch (statistic and df), Levene mean-centred (SPSS) and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Cohen’s d and the median-centred Levene (its two-sample form) still against R only. Levene: median-centred (Brown–Forsythe, default) or mean-centred (SPSS) (option added 2026-12-21). Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
   },
   'ttest:one': {
     verified: [
@@ -1346,6 +1391,131 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/rengine/cohenPower.webr.test.ts',
       },
     ],
+  },
+  'model:hocApproach:repeated': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: corporate reputation (REPU) as a reflective-reflective higher-order construct of COMP and LIKE by repeated indicators, REPU → LIKE .914 and → COMP .891, QUAL → REPU .444, REPU → CUSA .527, R² REPU .715, CUSL .543; and as a formed construct by the extended repeated-indicators approach, total effects COMP .522, LIKE .583, VIFs COMP 2.719, LIKE 2.296 (seminr and cSEM) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
+  },
+  'model:ipma': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibits 3.28 and 3.30: IPMA of the extended corporate reputation model for CUSL (SmartPLS 3, indicators rescaled from 1-7): construct performances PERF 63.616 to CUSA 74.004 and CUSL 72.377, QUAL’s indicator importances .051 to .091 and performances 56.202 to 68.023, qual_4’s negative weight flagged (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Rescaling bounds: the theoretical scale minimum and maximum (as SmartPLS and the book), or each indicator’s observed range. The book prints QUAL’s performance as 64.228; the converged estimate is 64.226 (cSEM at every tolerance, and from the book’s own printed weights and indicator performances).',
+  },
+  'builtin:ipma': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibits 3.28 and 3.30: IPMA of the extended corporate reputation model for CUSL (SmartPLS 3, indicators rescaled from 1-7): construct performances PERF 63.616 to CUSA 74.004 and CUSL 72.377, QUAL’s indicator importances .051 to .091 and performances 56.202 to 68.023, qual_4’s negative weight flagged (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'model:pls:interaction': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, section 8.7: switching costs moderating CUSA → CUSL by the two-stage approach, CUSA → CUSL .467 and CUSA × SC → CUSL −.071, SC’s HTMT with COMP .850 and LIKE .802 (seminr) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'seminr’s two-stage (the default), orthogonalising and product-indicator terms. cSEM has no two-stage approach: it forms the product of the construct scores within its own estimation (.approach_nl = "sequential"), giving .465 and −.0715 on the same example; the app labels its terms "cSEM (products of scores)" and the methods text says it is not the two-stage approach.',
+  },
+  'builtin:interaction': {
+    verified: [
+      {
+        citation:
+          'Hair et al. (2021), PLS-SEM Using R, section 8.7: the two-stage interaction CUSA × SC → CUSL −.071 and CUSA → CUSL .467, the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:kripp': {
+    verified: [
+      {
+        citation:
+          'Krippendorff (2011), Computing Krippendorff’s Alpha-Reliability, examples A–D: α = .095 (binary, two observers), .692 (nominal, two observers), and for four observers by twelve units with 7 values missing .743 nominal, .815 ordinal, .849 interval, .797 ratio (added 2026-12-21)',
+        test: 'src/examples/krippendorff.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:kendallw': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Tables 9.11 and 9.13 (pp. 230–235): W = .16 for three executives’ rankings of six applicants (s = 25.5); Kendall’s (1948) example with ties, W = .796 uncorrected and .828 corrected (s = 591, ΣT = 9.5) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Both W and the tie-corrected W are reported (Siegel 9.15 and 9.16), each with Friedman’s χ² = k(N − 1)W. Siegel’s Table 9.12 (13 judges, 20 mothers, W = .577) is not used: two of its judges’ rows are not rankings (E gives 11 twice and no 20, I gives 9 twice and no 20), so re-ranking them changes s.',
+  },
+  'pcor:kendall': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), pp. 224–228: τxy.z = .63 for four subjects (eq. 9.12, A = 4, B = 0, C = 1, D = 1); Table 9.10’s twelve subjects with τxy = .67, τxz = .39, τyz = .36 (ties corrected) and τxy.z by eq. 9.13 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Siegel prints τxy.z = .62 for Table 9.10, from the two-decimal τs; the unrounded τb give .614, which the card reports. Siegel (p. 228) notes that the sampling distribution of τxy.z was not known; the card’s z and p are ppcor’s large-sample approximation (Kim 2015), not a test from Siegel.',
+  },
+  'pwr:t1': {
+    verified: [
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 20 (exact noncentral t): d = .625, one-tailed, α .05, power .95 → N 30, actual power .955144; d = .1, two-tailed, α .01, power .90 → N 1492, actual power .900169 (Cohen 1969 tabled 1490) (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:paired': {
+    verified: [
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 19 (Cohen 1969, p. 48, matched pairs): dz = .421637 with 50 pairs, power .832114; dz = .2828427, power .500352 (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:q': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2, test 3 (α = .05, power .80): N per group for q = .1, .3, .5 (1573, 177, 66) within 1 (added 2026-12-21, with the test)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 27 (Cohen 1988, Example 4.3: r1 = .75, r2 = .88, q = −.4028126): equal groups need 84 each for power .726352 (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:p1': {
+    verified: [
+      {
+        citation:
+          'Cohen (1992), A power primer, Table 2, test 4 (the sign test, α = .05, power .80): N for g = .05, .15, .25 (783, 85, 30) within 1, through one proportion’s h (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Cohen tabled the sign test from the binomial; the card uses the arcsine (h) normal approximation of pwr.p.test, which needs 782, 85 and 29.',
   },
   'pwr:r': {
     verified: [

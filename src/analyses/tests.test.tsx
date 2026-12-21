@@ -183,6 +183,96 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('Kruskal–Wallis’s exact p: parsed, and fingerprinted only with one factor and no covariates', () => {
+    const base = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'] })!;
+    expect(base.kruskalExact).toBeUndefined();
+    const o = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'], kruskalExact: true })!;
+    expect(o.kruskalExact).toBe(true);
+    const fp = (x: typeof o) => anovaAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    const two = { ...base, factors: ['g', 'h'] };
+    expect(fp({ ...two, kruskalExact: true })).toBe(fp(two));
+    const withCov = { ...base, covariates: ['x'] };
+    expect(fp({ ...withCov, kruskalExact: true })).toBe(fp(withCov));
+  });
+  it('the Jonckheere–Terpstra direction: parsed, fingerprinted and sent only with one factor and no covariates', () => {
+    const base = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'] })!;
+    expect(base.jonckheere).toBeUndefined();
+    const o = anovaAnalysis.parseOptions({
+      dependent: 'y',
+      factors: ['g'],
+      jonckheere: 'decreasing',
+    })!;
+    expect(o.jonckheere).toBe('decreasing');
+    expect(
+      anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'], jonckheere: 'up' })!.jonckheere,
+    ).toBeUndefined();
+    const fp = (x: typeof o) => anovaAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    expect(fp(o)).not.toBe(fp({ ...o, jonckheere: 'increasing' }));
+    const two = { ...base, factors: ['g', 'h'] };
+    expect(fp({ ...two, jonckheere: 'increasing' })).toBe(fp(two));
+  });
+  it('Page’s direction: parsed, fingerprinted and sent only with one within factor and no between factor', () => {
+    const base = rmAnovaAnalysis.parseOptions({
+      levels: ['y', 'x'],
+      factorName: 'f',
+      between: '',
+    })!;
+    expect(base.page).toBeUndefined();
+    const o: typeof base = { ...base, page: 'increasing' };
+    expect(
+      rmAnovaAnalysis.parseOptions({
+        levels: ['y', 'x'],
+        factorName: 'f',
+        between: '',
+        page: 'up',
+      })!.page,
+    ).toBeUndefined();
+    expect(
+      rmAnovaAnalysis.parseOptions({
+        levels: ['y', 'x'],
+        factorName: 'f',
+        between: '',
+        page: 'decreasing',
+      })!.page,
+    ).toBe('decreasing');
+    const fp = (x: typeof base) => rmAnovaAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    const withBetween = { ...base, between: 'g' };
+    expect(fp({ ...withBetween, page: 'increasing' })).toBe(fp(withBetween));
+  });
+  it('Levene’s centre: parsed, fingerprinted only when mean-centred (t-test: independent samples only)', () => {
+    const t = ttestAnalysis.parseOptions({ type: 'independent', vars: ['y'], group: 'g' })!;
+    expect(t.leveneCenter).toBeUndefined();
+    const tm = ttestAnalysis.parseOptions({
+      type: 'independent',
+      vars: ['y'],
+      group: 'g',
+      leveneCenter: 'mean',
+    })!;
+    expect(tm.leveneCenter).toBe('mean');
+    expect(
+      ttestAnalysis.parseOptions({ type: 'independent', vars: ['y'], leveneCenter: 'x' })!
+        .leveneCenter,
+    ).toBeUndefined();
+    const tfp = (x: typeof t) => ttestAnalysis.fingerprint(x, ctx);
+    expect(tfp(tm)).not.toBe(tfp(t));
+    // The default written out changes nothing; a one-sample test has no Levene test.
+    expect(tfp({ ...t, leveneCenter: 'median' })).toBe(tfp(t));
+    const one = { ...t, type: 'one' as const };
+    expect(tfp({ ...one, leveneCenter: 'mean' })).toBe(tfp(one));
+    const a = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'] })!;
+    const am = anovaAnalysis.parseOptions({
+      dependent: 'y',
+      factors: ['g'],
+      leveneCenter: 'mean',
+    })!;
+    expect([a.leveneCenter, am.leveneCenter]).toEqual([undefined, 'mean']);
+    const afp = (x: typeof a) => anovaAnalysis.fingerprint(x, ctx);
+    expect(afp(am)).not.toBe(afp(a));
+    expect(afp({ ...a, leveneCenter: 'median' })).toBe(afp(a));
+  });
   it('the rank test’s p-value and Hodges–Lehmann options: parsed, fingerprinted only with the rank test', () => {
     const base = ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rank: true })!;
     expect(base.rankP).toBeUndefined();

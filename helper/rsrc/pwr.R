@@ -1,11 +1,43 @@
 # Power analysis for standard tests with pwr (Champely; Cohen 1988): t-tests
 # (one sample, two independent samples, paired), one-way ANOVA, one and two
-# proportions (Cohen's h), a correlation, a chi-square test (Cohen's w) and
-# multiple regression (Cohen's f2). Each solves for the one quantity left
+# proportions (Cohen's h), a correlation, the difference of two independent
+# correlations (Cohen's q; normal theory, Cohen 1988 ch. 4, as pwr has none),
+# a chi-square test (Cohen's w) and multiple regression (Cohen's f2). Each solves for the one quantity left
 # out: the N (a priori), the power (achieved) or the effect size
 # (sensitivity), and a power curve over N at the effect.
 
-.ps_pwr_tests <- c("t1", "t2", "paired", "anova", "p1", "p2", "r", "chisq", "f2")
+.ps_pwr_tests <- c("t1", "t2", "paired", "anova", "p1", "p2", "r", "q", "chisq", "f2")
+
+#' The script lines defining power_q_test: the power of the test of two independent correlations by Fisher's z,
+#' with n cases in each group (Cohen 1988, ch. 4): z_1 - z_2 has standard error sqrt(2 / (n - 3)), so with
+#' q = z_1 - z_2 the power is that of a normal test of q / sqrt(2 / (n - 3)). Called as pwr's functions are: the
+#' one argument left NULL is solved for.
+ps_pwr_q_lines <- function() {
+  c(
+    "# The difference of two independent correlations (Cohen's q = atanh(r1) - atanh(r2), n per group): Fisher's z",
+    "# test, z1 - z2 with standard error sqrt(2 / (n - 3)) (Cohen 1988, ch. 4).",
+    "power_q_test <- function(n = NULL, q = NULL, sig.level = 0.05, power = NULL, alternative = \"two.sided\") {",
+    "  pow <- function(n, q) {",
+    "    z <- q / sqrt(2 / (n - 3))",
+    "    switch(alternative,",
+    "      two.sided = pnorm(z - qnorm(1 - sig.level / 2)) + pnorm(-z - qnorm(1 - sig.level / 2)),",
+    "      greater = pnorm(z - qnorm(1 - sig.level)),",
+    "      less = pnorm(-z - qnorm(1 - sig.level))",
+    "    )",
+    "  }",
+    "  if (is.null(power)) {",
+    "    power <- pow(n, q)",
+    "  } else if (is.null(n)) {",
+    "    n <- uniroot(function(n) pow(n, q) - power, c(3 + 1e-10, 1e9), tol = 1e-10)$root",
+    "  } else {",
+    "    range <- if (alternative == \"less\") c(-20, -1e-10) else c(1e-10, 20)",
+    "    q <- uniroot(function(q) pow(n, q) - power, range, tol = 1e-10)$root",
+    "  }",
+    "  list(n = n, q = q, sig.level = sig.level, power = power, alternative = alternative,",
+    "    method = \"Difference of two independent correlations (Fisher's z), normal theory\")",
+    "}"
+  )
+}
 
 #' One number of the request within [lo, hi], written into code with all its digits.
 ps_pwr_num <- function(x, what, lo, hi, int = FALSE) {
@@ -27,6 +59,7 @@ ps_pwr_spec <- function(test) {
     p1 = list(fn = "pwr.p.test", n_arg = "n", es_arg = "h"),
     p2 = list(fn = "pwr.2p.test", n_arg = "n", es_arg = "h"),
     r = list(fn = "pwr.r.test", n_arg = "n", es_arg = "r"),
+    q = list(fn = "power_q_test", n_arg = "n", es_arg = "q"),
     chisq = list(fn = "pwr.chisq.test", n_arg = "N", es_arg = "w"),
     f2 = list(fn = "pwr.f2.test", n_arg = "v", es_arg = "f2")
   )
@@ -44,7 +77,7 @@ ps_pwr <- function(req_json, export = FALSE) {
     stop("Invalid quantity to solve for in the request.")
   }
   alternative <- o[["alternative", exact = TRUE]] %||% "two.sided"
-  sided <- test %in% c("t1", "t2", "paired", "p1", "p2", "r")
+  sided <- test %in% c("t1", "t2", "paired", "p1", "p2", "r", "q")
   if (!sided) {
     alternative <- "two.sided"
   }
@@ -85,6 +118,7 @@ ps_pwr <- function(req_json, export = FALSE) {
   # The smallest N each test accepts (pwr's own checks), the start of the curve.
   n_min <- switch(test,
     r = 4,
+    q = 4,
     chisq = 1,
     f2 = as.numeric(u) + 2,
     2
@@ -132,6 +166,7 @@ ps_pwr <- function(req_json, export = FALSE) {
   )[[solve]]
   body <- c(
     "suppressPackageStartupMessages(library(pwr))",
+    if (test == "q") ps_pwr_q_lines(),
     effect_lines,
     sprintf("# %s (%s)", what, spec$fn),
     sprintf("pw <- %s(%s)", spec$fn, paste(args, collapse = ", ")),
@@ -150,7 +185,7 @@ ps_pwr <- function(req_json, export = FALSE) {
     "}, 0)"
   )
   if (export) {
-    title <- sprintf("Power analysis. %s (pwr::%s)", what, spec$fn)
+    title <- sprintf("Power analysis. %s (%s)", what, if (test == "q") "Fisher's z, normal theory" else paste0("pwr::", spec$fn))
     return(ps_script(title, "pwr", list(), body, c("pw", "ceiling(n_at)")))
   }
   env <- ps_run(body, list())

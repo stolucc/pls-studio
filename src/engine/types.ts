@@ -35,6 +35,8 @@ export interface ConstructSpec {
   predefinedWeights?: Record<string, number>;
   /** Higher-order construct (CB-SEM): measured by these first-order constructs instead of indicators. */
   components?: string[];
+  /** PLS-SEM higher-order construct, repeated indicators: paths construct → dimensions (reflective); absent, dimensions → construct. */
+  hocDirection?: 'reflective';
   /** CB-SEM: loadings held at given values (by indicator name) instead of estimated; the marker's 1 can be replaced too. */
   fixedLoadings?: Record<string, number>;
   /** CB-SEM (lavaan): parameter labels of loadings (by indicator name); equal labels = equal values. */
@@ -437,8 +439,12 @@ export interface PlsResult {
   consistent: boolean;
   types: ConstructType[];
   /** Moderations with the index of their interaction construct in `constructs`. */
-  /** `method`: how the interaction term was built (seminr: two_stage, orthogonal, product_indicator; cSEM: two_stage). */
-  moderations: (ModerationSpec & { construct: number })[];
+  /** `method`: how the interaction term was built (seminr: two_stage, orthogonal, product_indicator; cSEM:
+   *  csem_scores, its own estimation of products of the construct scores, which is not the two-stage approach). */
+  moderations: (Omit<ModerationSpec, 'method'> & {
+    method?: ModerationSpec['method'] | 'csem_scores';
+    construct: number;
+  })[];
   /** Three-way interactions, with the index of their construct. */
   threeWay?: (ThreeWaySpec & { construct: number })[];
   /** Gaussian copula terms, with the index of their construct and the Cramér–von Mises normality test of the predictor's scores. */
