@@ -192,6 +192,60 @@ ps_pls_compare <- function(req_json, export = FALSE) {
   ))
 }
 
+#' MICOM with SmartPLS 3's conventions, in the shape of cSEM's testMICOM() result (first pair of
+#' groups). Step 2: c = cor(X w1, X w2) with X the pooled indicators standardised as a whole;
+#' p = share of permutations (group labels shuffled, groups re-estimated) with a smaller c.
+#' Step 3: the pooled model's scores; mean difference and log ratio of the variances (divided by
+#' n); p = share of permutations with an absolute difference at least as large.
+PS_MICOM_SMARTPLS <- c(
+  "micom_smartpls <- function(fit, data, gv, refit, pooled_fit, R) {",
+  "  W <- function(f) f$Estimates$Weight_estimates",
+  "  vars <- colnames(W(fit[[1]]))",
+  "  X <- scale(as.matrix(data[, vars]))",
+  "  step2 <- function(f) diag(stats::cor(X %*% t(W(f[[1]])), X %*% t(W(f[[2]]))))",
+  "  Y <- pooled_fit$Estimates$Construct_scores",
+  "  g <- data[[gv]]",
+  "  first <- sort(unique(g))[1:2]",
+  "  var_n <- function(y) mean((y - mean(y))^2)",
+  "  step3 <- function(g) {",
+  "    a <- g == first[1]",
+  "    b <- g == first[2]",
+  "    list(",
+  "      Mean = colMeans(Y[a, , drop = FALSE]) - colMeans(Y[b, , drop = FALSE]),",
+  "      Var = log(apply(Y[a, , drop = FALSE], 2, var_n)) - log(apply(Y[b, , drop = FALSE], 2, var_n))",
+  "    )",
+  "  }",
+  "  c0 <- step2(fit)",
+  "  s0 <- step3(g)",
+  "  perm_c <- list()",
+  "  perm_s <- list()",
+  "  for (u in seq_len(R)) {",
+  "    shuffled <- sample(g)",
+  "    d <- data",
+  "    d[[gv]] <- shuffled",
+  "    f <- try(refit(d), silent = TRUE)",
+  "    admissible <- !inherits(f, 'try-error') && all(vapply(f, function(x) !any(unclass(cSEM::verify(x))), TRUE))",
+  "    if (admissible) {",
+  "      perm_c[[length(perm_c) + 1]] <- step2(f)",
+  "    }",
+  "    perm_s[[length(perm_s) + 1]] <- step3(shuffled)",
+  "  }",
+  "  pc <- do.call(rbind, perm_c)",
+  "  pm <- do.call(rbind, lapply(perm_s, `[[`, 'Mean'))",
+  "  pv <- do.call(rbind, lapply(perm_s, `[[`, 'Var'))",
+  "  pair <- paste(first, collapse = '_')",
+  "  wrap <- function(stat, p) list(Test_statistic = setNames(list(stat), pair), P_value = list(none = setNames(list(p), pair)))",
+  "  list(",
+  "    Step2 = wrap(c0, colMeans(sweep(pc, 2, c0, '<'))),",
+  "    Step3 = list(",
+  "      Mean = wrap(s0$Mean, colMeans(sweep(abs(pm), 2, abs(s0$Mean), '>='))),",
+  "      Var = wrap(s0$Var, colMeans(sweep(abs(pv), 2, abs(s0$Var), '>=')))",
+  "    ),",
+  "    Information = list(Number_admissibles = nrow(pc), Total_runs = R)",
+  "  )",
+  "}"
+)
+
 ps_pls_groups <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   b <- ps_plsx_build(req)
@@ -209,19 +263,65 @@ ps_pls_groups <- function(req_json, export = FALSE) {
   gv <- ps_ident(c(names(b$inputs$data), "group"))[ncol(b$inputs$data) + 1]
   b$inputs$data[[gv]] <- gcol
   labels <- unlist(req$groupLabels)
+  # Conventions: cSEM's (default), or SmartPLS 3's: missing values replaced by each group's own
+  # means, MICOM step 2 on the pooled data standardised as a whole, step 3's variances divided by n
+  # (as Hair, Sarstedt, Ringle & Gudergan 2018, chapter 4, print them).
+  convention <- req$convention %||% "csem"
+  if (!identical(convention, "csem") && !identical(convention, "smartpls")) {
+    stop("Invalid group comparison convention in the request.")
+  }
+  smartpls <- convention == "smartpls"
   last <- length(b$body)
-  b$body[last] <- sub("\\)$", sprintf(", .id = \"%s\")", gv), b$body[last])
+  fit_call <- b$body[last]
+  b$body[last] <- sub("\\)$", sprintf(", .id = \"%s\")", gv), fit_call)
+  # Rows without a group are dropped before missing values are treated, so the group column is
+  # never mean-replaced into a group of its own, and no other column's mean counts those rows.
+  miss_at <- grep("^# Missing values", b$body)[1]
+  if (is.na(miss_at)) miss_at <- last
+  pre <- b$body[seq_len(miss_at - 1)]
+  treat <- b$body[seq.int(miss_at, last - 1)]
+  if (smartpls && identical(req$missing, "mean")) {
+    # (only the two lines of mean replacement change; the model definition etc. follow them)
+    stopifnot(identical(treat[1:2], ps_missing_code("mean")))
+    treat <- c(
+      "# Missing values: replaced by the indicator's mean within each group (as SmartPLS 3)",
+      sprintf("for (v in setdiff(names(data), \"%s\")) {", gv),
+      sprintf("  data[[v]] <- stats::ave(data[[v]], data$%s, FUN = function(x) {", gv),
+      "    x[is.na(x)] <- mean(x, na.rm = TRUE)",
+      "    x",
+      "  })",
+      "}",
+      treat[-(1:2)]
+    )
+  }
+  micom_lines <- if (smartpls) {
+    c(
+      "# MICOM as SmartPLS 3 prints it (Henseler, Ringle & Sarstedt 2016): step 2 correlates the",
+      "# composites of the first two groups' weights on the pooled data standardised as a whole;",
+      "# step 3 compares the scores of the pooled model, variances divided by n. Permutation p-values.",
+      sprintf("refit <- function(data) %s", sub("^fit <- ", "", b$body[last])),
+      sprintf("pooled_fit <- %s", sub("^fit <- ", "", fit_call)),
+      sprintf("set.seed(%d)", seed),
+      sprintf("micom <- micom_smartpls(fit, data, \"%s\", refit, pooled_fit, %d)", gv, R)
+    )
+  } else {
+    c(
+      "# MICOM (Henseler, Ringle & Sarstedt 2016): step 2, compositional invariance (c close to 1); step 3, equal means and variances.",
+      sprintf("set.seed(%d)  # (testMICOM needs an initialised random number generator)", seed),
+      sprintf("micom <- testMICOM(fit, .R = %d, .seed = %d, .verbose = FALSE)", R, seed)
+    )
+  }
   body <- c(
-    b$body[seq_len(last - 1)],
+    pre,
     sprintf("data <- data[!is.na(data$%s), ]", gv),
+    treat,
     sprintf("if (length(unique(data$%s)) < 2) stop(\"The grouping column has one group: the group comparison needs two or more.\")", gv),
     # (a text column's codes: 1..k, or the sorted values of a recoded column; ps_labelled is in R/regression.R)
     if (length(labels)) c(ps_labelled_lines(), sprintf("data$%s <- ps_labelled(data$%s, %s)", gv, gv, ps_q(labels))),
     "# One PLS model per group (cSEM's .id).",
     b$body[last],
-    "# MICOM (Henseler, Ringle & Sarstedt 2016): step 2, compositional invariance (c close to 1); step 3, equal means and variances.",
-    sprintf("set.seed(%d)  # (testMICOM needs an initialised random number generator)", seed),
-    sprintf("micom <- testMICOM(fit, .R = %d, .seed = %d, .verbose = FALSE)", R, seed),
+    if (smartpls) PS_MICOM_SMARTPLS,
+    micom_lines,
     "# Multigroup analysis: differences between the groups' parameters.",
     ps_cores_csem(req),
     sprintf(

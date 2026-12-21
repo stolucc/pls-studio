@@ -24,7 +24,7 @@ ps_regression <- function(req_json, export = FALSE) {
   wcol <- req$weights %||% ""
   cluster <- req$cluster %||% ""
   se <- req$se %||% "model"
-  if (!se %in% c("model", "HC0", "HC3", "cluster")) {
+  if (!se %in% c("model", "HC0", "HC3", "cluster", "observed")) {
     stop("Invalid standard-error choice in the request.")
   }
   if (se == "cluster" && !nzchar(cluster)) {
@@ -92,6 +92,9 @@ ps_regression <- function(req_json, export = FALSE) {
   if (y %in% zpreds) stop("The outcome cannot be a predictor.")
   if (zmod && nzchar(wcol)) stop("Weights are not available for zero-inflated and hurdle models.")
   own <- inflated || family %in% c("censored", "survival") || nzchar(slope)
+  if (se == "observed" && family != "binomial") {
+    stop("Standard errors from the observed information are offered for binomial models.")
+  }
   if (se != "model" && family == "ordinal") {
     stop("Robust standard errors are available for lm and glm models; ordinal models report their own.")
   }
@@ -394,6 +397,7 @@ ps_regression <- function(req_json, export = FALSE) {
     # (HC0: White's sandwich without small-sample correction, the robust ML standard errors of Mplus's MLR)
     if (se == "HC0" && !own_hc0) "# Heteroskedasticity-consistent (HC0, White) standard errors: the maximum-likelihood sandwich, as Mplus MLR.\nvc <- vcovHC(fit, type = \"HC0\"); ct <- coeftest(fit, vcov. = vc)",
     if (se == "cluster") sprintf("# Standard errors clustered by %s.\nvc <- vcovCL(fit, cluster = ~%s); ct <- coeftest(fit, vcov. = vc)", ps_comment(cluster), v[[cluster]]),
+    if (se == "observed") ps_observed_info_lines(link),
     if (durbin) PS_DURBIN_WATSON_LINES,
     if (length(blocks)) ps_block_lines(c(rhs_first, block_rhs), lhs, w),
     # (standardised coefficients and the part and partial correlations of an unweighted linear model)
@@ -1141,5 +1145,30 @@ ps_labelled_lines <- function() {
   c(
     "# A coded column as a factor with its category names (codes 1..k, or a recoded column's sorted values)",
     paste("ps_labelled <-", paste(deparse(ps_labelled, width.cutoff = 120L), collapse = "\n"))
+  )
+}
+
+#' Standard errors of a binomial glm from the observed information: the negative Hessian of the log-likelihood at the
+#' estimates, as SAS PROC LOGISTIC's Newton-Raphson reports them. glm reports the expected (Fisher) information; the
+#' two are the same for the logit link and differ for probit and cloglog.
+ps_observed_info_lines <- function(link) {
+  d2mu <- switch(link,
+    logit = "dmu * (1 - 2 * mu)",
+    probit = "-eta * dmu",
+    cloglog = "dmu * (1 - exp(eta))",
+    stop("Invalid link in the request.")
+  )
+  c(
+    "# Standard errors from the observed information (the Hessian of the log-likelihood, as SAS's Newton-Raphson);",
+    "# glm uses the expected information, which is the same for the logit link only.",
+    "X <- model.matrix(fit)[, !is.na(coef(fit)), drop = FALSE]",
+    "eta <- fit$linear.predictors",
+    "mu <- fit$fitted.values",
+    "dmu <- fit$family$mu.eta(eta)",
+    sprintf("d2mu <- %s", d2mu),
+    "V <- mu * (1 - mu)",
+    "wobs <- fit$prior.weights * (dmu^2 / V - (fit$y - mu) * (d2mu / V - dmu^2 * (1 - 2 * mu) / V^2))",
+    "vc <- solve(crossprod(X, X * wobs))",
+    "ct <- coeftest(fit, vcov. = vc)"
   )
 }

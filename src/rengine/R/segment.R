@@ -319,9 +319,17 @@ ps_fimix <- function(req_json, export = FALSE) {
   cv <- b$n$cv
   ends <- unique(vapply(req$model$paths, function(p) p$to, ""))
   intercepts <- !identical(req$intercepts, FALSE)
+  # Conventions: flexmix's (default; scores standardised with n - 1, error variances
+  # sum(w r^2) / mean(w) / (n - p)), or SmartPLS 3's, which are Hahn et al.'s (2002) M-step: scores
+  # standardised with n, error variances the weighted ML estimate sum(w r^2) / sum(w).
+  convention <- req$convention %||% "flexmix"
+  if (!identical(convention, "flexmix") && !identical(convention, "smartpls")) stop("Invalid FIMIX settings.")
+  smartpls <- convention == "smartpls"
+  driver <- if (smartpls) "FLXMRml" else "FLXMRglm"
   eqs <- vapply(ends, function(t) {
     sprintf(
-      "FLXMRglm(%s ~ %s%s)",
+      "%s(%s ~ %s%s)",
+      driver,
       cv[[t]],
       paste(unique(vapply(Filter(function(p) p$to == t, req$model$paths), function(p) cv[[p$from]], "")), collapse = " + "),
       if (intercepts) "" else " - 1"
@@ -332,6 +340,22 @@ ps_fimix <- function(req_json, export = FALSE) {
     "suppressPackageStartupMessages(library(flexmix))",
     "# The global model's standardised construct scores.",
     "scores <- as.data.frame(cSEM::getConstructScores(fit)$Construct_scores)",
+    if (smartpls) {
+      c(
+        "# As SmartPLS 3: scores standardised with divisor n.",
+        "scores <- as.data.frame(lapply(scores, function(s) (s - mean(s)) / sqrt(mean((s - mean(s))^2))))",
+        "# A Gaussian regression whose error variance is the weighted ML estimate (Hahn et al. 2002).",
+        "FLXMRml <- function(formula) {",
+        "  z <- FLXMRglm(formula)",
+        "  z@fit <- function(x, y, w, component) {",
+        "    fit <- lm.wfit(x, y, w = w)",
+        "    sigma <- sqrt(sum(w * fit$residuals^2) / sum(w))",
+        "    z@defineComponent(para = list(coef = coef(fit), df = ncol(x) + 1, sigma = sigma))",
+        "  }",
+        "  z",
+        "}"
+      )
+    },
     if (intercepts) {
       "# One regression per endogenous construct, sharing the segments; segment-specific intercepts let segments differ in level too."
     } else {

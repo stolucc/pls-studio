@@ -136,12 +136,15 @@ export const compareScriptR = (
   seed: number,
 ) => rScript('ps_pls_compare', { ...base(data, spec, options), alternative, seed }, 'cSEM');
 
-function groupsRequest(
-  data: Dataset,
-  spec: ModelSpec,
-  options: PlsOptions,
-  g: { group: string; approaches: MgaApproach[]; samples: number; seed: number },
-) {
+/** The group comparison's settings; convention 'smartpls' follows SmartPLS 3 (see ps_pls_groups). */
+export interface GroupsConfig {
+  group: string;
+  approaches: MgaApproach[];
+  samples: number;
+  seed: number;
+  convention?: 'csem' | 'smartpls';
+}
+function groupsRequest(data: Dataset, spec: ModelSpec, options: PlsOptions, g: GroupsConfig) {
   const req = base(data, spec, options);
   const j = data.names.indexOf(g.group);
   if (j < 0) throw new Error('The grouping column is not in the dataset.');
@@ -160,7 +163,7 @@ export async function groupsR(
   data: Dataset,
   spec: ModelSpec,
   options: PlsOptions,
-  g: { group: string; approaches: MgaApproach[]; samples: number; seed: number },
+  g: GroupsConfig,
 ): Promise<GroupsResult> {
   const raw = await rCall<Record<string, any>>(
     'ps_pls_groups',
@@ -199,7 +202,7 @@ export const groupsScriptR = (
   data: Dataset,
   spec: ModelSpec,
   options: PlsOptions,
-  g: { group: string; approaches: MgaApproach[]; samples: number; seed: number },
+  g: GroupsConfig,
 ) => rScript('ps_pls_groups', groupsRequest(data, spec, options, g), 'cSEM');
 
 /** CTA-PLS conventions: covariance divisor and interval (SmartPLS 3 uses N and the bootstrap mean). */

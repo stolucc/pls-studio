@@ -90,3 +90,36 @@ it('data with one group left: refused in words, not cSEM’s "NAs are not allowe
     'The grouping column has one group: the group comparison needs two or more.',
   );
 }, 300_000);
+
+// With mean replacement, a row without a group was mean-replaced before rows without a group were
+// dropped, so its group code became a fractional "group" of its own. Rows without a group are now
+// dropped first, under both conventions.
+it('a row without a group is left out, not mean-replaced into a group of its own', async () => {
+  const g = data.names.indexOf('g');
+  const cols = data.cols.map((c, j) => {
+    const copy = Float64Array.from(c);
+    if (j === g) copy[0] = copy[1] = NaN;
+    if (j === 0) copy[2] = NaN; // a missing indicator, replaced by a mean
+    return copy;
+  });
+  const withGaps: Dataset = { ...data, cols };
+  const n = data.cols[0].length;
+  for (const convention of ['csem', 'smartpls'] as const) {
+    const r = await groupsR(
+      withGaps,
+      spec,
+      { ...options, missing: 'mean' },
+      {
+        ...groups,
+        approaches: ['Chin'],
+        samples: 20,
+        convention,
+      },
+    );
+    expect(r.groups.map((x) => x.group).sort(), convention).toEqual(['high', 'low']);
+    expect(
+      r.groups.reduce((s, x) => s + x.n, 0),
+      convention,
+    ).toBe(n - 2);
+  }
+}, 900_000);

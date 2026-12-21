@@ -228,7 +228,9 @@ function RegressionOptionsForm({
               family,
               link: family === 'ordinal' ? 'logistic' : 'logit',
               trials: family === 'binomial' ? o.trials : '',
-              ...(own ? { se: 'model', cluster: '' } : {}),
+              ...(own || (o.se === 'observed' && family !== 'binomial')
+                ? { se: 'model', cluster: '' }
+                : {}),
             });
           }}
         >
@@ -600,7 +602,17 @@ function RegressionOptionsForm({
               {isZeroModel(o) ? 'Robust (HC0, sandwich)' : 'Robust (HC0, White; as Mplus MLR)'}
             </option>
             {!ownSe(o) && <option value="cluster">Cluster-robust</option>}
+            {o.family === 'binomial' && (
+              <option value="observed">Observed information (as SAS)</option>
+            )}
           </select>
+          {o.se === 'observed' && (
+            <div className="hint">
+              The Hessian of the log-likelihood, as SAS PROC LOGISTIC’s Newton–Raphson. glm’s
+              model-based errors use the expected information; the two agree for the logit link and
+              differ for probit and cloglog.
+            </div>
+          )}
         </div>
       </div>
       {o.se === 'cluster' && (
@@ -924,6 +936,7 @@ const VUONG_VERSION = { raw: 'Raw', aic: 'AIC-corrected', bic: 'BIC-corrected' }
 function robustSeName(se: string) {
   if (se === 'HC3') return 'Heteroskedasticity-consistent (HC3)';
   if (se === 'HC0') return 'Heteroskedasticity-consistent (HC0, White; Mplus MLR)';
+  if (se === 'observed') return 'Observed-information';
   return 'Cluster-robust';
 }
 
@@ -1307,7 +1320,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
           link: name(raw.link, 20) || 'logit',
           trials: name(raw.trials),
           weights: name(raw.weights),
-          se: oneOf(raw.se, ['model', 'HC0', 'HC3', 'cluster'] as const, 'model'),
+          se: oneOf(raw.se, ['model', 'HC0', 'HC3', 'cluster', 'observed'] as const, 'model'),
           cluster: name(raw.cluster),
           plot: name(raw.plot),
           // (the options of censored, inflated, multinomial and survival models only when set)
@@ -1353,6 +1366,8 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
     )
       return `“${o.outcome}” is a text column: choose ordinal or multinomial regression${levels.length === 2 ? ', or logistic regression (its second level counts as the event)' : ''}.`;
     if (o.se === 'cluster' && !o.cluster) return 'Choose the cluster column.';
+    if (o.se === 'observed' && o.family !== 'binomial')
+      return 'Observed-information standard errors are offered for binomial models.';
     if (o.se !== 'model' && o.family === 'ordinal')
       return 'Robust standard errors apply to linear and generalised linear models; choose model-based errors for ordinal models.';
     if ((o.se === 'HC3' || o.se === 'cluster') && ownSe(o))

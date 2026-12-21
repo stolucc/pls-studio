@@ -924,12 +924,14 @@ export interface FimixOptions {
   to: number;
   nrep: number;
   intercepts: boolean;
+  convention: 'flexmix' | 'smartpls';
 }
 const fimixInput = (o: FimixOptions, ctx: AnalysisCtx) => ({
   classes: range(1, o.to),
   nrep: o.nrep,
   seed: ctx.settings.seed,
   intercepts: o.intercepts,
+  convention: o.convention,
 });
 
 export const fimixAnalysis: AnalysisType<FimixOptions, FimixResult> = {
@@ -937,13 +939,15 @@ export const fimixAnalysis: AnalysisType<FimixOptions, FimixResult> = {
   title: 'FIMIX-PLS',
   sub: 'unobserved segments with their own structural paths (flexmix)',
   group: SEG_GROUP,
-  defaults: () => ({ to: 4, nrep: 10, intercepts: true }),
+  defaults: () => ({ to: 4, nrep: 10, intercepts: true, convention: 'flexmix' }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
           to: clampNum(raw.to, 2, 8, 4, true),
           nrep: clampNum(raw.nrep, 1, 100, 10, true),
           intercepts: raw.intercepts !== false,
+          // Cards saved before the option existed keep flexmix's conventions.
+          convention: raw.convention === 'smartpls' ? 'smartpls' : 'flexmix',
         }
       : null,
   Options: ({ options: o, set, ctx, disabled }) => (
@@ -994,6 +998,27 @@ export const fimixAnalysis: AnalysisType<FimixOptions, FimixResult> = {
           </span>
         </span>
       </label>
+      <div className="field">
+        <label htmlFor="fx-convention">Conventions</label>
+        <select
+          id="fx-convention"
+          className="select"
+          value={o.convention}
+          onChange={(e) =>
+            set({ ...o, convention: e.target.value === 'smartpls' ? 'smartpls' : 'flexmix' })
+          }
+        >
+          <option value="flexmix">flexmix</option>
+          <option value="smartpls">As SmartPLS 3 (Hahn et al.’s ML error variances)</option>
+        </select>
+      </div>
+      {o.convention === 'smartpls' && (
+        <div className="hint">
+          Construct scores standardised with n, and each segment’s error variance the weighted
+          maximum-likelihood estimate Σwr² / Σw, as in Hahn et al.’s (2002) M-step and SmartPLS 3
+          (Hair, Sarstedt, Ringle &amp; Gudergan 2018, chapter 5). flexmix divides by n − p.
+        </div>
+      )}
       <div className="hint">
         Seed {ctx.settings.seed} (Model settings); flexmix, best of the starts per number of
         segments. Global model: cSEM{heldNote(ctx, false) ? ` with ${heldNote(ctx, false)}` : ''}.

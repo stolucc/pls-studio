@@ -521,8 +521,27 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       { label: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)' },
       {
         label:
-          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapters 2 and 3',
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapters 2 to 5',
       },
+    ],
+  },
+  'rengine/textbook': {
+    title: 'Printed textbook and documented worked examples',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats', 'psych', 'irr', 'ivreg'],
+    sources: [
+      { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
+      {
+        label:
+          'Wikipedia, “Cohen’s kappa” and “Fleiss’ kappa”, worked examples (retrieved 2026-12-21)',
+      },
+      { label: 'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (printed output)' },
+      {
+        label:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., ch. 15: Wooldridge’s Examples 15.1, 15.5 and 15.8',
+      },
+      { label: 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 4.8' },
     ],
   },
   'rengine/barcomb': {

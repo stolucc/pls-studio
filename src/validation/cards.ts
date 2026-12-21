@@ -68,7 +68,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['engine/parcels'],
     note: 'Fit against plain lavaan on the parcels, the spread over allocations against semTools::parcelAllocation (scripts/validation/parcels.R).',
   },
-  screen: ft('rengine/screen::distributions', 'analyses/cards'),
+  screen: ft(
+    'rengine/screen::distributions',
+    'analyses/cards',
+    'rengine/textbook::Mahalanobis distances reproduce Tabachnick',
+  ),
   explore: {
     examples: ['nortest-toothgrowth'],
     features: [
@@ -305,7 +309,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kappa': {
     title: 'Cohen’s kappa',
     examples: ['psych-kappa-cohen', 'psych-kappa-cohen-nonsymmetric'],
-    features: ['rengine/tests::intraclass'],
+    features: ['rengine/tests::intraclass', 'rengine/textbook::Cohen’s kappa of the documented'],
   },
   'reliability:scale:bayes': {
     title: 'Bayesian scale reliability: α, λ2, ω, glb with credible intervals (Bayesrel)',
@@ -316,7 +320,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:fleiss': {
     title: 'Fleiss’ kappa and Conger’s exact kappa (irr)',
     examples: ['irr-fleiss-diagnoses'],
-    features: ['rengine/agreement::Fleiss'],
+    features: ['rengine/agreement::Fleiss', 'rengine/textbook::Fleiss’ kappa of the documented'],
   },
   'reliability:kripp': {
     title: 'Krippendorff’s alpha with a bootstrap interval (irr)',
@@ -336,7 +340,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'reliability:blandaltman': {
     title: 'Bland–Altman limits of agreement',
-    features: ['rengine/tests::Bland'],
+    features: ['rengine/tests::Bland', 'rengine/textbook::Bland–Altman limits at 2 SD'],
   },
   bttest: {},
   'bttest:independent': {
@@ -421,7 +425,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
   'regression:binomial:cloglog': {
     title: 'Binomial, complementary log-log link',
-    features: ['rengine/regression::cloglog'],
+    features: ['rengine/regression::cloglog', 'rengine/textbook::Example 39.11'],
     note: 'glm(binomial("cloglog")) on ?menarche (scripts/validation/regression_links.R).',
   },
   'regression:poisson': {
@@ -1086,7 +1090,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   compare: { examples: ['seminr-mobi-compare'], features: ['rengine/plsx::model comparison'] },
   mga: {
     examples: ['csem-gender'],
-    features: ['rengine/plsx::MICOM'],
+    features: ['rengine/plsx::MICOM', 'rengine/published::reproduces SmartPLS’s MICOM'],
     note: 'Permutation p-values are random and not compared; their deterministic parts are.',
   },
   plsmultilevel: {
@@ -1105,7 +1109,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   minsample: ex('seminr-corprep-minsample'),
   rebus: { features: ['rengine/segment::REBUS'] },
   pathmox: ft('rengine/pathmox'),
-  fimix: ft('rengine/fimix'),
+  fimix: {
+    features: ['rengine/fimix', 'rengine/published::one-segment FIMIX-PLS'],
+  },
   pos: {
     examples: ['plspm-pos'],
     features: ['rengine/pos'],
@@ -1221,7 +1227,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
     examples: ['ivreg-kmenta'],
-    features: ['rengine/endo::instrumental variables'],
+    features: [
+      'rengine/endo::instrumental variables',
+      'rengine/textbook::2SLS reproduces Wooldridge',
+    ],
   },
   'endo:copula': { title: 'Gaussian copula', features: ['rengine/endo::Gaussian copula'] },
   'endo:het': {
@@ -1375,7 +1384,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:pls:quadratic': {
     title: 'Quadratic effects',
-    features: ['rengine/quadratic'],
+    features: ['rengine/quadratic', 'rengine/published::quadratic effect'],
     note: 'Recovery of a known curvature, and the R engine against the built-in.',
   },
   'model:pls:interaction': {
@@ -1464,7 +1473,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:information:expected': {
     title: 'CB-SEM, standard errors from the expected information (lavaan’s default for ML)',
     examples: ['lavaan-hs', 'lavaan-poldem'],
-    note: 'Not verified independently yet: the lavaan tutorial is the package’s own output; needs a LISREL or EQS printout with standard errors.',
+    features: ['examples/raykov2006::ch. 4: tau-equivalence by equality constraints'],
   },
   'model:cbsem:pooledWithin': {
     title:
@@ -1589,12 +1598,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:estimator:RML': { title: 'CB-SEM, robust ML (rsem)', features: ['rengine/rsem'] },
   'model:missing:mean': {
     title: 'Missing values: mean replacement (PLS)',
-    features: ['rengine/pls::reproduces the reference'],
+    features: [
+      'rengine/pls::reproduces the reference',
+      'rengine/published::reproduces the path coefficients, R², total effects and f² of chapter 6',
+    ],
     note: 'corp_rep with its −99 codes (pls_seminr_corp_rep).',
   },
   'model:missing:casewise': {
     title: 'Missing values: listwise deletion',
-    features: ['rengine/lavaan'],
+    features: ['rengine/lavaan', 'rengine/published::full-data paths (Advanced Issues chapter 5)'],
   },
   'model:missing:fiml': {
     title: 'Missing values: FIML',
@@ -1759,7 +1771,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:quadratic': {
     title: 'Quadratic effects',
-    features: ['engine/quadratic', 'rengine/quadratic'],
+    features: ['engine/quadratic', 'rengine/quadratic', 'rengine/published::quadratic effect'],
   },
   'builtin:categorical': {
     title: 'Categorical exogenous variables (dummy composites)',

@@ -164,14 +164,25 @@ describe('PLS-SEM assessment cards', () => {
   });
 
   it('group by a column outside the model with few values', () => {
-    expect(groupsAnalysis.blocked({ group: 'g', approaches: ['Henseler'] }, ctx())).toBeNull();
-    expect(groupsAnalysis.blocked({ group: 'a1', approaches: ['Henseler'] }, ctx())).toContain(
-      'not a grouping column',
-    );
-    expect(groupsAnalysis.blocked({ group: 'g', approaches: [] }, ctx())).toContain('at least one');
+    expect(
+      groupsAnalysis.blocked({ group: 'g', approaches: ['Henseler'], convention: 'csem' }, ctx()),
+    ).toBeNull();
+    expect(
+      groupsAnalysis.blocked({ group: 'a1', approaches: ['Henseler'], convention: 'csem' }, ctx()),
+    ).toContain('not a grouping column');
+    expect(
+      groupsAnalysis.blocked({ group: 'g', approaches: [], convention: 'csem' }, ctx()),
+    ).toContain('at least one');
     expect(
       groupsAnalysis.parseOptions({ group: 'g', approaches: ['Chin', 'Evil', 'Chin'] }),
-    ).toEqual({ group: 'g', approaches: ['Chin'] });
+    ).toEqual({ group: 'g', approaches: ['Chin'], convention: 'csem' });
+    expect(
+      groupsAnalysis.parseOptions({ group: 'g', approaches: ['Chin'], convention: 'smartpls' }),
+    ).toEqual({ group: 'g', approaches: ['Chin'], convention: 'smartpls' });
+    expect(
+      groupsAnalysis.parseOptions({ group: 'g', approaches: ['Chin'], convention: 'evil' })
+        ?.convention,
+    ).toBe('csem');
   });
 
   it('examples open the right card', () => {
@@ -231,7 +242,7 @@ describe('the group comparison view', () => {
     const html = renderToStaticMarkup(
       <groupsAnalysis.View
         result={result}
-        options={{ group: 'g', approaches: ['Henseler'] }}
+        options={{ group: 'g', approaches: ['Henseler'], convention: 'csem' }}
         current
       />,
     );

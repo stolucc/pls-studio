@@ -68,10 +68,18 @@ describe('segmentation cards', () => {
     expect(rebusAnalysis.blocked({ from: 4, to: 3 }, ctx())).toContain('must not exceed');
     expect(
       fimixAnalysis.blocked(
-        { to: 3, nrep: 5, intercepts: true },
+        { to: 3, nrep: 5, intercepts: true, convention: 'flexmix' },
         ctx({ settings: { ...DEFAULT_SETTINGS, method: 'cbsem' } }),
       ),
     ).toContain('PLS-SEM');
+  });
+
+  it('FIMIX-PLS: saved cards keep flexmix’s conventions; SmartPLS’s reach the request', () => {
+    expect(fimixAnalysis.parseOptions({ to: 3, nrep: 5 })?.convention).toBe('flexmix');
+    expect(fimixAnalysis.parseOptions({ to: 3, convention: 'smartpls' })?.convention).toBe(
+      'smartpls',
+    );
+    expect(fimixAnalysis.parseOptions({ to: 3, convention: 'evil' })?.convention).toBe('flexmix');
   });
 
   it('PATHMOX segments by columns outside the model with few values, validated from files', () => {

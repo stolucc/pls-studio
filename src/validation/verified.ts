@@ -56,7 +56,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: the ten largest Mahalanobis distances (printed, SPSS REGRESSION OUTLIERS(MAHAL)) (added 2026-12-21)',
-        test: 'src/rengine/regression.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
   },
@@ -1190,6 +1190,28 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
   },
+  fimix: {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5: FIMIX-PLS of the extended corporate reputation model on the 336 complete cases, the one-segment solution of Exhibit 5.10 (LnL −1,406.86, 17 parameters, AIC 2,847.72, AIC3 2,864.72, AIC4 2,881.72, BIC 2,912.61, CAIC 2,929.61, MDL5 3,308.18) with the card’s SmartPLS conventions, and Exhibit 5.15’s full-data paths (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Conventions: flexmix (default; scores standardised with n − 1, error variances Σwr² / mean(w) / (n − p)) or as SmartPLS 3 (scores standardised with n, the weighted ML error variance Σwr² / Σw of Hahn et al.’s M-step); flexmix’s give LnL −1,404.89 for the printed −1,406.86. Solutions with two or more segments start at random (the book says readers’ values will differ) and are not compared; their criteria use the same formulas, which reproduce every value of Exhibit 5.10 from its LnL with (K − 1) + 17K parameters.',
+  },
+  mga: {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 4: SmartPLS 3’s MICOM and permutation test of the extended corporate reputation model by service type, Exhibit 4.11 (c, e.g. QUAL .961, PERF .979), Exhibit 4.12 (mean differences, e.g. ATTR −.064; log variance ratios, e.g. CSOR −.106) and Exhibit 4.14 (both groups’ 13 path coefficients, e.g. CUSA → CUSL .599 and .440), with the card’s “as SmartPLS 3” conventions (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Conventions: cSEM (default; missing values replaced by the overall means, each group standardised separately for MICOM step 2, variances divided by n − 1) or as SmartPLS 3 (missing values replaced by each group’s means, step 2 on the pooled data standardised as a whole, step 3 variances divided by n). The book does not state these conventions; they are the ones that reproduce its printed output (cSEM’s give LIKE → CUSL .204 and .425 for the printed .205 and .424, and variance differences .0035 larger). Permutation p-values are random and not compared.',
+  },
   cta: {
     verified: [
       {
@@ -1450,6 +1472,97 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Hair et al. (2021), PLS-SEM Using R, section 8.7: the two-stage interaction CUSA × SC → CUSL −.071 and CUSA → CUSL .467, the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'endo:iv': {
+    verified: [
+      {
+        citation:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15, the printed output of Wooldridge’s Examples 15.1, 15.5 and 15.8 (MROZ, 428 working women): educ instrumented by fatheduc .0592 (SE .035), constant .441 (.446); 2SLS with motheduc and fatheduc, exper and exper² exogenous, every coefficient and SE to 7 digits; Sargan n·R² .3780714 (p .5386372) (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:binomial:cloglog': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (complementary log-log model for interval-censored survival times; Prentice & Gloeckler 1978, Allison 1982): flour beetles by day, sex and concentration as frequency-weighted beetle-days; every estimate (day1 −3.9314, sex −.5651, conc 3.0918, days 2–13) and, with observed-information standard errors, every printed SE (.2934, .1141, .2288) (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the expected information (glm’s, the default) or the observed (“Observed information (as SAS)”; SAS’s Newton–Raphson). They agree for the logit link and differ for probit and cloglog: conc .2312 against .2288 here.',
+  },
+  'reliability:kappa': {
+    verified: [
+      {
+        citation:
+          'Wikipedia, “Cohen’s kappa” (retrieved 2026-12-21): the three 2 × 2 tables worked by hand, κ .4 (20, 5, 10, 15), .1304 (45, 15, 25, 15) and .2593 (25, 35, 5, 35) (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Weighted κ with squared (psych’s default) or linear distances, or a weight matrix. The weighted κ has no independent worked example here yet.',
+  },
+  'reliability:fleiss': {
+    verified: [
+      {
+        citation:
+          'Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects rated by 14 raters into 5 categories, κ .210 (P̄ .378, P̄e .213). Conger’s exact κ is not checked: the example gives counts, not which rater gave which rating (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:blandaltman': {
+    verified: [
+      {
+        citation:
+          'Bland & Altman (1986), Lancet i: 307–310, Table 1 (PEFR, 17 subjects, first readings): mean difference −2.1, s 38.8, limits at 2 SD −79.7 and 75.5, the bias’s 95% interval −22.0 to 17.8 (t 2.12 on 16 df), and the limits’ intervals −114.3 to −45.1 and 40.9 to 110.1 (SE √(3s²/n) = 16.3). The paper rounds −2.1 and 38.8 before the limits, so those sit up to .17 from the unrounded values (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Limits at 1.96 SD (the default; Bland & Altman 1999) or 2 SD (Bland & Altman 1986). Not offered: the exact intervals of the limits (Carkeet 2015, tolerance factors), limits for repeated measurements per subject, and limits that change with the magnitude (regression of the differences on the means, Bland & Altman 1999).',
+  },
+  'model:missing:mean': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, chapters 4 to 8: corp_rep_data with its −99 codes replaced by the item means (seminr’s mean_replacement); every printed loading, reliability, path, R², total effect and f² reproduced in seminr, cSEM and the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Mean replacement as seminr and SmartPLS do it: each item’s mean over the non-missing cases. In multigroup analyses SmartPLS replaces with each group’s means (the MGA card’s SmartPLS convention).',
+  },
+  'model:missing:casewise': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5, Exhibit 5.15: casewise deletion of corp_rep_data leaves 336 cases, and all 13 full-data paths are reproduced (cSEM) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'model:pls:quadratic': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2, nonlinear effects: the quadratic effect of CUSA on CUSL, two-stage, path weighting, mean replacement, CUSL = 0.467 · CUSA − 0.046 · CUSA² (Exhibit 2.23) (seminr) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Two-stage (the default), orthogonalising and product-indicator terms, as for interactions. cSEM squares the construct scores within its own estimation: .4654 and −.0462 on the same model. The book’s bootstrap p (.055) and BCa interval (−.093, .001) come from random resamples and are not checked.',
+  },
+  'builtin:quadratic': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: CUSA → CUSL .467 and CUSA² → CUSL −.046, two-stage, the built-in engine (added 2026-12-21)',
         test: 'src/rengine/published.webr.test.ts',
       },
     ],
@@ -1881,6 +1994,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
+  },
+  'model:cbsem:information:expected': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4: Mplus’s standard errors of the tau-equivalent model fitted to a covariance matrix (the expected information, Mplus’s default for matrix input): residual SEs .021, .024, .035, .030, .032 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Expected information (lavaan’s default for ML, and Mplus’s for a covariance matrix) or observed (Mplus’s default for raw data; Byrne’s tables, the “Standard errors” setting).',
   },
   'model:cbsem:rls': {
     verified: [

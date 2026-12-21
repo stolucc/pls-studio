@@ -1,0 +1,330 @@
+// Statistics checked against printed textbook or documented worked examples, one source per test: the data as
+// printed (or a package's copy of the same data) and the numbers to the printed digit. Each test's source is named
+// in its comment and in src/validation/verified.ts. Run with npm run test:webr.
+
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { DataInfo } from '../model/project';
+import type { Dataset } from '../engine/types';
+import { computeColumn } from '../data/compute';
+import { PACKAGE_EXAMPLES } from '../examples/packages';
+import { exampleTestData } from '../examples/testData';
+import { near } from '../validation/record';
+import { rCall } from './bridge';
+import { endoR, type EndoInput } from './endo';
+import { regressionR, regressionScriptR, type RegressionInput } from './regression';
+import { screenR } from './screen';
+import { reliabilityR } from './tests';
+import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
+
+beforeAll(startTestRuntime);
+afterAll(stopTestRuntime);
+
+type Frame = { names: string[]; cols: number[][]; categories: Record<string, string[]> };
+const data = (f: Frame): Dataset => ({
+  names: f.names,
+  cols: f.cols.map((c) => Float64Array.from(c)),
+  ...(Object.keys(f.categories ?? {}).length ? { categories: f.categories } : {}),
+});
+const close = (a: number | null | undefined, b: number, what: string) =>
+  near(what, a ?? NaN, b, 1e-8 * Math.max(1, Math.abs(b)));
+const pkgData = async (pkg: 'sampleSelection', name: string): Promise<Dataset> => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: pkg, name, na: [] },
+    pkg,
+  );
+  return {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+};
+const endoBase: EndoInput = {
+  method: 'iv',
+  outcome: '',
+  exogenous: [],
+  endogenous: [],
+  instruments: [],
+  hetRegressors: [],
+  hmTypes: [],
+  selection: { outcome: '', regressors: [] },
+  heckmanMethod: '2step',
+  boot: { samples: 200, seed: 1, confidence: 0.95 },
+};
+
+// Wikipedia, “Cohen’s kappa” (retrieved 2026-12-21): three 2 × 2 tables worked by hand (rows reader A, columns
+// reader B, Yes then No): κ .4, .1304 and .2593.
+it('Cohen’s kappa of the documented 2 × 2 examples', async () => {
+  const raters = (yy: number, yn: number, ny: number, nn: number) => {
+    const a: number[] = [];
+    const b: number[] = [];
+    const add = (k: number, x: number, y: number) => {
+      for (let i = 0; i < k; i++) {
+        a.push(x);
+        b.push(y);
+      }
+    };
+    add(yy, 1, 1);
+    add(yn, 1, 0);
+    add(ny, 0, 1);
+    add(nn, 0, 0);
+    return data({ names: ['a', 'b'], cols: [a, b], categories: {} });
+  };
+  const kappa = async (d: Dataset) =>
+    (await reliabilityR(d, { type: 'kappa', vars: ['a', 'b'], confidence: 0.95 })).kappa!.est;
+  near('simple example', await kappa(raters(20, 5, 10, 15)), 0.4, 1e-9);
+  near('same percentages, table 1', await kappa(raters(45, 15, 25, 15)), 0.1304, 0.00005);
+  near('same percentages, table 2', await kappa(raters(25, 35, 5, 35)), 0.2593, 0.00005);
+}, 600_000);
+
+// Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects, 14 raters each, 5 categories,
+// given as counts per subject; κ = .210 (P̄ .378, P̄e .213). Fleiss’ κ does not depend on which rater gave
+// which rating, so the counts are spread over 14 rater columns in order.
+it('Fleiss’ kappa of the documented worked example', async () => {
+  const counts = [
+    [0, 0, 0, 0, 14],
+    [0, 2, 6, 4, 2],
+    [0, 0, 3, 5, 6],
+    [0, 3, 9, 2, 0],
+    [2, 2, 8, 1, 1],
+    [7, 7, 0, 0, 0],
+    [3, 2, 6, 3, 0],
+    [2, 5, 3, 2, 2],
+    [6, 5, 2, 1, 0],
+    [0, 2, 2, 3, 7],
+  ];
+  const names = Array.from({ length: 14 }, (_, r) => `r${r + 1}`);
+  const cols = names.map(() => [] as number[]);
+  for (const row of counts) {
+    const ratings = row.flatMap((k, cat) => Array.from({ length: k }, () => cat + 1));
+    ratings.forEach((v, r) => cols[r].push(v));
+  }
+  const f = await reliabilityR(data({ names, cols, categories: {} }), {
+    type: 'fleiss',
+    vars: names,
+    confidence: 0.95,
+  });
+  near('Fleiss’ κ', f.fleiss!.kappa, 0.21, 0.0005);
+}, 600_000);
+
+// Bland & Altman (1986), Lancet i: 307-310, Table 1: peak expiratory flow (l/min) of 17 subjects, first
+// reading on the large Wright meter and on the mini Wright meter. The paper: mean difference −2.1, s 38.8,
+// limits at 2 SD −79.7 and 75.5; t = 2.12 on 16 df; the bias's interval −22.0 to 17.8, the limits' (SE 16.3)
+// −114.3 to −45.1 and 40.9 to 110.1. The paper works from the rounded −2.1 and 38.8, so its limits and
+// their intervals sit up to .17 from the unrounded values: the check allows .2 there.
+
+it('Bland–Altman limits at 2 SD and their intervals, as Bland & Altman (1986)', async () => {
+  const wright = [
+    494, 395, 516, 434, 476, 557, 413, 442, 650, 433, 417, 656, 267, 478, 178, 423, 427,
+  ];
+  const mini = [
+    512, 430, 520, 428, 500, 600, 364, 380, 658, 445, 432, 626, 260, 477, 259, 350, 451,
+  ];
+  const pefr = data({ names: ['wright', 'mini'], cols: [wright, mini], categories: {} });
+  const b = await reliabilityR(pefr, {
+    type: 'blandaltman',
+    vars: ['wright', 'mini'],
+    confidence: 0.95,
+    limitMultiplier: 2,
+  });
+  expect(b.limitMultiplier).toBe(2);
+  near('mean difference', b.bias!, -2.1, 0.05);
+  near('s', b.sd!, 38.8, 0.05);
+  near('bias CI low', b.biasCiLow!, -22.0, 0.06);
+  near('bias CI high', b.biasCiHigh!, 17.8, 0.06);
+  near('lower limit', b.lower!, -79.7, 0.2);
+  near('upper limit', b.upper!, 75.5, 0.2);
+  near('lower limit CI low', b.lowerCi![0], -114.3, 0.2);
+  near('lower limit CI high', b.lowerCi![1], -45.1, 0.2);
+  near('upper limit CI low', b.upperCi![0], 40.9, 0.2);
+  near('upper limit CI high', b.upperCi![1], 110.1, 0.2);
+  // Exactly: mean ± 2 s, and the limits' standard error √(3s²/n) = 16.3.
+  close(b.lower, b.bias! - 2 * b.sd!, 'lower = mean − 2 s');
+  near('limit SE', (b.lowerCi![1] - b.lowerCi![0]) / 2 / 2.119905, 16.3, 0.05);
+  // The default: 1.96 SD (Bland & Altman 1999).
+  const d = await reliabilityR(pefr, {
+    type: 'blandaltman',
+    vars: ['wright', 'mini'],
+    confidence: 0.95,
+  });
+  close(d.upper, d.bias! + 1.96 * d.sd!, 'upper = mean + 1.96 s');
+  expect(d.limitMultiplier).toBe(1.96);
+}, 600_000);
+
+// SAS/STAT User's Guide, PROC LOGISTIC, Example 39.11 (“Complementary Log-Log Model for Interval-Censored Survival
+// Times”; Prentice & Gloeckler 1978, Allison 1982): flour beetles at four concentrations by sex, the day each one died
+// (14: alive after 13 days), one row per beetle and day at risk, as frequencies. SAS fits LINK=CLOGLOG by
+// Newton–Raphson, whose standard errors are the observed information's; glm's are the expected information's.
+it('cloglog with observed-information standard errors reproduces SAS PROC LOGISTIC Example 39.11', async () => {
+  const deaths = [
+    [3, 0, 7, 1, 5, 0, 4, 2],
+    [11, 2, 10, 5, 8, 4, 10, 7],
+    [10, 4, 11, 11, 11, 6, 8, 15],
+    [7, 8, 16, 10, 15, 6, 14, 9],
+    [4, 9, 3, 5, 4, 3, 8, 3],
+    [3, 3, 2, 1, 2, 1, 2, 4],
+    [2, 0, 1, 0, 1, 1, 1, 1],
+    [1, 0, 0, 1, 1, 4, 0, 1],
+    [0, 0, 1, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 1, 1],
+    [0, 0, 0, 0, 1, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0, 0],
+    [101, 126, 19, 47, 7, 17, 2, 4],
+  ];
+  const sexOf = [1, 2, 1, 2, 1, 2, 1, 2];
+  const concOf = [0.2, 0.2, 0.32, 0.32, 0.5, 0.5, 0.8, 0.8];
+  // frequency of each (group, day, died) row: beetles dying on day t are at risk on days 1..t and die on day t
+  const freq = new Map<string, number>();
+  const add = (g: number, day: number, y: number, k: number) => {
+    const key = `${g},${day},${y}`;
+    freq.set(key, (freq.get(key) ?? 0) + k);
+  };
+  deaths.forEach((row, t) =>
+    row.forEach((k, g) => {
+      if (!k) return;
+      const last = Math.min(t + 1, 13);
+      for (let day = 1; day <= last; day++) add(g, day, day === t + 1 ? 1 : 0, k);
+    }),
+  );
+  const rows = [...freq.entries()].map(([key, k]) => [...key.split(',').map(Number), k]);
+  const data: Dataset = {
+    names: ['died', 'day', 'sex', 'conc', 'freq'],
+    cols: [
+      Float64Array.from(rows.map((r) => r[2])),
+      Float64Array.from(rows.map((r) => r[1])),
+      Float64Array.from(rows.map((r) => sexOf[r[0]])),
+      Float64Array.from(rows.map((r) => concOf[r[0]])),
+      Float64Array.from(rows.map((r) => r[3])),
+    ],
+  };
+  const input: RegressionInput = {
+    outcome: 'died',
+    predictors: ['day', 'sex', 'conc'],
+    categorical: ['day'],
+    interactions: [],
+    family: 'binomial',
+    link: 'cloglog',
+    trials: '',
+    weights: 'freq',
+    se: 'observed',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(data, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS (no intercept, one parameter per day): day1 −3.9314 (.2934), sex −.5651 (.1141), conc 3.0918 (.2288).
+  // Here day 1 is the reference level, so the intercept is SAS's day1.
+  near('day1 (intercept)', coef('(Intercept)').est, -3.9314, 0.00005);
+  near('day1 SE', coef('(Intercept)').se, 0.2934, 0.00005);
+  near('sex', coef('sex').est, -0.5651, 0.00005);
+  near('sex SE', coef('sex').se, 0.1141, 0.00005);
+  near('conc', coef('conc').est, 3.0918, 0.00005);
+  near('conc SE', coef('conc').se, 0.2288, 0.00005);
+  // The other days: SAS's estimate of day k is the intercept plus day k's contrast.
+  const sas = [
+    -2.8751, -2.3985, -1.9953, -2.492, -3.106, -3.9704, -3.7917, -5.154, -5.135, -5.1131, -5.1029,
+    -5.0951,
+  ];
+  const int = coef('(Intercept)').est;
+  const days = r.coefficients.filter((c) => c.term.startsWith('day'));
+  expect(days).toHaveLength(12);
+  // (days 11 and 12 differ from SAS in the fourth decimal: SAS's convergence)
+  days.forEach((c, i) => near(`day${i + 2}`, int + c.est, sas[i], i >= 9 ? 0.00015 : 0.00005));
+  // glm's own (expected-information) errors differ for cloglog: conc .2312.
+  const model = await regressionR(data, { ...input, se: 'model' });
+  near(
+    'expected-information conc SE',
+    model.coefficients.find((c) => c.term === 'conc')!.se,
+    0.2312,
+    0.00005,
+  );
+  expect(model.coefficients.find((c) => c.term === 'conc')!.est).toBeCloseTo(3.0918, 4);
+  // The exported script carries the observed-information lines.
+  expect(await regressionScriptR(data, input)).toContain('d2mu <- dmu * (1 - exp(eta))');
+}, 900_000);
+
+// Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15 (Wooldridge's Examples 15.1, 15.5 and
+// 15.8, MROZ): married women in the labour force (428 with a wage), log(wage) on education instrumented by the
+// father's education alone, and by both parents' education with experience and its square as exogenous regressors;
+// Sargan's overidentification test n·R² = .378 (p .539). Mroz87 (sampleSelection) holds the same 753 women, wage 0
+// for those not working.
+it('2SLS reproduces Wooldridge’s Examples 15.1, 15.5 and 15.8 as Heiss prints them', async () => {
+  const raw = await pkgData('sampleSelection', 'Mroz87');
+  const col = (n: string) => raw.cols[raw.names.indexOf(n)];
+  const keep = [...col('wage').keys()].filter((i) => col('wage')[i] > 0);
+  const pick = (c: Float64Array) => Float64Array.from(keep, (i) => c[i]);
+  const exper = pick(col('exper'));
+  const d = {
+    names: ['lwage', 'educ', 'exper', 'expersq', 'motheduc', 'fatheduc'],
+    cols: [
+      Float64Array.from(pick(col('wage')), Math.log),
+      pick(col('educ')),
+      exper,
+      Float64Array.from(exper, (x) => x * x),
+      pick(col('motheduc')),
+      pick(col('fatheduc')),
+    ],
+  };
+  expect(keep).toHaveLength(428);
+  const coef = (r: Awaited<ReturnType<typeof endoR>>, t: string) =>
+    r.coefficients.find((x) => x.term === t)!;
+  // Example 15.1: educ .059 (.035), constant .441 (.446).
+  const simple = await endoR(d, {
+    ...endoBase,
+    outcome: 'lwage',
+    exogenous: [],
+    endogenous: ['educ'],
+    instruments: ['fatheduc'],
+  });
+  near('15.1 educ', coef(simple, 'educ').est, 0.05917348, 5e-9);
+  near('15.1 educ SE', coef(simple, 'educ').se!, 0.035, 0.0005);
+  near('15.1 constant', coef(simple, 'Intercept').est, 0.441, 0.0005);
+  near('15.1 constant SE', coef(simple, 'Intercept').se!, 0.446, 0.0005);
+  // Example 15.5/15.8: summary(ivreg) as printed.
+  const tsls = await endoR(d, {
+    ...endoBase,
+    outcome: 'lwage',
+    exogenous: ['exper', 'expersq'],
+    endogenous: ['educ'],
+    instruments: ['motheduc', 'fatheduc'],
+  });
+  const printed: [string, number, number][] = [
+    ['Intercept', 0.0481003, 0.4003281],
+    ['educ', 0.0613966, 0.0314367],
+    ['exper', 0.0441704, 0.0134325],
+    ['expersq', -0.000899, 0.0004017],
+  ];
+  for (const [t, est, se] of printed) {
+    near(`${t}`, coef(tsls, t).est, est, 5e-8);
+    near(`${t} SE`, coef(tsls, t).se!, se, 5e-8);
+  }
+  const sargan = tsls.diagnostics.find((g) => /Sargan/.test(g.test))!;
+  near('Sargan', sargan.stat, 0.3780714, 1e-7);
+  near('Sargan p', sargan.p!, 0.5386372, 1e-7);
+}, 900_000);
+
+// Tabachnick & Fidell (2013), section 4.2.1, Table 4.8 (SPSS REGRESSION OUTLIERS(MAHAL)): the ten largest
+// Mahalanobis distances of the 463 women on the five screened variables, computed by the Screening card's own
+// function (3 decimals); the two largest are subjects 137 and 262.
+it('the Screening card’s Mahalanobis distances reproduce Tabachnick & Fidell, Table 4.8', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'tabachnick-ch4-collinearity')!;
+  let d = exampleTestData(ex)!;
+  expect(
+    d,
+    'the cached Tabachnick & Fidell data (scripts/validation/fetch_example_data.mjs)',
+  ).toBeTruthy();
+  let info: DataInfo = { fileName: 'x', rows: d.cols[0].length, missingCells: 0, excluded: [] };
+  for (const k of ex.computed ?? []) ({ data: d, info } = computeColumn(d, info, k.name, k.expr));
+  const predictors = (ex.panel as { predictors: string[] }).predictors;
+  const scr = await screenR(d, predictors, 0.001);
+  const d2 = [...scr.cases.d2].sort((a, b) => b - a).slice(0, 10);
+  const TOP = [21.837, 20.65, 19.968, 18.499, 18.469, 17.518, 17.373, 17.172, 16.942, 16.723];
+  TOP.forEach((v, i) => near(`Mahalanobis ${i + 1}`, d2[i], v, 0.0005 + 1e-9));
+  const subno = d.cols[d.names.indexOf('subno')];
+  const top2 = [...scr.cases.rows]
+    .map((row, i) => ({ row, d: scr.cases.d2[i] }))
+    .sort((a, b) => b.d - a.d)
+    .slice(0, 2)
+    .map((x) => subno[x.row - 1]);
+  expect(top2).toEqual([137, 262]);
+}, 600_000);
