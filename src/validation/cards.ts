@@ -1415,7 +1415,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:ipma': {
     title: 'Importance–performance map (cSEM)',
-    features: ['rengine/analyses::reproduces the reference'],
+    features: [
+      'rengine/analyses::reproduces the reference',
+      'rengine/published::importance-performance map',
+    ],
   },
   'model:miiv': {
     title: 'MIIV-2SLS (MIIVsem)',
@@ -1713,7 +1716,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Built-in MIIV-2SLS',
     features: ['engine/validation::miiv_', 'engine/miivVariance'],
   },
-  'builtin:ipma': { title: 'Built-in IPMA', features: ['engine/validation::ipma_'] },
+  'builtin:ipma': {
+    title: 'Built-in IPMA',
+    features: ['engine/validation::ipma_', 'rengine/published::importance-performance map'],
+  },
   'builtin:mcci': {
     title: 'Built-in Monte Carlo CIs of indirect effects',
     features: ['engine/validation::mcci_'],

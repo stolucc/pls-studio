@@ -1393,6 +1393,26 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
   },
+  'model:ipma': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibits 3.28 and 3.30: IPMA of the extended corporate reputation model for CUSL (SmartPLS 3, indicators rescaled from 1-7): construct performances PERF 63.616 to CUSA 74.004 and CUSL 72.377, QUAL’s indicator importances .051 to .091 and performances 56.202 to 68.023, qual_4’s negative weight flagged (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Rescaling bounds: the theoretical scale minimum and maximum (as SmartPLS and the book), or each indicator’s observed range. The book prints QUAL’s performance as 64.228; the converged estimate is 64.226 (cSEM at every tolerance, and from the book’s own printed weights and indicator performances).',
+  },
+  'builtin:ipma': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibits 3.28 and 3.30: IPMA of the extended corporate reputation model for CUSL (SmartPLS 3, indicators rescaled from 1-7): construct performances PERF 63.616 to CUSA 74.004 and CUSL 72.377, QUAL’s indicator importances .051 to .091 and performances 56.202 to 68.023, qual_4’s negative weight flagged (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   'model:pls:interaction': {
     verified: [
       {

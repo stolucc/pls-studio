@@ -20,11 +20,13 @@
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ipma } from '../engine/ipma';
 import { estimatePls } from '../engine/pls';
 import type { Dataset, ModelSpec, PlsOptions, PlsResult } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { against, example } from '../validation/record';
+import { ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -429,6 +431,48 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
       'COMP -> CUSL': 0.0,
     });
   }, 600_000);
+
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3: the IPMA of
+  // the extended model for CUSL in SmartPLS 3, indicators rescaled from their 1-7 scale.
+  // Exhibit 3.28: construct performances; Exhibit 3.30: importance and performance of QUAL's
+  // indicators. Exhibit 3.28 prints QUAL's performance as 64.228: the converged estimate is
+  // 64.226 in cSEM at every tolerance and convergence criterion, and from the printed rescaled
+  // weights and indicator performances, so that one value is checked to ±.003.
+  describe.each(['cSEM', 'built-in'] as const)('importance-performance map, %s', (engine) => {
+    it('reproduces the construct and QUAL indicator IPMA of Advanced Issues chapter 3', async () => {
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+      const spec = toSpec(exampleModel(ex));
+      const io = { target: 'CUSL', rescale: true, min: 1, max: 7 };
+      const r =
+        engine === 'cSEM'
+          ? await ipmaR(data, spec, options('path'), io)
+          : ipma(data, spec, options('path'), io);
+      const perf = (n: string) => r.constructs.find((c) => c.name === n)!.performance;
+      const imp = (n: string) => r.constructs.find((c) => c.name === n)!.importance;
+      printed(r.targetPerformance, 72.377, 'CUSL performance');
+      const shown = {
+        PERF: 63.616,
+        CSOR: 49.445,
+        ATTR: 60.969,
+        COMP: 67.725,
+        LIKE: 57.541,
+        CUSA: 74.004,
+      };
+      for (const [k, v] of Object.entries(shown)) printed(perf(k), v, `${k} performance`);
+      expect(Math.abs(perf('QUAL') - 64.228), 'QUAL performance').toBeLessThan(0.003);
+      // Importance on CUSL (unstandardized total effects of the rescaled scores).
+      for (const k of ['QUAL', 'PERF', 'CSOR', 'ATTR', 'COMP', 'LIKE', 'CUSA']) {
+        expect(Number.isFinite(imp(k)), k).toBe(true);
+      }
+      const q = (i: number) => r.indicators.find((x) => x.name === `qual_${i}`)!;
+      const importance = [0.051, 0.01, 0.025, -0.001, 0.039, 0.091, 0.052, 0.047];
+      const performance = [67.539, 56.202, 68.023, 56.88, 66.86, 65.407, 56.638, 63.953];
+      importance.forEach((v, i) => printed(q(i + 1).importance, v, `qual_${i + 1} importance`));
+      performance.forEach((v, i) => printed(q(i + 1).performance, v, `qual_${i + 1} performance`));
+      // SmartPLS warns about qual_4's weight of -0.005 (standardized); the app lists it too.
+      expect(r.negativeWeights).toEqual(['qual_4']);
+    }, 600_000);
+  });
 });
 
 describe('Monecke & Leisch (2012), semPLS: ECSI on mobi', () => {
