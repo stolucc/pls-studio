@@ -1725,6 +1725,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'engine/cbsem',
       'engine/fixedValues',
       'engine/zeroCovariance',
+      'examples/byrne::reproduces Tables 3.5 and 3.6',
+      'examples/byrne::reproduces Figure 4.3',
     ],
   },
   'builtin:miiv': {

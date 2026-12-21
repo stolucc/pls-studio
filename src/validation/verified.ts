@@ -1466,6 +1466,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'builtin:cbsem': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, Tables 3.5–3.6 (ML: χ² 159.112, baseline 1703.155, CFI .961, TLI .953, RMSEA .049 and its interval and close-fit p, every estimate), Figure 4.3 (ML χ² 695.719; MLM, Satorra–Bentler as Mplus 588.869, scaling factor 1.181) and Table 6.2, the built-in engine on the book’s data (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'This source covers ML and MLM. The built-in MLMV, MLR, GLS and ULS are checked against lavaan only. The built-in engine estimates no mean structure and gives expected-information standard errors (Byrne prints the observed), as the app says when it is chosen.',
+  },
   'endo:iv': {
     verified: [
       {
