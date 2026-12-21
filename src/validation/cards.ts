@@ -1093,7 +1093,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/plssem'],
     note: 'plssem is desktop-only: recorded by a desktop-R evidence run.',
   },
-  cta: { examples: ['seminr-corprep-cta'], features: ['rengine/cta'] },
+  cta: {
+    examples: ['seminr-corprep-cta'],
+    features: ['rengine/cta', 'rengine/published::reproduces SmartPLS’s tetrad values'],
+  },
   cca: ft('rengine/plsx::confirmatory composite'),
   nonlinear: {
     features: ['engine/nonlinear'],

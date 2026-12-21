@@ -117,6 +117,13 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
     title: 'Causes of burnout in secondary teachers: full SEM, robust ML (Byrne ch. 6)',
     source: `${BOOK}, chapter 6, Tables 6.2 and 6.3`,
     links: links('chapter 6'),
+    expectedMessages: [
+      {
+        pattern: 'some estimated lv variances are negative',
+        level: 'warning',
+        why: 'Byrne’s hypothesised model has a negative residual variance for emotional exhaustion (F10); Mplus warns of the same non-positive-definite Ψ, and her post hoc model removes it (chapter 6, p. 163).',
+      },
+    ],
     description:
       '1,430 secondary school teachers: 32 indicators of 12 constructs, role ambiguity (F1), role conflict (F2), work overload (F3), classroom climate (F4), decision making (F5), superior support (F6), peer support (F7), self-esteem (F8), external locus of control (F9), emotional exhaustion (F10), depersonalisation (F11) and personal accomplishment (F12); DEC2 loads on F1, F5 and F6. Byrne’s hypothesised causal structure, by maximum likelihood with the Satorra–Bentler scaled χ² as Mplus computes it, intercepts estimated. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution).',
     shows:
@@ -168,6 +175,13 @@ export const BYRNE_EXAMPLES: PackageExample[] = [
       'Mood and social adjustment after breast cancer surgery: parallel growth curves, MLR with missing data (Byrne ch. 11)',
     source: `${BOOK}, chapter 11, Figure 11.8 and Table 11.7`,
     links: links('chapter 11'),
+    expectedMessages: [
+      {
+        pattern: 'some cases are empty and will be ignored',
+        level: 'warning',
+        why: '19 of the 405 women have no scores on any occasion; like Mplus, the analysis leaves out cases missing on every variable.',
+      },
+    ],
     description:
       '405 Hong Kong women after breast cancer surgery, assessed 1, 4 and 8 months later on mood (MOOD2–MOOD4) and social adjustment (SOCADJ2–SOCADJ4); 19 have no scores and some miss an occasion. Two linear growth processes with time scores 0, 1 and 2.33 (the months scaled to the first interval), intercept I and slope S of each; the residuals of MOOD3 and SOCADJ3 covary, and the four growth-factor covariances Byrne found non-significant are held at 0 (her final model). Robust ML (Mplus’s MLR, the Yuan–Bentler χ²) with full-information ML for the missing scores, and the fit as Mplus prints it: the RMSEA interval from the scaled χ² and Mplus’s SRMR. The data are downloaded from Routledge’s companion archive when the example opens (the publisher states no licence for redistribution).',
     shows:

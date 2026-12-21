@@ -538,6 +538,8 @@ describe('the messages an example is expected to raise', () => {
       'csem-ordpls': ['note: correlate with mixed signs'],
       'mice-nhanes': ['note: observed variances are \\(at least\\) a factor'],
       'bollen-felson': ['note: observed variances are \\(at least\\) a factor'],
+      'byrne-ch11-growth': ['warning: some cases are empty and will be ignored'],
+      'byrne-ch6-burnout': ['warning: some estimated lv variances are negative'],
       'bollen-accessibility': ['warning: not positive definite'],
       'mplus-ex5.20': [
         'warning: NA\\/NaN function evaluation',

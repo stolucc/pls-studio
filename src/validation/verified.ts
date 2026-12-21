@@ -1190,6 +1190,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
   },
+  cta: {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibit 3.8: SmartPLS 3’s CTA-PLS of CSOR, PERF and QUAL on the corporate reputation data, the tetrad values (e.g. CSOR τ1234 −.148, QUAL τ1235 .483) with the covariances divided by N, and its intervals as the bootstrap mean ± z(1 − α/2m)·SE (z 2.327 for 5 tetrads, 2.808 for 20 at α = .10) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Covariances divided by N − 1 (default) or N (as SmartPLS 3); intervals bias-corrected percentile (Efron 1987, default) or the bootstrap mean ± z·SE (as SmartPLS 3, which centres on the estimate plus the bias, the opposite of a bias correction). SmartPLS chooses its non-redundant tetrads by an undocumented rule (Exhibit 3.8 lists τ1243 and τ1352 for five indicators where a rank-based choice keeps others), so the test compares the tetrads both lists contain; seminrExtras’ assess_cta keeps two tetrads of every four indicators with percentile intervals and BH-adjusted p-values instead.',
+  },
   discrim: {
     verified: [
       {

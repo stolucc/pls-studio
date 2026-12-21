@@ -202,9 +202,16 @@ export const groupsScriptR = (
   g: { group: string; approaches: MgaApproach[]; samples: number; seed: number },
 ) => rScript('ps_pls_groups', groupsRequest(data, spec, options, g), 'cSEM');
 
+/** CTA-PLS conventions: covariance divisor and interval (SmartPLS 3 uses N and the bootstrap mean). */
+export interface CtaConventions {
+  covariance?: 'unbiased' | 'ml';
+  interval?: 'bc' | 'mean';
+}
 export interface CtaResult {
   samples: number;
   alpha: number;
+  covariance: 'unbiased' | 'ml';
+  interval: 'bc' | 'mean';
   blocks: {
     construct: string;
     tetrads: {
@@ -225,7 +232,7 @@ export async function ctaR(
   data: Dataset,
   spec: ModelSpec,
   missing: PlsOptions['missing'],
-  cfg: { samples: number; seed: number; alpha: number },
+  cfg: { samples: number; seed: number; alpha: number } & CtaConventions,
 ): Promise<CtaResult> {
   const raw = await rCall<Record<string, any>>(
     'ps_cta',
@@ -243,6 +250,8 @@ export async function ctaR(
   return {
     samples: raw.samples,
     alpha: raw.alpha,
+    covariance: raw.covariance === 'ml' ? 'ml' : 'unbiased',
+    interval: raw.interval === 'mean' ? 'mean' : 'bc',
     warnings: rStrings(raw.warnings),
     engine: raw.engine,
     blocks: rList<any>(raw.blocks).map((b) => ({
@@ -255,7 +264,7 @@ export const ctaScriptR = (
   data: Dataset,
   spec: ModelSpec,
   missing: PlsOptions['missing'],
-  cfg: { samples: number; seed: number; alpha: number },
+  cfg: { samples: number; seed: number; alpha: number } & CtaConventions,
 ) =>
   rScript(
     'ps_cta',

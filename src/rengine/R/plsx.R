@@ -346,12 +346,34 @@ ps_cta <- function(req_json, export = FALSE) {
   if (B < 50 || B > 20000 || !is.finite(alpha) || alpha <= 0 || alpha >= 0.5) {
     stop("Invalid CTA settings.")
   }
+  # Covariances divided by N - 1 (unbiased) or by N (as SmartPLS 3 prints the tetrads).
+  covariance <- req$covariance %||% "unbiased"
+  # Interval: bias-corrected percentile (Efron 1987), or the bootstrap mean +/- z SE (SmartPLS 3).
+  interval <- req$interval %||% "bc"
+  if (!identical(covariance, "unbiased") && !identical(covariance, "ml")) stop("Invalid CTA settings.")
+  if (!identical(interval, "bc") && !identical(interval, "mean")) stop("Invalid CTA settings.")
+  cov_line <- if (covariance == "ml") {
+    "cta_cov <- function(X) stats::cov(X) * (nrow(X) - 1) / nrow(X)  # divisor N, as SmartPLS"
+  } else {
+    "cta_cov <- function(X) stats::cov(X)"
+  }
+  ci_line <- if (interval == "mean") {
+    paste0(
+      "  ci <- t(sapply(seq_len(m), function(k) mean(boot[, k]) + c(-1, 1) * stats::qnorm(1 - ", format(alpha),
+      " / m / 2) * se[k]))  # bootstrap mean +/- z SE (SmartPLS 3), Bonferroni within the block"
+    )
+  } else {
+    sprintf(
+      "  ci <- t(sapply(seq_len(m), function(k) cta_bc(boot[, k], est[k], %s / m)))  # Bonferroni within the block",
+      format(alpha)
+    )
+  }
   n <- ps_names(req$model$constructs)
   blocks <- Filter(function(j) length(n$inds[[j]]) >= 4, seq_along(n$inds))
   if (!length(blocks)) stop("CTA-PLS needs constructs with at least four indicators.")
   frame <- ps_frame(req, n)
   body <- c(
-    PS_CTA_FUNCTIONS, ps_missing_code(req$missing),
+    PS_CTA_FUNCTIONS, cov_line, ps_missing_code(req$missing),
     sprintf(
       "blocks <- list(%s)",
       paste(
@@ -362,15 +384,12 @@ ps_cta <- function(req_json, export = FALSE) {
     sprintf("set.seed(%d)", seed),
     sprintf("boot_rows <- replicate(%d, sample.int(nrow(data), replace = TRUE), simplify = FALSE)", B),
     "cta <- lapply(blocks, function(items) {",
-    "  X <- as.matrix(data[, items]); tet <- cta_nonredundant(length(items)); S <- stats::cov(X)",
+    "  X <- as.matrix(data[, items]); tet <- cta_nonredundant(length(items)); S <- cta_cov(X)",
     "  est <- apply(tet, 1, function(t) cta_value(S, t))",
-    "  boot <- t(sapply(boot_rows, function(r) { Sb <- stats::cov(X[r, , drop = FALSE]); apply(tet, 1, function(t) cta_value(Sb, t)) }))",
+    "  boot <- t(sapply(boot_rows, function(r) { Sb <- cta_cov(X[r, , drop = FALSE]); apply(tet, 1, function(t) cta_value(Sb, t)) }))",
     "  if (nrow(tet) == 1) boot <- t(boot)",
     "  se <- apply(boot, 2, stats::sd); m <- nrow(tet)",
-    sprintf(
-      "  ci <- t(sapply(seq_len(m), function(k) cta_bc(boot[, k], est[k], %s / m)))  # Bonferroni within the block",
-      format(alpha)
-    ),
+    ci_line,
     "  data.frame(tetrad = apply(tet, 1, function(t) paste(items[t], collapse = \",\")), est = est, se = se, t = est / se,",
     "    p = 2 * stats::pnorm(-abs(est / se)), low = ci[, 1], high = ci[, 2], differs = ci[, 1] > 0 | ci[, 2] < 0)",
     "})"
@@ -383,7 +402,7 @@ ps_cta <- function(req_json, export = FALSE) {
   back_i <- setNames(n$all_inds, unname(n$iv[n$all_inds]))
   back_c <- setNames(n$cname, unname(n$cv))
   ps_json(list(
-    samples = B, alpha = alpha, blocks = lapply(names(env$cta), function(k) {
+    samples = B, alpha = alpha, covariance = covariance, interval = interval, blocks = lapply(names(env$cta), function(k) {
       d <- env$cta[[k]]
       list(construct = ps_back(k, back_c, FALSE), tetrads = lapply(seq_len(nrow(d)), function(i) {
         list(

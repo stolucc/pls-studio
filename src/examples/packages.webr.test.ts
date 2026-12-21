@@ -71,6 +71,8 @@ const checkClean = (id: string) => {
     PACKAGE_EXAMPLES.find((e) => e.id === id)?.expectedMessages,
     raised[id] ?? { warnings: [], notes: [] },
   );
+  // Name them in the log: the count check below fails first and would otherwise hide them.
+  if (warned.length + unexpected.length) console.error(`${id}:`, [...warned, ...unexpected]);
   cleanRun(warned.length + unexpected.length);
   expect(warned, `${id} warned`).toEqual([]);
   expect(unexpected, `${id} carries an unexpected note`).toEqual([]);
