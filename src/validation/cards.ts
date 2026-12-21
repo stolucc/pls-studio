@@ -507,7 +507,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:p1': {
     title: 'One proportion (pwr.p.test)',
-    features: ['rengine/pwr::p1_'],
+    features: ['rengine/pwr::p1_', 'rengine/cohenPower::sign test'],
   },
   'pwr:p2': {
     title: 'Two proportions (pwr.2p.test)',
@@ -516,6 +516,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'pwr:r': {
     title: 'Correlation (pwr.r.test)',
     features: ['rengine/pwr::r_', 'rengine/cohenPower::Significance of r'],
+  },
+  'pwr:q': {
+    title: 'Two independent correlations, Cohen’s q (Fisher’s z, normal theory)',
+    features: ['rengine/cohenPower::independent rs'],
   },
   'pwr:chisq': {
     title: 'Chi-square test (pwr.chisq.test)',

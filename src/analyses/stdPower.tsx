@@ -118,6 +118,16 @@ export const PWR_TESTS: Record<PwrTest, TestInfo> = {
     sided: true,
     defaultEffect: 0.3,
   },
+  q: {
+    label: 'Two independent correlations',
+    es: 'q',
+    esName: 'Cohen’s q: atanh(r₁) − atanh(r₂), Fisher’s z',
+    conventions: [0.1, 0.3, 0.5],
+    nName: 'N per group',
+    fn: 'Fisher’s z test, normal theory',
+    sided: true,
+    defaultEffect: 0.3,
+  },
   chisq: {
     label: 'Chi-square test',
     es: 'w',
@@ -154,7 +164,7 @@ const ALTERNATIVES: [PwrAlternative, string][] = [
 
 /** The smallest N each test accepts (pwr's own checks). */
 function minN(o: Pick<StdPowerOptions, 'test' | 'u'>): number {
-  if (o.test === 'r') return 4;
+  if (o.test === 'r' || o.test === 'q') return 4;
   if (o.test === 'chisq') return 1;
   if (o.test === 'f2') return o.u + 2;
   return 2;
@@ -488,7 +498,7 @@ function StdPowerView({ r }: { r: PwrResult }) {
   if (t.sided) rows.push([c('Alternative'), c(ALTERNATIVE_NAME[r.alternative])]);
   const where = r.engine.desktop ? ` in desktop ${r.engine.desktop}` : '';
   const note =
-    `${r.method} (pwr::${t.fn}; Cohen 1988)${r.note ? `: ${r.note}` : ''}. ` +
+    `${r.method} (${r.test === 'q' ? 'Cohen 1988, ch. 4' : `pwr::${t.fn}; Cohen 1988`})${r.note ? `: ${r.note}` : ''}. ` +
     `pwr ${r.engine.version}${where}.`;
   return (
     <div className="tables">
