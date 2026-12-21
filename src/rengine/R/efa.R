@@ -61,8 +61,18 @@ ps_efa <- function(req_json, export = FALSE) {
   }
   poly <- correlation == "polychoric"
   carg <- if (poly) ", cor = \"mixed\"" else ""
-  listwise <- identical(req$deletion, "listwise") # (missing: reserved for the SEM missing-data choices)
-  fr <- ps_long_frame(req, vars)
+  # A correlation or covariance matrix with its N instead of the scores (SPSS's MATRIX DATA, SAS's TYPE=CORR,
+  # Mplus's TYPE = CORRELATION): its correlations are factored with that N; no missing values to handle.
+  mo <- req$data$moments
+  matrix_input <- !is.null(mo)
+  if (matrix_input) {
+    if (poly) stop("Polychoric correlations need the item scores: this dataset is a correlation or covariance matrix.")
+    if (length(mo$groups) >= 2) {
+      stop("Exploratory factor analysis of several groups' matrices is not available: analyse one group's matrix.")
+    }
+  }
+  listwise <- matrix_input || identical(req$deletion, "listwise") # (missing: reserved for the SEM missing-data choices)
+  fr <- if (matrix_input) ps_efa_matrix_frame(req, vars) else ps_long_frame(req, vars)
   v <- ps_lookup(fr$v, vars)
   pca <- method == "pca"
   lav <- method == "lavaan"
@@ -100,7 +110,9 @@ ps_efa <- function(req_json, export = FALSE) {
   } else {
     method
   }
-  compare <- ps_efa_compare(req$compare, lav, carg)
+  # What the psych functions that need data get: the scores, or the correlations with their N.
+  src <- if (matrix_input) "R, n.obs = n" else "X"
+  compare <- ps_efa_compare(req$compare, lav, carg, src)
   # SAS's and SPSS's principal axis factoring: iterated until the largest change in a communality is below .001 (at
   # most 30 iterations; psych stops on the change in their sum), and varimax iterated to convergence (psych keeps
   # stats::varimax's default tolerance, 1e-5, which can leave loadings off in the third decimal).
@@ -133,13 +145,20 @@ ps_efa <- function(req_json, export = FALSE) {
     sprintf("principal(R, nfactors = k, rotate = \"%s\", n.obs = n%s)", rotation, if (listwise) "" else ", np.obs = n_pairs")
   } else if (lav) {
     sprintf(
-      "lapply(seq(min(%d, k), k), function(m) efa(X, nfactors = m, rotation = list(\"%s\"%s), %s, output = \"lavaan\"))",
+      "lapply(seq(min(%d, k), k), function(m) efa(%s, nfactors = m, rotation = list(\"%s\"%s), %s, output = \"lavaan\"))",
       from,
+      if (matrix_input) "sample.cov = S, sample.nobs = n" else "X",
       PS_EFA_LAVAAN_ROT[[rotation]],
       if (is.null(eps)) "" else sprintf(", geomin_epsilon = %s", ps_num(eps)),
       paste(c(
-        if (poly) c("ordered = names(X)[ordinal]", "estimator = \"WLSMV\"") else c("estimator = \"ML\"", "meanstructure = TRUE"),
-        sprintf("missing = \"%s\"", if (listwise) "listwise" else if (poly) "pairwise" else "ml"),
+        if (poly) {
+          c("ordered = names(X)[ordinal]", "estimator = \"WLSMV\"")
+        } else if (matrix_input) {
+          "estimator = \"ML\""
+        } else {
+          c("estimator = \"ML\"", "meanstructure = TRUE")
+        },
+        if (!matrix_input) sprintf("missing = \"%s\"", if (listwise) "listwise" else if (poly) "pairwise" else "ml"),
         if (observed && !poly) "information = \"observed\"",
         if (mimic) c("mimic = \"Mplus\"", "gamma.vcov.mplus = FALSE"),
         if (mplus_se) "information.bread = \"expected\""
@@ -161,16 +180,20 @@ ps_efa <- function(req_json, export = FALSE) {
     },
     "# psych spreads parallel analysis and MAP over cores (mclapply); R in the browser cannot fork.",
     "if (grepl(\"emscripten\", R.version$platform)) options(mc.cores = 1)",
-    sprintf("X <- data[, %s]", ps_q(v)),
-    if (listwise) {
+    if (matrix_input) {
+      c(
+        "# The input: a correlation or covariance matrix S of N cases; its correlations are factored.",
+        "n <- N",
+        "R <- cov2cor(S)"
+      )
+    } else {
+      c(sprintf("X <- data[, %s]", ps_q(v)), if (listwise) {
       "X <- X[complete.cases(X), , drop = FALSE]  # listwise deletion"
     } else if (lav && !poly) {
       "# Missing values: pairwise correlations (psych's default); full-information ML in lavaan"
     } else {
       "# Missing values: pairwise correlations (psych's default)"
-    },
-    "n <- nrow(X)",
-    if (poly) {
+    }, "n <- nrow(X)", if (poly) {
       c(
         "# Polychoric (tetrachoric, polyserial) correlations; ordinal: at most 8 categories (psych's rule).",
         "ordinal <- vapply(X, function(x) length(unique(x[!is.na(x)])) <= 8, TRUE)",
@@ -178,6 +201,7 @@ ps_efa <- function(req_json, export = FALSE) {
       )
     } else {
       "R <- cor(X, use = \"pairwise.complete.obs\")"
+    })
     },
     if (!listwise) {
       c(
@@ -198,7 +222,8 @@ ps_efa <- function(req_json, export = FALSE) {
       c(
         sprintf("set.seed(%d)", seed),
         sprintf(
-          "parallel <- fa.parallel(X, fm = \"%s\", fa = \"%s\", n.iter = %d%s, plot = FALSE)",
+          "parallel <- fa.parallel(%s, fm = \"%s\", fa = \"%s\", n.iter = %d%s, plot = FALSE)",
+          src,
           fm,
           if (pca) "pc" else "fa",
           iter,
@@ -206,10 +231,10 @@ ps_efa <- function(req_json, export = FALSE) {
         )
       )
     },
-    sprintf("map <- VSS(X, n = %d, fm = \"%s\"%s, plot = FALSE)$map", min(8L, length(v) - 1L), fm, carg),
+    sprintf("map <- VSS(%s, n = %d, fm = \"%s\"%s, plot = FALSE)$map", src, min(8L, length(v) - 1L), fm, carg),
     sprintf("# The solution: %s, %s, rotation %s.", PS_EFA_METHODS[[method]], what, rotation),
     kline,
-    if (criterion != "fixed") sprintf("k <- max(%dL, min(k, ncol(X) - 1L), na.rm = TRUE)", if (lav && rotation %in% c("bigeomin", "biquartimin")) 2L else 1L),
+    if (criterion != "fixed") sprintf("k <- max(%dL, min(k, ncol(R) - 1L), na.rm = TRUE)", if (lav && rotation %in% c("bigeomin", "biquartimin")) 2L else 1L),
     if (lav) {
       c(
         sprintf(
@@ -264,7 +289,7 @@ ps_efa <- function(req_json, export = FALSE) {
     if (schmid) ps_efa_schmid_lines(fm, rotation),
     if (lav) "summary(fit)" else "print(fit, sort = TRUE)"
   )
-  inputs <- list(data = fr$data)
+  inputs <- if (matrix_input) list(S = fr$S, N = fr$n) else list(data = fr$data)
   if (export) {
     return(ps_script(
       sprintf("%s: %s, %s rotation", PS_EFA_METHODS[[method]], what, rotation),
@@ -292,7 +317,7 @@ ps_efa <- function(req_json, export = FALSE) {
     rotation = rotation,
     oblique = rotation %in% PS_EFA_OBLIQUE,
     n = env$n,
-    rows = nrow(env$X),
+    rows = if (is.null(env$X)) env$n else nrow(env$X),
     k = env$k,
     criterion = criterion,
     correlation = correlation,
@@ -317,7 +342,7 @@ ps_efa <- function(req_json, export = FALSE) {
       unname(E)
     }),
     kmo = list(overall = unname(env$kmo$MSA), items = unname(env$kmo$MSAi[rownames(L)])),
-    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = nrow(env$X)),
+    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = if (is.null(env$X)) env$n else nrow(env$X)),
     eigenvalues = env$eigenvalues,
     parallel = if (is.null(par)) {
       NULL
@@ -437,7 +462,7 @@ ps_efa_lavaan <- function(env, back, method, rotation, criterion, correlation, p
     correlations = unname(R),
     residuals = unname(E),
     kmo = list(overall = unname(env$kmo$MSA), items = unname(env$kmo$MSAi[ov])),
-    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = nrow(env$X)),
+    bartlett = list(chisq = env$bartlett$chisq, df = env$bartlett$df, p = env$bartlett$p.value, n = env$n, rows = if (is.null(env$X)) env$n else nrow(env$X)),
     eigenvalues = eigen(R, symmetric = TRUE, only.values = TRUE)$values,
     parallel = if (is.null(par)) NULL else list(observed = unname(par$fa.values), simulated = unname(par$fa.sim), suggested = par$nfact, iterations = iter),
     map = list(values = unname(env$map), suggested = which.min(env$map)),
@@ -452,7 +477,7 @@ ps_efa_lavaan <- function(env, back, method, rotation, criterion, correlation, p
 # Tucker's congruence coefficients (psych::factor.congruence) between the solution and a second one of the same
 # data and number of factors: another extraction and / or rotation. `spec` is the request's
 # compare = list(method, rotation); NULL when absent. Returns the script lines and the choice.
-ps_efa_compare <- function(spec, lav, carg) {
+ps_efa_compare <- function(spec, lav, carg, src = "X") {
   if (is.null(spec)) {
     return(NULL)
   }
@@ -469,9 +494,9 @@ ps_efa_compare <- function(spec, lav, carg) {
     stop("Invalid rotation for the comparison in the request.")
   }
   call <- if (method == "pca") {
-    sprintf("principal(X, nfactors = k, rotate = \"%s\"%s)", rotation, carg)
+    sprintf("principal(%s, nfactors = k, rotate = \"%s\"%s)", src, rotation, carg)
   } else {
-    sprintf("fa(X, nfactors = k, fm = \"%s\", rotate = \"%s\"%s)", method, rotation, carg)
+    sprintf("fa(%s, nfactors = k, fm = \"%s\", rotate = \"%s\"%s)", src, method, rotation, carg)
   }
   lines <- c(
     sprintf(
@@ -545,4 +570,24 @@ ps_efa_schmid <- function(om, variables, back) {
     }),
     reversed = I(ps_back(names(om$key)[om$key < 0], back, FALSE))
   )
+}
+
+#' A matrix dataset's variables for the EFA: the request's covariance (or correlation) matrix restricted to `vars`,
+#' with R-safe names, its N, and the name maps of ps_long_frame (data NULL: there are no scores).
+ps_efa_matrix_frame <- function(req, vars) {
+  mo <- req$data$moments
+  at <- match(vars, req$data$names)
+  if (anyNA(at)) stop("Variable(s) not in the matrix: ", paste(vars[is.na(at)], collapse = ", "))
+  S <- mo$S
+  if (!is.matrix(S)) S <- do.call(rbind, lapply(S, as.numeric))
+  if (!(is.numeric(S) && nrow(S) == length(req$data$names) && ncol(S) == nrow(S))) {
+    stop("Invalid matrix in the request.")
+  }
+  n <- ps_number(mo$n, "number of cases")
+  if (n <= length(vars)) stop("The matrix needs more cases (N) than variables.")
+  v <- ps_ident(vars)
+  ps_remember_names(setNames(vars, v))
+  S <- S[at, at, drop = FALSE]
+  dimnames(S) <- list(v, v)
+  list(data = NULL, S = S, n = n, v = setNames(v, vars), back = setNames(vars, v))
 }

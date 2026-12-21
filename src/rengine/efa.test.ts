@@ -31,7 +31,20 @@ describe('EFA request', () => {
     });
     const psych = efaRequest(data, { ...d, method: 'ml' }, 1);
     expect(['epsilon', 'information', 'from'].filter((k) => k in psych)).toEqual([]);
-    expect(psych.data.cols[0]).toEqual([1, 2, null]);
+    expect('cols' in psych.data && psych.data.cols[0]).toEqual([1, 2, null]);
+  });
+  it('sends a correlation or covariance matrix with its N (no columns) for a matrix dataset', () => {
+    const S = [
+      [1, 0.7, 0.65],
+      [0.7, 1, 0.66],
+      [0.65, 0.66, 1],
+    ];
+    const m = efaRequest(
+      { names: ['a', 'b', 'c'], cols: [], moments: { S, n: 300, means: [1, 2, 3] } },
+      { ...DEFAULT_EFA, vars: ['a', 'b', 'c'], method: 'ml' },
+      1,
+    );
+    expect(m.data).toEqual({ names: ['a', 'b', 'c'], moments: { S, n: 300 } });
   });
   it('sends the WLSMV options (lavaan 0.7’s standard errors, Mplus’s test statistic) with polychoric correlations only', () => {
     const d = {

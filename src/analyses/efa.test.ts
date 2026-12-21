@@ -53,7 +53,31 @@ describe('factor analysis / PCA card', () => {
     expect(t.blocked({ ...d, criterion: 'parallel', parallel: 0 }, ctx())).toBe(
       'Parallel analysis needs samples.',
     );
-    expect(t.blocked(d, ctx({ data: null }))).toContain('needs raw data');
+    expect(t.blocked(d, ctx({ data: null }))).toContain('import a dataset or a correlation matrix');
+    // A correlation or covariance matrix with its N: factored; not with polychoric correlations or several groups.
+    const I = [
+      [1, 0.5, 0.4],
+      [0.5, 1, 0.3],
+      [0.4, 0.3, 1],
+    ];
+    const matrix = { names: ['a', 'b', 'c'], cols: [], moments: { S: I, n: 100 } };
+    expect(t.blocked(d, ctx({ data: matrix }))).toBeNull();
+    expect(t.fingerprint(d, ctx({ data: matrix }))).not.toBeNull();
+    expect(t.blocked({ ...d, correlation: 'polychoric' }, ctx({ data: matrix }))).toContain(
+      'need the item scores',
+    );
+    const groups = {
+      ...matrix,
+      moments: {
+        S: I,
+        n: 200,
+        groups: [
+          { label: 'g1', S: I, n: 100 },
+          { label: 'g2', S: I, n: 100 },
+        ],
+      },
+    };
+    expect(t.blocked(d, ctx({ data: groups }))).toContain('several groups');
     // Bifactor rotations: lavaan's, with a general and at least one specific factor.
     expect(t.blocked({ ...d, rotation: 'bigeomin' }, ctx())).toContain(
       'need the lavaan extraction',

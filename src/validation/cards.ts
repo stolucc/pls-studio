@@ -542,7 +542,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'efa:minres': { title: 'Minimum residual factoring (psych)', features: ['rengine/efa::minres'] },
   'efa:ml': {
     title: 'Maximum likelihood factoring (psych)',
-    features: ['rengine/efa::ML + varimax'],
+    features: ['rengine/efa::ML + varimax', 'examples/brownEfa'],
+  },
+  'efa:matrix': {
+    title: 'EFA of a correlation or covariance matrix with its N (psych and lavaan)',
+    features: ['examples/brownEfa'],
   },
   'efa:pa': {
     title: 'Principal axis factoring (psych)',

@@ -61,7 +61,7 @@ import { evidenceKinds } from './useEvidence';
 const TODO_MAX = 2;
 
 /** The EFA card's further computations beside its extractions: the congruence comparison, Schmid–Leiman. */
-const EFA_EXTRA_MODES = ['congruence', 'schmid', 'sas'];
+const EFA_EXTRA_MODES = ['congruence', 'schmid', 'sas', 'matrix'];
 
 /** Each card's statistically distinct modes, from its own option lists: a new family, link or engine needs an entry. */
 const CARD_MODES: Record<string, readonly string[]> = {

@@ -335,6 +335,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'efa:ml': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., Tables 2.1–2.2 (N = 300): SPSS FACTOR /EXTRACTION ML, loadings .82822, .84090, .78766, .75228, communalities, eigenvalues 2.93118 … 0.29919, SS loadings 2.57939 and χ² .2031 on 2 df, p .9035 (added 2026-12-21)',
+        test: 'src/examples/brownEfa.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
+  },
+  'efa:matrix': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Table 2.2: the same correlation matrix as SPSS’s MATRIX DATA and Mplus’s TYPE = CORRELATION; psych’s ML gives SPSS’s output, lavaan’s Mplus’s χ² .206, p .9023, CFI 1.000, TLI 1.009, SRMR .003 and residual variances (added 2026-12-21)',
+        test: 'src/examples/brownEfa.webr.test.ts',
+      },
+    ],
+  },
   'efa:sas': {
     verified: [
       {

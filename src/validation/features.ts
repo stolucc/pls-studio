@@ -877,6 +877,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/brownEfa': {
+    title:
+      'Brown (2015), Tables 2.1–2.2: one-factor ML EFA from a printed correlation matrix, as SPSS and Mplus print it',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['psych', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford: Tables 2.1 and 2.2',
+      },
+    ],
+  },
   'examples/howell': {
     title:
       'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, on the book’s printed data',
