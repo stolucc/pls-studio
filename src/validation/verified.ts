@@ -1698,6 +1698,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Howell judges Wilcoxon’s T against a table of critical values; the app gives R’s exact p (or the normal approximation with ties).',
   },
+  'anova:emmeans': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed.: Table 16.8 (Conti & Musty’s THC doses, N = 47), F 4.36 on 4 and 42 df and the comparisons on MS error 240.35, t 3.70 (0.5 mg vs placebo) and 3.12 (0.5 mg vs 2 mg); Tables 17.3–17.4 (Eysenck’s recall, 2 × 5, n = 10), the ANOVA table and every simple effect, C at Old 10.95, C at Young 42.17, A at Adjective 9.00, Imagery 10.99, Intentional 33.20 on 90 error df (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Howell reads his two t tests on the two groups’ own df (17 and 18) though they use MS error, with 42 df; the app uses 42.',
+  },
   'freqtest:multinomial': {
     verified: [
       {

@@ -4,7 +4,8 @@
 // χ² goodness-of-fit test of ch. 19 (Table 19.1). Run with npm run test:webr.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { freqTestR, ttestR, type TTestInput } from '../rengine/tests';
+import type { EmmOptions } from '../rengine/emm';
+import { anovaR, freqTestR, ttestR, type TTestInput } from '../rengine/tests';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -96,4 +97,138 @@ it('ch. 19: the χ² goodness-of-fit test of 123 and 157 against 140 each (Table
   same('df', m.df as number, 1);
   near('expected, correct', m.expected[0], 140, 1e-9);
   near('expected, incorrect', m.expected[1], 140, 1e-9);
+}, 300_000);
+
+const EMM: EmmOptions = {
+  terms: [],
+  posthoc: [],
+  adjust: ['none'],
+  gamesHowell: false,
+  simple: null,
+  contrasts: [],
+  plot: null,
+  df: 'kenward-roger',
+};
+
+/** Columns of a one-way or two-way layout: the scores and each factor's codes (1, 2, ...). */
+function layout(cells: { codes: number[]; scores: number[] }[], factors: string[]): Dataset {
+  const y: number[] = [];
+  const codes: number[][] = factors.map(() => []);
+  for (const c of cells) {
+    for (const v of c.scores) {
+      y.push(v);
+      c.codes.forEach((k, j) => codes[j].push(k));
+    }
+  }
+  return {
+    names: ['y', ...factors],
+    cols: [Float64Array.from(y), ...codes.map((c) => Float64Array.from(c))],
+  };
+}
+
+it('ch. 16: one-way ANOVA of the THC doses and the two planned t tests on MS error (Table 16.8)', async () => {
+  const groups = [
+    [30, 27, 52, 38, 20, 26, 8, 41, 49, 49],
+    [60, 42, 48, 52, 28, 93, 32, 46, 63, 44],
+    [71, 50, 38, 59, 65, 58, 74, 67, 61],
+    [33, 78, 71, 58, 35, 35, 46, 32],
+    [36, 27, 60, 51, 29, 34, 24, 17, 50, 53],
+  ];
+  const data: Dataset = {
+    ...layout(
+      groups.map((scores, i) => ({ codes: [i + 1], scores })),
+      ['dose'],
+    ),
+    categories: { dose: ['Placebo', '0.1mg', '0.5mg', '1mg', '2mg'] },
+  };
+  const r = await anovaR(data, {
+    dependent: 'y',
+    factors: ['dose'],
+    covariates: [],
+    ssType: 'III',
+    interactions: true,
+    confidence: 0.95,
+    emm: { ...EMM, posthoc: [['dose']] },
+  });
+  const g = r.table.find((x) => x.term === 'dose')!;
+  near('SS groups', g.ss, 4193.41, 0.005 + 1e-9);
+  same('df groups', g.df, 4);
+  near('MS groups', g.ms, 1048.35, 0.005 + 1e-9);
+  near('F', g.f, 4.36, 0.005 + 1e-9);
+  near('SS error', r.residual.ss, 10094.5, 0.005 + 1e-9);
+  same('df error', r.residual.df, 42);
+  near('MS error', r.residual.ms, 240.35, 0.005 + 1e-9);
+  const rows = r.emm!.posthoc[0].rows;
+  const t = (a: string, b: string) => {
+    const row = rows.find((x) => x.contrast === `${a} - ${b}` || x.contrast === `${b} - ${a}`)!;
+    return Math.abs(row.t);
+  };
+  // (Howell's t on MS error; he then reads them on 17 and 18 df, the two groups' own, where MS error has 42)
+  near('t, 0.5 mg vs placebo', t('0.5mg', 'Placebo'), 3.7, 0.005 + 1e-9);
+  near('t, 0.5 mg vs 2 mg', t('0.5mg', '2mg'), 3.12, 0.005 + 1e-9);
+}, 300_000);
+
+it('ch. 17: the Eysenck factorial ANOVA and its simple effects (Tables 17.3 and 17.4)', async () => {
+  const old = [
+    [9, 8, 6, 8, 10, 4, 6, 5, 7, 7],
+    [7, 9, 6, 6, 6, 11, 6, 3, 8, 7],
+    [11, 13, 8, 6, 14, 11, 13, 13, 10, 11],
+    [12, 11, 16, 11, 9, 23, 12, 10, 19, 11],
+    [10, 19, 14, 5, 10, 11, 14, 15, 11, 11],
+  ];
+  const young = [
+    [8, 6, 4, 6, 7, 6, 5, 7, 9, 7],
+    [10, 7, 8, 10, 4, 7, 10, 6, 7, 7],
+    [14, 11, 18, 14, 13, 22, 17, 16, 12, 11],
+    [20, 16, 16, 15, 18, 16, 20, 22, 14, 19],
+    [21, 19, 17, 15, 22, 16, 22, 22, 18, 21],
+  ];
+  const cells = [
+    ...old.map((scores, j) => ({ codes: [1, j + 1], scores })),
+    ...young.map((scores, j) => ({ codes: [2, j + 1], scores })),
+  ];
+  const data: Dataset = {
+    ...layout(cells, ['Age', 'Condition']),
+    categories: {
+      Age: ['Old', 'Young'],
+      Condition: ['Counting', 'Rhyming', 'Adjective', 'Imagery', 'Intentional'],
+    },
+  };
+  const base = {
+    dependent: 'y',
+    factors: ['Age', 'Condition'],
+    covariates: [],
+    ssType: 'III' as const,
+    interactions: true,
+    confidence: 0.95,
+  };
+  const r1 = await anovaR(data, {
+    ...base,
+    emm: { ...EMM, simple: { factor: 'Condition', by: 'Age' } },
+  });
+  const row = (term: string) => r1.table.find((x) => x.term === term)!;
+  near('SS Age', row('Age').ss, 240.25, 0.005 + 1e-9);
+  near('F Age', row('Age').f, 29.94, 0.005 + 1e-9);
+  near('SS Condition', row('Condition').ss, 1514.94, 0.005 + 1e-9);
+  near('F Condition', row('Condition').f, 47.19, 0.005 + 1e-9);
+  near('SS Age × Condition', row('Age × Condition').ss, 190.3, 0.005 + 1e-9);
+  near('F Age × Condition', row('Age × Condition').f, 5.93, 0.005 + 1e-9);
+  near('SS error', r1.residual.ss, 722.3, 0.005 + 1e-9);
+  near('MS error', r1.residual.ms, 8.026, 0.0005 + 1e-9);
+  const s1 = r1.emm!.simple!.rows;
+  near('C at Old', s1.find((x) => x.level === 'Old')!.f, 10.95, 0.005 + 1e-9);
+  near('C at Young', s1.find((x) => x.level === 'Young')!.f, 42.17, 0.005 + 1e-9);
+  same('df error of the simple effects', s1[0].df2!, 90);
+  const r2 = await anovaR(data, {
+    ...base,
+    emm: { ...EMM, simple: { factor: 'Age', by: 'Condition' } },
+  });
+  const s2 = r2.emm!.simple!.rows;
+  const f = (level: string) => s2.find((x) => x.level === level)!.f;
+  // (printed “< 1” for Counting and Rhyming: 1.25 / 8.026 and 2.45 / 8.026)
+  expect(f('Counting')).toBeLessThan(1);
+  expect(f('Rhyming')).toBeLessThan(1);
+  near('A at Adjective', f('Adjective'), 9.0, 0.005 + 1e-9);
+  near('A at Imagery', f('Imagery'), 10.99, 0.005 + 1e-9);
+  near('A at Intentional', f('Intentional'), 33.2, 0.005 + 1e-9);
 }, 300_000);

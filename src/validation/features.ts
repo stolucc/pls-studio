@@ -879,14 +879,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/howell': {
     title:
-      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test and the χ² goodness-of-fit test on the book’s printed data',
+      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, on the book’s printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
     sources: [
       {
         label:
-          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Table 19.1, Table 20.3',
+          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.8, 17.3, 17.4, 19.1 and 20.3',
       },
     ],
   },

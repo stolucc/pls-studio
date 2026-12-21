@@ -173,7 +173,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'anova:emmeans': {
     title: 'Estimated marginal means, post hoc tests, simple effects and contrasts (emmeans)',
     examples: ['emmeans-warpbreaks'],
-    features: ['rengine/emm::marginal means after ANOVA'],
+    features: ['rengine/emm::marginal means after ANOVA', 'examples/howell'],
     note: 'Against emmeans on lm fits and emmeans::joint_tests (scripts/validation/emm.R).',
   },
   'anova:gameshowell': {
