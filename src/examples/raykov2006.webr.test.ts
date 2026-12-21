@@ -1,0 +1,89 @@
+// Raykov & Marcoulides (2006), A First Course in Structural Equation Modeling, 2nd ed.: EQS prints, next to the ML χ²,
+// the normal-theory reweighted least squares χ² (RLS: Browne 1974), which the app shows as a CB-SEM fit row. Three
+// models from the book's printed covariance matrices, fitted by ML with EQS's N − 1 (the Wishart likelihood):
+// the 8-variable CFA of ch. 4 (N = 250), the structural regression model of ch. 5 (N = 220) and the latent change
+// model with means of ch. 13 (N = 161). Run with npm run test:webr.
+import { afterAll, beforeAll, it } from 'vitest';
+import type { Dataset, ModelSpec } from '../engine/types';
+import { makeCovariancesExplicit, toSpec } from '../model/project';
+import { parseLavaanSyntax } from '../model/syntax';
+import { estimateCbLavaan } from '../rengine/lavaan';
+import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
+import { near, same } from '../validation/record';
+
+beforeAll(startTestRuntime);
+afterAll(stopTestRuntime);
+
+/** The full matrix from a lower triangle given row by row. */
+function full(lower: number[], p: number): number[][] {
+  const S = Array.from({ length: p }, () => Array<number>(p).fill(0));
+  let k = 0;
+  for (let i = 0; i < p; i++) {
+    for (let j = 0; j <= i; j++) {
+      S[i][j] = lower[k];
+      S[j][i] = lower[k];
+      k++;
+    }
+  }
+  return S;
+}
+
+function specOf(syntax: string): ModelSpec {
+  const spec = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
+  return { ...spec, likelihood: 'wishart' };
+}
+
+it('ch. 4 CFA: ML χ² 20.581 on 17 df and RLS χ² 18.891', async () => {
+  const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
+  const lower = [
+    0.45, 0.32, 0.56, 0.27, 0.32, 0.45, 0.17, 0.2, 0.19, 0.55, 0.2, 0.21, 0.18, 0.3, 0.66, 0.19,
+    0.25, 0.2, 0.3, 0.36, 0.61, 0.08, 0.12, 0.09, 0.23, 0.27, 0.22, 0.58, 0.11, 0.1, 0.07, 0.21,
+    0.25, 0.27, 0.39, 0.62,
+  ];
+  const data: Dataset = { names, cols: [], moments: { S: full(lower, 8), n: 250 } };
+  const spec = specOf(['F1 =~ A1 + A2 + A3', 'F2 =~ M1 + M2 + M3', 'F3 =~ S1 + S2'].join('\n'));
+  const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+  same('df', r.fit.df, 17);
+  near('ML χ²', r.fit.chisq!, 20.581, 0.0005 + 1e-9);
+  // Printed 18.891; S is printed to 2 decimals, so the RLS χ² is reproduced to about .002.
+  near('RLS χ²', r.fit.rlsChisq!, 18.891, 0.003);
+  near('ML p', r.fit.pvalue, 0.24558, 0.000005 + 1e-9);
+  // EQS prints no p for the RLS χ²: the app's is its upper tail on the model's df.
+  near('RLS p (as RLS χ² on 17 df)', r.fit.rlsP!, 0.3347, 0.002);
+}, 300_000);
+
+it('ch. 5 structural regression model: RLS χ² 48.276', async () => {
+  const names = ['i1', 'i2', 'i3', 'a1', 'a2', 'a3', 'b1', 'b2', 'b3'];
+  const lower = [
+    56.21, 31.55, 75.55, 23.27, 28.3, 44.45, 24.48, 32.24, 22.56, 84.64, 22.51, 29.54, 20.61, 57.61,
+    78.93, 22.65, 27.56, 15.33, 53.57, 49.27, 73.76, 33.24, 46.49, 31.44, 67.81, 54.76, 54.58,
+    141.77, 32.56, 40.37, 25.58, 55.82, 52.33, 47.74, 98.62, 117.33, 30.32, 40.44, 27.69, 54.78,
+    53.44, 59.52, 96.95, 84.87, 106.35,
+  ];
+  const data: Dataset = { names, cols: [], moments: { S: full(lower, 9), n: 220 } };
+  const spec = specOf(
+    [
+      'F1 =~ i1 + i2 + i3',
+      'F2 =~ a1 + a2 + a3',
+      'F3 =~ b1 + b2 + b3',
+      'F2 ~ F1',
+      'F3 ~ F1 + F2',
+    ].join('\n'),
+  );
+  const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+  same('df', r.fit.df, 24);
+  near('RLS χ²', r.fit.rlsChisq!, 48.276, 0.0005 + 1e-9);
+}, 300_000);
+
+it('ch. 13 latent change model with means: RLS χ² 10.724, the mean term included', async () => {
+  const names = ['t1', 't2', 't3', 't4'];
+  const lower = [307.46, 296.52, 377.21, 295.02, 365.1, 392.47, 291.02, 355.88, 358.25, 376.84];
+  const data: Dataset = {
+    names,
+    cols: [],
+    moments: { S: full(lower, 4), n: 161, means: [37.48, 53.3, 54.82, 52.63] },
+  };
+  const spec = specOf(['F =~ 1*t1 + t2 + t3 + t4', 'F ~ 1', 't1 + t2 + t3 + t4 ~ 0*1'].join('\n'));
+  const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+  near('RLS χ²', r.fit.rlsChisq!, 10.724, 0.0005 + 1e-9);
+}, 300_000);

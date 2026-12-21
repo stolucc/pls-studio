@@ -805,6 +805,22 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1177/0049124189017003004',
       }),
   },
+  raykov2006first: {
+    cite: 'Raykov & Marcoulides, 2006',
+    entry: () =>
+      art(
+        {
+          author: 'Raykov, Tenko and Marcoulides, George A.',
+          title: 'A First Course in Structural Equation Modeling',
+          edition: '2',
+          publisher: 'Lawrence Erlbaum Associates',
+          address: 'Mahwah, NJ',
+          year: '2006',
+          doi: '10.4324/9780203930687',
+        },
+        'book',
+      ),
+  },
   bollen1989book: {
     cite: 'Bollen, 1989b',
     entry: () =>

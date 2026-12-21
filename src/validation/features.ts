@@ -877,6 +877,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/raykov2006': {
+    title:
+      'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ² for a CFA, a structural regression model and a latent change model with means',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Raykov, T., & Marcoulides, G. A. (2006). A First Course in Structural Equation Modeling (2nd ed.). Lawrence Erlbaum: the EQS outputs of chs. 4, 5 and 13',
+      },
+    ],
+  },
   'model/hershberger2013': {
     title:
       'Hershberger & Marcoulides (2013), Hancock & Mueller ch. 1: three equivalent path models from the replacing rules, fitted by the built-in engine',

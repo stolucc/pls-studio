@@ -1647,6 +1647,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
   },
+  'model:cbsem:rls': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., EQS output: RLS χ² 18.891 for the ch. 4 CFA (N = 250, ML χ² 20.581 on 17 df; the app 18.893 from the 2-decimal matrix), 48.276 for the ch. 5 structural regression model (N = 220) and 10.724 for the ch. 13 latent change model, the mean residuals included (N = 161) (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
+  },
   'model:cbsem:hoelter': {
     verified: [
       {

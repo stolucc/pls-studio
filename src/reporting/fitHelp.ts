@@ -26,6 +26,7 @@ export type FitHelpId =
   | 'rmseaScaled'
   | 'srmr'
   | 'srmrNoMean'
+  | 'rls'
   | 'gfi'
   | 'agfi'
   | 'hoelter'
@@ -260,6 +261,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `Shown for models with a mean structure, to compare with EQS or LISREL output. ${GUIDANCE}`,
     sources: ['hu1999', 'hancock2013growth'],
   },
+  rls: {
+    title: 'Normal-theory RLS χ² (EQS)',
+    measures:
+      'The generalised least squares fit function evaluated at the maximum likelihood estimates, weighted by the model-implied covariance matrix (reweighted least squares; Browne 1974), times the same multiplier as the χ² above. EQS prints it with every ML solution (Raykov & Marcoulides 2006).',
+    read: 'Close to the ML χ² when the model fits; a large gap between the two is a sign of misfit or of a small sample. Same degrees of freedom as the χ² above.',
+    cutoff: 'As the χ²: p above .05.',
+    caveat: `For ML with complete continuous data. ${GUIDANCE}`,
+    sources: ['raykov2006first'],
+  },
   gfi: {
     title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
     measures:
@@ -384,6 +394,8 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'RMSEA (scaled)': 'rmseaScaled',
   SRMR: 'srmr',
   'SRMR (covariances only)': 'srmrNoMean',
+  'χ² (normal-theory RLS; EQS)': 'rls',
+  'p (RLS χ²)': 'rls',
   GFI: 'gfi',
   AGFI: 'agfi',
   'Hoelter’s CN (α = .05)': 'hoelter',

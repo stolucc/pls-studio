@@ -95,6 +95,9 @@ export interface CbFit {
    * (lavaan's srmr_bentler_nomean; srmr there counts the mean residuals too). Undefined without means.
    */
   srmrNoMean?: number;
+  /** EQS's normal-theory RLS χ²: the GLS fit function at the ML estimates (Browne 1974), with its p (ML, complete continuous data). */
+  rlsChisq?: number;
+  rlsP?: number;
   /**
    * Root mean square residual (Jöreskog & Sörbom): the unstandardised residuals S − Σ̂, as LISREL and EQS print it
    * (lavaan's rmr: with a mean structure the mean residuals count too). Undefined where the engine gives none.

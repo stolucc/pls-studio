@@ -1513,6 +1513,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['hancock-harring-linear-growth'],
     features: ['rengine/lavaan'],
   },
+  'model:cbsem:rls': {
+    title: 'CB-SEM, the normal-theory reweighted least squares χ² (RLS; EQS) of an ML fit',
+    examples: [],
+    features: ['rengine/lavaan', 'examples/raykov2006'],
+  },
   'model:cbsem:hoelter': {
     title: 'CB-SEM, Hoelter’s critical N (α = .05 and .01)',
     examples: ['bollen-sympathy-anger'],

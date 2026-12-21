@@ -254,6 +254,12 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     ...(f.srmrNoMean !== undefined && Number.isFinite(f.srmrNoMean)
       ? [[c('SRMR (covariances only)'), c(f.srmrNoMean), c(null)]]
       : []),
+    ...(f.rlsChisq !== undefined && Number.isFinite(f.rlsChisq)
+      ? [
+          [c('χ² (normal-theory RLS; EQS)'), c(f.rlsChisq), c(null)],
+          [c('p (RLS χ²)'), c(f.rlsP ?? null), c(null)],
+        ]
+      : []),
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
     ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
     ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
