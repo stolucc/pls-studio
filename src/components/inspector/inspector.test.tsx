@@ -10,6 +10,7 @@ import {
 } from '../../model/project';
 import { toSpec } from '../../model/project';
 import { cbRequest } from '../../rengine/lavaan';
+import { plsRequest } from '../../rengine/pls';
 import { useStore } from '../../store';
 import { Inspector } from '../Inspector';
 
@@ -137,6 +138,56 @@ describe('Inspector markup', () => {
       'uses |ρA|, as cSEM and matrixpls do',
     );
     expect(show({ ...plsc, bootInadmissible: 'drop' }, [])).not.toContain('uses |ρA|');
+  });
+
+  it('repeated indicators offer each second-order construct’s direction, which reaches the PLS request', () => {
+    useStore.getState().newProject();
+    useStore.setState({
+      model,
+      data,
+      settings: { ...DEFAULT_SETTINGS, method: 'pls', hocApproach: 'repeated' },
+      selection: { nodes: [], edges: [] },
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<Inspector />));
+    const group = host.querySelector('[aria-label="How Gamma relates to its dimensions"]')!;
+    const buttons = [...group.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    act(() => buttons[1].click());
+    const g = () => useStore.getState().model.constructs.find((c) => c.id === 'G')!;
+    expect(g().hocDirection).toBe('reflective');
+    const opts = {
+      scheme: 'path' as const,
+      consistent: false,
+      missing: 'mean' as const,
+      tolerance: 1e-7,
+      maxIter: 300,
+      hocApproach: 'repeated' as const,
+    };
+    const spec = toSpec(useStore.getState().model);
+    const plain = {
+      ...spec,
+      constructs: spec.constructs.map(({ predefinedWeights: _w, ...k }) => k),
+    };
+    const req = plsRequest(data, plain, opts, 'seminr') as {
+      model: { constructs: { name: string; hocDirection?: string }[] };
+    };
+    expect(req.model.constructs.find((c) => c.name === 'Gamma')!.hocDirection).toBe('reflective');
+    act(() =>
+      [
+        ...host
+          .querySelector('[aria-label="How Gamma relates to its dimensions"]')!
+          .querySelectorAll('button'),
+      ][0].click(),
+    );
+    expect(g().hocDirection).toBeUndefined();
+    act(() => root.unmount());
+    // Not offered with a two-stage approach.
+    useStore.setState({
+      settings: { ...DEFAULT_SETTINGS, method: 'pls', hocApproach: 'two_stage' },
+    });
+    expect(render()).not.toContain('relates to its dimensions');
   });
 
   it('WLSMV offers Mplus 5’s test statistic, which reaches the lavaan request', () => {

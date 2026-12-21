@@ -57,6 +57,12 @@ export interface Construct {
   /** CB-SEM: loadings on components held at values (by component id); a value for the first component replaces the marker's 1 (a latent curve: 1, 1, 1 and 0, 1, 2). */
   componentLoadings?: Record<string, number>;
   /**
+   * PLS-SEM higher-order construct, repeated indicators: 'reflective' when the construct is reflected in its
+   * dimensions (paths construct → dimension; reflective-reflective type, Becker, Klein & Wetzels 2012); absent, the
+   * dimensions form it (paths dimension → construct).
+   */
+  hocDirection?: 'reflective';
+  /**
    * CB-SEM: the first loading is estimated too. A higher-order factor: the scale comes from a path into it held at a
    * value (Brown 2015, Table 8.12: STRESS BY SATIS* OPTIM; STRESS ON X1@1). A first-order factor: from another loading
    * held at a value (lavaan F =~ NA*y1 + y2 + 1*y3; Byrne 2012, ch. 5).
@@ -1046,6 +1052,9 @@ function constructSpec(
     mode: c.mode,
     indicators: c.indicators,
     ...(components.length ? { components: components.map((id) => name.get(id) ?? id) } : {}),
+    ...(components.length && c.hocDirection === 'reflective'
+      ? { hocDirection: 'reflective' as const }
+      : {}),
     ...(components.length &&
     c.componentLoadings &&
     Object.keys(c.componentLoadings).some(isComponent)
@@ -2028,6 +2037,9 @@ export function parseModelState(m: unknown): ModelState {
         ? { components: c.components.slice(0, 100).map((x: unknown) => str(x, 64)) }
         : {}),
       ...componentLoadingsOf(c.componentLoadings, Array.isArray(c.components) ? c.components : []),
+      ...(c.hocDirection === 'reflective' && Array.isArray(c.components) && c.components.length
+        ? { hocDirection: 'reflective' as const }
+        : {}),
       ...(c.markerFree === true &&
       ((Array.isArray(c.components) && c.components.length) ||
         (Array.isArray(c.indicators) && c.indicators.length > 1))

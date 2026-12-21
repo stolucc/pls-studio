@@ -262,6 +262,11 @@ interface Ctx {
   comps: number[];
   /** Indices of all HOCs (their HTMT under repeated indicators comes from the repeated items). */
   hocs: Set<number>;
+  /**
+   * Repeated indicators with the construct reflected in its dimensions (construct → dimensions,
+   * Hair et al. 2018 ch. 2): its paths go to the dimensions, so it has no weights of its own.
+   */
+  reflected: boolean;
 }
 
 const block = (pls: PlsResult, j: number) =>
@@ -696,26 +701,35 @@ function formativeHocLines(ctx: Ctx, derived: HocDerived): HocLine[] {
   });
 
   // Weights of the dimensions: two-stage stage 2 weights, or the paths with repeated indicators.
-  out.push(
-    weightLine({
-      id: 'hoc-weights',
-      level,
-      check: `Significance and relevance of the dimensions’ weights in ${name}`,
-      boot,
-      entries: comps.map((k) => {
-        const h = hoEntry(pls, hoc, k);
-        const cn = pls.constructs[k];
-        const weightKey = approach === 'repeated' ? `path:${cn}:${name}` : `hoWeight:${name}:${cn}`;
-        return {
-          name: cn,
-          weight: h?.weight ?? NaN,
-          loading: h?.loading ?? NaN,
-          weightStat: stat(boot, weightKey),
-          loadingStat: stat(boot, `hoLoading:${name}:${cn}`),
-        };
-      }),
-      tab: 'outer',
+  const weights = weightLine({
+    id: 'hoc-weights',
+    level,
+    check: `Significance and relevance of the dimensions’ weights in ${name}`,
+    boot,
+    entries: comps.map((k) => {
+      const h = hoEntry(pls, hoc, k);
+      const cn = pls.constructs[k];
+      const weightKey = approach === 'repeated' ? `path:${cn}:${name}` : `hoWeight:${name}:${cn}`;
+      return {
+        name: cn,
+        weight: h?.weight ?? NaN,
+        loading: h?.loading ?? NaN,
+        // Reflected: the weight is a regression of the construct's scores on its dimensions,
+        // with no bootstrap of its own; the path is the construct → dimension, not a weight.
+        weightStat: ctx.reflected ? undefined : stat(boot, weightKey),
+        loadingStat: stat(boot, `hoLoading:${name}:${cn}`),
+      };
     }),
+    tab: 'outer',
+  });
+  out.push(
+    ctx.reflected
+      ? {
+          ...weights,
+          detail:
+            'The construct is reflected in its dimensions, so its paths go to them and are not weights: the weights shown come from a regression of its scores on the dimensions’ scores, which the bootstrap does not resample. Read the loadings instead.',
+        }
+      : weights,
   );
 
   // Signs: a weight whose sign differs from its loading's.
@@ -835,7 +849,8 @@ function ignoreList(ctx: Ctx, type: HocType): HocIgnore[] {
     });
   }
   const r2 = pls.rSquared[hoc];
-  if (approach === 'repeated' && r2 !== null) {
+  // Reflected, the dimensions do not predict the construct: its R² is an ordinary one.
+  if (approach === 'repeated' && !ctx.reflected && r2 !== null) {
     out.push({
       what: `R² of ${name}`,
       value: f3(r2),
@@ -931,7 +946,15 @@ export function hocChecks(input: HocInput): HocCheck[] {
     const comps = h.comps.map((c) => pls.constructs.indexOf(c.name));
     const lowers = h.comps.map(measurementOf);
     const type = hocType(lowers, hocMeasurement(h.k, approach, plsPackage));
-    const ctx: Ctx = { pls, boot, approach, hoc: h.index, comps, hocs: hocSet };
+    const ctx: Ctx = {
+      pls,
+      boot,
+      approach,
+      hoc: h.index,
+      comps,
+      hocs: hocSet,
+      reflected: approach === 'repeated' && h.k.hocDirection === 'reflective',
+    };
     const derived = derive(pls, h.index, comps);
     const reflective = comps.filter((_, i) => lowers[i] === 'reflective');
     const formative = comps.filter((_, i) => lowers[i] === 'formative');

@@ -1350,7 +1350,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
     examples: ['csem-2ndorder-repeated', 'seminr-hoc'],
-    features: ['rengine/hoc::repeated indicators'],
+    features: ['rengine/hoc::repeated indicators', 'rengine/published::higher-order REPU'],
   },
   'model:hocCheck': {
     title:

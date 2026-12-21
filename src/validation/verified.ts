@@ -1382,6 +1382,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:hocApproach:repeated': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: corporate reputation (REPU) as a reflective-reflective higher-order construct of COMP and LIKE by repeated indicators, REPU → LIKE .914 and → COMP .891, QUAL → REPU .444, REPU → CUSA .527, R² REPU .715, CUSL .543; and as a formed construct by the extended repeated-indicators approach, total effects COMP .522, LIKE .583, VIFs COMP 2.719, LIKE 2.296 (seminr and cSEM) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
+  },
   'model:pls:interaction': {
     verified: [
       {

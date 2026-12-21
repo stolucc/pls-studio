@@ -35,6 +35,8 @@ export interface ConstructSpec {
   predefinedWeights?: Record<string, number>;
   /** Higher-order construct (CB-SEM): measured by these first-order constructs instead of indicators. */
   components?: string[];
+  /** PLS-SEM higher-order construct, repeated indicators: paths construct → dimensions (reflective); absent, dimensions → construct. */
+  hocDirection?: 'reflective';
   /** CB-SEM: loadings held at given values (by indicator name) instead of estimated; the marker's 1 can be replaced too. */
   fixedLoadings?: Record<string, number>;
   /** CB-SEM (lavaan): parameter labels of loadings (by indicator name); equal labels = equal values. */

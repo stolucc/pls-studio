@@ -306,7 +306,7 @@ function bootSignificance(loading: BootstrapStat | undefined, weight: BootstrapS
 
 const HOC_NOTE = {
   repeated:
-    'Repeated indicators: the dimensions’ indicators measure the second-order construct too, and the dimensions predict it. Loading: a dimension’s correlation with the second-order construct’s scores; weight: its path coefficient. Overall fit is not reported (the copied indicators make the model-implied matrix singular).',
+    'Repeated indicators: the dimensions’ indicators measure the second-order construct too. Loading: a dimension’s correlation with the second-order construct’s scores. Weight: when the construct is formed by its dimensions, their path coefficients; when it is reflected in them, the coefficients of a regression of its scores on theirs. Overall fit is not reported (the copied indicators make the model-implied matrix singular).',
   embedded:
     'cSEM’s embedded two-stage approach (.approach_2ndorder = "mixed"): stage 1 uses the repeated indicators, so the second-order construct is in the model from the start; stage 2 measures it by its dimensions’ scores (corrected for attenuation when it is a common factor). Its paths and R² are stage 2’s.',
   disjoint:

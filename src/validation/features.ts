@@ -519,6 +519,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4, 6 and 8' },
       { label: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)' },
+      { label: 'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2' },
     ],
   },
   'rengine/barcomb': {
