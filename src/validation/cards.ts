@@ -491,7 +491,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:t1': {
     title: 't-test, one sample (pwr.t.test)',
-    features: ['rengine/pwr::t1_'],
+    features: ['rengine/pwr::t1_', 'rengine/cohenPower::one sample'],
   },
   'pwr:t2': {
     title: 't-test, two independent samples (pwr.t.test)',
@@ -499,7 +499,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:paired': {
     title: 't-test, paired (pwr.t.test)',
-    features: ['rengine/pwr::paired_'],
+    features: ['rengine/pwr::paired_', 'rengine/cohenPower::matched pairs'],
   },
   'pwr:anova': {
     title: 'One-way ANOVA (pwr.anova.test)',

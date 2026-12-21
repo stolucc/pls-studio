@@ -142,3 +142,45 @@ describe('Cohen (1992) Table 2: N for power .80 at α = .05', () => {
     300_000,
   );
 });
+
+// The G*Power 3.1 manual (Faul, Erdfelder, Buchner & Lang; Heinrich-Heine-Universität Düsseldorf), chapters 19 and
+// 20: exact noncentral-t power of the matched-pairs and one-sample t-tests, printed to six decimals.
+// https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf
+describe('G*Power 3.1 manual, chapters 19 and 20: the paired and one-sample t-tests', () => {
+  it('ch. 19: matched pairs, post hoc power (Cohen 1969, p. 48)', async () => {
+    const r = await pwrR({ test: 'paired', solve: 'power', alpha: 0.05, effect: 0.421637, n: 50 });
+    near('power at dz = .421637, 50 pairs', r.power, 0.832114, 5e-7);
+    const r0 = await pwrR({
+      test: 'paired',
+      solve: 'power',
+      alpha: 0.05,
+      effect: 0.2828427,
+      n: 50,
+    });
+    near('power at dz = .2828427 (no correlation)', r0.power, 0.500352, 5e-7);
+  }, 300_000);
+  it('ch. 20: one sample, a priori N and the actual power at it', async () => {
+    const one = await pwrR({
+      test: 't1',
+      solve: 'n',
+      alpha: 0.05,
+      alternative: 'greater',
+      effect: 0.625,
+      power: 0.95,
+    });
+    near('N for d = .625, one-tailed, power .95', one.nNeeded, 30, 0);
+    const at30 = await pwrR({
+      test: 't1',
+      solve: 'power',
+      alpha: 0.05,
+      alternative: 'greater',
+      effect: 0.625,
+      n: 30,
+    });
+    near('actual power at N = 30', at30.power, 0.955144, 5e-7);
+    const two = await pwrR({ test: 't1', solve: 'n', alpha: 0.01, effect: 0.1, power: 0.9 });
+    near('N for d = .1, two-tailed, α .01, power .90', two.nNeeded, 1492, 0);
+    const at1492 = await pwrR({ test: 't1', solve: 'power', alpha: 0.01, effect: 0.1, n: 1492 });
+    near('actual power at N = 1492', at1492.power, 0.900169, 5e-7);
+  }, 300_000);
+});

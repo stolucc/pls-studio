@@ -1382,6 +1382,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'pwr:t1': {
+    verified: [
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 20 (exact noncentral t): d = .625, one-tailed, α .05, power .95 → N 30, actual power .955144; d = .1, two-tailed, α .01, power .90 → N 1492, actual power .900169 (Cohen 1969 tabled 1490) (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
+  'pwr:paired': {
+    verified: [
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 19 (Cohen 1969, p. 48, matched pairs): dz = .421637 with 50 pairs, power .832114; dz = .2828427, power .500352 (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
+    ],
+  },
   'pwr:q': {
     verified: [
       {

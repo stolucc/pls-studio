@@ -1052,15 +1052,21 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/cohenPower': {
-    title: 'Cohen (1992), A power primer, Table 2: N for power .80',
+    title:
+      'Cohen (1992), A power primer, Table 2: N for power .80 (all eight tests); the G*Power 3.1 manual’s paired and one-sample t-tests',
     method: 'Power analysis',
     level: 'published',
     packages: ['pwr'],
     sources: [
       {
         label:
-          'Cohen, J. (1992). A power primer. Psychological Bulletin, 112(1), 155–159, Table 2 (α = .05): two means, r, two proportions, χ² with 1–6 df, one-way ANOVA with 2–7 groups, multiple R with 2–8 predictors',
+          'Cohen, J. (1992). A power primer. Psychological Bulletin, 112(1), 155–159, Table 2 (α = .05): two means, r, the difference of two rs, the sign test, two proportions, χ² with 1–6 df, one-way ANOVA with 2–7 groups, multiple R with 2–8 predictors',
         url: 'https://doi.org/10.1037/0033-2909.112.1.155',
+      },
+      {
+        label:
+          'Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. G*Power 3.1 manual, chapters 19 (matched pairs) and 20 (one sample): the worked examples’ power and N',
+        url: 'https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf',
       },
     ],
   },
