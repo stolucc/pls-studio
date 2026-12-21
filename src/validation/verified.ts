@@ -1658,6 +1658,35 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
   },
+  'model:missing:fiml': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): full-information ML with MLR for the missing scores; χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Checked under MLR (Yuan–Bentler); plain ML with FIML is not checked against a book.',
+  },
+  'model:cbsem:fixedValues': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): the growth loadings held at the time scores 0, 1 and 2.33 and the intercepts at 0; χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:zeroCovariance': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): the four growth-factor covariances held at 0 (her final model); χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+  },
   'reliability:scale': {
     verified: [
       {

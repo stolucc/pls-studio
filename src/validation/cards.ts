@@ -1558,7 +1558,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Missing values: listwise deletion',
     features: ['rengine/lavaan'],
   },
-  'model:missing:fiml': { title: 'Missing values: FIML', features: ['rengine/categorical'] },
+  'model:missing:fiml': {
+    title: 'Missing values: FIML',
+    examples: ['byrne-ch11-growth'],
+    features: ['rengine/categorical'],
+  },
   'model:missing:mi': {
     title: 'Missing values: multiple imputation',
     examples: ['mice-nhanes', 'lavaanmi-hs', 'mplus-ex11.5', 'mplus-ex11.6'],
@@ -1632,10 +1636,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
   'model:cbsem:fixedValues': {
     title: 'Parameters fixed at values',
+    examples: ['byrne-ch11-growth'],
     features: ['rengine/fixedValues'],
   },
   'model:cbsem:zeroCovariance': {
     title: 'Covariances fixed at zero',
+    examples: ['byrne-ch11-growth'],
     features: ['rengine/zeroCovariance'],
   },
   'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },
