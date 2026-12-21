@@ -1382,6 +1382,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:interaction': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, section 8.7: switching costs moderating CUSA → CUSL by the two-stage approach, CUSA → CUSL .467 and CUSA × SC → CUSL −.071, SC’s HTMT with COMP .850 and LIKE .802 (seminr) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'seminr’s two-stage (the default), orthogonalising and product-indicator terms. cSEM has no two-stage approach: it forms the product of the construct scores within its own estimation (.approach_nl = "sequential"), giving .465 and −.0715 on the same example; the app labels its terms "cSEM (products of scores)" and the methods text says it is not the two-stage approach.',
+  },
+  'builtin:interaction': {
+    verified: [
+      {
+        citation:
+          'Hair et al. (2021), PLS-SEM Using R, section 8.7: the two-stage interaction CUSA × SC → CUSL −.071 and CUSA → CUSL .467, the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kripp': {
     verified: [
       {

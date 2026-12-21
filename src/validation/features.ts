@@ -517,7 +517,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     level: 'published',
     packages: ['seminr', 'cSEM'],
     sources: [
-      { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4 and 6' },
+      { label: 'Hair et al. (2021), PLS-SEM Using R, chapters 4, 6 and 8' },
       { label: 'Monecke & Leisch (2012), Journal of Statistical Software 48(3)' },
     ],
   },

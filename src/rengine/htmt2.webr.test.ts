@@ -6,6 +6,7 @@
 // runs without any note. Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { estimatePls } from '../engine/pls';
 import { toSpec } from '../model/project';
 import { makeSample } from '../sample';
 import { estimatePlsR } from './pls';
@@ -59,6 +60,27 @@ describe('HTMT notes', () => {
           for (let j = 0; j < i; j++)
             expect(at(r.htmt2, i, j), `htmt2 ${i},${j}`).toBeGreaterThan(0);
     }
+  }, 180_000);
+
+  it('cSEM: composites get the HTMT and HTMT2 that the built-in engine reports (cSEM’s own cover factors only)', async () => {
+    const { data, model } = makeSample();
+    const spec = toSpec(model);
+    const composites = {
+      ...spec,
+      constructs: spec.constructs.map((k) => ({
+        ...k,
+        type: 'composite' as const,
+        mode: 'A' as const,
+      })),
+    };
+    const r = await estimatePlsR(data, composites, options('mean'), 'cSEM');
+    const own = estimatePls(data, composites, options('mean'));
+    expect(r.constructs).toEqual(own.constructs);
+    for (let i = 0; i < r.constructs.length; i++)
+      for (let j = 0; j < i; j++) {
+        expect(at(r.htmt, i, j), `htmt ${i},${j}`).toBeCloseTo(at(own.htmt, i, j)!, 6);
+        expect(at(r.htmt2, i, j), `htmt2 ${i},${j}`).toBeCloseTo(at(own.htmt2, i, j)!, 6);
+      }
   }, 180_000);
 
   it('names the pair whose HTMT2 is undefined and keeps the rest', async () => {

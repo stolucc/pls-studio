@@ -147,7 +147,7 @@ function ThreeWayInspector({ id }: { id: string }) {
 /** How each interaction term is built (the hint under the choice). */
 const INTERACTION_METHOD_HINT: Record<InteractionMethod | 'two_stage', string> = {
   two_stage:
-    'The product of the standardised construct scores of the first stage (Chin, Marcolin & Newsted 2003; the default of seminr and cSEM).',
+    'The product of the standardised construct scores of the first stage (Chin, Marcolin & Newsted 2003; seminr’s default and the built-in engine). cSEM has no two-stage approach: it forms the products of the construct scores within its own estimation, which gives slightly different estimates (choose seminr or the built-in engine for the two-stage approach).',
   orthogonal:
     'Products of the indicators, residualised on the main-effect indicators so the term is uncorrelated with them (Little, Bovaird & Widaman 2006; seminr’s interaction_term(method = orthogonal)).',
   product_indicator:

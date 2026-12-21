@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { bibKeys, bibtex, CITATION_KEYS, citeText, rYear } from './citations';
 import { enginePackages, methodsBlocked, methodsText, render } from './methods';
-import { cbInput, cbResult, cpaInput, cpaResult, plsBoot, plsInput, plsResult } from './fixtures';
+import {
+  cbInput,
+  cbResult,
+  cpaInput,
+  cpaResult,
+  plsBoot,
+  plsInput,
+  plsModel,
+  plsResult,
+} from './fixtures';
 
 const citedKeys = (latex: string) =>
   [...latex.matchAll(/\\cite(?:p|t|alp)(?:\[[^\]]*\]\[[^\]]*\])?\{([^}]+)\}/g)].flatMap((m) =>
@@ -21,6 +30,27 @@ describe('methods text', () => {
     expect(r.text).toContain('Satisfaction (composite, Mode B, 4 indicators)');
     expect(r.text).toContain('formatively measured (Mode B)');
     expect(r.text).not.toContain('PLSpredict'); // not run
+  });
+
+  it('PLS-SEM interaction terms: names cSEM’s own approach, not the two-stage one', () => {
+    const model = {
+      ...plsModel,
+      constructs: [...plsModel.constructs, { ...plsModel.constructs[0], id: 'm', name: 'Habit' }],
+      moderations: [{ id: 'mo', moderator: 'm', path: 'p2' }],
+    };
+    const mod = (method: 'two_stage' | 'csem_scores') =>
+      plsResult({
+        moderations: [{ from: 'Image', moderator: 'Habit', to: 'Loyalty', construct: 4, method }],
+      });
+    const two = methodsText(plsInput({ model, pls: mod('two_stage') })).text;
+    expect(two).toContain(
+      'generated with the two-stage approach (products of the construct scores)',
+    );
+    const csem = methodsText(plsInput({ model, pls: mod('csem_scores') })).text;
+    expect(csem).toContain(
+      'generated with the approach of cSEM (products of the construct scores formed within its estimation, not the two-stage approach)',
+    );
+    expect(csem).not.toContain('two-stage approach (products');
   });
 
   it('CB-SEM with MLR, FIML and a bootstrap', () => {

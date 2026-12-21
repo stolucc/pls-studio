@@ -437,8 +437,12 @@ export interface PlsResult {
   consistent: boolean;
   types: ConstructType[];
   /** Moderations with the index of their interaction construct in `constructs`. */
-  /** `method`: how the interaction term was built (seminr: two_stage, orthogonal, product_indicator; cSEM: two_stage). */
-  moderations: (ModerationSpec & { construct: number })[];
+  /** `method`: how the interaction term was built (seminr: two_stage, orthogonal, product_indicator; cSEM:
+   *  csem_scores, its own estimation of products of the construct scores, which is not the two-stage approach). */
+  moderations: (Omit<ModerationSpec, 'method'> & {
+    method?: ModerationSpec['method'] | 'csem_scores';
+    construct: number;
+  })[];
   /** Three-way interactions, with the index of their construct. */
   threeWay?: (ThreeWaySpec & { construct: number })[];
   /** Gaussian copula terms, with the index of their construct and the Cramér–von Mises normality test of the predictor's scores. */

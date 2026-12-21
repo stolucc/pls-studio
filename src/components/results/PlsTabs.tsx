@@ -846,6 +846,7 @@ function Moderation({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | nul
     two_stage: 'two-stage',
     orthogonal: 'orthogonalising',
     product_indicator: 'product indicators',
+    csem_scores: 'cSEM (products of scores)',
   };
   const methods = new Set(pls.moderations.map((mo) => mo.method ?? 'two_stage'));
   const threeRows: Row[] = (pls.threeWay ?? []).map((t) => {
@@ -882,7 +883,9 @@ function Moderation({ pls, boot }: { pls: PlsResult; boot: BootstrapResult | nul
           <>
             {methods.size === 1 && methods.has('two_stage')
               ? 'Two-stage approach (Henseler & Chin 2010): the product of the standardised construct scores of the first stage.'
-              : 'Orthogonalising: products of indicators residualised on the main-effect indicators (Little, Bovaird & Widaman 2006); product indicators: every product of a predictor and a moderator indicator as the term’s indicators (Chin, Marcolin & Newsted 2003); two-stage: the product of the standardised scores (Henseler & Chin 2010).'}{' '}
+              : methods.size === 1 && methods.has('csem_scores')
+                ? 'cSEM forms the products of the construct scores within its own estimation (its .approach_nl = "sequential"); this is not the two-stage approach and gives slightly different estimates (choose seminr or the built-in engine for the two-stage approach).'
+                : 'Orthogonalising: products of indicators residualised on the main-effect indicators (Little, Bovaird & Widaman 2006); product indicators: every product of a predictor and a moderator indicator as the term’s indicators (Chin, Marcolin & Newsted 2003); two-stage: the product of the standardised scores (Henseler & Chin 2010).'}{' '}
             β is per unit of the (standardised) interaction term, so the slope of the predictor at
             moderator level m (in SD) is β_x + β_int·m; for a quadratic term X², the slope of X at x
             (in SD) is β_x + 2β_q·x. f²: 0.005 small, 0.01 medium, 0.025 large for interactions

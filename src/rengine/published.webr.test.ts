@@ -6,7 +6,7 @@
 //   Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), Partial Least Squares
 //   Structural Equation Modeling (PLS-SEM) Using R (Springer, open access,
 //   doi:10.1007/978-3-030-80519-7): the corporate reputation models on
-//   corp_rep_data (N = 344, -99 missing, mean replacement), chapters 4 and 6.
+//   corp_rep_data (N = 344, -99 missing, mean replacement), chapters 4, 6 and 8.
 //   The same models and data are the SmartPLS case study of the authors'
 //   Primer on PLS-SEM.
 //
@@ -226,6 +226,56 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
         'COMP -> CUSA': 0.018,
         'COMP -> CUSL': 0.0,
       });
+    }, 600_000);
+  });
+
+  // Chapter 8: the extended model with switching costs (SC, four reflective items) moderating CUSA -> CUSL, the
+  // interaction term built by the two-stage approach (section 8.7).
+  describe.each(ENGINES)('moderated model, %s', (engine) => {
+    it('reproduces the simple effect, the interaction effect and SC’s HTMT values of chapter 8', async () => {
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+      const base = toSpec(exampleModel(ex));
+      const spec: ModelSpec = {
+        ...base,
+        constructs: [
+          ...base.constructs,
+          {
+            name: 'SC',
+            type: 'composite',
+            mode: 'A',
+            indicators: ['switch_1', 'switch_2', 'switch_3', 'switch_4'],
+          },
+        ],
+        paths: [...base.paths, { from: 'SC', to: 'CUSL' }],
+        moderations: [{ from: 'CUSA', moderator: 'SC', to: 'CUSL', method: 'two_stage' }],
+      };
+      const r = await estimate(engine, data, spec, options('path'));
+      expect(r.n).toBe(344);
+      const c = checks(r);
+      // Section 8.7: "the interaction term (CUSA*SC) has a negative effect on CUSL of −0.071, whereas the simple
+      // effect of CUSA on CUSL is 0.467".
+      const m = r.moderations.find((x) => x.from === 'CUSA' && x.moderator === 'SC');
+      expect(m, 'the CUSA × SC term').toBeDefined();
+      const int = r.pathCoef[m!.construct][c.at('CUSL')];
+      if (engine === 'cSEM') {
+        // cSEM has no two-stage approach: it forms the product of the construct scores within its own
+        // estimation, and says so; its simple effect is .465 and the interaction −.0715 (−.072), not the two-stage
+        // .467 and −.071.
+        expect(m!.method).toBe('csem_scores');
+        expect(r.pathCoef[c.at('CUSA')][c.at('CUSL')]).toBeCloseTo(0.4652, 4);
+        expect(int).toBeCloseTo(-0.0715, 4);
+      } else {
+        expect(m!.method ?? 'two_stage').toBe('two_stage');
+        c.paths({ 'CUSA -> CUSL': 0.467 });
+        printed(int, -0.071, 'CUSA × SC -> CUSL');
+      }
+      // "SC exhibits increased HTMT values only with COMP (0.850) and LIKE (0.802)".
+      const htmt = (a: string, b: string) => {
+        const [i, j] = [c.at(a), c.at(b)];
+        return i > j ? r.htmt[i][j] : r.htmt[j][i];
+      };
+      printed(htmt('SC', 'COMP'), 0.85, 'HTMT SC, COMP');
+      printed(htmt('SC', 'LIKE'), 0.802, 'HTMT SC, LIKE');
     }, 600_000);
   });
 

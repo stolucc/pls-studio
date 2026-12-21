@@ -1378,7 +1378,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:pls:interaction': {
     title: 'PLS interaction terms (two-stage, orthogonal, product indicator)',
     examples: ['seminr-interaction-methods'],
-    features: ['engine/interactionMethods'],
+    features: ['engine/interactionMethods', 'rengine/published::moderated'],
   },
   'model:pls:htmtInference': {
     title: 'HTMT inference (bootstrap upper bound) and the failed-HTMT helper',
@@ -1740,7 +1740,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:interaction': {
     title: 'PLS interaction methods',
-    features: ['engine/interactionMethods'],
+    features: ['engine/interactionMethods', 'rengine/published::moderated'],
   },
   'builtin:plscNonlinear': {
     title: 'Nonlinear PLSc (interactions, quadratic terms)',

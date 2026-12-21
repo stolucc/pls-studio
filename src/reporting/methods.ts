@@ -382,6 +382,8 @@ function plsDraft(input: ReportInput, pls: WithEngine<PlsResult>, d: Draft) {
           two_stage: 'two-stage approach (products of the construct scores)',
           orthogonal: 'orthogonalising approach',
           product_indicator: 'product indicator approach',
+          csem_scores:
+            'approach of cSEM (products of the construct scores formed within its estimation, not the two-stage approach)',
         })[x],
     );
     d.add(

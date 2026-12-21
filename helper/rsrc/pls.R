@@ -526,6 +526,9 @@ ps_pls_out <- function(req, b, env) {
       if (is.list(h) && !is.null(h$htmts)) h <- h$htmts
       out <- matrix(NA_real_, K, K)
       if (is.matrix(h)) {
+        # (cSEM fills the lower triangle in its own order of the constructs, which need not be the app's: made
+        # symmetric first, so each pair is found whichever way round cSEM put it)
+        h[upper.tri(h)] <- t(h)[upper.tri(h)]
         m <- mat(h, all_l, all_l)
         out[lower.tri(out)] <- m[lower.tri(m)]
       }
@@ -536,6 +539,27 @@ ps_pls_out <- function(req, b, env) {
     htmt_flags <- NULL
     S <- fit1$Estimates$Indicator_VCV
     if (is.matrix(S)) {
+      # cSEM's HTMT covers common factors only; seminr (Hair et al. 2021, ch. 8: SC with COMP .850, with LIKE .802)
+      # and the built-in engine also report it for composites. The pairs cSEM leaves out are filled with the same
+      # formula (Henseler, Ringle & Sarstedt 2015; HTMT2: Roemer, Schuberth & Henseler 2021): the mean absolute
+      # (HTMT2: geometric mean) correlation between the two blocks over the root of the product of each block's mean
+      # within-block correlation (1 for a single indicator).
+      blk_all <- lapply(n$inds, function(x) intersect(unname(n$iv[x]), rownames(S)))
+      mono <- function(b, geo) {
+        if (length(b) < 2) return(1)
+        v <- abs(S[b, b][upper.tri(diag(length(b)))])
+        if (geo) exp(mean(log(v))) else mean(v)
+      }
+      for (i in seq_len(k0)) {
+        for (j in seq_len(i - 1L)) {
+          bi <- blk_all[[i]]
+          bj <- blk_all[[j]]
+          if (b$hoc[i] || b$hoc[j] || !length(bi) || !length(bj)) next
+          v <- abs(S[bi, bj])
+          if (is.na(htmt1[i, j])) htmt1[i, j] <- mean(v) / sqrt(mono(bi, FALSE) * mono(bj, FALSE))
+          if (is.na(htmt2[i, j])) htmt2[i, j] <- exp(mean(log(v))) / sqrt(mono(bi, TRUE) * mono(bj, TRUE))
+        }
+      }
       fac <- which(b$type[seq_len(k0)] == "factor" & !b$hoc[seq_len(k0)])
       blk <- lapply(n$inds, function(x) intersect(unname(n$iv[x]), rownames(S)))
       within <- integer(0)
@@ -730,7 +754,10 @@ ps_pls_out <- function(req, b, env) {
     moderations = lapply(seq_along(mods), function(q) {
       list(
         from = mods[[q]]$from, moderator = mods[[q]]$moderator, to = mods[[q]]$to, construct = k0 + b$term_of[q] - 1L,
-        method = if (b$pkg == "seminr") mods[[q]]$method %||% "two_stage" else "two_stage"
+        # (cSEM forms the products of the construct scores inside its own estimation, .approach_nl = "sequential":
+        # not the two-stage approach, whose first stage leaves the terms out. Hair et al. 2021, ch. 8: CUSA -> CUSL
+        # .467 two-stage (seminr, the built-in engine), .465 cSEM.)
+        method = if (b$pkg == "seminr") mods[[q]]$method %||% "two_stage" else "csem_scores"
       )
     }),
     # How the constructs were weighted (PLS-PM with each construct's mode, or GSCA / PCA / sum scores for all) and second-order constructs estimated.
