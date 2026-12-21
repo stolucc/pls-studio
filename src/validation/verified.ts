@@ -1466,6 +1466,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:binomial:cloglog': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (complementary log-log model for interval-censored survival times; Prentice & Gloeckler 1978, Allison 1982): flour beetles by day, sex and concentration as frequency-weighted beetle-days; every estimate (day1 −3.9314, sex −.5651, conc 3.0918, days 2–13) and, with observed-information standard errors, every printed SE (.2934, .1141, .2288) (added 2026-12-21)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the expected information (glm’s, the default) or the observed (“Observed information (as SAS)”; SAS’s Newton–Raphson). They agree for the logit link and differ for probit and cloglog: conc .2312 against .2288 here.',
+  },
   'reliability:kappa': {
     verified: [
       {

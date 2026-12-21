@@ -928,3 +928,96 @@ it('collinearity diagnostics and Mahalanobis distances: Tabachnick & Fidell, Tab
     .map((x) => subno[x.row - 1]);
   expect(top2).toEqual([137, 262]);
 }, 600_000);
+
+// SAS/STAT User's Guide, PROC LOGISTIC, Example 39.11 (“Complementary Log-Log Model for Interval-Censored Survival
+// Times”; Prentice & Gloeckler 1978, Allison 1982): flour beetles at four concentrations by sex, the day each one died
+// (14: alive after 13 days), one row per beetle and day at risk, as frequencies. SAS fits LINK=CLOGLOG by
+// Newton–Raphson, whose standard errors are the observed information's; glm's are the expected information's.
+it('cloglog with observed-information standard errors reproduces SAS PROC LOGISTIC Example 39.11', async () => {
+  const deaths = [
+    [3, 0, 7, 1, 5, 0, 4, 2],
+    [11, 2, 10, 5, 8, 4, 10, 7],
+    [10, 4, 11, 11, 11, 6, 8, 15],
+    [7, 8, 16, 10, 15, 6, 14, 9],
+    [4, 9, 3, 5, 4, 3, 8, 3],
+    [3, 3, 2, 1, 2, 1, 2, 4],
+    [2, 0, 1, 0, 1, 1, 1, 1],
+    [1, 0, 0, 1, 1, 4, 0, 1],
+    [0, 0, 1, 1, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 1, 1],
+    [0, 0, 0, 0, 1, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0, 0],
+    [1, 0, 0, 0, 0, 1, 0, 0],
+    [101, 126, 19, 47, 7, 17, 2, 4],
+  ];
+  const sexOf = [1, 2, 1, 2, 1, 2, 1, 2];
+  const concOf = [0.2, 0.2, 0.32, 0.32, 0.5, 0.5, 0.8, 0.8];
+  // frequency of each (group, day, died) row: beetles dying on day t are at risk on days 1..t and die on day t
+  const freq = new Map<string, number>();
+  const add = (g: number, day: number, y: number, k: number) => {
+    const key = `${g},${day},${y}`;
+    freq.set(key, (freq.get(key) ?? 0) + k);
+  };
+  deaths.forEach((row, t) =>
+    row.forEach((k, g) => {
+      if (!k) return;
+      const last = Math.min(t + 1, 13);
+      for (let day = 1; day <= last; day++) add(g, day, day === t + 1 ? 1 : 0, k);
+    }),
+  );
+  const rows = [...freq.entries()].map(([key, k]) => [...key.split(',').map(Number), k]);
+  const data: Dataset = {
+    names: ['died', 'day', 'sex', 'conc', 'freq'],
+    cols: [
+      Float64Array.from(rows.map((r) => r[2])),
+      Float64Array.from(rows.map((r) => r[1])),
+      Float64Array.from(rows.map((r) => sexOf[r[0]])),
+      Float64Array.from(rows.map((r) => concOf[r[0]])),
+      Float64Array.from(rows.map((r) => r[3])),
+    ],
+  };
+  const input: RegressionInput = {
+    outcome: 'died',
+    predictors: ['day', 'sex', 'conc'],
+    categorical: ['day'],
+    interactions: [],
+    family: 'binomial',
+    link: 'cloglog',
+    trials: '',
+    weights: 'freq',
+    se: 'observed',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(data, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS (no intercept, one parameter per day): day1 −3.9314 (.2934), sex −.5651 (.1141), conc 3.0918 (.2288).
+  // Here day 1 is the reference level, so the intercept is SAS's day1.
+  near('day1 (intercept)', coef('(Intercept)').est, -3.9314, 0.00005);
+  near('day1 SE', coef('(Intercept)').se, 0.2934, 0.00005);
+  near('sex', coef('sex').est, -0.5651, 0.00005);
+  near('sex SE', coef('sex').se, 0.1141, 0.00005);
+  near('conc', coef('conc').est, 3.0918, 0.00005);
+  near('conc SE', coef('conc').se, 0.2288, 0.00005);
+  // The other days: SAS's estimate of day k is the intercept plus day k's contrast.
+  const sas = [
+    -2.8751, -2.3985, -1.9953, -2.492, -3.106, -3.9704, -3.7917, -5.154, -5.135, -5.1131, -5.1029,
+    -5.0951,
+  ];
+  const int = coef('(Intercept)').est;
+  const days = r.coefficients.filter((c) => c.term.startsWith('day'));
+  expect(days).toHaveLength(12);
+  // (days 11 and 12 differ from SAS in the fourth decimal: SAS's convergence)
+  days.forEach((c, i) => near(`day${i + 2}`, int + c.est, sas[i], i >= 9 ? 0.00015 : 0.00005));
+  // glm's own (expected-information) errors differ for cloglog: conc .2312.
+  const model = await regressionR(data, { ...input, se: 'model' });
+  near(
+    'expected-information conc SE',
+    model.coefficients.find((c) => c.term === 'conc')!.se,
+    0.2312,
+    0.00005,
+  );
+  expect(model.coefficients.find((c) => c.term === 'conc')!.est).toBeCloseTo(3.0918, 4);
+  // The exported script carries the observed-information lines.
+  expect(await regressionScriptR(data, input)).toContain('d2mu <- dmu * (1 - exp(eta))');
+}, 900_000);

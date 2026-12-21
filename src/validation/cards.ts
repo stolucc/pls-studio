@@ -421,7 +421,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
   'regression:binomial:cloglog': {
     title: 'Binomial, complementary log-log link',
-    features: ['rengine/regression::cloglog'],
+    features: ['rengine/regression::cloglog', 'rengine/regression::Example 39.11'],
     note: 'glm(binomial("cloglog")) on ?menarche (scripts/validation/regression_links.R).',
   },
   'regression:poisson': {

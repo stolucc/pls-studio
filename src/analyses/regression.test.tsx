@@ -130,6 +130,22 @@ describe('regression card', () => {
       plot: '',
     });
     expect(regressionAnalysis.display).toEqual(['plot']);
+    // Observed-information standard errors (SAS's Newton–Raphson): binomial models only.
+    expect(
+      regressionAnalysis.parseOptions({ family: 'binomial', se: 'observed', link: 'cloglog' })?.se,
+    ).toBe('observed');
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'poisson', se: 'observed' }),
+        ctx(),
+      ),
+    ).toMatch(/binomial models/);
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'binomial', link: 'cloglog', se: 'observed' }),
+        ctx(),
+      ),
+    ).toBeNull();
     expect(regressionAnalysis.blocked(o({ outcome: 'g', predictors: ['a'] }), ctx())).toMatch(
       /text column/,
     );
