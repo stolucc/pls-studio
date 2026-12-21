@@ -94,6 +94,16 @@ ps_ttest <- function(req_json, export = FALSE) {
   welch <- isTRUE(req$welch)
   rank <- isTRUE(req$rank)
   if (!student && !welch && !rank) stop("Choose at least one test.")
+  # Wilcoxon's p-value: the normal approximation with the continuity correction (R's exact = FALSE, the default
+  # here), without it (Hollander, Wolfe & Chicken; SPSS), or exact where defined (no ties; otherwise R falls back to
+  # the corrected normal approximation). With rankCi, the Hodges-Lehmann estimate and its interval.
+  rank_p <- req$rankP %||% "corrected"
+  if (!rank_p %in% c("corrected", "normal", "exact")) stop("Invalid Wilcoxon p-value in the request.")
+  rank_ci <- isTRUE(req$rankCi)
+  rank_args <- paste0(
+    switch(rank_p, corrected = "exact = FALSE", normal = "exact = FALSE, correct = FALSE", exact = "exact = TRUE"),
+    if (rank_ci) sprintf(", conf.int = TRUE, conf.level = %s", format(conf)) else ""
+  )
   es <- isTRUE(req$effectSizes)
   tost <- if (!is.null(req$tost)) ps_tost_bounds(req$tost)
   pairs <- if (type == "paired") ps_string_rows(req$pairs) else NULL
@@ -136,7 +146,7 @@ ps_ttest <- function(req_json, export = FALSE) {
         vb,
         sprintf("y <- %s[!is.na(%s)]", x, x),
         if (student) sprintf("%s$student <- t.test(y, mu = %s, %s)", r, format(mu, digits = 15), a),
-        if (rank) sprintf("%s$rank <- wilcox.test(y, mu = %s, alternative = \"%s\", exact = FALSE)", r, format(mu, digits = 15), alt),
+        if (rank) sprintf("%s$rank <- wilcox.test(y, mu = %s, alternative = \"%s\", %s)", r, format(mu, digits = 15), alt, rank_args),
         sprintf("%s$d <- (mean(y) - %s) / sd(y)  # Cohen's d", r, format(mu, digits = 15)),
         sprintf(
           "nz <- sum(y != %s); %s$rb <- if (!is.null(%s$rank)) 2 * unname(%s$rank$statistic) / (nz * (nz + 1) / 2) - 1  # rank-biserial correlation",
@@ -152,7 +162,7 @@ ps_ttest <- function(req_json, export = FALSE) {
         vb,
         sprintf("ok <- complete.cases(%s, %s); x1 <- %s[ok]; x2 <- %s[ok]; dif <- x1 - x2", x, y, x, y),
         if (student) sprintf("%s$student <- t.test(x1, x2, paired = TRUE, %s)", r, a),
-        if (rank) sprintf("%s$rank <- wilcox.test(x1, x2, paired = TRUE, alternative = \"%s\", exact = FALSE)", r, alt),
+        if (rank) sprintf("%s$rank <- wilcox.test(x1, x2, paired = TRUE, alternative = \"%s\", %s)", r, alt, rank_args),
         sprintf("%s$d <- mean(dif) / sd(dif)  # Cohen's d (of the differences)", r),
         sprintf(
           "nz <- sum(dif != 0); %s$rb <- if (!is.null(%s$rank)) 2 * unname(%s$rank$statistic) / (nz * (nz + 1) / 2) - 1  # rank-biserial correlation",
@@ -172,7 +182,7 @@ ps_ttest <- function(req_json, export = FALSE) {
         sprintf("y1 <- y[gg == levels(gg)[1]]; y2 <- y[gg == levels(gg)[2]]"),
         if (student) sprintf("%s$student <- t.test(y1, y2, var.equal = TRUE, %s)", r, a),
         if (welch) sprintf("%s$welch <- t.test(y1, y2, var.equal = FALSE, %s)", r, a),
-        if (rank) sprintf("%s$rank <- wilcox.test(y1, y2, alternative = \"%s\", exact = FALSE)", r, alt),
+        if (rank) sprintf("%s$rank <- wilcox.test(y1, y2, alternative = \"%s\", %s)", r, alt, rank_args),
         sprintf("n1 <- length(y1); n2 <- length(y2)"),
         sprintf(
           "%s$d <- (mean(y1) - mean(y2)) / sqrt(((n1 - 1) * var(y1) + (n2 - 1) * var(y2)) / (n1 + n2 - 2))  # Cohen's d (pooled SD)",
@@ -247,6 +257,8 @@ ps_ttest <- function(req_json, export = FALSE) {
       student = ps_htest(r$student),
       welch = ps_htest(r$welch),
       rank = ps_htest(r$rank),
+      # (whether Wilcoxon's p is exact: with ties R falls back to the normal approximation)
+      rankExact = if (!is.null(r$rank) && rank_p == "exact") grepl("exact", r$rank$method) else NULL,
       d = r$d,
       dWelch = r$dWelch,
       rankBiserial = r$rb,
@@ -268,6 +280,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   }
   ps_json(list(
     type = type, alternative = alt, testValue = mu, confidence = conf, groups = groups, rows = rows,
+    rankP = if (rank) rank_p else NULL, rankCi = if (rank && rank_ci) TRUE else NULL,
     resampling = if (is.null(rs)) NULL else rs[c("trim", "resamples", "seed")],
     warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
   ))

@@ -1274,9 +1274,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST/SEMATECH e-Handbook 1.3.5.3 (AUTO83B): Student two-sample T = −12.62059 on 326 df, pooled SD 6.34260, to every printed digit',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 4.1, 4.3 and 4.4 (Table 4.1, chorioamnion permeability, 10 and 5 tissues): the rank-sum test’s exact P .2544 two-sided and .127 one-sided, the large-sample W* = −1.225 with P .110 (no continuity correction), the Hodges–Lehmann estimate −.305 and the exact 96% interval (−.76, .15) (sign as the book’s Y − X) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Student and Welch both offered (textbook choice). Verified independently: Student only; Welch, Mann–Whitney, Cohen’s d and Levene still against R only.',
+      'Student and Welch both offered (textbook choice). Verified independently: Student and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Welch, Cohen’s d and Levene still against R only. Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
   },
   'ttest:one': {
     verified: [
@@ -1285,9 +1290,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST/SEMATECH e-Handbook 1.3.5.2 (ZARR13): T against 5 (2611.284, 6 significant digits; the handbook’s 7th digit differs from R’s too), 194 df, 95% CI (9.258242, 9.264679) to every printed digit',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 3.1, 3.3 and 3.4 (Table 3.1, Hamilton scale, 9 patients; the differences against 0): Wilcoxon’s signed-rank test, exact one-sided P .02 (two-sided twice that), the Hodges–Lehmann estimate −.460 and the exact 96% interval (−.786, −.010) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Verified independently: Student t and CI. Wilcoxon signed rank and Cohen’s d still against R only.',
+      'Verified independently: Student t and CI, and Wilcoxon’s signed-rank test with the Hodges–Lehmann estimate. Cohen’s d still against R only.',
   },
   pwr: {
     verified: [
@@ -1782,6 +1792,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed., Table 13.1 and SPSS Figure 13.3 (Everitt’s family therapy group, N = 17): t −4.185 on 16 df, p .001, mean −7.2647 with 95% CI −10.9447 to −3.5847, and the means, SDs and standard errors of both measures; Table 20.3 (15 twin pairs): Wilcoxon’s T+ 111 and T− 9 (added 2026-12-21)',
         test: 'src/examples/howell.webr.test.ts',
+      },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 3.1, 3.3 and 3.4 (Table 3.1, pre and post, 9 patients): T+ = 5 (R’s V = 40 for pre − post), exact one-sided P .02, the large-sample T* = −2.07 with P .0192, the Hodges–Lehmann estimate −.460 and the exact 96% interval (−.786, −.010) (sign as the book’s post − pre) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
       },
     ],
     alternatives:

@@ -183,6 +183,28 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('the rank test’s p-value and Hodges–Lehmann options: parsed, fingerprinted only with the rank test', () => {
+    const base = ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rank: true })!;
+    expect(base.rankP).toBeUndefined();
+    const o = ttestAnalysis.parseOptions({
+      type: 'one',
+      vars: ['y'],
+      rank: true,
+      rankP: 'exact',
+      rankCi: true,
+    })!;
+    expect([o.rankP, o.rankCi]).toEqual(['exact', true]);
+    expect(ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rankP: 'bogus' })!.rankP).toBe(
+      undefined,
+    );
+    const fp = (x: typeof o) => ttestAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    expect(fp({ ...base, rankP: 'normal' })).not.toBe(fp({ ...base, rankP: 'exact' }));
+    // The default written out changes nothing; without the rank test the options are ignored.
+    expect(fp({ ...base, rankP: 'corrected' })).toBe(fp(base));
+    const noRank = { ...base, rank: false };
+    expect(fp({ ...noRank, rankP: 'exact', rankCi: true })).toBe(fp(noRank));
+  });
   it('the binomial test’s z and interval options: parsed, in the fingerprint only when not the defaults', () => {
     const base = freqTestAnalysis.parseOptions({ type: 'binomial', variable: 'g' })!;
     expect(base.binomTest).toBeUndefined();

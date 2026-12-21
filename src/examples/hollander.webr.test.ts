@@ -1,7 +1,10 @@
 // Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed.: the worked examples whose data the
 // book prints. Ch. 2, the binomial test and interval: 6 of 7 gaps at p0 = .15 (Example 2.1, exact P .000069), 25 of
 // 50 tasters at p0 = 1/3 (Example 2.2, B* = 2.5, P .0062; exact .0108) and 18 of 20 (Example 2.4, Wilson's 95%
-// interval (.699, .972), exact one-sided P .0002). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
+// interval (.699, .972), exact one-sided P .0002). Ch. 3, Wilcoxon's signed-rank test of the Hamilton scale
+// (Examples 3.1, 3.3, 3.4: T+ = 5, exact P .02, T* = −2.07 with P .0192, Hodges–Lehmann −.460, exact 96% interval
+// (−.786, −.010)); ch. 4, the rank-sum test of the chorioamnion data (Examples 4.1, 4.3, 4.4: two-sided exact P .2544,
+// one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
 // prints P = 0.03996). Run with npm run test:webr.
@@ -12,8 +15,11 @@ import {
   correlationScriptR,
   freqTestR,
   freqTestScriptR,
+  ttestR,
+  ttestScriptR,
   type CorrelationInput,
   type FreqTestInput,
+  type TTestInput,
 } from '../rengine/tests';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
@@ -228,4 +234,94 @@ it('Siegel (1956), Table 7.1: Cochran’s Q from the printed margins', async () 
   same('df', r.cochran!.df, 2);
   expect(r.cochran!.p).toBeLessThan(0.001);
   near('shares of “yes”', r.proportions![2], 3 / 18, 1e-12);
+}, 300_000);
+
+const TT: TTestInput = {
+  type: 'independent',
+  vars: [],
+  pairs: [],
+  group: '',
+  testValue: 0,
+  student: false,
+  welch: false,
+  rank: true,
+  alternative: 'two.sided',
+  confidence: 0.95,
+};
+
+it('ch. 4: the rank-sum test, exact and large-sample, with the Hodges–Lehmann estimate and interval', async () => {
+  // Table 4.1: term (X, first group) and 12–26 weeks (Y, second group).
+  const term = [0.8, 0.83, 1.89, 1.04, 1.45, 1.38, 1.91, 1.64, 0.73, 1.46];
+  const weeks = [1.15, 0.88, 0.9, 0.74, 1.21];
+  const data: Dataset = {
+    names: ['pd', 'age'],
+    cols: [
+      Float64Array.from([...term, ...weeks]),
+      Float64Array.from([...term.map(() => 1), ...weeks.map(() => 2)]),
+    ],
+  };
+  const two = { ...TT, vars: ['pd'], group: 'age' };
+  const ex = await ttestR(data, { ...two, rankP: 'exact', rankCi: true, confidence: 0.96 });
+  expect(ex.rankP).toBe('exact');
+  expect(ex.rows[0].rankExact).toBe(true);
+  const h = ex.rows[0].rank!;
+  // R's W is U' = mn − U = 50 − 15 = 35 (the book's W = 30 is the second group's rank sum).
+  same('W (R)', h.stat, 35);
+  near('Example 4.1: two-sided exact P', h.p, 0.2544, 0.00005 + 1e-9);
+  // Hodges–Lehmann: the book's Y − X estimate −.305 and interval (−.76, .15); the app gives X − Y.
+  near('Example 4.3: Hodges–Lehmann', h.estimate!, 0.305, 1e-9);
+  near('Example 4.4: 96% interval, lower', h.ciLow!, -0.15, 1e-9);
+  near('Example 4.4: 96% interval, upper', h.ciHigh!, 0.76, 1e-9);
+  const g = { ...two, alternative: 'greater' as const };
+  const exG = await ttestR(data, { ...g, rankP: 'exact' });
+  near('Example 4.1: one-sided exact P', exG.rows[0].rank!.p, 0.127, 0.0005 + 1e-9);
+  const nG = await ttestR(data, { ...g, rankP: 'normal' });
+  near('Example 4.1: W* = −1.225, one-sided P .110', nG.rows[0].rank!.p, 0.11, 0.0005 + 1e-9);
+  // The default (R's exact = FALSE, corrected) is neither: .1223.
+  const cG = await ttestR(data, g);
+  expect(cG.rankP).toBe('corrected');
+  near('continuity-corrected one-sided P', cG.rows[0].rank!.p, 0.1223118, 0.0000005 + 1e-9);
+  expect(cG.rows[0].rank!.ciLow ?? null).toBeNull();
+}, 300_000);
+
+it('ch. 3: the signed-rank test of paired data, exact and large-sample, with Hodges–Lehmann', async () => {
+  // Table 3.1: pre (X) and post (Y); the app tests pre − post, the book Z = post − pre.
+  const pre = [1.83, 0.5, 1.62, 2.48, 1.68, 1.88, 1.55, 3.06, 1.3];
+  const post = [0.878, 0.647, 0.598, 2.05, 1.06, 1.29, 1.06, 3.14, 1.29];
+  const data: Dataset = {
+    names: ['pre', 'post'],
+    cols: [Float64Array.from(pre), Float64Array.from(post)],
+  };
+  const paired = { ...TT, type: 'paired' as const, pairs: [['pre', 'post']] as [string, string][] };
+  const ex = await ttestR(data, { ...paired, alternative: 'greater', rankP: 'exact' });
+  // V = 45 − T+ = 40 (T+ = 5 for post − pre).
+  same('V', ex.rows[0].rank!.stat, 40);
+  near('Example 3.1: exact P (.02)', ex.rows[0].rank!.p, 0.01953125, 1e-9);
+  const nz = await ttestR(data, { ...paired, alternative: 'greater', rankP: 'normal' });
+  near('Example 3.1: T* = −2.07, P .0192', nz.rows[0].rank!.p, 0.0192, 0.0002 + 1e-9);
+  const hl = await ttestR(data, { ...paired, rankP: 'exact', rankCi: true, confidence: 0.96 });
+  near('Example 3.3: Hodges–Lehmann (−.460)', hl.rows[0].rank!.estimate!, 0.46, 1e-9);
+  near('Example 3.4: 96% interval (−.786, −.010), lower', hl.rows[0].rank!.ciLow!, 0.01, 1e-9);
+  near('Example 3.4: 96% interval, upper', hl.rows[0].rank!.ciHigh!, 0.786, 1e-9);
+  // One sample: the differences against 0 give the same test.
+  const one = await ttestR(
+    { names: ['z'], cols: [Float64Array.from(pre.map((x, i) => x - post[i]))] },
+    { ...TT, type: 'one', vars: ['z'], rankP: 'exact', rankCi: true, confidence: 0.96 },
+  );
+  near('one sample: Hodges–Lehmann', one.rows[0].rank!.estimate!, 0.46, 1e-9);
+  near('one sample: P', one.rows[0].rank!.p, 2 * 0.01953125, 1e-9);
+  // Each row says whether R's p is exact (R 4.6 computes it with ties and zeros too: 2/64 here).
+  const tied = await ttestR(
+    { names: ['z'], cols: [Float64Array.from([1, 1, 2, 3, -1, 4, 5, 2])] },
+    { ...TT, type: 'one', vars: ['z'], rankP: 'exact' },
+  );
+  expect(tied.rows[0].rankExact).toBe(true);
+  near('exact p with ties', tied.rows[0].rank!.p, 0.03125, 1e-12);
+  const corrected = await ttestR(
+    { names: ['z'], cols: [Float64Array.from([1, 1, 2, 3, -1, 4, 5, 2])] },
+    { ...TT, type: 'one', vars: ['z'] },
+  );
+  expect(corrected.rows[0].rankExact ?? null).toBeNull();
+  const script = await ttestScriptR(data, { ...paired, rankP: 'normal', rankCi: true });
+  expect(script).toContain('exact = FALSE, correct = FALSE, conf.int = TRUE, conf.level = 0.95');
 }, 300_000);

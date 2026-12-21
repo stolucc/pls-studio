@@ -73,6 +73,13 @@ export interface TTestInput {
   student: boolean;
   welch: boolean;
   rank: boolean;
+  /**
+   * Wilcoxon's p-value: the normal approximation with the continuity correction (default; R's exact = FALSE),
+   * without it (Hollander, Wolfe & Chicken; SPSS), or exact where defined (no ties).
+   */
+  rankP?: RankP;
+  /** The Hodges–Lehmann estimate and its interval with Wilcoxon's test. */
+  rankCi?: boolean;
   alternative: Alternative;
   confidence: number;
   /** Effect sizes with confidence intervals (effectsize). */
@@ -92,6 +99,8 @@ export interface TTestRow {
   student: HTest | null;
   welch: HTest | null;
   rank: HTest | null;
+  /** With exact p-values asked for: whether this row's is exact (ties fall back to the normal approximation). */
+  rankExact?: boolean | null;
   d: number;
   dWelch?: number | null;
   rankBiserial?: number | null;
@@ -113,10 +122,13 @@ export interface TTestResult {
   confidence: number;
   groups: string[] | null;
   rows: TTestRow[];
+  rankP?: RankP | null;
+  rankCi?: boolean | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];
   engine: REngineInfo;
 }
+export type RankP = 'corrected' | 'normal' | 'exact';
 
 export interface AnovaInput {
   dependent: string;

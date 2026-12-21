@@ -415,11 +415,44 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
             {o.type === 'independent' ? 'Mann–Whitney' : 'Wilcoxon signed-rank'}
           </label>
         </div>
-        <div className="hint">
-          Welch does not assume equal variances. The rank tests use the normal approximation (with a
-          continuity correction, R’s exact = FALSE).
-        </div>
+        <div className="hint">Welch does not assume equal variances.</div>
       </div>
+      {o.rank && (
+        <div className="field">
+          <Choice
+            label="Rank test p-value"
+            value={o.rankP ?? 'corrected'}
+            onChange={(v) => {
+              const { rankP: _p, ...rest } = o;
+              set(v === 'corrected' ? rest : { ...rest, rankP: v });
+            }}
+            options={[
+              ['corrected', 'Normal, continuity-corrected'],
+              ['normal', 'Normal, uncorrected'],
+              ['exact', 'Exact'],
+            ]}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!o.rankCi}
+              onChange={(e) => {
+                const { rankCi: _c, ...rest } = o;
+                set(e.target.checked ? { ...rest, rankCi: true } : rest);
+              }}
+            />{' '}
+            Hodges–Lehmann estimate and interval
+          </label>
+          <div className="hint">
+            Normal, continuity-corrected: R’s exact = FALSE. Uncorrected: as Hollander, Wolfe &
+            Chicken (2014) and SPSS. Exact: R’s exact = TRUE, the exact null distribution of the
+            statistic (this R computes it with ties and zeros too; a row that got the normal
+            approximation instead is marked in the note). The Hodges–Lehmann estimate is the median
+            of the Walsh averages (one sample, pairs) or of the pairwise differences (two groups),
+            with its distribution-free interval.
+          </div>
+        </div>
+      )}
       <Choice
         label="Alternative hypothesis"
         value={o.alternative}
@@ -646,6 +679,25 @@ function TTestNotTested({ r }: { r: TTestResult }) {
   );
 }
 
+/** How the rank test's p-value and interval were computed. */
+function rankNote(r: TTestResult): string {
+  if (!r.rows.some((x) => x.rank)) return '';
+  const fallback = r.rows.filter((x) => x.rank && x.rankExact === false).map((x) => x.label);
+  const p = {
+    corrected: ' Rank test p: normal approximation with the continuity correction.',
+    normal: ' Rank test p: normal approximation without the continuity correction.',
+    exact:
+      ' Rank test p: exact' +
+      (fallback.length
+        ? `, except ${fallback.join(', ')} (R gave the normal approximation, continuity-corrected).`
+        : '.'),
+  }[r.rankP ?? 'corrected'];
+  const ci = r.rankCi
+    ? ' Rank test interval: of the Hodges–Lehmann estimate (pseudo-median of the differences; for two groups the median of the pairwise differences, first − second group).'
+    : '';
+  return p + ci;
+}
+
 function TTestView({ r }: { r: TTestResult }) {
   const tests = (['student', 'welch', 'rank'] as const).filter((k) => r.rows.some((x) => x[k]));
   const tName = {
@@ -666,7 +718,7 @@ function TTestView({ r }: { r: TTestResult }) {
           c(k === 'rank' ? '' : df(h)),
           pCell(h.p),
           c(es ?? null),
-          c(k === 'rank' ? null : ci(h.ciLow, h.ciHigh)),
+          c(k === 'rank' && !r.rankCi ? null : ci(h.ciLow, h.ciHigh)),
         ];
       }),
   );
@@ -742,7 +794,7 @@ function TTestView({ r }: { r: TTestResult }) {
           `${pct(r.confidence)} CI of ${diffName.toLowerCase()}`,
         ]}
         rows={rows}
-        note="Effect size: Cohen’s d for the t-tests (Student: pooled SD; Welch: the average of the two variances; paired: the SD of the differences), the rank-biserial correlation for the rank tests. Statistic: t, or W (V for the signed-rank test)."
+        note={`Effect size: Cohen’s d for the t-tests (Student: pooled SD; Welch: the average of the two variances; paired: the SD of the differences), the rank-biserial correlation for the rank tests. Statistic: t, or W (V for the signed-rank test).${rankNote(r)}`}
       />
       <TTestNotTested r={r} />
       <TTestEffects r={r} />
@@ -771,9 +823,11 @@ const ttestCols = (o: TTestOptions) =>
     : [...o.vars, o.type === 'independent' ? o.group : '']
   ).filter(Boolean);
 const ttestInput = (o: TTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): TTestInput => {
-  const { tost, tostLow, tostHigh, tostUnits, effectSizes, ...rest } = o;
+  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, ...rest } = o;
   return {
     ...rest,
+    ...(o.rank && rankP && rankP !== 'corrected' ? { rankP } : {}),
+    ...(o.rank && rankCi ? { rankCi: true } : {}),
     vars: o.type === 'paired' ? [] : o.vars,
     pairs: o.type === 'paired' ? o.pairs : [],
     group: o.type === 'independent' ? o.group : '',
@@ -850,6 +904,8 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
           tostLow: finiteOr(raw.tostLow, -0.5),
           tostHigh: finiteOr(raw.tostHigh, 0.5),
           tostUnits: oneOf(raw.tostUnits, ['raw', 'smd'] as const, 'smd'),
+          ...(raw.rankP === 'normal' || raw.rankP === 'exact' ? { rankP: raw.rankP } : {}),
+          ...(raw.rankCi === true ? { rankCi: true } : {}),
           ...resamplingPart(raw),
         }
       : null,
@@ -882,6 +938,8 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       // (only when chosen, so that cards from before these options keep their fingerprint)
       ...(o.effectSizes ? ['es'] : []),
       ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
+      ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
+      ...(o.rank && o.rankCi ? ['rankCi'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
