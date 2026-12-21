@@ -1658,6 +1658,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
   },
+  'reliability:scale': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4 EQS output: Cronbach’s α .835 of the eight items (from 250 cases built to have the printed covariance matrix exactly; α depends on that matrix alone) (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'ω and the glb are not checked against a book: EQS’s “GLB for an optimal short scale” is a different quantity.',
+  },
   'model:cbsem:eqsIc': {
     verified: [
       {

@@ -8,6 +8,7 @@ import type { Dataset, ModelSpec } from '../engine/types';
 import { makeCovariancesExplicit, toSpec } from '../model/project';
 import { parseLavaanSyntax } from '../model/syntax';
 import { estimateCbLavaan } from '../rengine/lavaan';
+import { reliabilityR } from '../rengine/tests';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -28,6 +29,13 @@ function full(lower: number[], p: number): number[][] {
   return S;
 }
 
+// Ch. 4's covariance matrix (lower triangle) of A1–A3, M1–M3, S1–S2.
+const CH4 = [
+  0.45, 0.32, 0.56, 0.27, 0.32, 0.45, 0.17, 0.2, 0.19, 0.55, 0.2, 0.21, 0.18, 0.3, 0.66, 0.19, 0.25,
+  0.2, 0.3, 0.36, 0.61, 0.08, 0.12, 0.09, 0.23, 0.27, 0.22, 0.58, 0.11, 0.1, 0.07, 0.21, 0.25, 0.27,
+  0.39, 0.62,
+];
+
 function specOf(syntax: string): ModelSpec {
   const spec = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
   return { ...spec, likelihood: 'wishart' };
@@ -35,12 +43,7 @@ function specOf(syntax: string): ModelSpec {
 
 it('ch. 4 CFA: ML χ² 20.581 on 17 df, RLS χ² 18.891 and EQS’s AIC and CAIC', async () => {
   const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
-  const lower = [
-    0.45, 0.32, 0.56, 0.27, 0.32, 0.45, 0.17, 0.2, 0.19, 0.55, 0.2, 0.21, 0.18, 0.3, 0.66, 0.19,
-    0.25, 0.2, 0.3, 0.36, 0.61, 0.08, 0.12, 0.09, 0.23, 0.27, 0.22, 0.58, 0.11, 0.1, 0.07, 0.21,
-    0.25, 0.27, 0.39, 0.62,
-  ];
-  const data: Dataset = { names, cols: [], moments: { S: full(lower, 8), n: 250 } };
+  const data: Dataset = { names, cols: [], moments: { S: full(CH4, 8), n: 250 } };
   const spec = specOf(['F1 =~ A1 + A2 + A3', 'F2 =~ M1 + M2 + M3', 'F3 =~ S1 + S2'].join('\n'));
   const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
   same('df', r.fit.df, 17);
@@ -91,4 +94,65 @@ it('ch. 13 latent change model with means: RLS χ² 10.724, the mean term includ
   const spec = specOf(['F =~ 1*t1 + t2 + t3 + t4', 'F ~ 1', 't1 + t2 + t3 + t4 ~ 0*1'].join('\n'));
   const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
   near('RLS χ²', r.fit.rlsChisq!, 10.724, 0.0005 + 1e-9);
+}, 300_000);
+
+/** Lower Cholesky factor of a positive definite matrix. */
+function cholesky(A: number[][]): number[][] {
+  const p = A.length;
+  const L = Array.from({ length: p }, () => Array<number>(p).fill(0));
+  for (let i = 0; i < p; i++) {
+    for (let j = 0; j <= i; j++) {
+      let s = A[i][j];
+      for (let k = 0; k < j; k++) {
+        s -= L[i][k] * L[j][k];
+      }
+      L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j];
+    }
+  }
+  return L;
+}
+
+/** n cases whose sample covariance matrix (divisor n − 1) is exactly S: fixed scores, centred and whitened. */
+function casesWithCovariance(S: number[][], n: number): number[][] {
+  const p = S.length;
+  // deterministic scores (a simple congruential sequence), then centred
+  let seed = 12345;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648 - 0.5;
+  };
+  const Z = Array.from({ length: n }, () => Array.from({ length: p }, next));
+  for (let j = 0; j < p; j++) {
+    const m = Z.reduce((a, r) => a + r[j], 0) / n;
+    Z.forEach((r) => (r[j] -= m));
+  }
+  const C = Array.from({ length: p }, (_, i) =>
+    Array.from({ length: p }, (_, j) => Z.reduce((a, r) => a + r[i] * r[j], 0) / (n - 1)),
+  );
+  // whiten: W = Z (L_C^-1)', so cov(W) = I; then X = W L_S'
+  const Lc = cholesky(C);
+  const W = Z.map((r) => {
+    const w = Array<number>(p).fill(0);
+    for (let i = 0; i < p; i++) {
+      let s = r[i];
+      for (let k = 0; k < i; k++) {
+        s -= Lc[i][k] * w[k];
+      }
+      w[i] = s / Lc[i][i];
+    }
+    return w;
+  });
+  const Ls = cholesky(S);
+  return W.map((w) => Ls.map((row) => row.reduce((a, v, k) => a + v * w[k], 0)));
+}
+
+it('ch. 4: Cronbach’s α .835 of the eight items (EQS), from data with the printed covariance matrix', async () => {
+  const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
+  const X = casesWithCovariance(full(CH4, 8), 250);
+  const data: Dataset = {
+    names,
+    cols: names.map((_, j) => Float64Array.from(X, (r) => r[j])),
+  };
+  const r = await reliabilityR(data, { type: 'scale', vars: names, confidence: 0.95 });
+  near('α', r.alpha!, 0.835, 0.0005 + 1e-9);
 }, 300_000);

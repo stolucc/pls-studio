@@ -272,7 +272,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:scale': {
     title: 'Scale reliability (alpha, omega, glb)',
     examples: ['psych-alpha-neuroticism'],
-    features: ['rengine/tests::scale reliability', 'rengine/agreement::scale reliability'],
+    features: [
+      'rengine/tests::scale reliability',
+      'rengine/agreement::scale reliability',
+      'examples/raykov2006',
+    ],
     note: 'The standard errors of measurement: rengine/agreement (scripts/validation/agreement.R).',
   },
   'reliability:icc': {
