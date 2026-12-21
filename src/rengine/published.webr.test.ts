@@ -29,7 +29,7 @@ import { against, example } from '../validation/record';
 import { ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
-import { ctaR } from './plsx';
+import { ctaR, groupsR } from './plsx';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -505,6 +505,87 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
       }
     }
   }, 600_000);
+
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 4: SmartPLS 3's
+  // MICOM and permutation test of the extended model by service type (codes 1 and 2; 125 and 219
+  // customers in seminr's corp_rep_data, whose code 1 the printed results take as group 1). The
+  // deterministic columns: Exhibit 4.11 (original correlations c), Exhibit 4.12 (original mean and
+  // variance differences) and Exhibit 4.14 (each group's path coefficients). SmartPLS replaces
+  // missing values by each group's means, computes c on the pooled data standardised as a whole
+  // and divides step 3's variances by n; cSEM's conventions give LIKE → CUSL .204 / .425 and the
+  // variance differences .0035 larger.
+  it('reproduces SmartPLS’s MICOM and group paths (Advanced Issues chapter 4)', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+    const spec = toSpec(exampleModel(ex));
+    const cfg = { group: 'servicetype', approaches: ['Chin' as const], samples: 20, seed: 1 };
+    const r = await groupsR(data, spec, options('path'), { ...cfg, convention: 'smartpls' });
+    const g = (k: string) => r.groups.find((x) => x.group === k)!;
+    expect([g('1').n, g('2').n]).toEqual([125, 219]);
+    const path = (k: string, from: string, to: string) =>
+      g(k).paths.find((p) => p.from === from && p.to === to)!.est;
+    const exhibit414: [string, string, number, number][] = [
+      ['ATTR', 'COMP', 0.163, 0.049],
+      ['ATTR', 'LIKE', 0.245, 0.133],
+      ['COMP', 'CUSA', 0.214, 0.108],
+      ['COMP', 'CUSL', 0.136, -0.062],
+      ['CSOR', 'COMP', -0.026, 0.091],
+      ['CSOR', 'LIKE', 0.096, 0.199],
+      ['CUSA', 'CUSL', 0.599, 0.44],
+      ['LIKE', 'CUSA', 0.365, 0.476],
+      ['LIKE', 'CUSL', 0.205, 0.424],
+      ['PERF', 'COMP', 0.21, 0.305],
+      ['PERF', 'LIKE', -0.002, 0.172],
+      ['QUAL', 'COMP', 0.535, 0.418],
+      ['QUAL', 'LIKE', 0.501, 0.336],
+    ];
+    for (const [from, to, a, b] of exhibit414) {
+      printed(path('1', from, to), a, `${from} → ${to}, group 1`);
+      printed(path('2', from, to), b, `${from} → ${to}, group 2`);
+    }
+    const exhibit411 = {
+      ATTR: 0.993,
+      COMP: 0.998,
+      CSOR: 0.985,
+      CUSL: 1,
+      LIKE: 1,
+      PERF: 0.979,
+      QUAL: 0.961,
+    };
+    for (const [k, v] of Object.entries(exhibit411)) printed(r.micom.c[k], v, `c ${k}`);
+    const mean = {
+      ATTR: -0.064,
+      COMP: 0.06,
+      CSOR: 0.072,
+      CUSA: -0.097,
+      CUSL: -0.06,
+      LIKE: -0.054,
+      PERF: -0.023,
+      QUAL: -0.01,
+    };
+    const variance = {
+      ATTR: 0.19,
+      COMP: 0.135,
+      CSOR: -0.106,
+      CUSA: 0.23,
+      CUSL: -0.07,
+      LIKE: 0.012,
+      PERF: 0.038,
+      QUAL: 0.154,
+    };
+    for (const [k, v] of Object.entries(mean)) printed(r.micom.mean.statistic[k], v, `mean ${k}`);
+    for (const [k, v] of Object.entries(variance))
+      printed(r.micom.variance.statistic[k], v, `variance ${k}`);
+    expect(r.micom.runs).toBe(20);
+    for (const p of Object.values(r.micom.cP)) expect(p).toBeGreaterThanOrEqual(0);
+    // cSEM's conventions differ in the third decimal: the convention reaches R.
+    const c = await groupsR(data, spec, options('path'), { ...cfg, convention: 'csem' });
+    const like = c.groups.map(
+      (x) => x.paths.find((p) => p.from === 'LIKE' && p.to === 'CUSL')!.est,
+    );
+    printed(like[0], 0.204, 'cSEM LIKE → CUSL, group 1');
+    printed(like[1], 0.425, 'cSEM LIKE → CUSL, group 2');
+    printed(c.micom.variance.statistic.QUAL, 0.158, 'cSEM variance QUAL');
+  }, 900_000);
 
   describe.each(['cSEM', 'built-in'] as const)('importance-performance map, %s', (engine) => {
     it('reproduces the construct and QUAL indicator IPMA of Advanced Issues chapter 3', async () => {

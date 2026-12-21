@@ -1180,6 +1180,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
   },
+  mga: {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 4: SmartPLS 3’s MICOM and permutation test of the extended corporate reputation model by service type, Exhibit 4.11 (c, e.g. QUAL .961, PERF .979), Exhibit 4.12 (mean differences, e.g. ATTR −.064; log variance ratios, e.g. CSOR −.106) and Exhibit 4.14 (both groups’ 13 path coefficients, e.g. CUSA → CUSL .599 and .440), with the card’s “as SmartPLS 3” conventions (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Conventions: cSEM (default; missing values replaced by the overall means, each group standardised separately for MICOM step 2, variances divided by n − 1) or as SmartPLS 3 (missing values replaced by each group’s means, step 2 on the pooled data standardised as a whole, step 3 variances divided by n). The book does not state these conventions; they are the ones that reproduce its printed output (cSEM’s give LIKE → CUSL .204 and .425 for the printed .205 and .424, and variance differences .0035 larger). Permutation p-values are random and not compared.',
+  },
   cta: {
     verified: [
       {

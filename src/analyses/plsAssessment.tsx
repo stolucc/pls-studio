@@ -1025,6 +1025,7 @@ export const compareAnalysis: AnalysisType<CompareOptions, CompareResult> = {
 export interface GroupsOptions {
   group: string;
   approaches: MgaApproach[];
+  convention: 'csem' | 'smartpls';
 }
 
 /** Columns that can split the sample: not in the model, at most 10 distinct values. */
@@ -1045,11 +1046,13 @@ export const groupsAnalysis: AnalysisType<GroupsOptions, GroupsResult> = {
   sub: 'measurement invariance of composites, then group differences in the paths',
   group: PLS_GROUP,
   fitsModel: true,
-  defaults: () => ({ group: '', approaches: ['Henseler', 'Chin', 'Klesel'] }),
+  defaults: () => ({ group: '', approaches: ['Henseler', 'Chin', 'Klesel'], convention: 'csem' }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
           group: name(raw.group),
+          // Cards saved before the option existed keep cSEM's conventions.
+          convention: raw.convention === 'smartpls' ? 'smartpls' : 'csem',
           approaches: [
             ...new Set(
               (Array.isArray(raw.approaches) ? raw.approaches : []).filter((a): a is MgaApproach =>
@@ -1102,6 +1105,28 @@ export const groupsAnalysis: AnalysisType<GroupsOptions, GroupsResult> = {
           </label>
         ))}
       </div>
+      <div className="field">
+        <label htmlFor="mga-convention">Conventions</label>
+        <select
+          id="mga-convention"
+          className="select"
+          value={o.convention}
+          onChange={(e) =>
+            set({ ...o, convention: e.target.value === 'smartpls' ? 'smartpls' : 'csem' })
+          }
+        >
+          <option value="csem">cSEM</option>
+          <option value="smartpls">As SmartPLS 3</option>
+        </select>
+      </div>
+      {o.convention === 'smartpls' && (
+        <div className="hint">
+          As SmartPLS 3 (Hair, Sarstedt, Ringle &amp; Gudergan 2018, chapter 4): missing values
+          replaced by each group’s own means; MICOM step 2 on the pooled indicators standardised as
+          a whole, step 3’s variances divided by n. cSEM replaces missing values by the overall
+          means and standardises each group separately. MICOM compares the first two groups.
+        </div>
+      )}
     </fieldset>
   ),
   View: ({ result }) => <GroupsView r={result} />,
@@ -1126,6 +1151,7 @@ export const groupsAnalysis: AnalysisType<GroupsOptions, GroupsResult> = {
         approaches: o.approaches,
         samples: samplesOf(ctx.settings, 20, 5000),
         seed: ctx.settings.seed,
+        convention: o.convention,
       },
     ),
   script: async (o, ctx) =>
@@ -1138,6 +1164,7 @@ export const groupsAnalysis: AnalysisType<GroupsOptions, GroupsResult> = {
         approaches: o.approaches,
         samples: samplesOf(ctx.settings, 20, 5000),
         seed: ctx.settings.seed,
+        convention: o.convention,
       },
     ),
   summary: (o) =>

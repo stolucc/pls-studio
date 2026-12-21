@@ -1086,7 +1086,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   compare: { examples: ['seminr-mobi-compare'], features: ['rengine/plsx::model comparison'] },
   mga: {
     examples: ['csem-gender'],
-    features: ['rengine/plsx::MICOM'],
+    features: ['rengine/plsx::MICOM', 'rengine/published::reproduces SmartPLS’s MICOM'],
     note: 'Permutation p-values are random and not compared; their deterministic parts are.',
   },
   plsmultilevel: {
