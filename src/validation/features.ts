@@ -864,6 +864,32 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/marsh2013': {
+    title:
+      'Marsh, Wen, Hau & Nagengast (2013), Hancock & Mueller ch. 7: latent interaction and quadratic effects by the unconstrained product-indicator approach (LISREL)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Marsh, H. W., Wen, Z., Hau, K.-T., & Nagengast, B. (2013). Structural equation models of latent interaction and quadratic effects. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 267–308): pp. 287–288 and 296, Appendices A and C',
+      },
+    ],
+  },
+  'model/hershberger2013': {
+    title:
+      'Hershberger & Marcoulides (2013), Hancock & Mueller ch. 1: three equivalent path models from the replacing rules, fitted by the built-in engine',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hershberger, S. L., & Marcoulides, G. A. (2013). The problem of equivalent structural models. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 3–39): pp. 6–8 and Figure 1.1',
+      },
+    ],
+  },
   'examples/rigdon2013': {
     title:
       'Rigdon (2013), Hancock & Mueller ch. 3: PLS Mode A and Mode B (SmartPLS 2) and ML (Mplus 6) on the job satisfaction data',
@@ -927,6 +953,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       {
         label:
           'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 9.1, 9.3 (SPSS DISCRIMINANT) and 9.4 (SAS DISCRIM); section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, quadratic classification with cross-validation); Tables 12.1 and 12.5 (SPSS CANCORR); section 12.6, Tables 12.10 to 12.13 (SAS CANCORR); Tables 16.1, 16.10 (SPSS HILOGLINEAR) and 16.11 (SPSS GENLOG); section 16.6, Tables 16.14, 16.17 and 16.18 (SPSS HILOGLINEAR and LOGLINEAR)',
+      },
+    ],
+  },
+  'rengine/tabachnickMultilevel': {
+    title:
+      'Tabachnick & Fidell (2013), chapter 15: the three-level intercept-only model (nights in people in houses) with Wald tests of the variances, against the SPSS MIXED output',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lme4'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: section 15.7, Table 15.25 (SPSS MIXED)',
       },
     ],
   },

@@ -72,6 +72,11 @@ export interface RegressionInput {
   blocks?: string[][];
   /** gaussian: each case's residuals, leverage, Cook's distance and DFBETAs (for flags and saving as columns). */
   caseDiagnostics?: boolean;
+  /**
+   * Unweighted linear regression without interaction terms (2 to 10 predictors): commonality analysis, R² split into
+   * each predictor's unique part and the parts sets of predictors share (Reichwein Zientek & Thompson 2006).
+   */
+  commonality?: boolean;
   /** Linear regression: bootstrap intervals of the coefficients (boot; cases resampled); absent: none. */
   resampling?: ResamplingOptions | null;
   /** The seed of the resampling (the project's). */
@@ -87,6 +92,14 @@ export interface RegressionBlock {
   df1: number;
   df2: number;
   p_change: number;
+}
+/** One set of predictors' share of R² in a commonality analysis: unique (one predictor) or common (several). */
+export interface CommonalityRow {
+  set: string[];
+  size: number;
+  coefficient: number;
+  /** The coefficient as a percentage of R². */
+  percent: number;
 }
 /** A term of an unweighted linear model: standardised β, zero-order, partial and part correlations, tolerance. */
 export interface TermDetail {
@@ -191,6 +204,7 @@ export interface RegressionResult {
   /** Linear models: the blocks of a hierarchical regression, each term's details, the case diagnostics. */
   blocks?: RegressionBlock[];
   details?: TermDetail[];
+  commonality?: CommonalityRow[];
   cases?: CaseDiagnostics;
   /** Bootstrap intervals of the coefficients (linear regression). */
   bootstrap?: {
@@ -245,6 +259,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     zeroPredictors: _q,
     blocks: _b,
     caseDiagnostics: _c,
+    commonality: _m,
     resampling,
     seed,
     ...rest
@@ -258,6 +273,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     ...zero,
     ...(blocks.length ? { blocks } : {}),
     ...(linear && i.caseDiagnostics ? { caseDiagnostics: true } : {}),
+    ...(linear && i.commonality ? { commonality: true } : {}),
     cluster,
     status,
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
@@ -308,6 +324,9 @@ export async function regressionR(
     curves,
     blocks: raw.blocks ? rList<RegressionBlock>(raw.blocks) : undefined,
     details: raw.details ? rList<TermDetail>(raw.details) : undefined,
+    commonality: raw.commonality
+      ? rList<any>(raw.commonality).map((x) => ({ ...x, set: rList<string>(x.set) }))
+      : undefined,
     cases,
     bootstrap: raw.bootstrap
       ? {

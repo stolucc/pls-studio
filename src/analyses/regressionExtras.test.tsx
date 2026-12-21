@@ -9,6 +9,7 @@ import {
   caseColumns,
   caseCutoffs,
   caseFlags,
+  Commonality,
   HierarchicalBlocks,
   TermDetails,
 } from './regressionExtras';
@@ -152,5 +153,46 @@ describe('linear regression extras: views', () => {
     );
     expect(terms).toContain('Part r');
     expect(terms).toContain('12.50');
+  });
+});
+
+describe('linear regression extras: commonality analysis', () => {
+  it('parses the option, sends it for a linear model only, and changes the fingerprint', () => {
+    expect(parseLinearExtras({ commonality: true })).toEqual({ commonality: true });
+    expect(parseLinearExtras({ commonality: 'yes' })).toEqual({});
+    const o = { ...base, predictors: ['a', 'b'], commonality: true };
+    expect(regressionRequest(data, { ...o, confidence: 0.95 }).commonality).toBe(true);
+    expect(
+      regressionRequest(data, { ...o, family: 'poisson', confidence: 0.95 }).commonality,
+    ).toBeUndefined();
+    expect(t.fingerprint(o, ctx)).not.toBe(t.fingerprint({ ...o, commonality: false }, ctx));
+  });
+
+  it('refuses one predictor, more than ten, interaction terms and weights', () => {
+    const o = { ...base, commonality: true };
+    expect(t.blocked(o, ctx)).toMatch(/2 to 10 predictors/);
+    expect(t.blocked({ ...o, predictors: ['a'], blocks: [['b']] }, ctx)).toBeNull();
+    expect(t.blocked({ ...o, predictors: ['a', 'b'], interactions: [['a', 'b']] }, ctx)).toMatch(
+      /interaction/,
+    );
+    expect(t.blocked({ ...o, predictors: ['a', 'b'], weights: 'c' }, ctx)).toMatch(/weights/);
+  });
+
+  it('shows each part with its share of R² and the total', () => {
+    const html = renderToStaticMarkup(
+      <Commonality
+        rows={[
+          { set: ['a'], size: 1, coefficient: 0.1, percent: 25 },
+          { set: ['b'], size: 1, coefficient: 0.2, percent: 50 },
+          { set: ['a', 'b'], size: 2, coefficient: 0.1, percent: 25 },
+        ]}
+      />,
+    );
+    expect(html).toContain('Commonality analysis');
+    expect(html).toContain('a &amp; b');
+    expect(html).toContain('unique');
+    expect(html).toContain('common');
+    expect(html).toContain('Total (R²)');
+    expect(html).toContain('0.400');
   });
 });

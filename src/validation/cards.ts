@@ -357,6 +357,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/regression::HC0'],
     note: 'Robust (HC0, HC3) and cluster standard errors against sandwich; each family below.',
   },
+  'regression:commonality': {
+    title: 'Commonality analysis of a linear regression (unique and common parts of R²)',
+    examples: ['tabachnick-ch5-commonality'],
+  },
   'regression:bootstrap': {
     title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
     features: ['rengine/robust::bootstrap intervals of the coefficients'],
@@ -364,6 +368,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:gaussian': {
     title: 'Linear (OLS)',
     examples: [
+      'tabachnick-ch5-regression',
       'datasets-attitude',
       'datasets-swiss',
       'cardata-duncan',
@@ -955,7 +960,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
   specsearch: ft('rengine/search::every combination'),
-  equivalent: ft('rengine/search::six hand-written', 'rengine/search::triangle'),
+  equivalent: ft(
+    'rengine/search::six hand-written',
+    'rengine/search::triangle',
+    'model/hershberger2013',
+  ),
   hypotheses: {
     examples: ['restriktor-poldem-gorica', 'bain-sesame-latent'],
     features: ['rengine/hypotheses'],
@@ -1188,9 +1197,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'mplus-ex9.16',
       'nlme-hsb-null',
       'lee-hancock-icc-negligible',
+      'tabachnick-ch15-multilevel',
     ],
     features: ['rengine/mixed::random intercepts', 'rengine/mixed::within / between'],
     note: 'The negligible-effect test of the ICC against Lee & Hancock’s (2026) own R code (Appendix C) in desktop R, on High School and Beyond and Demo.twolevel (scripts/validation/iccNest.R); the paper’s printed example reproduced from its summaries.',
+  },
+  'lmm:waldVariances': {
+    title: 'Wald tests of the variances (as SPSS MIXED)',
+    examples: ['tabachnick-ch15-multilevel'],
+    features: ['rengine/tabachnickMultilevel'],
+    note: 'Standard errors from the observed information at the maximum of the likelihood (Newton steps from lme4’s solution), Wald z, and a variance’s 95% interval on the log scale, against Tabachnick & Fidell’s SPSS MIXED output (Table 15.25).',
   },
   'lmm:emmeans': {
     title: 'Categorical predictors and their estimated marginal means (emmeans on lmer)',
@@ -1535,7 +1551,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:interaction:product': {
     title: 'Latent interactions: product indicators',
-    features: ['engine/validation::cbmod_'],
+    features: ['engine/validation::cbmod_', 'examples/marsh2013'],
   },
   'model:interaction:lms': {
     title: 'Latent interactions: LMS (modsem)',

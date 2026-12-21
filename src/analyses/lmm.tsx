@@ -358,6 +358,7 @@ export function LmmView({ r }: { r: LmmResult }) {
     return `${x.a} (across ${x.group})`;
   };
   const withSe = r.random.some((x) => x.se !== undefined);
+  const withWald = r.random.some((x) => x.z !== undefined);
   const units = r.levels?.length
     ? r.levels.map((l) => [`Units: ${l.name}`, l.units, 0] as const)
     : [['Clusters', r.clusters, 0] as const];
@@ -433,14 +434,23 @@ export function LmmView({ r }: { r: LmmResult }) {
           'Variance / covariance',
           'SD / correlation',
           ...(withSe ? ['Std. error'] : []),
+          ...(withWald ? ['Wald z', 'p', 'CI low', 'CI high'] : []),
         ]}
         rows={r.random.map((x) => [
           c(re(x)),
           c(x.variance),
           c(x.sd),
           ...(withSe ? [c(x.se ?? null)] : []),
+          ...(withWald
+            ? [
+                c(x.z ?? null, undefined, 3),
+                x.p !== undefined ? pCell(x.p) : c(null),
+                c(x.ciLow ?? null),
+                c(x.ciHigh ?? null),
+              ]
+            : []),
         ])}
-        note={`How much clusters differ in their intercepts${hasSlopes ? ' and slopes' : ''}, and the residual variance within them. ${r.reml ? 'REML estimates.' : 'Maximum likelihood estimates.'}`}
+        note={`How much clusters differ in their intercepts${hasSlopes ? ' and slopes' : ''}, and the residual variance within them. ${r.reml ? 'REML estimates.' : 'Maximum likelihood estimates.'}${withWald ? ' Wald tests as SPSS MIXED: standard errors from the observed information at the maximum of the likelihood; a variance’s 95% interval on the log scale, so that it stays positive. A variance cannot be negative (a boundary), so its Wald test is only approximate; the likelihood-ratio test of nested models is better.' : ''}`}
       />
       {r.iccTest && <IccTestTable t={r.iccTest} icc={r.icc} />}
       {r.slopeTest && (
@@ -514,7 +524,8 @@ export const basicModel = (o: LmmInput): boolean =>
   !o.interactions?.length &&
   !o.independent?.length &&
   !o.residuals &&
-  !o.se;
+  !o.se &&
+  !o.varianceTests;
 
 /** Options without the categorical predictors' fields when none are left. */
 function withFactors(o: LmmInput, factors: string[]): LmmInput {
@@ -566,7 +577,7 @@ function lmmEmmBlocked(o: LmmInput, ctx: AnalysisCtx): string | null {
   const factors = o.factors ?? [];
   if (!factors.length && !o.emm) return null;
   if (!basicModel(o))
-    return 'Categorical predictors and marginal means are for one row per observation and one cluster level, without interaction terms, uncorrelated slopes or robust standard errors.';
+    return 'Categorical predictors and marginal means are for one row per observation and one cluster level, without interaction terms, uncorrelated slopes, robust standard errors or Wald tests of the variances.';
   if (factors.some((f) => !o.predictors.includes(f)))
     return 'A categorical predictor must be one of the predictors.';
   if (factors.some((f) => o.slopes.includes(f)))
@@ -1139,6 +1150,19 @@ function LmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LmmInpu
           hint="Robust: Mplus’s MLR, the sandwich over the top-level clusters, with standard errors for the variances and covariances too."
         />
       )}
+      {o.estimation === 'ML' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.varianceTests}
+            onChange={(e) => {
+              const { varianceTests: _v, ...rest } = o;
+              set(e.target.checked ? { ...rest, varianceTests: true } : rest);
+            }}
+          />{' '}
+          <span>Wald tests of the variances (as SPSS MIXED)</span>
+        </label>
+      )}
     </fieldset>
   );
 }
@@ -1200,6 +1224,8 @@ function lmmBlockedExt(o: LmmInput): string | null {
   const rp = o.repeated;
   if (o.se === 'robust' && o.estimation !== 'ML')
     return 'Robust standard errors (Mplus’s MLR) go with ML estimation.';
+  if (o.varianceTests && o.estimation !== 'ML')
+    return 'Wald tests of the variances go with ML estimation.';
   if (rp && o.outcomes?.length)
     return 'Repeated measures in columns and several outcomes are alternatives.';
   if (o.center !== 'none' && (rp || o.outcomes?.length || levels.length))
@@ -1292,6 +1318,7 @@ export const lmmAnalysis: AnalysisType<LmmInput, LmmResult> = {
       ...(raw.residuals === 'occasion' ? { residuals: 'occasion' as const } : {}),
       ...(outcomes.length ? { outcomes } : {}),
       ...(raw.se === 'robust' ? { se: 'robust' as const } : {}),
+      ...(raw.varianceTests === true ? { varianceTests: true } : {}),
       ...lmmFactorsPart(raw, predictors),
       ...(typeof raw.deff === 'number' && raw.deff !== DEFF
         ? { deff: clampNum(raw.deff, 1.0001, 100, DEFF) }
@@ -1344,7 +1371,8 @@ export const lmmAnalysis: AnalysisType<LmmInput, LmmResult> = {
       (o.outcomes ?? []).reduce((a, x) => a + x.slopes.length, 0);
     const ys = [o.outcome, ...(o.outcomes ?? []).map((x) => x.outcome)].join(', ');
     const randomSlopes = slopes ? ` (random slope${slopes > 1 ? 's' : ''})` : '';
-    const mlr = o.se === 'robust' ? ', MLR' : '';
+    const mlr =
+      (o.se === 'robust' ? ', MLR' : '') + (o.varianceTests ? ', Wald tests of variances' : '');
     return `${o.predictors.join(', ') || 'intercept only'} → ${ys} | ${levels}${randomSlopes} · ${o.estimation}${mlr}`;
   },
 };

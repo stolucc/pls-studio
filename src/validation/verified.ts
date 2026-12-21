@@ -33,9 +33,23 @@ export const VERIFIED: Record<string, Tick> = {
           'Mplus User’s Guide, example 3.1 (printed output): coefficients and log-likelihood',
         test: 'src/examples/mplus/ch3.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 5.17 and 5.20 (SPSS REGRESSION, 465 women, the book’s regress.sav with its log and square-root transforms): R², adjusted R², the SE of the estimate, every B, SE, t and 95% interval, β, zero-order, partial and part correlations, and the sequential blocks’ R², R² change and F change, to the printed digits (added 2026-12-20)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
     ],
     alternatives:
       'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',
+  },
+  'regression:commonality': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 5.6.1.3, Tables 5.1, 5.10 and 5.11 (the six-case small example): the R² of every subset (Table 5.10) and the unique and common parts by Table 5.11’s equations. The book substitutes R for R² in Table 5.11 (MOTIV’s unique part .838 − .786 = .052; with R², .702 − .618 = .084): the app gives the parts of R², which add up to R² (added 2026-12-20)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
   },
   'regression:binomial': {
     verified: [
@@ -745,6 +759,20 @@ export const VERIFIED: Record<string, Tick> = {
         citation: 'Mplus User’s Guide, example 9.16: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch9.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 15.25: three-level intercept-only model (printed, SPSS MIXED)',
+        test: 'src/rengine/tabachnickMultilevel.webr.test.ts',
+      },
+    ],
+  },
+  'lmm:waldVariances': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 15.25: estimates of covariance parameters (printed, SPSS MIXED)',
+        test: 'src/rengine/tabachnickMultilevel.webr.test.ts',
+      },
     ],
   },
   glmm: {
@@ -980,6 +1008,26 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/examples/mplus/ch11.webr.test.ts',
       },
     ],
+  },
+  equivalent: {
+    verified: [
+      {
+        citation:
+          'Hershberger & Marcoulides (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 1, pp. 6–8 and Figure 1.1: from the chain V1 → V2 → V3 the replacing rules give the chapter’s Models 2 and 3 (and no collider), and each model’s printed ML estimates (.470, .361, 2.000, 1.358, 1.265; .522, .433, 1.509, 1.518; .522, .361, 1.800, 1.509, 1.265) and the implied covariance .339 are reproduced by the built-in engine (added 2026-12-20)',
+        test: 'src/model/hershberger2013.test.ts',
+      },
+    ],
+  },
+  'model:interaction:product': {
+    verified: [
+      {
+        citation:
+          'Marsh, Wen, Hau & Nagengast (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., ch. 7: the unconstrained product-indicator models from Appendices A and C (LISREL, N − 1): interaction γ .429, .319, .137, φ .951, 1.106, 1.223, standardised .423, .338, .153 and Wen, Marsh & Hau’s appropriately standardised interaction .142 (Eq. 7.17, shown under each product-indicator interaction); quadratic γ .391 (SE .028, z 14.20) and −.164 (SE .023, z −7.21), R² .399. The chapter’s quadratic fit (χ² 79.4 on 37 df) belongs to another model than Appendix C’s (24 df) and is not checked (added 2026-12-20)',
+        test: 'src/examples/marsh2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The usual standardised interaction (the Std. column) standardises the product factor itself; the appropriately standardised one (Wen, Marsh & Hau 2010) is the effect of the product of the standardised factors. Both are shown.',
   },
   'model:interaction:lms': {
     verified: [

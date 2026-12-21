@@ -754,3 +754,123 @@ it('columns named as R reserved words (TRUE, NULL, if, Inf) are fitted as predic
     expect(c!.est, name).toBeCloseTo(slopes[j], 1);
   }
 }, 300_000);
+
+// Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., sections 5.7.2 and 5.7.3: the home-screen
+// example tabachnick-ch5-regression (the book's regress.sav, its transforms as computed columns), against the SPSS
+// REGRESSION output printed in Tables 5.17 (standard) and 5.20 (sequential: lphyheal, then sstress, then menheal).
+it('Tabachnick & Fidell ch. 5: standard and sequential regression of visits to health professionals (Tables 5.17, 5.20)', async () => {
+  const id = 'tabachnick-ch5-regression';
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === id)!;
+  example(id, { title: ex.title, method: 'Regression', packages: ['stats'], definition: ex });
+  against({
+    label:
+      'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 5.17 and 5.20: the SPSS REGRESSION output printed in the book',
+    url: 'https://www.pearson.com/en-gb/subject-catalog/p/using-multivariate-statistics-pearson-new-international-edition/P200000005532/9781292034546',
+    level: 'published',
+  });
+  const data = await load(ex);
+  const { kind: _k, ...opts } = ex.panel as { kind: 'regression' } & Omit<
+    RegressionInput,
+    'confidence'
+  >;
+  const r = await regressionR(data, { ...opts, confidence: 0.95 });
+  const p3 = 0.0005 + 1e-9;
+  expect(r.fit.n).toBe(465);
+  near('R²', r.fit.r2!, 0.377, p3);
+  near('adjusted R²', r.fit.adjR2!, 0.373, p3);
+  near('SE of the estimate', r.fit.sigma!, 0.3289, 0.00005 + 1e-9);
+  // Table 5.17: B, SE, t, 95% CI; β, zero-order, partial and part correlations
+  const B: [string, number, number, number, number, number][] = [
+    ['(Intercept)', -0.155, 0.058, -2.661, -0.27, -0.041],
+    ['lphyheal', 1.04, 0.087, 11.928, 0.869, 1.211],
+    ['menheal', 0.002, 0.004, 0.428, -0.007, 0.011],
+    ['sstress', 0.016, 0.003, 4.671, 0.009, 0.022],
+  ];
+  for (const [term, b, se, t, lo, hi] of B) {
+    const c = r.coefficients.find((e) => e.term === term)!;
+    near(`B ${term}`, c.est, b, p3);
+    near(`SE ${term}`, c.se, se, p3);
+    near(`t ${term}`, c.est / c.se, t, p3);
+    near(`CI lower ${term}`, c.ciLow, lo, p3);
+    near(`CI upper ${term}`, c.ciHigh, hi, p3);
+  }
+  const D: [string, number, number, number, number][] = [
+    ['lphyheal', 0.516, 0.586, 0.486, 0.439],
+    ['menheal', 0.019, 0.355, 0.02, 0.016],
+    ['sstress', 0.188, 0.359, 0.213, 0.172],
+  ];
+  for (const [term, beta, zero, partial, part] of D) {
+    const d = r.details!.find((e) => e.term === term)!;
+    near(`β ${term}`, d.beta, beta, p3);
+    near(`zero-order ${term}`, d.zero_order, zero, p3);
+    near(`partial ${term}`, d.partial, partial, p3);
+    near(`part ${term}`, d.part, part, p3);
+  }
+  // Table 5.20: R², R² change, F change and its df per block
+  const blocks: [number, number, number, number, number][] = [
+    [0.343, 0.343, 241.826, 1, 463],
+    [0.377, 0.033, 24.772, 1, 462],
+    [0.377, 0.0, 0.183, 1, 461],
+  ];
+  blocks.forEach(([r2, change, f, df1, df2], k) => {
+    const b = r.blocks![k];
+    near(`R² block ${k + 1}`, b.r2, r2, p3);
+    near(`R² change block ${k + 1}`, b.r2_change, change, p3);
+    near(`F change block ${k + 1}`, b.f_change, f, p3);
+    expect([b.df1, b.df2]).toEqual([df1, df2]);
+  });
+}, 600_000);
+
+// Tabachnick & Fidell (2013), section 5.6.1.3, Tables 5.10 and 5.11: commonality analysis of the small example
+// (Table 5.1, six cases: COMPR on MOTIV, QUAL and GRADE). Table 5.10 prints the R² of every subset; Table 5.11 gives
+// the equations of the unique and common parts but substitutes R for R² (.838 − .786 = .052 for MOTIV, where
+// R² gives .702 − .618 = .084). Checked: the card's R² of every subset against Table 5.10 (through its parts), and
+// each part against Table 5.11's equations evaluated with the printed R² values.
+it('commonality analysis: the small example of Tabachnick & Fidell, Tables 5.10 and 5.11 (equations with R²)', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'tabachnick-ch5-commonality')!;
+  example(ex.id, { title: ex.title, method: 'Regression', packages: ['stats'], definition: ex });
+  against({
+    label:
+      'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 5.1 (data), Table 5.10 (R² of every subset, SPSS) and Table 5.11 (the equations of commonality analysis)',
+    level: 'published',
+  });
+  const data = await load(ex);
+  const { kind: _k, ...opts } = ex.panel as { kind: 'regression' } & Omit<
+    RegressionInput,
+    'confidence'
+  >;
+  expect(opts.commonality).toBe(true);
+  const r = await regressionR(data, { ...opts, confidence: 0.95 });
+  // Table 5.10: R² of each subset (M, Q, G = MOTIV, QUAL, GRADE)
+  const R2 = { M: 0.344, Q: 0.537, G: 0.563, MQ: 0.641, MG: 0.671, QG: 0.618, MQG: 0.702 };
+  // Table 5.11's equations, with R²
+  const want: [string[], number][] = [
+    [['MOTIV'], R2.MQG - R2.QG],
+    [['QUAL'], R2.MQG - R2.MG],
+    [['GRADE'], R2.MQG - R2.MQ],
+    [['MOTIV', 'QUAL'], R2.MG + R2.QG - R2.G - R2.MQG],
+    [['MOTIV', 'GRADE'], R2.MQ + R2.QG - R2.Q - R2.MQG],
+    [['QUAL', 'GRADE'], R2.MQ + R2.MG - R2.M - R2.MQG],
+    [['MOTIV', 'QUAL', 'GRADE'], R2.M + R2.Q + R2.G - R2.MQ - R2.MG - R2.QG + R2.MQG],
+  ];
+  const rows = r.commonality!;
+  expect(rows.length).toBe(7);
+  for (const [set, value] of want) {
+    const row = rows.find((x) => x.set.join(',') === set.join(','))!;
+    expect(row, set.join(' & ')).toBeTruthy();
+    // (each printed R² is rounded to .0005; a part combines 2, 4 or 7 of them)
+    near(
+      `commonality ${set.join(' & ')}`,
+      row.coefficient,
+      value,
+      0.0005 * [2, 4, 7][set.length - 1] + 1e-9,
+    );
+  }
+  near(
+    'parts add up to R²',
+    rows.reduce((s, x) => s + x.coefficient, 0),
+    R2.MQG,
+    0.0005 + 1e-9,
+  );
+  near('% of R², MOTIV', rows[0].percent, (100 * rows[0].coefficient) / r.fit.r2!, 1e-9);
+}, 600_000);

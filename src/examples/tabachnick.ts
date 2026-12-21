@@ -10,6 +10,8 @@ import {
   TABACHNICK_CANON,
   TABACHNICK_DISCRIM,
   TABACHNICK_MFA,
+  TABACHNICK_MLM,
+  TABACHNICK_REGRESS,
   TABACHNICK_WISC,
   TABACHNICK_ZIP,
 } from './remote/source';
@@ -28,6 +30,80 @@ const links = (chapter: string) => [
 ];
 
 export const TABACHNICK_EXAMPLES: PackageExample[] = [
+  {
+    id: 'tabachnick-ch5-commonality',
+    package: 'stats',
+    title: 'Reading comprehension: commonality analysis of R² (Tabachnick & Fidell ch. 5)',
+    source: `${BOOK}, section 5.6.1.3, Tables 5.1, 5.10 and 5.11`,
+    links: links('chapter 5'),
+    description:
+      'The book’s small hypothetical example (Table 5.1, six students): reading comprehension (COMPR) predicted from motivation (MOTIV), qualifications (QUAL) and grade (GRADE). The regression card with commonality analysis splits R² = .702 into the part each predictor explains alone and the parts sets of them explain together, from the R² of every subset of the predictors. The six cases are printed in the book. Opens its card on the Analyses tab.',
+    shows:
+      'Unique parts: MOTIV .084, QUAL .031, GRADE .061 (with R²; Table 5.11 subtracts R values instead and prints .052, .019, .038). Most of R² is shared: QUAL and GRADE together .266, all three .216, so with six cases no predictor stands out on its own.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, Table 5.1 (six cases, printed in the book)',
+      file: 'examples/tabachnick/small-regression.csv',
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'regression',
+      family: 'gaussian',
+      link: 'identity',
+      outcome: 'COMPR',
+      predictors: ['MOTIV', 'QUAL', 'GRADE'],
+      categorical: [],
+      interactions: [],
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      commonality: true,
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'tabachnick-ch5-regression',
+    package: 'stats',
+    title:
+      'Visits to health professionals: sequential multiple regression (Tabachnick & Fidell ch. 5)',
+    source: `${BOOK}, sections 5.7.2 and 5.7.3, Tables 5.17 and 5.20 (SPSS REGRESSION)`,
+    links: links('chapter 5'),
+    description:
+      'The number of visits to health professionals of 465 women predicted from physical health symptoms, mental health symptoms and stress from life changes. As the book, visits and physical symptoms are log-transformed and stress square-rooted (computed columns), and the woman with missing values is left out. The predictors are entered in three blocks, physical symptoms first, then stress, then mental health symptoms (Table 5.20); the full model is the standard regression of Table 5.17. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'R² .377 (F(3, 461) = 92.90): physical symptoms explain .343, stress adds .033 (F change 24.77), mental health symptoms nothing (.000, p = .669). In the full model physical symptoms (B 1.040, β .516) and stress (B .016, β .188) are significant; their squared part correlations, .439² and .172², are the variance each explains uniquely.',
+    data: {
+      package: 'stats',
+      name: 'Tabachnick & Fidell, chapter 5 (regress.sav)',
+      remote: TABACHNICK_REGRESS,
+    },
+    computed: [
+      { name: 'ltimedrs', expr: 'log10(timedrs + 1)' },
+      { name: 'lphyheal', expr: 'log10(phyheal)' },
+      { name: 'sstress', expr: 'sqrt(stress)' },
+    ],
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'regression',
+      family: 'gaussian',
+      link: 'identity',
+      outcome: 'ltimedrs',
+      predictors: ['lphyheal'],
+      categorical: [],
+      interactions: [],
+      trials: '',
+      weights: '',
+      se: 'model',
+      cluster: '',
+      blocks: [['sstress'], ['menheal']],
+    },
+    settings: CB('ML'),
+  },
   {
     id: 'tabachnick-ch14-wisc',
     package: 'lavaan',
@@ -154,6 +230,38 @@ export const TABACHNICK_EXAMPLES: PackageExample[] = [
       ],
       coding: 'effect',
       delta: 0.5,
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'tabachnick-ch15-multilevel',
+    package: 'lme4',
+    title:
+      'Annoyance by aircraft noise: a three-level intercept-only model (Tabachnick & Fidell ch. 15)',
+    source: `${BOOK}, section 15.7, Table 15.25 (SPSS MIXED)`,
+    links: links('chapter 15'),
+    description:
+      'For about 15 nights each, 50 people living in 24 houses near an airport rated how much the aircraft noise annoyed them (0 to 5): nights nested in people, people in houses. The intercept-only model splits the variance of the ratings into the three levels, the first step of the book’s multilevel analysis. Fitted by maximum likelihood with Wald tests of the variances, as SPSS MIXED prints them. The data are not distributed with the app: they are downloaded from the book’s SPSS files when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'Of the variance in annoyance, 1.12 lies between nights of the same person, 0.29 between people of the same house and 0.41 between houses: every level matters (Wald z 18.7, 2.7 and 2.3). −2 log-likelihood 2307.764, as the book’s baseline for the models with predictors.',
+    data: {
+      package: 'lme4',
+      name: 'Tabachnick & Fidell, chapter 15 (mlm.sav)',
+      remote: TABACHNICK_MLM,
+    },
+    tags: [TABACHNICK_TAG],
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'lmm',
+      outcome: 'ANNOY',
+      predictors: [],
+      cluster: 'SUBNO',
+      slopes: [],
+      levels: [{ cluster: 'HOUSE', slopes: [] }],
+      center: 'none',
+      estimation: 'ML',
+      varianceTests: true,
     },
     settings: CB('ML'),
   },

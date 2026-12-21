@@ -20,7 +20,12 @@ import {
   type RegressionInput,
   type RegressionResult,
 } from '../rengine/regression';
-import { CaseDiagnosticsView, HierarchicalBlocks, TermDetails } from './regressionExtras';
+import {
+  CaseDiagnosticsView,
+  Commonality,
+  HierarchicalBlocks,
+  TermDetails,
+} from './regressionExtras';
 import { confirmDialog } from '../components/Overlays';
 import { newId, type Construct, type ModelState, type Path } from '../model/project';
 import { useStore } from '../store';
@@ -74,6 +79,7 @@ export interface RegressionOptions
     | 'zeroPredictors'
     | 'blocks'
     | 'caseDiagnostics'
+    | 'commonality'
   > {
   outcome: string;
   predictors: string[];
@@ -1185,6 +1191,7 @@ function RegressionView({
       ) : null}
       {r.blocks && r.blocks.length > 0 && <HierarchicalBlocks r={r} o={o} />}
       {r.details && r.details.length > 0 && <TermDetails details={r.details} />}
+      {r.commonality && r.commonality.length > 0 && <Commonality rows={r.commonality} />}
       {r.cases && <CaseDiagnosticsView cases={r.cases} r={r} current={current} />}
       {cv && <Curve r={{ ...r, curves }} cv={cv} />}
     </div>
@@ -1373,6 +1380,12 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       blockVars.some((x) => o.predictors.includes(x))
     )
       return 'Each predictor enters in one block only.';
+    if (isPlainLinear(o) && o.commonality) {
+      const k = o.predictors.length + blockVars.length;
+      if (o.interactions.length || o.weights)
+        return 'Commonality analysis needs a model without interaction terms or weights.';
+      if (k < 2 || k > 10) return 'Commonality analysis needs 2 to 10 predictors.';
+    }
     if (o.randomSlope && o.family === 'gaussian') {
       if (!o.predictors.includes(o.randomSlope))
         return `The random slope (${o.randomSlope}) must be one of the predictors.`;
@@ -1408,6 +1421,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         : []),
       ...linearExtras({ ...o, confidence: 0.95 }).map((b) => `block:${b.join(',')}`),
       ...(isPlainLinear(o) && o.caseDiagnostics ? ['cases'] : []),
+      ...(isPlainLinear(o) && o.commonality ? ['commonality'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => {
@@ -1440,13 +1454,14 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
 /** The linear model's extras from a project file: blocks of column names (at most 20), case diagnostics. */
 export function parseLinearExtras(
   raw: Record<string, unknown>,
-): Pick<RegressionOptions, 'blocks' | 'caseDiagnostics'> {
+): Pick<RegressionOptions, 'blocks' | 'caseDiagnostics' | 'commonality'> {
   const blocks = (Array.isArray(raw.blocks) ? raw.blocks.slice(0, 20) : [])
     .map((b) => names(b))
     .filter((b) => b.length > 0);
   return {
     ...(blocks.length ? { blocks } : {}),
     ...(raw.caseDiagnostics === true ? { caseDiagnostics: true } : {}),
+    ...(raw.commonality === true ? { commonality: true } : {}),
   };
 }
 
@@ -1513,6 +1528,22 @@ function LinearExtrasForm({
           Standardised and studentised residuals, leverage, Cook’s distance and DFBETAs of each
           case, with the unusual ones flagged; predicted values and residuals can be saved as data
           columns.
+        </div>
+      </div>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.commonality}
+            onChange={(e) => set({ ...o, commonality: e.target.checked })}
+          />{' '}
+          Commonality analysis
+        </label>
+        <div className="hint">
+          R² split into the part each predictor explains alone (unique) and the parts sets of
+          predictors explain together (common), from the R² of every subset of the predictors
+          (Reichwein Zientek &amp; Thompson 2006). 2 to 10 predictors, no interaction terms or
+          weights.
         </div>
       </div>
     </>

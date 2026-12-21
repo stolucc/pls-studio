@@ -323,6 +323,67 @@ describe('multilevel regression card', () => {
     expect(old).toContain('ICC (empty model)');
   });
 
+  it('Wald tests of the variances: read from files, ML only, in the request, summary and table', () => {
+    const ml = { ...o, estimation: 'ML' as const };
+    // (only true is kept; absent in older files, which run as before)
+    expect(t.parseOptions({ ...ml, varianceTests: true })).toMatchObject({ varianceTests: true });
+    expect(t.parseOptions({ ...ml, varianceTests: 'yes' })).not.toHaveProperty('varianceTests');
+    expect(t.parseOptions(ml)).not.toHaveProperty('varianceTests');
+    expect(t.blocked!({ ...o, varianceTests: true }, ctx())).toBe(
+      'Wald tests of the variances go with ML estimation.',
+    );
+    expect(t.blocked!({ ...ml, varianceTests: true }, ctx())).toBeNull();
+    expect(lmmRequest(data, { ...ml, varianceTests: true })).toMatchObject({ varianceTests: true });
+    expect(t.summary!({ ...ml, varianceTests: true })).toBe(
+      'x → y | g (random slope) · ML, Wald tests of variances',
+    );
+    const r: LmmResult = {
+      n: 747,
+      clusters: 50,
+      reml: false,
+      icc: null,
+      fixed: [
+        { term: 'Intercept', est: 1.26, se: 0.16, df: 25, t: 8, p: 0, ciLow: 0.9, ciHigh: 1.6 },
+      ],
+      random: [
+        {
+          group: 'HOUSE',
+          a: 'Intercept',
+          b: null,
+          variance: 0.4114774,
+          sd: 0.64,
+          se: 0.1789685,
+          z: 2.299,
+          p: 0.0215,
+          ciLow: 0.1754378,
+          ciHigh: 0.9650918,
+        },
+        { group: 'Residual', a: null, b: null, variance: 1.12, sd: 1.06, se: 0.06, z: 18.68, p: 0 },
+      ],
+      r2: null,
+      logLik: -1153.882,
+      aic: 2315.764,
+      bic: 2334.228,
+      singular: false,
+      slopeTest: null,
+      lines: null,
+      warnings: [],
+      engine: { package: 'lme4', version: '2' },
+      levels: [
+        { name: 'SUBNO', units: 50 },
+        { name: 'HOUSE', units: 24 },
+      ],
+      npar: 4,
+      cases: 747,
+    };
+    const html = renderToStaticMarkup(createElement(LmmView, { r }));
+    expect(html).toContain('<th>Wald z</th>');
+    expect(html).toContain('2.299');
+    expect(html).toContain('0.965');
+    expect(html).toContain('Wald tests as SPSS MIXED');
+    expect(html).toContain('on the log scale');
+  });
+
   it('reads the tolerable design effect (1.1 when absent, so older requests are unchanged) and shows the ICC’s negligible-effect test', () => {
     expect(t.parseOptions({ outcome: 'y', cluster: 'g' })!.deff).toBeUndefined();
     expect(t.parseOptions({ outcome: 'y', cluster: 'g', deff: 1.1 })!.deff).toBeUndefined();

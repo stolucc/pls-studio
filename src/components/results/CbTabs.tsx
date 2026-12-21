@@ -1140,6 +1140,30 @@ function SampleCor({ s }: { s: NonNullable<CbResult['sampleCor']> }) {
   );
 }
 
+/**
+ * Wen, Marsh & Hau's (2010) appropriately standardised interaction or quadratic effect of a product-indicator model:
+ * the usual standardised effect γ′ (the Std. column) times √(φ11 φ22 / φ33), φ11 and φ22 the variances of the two
+ * factors and φ33 that of their product factor (Marsh, Wen, Hau & Nagengast 2013, Eq. 7.17); for a quadratic term
+ * φ11 / √φ33. It is the effect of the product of the standardised factors, which the usual standardised solution is
+ * not. Undefined for LMS and QML (no product factor) or when a variance is missing.
+ */
+export function appropriateStd(
+  cb: Pick<CbResult, 'estimates' | 'constructs' | 'interaction'>,
+  mo: Pick<CbResult['moderations'][number], 'construct' | 'from' | 'moderator' | 'to'>,
+): number | undefined {
+  if (cb.interaction === 'lms' || cb.interaction === 'qml') return undefined;
+  const product = cb.constructs[mo.construct];
+  const variance = (n: string) =>
+    cb.estimates.find((e) => e.op === '~~' && e.lhs === n && e.rhs === n)?.est;
+  const path = cb.estimates.find((e) => e.op === '~' && e.lhs === mo.to && e.rhs === product);
+  const v1 = variance(mo.from);
+  const v2 = variance(mo.moderator);
+  const v3 = variance(product);
+  if (!path || v1 === undefined || v2 === undefined || v3 === undefined) return undefined;
+  if (!(v1 > 0 && v2 > 0 && v3 > 0) || !Number.isFinite(path.std)) return undefined;
+  return path.std * Math.sqrt((v1 * v2) / v3);
+}
+
 /** How the interaction was estimated, and the conditional effect the Johnson–Neyman analysis uses. */
 export function jnNote(
   cb: CbResult,
@@ -1190,6 +1214,7 @@ function Moderation({ cb }: { cb: CbResult }) {
           error = e instanceof Error ? e.message : String(e);
         }
         const rows: Row[] = [estRow(est, `${name} → ${mo.to}`)];
+        const wen = appropriateStd(cb, mo);
         return (
           <div key={mo.construct} style={{ display: 'grid', gap: 12 }}>
             <Table
@@ -1204,6 +1229,11 @@ function Moderation({ cb }: { cb: CbResult }) {
                 ...estCols(cb),
               ]}
               rows={rows}
+              note={
+                wen === undefined
+                  ? undefined
+                  : `Appropriately standardised ${mo.from === mo.moderator ? 'quadratic effect' : 'interaction'}: ${fmt(wen)}, the effect of the product of the standardised factors (Wen, Marsh & Hau 2010). The Std. column standardises the product factor itself, which is not that product.`
+              }
             />
             {error && <div className="issue error">{error}</div>}
             {jn && (

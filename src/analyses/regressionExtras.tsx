@@ -6,6 +6,7 @@ import { c, pCell, Table, type Row } from '../components/results/Table';
 import { fmt } from '../format';
 import type {
   CaseDiagnostics,
+  CommonalityRow,
   RegressionInput,
   RegressionResult,
   TermDetail,
@@ -48,6 +49,27 @@ export function HierarchicalBlocks({
       columns={['Block', 'Predictors', 'R²', 'Adj. R²', 'ΔR²', 'F change', 'df1', 'df2', 'p']}
       rows={rows}
       note="Each block is added to the model before it, on the same cases (those complete on every block’s variables). F change: the first block against the intercept-only model, each further block against the model before it (anova of the two lm fits)."
+    />
+  );
+}
+
+/** Commonality analysis: each predictor's unique share of R² and each set's common share, with their total. */
+export function Commonality({ rows }: { rows: CommonalityRow[] }) {
+  const total = rows.reduce((s, x) => s + x.coefficient, 0);
+  const body: Row[] = rows.map((x) => [
+    c(x.set.join(' & ')),
+    c(x.size === 1 ? 'unique' : 'common'),
+    c(x.coefficient),
+    c(x.percent, undefined, 1),
+  ]);
+  body.push([c('Total (R²)'), c(''), c(total), c(100, undefined, 1)]);
+  return (
+    <Table
+      title="Commonality analysis"
+      file="regression-commonality"
+      columns={['Predictors', 'Part', 'Share of R²', '% of R²']}
+      rows={body}
+      note="Unique: the R² a predictor adds when entered last (its squared part correlation). Common: the R² a set of predictors explains together and none of them alone; it can be negative when predictors suppress each other. From the R² of every subset of the predictors on the same cases (Reichwein Zientek & Thompson 2006); the parts add up to R²."
     />
   );
 }

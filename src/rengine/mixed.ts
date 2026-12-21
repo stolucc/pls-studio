@@ -52,6 +52,8 @@ export interface LmmInput {
   outcomes?: LmmOutcome[];
   /** Robust standard errors as Mplus's MLR: the sandwich over the top-level clusters, for every parameter (ML only). */
   se?: 'robust';
+  /** Wald tests of the variances and covariances (z, p, 95% interval; a variance's on the log scale), as SPSS MIXED prints them (ML only). */
+  varianceTests?: boolean;
   /** Predictors treated as categorical (factors, dummy-coded against the first level); the basic model only. */
   factors?: string[];
   /** Estimated marginal means of the categorical predictors (emmeans); the basic model only. */
@@ -105,6 +107,11 @@ export interface LmmResult {
     variance: number;
     sd: number;
     se?: number | null;
+    /** Wald test (with varianceTests): z, two-sided p, 95% interval (a variance's on the log scale). */
+    z?: number;
+    p?: number;
+    ciLow?: number;
+    ciHigh?: number;
   }[];
   /** (null with several outcomes) */
   r2: { marginal: number; conditional: number } | null;
