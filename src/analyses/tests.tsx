@@ -22,6 +22,8 @@ import type {
   FreqTestResult,
   BayesReliabilityResult,
   HTest,
+  JonckheereDirection,
+  JonckheereResult,
   KappaTable,
   LeveneCenter,
   PairedTests,
@@ -99,6 +101,26 @@ export const BINOM_INTERVALS = [
   'wald',
 ] as const satisfies readonly BinomInterval[];
 export const LEVENE_CENTERS = ['median', 'mean'] as const satisfies readonly LeveneCenter[];
+export const JONCKHEERE_DIRECTIONS = [
+  'increasing',
+  'decreasing',
+] as const satisfies readonly JonckheereDirection[];
+
+/** The Jonckheere–Terpstra test's rows: J* with its normal p, the exact p given the ties, and the untied tables'. */
+function jonckheereRows(j: JonckheereResult): Row[] {
+  const exact = (p: number | null | undefined) =>
+    p === null || p === undefined || !Number.isFinite(p)
+      ? c('not computed (too many groups or cases)', 'dim')
+      : pCell(p);
+  const label = `Jonckheere–Terpstra, ${j.direction} (J = ${fmt(j.J, 1)})`;
+  return [
+    [c(`${label}: J*, normal`), c(j.z), c(null), pCell(j.p)],
+    [c(`${label}: exact p`), c(j.J), c(null), exact(j.pExact)],
+    ...(j.pExactUntied !== undefined && j.pExactUntied !== null
+      ? [[c(`${label}: exact p, untied tables`), c(j.J), c(null), exact(j.pExactUntied)] as Row]
+      : []),
+  ];
+}
 
 /** The centre of Levene's test from a project file: only when it is not the median (the default). */
 function leveneCenterPart(raw: Record<string, unknown>): { leveneCenter?: LeveneCenter } {
@@ -1017,10 +1039,11 @@ export type AnovaOptions = Omit<AnovaInput, 'confidence' | 'effectSizes' | 'seed
  * resampling.
  */
 const anovaInput = (o: AnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): AnovaInput => {
-  const { effectSizes, kruskalExact, leveneCenter, ...rest } = o;
+  const { effectSizes, kruskalExact, leveneCenter, jonckheere, ...rest } = o;
   const oneway = o.factors.length === 1 && !o.covariates.length;
   return {
     ...rest,
+    ...(jonckheere && oneway ? { jonckheere } : {}),
     ...(leveneCenter === 'mean' ? { leveneCenter } : {}),
     confidence: ctx.settings.confidence,
     ...(effectSizes ? { effectSizes: true } : {}),
@@ -1118,6 +1141,25 @@ function AnovaForm({ options: o, set, ctx, disabled }: OptionsProps<AnovaOptions
             Every assignment of the ranks to groups of the observed sizes (Hollander, Wolfe &
             Chicken 2014), next to the χ² approximation; for small samples, up to a million
             assignments.
+          </div>
+          <Choice
+            label="Ordered alternative (Jonckheere–Terpstra)"
+            value={o.jonckheere ?? 'none'}
+            onChange={(v) => {
+              const { jonckheere: _j, ...rest } = o;
+              set(v === 'none' ? rest : { ...rest, jonckheere: v });
+            }}
+            options={[
+              ['none', 'None'],
+              ['increasing', 'Increasing along the levels'],
+              ['decreasing', 'Decreasing along the levels'],
+            ]}
+          />
+          <div className="hint">
+            Tests whether the groups’ values rise (or fall) in the order of the factor’s levels,
+            chosen before seeing the data (Hollander, Wolfe & Chicken 2014, sec. 6.2): J* with the
+            variance corrected for ties, the exact p given the ties and, with ties, the exact p of
+            the published tables (which assume none).
           </div>
         </>
       )}
@@ -1258,6 +1300,7 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
                   ] as Row,
                 ]
               : []),
+            ...(r.jonckheere ? jonckheereRows(r.jonckheere) : []),
           ]}
           note="Welch’s ANOVA does not assume equal variances; Kruskal–Wallis compares the groups’ ranks."
         />
@@ -1390,6 +1433,9 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
           ...parseAdjust(raw),
           ...(raw.kruskalExact === true ? { kruskalExact: true } : {}),
           ...leveneCenterPart(raw),
+          ...(raw.jonckheere === 'increasing' || raw.jonckheere === 'decreasing'
+            ? { jonckheere: raw.jonckheere }
+            : {}),
           ...emmPart(raw),
           ...resamplingPart(raw),
         }
@@ -1423,6 +1469,9 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
       ...(o.adjust ? [o.adjust] : []),
       ...(o.kruskalExact && o.factors.length === 1 && !o.covariates.length ? ['kwExact'] : []),
       ...(o.leveneCenter === 'mean' ? ['leveneMean'] : []),
+      ...(o.jonckheere && o.factors.length === 1 && !o.covariates.length
+        ? [`jt:${o.jonckheere}`]
+        : []),
       emmFingerprint(o.emm),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),

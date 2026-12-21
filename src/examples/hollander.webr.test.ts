@@ -5,7 +5,8 @@
 // (Examples 3.1, 3.3, 3.4: T+ = 5, exact P .02, T* = −2.07 with P .0192, Hodges–Lehmann −.460, exact 96% interval
 // (−.786, −.010)); ch. 4, the rank-sum test of the chorioamnion data (Examples 4.1, 4.3, 4.4: two-sided exact P .2544,
 // one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 6,
-// Kruskal–Wallis on the mucociliary clearance data (Example 6.1: H = .771, χ² P .68, exact P .7108); ch. 7,
+// Kruskal–Wallis on the mucociliary clearance data (Example 6.1: H = .771, χ² P .68, exact P .7108) and the
+// Jonckheere–Terpstra test on Hundal's data (Example 6.2: J = 79, var 150.29, J* = 2.04, P .0207, exact P .0231); ch. 7,
 // Friedman's test with ties on the rounding-first-base times (Example 7.1: S = 11.1, P .0039). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
@@ -366,6 +367,59 @@ it('ch. 6: Kruskal–Wallis, by χ² and exactly (Example 6.1)', async () => {
   );
   expect(big.kruskalExact!.p ?? null).toBeNull();
   expect(big.kruskalExact!.arrangements).toBeGreaterThan(1e6);
+}, 300_000);
+
+it('ch. 6: the Jonckheere–Terpstra test of ordered alternatives, with ties (Example 6.2)', async () => {
+  // Table 6.6: pieces processed with no, rough and accurate information about one's output.
+  const y = [40, 35, 38, 43, 44, 41, 38, 40, 47, 44, 40, 42, 48, 40, 45, 43, 46, 44];
+  const g = y.map((_, i) => Math.floor(i / 6) + 1);
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const input = {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III' as const,
+    interactions: true,
+    confidence: 0.95,
+  };
+  const r = await anovaR(data, { ...input, jonckheere: 'increasing' });
+  const j = r.jonckheere!;
+  expect(j.direction).toBe('increasing');
+  same('J = 22 + 30.5 + 26.5', j.J, 79);
+  same('E0(J)', j.mean, 54);
+  near('ties-corrected var0(J)', j.var, 150.29, 0.005 + 1e-9);
+  near('J*', j.z, 2.04, 0.005 + 1e-9);
+  near('large-sample P', j.p, 0.0207, 0.00005 + 1e-9);
+  // The book's exact P .0231 (pJCK) is read from the null distribution of untied data (as its critical value
+  // cJCK(.0490) = 75 is); the exact P given the ties is .0210 (the recursion is checked against every assignment in
+  // the next test; 200,000 random assignments gave .0212).
+  near('exact P, untied tables (pJCK)', j.pExactUntied!, 0.0231, 0.00005 + 1e-9);
+  near('exact P given the ties', j.pExact!, 0.021, 0.0005 + 1e-9);
+  // Decreasing: the levels reversed, J = 108 − 79.
+  const d = await anovaR(data, { ...input, jonckheere: 'decreasing' });
+  same('J, decreasing', d.jonckheere!.J, 29);
+  near('J*, decreasing', d.jonckheere!.z, -2.04, 0.005 + 1e-9);
+  expect((await anovaR(data, input)).jonckheere ?? null).toBeNull();
+  const script = await anovaScriptR(data, { ...input, jonckheere: 'increasing' });
+  expect(script).toContain('jonckheere <- local({');
+}, 300_000);
+
+it('the Jonckheere–Terpstra exact p without ties matches every assignment', async () => {
+  // 3, 2 and 3 cases: 8!/(3! 2! 3!) = 560 assignments, enumerated in R: 17 reach the observed J.
+  const y = [1.2, 3.4, 2.2, 5.1, 4.4, 6.3, 2.9, 7.7];
+  const g = [1, 1, 1, 2, 2, 3, 3, 3];
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const r = await anovaR(data, {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III',
+    interactions: true,
+    confidence: 0.95,
+    jonckheere: 'increasing',
+  });
+  near('exact P', r.jonckheere!.pExact!, 17 / 560, 1e-12);
+  expect(r.jonckheere!.pExactUntied ?? null).toBeNull();
 }, 300_000);
 
 it('ch. 7: Friedman’s test with ties (Example 7.1)', async () => {

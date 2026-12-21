@@ -1142,6 +1142,11 @@ export const VERIFIED: Record<string, Tick> = {
       },
       {
         citation:
+          'Hollander, Wolfe & Chicken (2014), Example 6.2 and Table 6.6 (Hundal’s output data, with ties): the Jonckheere–Terpstra J = 79, E0(J) = 54, the ties-corrected variance 150.29, J* = 2.04 with P .0207, and the exact P .0231 of the untied null distribution (pJCK); the exact P given the ties (.0210) checked against complete enumeration on smaller data (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+      {
+        citation:
           'NIST/SEMATECH e-Handbook 1.3.5.7 (GEAR): Bartlett’s T = 20.78580 on 9 df (6 significant digits; R’s bartlett.test gives 20.785873)',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
@@ -1152,7 +1157,7 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'Levene: median-centred (Brown–Forsythe; NIST, car default) or mean-centred (Levene 1960; SPSS) (option added 2026-12-21); Bartlett’s test (NIST 1.3.5.7) next to it when every cell has two cases (added 2026-12-21). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21).',
+      'Levene: median-centred (Brown–Forsythe; NIST, car default) or mean-centred (Levene 1960; SPSS) (option added 2026-12-21); Bartlett’s test (NIST 1.3.5.7) next to it when every cell has two cases (added 2026-12-21). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21). Jonckheere–Terpstra test of ordered alternatives on request (one factor; added 2026-12-21): J* with the ties-corrected variance, the exact p given the ties, and with ties also the exact p of the untied tables, which Hollander, Wolfe & Chicken’s pJCK and printed tables use.',
   },
   manova: {
     verified: [

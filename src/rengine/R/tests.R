@@ -338,6 +338,12 @@ ps_anova <- function(req_json, export = FALSE) {
   # One factor: also Kruskal-Wallis's exact p (every assignment of the ranks to the groups), as Hollander, Wolfe &
   # Chicken (2014, sec. 6.1) tabulate it; only up to a million assignments.
   kw_exact <- oneway && isTRUE(req$kruskalExact)
+  # One factor: the Jonckheere-Terpstra test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 6.2),
+  # the levels in their order ("increasing") or reversed ("decreasing").
+  jt <- if (oneway) req$jonckheere else NULL
+  if (!is.null(jt) && !identical(jt, "increasing") && !identical(jt, "decreasing")) {
+    stop("Invalid Jonckheere-Terpstra direction in the request.")
+  }
   levene_center <- ps_levene_center(req)
   adjust <- ps_p_adjust(req)
   conf <- ps_bt_conf(req)
@@ -380,6 +386,7 @@ ps_anova <- function(req_json, export = FALSE) {
         "}",
         sprintf("kruskal <- kruskal.test(%s, data = data)", fml),
         if (kw_exact) ps_kw_exact_lines(v[[y]], v[[fac[1]]]),
+        if (!is.null(jt)) ps_jt_lines(v[[y]], v[[fac[1]]], jt),
         sprintf("tukey <- TukeyHSD(aov(%s, data = data), conf.level = %s)", fml, format(conf)),
         "# After Kruskal-Wallis: pairwise Wilcoxon rank-sum tests, p adjusted by Holm's method.",
         sprintf(
@@ -402,7 +409,7 @@ ps_anova <- function(req_json, export = FALSE) {
       "shapiro",
       "levene",
       "bartlett",
-      if (oneway) c("welch", "kruskal", if (kw_exact) "kruskalExact", "tukey", "pwRank", "dunn"),
+      if (oneway) c("welch", "kruskal", if (kw_exact) "kruskalExact", if (!is.null(jt)) "jonckheere", "tukey", "pwRank", "dunn"),
       if (es) c("es", if (oneway) "epsilon2"),
       ps_emm_report(emm),
       if (!is.null(rs) && rs$trimmed) "robust",
@@ -477,6 +484,7 @@ ps_anova <- function(req_json, export = FALSE) {
     } else {
       NULL
     },
+    jonckheere = if (!is.null(jt)) c(list(direction = jt), env$jonckheere) else NULL,
     tukey = tk,
     pairwiseRank = if (oneway) {
       m <- env$pwRank$p.value
@@ -1632,6 +1640,89 @@ ps_kw_exact_lines <- function(y, g) {
     "  }",
     "  all <- splits(seq_len(N), 1)",
     "  list(p = mean(all >= observed - 1e-9 * abs(observed)), arrangements = round(arrangements))",
+    "})"
+  )
+}
+
+#' The Jonckheere-Terpstra test (Hollander, Wolfe & Chicken 2014, sec. 6.2) of y across the levels of g in their
+#' order (or reversed): J, the sum of the Mann-Whitney counts of every ordered pair of groups (ties counted 1/2), its
+#' null mean, the tie-corrected variance (6.19), J* and its upper-tail normal p; the exact p conditional on the ties
+#' (every assignment of the observed values to groups of these sizes, by a recursion over the tied blocks), and,
+#' with ties, the exact p from the null distribution of untied data, the tables HWC read (as their pJCK).
+ps_jt_lines <- function(y, g, direction) {
+  c(
+    sprintf(
+      "# Jonckheere-Terpstra test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 6.2), %s.",
+      if (direction == "increasing") "levels in their order" else "levels in reverse order"
+    ),
+    "jonckheere <- local({",
+    sprintf("  ok <- !is.na(data$%s) & !is.na(data$%s)", y, g),
+    sprintf("  x <- data$%s[ok]", y),
+    sprintf("  gg <- droplevels(factor(data$%s[ok]))", g),
+    if (direction == "decreasing") "  gg <- factor(gg, levels = rev(levels(gg)))",
+    "  k <- nlevels(gg)",
+    "  gi <- as.integer(gg)",
+    "  n <- as.vector(table(gg))",
+    "  N <- sum(n)",
+    "  # J: the Mann-Whitney counts of every pair of groups u < v, ties counted 1/2 (6.12, 6.13)",
+    "  J <- 0",
+    "  for (u in 1:(k - 1)) {",
+    "    for (v in (u + 1):k) {",
+    "      a <- x[gi == u]",
+    "      b <- x[gi == v]",
+    "      J <- J + sum(outer(a, b, \"<\")) + 0.5 * sum(outer(a, b, \"==\"))",
+    "    }",
+    "  }",
+    "  ties <- as.vector(table(x))",
+    "  mean0 <- (N^2 - sum(n^2)) / 4",
+    "  # The null variance corrected for ties (6.19); without ties it is (6.16).",
+    "  var0 <- (N * (N - 1) * (2 * N + 5) - sum(n * (n - 1) * (2 * n + 5)) -",
+    "    sum(ties * (ties - 1) * (2 * ties + 5))) / 72 +",
+    "    sum(n * (n - 1) * (n - 2)) * sum(ties * (ties - 1) * (ties - 2)) / (36 * N * (N - 1) * (N - 2)) +",
+    "    sum(n * (n - 1)) * sum(ties * (ties - 1)) / (8 * N * (N - 1))",
+    "  z <- (J - mean0) / sqrt(var0)",
+    "  # The exact null distribution of 2J given these tied blocks: the blocks in increasing order, each split among",
+    "  # the groups' remaining places (hypergeometric); the state is how many places of each group are filled.",
+    "  exact <- function(blocks) {",
+    "    dims <- n + 1",
+    "    step <- cumprod(c(1, dims[-k]))",
+    "    states <- prod(dims)",
+    "    top <- N^2 - sum(n^2)",
+    "    if (states * (top + 1) > 5e6) return(NULL)",
+    "    P <- matrix(0, states, top + 1)",
+    "    P[1, 1] <- 1",
+    "    splits <- function(t, parts) {",
+    "      if (parts == 1) return(matrix(t, 1, 1))",
+    "      do.call(rbind, lapply(0:t, function(c1) cbind(c1, splits(t - c1, parts - 1))))",
+    "    }",
+    "    for (t in blocks) {",
+    "      ways <- splits(t, k)",
+    "      Q <- matrix(0, states, top + 1)",
+    "      for (s in which(rowSums(P) > 0)) {",
+    "        filled <- ((s - 1) %/% step) %% dims",
+    "        left <- n - filled",
+    "        below <- cumsum(c(0, filled[-k]))",
+    "        for (w in seq_len(nrow(ways))) {",
+    "          cw <- ways[w, ]",
+    "          if (any(cw > left)) next",
+    "          prob <- prod(choose(left, cw)) / choose(sum(left), t)",
+    "          same <- cumsum(c(0, cw[-k]))",
+    "          add <- sum(cw * (2 * below + same))",
+    "          to <- s + sum(cw * step)",
+    "          from <- which(P[s, ] > 0)",
+    "          Q[to, from + add] <- Q[to, from + add] + prob * P[s, from]",
+    "        }",
+    "      }",
+    "      P <- Q",
+    "    }",
+    "    P[states, ]",
+    "  }",
+    "  upper <- function(dist) if (is.null(dist)) NA_real_ else sum(dist[(round(2 * J) + 1):length(dist)])",
+    "  list(",
+    "    J = J, mean = mean0, var = var0, z = z, p = pnorm(z, lower.tail = FALSE),",
+    "    pExact = upper(exact(ties)),",
+    "    pExactUntied = if (any(ties > 1)) upper(exact(rep(1, N))) else NULL",
+    "  )",
     "})"
   )
 }

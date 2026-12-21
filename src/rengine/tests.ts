@@ -138,6 +138,24 @@ export type RankP = 'corrected' | 'normal' | 'exact';
  * (Levene 1960; SPSS).
  */
 export type LeveneCenter = 'median' | 'mean';
+/** The ordered alternative of the Jonckheere–Terpstra test: along the factor's levels or against them. */
+export type JonckheereDirection = 'increasing' | 'decreasing';
+/** The Jonckheere–Terpstra test (Hollander, Wolfe & Chicken 2014, sec. 6.2). */
+export interface JonckheereResult {
+  direction: JonckheereDirection;
+  /** The sum of the Mann–Whitney counts of every ordered pair of groups (ties 1/2). */
+  J: number;
+  mean: number;
+  /** The null variance, corrected for ties. */
+  var: number;
+  z: number;
+  /** Upper-tail normal p of z. */
+  p: number;
+  /** Exact p given the ties (null when the recursion is too large). */
+  pExact: number | null;
+  /** With ties: the exact p from the null distribution of untied data (the tables); absent without ties. */
+  pExactUntied?: number | null;
+}
 
 export interface AnovaInput {
   dependent: string;
@@ -156,6 +174,8 @@ export interface AnovaInput {
   kruskalExact?: boolean;
   /** The centre of Levene's test (absent: median). */
   leveneCenter?: LeveneCenter;
+  /** One factor: the Jonckheere–Terpstra test, levels in their order or reversed (absent: none). */
+  jonckheere?: JonckheereDirection;
   /** Estimated marginal means, post hoc tests, simple effects, contrasts (emmeans); absent: none. */
   emm?: EmmOptions | null;
   /** Robust ANOVA on trimmed means (one or two factors), permutation test (one factor); absent: none. */
@@ -201,6 +221,8 @@ export interface AnovaResult {
   kruskal: HTest | null;
   /** Kruskal–Wallis's exact p (NA above a million assignments) and the number of assignments. */
   kruskalExact?: { p: number | null; arrangements: number } | null;
+  /** One factor, when asked for: the Jonckheere–Terpstra test. */
+  jonckheere?: JonckheereResult | null;
   tukey: { comparison: string; diff: number; ciLow: number; ciHigh: number; p: number }[] | null;
   /** One factor: pairwise Wilcoxon rank-sum tests after Kruskal-Wallis, p adjusted by Holm (absent in results from before they were added). */
   pairwiseRank?: { comparison: string; pHolm: number }[] | null;
@@ -668,6 +690,7 @@ export async function anovaR(d: Dataset, i: AnovaInput): Promise<AnovaResult> {
     table: rList<AnovaRow>(r.table),
     shapiro: htest(r.shapiro),
     bartlett: htest(r.bartlett),
+    jonckheere: r.jonckheere ? rObj<JonckheereResult>(r.jonckheere) : null,
     welch: htest(r.welch),
     kruskal: htest(r.kruskal),
     tukey: r.tukey ? rList(r.tukey) : null,
