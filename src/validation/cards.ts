@@ -1698,7 +1698,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:tech4': { title: 'Implied latent moments (TECH4)', features: ['rengine/tech4'] },
   'model:cbsem:reliability': {
     title: 'Reliability (omega, alpha)',
-    features: ['rengine/reliability', 'rengine/reliabilitySingle'],
+    features: [
+      'rengine/reliability',
+      'rengine/reliabilitySingle',
+      'examples/raykov2006::reliability coefficient ρ .891',
+    ],
   },
   'model:cbsem:scores': {
     title: 'Factor scores and plausible values',

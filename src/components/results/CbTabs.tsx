@@ -948,7 +948,12 @@ function Reliability({ cb }: { cb: CbResult }) {
           ...(model ? [semToolsCell(r.omega), semToolsCell(r.alpha)] : []),
         ];
       })}
-      note={`From standardised loadings: CR = (Σλ)² / ((Σλ)² + Σ(1−λ²)), AVE = mean λ².${model ? SEMTOOLS_NOTE : ''}`}
+      note={
+        `From standardised loadings: CR = (Σλ)² / ((Σλ)² + Σ(1−λ²)), AVE = mean λ².${model ? SEMTOOLS_NOTE : ''}` +
+        (cb.omegaTotal !== undefined
+          ? ` The sum of all the factors’ indicators: ω ${cb.omegaTotal.toFixed(3)} (semTools’s total ω; EQS’s reliability coefficient ρ).`
+          : '')
+      }
     />
   );
   const proxies = cb.proxies?.some((p) => p) ? <Proxies cb={cb} /> : null;

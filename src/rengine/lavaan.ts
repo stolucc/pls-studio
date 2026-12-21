@@ -280,6 +280,7 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
       ...(typeof r.omega === 'number' ? { omega: r.omega } : {}),
       ...(typeof r.alpha === 'number' ? { alpha: r.alpha } : {}),
     })),
+    ...(typeof raw.omegaTotal === 'number' ? { omegaTotal: raw.omegaTotal } : {}),
     residualCor: mat(raw.residualCor),
     ...(raw.proxies ? { proxies: parseProxies(raw.proxies) } : {}),
     ...(raw.tech4 && typeof raw.tech4 === 'object' ? { tech4: parseTech4(raw.tech4) } : {}),

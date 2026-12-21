@@ -2504,6 +2504,16 @@ ps_cb <- function(req_json, export = FALSE) {
         "Coefficient alpha (semTools::compRelSEM)"
       )
     }
+    # The reliability of the sum of all the factors' indicators under the model (EQS's "reliability coefficient
+    # rho", Raykov & Marcoulides 2006, ch. 4): semTools's total omega, with two or more factors.
+    omega_total <- if (no_rel || length(measured) < 2) {
+      NULL
+    } else {
+      ps_try(
+        semTools::compRelSEM(rfit, return.total = TRUE),
+        "Reliability of the total score (omega, semTools::compRelSEM)"
+      )
+    }
     per_group <- function(x, name) {
       # (semTools returns a list per group, or for one group a named vector: a lavaan.vector in semTools 0.5-7)
       v <- if (is.list(x)) {
@@ -2684,7 +2694,8 @@ ps_cb <- function(req_json, export = FALSE) {
       estimates = est, fit = lapply(fmv, as.numeric),
       r2Indicators = unname(r2_ind), r2Constructs = r2_con, stdLoadings = std_load,
       stdPaths = stdB, hasPath = has, stdTotal = total, stdIndirect = total - stdB,
-      lvCor = unname(lvcor), reliability = rel, proxies = proxies, residualCor = unname(res),
+      lvCor = unname(lvcor), reliability = rel, omegaTotal = per_group(omega_total, ".TOTAL."),
+      proxies = proxies, residualCor = unname(res),
       bifactor = Filter(Negate(is.null), bifactor),
       tech4 = if (!is.null(tech4)) {
         t4 <- tech4[[g %||% 1]]

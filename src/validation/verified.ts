@@ -1466,6 +1466,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:reliability': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4, EQS output p. 127: “reliability coefficient rho” .891 of the sum of all eight indicators under the three-factor model, the app’s total ω (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Each factor’s ω and α (semTools::compRelSEM) and the total ω (new: EQS’s ρ). The per-factor values are checked against semTools only. EQS’s greatest lower bound (.913) is the exact one; psych’s factor-analytic glb (the scale-reliability card) gives .898 on the same matrix, and the exact one needs Rcsdp, which the app does not carry.',
+  },
   'builtin:cbsem': {
     verified: [
       {
