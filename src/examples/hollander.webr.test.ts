@@ -7,7 +7,8 @@
 // one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 6,
 // Kruskal–Wallis on the mucociliary clearance data (Example 6.1: H = .771, χ² P .68, exact P .7108) and the
 // Jonckheere–Terpstra test on Hundal's data (Example 6.2: J = 79, var 150.29, J* = 2.04, P .0207, exact P .0231); ch. 7,
-// Friedman's test with ties on the rounding-first-base times (Example 7.1: S = 11.1, P .0039). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
+// Friedman's test with ties on the rounding-first-base times (Example 7.1: S = 11.1, P .0039) and Page's test on the
+// cotton strength data (Example 7.2: L = 158, L* = 2.66, P .0039; exact critical value 155 at .0097). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
 // prints P = 0.03996). Run with npm run test:webr.
@@ -451,4 +452,48 @@ it('ch. 7: Friedman’s test with ties (Example 7.1)', async () => {
   // The book's .0039 is 1 − pchisq(11.1, 2), from S rounded to 11.1; S = 11.143 gives .0038.
   near('P (.0039 from the rounded S)', r.friedman!.p, 0.0039, 0.0001 + 1e-9);
   near('P from S = 11.143', r.friedman!.p, 0.0038, 0.00005 + 1e-9);
+}, 300_000);
+
+it('ch. 7: Page’s test of ordered alternatives (Example 7.2)', async () => {
+  // Table 7.5: strength index of cotton at 144, 108, 72, 54 and 36 lb of potash per acre; three blocks.
+  const cols = [
+    [7.46, 7.68, 7.21],
+    [7.17, 7.57, 7.8],
+    [7.76, 7.73, 7.74],
+    [8.14, 8.15, 7.87],
+    [7.63, 8.0, 7.93],
+  ];
+  const levels = ['k144', 'k108', 'k72', 'k54', 'k36'];
+  const data: Dataset = { names: levels, cols: cols.map((x) => Float64Array.from(x)) };
+  const input = { levels, factorName: 'potash', between: '' };
+  const r = await rmAnovaR(data, { ...input, page: 'increasing' });
+  const p = r.page!;
+  expect(p.direction).toBe('increasing');
+  // Three subjects and five levels: too few for Mauchly's test and the multivariate tests, which are left out
+  // (with a warning saying why); the univariate and rank tests remain.
+  expect(r.sphericity).toBeNull();
+  expect(r.warnings.join(' ')).toContain('too few subjects for Mauchly');
+  expect(r.friedman).not.toBeNull();
+  same('L = 5 + 2(5) + 3(9) + 4(14) + 5(12)', p.L, 158);
+  same('E0(L)', p.mean, 135);
+  same('var0(L)', p.var, 75);
+  near('L* = 23 / √75', p.z, 2.66, 0.005 + 1e-9);
+  // The book's .0039 is 1 − pnorm(2.66), from L* rounded; L* = 23/√75 = 2.6558 gives .00396.
+  near('large-sample P (.0039 from the rounded L*)', p.p, 0.0039, 0.0001 + 1e-9);
+  near('large-sample P from L* = 2.6558', p.p, 0.003956, 0.0000005 + 1e-9);
+  // The book prints the exact critical value, cPage(.0097, 5, 3) = 155: P0(L ≥ 155) = .0097. Swapping the first
+  // block's values at 108 and 72 lb (ranks 1 and 4) gives L = 158 − 3 = 155 and so that P. L = 158 itself has
+  // P .002492 (counted over all 120³ orders in R).
+  near('exact P(L ≥ 158)', p.pExact!, 0.002492477, 1e-9);
+  const swappedCols = cols.map((x) => [...x]);
+  [swappedCols[1][0], swappedCols[2][0]] = [swappedCols[2][0], swappedCols[1][0]];
+  const swapped = await rmAnovaR(
+    { names: levels, cols: swappedCols.map((x) => Float64Array.from(x)) },
+    { ...input, page: 'increasing' },
+  );
+  same('L with the swap', swapped.page!.L, 155);
+  near('exact P(L ≥ 155) = .0097', swapped.page!.pExact!, 0.0097, 0.00005 + 1e-9);
+  const d = await rmAnovaR(data, { ...input, page: 'decreasing' });
+  same('L, decreasing', d.page!.L, 112);
+  expect((await rmAnovaR(data, input)).page ?? null).toBeNull();
 }, 300_000);

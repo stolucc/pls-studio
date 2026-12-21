@@ -140,6 +140,20 @@ export type RankP = 'corrected' | 'normal' | 'exact';
 export type LeveneCenter = 'median' | 'mean';
 /** The ordered alternative of the Jonckheere–Terpstra test: along the factor's levels or against them. */
 export type JonckheereDirection = 'increasing' | 'decreasing';
+/** Page's test (Hollander, Wolfe & Chicken 2014, sec. 7.2). */
+export interface PageResult {
+  direction: JonckheereDirection;
+  /** The sum of j R_j over the levels' within-block rank sums. */
+  L: number;
+  mean: number;
+  /** The null variance over the permutations of each block's ranks (ties included). */
+  var: number;
+  z: number;
+  /** Upper-tail normal p of z. */
+  p: number;
+  /** Exact p (null above 8 levels). */
+  pExact: number | null;
+}
 /** The Jonckheere–Terpstra test (Hollander, Wolfe & Chicken 2014, sec. 6.2). */
 export interface JonckheereResult {
   direction: JonckheereDirection;
@@ -258,6 +272,8 @@ export interface RmAnovaInput {
   moreBetween?: string[];
   /** One within factor, no between factor: the adjustment of Conover's comparisons (absent: Holm). */
   adjust?: PAdjust;
+  /** One within factor, no between factor: Page's test, levels in their order or reversed (absent: none). */
+  page?: JonckheereDirection;
   /** Estimated marginal means (emmeans on the multivariate model of the cells); absent: none. */
   emm?: EmmOptions | null;
   /** The confidence level of the marginal means' intervals (default 0.95). */
@@ -311,6 +327,8 @@ export interface RmAnovaResult {
    */
   multivariate?: MultivariateTest[];
   friedman: HTest | null;
+  /** One within factor, no between factor, when asked for: Page's test of ordered alternatives. */
+  page?: PageResult | null;
   /** One within factor, no between factor: Conover's test of every pair of levels after Friedman, adjusted by `adjust`. */
   conover?: { comparison: string; t: number; df: number; p: number; pAdjusted: number }[];
   adjust?: PAdjust;
@@ -732,6 +750,7 @@ export async function rmAnovaR(d: Dataset, i: RmAnovaInput): Promise<RmAnovaResu
     betweenTable: rList<RmRow>(r.betweenTable),
     corrected: rList(r.corrected),
     friedman: htest(r.friedman),
+    page: r.page ? rObj<PageResult>(r.page) : null,
     ...(r.conover ? { conover: rList(r.conover) } : {}),
     cells: rList(r.cells),
     posthoc: rList(r.posthoc),

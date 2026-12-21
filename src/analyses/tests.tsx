@@ -24,6 +24,7 @@ import type {
   HTest,
   JonckheereDirection,
   JonckheereResult,
+  PageResult,
   KappaTable,
   LeveneCenter,
   PairedTests,
@@ -1520,10 +1521,53 @@ function RmForm({ options: o, set, ctx, disabled }: OptionsProps<RmAnovaOptions>
         />
       )}
       {!isMulti(o) && !o.between && (
-        <AdjustChoice o={o} set={set} label="Conover’s test after Friedman: p-value adjustment" />
+        <>
+          <AdjustChoice o={o} set={set} label="Conover’s test after Friedman: p-value adjustment" />
+          <Choice
+            label="Ordered alternative (Page’s test)"
+            value={o.page ?? 'none'}
+            onChange={(v) => {
+              const { page: _p, ...rest } = o;
+              set(v === 'none' ? rest : { ...rest, page: v });
+            }}
+            options={[
+              ['none', 'None'],
+              ['increasing', 'Increasing along the levels'],
+              ['decreasing', 'Decreasing along the levels'],
+            ]}
+          />
+          <div className="hint">
+            Tests whether the values rise (or fall) in the order of the columns, chosen before
+            seeing the data (Hollander, Wolfe & Chicken 2014, sec. 7.2): L* with its normal p, and
+            the exact p (up to 8 levels).
+          </div>
+        </>
       )}
       <EmmFields value={o.emm} factors={rmFactors(o)} set={(emm) => set(withEmm(o, emm))} />
     </fieldset>
+  );
+}
+
+/** Page's test: L, L* with its normal p, and the exact p. */
+function PageTable({ p }: { p: PageResult }) {
+  return (
+    <Table
+      title={`Page’s test of ordered alternatives (${p.direction} along the levels)`}
+      file="rmanova-page"
+      columns={['L', 'E₀(L)', 'L*', 'p (normal)', 'p (exact)']}
+      rows={[
+        [
+          c(p.L),
+          c(p.mean),
+          c(p.z),
+          pCell(p.p),
+          p.pExact === null || !Number.isFinite(p.pExact)
+            ? c('not computed (over 8 levels)', 'dim')
+            : pCell(p.pExact),
+        ],
+      ]}
+      note="One-sided: large L supports the chosen order. Ranks within each subject; ties get midranks."
+    />
   );
 }
 
@@ -1660,6 +1704,7 @@ function RmView({ r }: { r: RmAnovaResult }) {
           rows={[[c(r.friedman.stat), c(df(r.friedman)), pCell(r.friedman.p)]]}
         />
       )}
+      {r.page && <PageTable p={r.page} />}
       {r.conover && r.conover.length > 0 && (
         <Table
           title="Post hoc after Friedman (Conover’s test)"
@@ -1712,8 +1757,16 @@ function RmView({ r }: { r: RmAnovaResult }) {
 }
 
 /** The request: the settings' confidence level when marginal means are asked for (an older card's request is unchanged). */
-const rmInput = (o: RmAnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): RmAnovaInput =>
-  o.emm ? { ...o, confidence: ctx.settings.confidence } : o;
+const rmInput = (o: RmAnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): RmAnovaInput => {
+  const { page, ...rest } = o;
+  return {
+    ...rest,
+    ...(page && rmOneWay(o) ? { page } : {}),
+    ...(o.emm ? { confidence: ctx.settings.confidence } : {}),
+  };
+};
+/** One within factor and no between factor: Friedman's, Conover's and Page's tests apply. */
+const rmOneWay = (o: RmAnovaOptions) => !isMulti(o) && !o.between;
 const rmCols = (o: RmAnovaOptions) => [...designColumns(o), ...(o.moreBetween ?? [])];
 const withoutMore = (o: RmAnovaOptions): RmAnovaOptions => {
   const { moreBetween: _m, ...rest } = o;
@@ -1752,6 +1805,7 @@ export const rmAnovaAnalysis: AnalysisType<RmAnovaOptions, RmAnovaResult> = {
       ...parseWithinDesign(raw),
       ...(more.length ? { moreBetween: more } : {}),
       ...parseAdjust(raw),
+      ...(raw.page === 'increasing' || raw.page === 'decreasing' ? { page: raw.page } : {}),
       ...emmPart(raw),
     };
   },
@@ -1793,6 +1847,7 @@ export const rmAnovaAnalysis: AnalysisType<RmAnovaOptions, RmAnovaResult> = {
       ...(o.moreBetween?.length ? ['|', ...o.moreBetween] : []),
       // (only when set: earlier fingerprints are unchanged)
       ...(o.adjust ? ['adjust', o.adjust] : []),
+      ...(o.page && rmOneWay(o) ? [`page:${o.page}`] : []),
       ...(o.emm ? [emmFingerprint(o.emm), ctx.settings.confidence] : []),
     ]),
   run: async (o, ctx) =>

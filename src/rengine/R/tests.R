@@ -560,6 +560,12 @@ ps_rmanova <- function(req_json, export = FALSE) {
   W <- ps_q(unname(unlist(v[within])))
   bt <- nzchar(between)
   adjust <- ps_p_adjust(req)
+  # Without a between factor: Page's test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 7.2), the
+  # levels in their order ("increasing") or reversed ("decreasing").
+  page <- if (!bt) req$page else NULL
+  if (!is.null(page) && !identical(page, "increasing") && !identical(page, "decreasing")) {
+    stop("Invalid direction of Page's test in the request.")
+  }
   body <- c(
     sprintf("data <- data[complete.cases(data[, %s]), ]", ps_q(unname(unlist(v[c(within, if (bt) between)])))),
     if (bt) ps_bt_factor_line(req, fr, between),
@@ -578,11 +584,17 @@ ps_rmanova <- function(req_json, export = FALSE) {
       fname
     ),
     sprintf("mlm <- lm(Y ~ %s)", if (bt) sprintf("data$%s", v[[between]]) else "1"),
-    "mauchly <- mauchly.test(mlm, X = ~ 1)",
-    "spher <- anova(mlm, X = ~ 1, test = \"Spherical\")  # Greenhouse-Geisser and Huynh-Feldt corrections",
+    "# Mauchly's test, the corrections and the multivariate tests need the residuals' rank to reach the number of",
+    "# contrasts: at least as many residual degrees of freedom as levels minus one.",
+    "enough <- df.residual(mlm) >= ncol(Y) - 1",
+    "mauchly <- if (enough) mauchly.test(mlm, X = ~ 1)",
+    "spher <- if (enough) anova(mlm, X = ~ 1, test = \"Spherical\")  # Greenhouse-Geisser and Huynh-Feldt corrections",
     "# The multivariate approach (profile analysis: flatness, and parallelism with a between factor), no sphericity needed",
-    "multivariate <- lapply(c(\"Pillai\", \"Wilks\", \"Hotelling-Lawley\", \"Roy\"), function(t) anova(mlm, X = ~ 1, test = t))",
+    "multivariate <- if (enough) {",
+    "  lapply(c(\"Pillai\", \"Wilks\", \"Hotelling-Lawley\", \"Roy\"), function(t) anova(mlm, X = ~ 1, test = t))",
+    "}",
     if (!bt) c("friedman <- friedman.test(Y)", ps_conover_lines(adjust)),
+    if (!is.null(page)) ps_page_lines(page),
     "# Post hoc: every pair of levels by a paired t-test, p adjusted by Holm's method.",
     "pairs <- combn(ncol(Y), 2, simplify = FALSE)",
     "posthoc <- lapply(pairs, function(p) t.test(Y[, p[1]], Y[, p[2]], paired = TRUE))",
@@ -598,6 +610,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
       "spher",
       "multivariate",
       if (!bt) c("friedman", "conover"),
+      if (!is.null(page)) "page",
       "data.frame(pair = vapply(pairs, paste, \"\", collapse = \" - \"), p = vapply(posthoc, function(h) h$p.value, 0), pHolm)",
       ps_emm_report(emm$o)
     )
@@ -637,22 +650,34 @@ ps_rmanova <- function(req_json, export = FALSE) {
     })
   }
   sp <- env$spher
-  # (rows of anova.mlm: (Intercept) is the within factor, the between factor its interaction with it)
-  k <- ncol(env$Y) - 1
-  S <- crossprod(residuals(env$mlm)) / df.residual(env$mlm)
-  C <- stats::contr.poly(ncol(env$Y))
-  M <- t(C) %*% S %*% C
-  gg <- sum(diag(M))^2 / (k * sum(diag(M %*% M)))
-  n <- df.residual(env$mlm)
-  hf <- min(1, ((n + 1) * k * gg - 2) / (k * (n - k * gg)))
-  corr <- lapply(
-    seq_len(nrow(sp) - 1),
-    function(i) list(term = if (i == 1) fname else paste(fname, "\u00d7", between), p = sp[i, "Pr(>F)"], pGG = sp[i, "G-G Pr"], pHF = sp[i, "H-F Pr"])
-  )
+  warn <- env$.warnings
+  if (!env$enough) {
+    sph_out <- NULL
+    corr <- list()
+    warn <- c(warn, sprintf(
+      "With %d subjects and %d levels there are too few subjects for Mauchly's test, the sphericity corrections and the multivariate tests (they need at least as many residual degrees of freedom as levels minus one); the univariate, Friedman and post hoc tests are reported.",
+      nrow(env$Y),
+      ncol(env$Y)
+    ))
+  } else {
+    # (rows of anova.mlm: (Intercept) is the within factor, the between factor its interaction with it)
+    k <- ncol(env$Y) - 1
+    S <- crossprod(residuals(env$mlm)) / df.residual(env$mlm)
+    C <- stats::contr.poly(ncol(env$Y))
+    M <- t(C) %*% S %*% C
+    gg <- sum(diag(M))^2 / (k * sum(diag(M %*% M)))
+    n <- df.residual(env$mlm)
+    hf <- min(1, ((n + 1) * k * gg - 2) / (k * (n - k * gg)))
+    sph_out <- list(w = unname(env$mauchly$statistic), p = env$mauchly$p.value, gg = gg, hf = hf)
+    corr <- lapply(
+      seq_len(nrow(sp) - 1),
+      function(i) list(term = if (i == 1) fname else paste(fname, "\u00d7", between), p = sp[i, "Pr(>F)"], pGG = sp[i, "G-G Pr"], pHF = sp[i, "H-F Pr"])
+    )
+  }
   ps_json(list(
     factorName = fname, levels = within, between = between, n = nrow(env$Y),
     within = pe(ws, res_w), betweenTable = pe(bs, res_b),
-    sphericity = list(w = unname(env$mauchly$statistic), p = env$mauchly$p.value, gg = gg, hf = hf), corrected = corr,
+    sphericity = sph_out, corrected = corr,
     multivariate = lapply(env$multivariate, function(a) {
       # (rows of anova.mlm with X = ~ 1: (Intercept) is the within factor, the between factor its interaction)
       list(test = colnames(a)[2], rows = lapply(seq_len(nrow(a) - 1), function(i) {
@@ -663,6 +688,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
       }))
     }),
     friedman = if (!bt) ps_htest(env$friedman) else NULL,
+    page = if (!is.null(page)) c(list(direction = page), env$page) else NULL,
     conover = if (!bt) ps_conover_result(env, within),
     adjust = if (!bt) adjust,
     posthoc = lapply(seq_along(env$pairs), function(i) {
@@ -679,7 +705,7 @@ ps_rmanova <- function(req_json, export = FALSE) {
     }),
     cells = lapply(within, function(l) c(list(cell = l), ps_desc(env$Y[, v[[l]]]))),
     emm = ps_emm_result(env, emm$o, emm$rn, ps_bt_conf(req)),
-    warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
+    warnings = warn, engine = list(package = "stats", version = as.character(getRversion()))
   ))
 }
 
@@ -1640,6 +1666,52 @@ ps_kw_exact_lines <- function(y, g) {
     "  }",
     "  all <- splits(seq_len(N), 1)",
     "  list(p = mean(all >= observed - 1e-9 * abs(observed)), arrangements = round(arrangements))",
+    "})"
+  )
+}
+
+#' Page's test of ordered alternatives in a randomized complete block design (Hollander, Wolfe & Chicken 2014,
+#' sec. 7.2) on the matrix Y (rows: blocks; columns: the levels in order): L = sum of j R_j over the within-block
+#' rank sums (midranks with ties), its null mean and variance (over the permutations of each block's ranks; with no
+#' ties HWC's (7.12), (7.13)), L* and its upper-tail normal p, and the exact p (each block's permutations convolved;
+#' up to 8 levels).
+ps_page_lines <- function(direction) {
+  c(
+    sprintf(
+      "# Page's test of ordered alternatives (Hollander, Wolfe & Chicken 2014, sec. 7.2), %s.",
+      if (direction == "increasing") "levels in their order" else "levels in reverse order"
+    ),
+    "page <- local({",
+    if (direction == "decreasing") "  Y <- Y[, rev(seq_len(ncol(Y))), drop = FALSE]",
+    "  k <- ncol(Y)",
+    "  n <- nrow(Y)",
+    "  j <- seq_len(k)",
+    "  ranks <- t(apply(Y, 1, rank))  # within-block ranks, midranks for ties",
+    "  L <- sum(j * colSums(ranks))  # (7.10)",
+    "  # Each block's sum of j * rank has mean (k + 1) / 2 * sum(j) and, over the permutations of its ranks, variance",
+    "  # sum((j - mean(j))^2) * sum((r - mean(r))^2) / (k - 1).",
+    "  mean0 <- n * k * (k + 1)^2 / 4",
+    "  var0 <- sum(apply(ranks, 1, function(r) sum((j - mean(j))^2) * sum((r - mean(r))^2) / (k - 1)))",
+    "  z <- (L - mean0) / sqrt(var0)",
+    "  # Exact: the distribution of 2L, the convolution of each block's over the k! orders of its ranks.",
+    "  exact <- if (k <= 8) {",
+    "    orders <- function(v) {",
+    "      if (length(v) == 1) return(matrix(v, 1, 1))",
+    "      do.call(rbind, lapply(seq_along(v), function(i) cbind(v[i], orders(v[-i]))))",
+    "    }",
+    "    perms <- orders(j)",
+    "    dist <- 1",
+    "    for (b in seq_len(n)) {",
+    "      twice <- round(2 * (perms %*% (ranks[b, ] * 1)))",
+    "      block <- tabulate(twice + 1, nbins = max(twice) + 1) / nrow(perms)",
+    "      dist <- stats::convolve(dist, rev(block), type = \"open\")",
+    "    }",
+    "    dist <- pmax(dist, 0)",
+    "    sum(dist[seq_along(dist) - 1 >= round(2 * L)])",
+    "  } else {",
+    "    NA_real_",
+    "  }",
+    "  list(L = L, mean = mean0, var = var0, z = z, p = pnorm(z, lower.tail = FALSE), pExact = exact)",
     "})"
   )
 }

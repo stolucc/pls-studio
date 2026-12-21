@@ -905,14 +905,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/hollander': {
     title:
-      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Wilcoxon’s signed-rank and rank-sum tests (exact and large-sample) with the Hodges–Lehmann estimates and intervals, Kendall’s τ, Spearman’s rs with ties, by t or z, Cochran’s Q, the Kruskal–Wallis test (exact and χ²), the Jonckheere–Terpstra test with ties and Friedman’s test with ties, on the books’ printed data',
+      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Wilcoxon’s signed-rank and rank-sum tests (exact and large-sample) with the Hodges–Lehmann estimates and intervals, Kendall’s τ, Spearman’s rs with ties, by t or z, Cochran’s Q, the Kruskal–Wallis test (exact and χ²), the Jonckheere–Terpstra test with ties, Friedman’s test with ties and Page’s test, on the books’ printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
     sources: [
       {
         label:
-          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 3.1, 3.3, 3.4, 4.1, 4.3, 4.4, 6.1, 6.2, 7.1, 8.1 and 8.5, Tables 3.1, 4.1, 6.1, 6.6, 7.1, 8.1 and 8.9',
+          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 3.1, 3.3, 3.4, 4.1, 4.3, 4.4, 6.1, 6.2, 7.1, 7.2, 8.1 and 8.5, Tables 3.1, 4.1, 6.1, 6.6, 7.1, 7.5, 8.1 and 8.9',
       },
       {
         label:

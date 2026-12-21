@@ -1241,9 +1241,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Hollander, Wolfe & Chicken (2014), Example 7.1 and Table 7.1: Friedman’s S with tied ranks (2808/252 = 11.14) and p .0039; the book’s p comes from S rounded to 11.1 (.0038 from the exact S)',
         test: 'src/examples/hollander.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 7.2 and Table 7.5 (cotton strength, 5 levels in 3 blocks): Page’s L = 158, E0(L) = 135, var0(L) = 75, L* = 2.66 with P .0039 (from L* rounded; .00396 from 23/√75), and the exact critical value P0(L ≥ 155) = .0097 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Within effects: univariate tests with Greenhouse–Geisser and Huynh–Feldt corrections, and the multivariate approach (profile analysis; one within factor, added 2026-12-19) side by side, as SPSS and SAS print them. Not yet: multivariate tests with several within or between factors; the univariate within tests themselves are not printed in the book (checked against R only).',
+      'Within effects: univariate tests with Greenhouse–Geisser and Huynh–Feldt corrections, and the multivariate approach (profile analysis; one within factor, added 2026-12-19) side by side, as SPSS and SAS print them. Page’s test of ordered alternatives on request (one within factor, no between factor; normal and exact p, added 2026-12-21). With fewer subjects than levels Mauchly’s test, the corrections and the multivariate tests are left out with a warning (before 2026-12-21 the card failed). Not yet: multivariate tests with several within or between factors; the univariate within tests themselves are not printed in the book (checked against R only).',
   },
   km: {
     verified: [

@@ -213,6 +213,35 @@ describe('basic-statistics cards', () => {
     const two = { ...base, factors: ['g', 'h'] };
     expect(fp({ ...two, jonckheere: 'increasing' })).toBe(fp(two));
   });
+  it('Page’s direction: parsed, fingerprinted and sent only with one within factor and no between factor', () => {
+    const base = rmAnovaAnalysis.parseOptions({
+      levels: ['y', 'x'],
+      factorName: 'f',
+      between: '',
+    })!;
+    expect(base.page).toBeUndefined();
+    const o: typeof base = { ...base, page: 'increasing' };
+    expect(
+      rmAnovaAnalysis.parseOptions({
+        levels: ['y', 'x'],
+        factorName: 'f',
+        between: '',
+        page: 'up',
+      })!.page,
+    ).toBeUndefined();
+    expect(
+      rmAnovaAnalysis.parseOptions({
+        levels: ['y', 'x'],
+        factorName: 'f',
+        between: '',
+        page: 'decreasing',
+      })!.page,
+    ).toBe('decreasing');
+    const fp = (x: typeof base) => rmAnovaAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    const withBetween = { ...base, between: 'g' };
+    expect(fp({ ...withBetween, page: 'increasing' })).toBe(fp(withBetween));
+  });
   it('Levene’s centre: parsed, fingerprinted only when mean-centred (t-test: independent samples only)', () => {
     const t = ttestAnalysis.parseOptions({ type: 'independent', vars: ['y'], group: 'g' })!;
     expect(t.leveneCenter).toBeUndefined();
