@@ -23,6 +23,7 @@ import type {
   BayesReliabilityResult,
   HTest,
   KappaTable,
+  LeveneCenter,
   PairedTests,
   GwetWeights,
   KrippLevel,
@@ -97,6 +98,42 @@ export const BINOM_INTERVALS = [
   'agresti',
   'wald',
 ] as const satisfies readonly BinomInterval[];
+export const LEVENE_CENTERS = ['median', 'mean'] as const satisfies readonly LeveneCenter[];
+
+/** The centre of Levene's test from a project file: only when it is not the median (the default). */
+function leveneCenterPart(raw: Record<string, unknown>): { leveneCenter?: LeveneCenter } {
+  return raw.leveneCenter === 'mean' ? { leveneCenter: 'mean' } : {};
+}
+
+/** Levene's test, labelled with its centre. */
+function leveneLabel(df1: number, df2: number, center: LeveneCenter | null | undefined) {
+  return `Levene F(${df1}, ${df2}), ${center === 'mean' ? 'mean' : 'median'}-centred`;
+}
+
+/** The choice of Levene's centre. */
+function LeveneChoice(props: {
+  value: LeveneCenter | undefined;
+  onChange: (v: LeveneCenter | undefined) => void;
+}) {
+  return (
+    <div className="field">
+      <Choice
+        label="Levene’s test"
+        value={props.value ?? 'median'}
+        onChange={(v) => props.onChange(v === 'median' ? undefined : v)}
+        options={[
+          ['median', 'Median-centred (Brown–Forsythe)'],
+          ['mean', 'Mean-centred (SPSS)'],
+        ]}
+      />
+      <div className="hint">
+        Absolute deviations from each group’s median (Brown–Forsythe; NIST, R’s car) or from its
+        mean (Levene 1960; SPSS’s Levene test). The median is more robust to skewed data.
+      </div>
+    </div>
+  );
+}
+
 export const RELIABILITY_TYPES = [
   'scale',
   'icc',
@@ -453,6 +490,15 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
           </div>
         </div>
       )}
+      {o.type === 'independent' && (
+        <LeveneChoice
+          value={o.leveneCenter}
+          onChange={(v) => {
+            const { leveneCenter: _l, ...rest } = o;
+            set(v ? { ...rest, leveneCenter: v } : rest);
+          }}
+        />
+      )}
       <Choice
         label="Alternative hypothesis"
         value={o.alternative}
@@ -759,7 +805,7 @@ function TTestView({ r }: { r: TTestResult }) {
       ? [
           [
             c(x.label),
-            c(`Levene F(${x.levene.df1}, ${x.levene.df2})`),
+            c(leveneLabel(x.levene.df1, x.levene.df2, r.leveneCenter)),
             c(x.levene.stat),
             pCell(x.levene.p),
           ] as Row,
@@ -823,9 +869,11 @@ const ttestCols = (o: TTestOptions) =>
     : [...o.vars, o.type === 'independent' ? o.group : '']
   ).filter(Boolean);
 const ttestInput = (o: TTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): TTestInput => {
-  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, ...rest } = o;
+  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, leveneCenter, ...rest } =
+    o;
   return {
     ...rest,
+    ...(o.type === 'independent' && leveneCenter === 'mean' ? { leveneCenter } : {}),
     ...(o.rank && rankP && rankP !== 'corrected' ? { rankP } : {}),
     ...(o.rank && rankCi ? { rankCi: true } : {}),
     vars: o.type === 'paired' ? [] : o.vars,
@@ -906,6 +954,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
           tostUnits: oneOf(raw.tostUnits, ['raw', 'smd'] as const, 'smd'),
           ...(raw.rankP === 'normal' || raw.rankP === 'exact' ? { rankP: raw.rankP } : {}),
           ...(raw.rankCi === true ? { rankCi: true } : {}),
+          ...leveneCenterPart(raw),
           ...resamplingPart(raw),
         }
       : null,
@@ -940,6 +989,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
       ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
       ...(o.rank && o.rankCi ? ['rankCi'] : []),
+      ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
@@ -967,10 +1017,11 @@ export type AnovaOptions = Omit<AnovaInput, 'confidence' | 'effectSizes' | 'seed
  * resampling.
  */
 const anovaInput = (o: AnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): AnovaInput => {
-  const { effectSizes, kruskalExact, ...rest } = o;
+  const { effectSizes, kruskalExact, leveneCenter, ...rest } = o;
   const oneway = o.factors.length === 1 && !o.covariates.length;
   return {
     ...rest,
+    ...(leveneCenter === 'mean' ? { leveneCenter } : {}),
     confidence: ctx.settings.confidence,
     ...(effectSizes ? { effectSizes: true } : {}),
     ...(kruskalExact && oneway ? { kruskalExact: true } : {}),
@@ -1037,6 +1088,13 @@ function AnovaForm({ options: o, set, ctx, disabled }: OptionsProps<AnovaOptions
         value={o.effectSizes}
         onChange={(effectSizes) => set({ ...o, effectSizes })}
         what="η², partial η², ω² and partial ω² for every term; with one factor, ε² of Kruskal–Wallis"
+      />
+      <LeveneChoice
+        value={o.leveneCenter}
+        onChange={(v) => {
+          const { leveneCenter: _l, ...rest } = o;
+          set(v ? { ...rest, leveneCenter: v } : rest);
+        }}
       />
       {o.factors.length === 1 && !o.covariates.length && (
         <>
@@ -1260,10 +1318,19 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
         columns={['Test', 'Statistic', 'p']}
         rows={[
           [
-            c(`Levene F(${r.levene.df1}, ${r.levene.df2}), median-centred`),
+            c(leveneLabel(r.levene.df1, r.levene.df2, r.leveneCenter)),
             c(r.levene.stat),
             pCell(r.levene.p),
           ],
+          ...(r.bartlett
+            ? [
+                [
+                  c(`Bartlett χ²(${r.bartlett.df ?? ''})`),
+                  c(r.bartlett.stat),
+                  pCell(r.bartlett.p),
+                ] as Row,
+              ]
+            : []),
           ...(r.shapiro
             ? [[c('Shapiro–Wilk W (residuals)'), c(r.shapiro.stat), pCell(r.shapiro.p)] as Row]
             : []),
@@ -1322,6 +1389,7 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
           effectSizes: flag(raw.effectSizes),
           ...parseAdjust(raw),
           ...(raw.kruskalExact === true ? { kruskalExact: true } : {}),
+          ...leveneCenterPart(raw),
           ...emmPart(raw),
           ...resamplingPart(raw),
         }
@@ -1354,6 +1422,7 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
       ...(o.effectSizes ? ['es', ctx.settings.seed] : []),
       ...(o.adjust ? [o.adjust] : []),
       ...(o.kruskalExact && o.factors.length === 1 && !o.covariates.length ? ['kwExact'] : []),
+      ...(o.leveneCenter === 'mean' ? ['leveneMean'] : []),
       emmFingerprint(o.emm),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),

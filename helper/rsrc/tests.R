@@ -80,6 +80,28 @@ ps_desc <- function(x) {
   )
 }
 
+#' Levene's test centres the absolute deviations on each group's median (Brown-Forsythe; NIST, car's default) or
+#' on its mean (Levene 1960; SPSS's Levene test).
+ps_levene_center <- function(req) {
+  center <- req$leveneCenter %||% "median"
+  if (!identical(center, "median") && !identical(center, "mean")) stop("Invalid Levene centre in the request.")
+  center
+}
+
+#' The R call of Levene's test of y across the groups g (both R expressions) with this centre.
+ps_levene_call <- function(y, g, center) {
+  sprintf(
+    "anova(lm(abs(%s - ave(%s, %s, FUN = %s)) ~ %s))  # Levene's test (%s-centred%s)",
+    y,
+    y,
+    g,
+    center,
+    g,
+    center,
+    if (center == "median") ", Brown-Forsythe" else ""
+  )
+}
+
 #' t-tests: one sample, paired samples, independent samples (Student, Welch), with
 #' the Wilcoxon signed-rank / Mann-Whitney tests, Cohen's d and the rank-biserial
 #' correlation, Shapiro-Wilk and (independent samples) Levene's test.
@@ -100,6 +122,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   rank_p <- req$rankP %||% "corrected"
   if (!rank_p %in% c("corrected", "normal", "exact")) stop("Invalid Wilcoxon p-value in the request.")
   rank_ci <- isTRUE(req$rankCi)
+  levene_center <- ps_levene_center(req)
   rank_args <- paste0(
     switch(rank_p, corrected = "exact = FALSE", normal = "exact = FALSE, correct = FALSE", exact = "exact = TRUE"),
     if (rank_ci) sprintf(", conf.int = TRUE, conf.level = %s", format(conf)) else ""
@@ -198,10 +221,7 @@ ps_ttest <- function(req_json, export = FALSE) {
           r,
           r
         ),
-        sprintf(
-          "%s$levene <- anova(lm(abs(y - ave(y, gg, FUN = median)) ~ gg))  # Levene's test (median-centred, Brown-Forsythe)",
-          r
-        ),
+        sprintf("%s$levene <- %s", r, ps_levene_call("y", "gg", levene_center)),
         sprintf(
           "%s$shapiro <- lapply(list(y1, y2), function(z) if (length(z) >= 3 && length(z) <= 5000) shapiro.test(z))",
           r
@@ -281,6 +301,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   ps_json(list(
     type = type, alternative = alt, testValue = mu, confidence = conf, groups = groups, rows = rows,
     rankP = if (rank) rank_p else NULL, rankCi = if (rank && rank_ci) TRUE else NULL,
+    leveneCenter = levene_center,
     resampling = if (is.null(rs)) NULL else rs[c("trim", "resamples", "seed")],
     warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
   ))
@@ -317,6 +338,7 @@ ps_anova <- function(req_json, export = FALSE) {
   # One factor: also Kruskal-Wallis's exact p (every assignment of the ranks to the groups), as Hollander, Wolfe &
   # Chicken (2014, sec. 6.1) tabulate it; only up to a million assignments.
   kw_exact <- oneway && isTRUE(req$kruskalExact)
+  levene_center <- ps_levene_center(req)
   adjust <- ps_p_adjust(req)
   conf <- ps_bt_conf(req)
   # Marginal means, post hoc tests, simple effects, contrasts (emmeans; R/emm.R).
@@ -346,11 +368,9 @@ ps_anova <- function(req_json, export = FALSE) {
     "res <- residuals(fit)",
     "shapiro <- if (length(res) >= 3 && length(res) <= 5000) shapiro.test(res)  # normality of the residuals",
     sprintf("cells <- interaction(data[, %s], drop = TRUE)", ps_q(unname(unlist(v[fac])))),
-    sprintf(
-      "levene <- anova(lm(abs(data$%s - ave(data$%s, cells, FUN = median)) ~ cells))  # Levene's test (median-centred)",
-      v[[y]],
-      v[[y]]
-    ),
+    sprintf("levene <- %s", ps_levene_call(sprintf("data$%s", v[[y]]), "cells", levene_center)),
+    "# Bartlett's test (normal theory; NIST e-Handbook 1.3.5.7): every cell needs two cases.",
+    sprintf("bartlett <- if (all(table(cells) >= 2)) bartlett.test(data$%s, cells)", v[[y]]),
     if (oneway) {
       c(
         "# Welch's ANOVA needs at least two cases in every group (each group's variance).",
@@ -381,6 +401,7 @@ ps_anova <- function(req_json, export = FALSE) {
       "tab",
       "shapiro",
       "levene",
+      "bartlett",
       if (oneway) c("welch", "kruskal", if (kw_exact) "kruskalExact", "tukey", "pwRank", "dunn"),
       if (es) c("es", if (oneway) "epsilon2"),
       ps_emm_report(emm),
@@ -437,6 +458,8 @@ ps_anova <- function(req_json, export = FALSE) {
     residual = list(ss = ssres, df = dfres, ms = msres),
     n = nrow(d),
     levene = list(stat = env$levene$`F value`[1], df1 = env$levene$Df[1], df2 = env$levene$Df[2], p = env$levene$`Pr(>F)`[1]),
+    leveneCenter = levene_center,
+    bartlett = ps_htest(env$bartlett),
     shapiro = ps_htest(env$shapiro),
     welch = if (oneway) ps_htest(env$welch) else NULL,
     welchDf2 = if (oneway && !is.null(env$welch)) unname(env$welch$parameter[2]) else NULL,

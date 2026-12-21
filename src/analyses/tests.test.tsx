@@ -195,6 +195,37 @@ describe('basic-statistics cards', () => {
     const withCov = { ...base, covariates: ['x'] };
     expect(fp({ ...withCov, kruskalExact: true })).toBe(fp(withCov));
   });
+  it('Levene’s centre: parsed, fingerprinted only when mean-centred (t-test: independent samples only)', () => {
+    const t = ttestAnalysis.parseOptions({ type: 'independent', vars: ['y'], group: 'g' })!;
+    expect(t.leveneCenter).toBeUndefined();
+    const tm = ttestAnalysis.parseOptions({
+      type: 'independent',
+      vars: ['y'],
+      group: 'g',
+      leveneCenter: 'mean',
+    })!;
+    expect(tm.leveneCenter).toBe('mean');
+    expect(
+      ttestAnalysis.parseOptions({ type: 'independent', vars: ['y'], leveneCenter: 'x' })!
+        .leveneCenter,
+    ).toBeUndefined();
+    const tfp = (x: typeof t) => ttestAnalysis.fingerprint(x, ctx);
+    expect(tfp(tm)).not.toBe(tfp(t));
+    // The default written out changes nothing; a one-sample test has no Levene test.
+    expect(tfp({ ...t, leveneCenter: 'median' })).toBe(tfp(t));
+    const one = { ...t, type: 'one' as const };
+    expect(tfp({ ...one, leveneCenter: 'mean' })).toBe(tfp(one));
+    const a = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'] })!;
+    const am = anovaAnalysis.parseOptions({
+      dependent: 'y',
+      factors: ['g'],
+      leveneCenter: 'mean',
+    })!;
+    expect([a.leveneCenter, am.leveneCenter]).toEqual([undefined, 'mean']);
+    const afp = (x: typeof a) => anovaAnalysis.fingerprint(x, ctx);
+    expect(afp(am)).not.toBe(afp(a));
+    expect(afp({ ...a, leveneCenter: 'median' })).toBe(afp(a));
+  });
   it('the rank test’s p-value and Hodges–Lehmann options: parsed, fingerprinted only with the rank test', () => {
     const base = ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rank: true })!;
     expect(base.rankP).toBeUndefined();

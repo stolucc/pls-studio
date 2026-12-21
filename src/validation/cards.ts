@@ -112,6 +112,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/effects::independent samples',
       'rengine/nistHandbook::two-sample t-test',
       'examples/hollander',
+      'examples/howell',
     ],
     note: 'Effect sizes against effectsize, equivalence tests against TOSTER’s t_TOST (scripts/validation/effects.R).',
   },

@@ -5,8 +5,9 @@
 // - 1.3.5.3 (AUTO83B.DAT, miles per gallon of 249 U.S. and 79 Japanese cars): the two-sample t-test with equal
 //   variances (Student: T = -12.62059, 326 df, pooled SD 6.34260) and each sample's n, mean and SD.
 // - 1.3.5.10 (GEAR.DAT, 10 batches of 10 gear diameters): Levene's test based on the median (Brown–Forsythe),
-//   W = 1.705910 on 9 and 90 df, the test the ANOVA card reports.
-// https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm, eda353.htm and eda35a.htm
+//   W = 1.705910 on 9 and 90 df, the test the ANOVA card reports; and 1.3.5.7, Bartlett's test on the same file,
+//   T = 20.78580 on 9 df.
+// https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm, eda353.htm, eda357.htm and eda35a.htm
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -126,5 +127,9 @@ describe('NIST e-Handbook 1.3.5.10: Levene test for equality of variances (GEAR)
     near('W', r.levene.stat, 1.70591, 1.70591 * 1e-5);
     same('df 1', r.levene.df1, 9);
     same('df 2', r.levene.df2, 90);
+    // 1.3.5.7: Bartlett's test on the same file, T = 20.78580 on 9 df (R's bartlett.test gives 20.785873: they agree to
+    // 6 significant digits, the handbook's 7th differs, as with W above)
+    near('Bartlett T', r.bartlett!.stat, 20.7858, 20.7858 * 1e-5);
+    same('Bartlett df', r.bartlett!.df as number, 9);
   }, 300_000);
 });

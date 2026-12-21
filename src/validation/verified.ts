@@ -1140,9 +1140,19 @@ export const VERIFIED: Record<string, Tick> = {
           'Hollander, Wolfe & Chicken (2014), Example 6.1 and Table 6.1: Kruskal–Wallis H = .771, large-sample p .68 and exact p .7108 over 252,252 rank splits, every printed digit',
         test: 'src/examples/hollander.webr.test.ts',
       },
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook 1.3.5.7 (GEAR): Bartlett’s T = 20.78580 on 9 df (6 significant digits; R’s bartlett.test gives 20.785873)',
+        test: 'src/rengine/nistHandbook.webr.test.ts',
+      },
+      {
+        citation:
+          'Howell (2010), Table 16.6 (maternal adaptation, three groups): SS group 226.932, SS error 1845.993, MS error 20.511, F 5.53; the mean-centred Levene test as SPSS prints it (p. 434)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
     ],
     alternatives:
-      'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21).',
+      'Levene: median-centred (Brown–Forsythe; NIST, car default) or mean-centred (Levene 1960; SPSS) (option added 2026-12-21); Bartlett’s test (NIST 1.3.5.7) next to it when every cell has two cases (added 2026-12-21). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21).',
   },
   manova: {
     verified: [
@@ -1289,9 +1299,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Hollander, Wolfe & Chicken (2014), Examples 4.1, 4.3 and 4.4 (Table 4.1, chorioamnion permeability, 10 and 5 tissues): the rank-sum test’s exact P .2544 two-sided and .127 one-sided, the large-sample W* = −1.225 with P .110 (no continuity correction), the Hodges–Lehmann estimate −.305 and the exact 96% interval (−.76, .15) (sign as the book’s Y − X) (added 2026-12-21)',
         test: 'src/examples/hollander.webr.test.ts',
       },
+      {
+        citation:
+          'Howell (2010), Table 16.6 and the SPSS output on p. 434 (maternal adaptation, two pairs of groups): the mean-centred Levene F .440 (p .510) and 2.885 (.094), Student t −2.518 and 3.154, Welch t −2.512 and 2.997 on 53.005 and 44.664 df, every printed digit (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
     ],
     alternatives:
-      'Student and Welch both offered (textbook choice). Verified independently: Student and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Welch, Cohen’s d and Levene still against R only. Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
+      'Student and Welch both offered (textbook choice). Verified independently: Student, Welch (statistic and df), Levene mean-centred (SPSS) and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Cohen’s d and the median-centred Levene (its two-sample form) still against R only. Levene: median-centred (Brown–Forsythe, default) or mean-centred (SPSS) (option added 2026-12-21). Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
   },
   'ttest:one': {
     verified: [

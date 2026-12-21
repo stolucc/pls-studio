@@ -80,6 +80,8 @@ export interface TTestInput {
   rankP?: RankP;
   /** The Hodges–Lehmann estimate and its interval with Wilcoxon's test. */
   rankCi?: boolean;
+  /** Independent samples: the centre of Levene's test (absent: median). */
+  leveneCenter?: LeveneCenter;
   alternative: Alternative;
   confidence: number;
   /** Effect sizes with confidence intervals (effectsize). */
@@ -124,11 +126,18 @@ export interface TTestResult {
   rows: TTestRow[];
   rankP?: RankP | null;
   rankCi?: boolean | null;
+  /** The centre of Levene's test (absent in results from before the option: median). */
+  leveneCenter?: LeveneCenter | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];
   engine: REngineInfo;
 }
 export type RankP = 'corrected' | 'normal' | 'exact';
+/**
+ * Levene's test: absolute deviations from each group's median (Brown–Forsythe; NIST, car's default) or mean
+ * (Levene 1960; SPSS).
+ */
+export type LeveneCenter = 'median' | 'mean';
 
 export interface AnovaInput {
   dependent: string;
@@ -145,6 +154,8 @@ export interface AnovaInput {
   adjust?: PAdjust;
   /** One factor: Kruskal–Wallis's exact p too (every assignment of the ranks; up to a million). */
   kruskalExact?: boolean;
+  /** The centre of Levene's test (absent: median). */
+  leveneCenter?: LeveneCenter;
   /** Estimated marginal means, post hoc tests, simple effects, contrasts (emmeans); absent: none. */
   emm?: EmmOptions | null;
   /** Robust ANOVA on trimmed means (one or two factors), permutation test (one factor); absent: none. */
@@ -179,6 +190,10 @@ export interface AnovaResult {
   residual: { ss: number; df: number; ms: number };
   n: number;
   levene: { stat: number; df1: number; df2: number; p: number };
+  /** The centre of Levene's test (absent in results from before the option: median). */
+  leveneCenter?: LeveneCenter | null;
+  /** Bartlett's test across the cells (null when a cell has fewer than two cases; absent in older results). */
+  bartlett?: HTest | null;
   shapiro: HTest | null;
   welch: HTest | null;
   /** One factor: why Welch's ANOVA was not run (a group with fewer than two cases); absent or null: it was. */
@@ -652,6 +667,7 @@ export async function anovaR(d: Dataset, i: AnovaInput): Promise<AnovaResult> {
     covariates: rList<string>(r.covariates),
     table: rList<AnovaRow>(r.table),
     shapiro: htest(r.shapiro),
+    bartlett: htest(r.bartlett),
     welch: htest(r.welch),
     kruskal: htest(r.kruskal),
     tukey: r.tukey ? rList(r.tukey) : null,

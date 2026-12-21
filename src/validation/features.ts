@@ -892,14 +892,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/howell': {
     title:
-      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, on the book’s printed data',
+      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, and SPSS’s independent-samples t-tests with the mean-centred Levene test, on the book’s printed data',
     method: 'Basic statistics',
     level: 'published',
     packages: [],
     sources: [
       {
         label:
-          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.8, 17.3, 17.4, 19.1 and 20.3',
+          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.6, 16.8, 17.3, 17.4, 19.1 and 20.3, the SPSS output on p. 434',
       },
     ],
   },
@@ -1065,7 +1065,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/nistHandbook': {
-    title: 'NIST/SEMATECH e-Handbook worked examples: t-tests and Levene’s test',
+    title: 'NIST/SEMATECH e-Handbook worked examples: t-tests, Levene’s and Bartlett’s tests',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats'],
@@ -1084,6 +1084,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'NIST/SEMATECH e-Handbook 1.3.5.10, GEAR.DAT: Levene’s test based on the median (W on 9 and 90 df)',
         url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda35a.htm',
+      },
+      {
+        label: 'NIST/SEMATECH e-Handbook 1.3.5.7, GEAR.DAT: Bartlett’s test (T on 9 df)',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda357.htm',
       },
     ],
   },
