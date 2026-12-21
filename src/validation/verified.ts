@@ -1466,6 +1466,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'reliability:kappa': {
+    verified: [
+      {
+        citation:
+          'Wikipedia, “Cohen’s kappa” (retrieved 2026-12-21): the three 2 × 2 tables worked by hand, κ .4 (20, 5, 10, 15), .1304 (45, 15, 25, 15) and .2593 (25, 35, 5, 35) (added 2026-12-21)',
+        test: 'src/rengine/tests.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Weighted κ with squared (psych’s default) or linear distances, or a weight matrix. The weighted κ has no independent worked example here yet.',
+  },
+  'reliability:fleiss': {
+    verified: [
+      {
+        citation:
+          'Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects rated by 14 raters into 5 categories, κ .210 (P̄ .378, P̄e .213). Conger’s exact κ is not checked: the example gives counts, not which rater gave which rating (added 2026-12-21)',
+        test: 'src/rengine/tests.webr.test.ts',
+      },
+    ],
+  },
   'reliability:blandaltman': {
     verified: [
       {

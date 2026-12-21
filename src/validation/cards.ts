@@ -305,7 +305,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kappa': {
     title: 'Cohen’s kappa',
     examples: ['psych-kappa-cohen', 'psych-kappa-cohen-nonsymmetric'],
-    features: ['rengine/tests::intraclass'],
+    features: ['rengine/tests::intraclass', 'rengine/tests::Cohen’s kappa of the documented'],
   },
   'reliability:scale:bayes': {
     title: 'Bayesian scale reliability: α, λ2, ω, glb with credible intervals (Bayesrel)',
@@ -316,7 +316,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:fleiss': {
     title: 'Fleiss’ kappa and Conger’s exact kappa (irr)',
     examples: ['irr-fleiss-diagnoses'],
-    features: ['rengine/agreement::Fleiss'],
+    features: ['rengine/agreement::Fleiss', 'rengine/tests::Fleiss’ kappa of the documented'],
   },
   'reliability:kripp': {
     title: 'Krippendorff’s alpha with a bootstrap interval (irr)',

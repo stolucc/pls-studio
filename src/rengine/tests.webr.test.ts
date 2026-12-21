@@ -640,6 +640,61 @@ describe('post hoc tests and reliability', () => {
   // limits at 2 SD −79.7 and 75.5; t = 2.12 on 16 df; the bias's interval −22.0 to 17.8, the limits' (SE 16.3)
   // −114.3 to −45.1 and 40.9 to 110.1. The paper works from the rounded −2.1 and 38.8, so its limits and
   // their intervals sit up to .17 from the unrounded values: the check allows .2 there.
+  // Wikipedia, “Cohen’s kappa” (retrieved 2026-12-21): three 2 × 2 tables worked by hand (rows reader A, columns
+  // reader B, Yes then No): κ .4, .1304 and .2593.
+  it('Cohen’s kappa of the documented 2 × 2 examples', async () => {
+    const raters = (yy: number, yn: number, ny: number, nn: number) => {
+      const a: number[] = [];
+      const b: number[] = [];
+      const add = (k: number, x: number, y: number) => {
+        for (let i = 0; i < k; i++) {
+          a.push(x);
+          b.push(y);
+        }
+      };
+      add(yy, 1, 1);
+      add(yn, 1, 0);
+      add(ny, 0, 1);
+      add(nn, 0, 0);
+      return data({ names: ['a', 'b'], cols: [a, b], categories: {} });
+    };
+    const kappa = async (d: Dataset) =>
+      (await reliabilityR(d, { type: 'kappa', vars: ['a', 'b'], confidence: 0.95 })).kappa!.est;
+    near('simple example', await kappa(raters(20, 5, 10, 15)), 0.4, 1e-9);
+    near('same percentages, table 1', await kappa(raters(45, 15, 25, 15)), 0.1304, 0.00005);
+    near('same percentages, table 2', await kappa(raters(25, 35, 5, 35)), 0.2593, 0.00005);
+  }, 600_000);
+
+  // Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects, 14 raters each, 5 categories,
+  // given as counts per subject; κ = .210 (P̄ .378, P̄e .213). Fleiss’ κ does not depend on which rater gave
+  // which rating, so the counts are spread over 14 rater columns in order.
+  it('Fleiss’ kappa of the documented worked example', async () => {
+    const counts = [
+      [0, 0, 0, 0, 14],
+      [0, 2, 6, 4, 2],
+      [0, 0, 3, 5, 6],
+      [0, 3, 9, 2, 0],
+      [2, 2, 8, 1, 1],
+      [7, 7, 0, 0, 0],
+      [3, 2, 6, 3, 0],
+      [2, 5, 3, 2, 2],
+      [6, 5, 2, 1, 0],
+      [0, 2, 2, 3, 7],
+    ];
+    const names = Array.from({ length: 14 }, (_, r) => `r${r + 1}`);
+    const cols = names.map(() => [] as number[]);
+    for (const row of counts) {
+      const ratings = row.flatMap((k, cat) => Array.from({ length: k }, () => cat + 1));
+      ratings.forEach((v, r) => cols[r].push(v));
+    }
+    const f = await reliabilityR(data({ names, cols, categories: {} }), {
+      type: 'fleiss',
+      vars: names,
+      confidence: 0.95,
+    });
+    near('Fleiss’ κ', f.fleiss!.kappa, 0.21, 0.0005);
+  }, 600_000);
+
   it('Bland–Altman limits at 2 SD and their intervals, as Bland & Altman (1986)', async () => {
     const wright = [
       494, 395, 516, 434, 476, 557, 413, 442, 650, 433, 417, 656, 267, 478, 178, 423, 427,
