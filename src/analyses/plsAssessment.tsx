@@ -264,13 +264,14 @@ function CtaView({ r }: { r: CtaResult }) {
             c(t.low),
             c(t.high),
           ])}
-          note={`τ = σgh·σij − σgi·σhj vanishes in a reflective block. ${b.tetrads.length} non-redundant tetrads; bias-corrected bootstrap intervals (${r.samples} samples), Bonferroni-adjusted (α = ${r.alpha} / ${b.tetrads.length}). Bold: the interval excludes 0.`}
+          note={`τ = σgh·σij − σgi·σhj vanishes in a reflective block; covariances divided by ${r.covariance === 'ml' ? 'N' : 'N − 1'}. ${b.tetrads.length} non-redundant tetrads; ${r.interval === 'mean' ? 'intervals around the bootstrap mean ± z·SE, as SmartPLS 3' : 'bias-corrected bootstrap intervals'} (${r.samples} samples), Bonferroni-adjusted (α = ${r.alpha} / ${b.tetrads.length}). Bold: the interval excludes 0.`}
         />
       ))}
       <div className="hint">
         Gudergan, Ringle, Wende &amp; Will (2008): if any non-redundant tetrad differs from zero, a
         reflective (common factor) model is not supported — consider a composite model (an emergent
-        variable) instead. PLS Studio’s implementation; no R package offers CTA-PLS.
+        variable) instead. PLS Studio’s implementation. SmartPLS chooses its non-redundant tetrads
+        by a rule it does not document, so individual tetrads can differ from SmartPLS’s list.
       </div>
     </div>
   );
@@ -1160,40 +1161,87 @@ const ccaCfg = (s: Settings) => ({
 const ctaBlocks = (ctx: AnalysisCtx) =>
   (ctx.model?.constructs ?? []).filter((k) => k.indicators.length >= 4).length;
 
-export const ctaAnalysis: AnalysisType<Record<string, never>, CtaResult> = {
+interface CtaOptions {
+  covariance: 'unbiased' | 'ml';
+  interval: 'bc' | 'mean';
+}
+const CTA_DEFAULTS: CtaOptions = { covariance: 'unbiased', interval: 'bc' };
+
+export const ctaAnalysis: AnalysisType<CtaOptions, CtaResult> = {
   id: 'cta',
   title: 'Confirmatory tetrad analysis',
   sub: 'CTA-PLS: reflective or composite measurement?',
   group: PLS_GROUP,
   fitsModel: true,
-  defaults: () => ({}),
-  parseOptions: (raw) => (isObj(raw) ? {} : null),
-  Options: ({ ctx }) => (
-    <Hint>
-      Confirmatory tetrad analysis (CTA-PLS; Gudergan et al. 2008): is a block reflective
-      (indicators caused by one common factor) or better modelled as a composite (an emergent
-      variable)? For constructs with at least four indicators ({ctaBlocks(ctx)} here). Bootstrap
-      samples {ctaCfg(ctx.settings).samples} and α = {fmtAlpha(1 - ctx.settings.confidence)} from
-      the Model settings.
-    </Hint>
+  defaults: () => ({ ...CTA_DEFAULTS }),
+  // Cards saved before these options existed keep the defaults.
+  parseOptions: (raw) =>
+    isObj(raw)
+      ? {
+          covariance: raw.covariance === 'ml' ? 'ml' : 'unbiased',
+          interval: raw.interval === 'mean' ? 'mean' : 'bc',
+        }
+      : null,
+  Options: ({ options: o, set, ctx, disabled }) => (
+    <fieldset className="card-options" disabled={disabled}>
+      <Hint>
+        Confirmatory tetrad analysis (CTA-PLS; Gudergan et al. 2008): is a block reflective
+        (indicators caused by one common factor) or better modelled as a composite (an emergent
+        variable)? For constructs with at least four indicators ({ctaBlocks(ctx)} here). Bootstrap
+        samples {ctaCfg(ctx.settings).samples} and α = {fmtAlpha(1 - ctx.settings.confidence)} from
+        the Model settings.
+      </Hint>
+      <div className="field">
+        <label htmlFor="cta-cov">Covariances</label>
+        <select
+          id="cta-cov"
+          className="select"
+          value={o.covariance}
+          onChange={(e) => set({ ...o, covariance: e.target.value === 'ml' ? 'ml' : 'unbiased' })}
+        >
+          <option value="unbiased">Divided by N − 1 (unbiased)</option>
+          <option value="ml">Divided by N (as SmartPLS 3)</option>
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="cta-ci">Interval</label>
+        <select
+          id="cta-ci"
+          className="select"
+          value={o.interval}
+          onChange={(e) => set({ ...o, interval: e.target.value === 'mean' ? 'mean' : 'bc' })}
+        >
+          <option value="bc">Bias-corrected percentile (Efron 1987)</option>
+          <option value="mean">Bootstrap mean ± z·SE (as SmartPLS 3)</option>
+        </select>
+      </div>
+      {o.interval === 'mean' && (
+        <div className="hint">
+          SmartPLS 3 centres the interval on the bootstrap mean, which is the estimate plus the
+          bootstrap bias; a bias correction would subtract it. Offered to reproduce SmartPLS output
+          (Hair, Sarstedt, Ringle &amp; Gudergan 2018, Exhibit 3.8).
+        </div>
+      )}
+    </fieldset>
   ),
   View: ({ result }) => <CtaView r={result} />,
   blocked: (_o, ctx) =>
     plsModelBlocked(ctx) ?? (ctaBlocks(ctx) ? null : 'No construct has four or more indicators.'),
-  fingerprint: (_o, ctx) => modelFingerprint(ctx, [], Object.values(ctaCfg(ctx.settings))),
-  run: async (_o, ctx) =>
+  fingerprint: (o, ctx) =>
+    modelFingerprint(ctx, [], [...Object.values(ctaCfg(ctx.settings)), o.covariance, o.interval]),
+  run: async (o, ctx) =>
     (await import('../rengine/plsx')).ctaR(
       rawData(ctx)!,
       specOf(ctx),
       plsOptions(ctx.settings).missing,
-      ctaCfg(ctx.settings),
+      { ...ctaCfg(ctx.settings), covariance: o.covariance, interval: o.interval },
     ),
-  script: async (_o, ctx) =>
+  script: async (o, ctx) =>
     (await import('../rengine/plsx')).ctaScriptR(
       rawData(ctx)!,
       specOf(ctx),
       plsOptions(ctx.settings).missing,
-      ctaCfg(ctx.settings),
+      { ...ctaCfg(ctx.settings), covariance: o.covariance, interval: o.interval },
     ),
   summary: () => 'the PLS-SEM model on the canvas',
 };

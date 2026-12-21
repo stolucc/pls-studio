@@ -29,6 +29,7 @@ import { against, example } from '../validation/record';
 import { ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
+import { ctaR } from './plsx';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -438,6 +439,73 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
   // indicators. Exhibit 3.28 prints QUAL's performance as 64.228: the converged estimate is
   // 64.226 in cSEM at every tolerance and convergence criterion, and from the printed rescaled
   // weights and indicator performances, so that one value is checked to ±.003.
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 3, Exhibit 3.8:
+  // SmartPLS 3's CTA-PLS of CSOR, PERF and QUAL (5000 samples, α = .10, Bonferroni within the
+  // block). Its tetrad values use the covariances divided by N; its intervals are the bootstrap
+  // mean ± z·SE (each printed CI adj. equals M ± z·SE, e.g. QUAL 4: .479 ± 2.808 × .143 =
+  // [.079, .880]). SmartPLS picks its non-redundant tetrads by an undocumented rule, so the
+  // values are compared on the tetrads both lists contain.
+  it('reproduces SmartPLS’s tetrad values (Advanced Issues chapter 3, Exhibit 3.8)', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+    const spec = toSpec(exampleModel(ex));
+    const r = await ctaR(data, spec, 'mean', {
+      samples: 200,
+      seed: 1,
+      alpha: 0.1,
+      covariance: 'ml',
+      interval: 'mean',
+    });
+    expect(r.covariance).toBe('ml');
+    const book: Record<string, number> = {
+      'csor_1, csor_2, csor_3, csor_4': -0.148,
+      'csor_1, csor_2, csor_4, csor_3': 0.078,
+      'csor_1, csor_2, csor_3, csor_5': -0.002,
+      'csor_1, csor_3, csor_5, csor_2': -0.101,
+      'csor_1, csor_3, csor_4, csor_5': -0.012,
+      'perf_1, perf_2, perf_3, perf_4': -0.073,
+      'perf_1, perf_2, perf_4, perf_3': -0.038,
+      'perf_1, perf_2, perf_3, perf_5': -0.019,
+      'perf_1, perf_3, perf_5, perf_2': -0.032,
+      'perf_1, perf_3, perf_4, perf_5': 0.091,
+      'qual_1, qual_2, qual_3, qual_4': 0.159,
+      'qual_1, qual_2, qual_4, qual_3': 0.223,
+      'qual_1, qual_2, qual_3, qual_5': 0.483,
+      'qual_1, qual_3, qual_5, qual_2': -0.346,
+      'qual_1, qual_2, qual_3, qual_6': 0.384,
+      'qual_1, qual_2, qual_3, qual_7': 0.266,
+      'qual_1, qual_2, qual_3, qual_8': 0.116,
+      'qual_1, qual_2, qual_5, qual_4': -0.027,
+      'qual_1, qual_2, qual_7, qual_4': 0.163,
+      'qual_1, qual_2, qual_8, qual_4': -0.274,
+      'qual_1, qual_5, qual_6, qual_2': 0.137,
+      'qual_1, qual_5, qual_7, qual_2': 0.087,
+      'qual_1, qual_6, qual_8, qual_2': -0.172,
+      'qual_1, qual_3, qual_7, qual_8': 0.05,
+      'qual_1, qual_4, qual_6, qual_7': -0.123,
+      'qual_1, qual_5, qual_6, qual_8': 0.054,
+      'qual_1, qual_5, qual_7, qual_8': 0.077,
+      'qual_2, qual_3, qual_6, qual_4': 0.248,
+      'qual_2, qual_3, qual_5, qual_7': 0.484,
+      'qual_2, qual_6, qual_7, qual_5': 0.095,
+    };
+    const all = r.blocks.flatMap((b) => b.tetrads);
+    const shared = all.filter((t) => t.tetrad in book);
+    expect(shared.length, 'tetrads in both lists').toBeGreaterThanOrEqual(5);
+    for (const t of shared) printed(t.est, book[t.tetrad], t.tetrad);
+    expect(r.blocks.map((b) => [b.construct, b.tetrads.length])).toEqual([
+      ['QUAL', 20],
+      ['PERF', 5],
+      ['CSOR', 5],
+    ]);
+    // The interval as SmartPLS: symmetric about the bootstrap mean, half-width z(1 − α/(2m))·SE.
+    for (const b of r.blocks) {
+      const z = b.tetrads.length === 5 ? 2.3263 : 2.807;
+      for (const t of b.tetrads) {
+        expect((t.high - t.low) / 2, t.tetrad).toBeCloseTo(z * t.se, 2);
+      }
+    }
+  }, 600_000);
+
   describe.each(['cSEM', 'built-in'] as const)('importance-performance map, %s', (engine) => {
     it('reproduces the construct and QUAL indicator IPMA of Advanced Issues chapter 3', async () => {
       const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;

@@ -62,3 +62,30 @@ it('tells a reflective block from one without a common factor', async () => {
     await ctaScriptR(data, spec, 'casewise', { samples: 500, seed: 1, alpha: 0.05 }),
   ).toContain('cta_nonredundant <- function(p)');
 }, 900_000);
+
+it('each convention reaches R: the covariance divisor and the interval', async () => {
+  const cfg = { samples: 300, seed: 2, alpha: 0.05 };
+  const base = await ctaR(data, spec, 'casewise', cfg);
+  expect([base.covariance, base.interval]).toEqual(['unbiased', 'bc']);
+  const n = data.cols[0].length;
+  // Divided by N, every tetrad (a product of two covariances) shrinks by ((N − 1) / N)².
+  const ml = await ctaR(data, spec, 'casewise', { ...cfg, covariance: 'ml' });
+  expect(ml.covariance).toBe('ml');
+  ml.blocks[0].tetrads.forEach((t, i) =>
+    expect(t.est).toBeCloseTo(base.blocks[0].tetrads[i].est * ((n - 1) / n) ** 2, 10),
+  );
+  // About the bootstrap mean: symmetric, half-width z(1 − α / 2m) · SE.
+  const mean = await ctaR(data, spec, 'casewise', { ...cfg, interval: 'mean' });
+  const z = 2.5758; // qnorm(1 − .05 / 5 / 2)
+  for (const t of mean.blocks[0].tetrads) expect((t.high - t.low) / 2).toBeCloseTo(z * t.se, 3);
+  expect(mean.blocks[0].tetrads.map((t) => t.low)).not.toEqual(
+    base.blocks[0].tetrads.map((t) => t.low),
+  );
+  const script = await ctaScriptR(data, spec, 'casewise', {
+    ...cfg,
+    covariance: 'ml',
+    interval: 'mean',
+  });
+  expect(script).toContain('divisor N, as SmartPLS');
+  expect(script).toContain('bootstrap mean +/- z SE');
+}, 900_000);
