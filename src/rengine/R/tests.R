@@ -1130,6 +1130,8 @@ ps_correlation <- function(req_json, export = FALSE) {
     return(ps_polychoric(fr, vars, alt, conf, listwise, export))
   }
   exact <- isTRUE(req$exact) && method %in% c("spearman", "kendall")
+  # Spearman's large-sample p by z = rs sqrt(n - 1) (Hollander, Wolfe & Chicken), not R's t on n - 2 df (Siegel).
+  spearman_z <- isTRUE(req$spearmanZ) && method == "spearman"
   bound <- if (!is.null(req$tostBound)) ps_tost_cor_bound(req$tostBound)
   # Bootstrap intervals, permutation tests (R/robust.R); no permutation test for Kendall's tau.
   rs <- ps_rs_options(req, c("bootstrap", if (method != "kendall") "permutation"))
@@ -1162,6 +1164,7 @@ ps_correlation <- function(req_json, export = FALSE) {
       )
     },
     "n <- vapply(pairs, function(p) sum(complete.cases(data[[p[1]]], data[[p[2]]])), 0)",
+    if (spearman_z) ps_spearman_z_lines(alt, exact),
     if (!is.null(bound)) ps_tost_cor_lines(method, bound, conf),
     ps_rs_cor_lines(rs, method, conf)
   )
@@ -1203,11 +1206,34 @@ ps_correlation <- function(req_json, export = FALSE) {
     vars = vars,
     pairs = rows,
     exact = if (exact) TRUE else NULL,
+    spearmanZ = if (spearman_z) TRUE else NULL,
     tostBound = bound,
     resampling = if (is.null(rs)) NULL else rs[c("resamples", "seed")],
     warnings = env$.warnings,
     engine = list(package = "stats", version = as.character(getRversion()))
   ))
+}
+
+#' Spearman's large-sample p-values by the normal approximation z = rs sqrt(n - 1) (Hollander, Wolfe &
+#' Chicken 2014, eq. 8.73), in place of cor.test's t = rs sqrt((n - 2) / (1 - rs^2)) on n - 2 df (Siegel 1956,
+#' eq. 9.8). Pairs that got an exact p-value keep it.
+ps_spearman_z_lines <- function(alt, exact) {
+  p_of <- switch(alt,
+    two.sided = "2 * pnorm(-abs(z))",
+    greater = "pnorm(z, lower.tail = FALSE)",
+    less = "pnorm(z)"
+  )
+  c(
+    "# Large-sample p-values by z = rs * sqrt(n - 1) (Hollander, Wolfe & Chicken), not cor.test's t on n - 2 df.",
+    "tests <- lapply(seq_along(tests), function(i) {",
+    "  h <- tests[[i]]",
+    if (exact) "  if (exact[i]) return(h)",
+    "  z <- unname(h$estimate) * sqrt(n[i] - 1)",
+    "  h$statistic <- c(z = z)",
+    sprintf("  h$p.value <- %s", p_of),
+    "  h",
+    "})"
+  )
 }
 
 #' Correlations of ordinal (Likert) variables: those of the continuous responses assumed to underlie the

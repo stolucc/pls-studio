@@ -338,6 +338,8 @@ export interface CorrelationInput {
   deletion: 'pairwise' | 'listwise';
   confidence: number;
   exact?: boolean;
+  /** Spearman's large-sample p-values by z = rs √(n − 1) (Hollander, Wolfe & Chicken), not R's t on n − 2 df (Siegel). */
+  spearmanZ?: boolean;
   /** Equivalence tests of every pair (TOSTER): bounds -tostBound and tostBound. */
   tostBound?: number;
   /** Bootstrap intervals of r, permutation tests (not Kendall); absent: none. */
@@ -393,6 +395,8 @@ export interface CorrelationResult {
   normality?: CorrelationNormality[];
   /** Exact p-values were asked for (each pair's `exact`: whether it got one). */
   exact?: boolean;
+  /** Spearman's large-sample p-values by z = rs √(n − 1). */
+  spearmanZ?: boolean;
   tostBound?: number | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];

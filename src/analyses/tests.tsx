@@ -1792,6 +1792,27 @@ function CorrelationForm({ options: o, set, ctx, disabled }: OptionsProps<Correl
           </div>
         </div>
       )}
+      {o.method === 'spearman' && (
+        <div className="field">
+          <Choice
+            label="Large-sample p-value"
+            value={o.spearmanZ ? 'z' : 't'}
+            onChange={(v) => {
+              const { spearmanZ: _z, ...rest } = o;
+              set(v === 'z' ? { ...rest, spearmanZ: true } : rest);
+            }}
+            options={[
+              ['t', 't, n − 2 df'],
+              ['z', 'z = ρ √(n − 1)'],
+            ]}
+          />
+          <div className="hint">
+            t = ρ √((n − 2) / (1 − ρ²)) on n − 2 df (Siegel 1956; R’s cor.test), or the normal
+            approximation z = ρ √(n − 1) (Hollander, Wolfe & Chicken 2014). They differ in small
+            samples; exact p-values, where chosen and defined, are kept.
+          </div>
+        </div>
+      )}
       {o.method !== 'polychoric' && (
         <>
           <div className="field">
@@ -1934,7 +1955,10 @@ function CorrelationView({ r }: { r: CorrelationResult }) {
   const exactNote = exact
     ? ` Exact p-values (R’s exact = TRUE) where they exist; pairs with ties${exactLimit} keep the normal approximation (approx.; Kendall’s statistic is then z).`
     : '';
-  const pairsNote = `${deletion} deletion of missing values${oneSided}.${ordinalNote}${exactNote}`;
+  const zNote = r.spearmanZ
+    ? ' Large-sample p-values by z = ρ √(n − 1) (Hollander, Wolfe & Chicken), not t on n − 2 df.'
+    : '';
+  const pairsNote = `${deletion} deletion of missing values${oneSided}.${ordinalNote}${exactNote}${zNote}`;
 
   return (
     <div className="tables">
@@ -2010,14 +2034,17 @@ function CorrelationView({ r }: { r: CorrelationResult }) {
 /** Exact p-values apply to Spearman and Kendall only. */
 const exactRank = (o: CorrelationOptions) =>
   !!o.exact && (o.method === 'spearman' || o.method === 'kendall');
+/** The z approximation applies to Spearman only. */
+const spearmanZ = (o: CorrelationOptions) => !!o.spearmanZ && o.method === 'spearman';
 /** Equivalence tests apply to Pearson, Spearman and Kendall. */
 const corTost = (o: CorrelationOptions) => !!o.tost && o.method !== 'polychoric';
 const corInput = (o: CorrelationOptions, ctx: Pick<AnalysisCtx, 'settings'>): CorrelationInput => {
-  const { exact: _e, tost: _t, tostBound, ...rest } = o;
+  const { exact: _e, spearmanZ: _z, tost: _t, tostBound, ...rest } = o;
   return {
     ...rest,
     confidence: ctx.settings.confidence,
     ...(exactRank(o) ? { exact: true } : {}),
+    ...(spearmanZ(o) ? { spearmanZ: true } : {}),
     ...(corTost(o) ? { tostBound: tostBound ?? TOST_COR_BOUND } : {}),
     ...(o.resampling ? { seed: ctx.settings.seed } : {}),
   };
@@ -2037,6 +2064,7 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
           alternative: oneOf(raw.alternative, ALT_IDS, 'two.sided'),
           deletion: oneOf(raw.deletion, ['pairwise', 'listwise'] as const, 'pairwise'),
           ...(raw.exact === true ? { exact: true } : {}),
+          ...(raw.spearmanZ === true ? { spearmanZ: true } : {}),
           ...(raw.tost === true
             ? { tost: true, tostBound: clampNum(raw.tostBound, 0.01, 0.99, TOST_COR_BOUND) }
             : {}),
@@ -2060,6 +2088,7 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
       o.deletion,
       ctx.settings.confidence,
       ...(exactRank(o) ? ['exact'] : []),
+      ...(spearmanZ(o) ? ['spearmanZ'] : []),
       ...(corTost(o) ? [`tost:${o.tostBound ?? TOST_COR_BOUND}`] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),

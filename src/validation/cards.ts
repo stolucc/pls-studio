@@ -235,12 +235,20 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'correlation:spearman': {
     title: 'Spearman rank correlations',
-    features: ['rengine/tests::correlations, every pair', 'rengine/effects::spearman'],
+    features: [
+      'rengine/tests::correlations, every pair',
+      'rengine/effects::spearman',
+      'examples/hollander',
+    ],
   },
   'correlation:kendall': {
     title: 'Kendall’s tau',
     examples: ['stats-correlation-tuna'],
-    features: ['rengine/tests::correlations, every pair', 'rengine/effects::kendall'],
+    features: [
+      'rengine/tests::correlations, every pair',
+      'rengine/effects::kendall',
+      'examples/hollander',
+    ],
   },
   'correlation:polychoric': {
     title: 'Polychoric correlations',

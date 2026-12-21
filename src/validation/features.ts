@@ -903,6 +903,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/hollander': {
+    title:
+      'Hollander, Wolfe & Chicken (2014): Kendall’s τ (exact and large-sample) and Spearman’s rs with ties, by t or z, on the book’s printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 8.1 and 8.5, Tables 8.1 and 8.9',
+      },
+    ],
+  },
   'examples/raykov2006': {
     title:
       'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ², AIC and CAIC, Cronbach’s α, and tau-equivalence by equality constraints (EQS and Mplus)',

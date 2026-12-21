@@ -1732,6 +1732,28 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'correlation:spearman': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed., Example 8.5 (Table 8.9, 7 cirrhotic livers, one tie in each variable): rs .700 by the ties-corrected formula (231/330), the large-sample rs* = √6 · .700 = 1.71 with one-sided P .0436, and cor.test’s S = 16.8, P 0.03996 by t; Siegel (1956), eq. 9.8, the t form (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Large-sample p by t = rs √((n − 2)/(1 − rs²)) on n − 2 df (Siegel 1956; R’s cor.test; the default) or by z = rs √(n − 1) (Hollander, Wolfe & Chicken; option added 2026-12-21); exact p-values without ties.',
+  },
+  'correlation:kendall': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 8.1 (Table 8.1, 9 lots of canned tuna): τ = 16/36, R’s T = 26, exact one-sided P .060 (cor.test 0.05972), the large-sample K* = 1.67 with P .0475; Siegel (1956) uses the same z, 3.03 for τ = .67 and N = 12 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'τ-b with ties; the large-sample z uses the tie-corrected variance without a continuity correction (R’s default), the exact p only without ties and up to 200 cases.',
+  },
   'ttest:paired': {
     verified: [
       {

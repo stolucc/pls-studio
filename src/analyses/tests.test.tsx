@@ -183,6 +183,27 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('Spearman’s z approximation: parsed, sent only for Spearman, and in the fingerprint', () => {
+    const o = correlationAnalysis.parseOptions({
+      vars: ['y', 'x'],
+      method: 'spearman',
+      spearmanZ: true,
+    })!;
+    expect(o.spearmanZ).toBe(true);
+    expect(
+      correlationAnalysis.parseOptions({ vars: ['y', 'x'], spearmanZ: 'yes' })!.spearmanZ,
+    ).toBe(undefined);
+    const { spearmanZ: _z, ...plain } = o;
+    expect(correlationAnalysis.fingerprint(o, ctx)).not.toBe(
+      correlationAnalysis.fingerprint(plain, ctx),
+    );
+    // Kendall ignores it: same fingerprint with or without.
+    const k = { ...o, method: 'kendall' as const };
+    const { spearmanZ: _k, ...kPlain } = k;
+    expect(correlationAnalysis.fingerprint(k, ctx)).toBe(
+      correlationAnalysis.fingerprint(kPlain, ctx),
+    );
+  });
 });
 
 describe('Bayesian scale reliability (Bayesrel)', () => {
