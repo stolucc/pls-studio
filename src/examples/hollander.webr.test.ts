@@ -21,6 +21,7 @@ import {
   correlationScriptR,
   freqTestR,
   freqTestScriptR,
+  reliabilityR,
   rmAnovaR,
   ttestR,
   ttestScriptR,
@@ -496,4 +497,36 @@ it('ch. 7: Page’s test of ordered alternatives (Example 7.2)', async () => {
   const d = await rmAnovaR(data, { ...input, page: 'decreasing' });
   same('L, decreasing', d.page!.L, 112);
   expect((await rmAnovaR(data, input)).page ?? null).toBeNull();
+}, 300_000);
+
+it('Siegel (1956), Tables 9.11 and 9.13: Kendall’s W, and with Kendall’s (1948) ties corrected', async () => {
+  const raters = (cols: number[][]): Dataset => ({
+    names: ['X', 'Y', 'Z'],
+    cols: cols.map((x) => Float64Array.from(x)),
+  });
+  const input = { type: 'kendallw' as const, vars: ['X', 'Y', 'Z'], confidence: 0.95 };
+  // Table 9.11: three executives rank six applicants; s = 25.5, W = 25.5 / 157.5 = .16.
+  const jobs = await reliabilityR(
+    raters([
+      [1, 6, 3, 2, 5, 4],
+      [1, 5, 6, 4, 2, 3],
+      [6, 3, 2, 5, 4, 1],
+    ]),
+    input,
+  );
+  near('Table 9.11: W (.16)', jobs.kendall![0].w, 0.16, 0.005 + 1e-9);
+  near('Table 9.11: W = 25.5 / 157.5', jobs.kendall![0].w, 25.5 / 157.5, 1e-12);
+  // Table 9.13: ten entities ranked on three variables, with ties (Kendall 1948a, p. 83): s = 591, ΣT = 9.5.
+  const tied = await reliabilityR(
+    raters([
+      [1, 4.5, 2, 4.5, 3, 7.5, 6, 9, 7.5, 10],
+      [2.5, 1, 2.5, 4.5, 4.5, 8, 9, 6.5, 10, 6.5],
+      [2, 1, 4.5, 4.5, 4.5, 4.5, 8, 8, 8, 10],
+    ]),
+    input,
+  );
+  const [plain, corrected] = tied.kendall!;
+  near('Table 9.13: W uncorrected (.796)', plain.w, 0.796, 0.0005 + 1e-9);
+  near('Table 9.13: W corrected for ties (.828)', corrected.w, 0.828, 0.0005 + 1e-9);
+  near('Table 9.13: W corrected = 591 / (742.5 − 3 · 9.5)', corrected.w, 591 / 714, 1e-12);
 }, 300_000);

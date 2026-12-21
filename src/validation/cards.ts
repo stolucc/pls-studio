@@ -332,7 +332,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kendallw': {
     title: 'Kendall’s W, with the correction for ties (irr)',
     examples: ['irr-kendall-anxiety'],
-    features: ['rengine/agreement::Kendall'],
+    features: ['rengine/agreement::Kendall', 'examples/hollander::Kendall’s W'],
   },
   'reliability:blandaltman': {
     title: 'Bland–Altman limits of agreement',

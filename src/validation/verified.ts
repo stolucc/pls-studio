@@ -1382,6 +1382,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'reliability:kendallw': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Tables 9.11 and 9.13 (pp. 230–235): W = .16 for three executives’ rankings of six applicants (s = 25.5); Kendall’s (1948) example with ties, W = .796 uncorrected and .828 corrected (s = 591, ΣT = 9.5) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Both W and the tie-corrected W are reported (Siegel 9.15 and 9.16), each with Friedman’s χ² = k(N − 1)W. Siegel’s Table 9.12 (13 judges, 20 mothers, W = .577) is not used: two of its judges’ rows are not rankings (E gives 11 twice and no 20, I gives 9 twice and no 20), so re-ranking them changes s.',
+  },
   'pwr:t1': {
     verified: [
       {
