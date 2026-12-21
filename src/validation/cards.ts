@@ -1591,12 +1591,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:estimator:RML': { title: 'CB-SEM, robust ML (rsem)', features: ['rengine/rsem'] },
   'model:missing:mean': {
     title: 'Missing values: mean replacement (PLS)',
-    features: ['rengine/pls::reproduces the reference'],
+    features: [
+      'rengine/pls::reproduces the reference',
+      'rengine/published::reproduces the path coefficients, R², total effects and f² of chapter 6',
+    ],
     note: 'corp_rep with its −99 codes (pls_seminr_corp_rep).',
   },
   'model:missing:casewise': {
     title: 'Missing values: listwise deletion',
-    features: ['rengine/lavaan'],
+    features: ['rengine/lavaan', 'rengine/published::full-data paths (Advanced Issues chapter 5)'],
   },
   'model:missing:fiml': {
     title: 'Missing values: FIML',

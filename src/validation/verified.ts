@@ -1466,6 +1466,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:missing:mean': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, chapters 4 to 8: corp_rep_data with its −99 codes replaced by the item means (seminr’s mean_replacement); every printed loading, reliability, path, R², total effect and f² reproduced in seminr, cSEM and the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Mean replacement as seminr and SmartPLS do it: each item’s mean over the non-missing cases. In multigroup analyses SmartPLS replaces with each group’s means (the MGA card’s SmartPLS convention).',
+  },
+  'model:missing:casewise': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5, Exhibit 5.15: casewise deletion of corp_rep_data leaves 336 cases, and all 13 full-data paths are reproduced (cSEM) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   'model:pls:quadratic': {
     verified: [
       {
