@@ -144,9 +144,10 @@ describe('Cohen (1992) Table 2: N for power .80 at α = .05', () => {
 });
 
 // The G*Power 3.1 manual (Faul, Erdfelder, Buchner & Lang; Heinrich-Heine-Universität Düsseldorf), chapters 19 and
-// 20: exact noncentral-t power of the matched-pairs and one-sample t-tests, printed to six decimals.
+// 20: exact noncentral-t power of the matched-pairs and one-sample t-tests, printed to six decimals; chapter 27: the
+// z test of two independent correlations.
 // https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf
-describe('G*Power 3.1 manual, chapters 19 and 20: the paired and one-sample t-tests', () => {
+describe('G*Power 3.1 manual, chapters 19, 20 and 27: the paired and one-sample t-tests, two correlations', () => {
   it('ch. 19: matched pairs, post hoc power (Cohen 1969, p. 48)', async () => {
     const r = await pwrR({ test: 'paired', solve: 'power', alpha: 0.05, effect: 0.421637, n: 50 });
     near('power at dz = .421637, 50 pairs', r.power, 0.832114, 5e-7);
@@ -158,6 +159,17 @@ describe('G*Power 3.1 manual, chapters 19 and 20: the paired and one-sample t-te
       n: 50,
     });
     near('power at dz = .2828427 (no correlation)', r0.power, 0.500352, 5e-7);
+  }, 300_000);
+  it('ch. 27: two independent correlations, equal groups (Cohen 1988, Example 4.3)', async () => {
+    // r1 = .75, r2 = .88: q = −.4028126; at the power of the unequal design (.726352), equal groups need 84 each.
+    const r = await pwrR({
+      test: 'q',
+      solve: 'n',
+      alpha: 0.05,
+      effect: -0.4028126,
+      power: 0.726352,
+    });
+    near('N per group', r.nNeeded, 84, 0);
   }, 300_000);
   it('ch. 20: one sample, a priori N and the actual power at it', async () => {
     const one = await pwrR({

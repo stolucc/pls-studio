@@ -1065,7 +1065,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
       {
         label:
-          'Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. G*Power 3.1 manual, chapters 19 (matched pairs) and 20 (one sample): the worked examples’ power and N',
+          'Faul, F., Erdfelder, E., Buchner, A., & Lang, A.-G. G*Power 3.1 manual, chapters 19 (matched pairs), 20 (one sample) and 27 (two independent correlations): the worked examples’ power and N',
         url: 'https://www.psychologie.hhu.de/fileadmin/redaktion/Fakultaeten/Mathematisch-Naturwissenschaftliche_Fakultaet/Psychologie/AAP/gpower/GPowerManual.pdf',
       },
     ],

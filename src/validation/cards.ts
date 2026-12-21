@@ -519,7 +519,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pwr:q': {
     title: 'Two independent correlations, Cohen’s q (Fisher’s z, normal theory)',
-    features: ['rengine/cohenPower::independent rs'],
+    features: [
+      'rengine/cohenPower::independent rs',
+      'rengine/cohenPower::two independent correlations',
+    ],
   },
   'pwr:chisq': {
     title: 'Chi-square test (pwr.chisq.test)',

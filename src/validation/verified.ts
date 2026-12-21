@@ -1407,6 +1407,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Cohen (1992), A power primer, Table 2, test 3 (α = .05, power .80): N per group for q = .1, .3, .5 (1573, 177, 66) within 1 (added 2026-12-21, with the test)',
         test: 'src/rengine/cohenPower.webr.test.ts',
       },
+      {
+        citation:
+          'G*Power 3.1 manual, ch. 27 (Cohen 1988, Example 4.3: r1 = .75, r2 = .88, q = −.4028126): equal groups need 84 each for power .726352 (added 2026-12-21)',
+        test: 'src/rengine/cohenPower.webr.test.ts',
+      },
     ],
   },
   'pwr:p1': {
