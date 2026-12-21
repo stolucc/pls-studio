@@ -877,6 +877,62 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/brownEfa': {
+    title:
+      'Brown (2015), Tables 2.1–2.2: one-factor ML EFA from a printed correlation matrix, as SPSS and Mplus print it',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['psych', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford: Tables 2.1 and 2.2',
+      },
+    ],
+  },
+  'examples/howell': {
+    title:
+      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test, the χ² goodness-of-fit test, one-way and factorial ANOVA with planned comparisons and simple effects, on the book’s printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Tables 16.8, 17.3, 17.4, 19.1 and 20.3',
+      },
+    ],
+  },
+  'examples/hollander': {
+    title:
+      'Hollander, Wolfe & Chicken (2014) and Siegel (1956): the binomial test (exact and large-sample) with Wilson’s interval, Wilcoxon’s signed-rank and rank-sum tests (exact and large-sample) with the Hodges–Lehmann estimates and intervals, Kendall’s τ, Spearman’s rs with ties, by t or z, and Cochran’s Q, on the books’ printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hollander, M., Wolfe, D. A., & Chicken, E. (2014). Nonparametric Statistical Methods (3rd ed.). Wiley: Examples 2.1, 2.2, 2.4, 3.1, 3.3, 3.4, 4.1, 4.3, 4.4, 8.1 and 8.5, Tables 3.1, 4.1, 8.1 and 8.9',
+      },
+      {
+        label:
+          'Siegel, S. (1956). Nonparametric Statistics for the Behavioral Sciences. McGraw-Hill: Table 7.1 and eq. 7.2 (Cochran’s Q)',
+      },
+    ],
+  },
+  'examples/raykov2006': {
+    title:
+      'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ², AIC and CAIC, Cronbach’s α, and tau-equivalence by equality constraints (EQS and Mplus)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Raykov, T., & Marcoulides, G. A. (2006). A First Course in Structural Equation Modeling (2nd ed.). Lawrence Erlbaum: the EQS outputs of chs. 4, 5 and 13',
+      },
+    ],
+  },
   'model/hershberger2013': {
     title:
       'Hershberger & Marcoulides (2013), Hancock & Mueller ch. 1: three equivalent path models from the replacing rules, fitted by the built-in engine',
@@ -953,6 +1009,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       {
         label:
           'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 9.1, 9.3 (SPSS DISCRIMINANT) and 9.4 (SAS DISCRIM); section 9.7, Tables 9.6 and 9.8 (SAS DISCRIM, quadratic classification with cross-validation); Tables 12.1 and 12.5 (SPSS CANCORR); section 12.6, Tables 12.10 to 12.13 (SAS CANCORR); Tables 16.1, 16.10 (SPSS HILOGLINEAR) and 16.11 (SPSS GENLOG); section 16.6, Tables 16.14, 16.17 and 16.18 (SPSS HILOGLINEAR and LOGLINEAR)',
+      },
+    ],
+  },
+  'rengine/tabachnickFactor': {
+    title:
+      'Tabachnick & Fidell (2013), chapter 13: principal factors of the 44 Bem Sex Role Inventory items with varimax, iterated as SAS and SPSS, against the SAS FACTOR output',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['psych'],
+    sources: [
+      {
+        label:
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: section 13.7, Tables 13.12, 13.15 and 13.16 (SAS FACTOR)',
       },
     ],
   },

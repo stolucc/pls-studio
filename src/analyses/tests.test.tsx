@@ -183,6 +183,75 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('the rank test’s p-value and Hodges–Lehmann options: parsed, fingerprinted only with the rank test', () => {
+    const base = ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rank: true })!;
+    expect(base.rankP).toBeUndefined();
+    const o = ttestAnalysis.parseOptions({
+      type: 'one',
+      vars: ['y'],
+      rank: true,
+      rankP: 'exact',
+      rankCi: true,
+    })!;
+    expect([o.rankP, o.rankCi]).toEqual(['exact', true]);
+    expect(ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rankP: 'bogus' })!.rankP).toBe(
+      undefined,
+    );
+    const fp = (x: typeof o) => ttestAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    expect(fp({ ...base, rankP: 'normal' })).not.toBe(fp({ ...base, rankP: 'exact' }));
+    // The default written out changes nothing; without the rank test the options are ignored.
+    expect(fp({ ...base, rankP: 'corrected' })).toBe(fp(base));
+    const noRank = { ...base, rank: false };
+    expect(fp({ ...noRank, rankP: 'exact', rankCi: true })).toBe(fp(noRank));
+  });
+  it('the binomial test’s z and interval options: parsed, in the fingerprint only when not the defaults', () => {
+    const base = freqTestAnalysis.parseOptions({ type: 'binomial', variable: 'g' })!;
+    expect(base.binomTest).toBeUndefined();
+    expect(base.binomInterval).toBeUndefined();
+    const o = freqTestAnalysis.parseOptions({
+      type: 'binomial',
+      variable: 'g',
+      binomTest: 'z',
+      binomInterval: 'wilson',
+    })!;
+    expect([o.binomTest, o.binomInterval]).toEqual(['z', 'wilson']);
+    expect(
+      freqTestAnalysis.parseOptions({ type: 'binomial', variable: 'g', binomInterval: 'bogus' })!
+        .binomInterval,
+    ).toBeUndefined();
+    const fp = (x: typeof o) => freqTestAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    expect(fp({ ...base, binomInterval: 'agresti' })).not.toBe(
+      fp({ ...base, binomInterval: 'wald' }),
+    );
+    // The defaults written out change nothing (earlier cards stay current).
+    expect(fp({ ...base, binomTest: 'exact', binomInterval: 'clopper' })).toBe(fp(base));
+    // The multinomial test ignores them.
+    const m = { ...base, type: 'multinomial' as const };
+    expect(fp({ ...m, binomTest: 'z' })).toBe(fp(m));
+  });
+  it('Spearman’s z approximation: parsed, sent only for Spearman, and in the fingerprint', () => {
+    const o = correlationAnalysis.parseOptions({
+      vars: ['y', 'x'],
+      method: 'spearman',
+      spearmanZ: true,
+    })!;
+    expect(o.spearmanZ).toBe(true);
+    expect(
+      correlationAnalysis.parseOptions({ vars: ['y', 'x'], spearmanZ: 'yes' })!.spearmanZ,
+    ).toBe(undefined);
+    const { spearmanZ: _z, ...plain } = o;
+    expect(correlationAnalysis.fingerprint(o, ctx)).not.toBe(
+      correlationAnalysis.fingerprint(plain, ctx),
+    );
+    // Kendall ignores it: same fingerprint with or without.
+    const k = { ...o, method: 'kendall' as const };
+    const { spearmanZ: _k, ...kPlain } = k;
+    expect(correlationAnalysis.fingerprint(k, ctx)).toBe(
+      correlationAnalysis.fingerprint(kPlain, ctx),
+    );
+  });
 });
 
 describe('Bayesian scale reliability (Bayesrel)', () => {

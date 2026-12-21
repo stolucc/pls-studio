@@ -42,6 +42,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',
   },
+  'regression:collinearity': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: collinearity diagnostics (printed, SPSS REGRESSION COLLIN) (added 2026-12-21)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+  },
+  screen: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: the ten largest Mahalanobis distances (printed, SPSS REGRESSION OUTLIERS(MAHAL)) (added 2026-12-21)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+  },
   'regression:commonality': {
     verified: [
       {
@@ -300,6 +318,49 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation: 'Mplus User’s Guide, example 4.7: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch4.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.12, 13.15, 13.16: principal factors with varimax (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  'efa:pa': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 13.15: communalities of principal factor extraction (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  'efa:ml': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., Tables 2.1–2.2 (N = 300): SPSS FACTOR /EXTRACTION ML, loadings .82822, .84090, .78766, .75228, communalities, eigenvalues 2.93118 … 0.29919, SS loadings 2.57939 and χ² .2031 on 2 df, p .9035 (added 2026-12-21)',
+        test: 'src/examples/brownEfa.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
+  },
+  'efa:matrix': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Table 2.2: the same correlation matrix as SPSS’s MATRIX DATA and Mplus’s TYPE = CORRELATION; psych’s ML gives SPSS’s output, lavaan’s Mplus’s χ² .206, p .9023, CFI 1.000, TLI 1.009, SRMR .003 and residual variances (added 2026-12-21)',
+        test: 'src/examples/brownEfa.webr.test.ts',
+      },
+    ],
+  },
+  'efa:sas': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.15 and 13.16: communalities and rotated loadings (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
     ],
   },
@@ -879,6 +940,20 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:plsApproach:PLS-PM': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, chapters 4 and 6, and Monecke & Leisch (2012), JSS 48(3): the default PLS path modelling approach (seminr, semPLS)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+      {
+        citation:
+          'Rigdon (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Tables 3.3 to 3.5 (SmartPLS 2, path weighting): Mode A and Mode B weights, loadings, paths and R², the built-in engine (linked 2026-12-21: the same checks as model:pls)',
+        test: 'src/examples/rigdon2013.webr.test.ts',
+      },
+    ],
+  },
   'model:miiv': {
     verified: [
       {
@@ -1209,9 +1284,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST/SEMATECH e-Handbook 1.3.5.3 (AUTO83B): Student two-sample T = −12.62059 on 326 df, pooled SD 6.34260, to every printed digit',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 4.1, 4.3 and 4.4 (Table 4.1, chorioamnion permeability, 10 and 5 tissues): the rank-sum test’s exact P .2544 two-sided and .127 one-sided, the large-sample W* = −1.225 with P .110 (no continuity correction), the Hodges–Lehmann estimate −.305 and the exact 96% interval (−.76, .15) (sign as the book’s Y − X) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Student and Welch both offered (textbook choice). Verified independently: Student only; Welch, Mann–Whitney, Cohen’s d and Levene still against R only.',
+      'Student and Welch both offered (textbook choice). Verified independently: Student and Mann–Whitney (exact and large-sample, Hodges–Lehmann); Welch, Cohen’s d and Levene still against R only. Rank test p: continuity-corrected normal (R’s exact = FALSE, the default), uncorrected (Hollander, Wolfe & Chicken; SPSS) or exact (options added 2026-12-21).',
   },
   'ttest:one': {
     verified: [
@@ -1220,9 +1300,14 @@ export const VERIFIED: Record<string, Tick> = {
           'NIST/SEMATECH e-Handbook 1.3.5.2 (ZARR13): T against 5 (2611.284, 6 significant digits; the handbook’s 7th digit differs from R’s too), 194 df, 95% CI (9.258242, 9.264679) to every printed digit',
         test: 'src/rengine/nistHandbook.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 3.1, 3.3 and 3.4 (Table 3.1, Hamilton scale, 9 patients; the differences against 0): Wilcoxon’s signed-rank test, exact one-sided P .02 (two-sided twice that), the Hodges–Lehmann estimate −.460 and the exact 96% interval (−.786, −.010) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Verified independently: Student t and CI. Wilcoxon signed rank and Cohen’s d still against R only.',
+      'Verified independently: Student t and CI, and Wilcoxon’s signed-rank test with the Hodges–Lehmann estimate. Cohen’s d still against R only.',
   },
   pwr: {
     verified: [
@@ -1616,12 +1701,170 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
   },
+  'model:cbsem:rls': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., EQS output: RLS χ² 18.891 for the ch. 4 CFA (N = 250, ML χ² 20.581 on 17 df; the app 18.893 from the 2-decimal matrix), 48.276 for the ch. 5 structural regression model (N = 220) and 10.724 for the ch. 13 latent change model, the mean residuals included (N = 161) (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
+  },
+  'model:cbsem:constraints': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4 (N = 250): tau-equivalence by equal loadings, EQS χ² 25.74 on 19 df (Ability) and 28.56 on 21 df (and Motivation); the last model in Mplus, χ² 28.713 on 22 df, log-likelihood −1857.682, AIC 3743.364, BIC 3792.664, RMSEA .035, common loadings .546, .563, .623, factor correlations .640, .275, .683 and residual variances (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
+  },
+  'model:missing:fiml': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): full-information ML with MLR for the missing scores; χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Checked under MLR (Yuan–Bentler); plain ML with FIML is not checked against a book.',
+  },
+  'model:cbsem:fixedValues': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): the growth loadings held at the time scores 0, 1 and 2.33 and the intercepts at 0; χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:zeroCovariance': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, ch. 11, Table 11.7 (405 women, 19 with no scores and others missing an occasion): the four growth-factor covariances held at 0 (her final model); χ² 13.53 on 10 df, scaling factor 1.247, CFI .993, TLI .990, RMSEA .030 [.000, .067], SRMR .040 (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+  },
+  'freqtest:binomial': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed., ch. 2: Example 2.1 (6 of 7, p0 = .15) exact P .000069; Example 2.2 (25 of 50, p0 = 1/3) the large-sample B* = 2.5 with P .0062 and the exact P .0108; Example 2.4 (18 of 20) Wilson’s 95% interval (.699, .972) and the exact one-sided P .0002 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Test: exact (binom.test, the default) or the large-sample z without a continuity correction (Hollander, Wolfe & Chicken eq. 2.9). Interval: Clopper–Pearson (default), Wilson (score), Agresti–Coull or Laplace–Wald (options added 2026-12-21).',
+  },
+  'freqtest:cochran': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Nonparametric Statistics for the Behavioral Sciences, Table 7.1 and eq. 7.2 (18 matched sets of housewives, 3 interview styles): Q = 16.7 on 2 df, p < .001. Q depends on the data only through the margins Siegel prints (G = 13, 13, 3; ΣL = 29; ΣL² = 63), so the rows are rebuilt to match them; the app gives exactly 400/24 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Q against χ² on k − 1 df (Cochran 1950; Siegel); the pairs by McNemar’s test with the continuity correction and the exact binomial test, both adjusted.',
+  },
+  'correlation:spearman': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed., Example 8.5 (Table 8.9, 7 cirrhotic livers, one tie in each variable): rs .700 by the ties-corrected formula (231/330), the large-sample rs* = √6 · .700 = 1.71 with one-sided P .0436, and cor.test’s S = 16.8, P 0.03996 by t; Siegel (1956), eq. 9.8, the t form (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Large-sample p by t = rs √((n − 2)/(1 − rs²)) on n − 2 df (Siegel 1956; R’s cor.test; the default) or by z = rs √(n − 1) (Hollander, Wolfe & Chicken; option added 2026-12-21); exact p-values without ties.',
+  },
+  'correlation:kendall': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 8.1 (Table 8.1, 9 lots of canned tuna): τ = 16/36, R’s T = 26, exact one-sided P .060 (cor.test 0.05972), the large-sample K* = 1.67 with P .0475; Siegel (1956) uses the same z, 3.03 for τ = .67 and N = 12 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'τ-b with ties; the large-sample z uses the tie-corrected variance without a continuity correction (R’s default), the exact p only without ties and up to 200 cases.',
+  },
+  'ttest:paired': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed., Table 13.1 and SPSS Figure 13.3 (Everitt’s family therapy group, N = 17): t −4.185 on 16 df, p .001, mean −7.2647 with 95% CI −10.9447 to −3.5847, and the means, SDs and standard errors of both measures; Table 20.3 (15 twin pairs): Wilcoxon’s T+ 111 and T− 9 (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Examples 3.1, 3.3 and 3.4 (Table 3.1, pre and post, 9 patients): T+ = 5 (R’s V = 40 for pre − post), exact one-sided P .02, the large-sample T* = −2.07 with P .0192, the Hodges–Lehmann estimate −.460 and the exact 96% interval (−.786, −.010) (sign as the book’s post − pre) (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Howell judges Wilcoxon’s T against a table of critical values; the app gives R’s exact p (or the normal approximation with ties).',
+  },
+  'anova:emmeans': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed.: Table 16.8 (Conti & Musty’s THC doses, N = 47), F 4.36 on 4 and 42 df and the comparisons on MS error 240.35, t 3.70 (0.5 mg vs placebo) and 3.12 (0.5 mg vs 2 mg); Tables 17.3–17.4 (Eysenck’s recall, 2 × 5, n = 10), the ANOVA table and every simple effect, C at Old 10.95, C at Young 42.17, A at Adjective 9.00, Imagery 10.99, Intentional 33.20 on 90 error df (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Howell reads his two t tests on the two groups’ own df (17 and 18) though they use MS error, with 42 df; the app uses 42.',
+  },
+  'freqtest:multinomial': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed., Table 19.1: χ² 4.129 on 1 df for 123 and 157 against 140 each (the text a page later says 6.125, a slip) (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:scale': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4 EQS output: Cronbach’s α .835 of the eight items (from 250 cases built to have the printed covariance matrix exactly; α depends on that matrix alone) (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'ω and the glb are not checked against a book: EQS’s “GLB for an optimal short scale” is a different quantity.',
+  },
+  'model:cbsem:eqsIc': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., EQS output of the ch. 4 CFA (N = 250): model AIC −13.41865 and CAIC −90.28348, independence AIC 745.05883 and CAIC 618.45792 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s AIC (−2 log L + 2q) and LISREL’s C2 AIC/CAIC are also shown; all rank models fitted to the same data alike.',
+  },
   'model:cbsem:hoelter': {
     verified: [
       {
         citation:
           'Bollen (1989), p. 282 (Reisenzein’s sympathy and anger CFA, N = 138, MIIVsem’s reisenzein1986): CN 222 at α = .05 (the app 222.7, (N − 1) χ²_crit / χ² + 1 from the Wishart χ² 9.58), with Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94, χ²/df 1.2 and the standardised χ² 0.4 (added 2026-12-20)',
         test: 'src/examples/bollenFit.webr.test.ts',
+      },
+      {
+        citation:
+          'LISREL 8’s “Critical N (CN)” is the α = .01 value: Raykov & Marcoulides (2006), ch. 5 invariance over time (N = 220): 464.534; Tabachnick & Fidell (2013), Table 14.13: 168.123 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
       },
     ],
     alternatives:
@@ -1634,6 +1877,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Bollen (1989), Table 8.4 (democracy panel, ML): Δ1 (NFI) .95, Δ2 (IFI) 1.00, ρ1 (RFI) .92, ρ2 (TLI) 1.00; ch. 9 (MIMIC): Δ1 .93, Δ2 .94, ρ1 .83, ρ2 .85, with the baseline’s exogenous covariance free (356.34 on 9 df against the book’s 355.59 from the printed matrix)',
         test: 'src/examples/bollenFit.webr.test.ts',
       },
+      {
+        citation:
+          'Raykov & Marcoulides (2006), ch. 5 invariance over time (LISREL, N = 220): NFI .982, PNFI .682, IFI 1.004, RFI .974; Tabachnick & Fidell (2013), Table 14.13: NFI .864, PNFI .675, IFI .942, RFI .826, in lavaan and the built-in engine (PNFI added 2026-12-21)',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
     ],
     alternatives:
       'From the minimum fit χ² and the baseline of uncorrelated variables (exogenous observed covariances free, as lavaan and Bollen ch. 9); not from a robust χ².',
@@ -1644,6 +1892,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 14.13 (LISREL 8, on the book’s wiscsem.sav): the normal-theory WLS χ² 71.045 (p .00454), RMSEA .0612 (.0342, .0859), p-close .221, NCP 28.045 (8.745, 55.235), AIC 117.045, CAIC 212.835, ECVI .673 (.562, .829), every printed digit, in lavaan and the built-in engine (option added 2026-12-20); the exported script reports C2 with lavaan’s lavTest(test = "browne.residual.nt.model")',
         test: 'src/examples/tabachnick.webr.test.ts',
+      },
+      {
+        citation:
+          'Raykov & Marcoulides (2006), ch. 5 invariance over time (LISREL 8, N = 220): C2 20.310 (p .730), NCP 0 (0, 9.101), F0 0 (0, .0416), RMSEA 0 (0, .0408), p-close .981, ECVI .297 (.297, .338), model AIC 60.310 and CAIC 148.182, independence AIC 1195.363, CAIC 1234.905 and ECVI 5.458, saturated AIC 90, CAIC 287.713 and ECVI .411; with C2 below df LISREL’s ECVI truncates the NCP at 0 (the app had given (C2 + 2q)/n = .275; fixed 2026-12-21). Tabachnick & Fidell Table 14.13 adds F0 .161 (.0503, .317) and the independence and saturated rows',
+        test: 'src/examples/raykov2006.webr.test.ts',
       },
     ],
     alternatives:

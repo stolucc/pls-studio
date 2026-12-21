@@ -6,6 +6,7 @@ import { c, pCell, Table, type Row } from '../components/results/Table';
 import { fmt } from '../format';
 import type {
   CaseDiagnostics,
+  Collinearity,
   CommonalityRow,
   RegressionInput,
   RegressionResult,
@@ -70,6 +71,25 @@ export function Commonality({ rows }: { rows: CommonalityRow[] }) {
       columns={['Predictors', 'Part', 'Share of R²', '% of R²']}
       rows={body}
       note="Unique: the R² a predictor adds when entered last (its squared part correlation). Common: the R² a set of predictors explains together and none of them alone; it can be negative when predictors suppress each other. From the R² of every subset of the predictors on the same cases (Reichwein Zientek & Thompson 2006); the parts add up to R²."
+    />
+  );
+}
+
+/** Collinearity diagnostics: a row per dimension, its condition index and each term's variance proportion. */
+export function CollinearityTable({ d }: { d: Collinearity }) {
+  const rows: Row[] = d.dimensions.map((x, i) => [
+    c(i + 1, undefined, 0),
+    c(x.eigenvalue),
+    c(x.condition, x.condition > 30 ? 'bad' : x.condition > 15 ? 'warn' : '', 2),
+    ...x.proportions.map((p) => c(p, p > 0.5 && x.condition > 15 ? 'warn' : '', 2)),
+  ]);
+  return (
+    <Table
+      title="Collinearity diagnostics"
+      file="regression-collinearity"
+      columns={['Dimension', 'Eigenvalue', 'Condition index', ...d.terms]}
+      rows={rows}
+      note="Belsley, Kuh & Welsch (1980), as SPSS’s COLLIN: the columns of the design matrix, the constant included, scaled to unit length. A condition index above 30 (15 to 30: a warning) with two or more variance proportions above .50 on that dimension points to collinearity among those terms (Tabachnick & Fidell 2013, section 4.1.7)."
     />
   );
 }

@@ -14,6 +14,7 @@ import { against, example, near } from '../validation/record';
 import type { RPackage } from './bridge';
 import { rCall } from './bridge';
 import { regressionR, regressionScriptR, type RegressionInput } from './regression';
+import { screenR } from './screen';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 import { exampleTestData, remoteTestData } from '../examples/testData';
 
@@ -873,4 +874,57 @@ it('commonality analysis: the small example of Tabachnick & Fidell, Tables 5.10 
     0.0005 + 1e-9,
   );
   near('% of R², MOTIV', rows[0].percent, (100 * rows[0].coefficient) / r.fit.r2!, 1e-9);
+}, 600_000);
+
+// Tabachnick & Fidell (2013), section 4.2.1, Table 4.8: SPSS REGRESSION of the case number on five variables, run
+// for its collinearity diagnostics (COLLIN) and the cases' Mahalanobis distances (OUTLIERS(MAHAL)). The data as the
+// book screens them: two univariate outliers deleted, one missing value replaced by the mean (463 women). The
+// distances are checked on the Screening card, which computes them for the same variables. (The book's case numbers
+// are SPSS's, which keep the filtered cases' numbering; subject numbers identify the two outliers, 137 and 262.)
+it('collinearity diagnostics and Mahalanobis distances: Tabachnick & Fidell, Table 4.8 (SPSS REGRESSION)', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'tabachnick-ch4-collinearity')!;
+  example(ex.id, { title: ex.title, method: 'Regression', packages: ['stats'], definition: ex });
+  against({
+    label:
+      'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: the SPSS REGRESSION output printed in the book',
+    level: 'published',
+  });
+  const data = await load(ex);
+  const { kind: _k, ...opts } = ex.panel as { kind: 'regression' } & Omit<
+    RegressionInput,
+    'confidence'
+  >;
+  expect(opts.collinearity).toBe(true);
+  const r = await regressionR(data, { ...opts, confidence: 0.95 });
+  near('N', r.fit.n!, 463, 0);
+  const cd = r.collinearity!;
+  expect(cd.terms.length).toBe(6);
+  // Eigenvalue, condition index (3 decimals) and the variance proportions (2 decimals), constant first.
+  const BOOK: [number, number, number[]][] = [
+    [5.656, 1.0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.01]],
+    [0.21, 5.193, [0.0, 0.0, 0.0, 0.01, 0.02, 0.92]],
+    [0.06, 9.688, [0.0, 0.0, 0.01, 0.29, 0.66, 0.01]],
+    [0.043, 11.508, [0.0, 0.03, 0.29, 0.46, 0.16, 0.06]],
+    [0.025, 15.113, [0.0, 0.53, 0.41, 0.06, 0.04, 0.0]],
+    [0.007, 28.872, [0.99, 0.43, 0.29, 0.18, 0.12, 0.0]],
+  ];
+  BOOK.forEach(([eig, ci, props], i) => {
+    near(`eigenvalue ${i + 1}`, cd.dimensions[i].eigenvalue, eig, 0.0005 + 1e-9);
+    near(`condition index ${i + 1}`, cd.dimensions[i].condition, ci, 0.0005 + 1e-9);
+    props.forEach((p, j) =>
+      near(`proportion ${i + 1}, ${cd.terms[j]}`, cd.dimensions[i].proportions[j], p, 0.005 + 1e-9),
+    );
+  });
+  // Outlier statistics: the ten largest Mahalanobis distances (3 decimals).
+  const scr = await screenR(data, opts.predictors, 0.001);
+  const d2 = [...scr.cases.d2].sort((a, b) => b - a).slice(0, 10);
+  const TOP = [21.837, 20.65, 19.968, 18.499, 18.469, 17.518, 17.373, 17.172, 16.942, 16.723];
+  TOP.forEach((v, i) => near(`Mahalanobis ${i + 1}`, d2[i], v, 0.0005 + 1e-9));
+  const subno = data.cols[data.names.indexOf('subno')];
+  const top2 = [...scr.cases.rows]
+    .map((row, i) => ({ row, d: scr.cases.d2[i] }))
+    .sort((a, b) => b.d - a.d)
+    .slice(0, 2)
+    .map((x) => subno[x.row - 1]);
+  expect(top2).toEqual([137, 262]);
 }, 600_000);

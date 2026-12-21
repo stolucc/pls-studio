@@ -57,6 +57,46 @@ describe('reshapes after loading', () => {
     ).toThrow('exactly one row');
   });
 
+  it('dropped rows by a flag: every row with the value, as many as counted', () => {
+    const d = reshape(ds({ flag: [0, 1, 0, 1], x: [1, 2, 3, 4] }), {
+      kind: 'dropRows',
+      column: 'flag',
+      values: [1],
+      count: 2,
+    });
+    expect(rows(d)).toEqual([
+      [0, 1],
+      [0, 3],
+    ]);
+    // (a different number of flagged rows is an error: the data are not the ones described)
+    expect(() =>
+      reshape(ds({ flag: [0, 1, 1, 1] }), {
+        kind: 'dropRows',
+        column: 'flag',
+        values: [1],
+        count: 2,
+      }),
+    ).toThrow('exactly 2 rows with flag 1');
+  });
+
+  it('a value put in for missing ones, as many as counted; several reshapes in turn', () => {
+    const d = reshape(ds({ id: [1, 2, 3], x: [5, NaN, 7] }), {
+      kind: 'steps',
+      steps: [
+        { kind: 'fillMissing', column: 'x', value: 6, count: 1 },
+        { kind: 'dropRows', column: 'id', values: [3] },
+      ],
+    });
+    expect(rows(d)).toEqual([
+      [1, 5],
+      [2, 6],
+    ]);
+    // (a different number of missing values is an error: the data are not the ones described)
+    expect(() =>
+      reshape(ds({ x: [NaN, NaN] }), { kind: 'fillMissing', column: 'x', value: 0, count: 1 }),
+    ).toThrow('2 missing values in x, not 1');
+  });
+
   it('person-period: a row per period at risk, until the event or the first missing period', () => {
     const d = reshape(ds({ u1: [0, 1, 0], u2: [1, NaN, 0], u3: [NaN, NaN, NaN], x: [5, 6, 7] }), {
       kind: 'personPeriod',

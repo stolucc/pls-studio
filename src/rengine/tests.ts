@@ -73,6 +73,13 @@ export interface TTestInput {
   student: boolean;
   welch: boolean;
   rank: boolean;
+  /**
+   * Wilcoxon's p-value: the normal approximation with the continuity correction (default; R's exact = FALSE),
+   * without it (Hollander, Wolfe & Chicken; SPSS), or exact where defined (no ties).
+   */
+  rankP?: RankP;
+  /** The Hodges–Lehmann estimate and its interval with Wilcoxon's test. */
+  rankCi?: boolean;
   alternative: Alternative;
   confidence: number;
   /** Effect sizes with confidence intervals (effectsize). */
@@ -92,6 +99,8 @@ export interface TTestRow {
   student: HTest | null;
   welch: HTest | null;
   rank: HTest | null;
+  /** With exact p-values asked for: whether this row's is exact (ties fall back to the normal approximation). */
+  rankExact?: boolean | null;
   d: number;
   dWelch?: number | null;
   rankBiserial?: number | null;
@@ -113,10 +122,13 @@ export interface TTestResult {
   confidence: number;
   groups: string[] | null;
   rows: TTestRow[];
+  rankP?: RankP | null;
+  rankCi?: boolean | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];
   engine: REngineInfo;
 }
+export type RankP = 'corrected' | 'normal' | 'exact';
 
 export interface AnovaInput {
   dependent: string;
@@ -338,6 +350,8 @@ export interface CorrelationInput {
   deletion: 'pairwise' | 'listwise';
   confidence: number;
   exact?: boolean;
+  /** Spearman's large-sample p-values by z = rs √(n − 1) (Hollander, Wolfe & Chicken), not R's t on n − 2 df (Siegel). */
+  spearmanZ?: boolean;
   /** Equivalence tests of every pair (TOSTER): bounds -tostBound and tostBound. */
   tostBound?: number;
   /** Bootstrap intervals of r, permutation tests (not Kendall); absent: none. */
@@ -393,6 +407,8 @@ export interface CorrelationResult {
   normality?: CorrelationNormality[];
   /** Exact p-values were asked for (each pair's `exact`: whether it got one). */
   exact?: boolean;
+  /** Spearman's large-sample p-values by z = rs √(n − 1). */
+  spearmanZ?: boolean;
   tostBound?: number | null;
   resampling?: ResamplingEcho | null;
   warnings: string[];
@@ -456,7 +472,13 @@ export interface FreqTestInput {
   confidence: number;
   vars?: string[];
   adjust?: PAdjust;
+  /** Binomial: the exact test (default) or the large-sample z (Hollander, Wolfe & Chicken, eq. 2.9). */
+  binomTest?: BinomTest;
+  /** Binomial: Clopper–Pearson's exact interval (default), Wilson's score, Agresti–Coull's or Laplace–Wald's. */
+  binomInterval?: BinomInterval;
 }
+export type BinomTest = 'exact' | 'z';
+export type BinomInterval = 'clopper' | 'wilson' | 'agresti' | 'wald';
 /** A pair of measures after Cochran's Q: McNemar's test (continuity-corrected) and the exact test, adjusted. */
 export interface CochranPair {
   comparison: string;
@@ -478,6 +500,8 @@ export interface FreqTestResult {
   confidence: number;
   binomial: (HTest & { proportion: number })[] | null;
   testValue: number | null;
+  binomTest?: BinomTest | null;
+  binomInterval?: BinomInterval | null;
   multinomial: (HTest & { expected: number[] }) | null;
   /** Cochran's Q: the measures, the value counted as 1, each measure's share of it, the test and the pairs. */
   vars?: string[];

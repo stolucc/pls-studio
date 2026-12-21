@@ -26,6 +26,11 @@ ps_marked <- function(v, fixed = list(), labels = list(), free_first = FALSE, la
   if (isTRUE(free_first) && is.null(fixed[[v[1]]]) && nzchar(pre[1])) {
     return(paste(c(paste0("NA*", v[1]), paste0(pre, v)), collapse = " + "))
   }
+  # (a labelled marker is written twice too, 1* fixes it and the label names it: other loadings with the same label
+  # are then held at its 1, as lavaan reads a*y1 + a*y2 + a*y3 with y1 the marker, and defined parameters can use it)
+  if (!isTRUE(free_first) && is.null(fixed[[v[1]]]) && is.null(group_values[[v[1]]]) && !is.null(labels[[v[1]]])) {
+    return(paste(c(paste0("1*", v[1]), paste0(pre, v)), collapse = " + "))
+  }
   if (!nzchar(pre[1])) {
     pre[1] <- if (isTRUE(free_first)) "NA*" else "1*"
   }
@@ -196,6 +201,66 @@ ps_cb_mplus_srmr <- function(fm, fit, req) {
     fm[["srmr"]] <- fm[["srmr_mplus"]] * sqrt((p * (p + 1) / 2) / (p * (p + 1) / 2 + p))
   }
   fm
+}
+
+#' EQS's normal-theory RLS chi-square (Browne 1974; Bentler's EQS): the GLS fit function evaluated at the ML
+#' estimates, its weight the model-implied matrix: n [1/2 tr(((S - Sigma) Sigma^-1)^2) + (m - mu)' Sigma^-1 (m - mu)]
+#' summed over the groups, n each group's chi-square multiplier (N - 1 with the Wishart likelihood, N otherwise).
+#' Raykov & Marcoulides (2006), EQS output: 18.891, 48.276, 10.724 (with means). For ML on complete continuous data.
+ps_cb_rls <- function(fm, fit, req) {
+  opt <- lavaan::lavInspect(fit, "options")
+  if (!identical(opt$estimator, "ML") || isTRUE(lavaan::lavInspect(fit, "categorical")) ||
+    !(opt$missing %in% c("listwise", "default"))) {
+    return(fm)
+  }
+  ss <- lavaan::lavInspect(fit, "sampstat")
+  im <- lavaan::lavInspect(fit, "implied")
+  ng <- lavaan::lavInspect(fit, "ngroups")
+  if (ng == 1) {
+    ss <- list(ss)
+    im <- list(im)
+  }
+  n <- unlist(lavaan::lavInspect(fit, "nobs"))
+  k <- if (identical(opt$likelihood, "wishart")) n - 1 else n
+  t <- 0
+  for (g in seq_len(ng)) {
+    S <- ss[[g]]$cov
+    Sig <- im[[g]]$cov[rownames(S), colnames(S)]
+    Si <- solve(Sig)
+    R <- (S - Sig) %*% Si
+    v <- 0.5 * sum(diag(R %*% R))
+    if (!is.null(ss[[g]]$mean) && !is.null(im[[g]]$mean)) {
+      d <- ss[[g]]$mean - im[[g]]$mean[names(ss[[g]]$mean)]
+      v <- v + as.numeric(t(d) %*% Si %*% d)
+    }
+    t <- t + k[g] * v
+  }
+  df <- fm[["df"]] %||% NA
+  if (is.finite(t) && is.finite(df) && df > 0) {
+    fm[["rls.chisq"]] <- t
+    fm[["rls.pvalue"]] <- stats::pchisq(t, df, lower.tail = FALSE)
+  }
+  fm
+}
+
+#' EQS's information criteria (Akaike 1987; Bozdogan 1987), as EQS prints them for the model and the independence
+#' model: AIC = chi-square - 2 df and CAIC = chi-square - (ln N + 1) df, N the total sample size. They rank models as
+#' lavaan's AIC does (the difference is a constant for the same data). Raykov & Marcoulides (2006), EQS output of
+#' ch. 4: model AIC -13.41865, CAIC -90.28348; independence AIC 745.05883, CAIC 618.45792 (N = 250).
+ps_cb_eqs_ic <- function(fm, fit) {
+  N <- sum(unlist(lavaan::lavInspect(fit, "nobs")))
+  pen <- log(N) + 1
+  add <- function(fm, chisq, df, aic, caic) {
+    x <- fm[[chisq]] %||% NA
+    d <- fm[[df]] %||% NA
+    if (is.finite(x) && is.finite(d) && d > 0) {
+      fm[[aic]] <- x - 2 * d
+      fm[[caic]] <- x - pen * d
+    }
+    fm
+  }
+  fm <- add(fm, "chisq", "df", "eqs.aic", "eqs.caic")
+  add(fm, "baseline.chisq", "baseline.df", "eqs.baseline.aic", "eqs.baseline.caic")
 }
 
 #' Bentler's SRMR over the covariances only, as EQS and LISREL print it, for a model with a mean structure (lavaan's
@@ -831,12 +896,11 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
           stop("A loading has both a value per group and a fixed value or label.")
         }
       }
-      # The marker's 1 is fixed: a label on it would have no effect. With the scale from the variance, there is no marker.
+      # With the scale from the variance there is no marker; a label on the marker names its 1 (ps_marked).
       by_variance <- identical(cons[[j]]$scaling, "variance")
       if (!is.null(cons[[j]]$scaling) && !by_variance) {
         stop("Invalid factor scaling in the request.")
       }
-      if (!by_variance && !isTRUE(cons[[j]]$markerFree)) ll <- ll[names(ll) != n$inds[[j]][1]]
       labels <- setNames(ll, unname(n$iv[names(ll)]))
       group_values <- setNames(lg, unname(n$iv[names(lg)]))
       for (iv in names(group_values)) by_group_free(lname[[j]], "=~", iv)
@@ -2552,6 +2616,8 @@ ps_cb <- function(req_json, export = FALSE) {
     }
     if (!isTRUE(b$mi)) fm <- ps_cb_mplus_srmr(fm, fit, req)
     fm <- ps_cb_srmr_nomean(fm, fit, req)
+    if (!isTRUE(b$mi)) fm <- ps_cb_rls(fm, fit, req)
+    if (!isTRUE(b$mi)) fm <- ps_cb_eqs_ic(fm, fit)
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]
@@ -2587,6 +2653,12 @@ ps_cb <- function(req_json, export = FALSE) {
       "rmsea.robust",
       "srmr",
       "srmr.nomean",
+      "rls.chisq",
+      "eqs.aic",
+      "eqs.caic",
+      "eqs.baseline.aic",
+      "eqs.baseline.caic",
+      "rls.pvalue",
       "rmr",
       "logl",
       "aic",

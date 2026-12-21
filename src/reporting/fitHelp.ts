@@ -20,6 +20,7 @@ export type FitHelpId =
   | 'nfi'
   | 'rfi'
   | 'ifi'
+  | 'pnfi'
   | 'rmsea'
   | 'rmseaCi'
   | 'rmseaP'
@@ -27,6 +28,9 @@ export type FitHelpId =
   | 'rmseaScaled'
   | 'srmr'
   | 'srmrNoMean'
+  | 'rls'
+  | 'eqsIc'
+  | 'lisrelC2'
   | 'gfi'
   | 'agfi'
   | 'hoelter'
@@ -188,6 +192,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: GUIDANCE,
     sources: ['bollen1989ifi', 'bollen1989book'],
   },
+  pnfi: {
+    title: 'PNFI (parsimony normed fit index)',
+    measures:
+      'NFI times the share of the baseline’s degrees of freedom the model keeps: (df / df_baseline) · NFI (Mulaik et al. 1989), as LISREL prints it.',
+    read: 'Higher is better, at most 1. It falls as free parameters are added, so it rewards simpler models.',
+    cutoff: 'None widely accepted: only for comparing models.',
+    caveat: `It mixes fit and parsimony in one number, so it is low for any model with few df. ${GUIDANCE}`,
+    sources: ['mulaik1989'],
+  },
   rmsea: {
     title: 'RMSEA (root mean square error of approximation)',
     measures:
@@ -268,6 +281,33 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `Shown for models with a mean structure, to compare with EQS or LISREL output. ${GUIDANCE}`,
     sources: ['hu1999', 'hancock2013growth'],
   },
+  eqsIc: {
+    title: 'AIC and CAIC as EQS prints them',
+    measures:
+      'Akaike’s AIC = χ² − 2 df and Bozdogan’s consistent AIC = χ² − (ln N + 1) df, for the model and for the independence model (Raykov & Marcoulides 2006).',
+    read: 'Smaller is better when comparing models fitted to the same data. They differ from the AIC above by a constant, so they rank models the same way; CAIC penalises parameters more.',
+    cutoff: 'None: only for comparing models.',
+    caveat: `Compare only models fitted to the same variables and cases. ${GUIDANCE}`,
+    sources: ['raykov2006first'],
+  },
+  lisrelC2: {
+    title: 'LISREL 8’s fit statistics from C2',
+    measures:
+      'C2 is the normal-theory weighted least squares χ²: the fit of the ML estimates judged by the GLS weights. LISREL 8 computes RMSEA, the noncentrality parameter NCP = C2 − df (0 if negative), F0 = NCP / n, AIC = C2 + 2q, CAIC = C2 + q(1 + ln N) and ECVI = (NCP + df + 2q) / n from it, with n = N − 1 and q free parameters; the independence and saturated models get the same AIC, CAIC and ECVI (Raykov & Marcoulides 2006; Browne & Cudeck 1993).',
+    read: 'For RMSEA, NCP and F0, lower is better. AIC, CAIC and ECVI are for comparing models: a model whose value is below the saturated and independence models’ is preferred to them.',
+    cutoff: 'RMSEA as above; none for the others.',
+    caveat: `Shown to compare with LISREL output. With C2 below its df, the ECVI equals its interval’s lower end, as LISREL prints it. ${GUIDANCE}`,
+    sources: ['raykov2006first', 'browne1993'],
+  },
+  rls: {
+    title: 'Normal-theory RLS χ² (EQS)',
+    measures:
+      'The generalised least squares fit function evaluated at the maximum likelihood estimates, weighted by the model-implied covariance matrix (reweighted least squares; Browne 1974), times the same multiplier as the χ² above. EQS prints it with every ML solution (Raykov & Marcoulides 2006).',
+    read: 'Close to the ML χ² when the model fits; a large gap between the two is a sign of misfit or of a small sample. Same degrees of freedom as the χ² above.',
+    cutoff: 'As the χ²: p above .05.',
+    caveat: `For ML with complete continuous data. ${GUIDANCE}`,
+    sources: ['raykov2006first'],
+  },
   gfi: {
     title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
     measures:
@@ -289,11 +329,11 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
   hoelter: {
     title: 'Hoelter’s critical N',
     measures:
-      'The sample size at which the model’s χ² would just reach significance at α: (N − 1) χ²_crit / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277).',
+      'The sample size at which the model’s χ² would just reach significance at α: (N − 1) χ²_crit / χ² + 1 (Hoelter 1983; Bollen 1989, p. 277). LISREL 8’s “Critical N (CN)” is the α = .01 row (Raykov & Marcoulides 2006).',
     read: 'Higher is better: the χ² test would reject the model only in samples larger than this.',
     cutoff: 'Hoelter suggested ≥ 200.',
     caveat: `It depends on N and on χ², so it inherits the χ² test’s sensitivity to sample size; it is not a test of fit on its own. ${GUIDANCE}`,
-    sources: ['hoelter1983', 'bollen1989book'],
+    sources: ['hoelter1983', 'bollen1989book', 'raykov2006first'],
   },
   logl: {
     title: 'Log-likelihood',
@@ -385,6 +425,7 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   NFI: 'nfi',
   RFI: 'rfi',
   IFI: 'ifi',
+  PNFI: 'pnfi',
   RMSEA: 'rmsea',
   'RMSEA 90% CI': 'rmseaCi',
   'p (RMSEA ≤ .05)': 'rmseaP',
@@ -392,6 +433,21 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'RMSEA (scaled)': 'rmseaScaled',
   SRMR: 'srmr',
   'SRMR (covariances only)': 'srmrNoMean',
+  'χ² (normal-theory RLS; EQS)': 'rls',
+  'p (RLS χ²)': 'rls',
+  'AIC / CAIC (EQS, model)': 'eqsIc',
+  'AIC / CAIC (EQS, independence model)': 'eqsIc',
+  'χ² (normal-theory WLS, C2; LISREL 8)': 'lisrelC2',
+  'p (C2)': 'lisrelC2',
+  'RMSEA from C2': 'lisrelC2',
+  'RMSEA 90% CI (C2)': 'lisrelC2',
+  'p (RMSEA ≤ .05) (C2)': 'lisrelC2',
+  'NCP (C2)': 'lisrelC2',
+  'F0 (C2)': 'lisrelC2',
+  'AIC / CAIC (C2)': 'lisrelC2',
+  'ECVI (C2)': 'lisrelC2',
+  'AIC / CAIC / ECVI (LISREL, independence model)': 'lisrelC2',
+  'AIC / CAIC / ECVI (LISREL, saturated model)': 'lisrelC2',
   GFI: 'gfi',
   AGFI: 'agfi',
   'Hoelter’s CN (α = .05)': 'hoelter',

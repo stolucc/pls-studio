@@ -111,13 +111,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/tests::independent samples',
       'rengine/effects::independent samples',
       'rengine/nistHandbook::two-sample t-test',
+      'examples/hollander',
     ],
     note: 'Effect sizes against effectsize, equivalence tests against TOSTER’s t_TOST (scripts/validation/effects.R).',
   },
   'ttest:paired': {
     title: 'Paired samples (and Wilcoxon signed rank)',
     examples: ['stats-ttest-sleep-paired'],
-    features: ['rengine/tests::paired samples', 'rengine/effects::paired samples'],
+    features: [
+      'rengine/tests::paired samples',
+      'rengine/effects::paired samples',
+      'examples/howell',
+      'examples/hollander',
+    ],
   },
   'ttest:one': {
     title: 'One sample against a test value',
@@ -126,6 +132,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/tests::one sample',
       'rengine/effects::one sample',
       'rengine/nistHandbook::one-sample t-test',
+      'examples/hollander',
     ],
   },
   'ttest:trimmed': {
@@ -169,7 +176,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'anova:emmeans': {
     title: 'Estimated marginal means, post hoc tests, simple effects and contrasts (emmeans)',
     examples: ['emmeans-warpbreaks'],
-    features: ['rengine/emm::marginal means after ANOVA'],
+    features: ['rengine/emm::marginal means after ANOVA', 'examples/howell'],
     note: 'Against emmeans on lm fits and emmeans::joint_tests (scripts/validation/emm.R).',
   },
   'anova:gameshowell': {
@@ -231,12 +238,20 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'correlation:spearman': {
     title: 'Spearman rank correlations',
-    features: ['rengine/tests::correlations, every pair', 'rengine/effects::spearman'],
+    features: [
+      'rengine/tests::correlations, every pair',
+      'rengine/effects::spearman',
+      'examples/hollander',
+    ],
   },
   'correlation:kendall': {
     title: 'Kendall’s tau',
     examples: ['stats-correlation-tuna'],
-    features: ['rengine/tests::correlations, every pair', 'rengine/effects::kendall'],
+    features: [
+      'rengine/tests::correlations, every pair',
+      'rengine/effects::kendall',
+      'examples/hollander',
+    ],
   },
   'correlation:polychoric': {
     title: 'Polychoric correlations',
@@ -256,23 +271,27 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'freqtest:binomial': {
     title: 'Binomial test',
     examples: ['stats-binomial-mendel'],
-    features: ['rengine/tests::binomial and multinomial'],
+    features: ['rengine/tests::binomial and multinomial', 'examples/hollander'],
   },
   'freqtest:multinomial': {
     title: 'Multinomial goodness of fit',
     examples: ['stats-multinomial'],
-    features: ['rengine/tests::binomial and multinomial'],
+    features: ['rengine/tests::binomial and multinomial', 'examples/howell'],
   },
   'freqtest:cochran': {
     title: 'Cochran’s Q with pairwise McNemar tests',
-    features: ['rengine/nonparametric::Cochran'],
+    features: ['rengine/nonparametric::Cochran', 'examples/hollander'],
     note: 'Q against DescTools::CochranQTest; the pairs against mcnemar.test and binom.test (scripts/validation/nonparametric.R).',
   },
   reliability: {},
   'reliability:scale': {
     title: 'Scale reliability (alpha, omega, glb)',
     examples: ['psych-alpha-neuroticism'],
-    features: ['rengine/tests::scale reliability', 'rengine/agreement::scale reliability'],
+    features: [
+      'rengine/tests::scale reliability',
+      'rengine/agreement::scale reliability',
+      'examples/raykov2006',
+    ],
     note: 'The standard errors of measurement: rengine/agreement (scripts/validation/agreement.R).',
   },
   'reliability:icc': {
@@ -360,6 +379,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:commonality': {
     title: 'Commonality analysis of a linear regression (unique and common parts of R²)',
     examples: ['tabachnick-ch5-commonality'],
+  },
+  'regression:collinearity': {
+    title:
+      'Collinearity diagnostics of a linear regression (condition indices, variance proportions)',
+    examples: ['tabachnick-ch4-collinearity'],
   },
   'regression:bootstrap': {
     title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
@@ -529,10 +553,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'efa:minres': { title: 'Minimum residual factoring (psych)', features: ['rengine/efa::minres'] },
   'efa:ml': {
     title: 'Maximum likelihood factoring (psych)',
-    features: ['rengine/efa::ML + varimax'],
+    features: ['rengine/efa::ML + varimax', 'examples/brownEfa'],
+  },
+  'efa:matrix': {
+    title: 'EFA of a correlation or covariance matrix with its N (psych and lavaan)',
+    features: ['examples/brownEfa'],
   },
   'efa:pa': {
     title: 'Principal axis factoring (psych)',
+    examples: ['tabachnick-ch13-factor'],
     features: ['rengine/efa::principal axis'],
     note: 'psych::fa(fm = "pa") on bfi (scripts/validation/efa_pa.R).',
   },
@@ -541,6 +570,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex4.1part1', 'mplus-ex4.2', 'mplus-ex4.7'],
   },
   'efa:pca': { title: 'Principal components (psych)', features: ['rengine/efa::Harman.5'] },
+  'efa:sas': {
+    title: 'Principal axis and varimax iterated as SAS and SPSS',
+    examples: ['tabachnick-ch13-factor'],
+    features: ['rengine/tabachnickFactor'],
+    note: 'Communalities iterated until the largest change is below .001, varimax to convergence; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.15, 13.16).',
+  },
   'efa:congruence': {
     title: 'Tucker’s congruence with a second solution (psych::factor.congruence)',
     features: ['rengine/efa::Tucker congruence'],
@@ -1283,7 +1318,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:plsApproach:PLS-PM': {
     title: 'PLS path modelling (the default approach)',
-    features: ['rengine/pls::reproduces the reference'],
+    features: ['rengine/pls::reproduces the reference', 'rengine/published', 'examples/rigdon2013'],
   },
   'model:plsApproach:GSCA': { title: 'GSCA', features: ['rengine/plsx::GSCA'] },
   'model:plsApproach:PCA': { title: 'Principal components', features: ['rengine/plsx::GSCA'] },
@@ -1461,7 +1496,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title:
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],
-    features: ['examples/tabachnick'],
+    features: ['examples/tabachnick', 'examples/raykov2006'],
   },
   'model:cbsem:rmr': {
     title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',
@@ -1501,13 +1536,24 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['hancock-harring-linear-growth'],
     features: ['rengine/lavaan'],
   },
+  'model:cbsem:rls': {
+    title: 'CB-SEM, the normal-theory reweighted least squares χ² (RLS; EQS) of an ML fit',
+    examples: [],
+    features: ['rengine/lavaan', 'examples/raykov2006'],
+  },
+  'model:cbsem:eqsIc': {
+    title:
+      'CB-SEM, AIC and CAIC as EQS prints them (χ² − 2 df, χ² − (ln N + 1) df), model and independence model',
+    examples: [],
+    features: ['rengine/lavaan', 'examples/raykov2006'],
+  },
   'model:cbsem:hoelter': {
     title: 'CB-SEM, Hoelter’s critical N (α = .05 and .01)',
     examples: ['bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
   'model:cbsem:incremental': {
-    title: 'CB-SEM, NFI (Δ1), RFI (ρ1) and IFI (Δ2)',
+    title: 'CB-SEM, NFI (Δ1), RFI (ρ1), IFI (Δ2) and PNFI',
     examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
@@ -1531,7 +1577,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Missing values: listwise deletion',
     features: ['rengine/lavaan'],
   },
-  'model:missing:fiml': { title: 'Missing values: FIML', features: ['rengine/categorical'] },
+  'model:missing:fiml': {
+    title: 'Missing values: FIML',
+    examples: ['byrne-ch11-growth'],
+    features: ['rengine/categorical'],
+  },
   'model:missing:mi': {
     title: 'Missing values: multiple imputation',
     examples: ['mice-nhanes', 'lavaanmi-hs', 'mplus-ex11.5', 'mplus-ex11.6'],
@@ -1602,15 +1652,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:constraints': {
     title: 'Equality constraints, defined parameters',
-    features: ['rengine/constraints'],
+    features: ['rengine/constraints', 'examples/raykov2006'],
   },
   'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
   'model:cbsem:fixedValues': {
     title: 'Parameters fixed at values',
+    examples: ['byrne-ch11-growth'],
     features: ['rengine/fixedValues'],
   },
   'model:cbsem:zeroCovariance': {
     title: 'Covariances fixed at zero',
+    examples: ['byrne-ch11-growth'],
     features: ['rengine/zeroCovariance'],
   },
   'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },

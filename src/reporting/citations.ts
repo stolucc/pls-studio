@@ -777,6 +777,21 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1037/0033-2909.88.3.588',
       }),
   },
+  mulaik1989: {
+    cite: 'Mulaik et al., 1989',
+    entry: () =>
+      art({
+        author:
+          'Mulaik, Stanley A. and James, Lawrence R. and Van Alstine, Judith and Bennett, Nathan and Lind, Sherri and Stilwell, C. Dean',
+        title: 'Evaluation of goodness-of-fit indices for structural equation models',
+        journal: 'Psychological Bulletin',
+        year: '1989',
+        volume: '105',
+        number: '3',
+        pages: '430--445',
+        doi: '10.1037/0033-2909.105.3.430',
+      }),
+  },
   bollen1986: {
     cite: 'Bollen, 1986',
     entry: () =>
@@ -804,6 +819,22 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         pages: '303--316',
         doi: '10.1177/0049124189017003004',
       }),
+  },
+  raykov2006first: {
+    cite: 'Raykov & Marcoulides, 2006',
+    entry: () =>
+      art(
+        {
+          author: 'Raykov, Tenko and Marcoulides, George A.',
+          title: 'A First Course in Structural Equation Modeling',
+          edition: '2',
+          publisher: 'Lawrence Erlbaum Associates',
+          address: 'Mahwah, NJ',
+          year: '2006',
+          doi: '10.4324/9780203930687',
+        },
+        'book',
+      ),
   },
   bollen1989book: {
     cite: 'Bollen, 1989b',

@@ -16,6 +16,8 @@ import type {
   CorrelationInput,
   CorrelationResult,
   EffectSize,
+  BinomInterval,
+  BinomTest,
   FreqTestInput,
   FreqTestResult,
   BayesReliabilityResult,
@@ -88,6 +90,13 @@ import {
 export const TTEST_TYPES = ['one', 'paired', 'independent'] as const;
 export const CORRELATION_METHODS = ['pearson', 'spearman', 'kendall', 'polychoric'] as const;
 export const FREQTEST_TYPES = ['binomial', 'multinomial', 'cochran'] as const;
+export const BINOM_TESTS = ['exact', 'z'] as const satisfies readonly BinomTest[];
+export const BINOM_INTERVALS = [
+  'clopper',
+  'wilson',
+  'agresti',
+  'wald',
+] as const satisfies readonly BinomInterval[];
 export const RELIABILITY_TYPES = [
   'scale',
   'icc',
@@ -406,11 +415,44 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
             {o.type === 'independent' ? 'Mann–Whitney' : 'Wilcoxon signed-rank'}
           </label>
         </div>
-        <div className="hint">
-          Welch does not assume equal variances. The rank tests use the normal approximation (with a
-          continuity correction, R’s exact = FALSE).
-        </div>
+        <div className="hint">Welch does not assume equal variances.</div>
       </div>
+      {o.rank && (
+        <div className="field">
+          <Choice
+            label="Rank test p-value"
+            value={o.rankP ?? 'corrected'}
+            onChange={(v) => {
+              const { rankP: _p, ...rest } = o;
+              set(v === 'corrected' ? rest : { ...rest, rankP: v });
+            }}
+            options={[
+              ['corrected', 'Normal, continuity-corrected'],
+              ['normal', 'Normal, uncorrected'],
+              ['exact', 'Exact'],
+            ]}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!o.rankCi}
+              onChange={(e) => {
+                const { rankCi: _c, ...rest } = o;
+                set(e.target.checked ? { ...rest, rankCi: true } : rest);
+              }}
+            />{' '}
+            Hodges–Lehmann estimate and interval
+          </label>
+          <div className="hint">
+            Normal, continuity-corrected: R’s exact = FALSE. Uncorrected: as Hollander, Wolfe &
+            Chicken (2014) and SPSS. Exact: R’s exact = TRUE, the exact null distribution of the
+            statistic (this R computes it with ties and zeros too; a row that got the normal
+            approximation instead is marked in the note). The Hodges–Lehmann estimate is the median
+            of the Walsh averages (one sample, pairs) or of the pairwise differences (two groups),
+            with its distribution-free interval.
+          </div>
+        </div>
+      )}
       <Choice
         label="Alternative hypothesis"
         value={o.alternative}
@@ -637,6 +679,25 @@ function TTestNotTested({ r }: { r: TTestResult }) {
   );
 }
 
+/** How the rank test's p-value and interval were computed. */
+function rankNote(r: TTestResult): string {
+  if (!r.rows.some((x) => x.rank)) return '';
+  const fallback = r.rows.filter((x) => x.rank && x.rankExact === false).map((x) => x.label);
+  const p = {
+    corrected: ' Rank test p: normal approximation with the continuity correction.',
+    normal: ' Rank test p: normal approximation without the continuity correction.',
+    exact:
+      ' Rank test p: exact' +
+      (fallback.length
+        ? `, except ${fallback.join(', ')} (R gave the normal approximation, continuity-corrected).`
+        : '.'),
+  }[r.rankP ?? 'corrected'];
+  const ci = r.rankCi
+    ? ' Rank test interval: of the Hodges–Lehmann estimate (pseudo-median of the differences; for two groups the median of the pairwise differences, first − second group).'
+    : '';
+  return p + ci;
+}
+
 function TTestView({ r }: { r: TTestResult }) {
   const tests = (['student', 'welch', 'rank'] as const).filter((k) => r.rows.some((x) => x[k]));
   const tName = {
@@ -657,7 +718,7 @@ function TTestView({ r }: { r: TTestResult }) {
           c(k === 'rank' ? '' : df(h)),
           pCell(h.p),
           c(es ?? null),
-          c(k === 'rank' ? null : ci(h.ciLow, h.ciHigh)),
+          c(k === 'rank' && !r.rankCi ? null : ci(h.ciLow, h.ciHigh)),
         ];
       }),
   );
@@ -733,7 +794,7 @@ function TTestView({ r }: { r: TTestResult }) {
           `${pct(r.confidence)} CI of ${diffName.toLowerCase()}`,
         ]}
         rows={rows}
-        note="Effect size: Cohen’s d for the t-tests (Student: pooled SD; Welch: the average of the two variances; paired: the SD of the differences), the rank-biserial correlation for the rank tests. Statistic: t, or W (V for the signed-rank test)."
+        note={`Effect size: Cohen’s d for the t-tests (Student: pooled SD; Welch: the average of the two variances; paired: the SD of the differences), the rank-biserial correlation for the rank tests. Statistic: t, or W (V for the signed-rank test).${rankNote(r)}`}
       />
       <TTestNotTested r={r} />
       <TTestEffects r={r} />
@@ -762,9 +823,11 @@ const ttestCols = (o: TTestOptions) =>
     : [...o.vars, o.type === 'independent' ? o.group : '']
   ).filter(Boolean);
 const ttestInput = (o: TTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): TTestInput => {
-  const { tost, tostLow, tostHigh, tostUnits, effectSizes, ...rest } = o;
+  const { tost, tostLow, tostHigh, tostUnits, effectSizes, rankP, rankCi, ...rest } = o;
   return {
     ...rest,
+    ...(o.rank && rankP && rankP !== 'corrected' ? { rankP } : {}),
+    ...(o.rank && rankCi ? { rankCi: true } : {}),
     vars: o.type === 'paired' ? [] : o.vars,
     pairs: o.type === 'paired' ? o.pairs : [],
     group: o.type === 'independent' ? o.group : '',
@@ -841,6 +904,8 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
           tostLow: finiteOr(raw.tostLow, -0.5),
           tostHigh: finiteOr(raw.tostHigh, 0.5),
           tostUnits: oneOf(raw.tostUnits, ['raw', 'smd'] as const, 'smd'),
+          ...(raw.rankP === 'normal' || raw.rankP === 'exact' ? { rankP: raw.rankP } : {}),
+          ...(raw.rankCi === true ? { rankCi: true } : {}),
           ...resamplingPart(raw),
         }
       : null,
@@ -873,6 +938,8 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       // (only when chosen, so that cards from before these options keep their fingerprint)
       ...(o.effectSizes ? ['es'] : []),
       ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
+      ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
+      ...(o.rank && o.rankCi ? ['rankCi'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
@@ -1792,6 +1859,27 @@ function CorrelationForm({ options: o, set, ctx, disabled }: OptionsProps<Correl
           </div>
         </div>
       )}
+      {o.method === 'spearman' && (
+        <div className="field">
+          <Choice
+            label="Large-sample p-value"
+            value={o.spearmanZ ? 'z' : 't'}
+            onChange={(v) => {
+              const { spearmanZ: _z, ...rest } = o;
+              set(v === 'z' ? { ...rest, spearmanZ: true } : rest);
+            }}
+            options={[
+              ['t', 't, n − 2 df'],
+              ['z', 'z = ρ √(n − 1)'],
+            ]}
+          />
+          <div className="hint">
+            t = ρ √((n − 2) / (1 − ρ²)) on n − 2 df (Siegel 1956; R’s cor.test), or the normal
+            approximation z = ρ √(n − 1) (Hollander, Wolfe & Chicken 2014). They differ in small
+            samples; exact p-values, where chosen and defined, are kept.
+          </div>
+        </div>
+      )}
       {o.method !== 'polychoric' && (
         <>
           <div className="field">
@@ -1934,7 +2022,10 @@ function CorrelationView({ r }: { r: CorrelationResult }) {
   const exactNote = exact
     ? ` Exact p-values (R’s exact = TRUE) where they exist; pairs with ties${exactLimit} keep the normal approximation (approx.; Kendall’s statistic is then z).`
     : '';
-  const pairsNote = `${deletion} deletion of missing values${oneSided}.${ordinalNote}${exactNote}`;
+  const zNote = r.spearmanZ
+    ? ' Large-sample p-values by z = ρ √(n − 1) (Hollander, Wolfe & Chicken), not t on n − 2 df.'
+    : '';
+  const pairsNote = `${deletion} deletion of missing values${oneSided}.${ordinalNote}${exactNote}${zNote}`;
 
   return (
     <div className="tables">
@@ -2010,14 +2101,17 @@ function CorrelationView({ r }: { r: CorrelationResult }) {
 /** Exact p-values apply to Spearman and Kendall only. */
 const exactRank = (o: CorrelationOptions) =>
   !!o.exact && (o.method === 'spearman' || o.method === 'kendall');
+/** The z approximation applies to Spearman only. */
+const spearmanZ = (o: CorrelationOptions) => !!o.spearmanZ && o.method === 'spearman';
 /** Equivalence tests apply to Pearson, Spearman and Kendall. */
 const corTost = (o: CorrelationOptions) => !!o.tost && o.method !== 'polychoric';
 const corInput = (o: CorrelationOptions, ctx: Pick<AnalysisCtx, 'settings'>): CorrelationInput => {
-  const { exact: _e, tost: _t, tostBound, ...rest } = o;
+  const { exact: _e, spearmanZ: _z, tost: _t, tostBound, ...rest } = o;
   return {
     ...rest,
     confidence: ctx.settings.confidence,
     ...(exactRank(o) ? { exact: true } : {}),
+    ...(spearmanZ(o) ? { spearmanZ: true } : {}),
     ...(corTost(o) ? { tostBound: tostBound ?? TOST_COR_BOUND } : {}),
     ...(o.resampling ? { seed: ctx.settings.seed } : {}),
   };
@@ -2037,6 +2131,7 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
           alternative: oneOf(raw.alternative, ALT_IDS, 'two.sided'),
           deletion: oneOf(raw.deletion, ['pairwise', 'listwise'] as const, 'pairwise'),
           ...(raw.exact === true ? { exact: true } : {}),
+          ...(raw.spearmanZ === true ? { spearmanZ: true } : {}),
           ...(raw.tost === true
             ? { tost: true, tostBound: clampNum(raw.tostBound, 0.01, 0.99, TOST_COR_BOUND) }
             : {}),
@@ -2060,6 +2155,7 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
       o.deletion,
       ctx.settings.confidence,
       ...(exactRank(o) ? ['exact'] : []),
+      ...(spearmanZ(o) ? ['spearmanZ'] : []),
       ...(corTost(o) ? [`tost:${o.tostBound ?? TOST_COR_BOUND}`] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
@@ -2423,6 +2519,40 @@ function FreqForm({ options: o, set, ctx, disabled }: OptionsProps<FreqTestOptio
             onChange={(alternative) => set({ ...o, alternative })}
             options={ALTS}
           />
+          <div className="row2">
+            <Choice
+              label="Test"
+              value={o.binomTest ?? 'exact'}
+              onChange={(v) => {
+                const { binomTest: _t, ...rest } = o;
+                set(v === 'exact' ? rest : { ...rest, binomTest: v });
+              }}
+              options={[
+                ['exact', 'Exact'],
+                ['z', 'Large-sample z'],
+              ]}
+            />
+            <Choice
+              label="Interval"
+              value={o.binomInterval ?? 'clopper'}
+              onChange={(v) => {
+                const { binomInterval: _i, ...rest } = o;
+                set(v === 'clopper' ? rest : { ...rest, binomInterval: v });
+              }}
+              options={[
+                ['clopper', 'Clopper–Pearson'],
+                ['wilson', 'Wilson (score)'],
+                ['agresti', 'Agresti–Coull'],
+                ['wald', 'Laplace–Wald'],
+              ]}
+            />
+          </div>
+          <div className="hint">
+            Exact: binomial probabilities (binom.test). Large-sample: z = (B − n p₀) / √(n p₀ (1 −
+            p₀)), no continuity correction (Hollander, Wolfe & Chicken 2014). Clopper–Pearson’s
+            interval is exact and conservative; Wilson’s is recommended for small n (Brown, Cai &
+            DasGupta 2001); Laplace–Wald’s can leave [0, 1] and undercovers.
+          </div>
         </>
       ) : (
         <div className="field">
@@ -2519,7 +2649,7 @@ function FreqView({ r }: { r: FreqTestResult }) {
               c(ci(r.binomial![i].ciLow, r.binomial![i].ciHigh)),
             ],
           )}
-          note={`Each category against the rest (exact test; Clopper–Pearson interval)${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
+          note={`Each category against the rest (${BINOM_TEST_NAME[r.binomTest ?? 'exact']}; ${BINOM_INTERVAL_NAME[r.binomInterval ?? 'clopper']} interval)${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
         />
       ) : r.multinomial ? (
         <>
@@ -2542,6 +2672,33 @@ function FreqView({ r }: { r: FreqTestResult }) {
     </div>
   );
 }
+
+const BINOM_TEST_NAME = { exact: 'exact test', z: 'large-sample z test' } as const;
+const BINOM_INTERVAL_NAME = {
+  clopper: 'Clopper–Pearson',
+  wilson: 'Wilson (score)',
+  agresti: 'Agresti–Coull',
+  wald: 'Laplace–Wald',
+} as const;
+/** The binomial test's options from a project file (only when set: earlier options are unchanged). */
+function parseBinomOptions(raw: Record<string, unknown>): Partial<FreqTestOptions> {
+  const out: Partial<FreqTestOptions> = {};
+  const t = oneOf(raw.binomTest, BINOM_TESTS, 'exact');
+  if (t !== 'exact') out.binomTest = t;
+  const i = oneOf(raw.binomInterval, BINOM_INTERVALS, 'clopper');
+  if (i !== 'clopper') out.binomInterval = i;
+  return out;
+}
+/** The request's binomial options: only for the binomial test. */
+const binomPart = (o: FreqTestOptions) =>
+  o.type === 'binomial'
+    ? {
+        ...(o.binomTest && o.binomTest !== 'exact' ? { binomTest: o.binomTest } : {}),
+        ...(o.binomInterval && o.binomInterval !== 'clopper'
+          ? { binomInterval: o.binomInterval }
+          : {}),
+      }
+    : {};
 
 function freqCardTitle(o: FreqTestOptions): string {
   if (o.type === 'cochran') {
@@ -2568,6 +2725,10 @@ function parseCochranOptions(raw: Record<string, unknown>): Partial<FreqTestOpti
   return out;
 }
 
+const freqInput = (o: FreqTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): FreqTestInput => {
+  const { binomTest: _t, binomInterval: _i, ...rest } = o;
+  return { ...rest, ...binomPart(o), confidence: ctx.settings.confidence };
+};
 export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
   id: 'freqtest',
   title: 'Binomial and multinomial tests',
@@ -2612,6 +2773,7 @@ export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
           ),
           alternative: oneOf(raw.alternative, ALT_IDS, 'two.sided'),
           ...parseCochranOptions(raw),
+          ...parseBinomOptions(raw),
         }
       : null,
   Options: FreqForm,
@@ -2637,17 +2799,11 @@ export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
       ctx.settings.confidence,
       // (Cochran only: earlier fingerprints are unchanged)
       ...(o.type === 'cochran' ? [(o.vars ?? []).join(','), o.adjust ?? 'holm'] : []),
+      // (binomial, when not the defaults: earlier fingerprints are unchanged)
+      ...Object.values(binomPart(o)),
     ]),
-  run: async (o, ctx) =>
-    (await engine()).freqTestR(freqData(o, ctx), {
-      ...o,
-      confidence: ctx.settings.confidence,
-    }),
-  script: async (o, ctx) =>
-    (await engine()).freqTestScriptR(freqData(o, ctx), {
-      ...o,
-      confidence: ctx.settings.confidence,
-    }),
+  run: async (o, ctx) => (await engine()).freqTestR(freqData(o, ctx), freqInput(o, ctx)),
+  script: async (o, ctx) => (await engine()).freqTestScriptR(freqData(o, ctx), freqInput(o, ctx)),
   summary: (o) => {
     if (o.type === 'cochran') return `Cochran’s Q · ${(o.vars ?? []).join(', ') || '…'}`;
     return `${o.type} · ${o.variable || '…'}${o.type === 'binomial' ? ` vs ${o.testValue}` : ''}`;

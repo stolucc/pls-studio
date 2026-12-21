@@ -77,6 +77,11 @@ export interface RegressionInput {
    * each predictor's unique part and the parts sets of predictors share (Reichwein Zientek & Thompson 2006).
    */
   commonality?: boolean;
+  /**
+   * Unweighted linear regression: collinearity diagnostics (Belsley, Kuh & Welsch 1980; SPSS COLLIN): eigenvalues of
+   * the unit-scaled design matrix, condition indices and variance proportions.
+   */
+  collinearity?: boolean;
   /** Linear regression: bootstrap intervals of the coefficients (boot; cases resampled); absent: none. */
   resampling?: ResamplingOptions | null;
   /** The seed of the resampling (the project's). */
@@ -100,6 +105,12 @@ export interface CommonalityRow {
   coefficient: number;
   /** The coefficient as a percentage of R². */
   percent: number;
+}
+/** Collinearity diagnostics: per dimension, its eigenvalue, condition index and each term's variance proportion. */
+export interface Collinearity {
+  /** The design matrix's columns, the constant first. */
+  terms: string[];
+  dimensions: { eigenvalue: number; condition: number; proportions: number[] }[];
 }
 /** A term of an unweighted linear model: standardised β, zero-order, partial and part correlations, tolerance. */
 export interface TermDetail {
@@ -205,6 +216,7 @@ export interface RegressionResult {
   blocks?: RegressionBlock[];
   details?: TermDetail[];
   commonality?: CommonalityRow[];
+  collinearity?: Collinearity;
   cases?: CaseDiagnostics;
   /** Bootstrap intervals of the coefficients (linear regression). */
   bootstrap?: {
@@ -260,6 +272,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     blocks: _b,
     caseDiagnostics: _c,
     commonality: _m,
+    collinearity: _k,
     resampling,
     seed,
     ...rest
@@ -274,6 +287,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     ...(blocks.length ? { blocks } : {}),
     ...(linear && i.caseDiagnostics ? { caseDiagnostics: true } : {}),
     ...(linear && i.commonality ? { commonality: true } : {}),
+    ...(linear && i.collinearity ? { collinearity: true } : {}),
     cluster,
     status,
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
@@ -326,6 +340,15 @@ export async function regressionR(
     details: raw.details ? rList<TermDetail>(raw.details) : undefined,
     commonality: raw.commonality
       ? rList<any>(raw.commonality).map((x) => ({ ...x, set: rList<string>(x.set) }))
+      : undefined,
+    collinearity: raw.collinearity
+      ? {
+          terms: rList<string>(raw.collinearity.terms),
+          dimensions: rList<any>(raw.collinearity.dimensions).map((x) => ({
+            ...x,
+            proportions: rList<number>(x.proportions),
+          })),
+        }
       : undefined,
     cases,
     bootstrap: raw.bootstrap

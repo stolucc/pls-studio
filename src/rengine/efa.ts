@@ -133,10 +133,7 @@ const mat = (v: unknown, cols: number): number[][] =>
   });
 
 export function efaRequest(data: Dataset, d: EfaDesign, seed: number) {
-  if (data.moments && data.cols.length === 0)
-    throw new Error(
-      'Exploratory factor analysis here needs raw data; this dataset is a covariance matrix.',
-    );
+  const matrix = !!data.moments && data.cols.length === 0;
   return {
     vars: d.vars,
     method: d.method,
@@ -157,8 +154,12 @@ export function efaRequest(data: Dataset, d: EfaDesign, seed: number) {
         }
       : {}),
     ...(d.compare && d.method !== 'lavaan' ? { compare: d.compare } : {}),
+    ...(d.convention === 'SAS' ? { convention: 'SAS' } : {}),
     ...(d.schmid ? { schmid: true } : {}),
-    data: rColumns(data, d.vars),
+    // (a correlation or covariance matrix with its N: R factors its correlations)
+    data: matrix
+      ? { names: data.names, moments: { S: data.moments!.S, n: data.moments!.n } }
+      : rColumns(data, d.vars),
   };
 }
 

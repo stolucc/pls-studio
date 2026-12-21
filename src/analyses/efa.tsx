@@ -27,8 +27,16 @@ import { useStore } from '../store';
 import { ChartFrame } from '../components/ChartFrame';
 import { VariablePicker } from '../components/VariablePicker';
 import { c, pCell, Table, type Row } from '../components/results/Table';
-import { columnsFingerprint, missingColumns, rawData } from './common';
+import type { Dataset } from '../engine/types';
+import { fingerprint } from './codec';
+import { columnsFingerprint } from './common';
+import type { AnalysisCtx } from './types';
 import type { AnalysisType, OptionsProps } from './types';
+
+/** The scores, or one correlation or covariance matrix with its N (SPSS’s MATRIX DATA, SAS’s TYPE=CORR, Mplus’s
+ * TYPE = CORRELATION): the EFA factors its correlations. Null for no data. */
+const efaData = (ctx: AnalysisCtx): Dataset | null => ctx.data ?? null;
+const isMatrix = (ds: Dataset): boolean => !!ds.moments && ds.cols.length === 0;
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
 import { PlotPanel } from '../figure/panel';
 
@@ -851,8 +859,8 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
   const [lastExtraction, setLastExtraction] = useState<Exclude<EfaDesign['method'], 'pca'>>(
     d.method === 'pca' ? 'minres' : d.method,
   );
-  const ds = rawData(ctx);
-  if (!ds) return <div className="empty-results">Import raw data first.</div>;
+  const ds = efaData(ctx);
+  if (!ds) return <div className="empty-results">Import data or a correlation matrix first.</div>;
   const columns = ds.names;
   const indicators = (ctx.model?.constructs ?? [])
     .flatMap((k) => k.indicators)
@@ -1091,6 +1099,25 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
           )}
         </div>
       )}
+      {(d.convention === 'SAS' ||
+        (d.method === 'pa' && ['varimax', 'none'].includes(d.rotation))) && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={d.convention === 'SAS'}
+            onChange={(e) => setDesign({ convention: e.target.checked ? 'SAS' : undefined })}
+          />
+          <span>
+            Iterate as SAS and SPSS
+            <br />
+            <span className="hint">
+              Communalities iterated until the largest change is below .001 (psych stops on the
+              change in their sum) and varimax to full convergence (psych stops at a tolerance of
+              1e-5, which can leave loadings off in the third decimal).
+            </span>
+          </span>
+        </label>
+      )}
       {d.method !== 'lavaan' && <CompareFields d={d} setDesign={setDesign} unit={unit} />}
       {(d.schmid || !schmidUnavailable(d)) && (
         <label className="check">
@@ -1158,23 +1185,32 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
           {lavaanNote(d)}
         </div>
       </div>
-      <div className="field">
-        <label>Missing values</label>
-        <div className="segmented">
-          <button
-            className={d.missing === 'pairwise' ? 'on' : ''}
-            onClick={() => setDesign({ missing: 'pairwise' })}
-          >
-            Pairwise
-          </button>
-          <button
-            className={d.missing === 'listwise' ? 'on' : ''}
-            onClick={() => setDesign({ missing: 'listwise' })}
-          >
-            Listwise
-          </button>
+      {isMatrix(ds) ? (
+        <p className="hint">
+          The data are a correlation or covariance matrix (N = {ds.moments!.n}): its correlations
+          are factored with that N, as SPSS’s MATRIX DATA, SAS’s TYPE=CORR and Mplus’s TYPE =
+          CORRELATION. No missing values to handle, and no polychoric correlations (they need the
+          item scores).
+        </p>
+      ) : (
+        <div className="field">
+          <label>Missing values</label>
+          <div className="segmented">
+            <button
+              className={d.missing === 'pairwise' ? 'on' : ''}
+              onClick={() => setDesign({ missing: 'pairwise' })}
+            >
+              Pairwise
+            </button>
+            <button
+              className={d.missing === 'listwise' ? 'on' : ''}
+              onClick={() => setDesign({ missing: 'listwise' })}
+            >
+              Listwise
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <p className="hint">
         {d.method === 'pca'
           ? 'PCA summarises the variables in components that explain as much of their variance as possible; it is a data reduction, not a model of latent factors.'
@@ -1223,8 +1259,15 @@ export const efaAnalysis: AnalysisType<EfaDesign, EfaResult> = {
     </>
   ),
   blocked: (d, ctx) => {
-    const ds = rawData(ctx);
-    if (!ds) return missingColumns(ctx, [], d.method === 'pca' ? 'PCA' : 'Factor analysis');
+    const ds = efaData(ctx);
+    if (!ds)
+      return `${d.method === 'pca' ? 'PCA' : 'Factor analysis'} needs data: import a dataset or a correlation matrix.`;
+    if (isMatrix(ds)) {
+      if ((ds.moments!.groups?.length ?? 0) >= 2)
+        return 'Exploratory factor analysis of several groups’ matrices is not available: import one group’s matrix.';
+      if (d.correlation === 'polychoric')
+        return 'Polychoric correlations need the item scores: this dataset is a correlation or covariance matrix.';
+    }
     const vars = usedVars(d, ds.names);
     if (vars.length < 3) return 'Choose at least three variables.';
     if (d.criterion === 'fixed' && d.nfactors >= vars.length)
@@ -1236,6 +1279,8 @@ export const efaAnalysis: AnalysisType<EfaDesign, EfaResult> = {
       if (d.criterion === 'fixed' && d.nfactors < 3)
         return 'The Schmid–Leiman solution needs at least three factors.';
     }
+    if (d.convention === 'SAS' && !(d.method === 'pa' && ['varimax', 'none'].includes(d.rotation)))
+      return 'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.';
     if (d.compare && d.method === 'lavaan') {
       return 'The congruence comparison needs a psych extraction for the solution: choose another extraction or no comparison.';
     }
@@ -1248,19 +1293,23 @@ export const efaAnalysis: AnalysisType<EfaDesign, EfaResult> = {
     return null;
   },
   fingerprint: (d, ctx) => {
-    const ds = rawData(ctx);
-    return ds ? columnsFingerprint(ctx, usedVars(d, ds.names), [ctx.settings.seed]) : null;
+    const ds = efaData(ctx);
+    if (!ds) return null;
+    const vars = usedVars(d, ds.names);
+    return isMatrix(ds)
+      ? fingerprint(['matrix', ...vars, JSON.stringify(ds.moments), ctx.settings.seed])
+      : columnsFingerprint(ctx, vars, [ctx.settings.seed]);
   },
   run: async (d, ctx) =>
     (await import('../rengine/efa')).efaR(
-      rawData(ctx)!,
-      { ...d, vars: usedVars(d, rawData(ctx)!.names) },
+      efaData(ctx)!,
+      { ...d, vars: usedVars(d, efaData(ctx)!.names) },
       ctx.settings.seed,
     ),
   script: async (d, ctx) =>
     (await import('../rengine/efa')).efaScriptR(
-      rawData(ctx)!,
-      { ...d, vars: usedVars(d, rawData(ctx)!.names) },
+      efaData(ctx)!,
+      { ...d, vars: usedVars(d, efaData(ctx)!.names) },
       ctx.settings.seed,
     ),
   summary: (d) =>

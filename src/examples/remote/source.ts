@@ -10,10 +10,17 @@ export type Reshape =
   | { kind: 'wideToLong'; wide: string[][]; long: string[]; id: string; repetition: string }
   /** Grand-mean centring: a copy of each column minus its mean over the rows, named with `suffix` added. */
   | { kind: 'centre'; columns: string[]; suffix: string }
-  /** Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`. */
-  | { kind: 'dropRows'; column: string; values: number[] }
+  /**
+   * Cases the source deletes (e.g. outliers, by their case number): the rows whose `column` holds one of `values`,
+   * one row each, or `count` rows in all (e.g. every case a flag column marks).
+   */
+  | { kind: 'dropRows'; column: string; values: number[]; count?: number }
   /** Log transforms the source applies: log10(column + add) as a new column, added at the end. */
-  | { kind: 'log10'; columns: { from: string; to: string; add: number }[] };
+  | { kind: 'log10'; columns: { from: string; to: string; add: number }[] }
+  /** A value the source puts in for a missing one (e.g. the mean): `count` missing values in `column`, no more. */
+  | { kind: 'fillMissing'; column: string; value: number; count: number }
+  /** Several reshapes, applied in turn. */
+  | { kind: 'steps'; steps: Reshape[] };
 
 export type RemoteData =
   /** An Mplus User's Guide example (e.g. '6.19'): its input exN.M.inp and the .dat it names, from statmodel.com. */
@@ -423,6 +430,31 @@ export const TABACHNICK_MFA = tabachnickData('mfa.sav');
 export const TABACHNICK_REGRESS = tabachnickData('regress.sav');
 
 /** The Tabachnick & Fidell data files the examples use (each from the one pinned archive). */
+/**
+ * Tabachnick & Fidell (2013), section 13.7: the 44 Bem Sex Role Inventory items of 351 women with complete
+ * responses, without the 11 multivariate outliers the book deletes (coded 1 in the file's DUMMY; section 13.7.1.4).
+ */
+export const TABACHNICK_FACTOR = tabachnickData('factorlev.sav', {
+  kind: 'dropRows',
+  column: 'DUMMY',
+  values: [1],
+  count: 11,
+});
+
+/**
+ * Tabachnick & Fidell (2013), section 4.2.1: health and attitudes of 465 women, as the book screens them: the two
+ * univariate outliers on attitude to housework deleted (cases 346 and 407) and its one missing value replaced by the
+ * mean, 23.63 (Table 4.6).
+ */
+export const TABACHNICK_SCREEN = tabachnickData('screen.sav', {
+  kind: 'steps',
+  steps: [
+    { kind: 'dropRows', column: 'subno', values: [346, 407] },
+    { kind: 'fillMissing', column: 'atthouse', value: 23.63, count: 1 },
+    { kind: 'log10', columns: [{ from: 'timedrs', to: 'ltimedrs', add: 1 }] },
+  ],
+});
+
 /** Tabachnick & Fidell (2013), section 15.7: nightly annoyance by aircraft noise of 50 people in 24 houses (747 nights). */
 export const TABACHNICK_MLM = tabachnickData('mlm.sav');
 
@@ -433,6 +465,8 @@ export const TABACHNICK_SOURCES: RemoteData[] = [
   TABACHNICK_MFA,
   TABACHNICK_REGRESS,
   TABACHNICK_MLM,
+  TABACHNICK_FACTOR,
+  TABACHNICK_SCREEN,
 ];
 
 /** The Byrne data files the examples use (each from the one pinned archive). */
