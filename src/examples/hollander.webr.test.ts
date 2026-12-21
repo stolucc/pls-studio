@@ -1,11 +1,20 @@
-// Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed., ch. 8: the worked examples whose
-// data the book prints. Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
+// Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed.: the worked examples whose data the
+// book prints. Ch. 2, the binomial test and interval: 6 of 7 gaps at p0 = .15 (Example 2.1, exact P .000069), 25 of
+// 50 tasters at p0 = 1/3 (Example 2.2, B* = 2.5, P .0062; exact .0108) and 18 of 20 (Example 2.4, Wilson's 95%
+// interval (.699, .972), exact one-sided P .0002). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
 // prints P = 0.03996). Run with npm run test:webr.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { correlationR, correlationScriptR, type CorrelationInput } from '../rengine/tests';
+import {
+  correlationR,
+  correlationScriptR,
+  freqTestR,
+  freqTestScriptR,
+  type CorrelationInput,
+  type FreqTestInput,
+} from '../rengine/tests';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -102,4 +111,88 @@ it('the z option keeps exact p-values where they exist, and applies to Spearman 
   const k = await correlationR(TUNA, { ...C, method: 'kendall', spearmanZ: true });
   expect(k.spearmanZ ?? false).toBe(false);
   near('Kendall large-sample P unchanged', k.pairs[0].p, 0.0475, 0.0005 + 1e-9);
+}, 300_000);
+
+// B successes of n as a 0/1 column: the binomial test's second category ("1") is the success.
+const successes = (b: number, n: number): Dataset => ({
+  names: ['s'],
+  cols: [Float64Array.from({ length: n }, (_, i) => (i < b ? 1 : 0))],
+});
+const B: FreqTestInput = {
+  type: 'binomial',
+  variable: 's',
+  testValue: 0.5,
+  proportions: [],
+  alternative: 'greater',
+  confidence: 0.95,
+};
+
+it('ch. 2: the binomial test, exact and large-sample, and Wilson’s interval', async () => {
+  // Example 2.1: P.15(B ≥ 6) for n = 7.
+  const e1 = await freqTestR(successes(6, 7), { ...B, testValue: 0.15 });
+  expect(e1.levels).toEqual(['0', '1']);
+  near('Example 2.1: exact P', e1.binomial![1].p, 0.000069, 0.0000005 + 1e-12);
+  // Example 2.2: B* = (25 − 50/3) / (50 · 1/3 · 2/3)^½ = 2.5, P .0062; exact .0108.
+  const e2 = await freqTestR(successes(25, 50), { ...B, testValue: 1 / 3, binomTest: 'z' });
+  expect(e2.binomTest).toBe('z');
+  near('Example 2.2: B*', e2.binomial![1].stat, 2.5, 1e-12);
+  near('Example 2.2: large-sample P', e2.binomial![1].p, 0.0062, 0.00005 + 1e-9);
+  const e2x = await freqTestR(successes(25, 50), { ...B, testValue: 1 / 3 });
+  near('Example 2.2: exact P', e2x.binomial![1].p, 0.0108, 0.00005 + 1e-9);
+  // Example 2.4: Wilson's 95% interval (.699, .972) and the exact one-sided P(B ≥ 18) = .0002.
+  const e4 = await freqTestR(successes(18, 20), {
+    ...B,
+    alternative: 'two.sided',
+    binomInterval: 'wilson',
+  });
+  expect(e4.binomInterval).toBe('wilson');
+  near('Example 2.4: Wilson lower', e4.binomial![1].ciLow!, 0.699, 0.0005 + 1e-9);
+  near('Example 2.4: Wilson upper', e4.binomial![1].ciHigh!, 0.972, 0.0005 + 1e-9);
+  near('Example 2.4: estimate', e4.binomial![1].proportion, 0.9, 1e-12);
+  const e4p = await freqTestR(successes(18, 20), B);
+  near('Example 2.4: exact one-sided P', e4p.binomial![1].p, 0.0002, 0.00005 + 1e-9);
+}, 300_000);
+
+it('ch. 2: the other intervals follow their formulas (Comments 19–21), one-sided bounds as binom.test', async () => {
+  const d = successes(18, 20);
+  const two = { ...B, alternative: 'two.sided' as const };
+  const z = 1.959963984540054;
+  const [cp, ac, wd] = await Promise.all([
+    freqTestR(d, two),
+    freqTestR(d, { ...two, binomInterval: 'agresti' }),
+    freqTestR(d, { ...two, binomInterval: 'wald' }),
+  ]);
+  expect(cp.binomInterval).toBe('clopper');
+  // Clopper–Pearson (binom.test): (.683, .988).
+  near('Clopper–Pearson lower', cp.binomial![1].ciLow!, 0.683, 0.0005 + 1e-9);
+  near('Clopper–Pearson upper', cp.binomial![1].ciHigh!, 0.9877, 0.00005 + 1e-9);
+  const nt = 20 + z * z;
+  const pt = (18 + (z * z) / 2) / nt;
+  near(
+    'Agresti–Coull lower',
+    ac.binomial![1].ciLow!,
+    pt - z * Math.sqrt((pt * (1 - pt)) / nt),
+    1e-12,
+  );
+  near(
+    'Agresti–Coull upper',
+    ac.binomial![1].ciHigh!,
+    pt + z * Math.sqrt((pt * (1 - pt)) / nt),
+    1e-12,
+  );
+  // Laplace–Wald is not truncated: its upper end passes 1 here.
+  near('Wald lower', wd.binomial![1].ciLow!, 0.9 - z * Math.sqrt(0.09 / 20), 1e-12);
+  near('Wald upper', wd.binomial![1].ciHigh!, 0.9 + z * Math.sqrt(0.09 / 20), 1e-12);
+  // One-sided: Wilson's lower bound at z.05, upper end 1; the other category of the same table gets its own.
+  const g = await freqTestR(d, { ...B, binomInterval: 'wilson' });
+  const z1 = 1.6448536269514722;
+  const wl =
+    (0.9 + (z1 * z1) / 40 - z1 * Math.sqrt(0.09 / 20 + (z1 * z1) / 1600)) / (1 + (z1 * z1) / 20);
+  near('Wilson one-sided lower', g.binomial![1].ciLow!, wl, 1e-12);
+  same('Wilson one-sided upper', g.binomial![1].ciHigh!, 1);
+  near('the other category’s estimate', g.binomial![0].proportion, 0.1, 1e-12);
+  // The exported script carries the formulas.
+  const script = await freqTestScriptR(d, { ...two, binomTest: 'z', binomInterval: 'wilson' });
+  expect(script).toContain('z <- (B - n * 0.5) / sqrt(n * 0.5 * (1 - 0.5))');
+  expect(script).toContain('Wilson (score) interval');
 }, 300_000);

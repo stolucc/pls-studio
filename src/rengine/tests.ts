@@ -460,7 +460,13 @@ export interface FreqTestInput {
   confidence: number;
   vars?: string[];
   adjust?: PAdjust;
+  /** Binomial: the exact test (default) or the large-sample z (Hollander, Wolfe & Chicken, eq. 2.9). */
+  binomTest?: BinomTest;
+  /** Binomial: Clopper–Pearson's exact interval (default), Wilson's score, Agresti–Coull's or Laplace–Wald's. */
+  binomInterval?: BinomInterval;
 }
+export type BinomTest = 'exact' | 'z';
+export type BinomInterval = 'clopper' | 'wilson' | 'agresti' | 'wald';
 /** A pair of measures after Cochran's Q: McNemar's test (continuity-corrected) and the exact test, adjusted. */
 export interface CochranPair {
   comparison: string;
@@ -482,6 +488,8 @@ export interface FreqTestResult {
   confidence: number;
   binomial: (HTest & { proportion: number })[] | null;
   testValue: number | null;
+  binomTest?: BinomTest | null;
+  binomInterval?: BinomInterval | null;
   multinomial: (HTest & { expected: number[] }) | null;
   /** Cochran's Q: the measures, the value counted as 1, each measure's share of it, the test and the pairs. */
   vars?: string[];

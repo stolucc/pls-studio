@@ -268,7 +268,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'freqtest:binomial': {
     title: 'Binomial test',
     examples: ['stats-binomial-mendel'],
-    features: ['rengine/tests::binomial and multinomial'],
+    features: ['rengine/tests::binomial and multinomial', 'examples/hollander'],
   },
   'freqtest:multinomial': {
     title: 'Multinomial goodness of fit',

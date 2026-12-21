@@ -16,6 +16,8 @@ import type {
   CorrelationInput,
   CorrelationResult,
   EffectSize,
+  BinomInterval,
+  BinomTest,
   FreqTestInput,
   FreqTestResult,
   BayesReliabilityResult,
@@ -88,6 +90,13 @@ import {
 export const TTEST_TYPES = ['one', 'paired', 'independent'] as const;
 export const CORRELATION_METHODS = ['pearson', 'spearman', 'kendall', 'polychoric'] as const;
 export const FREQTEST_TYPES = ['binomial', 'multinomial', 'cochran'] as const;
+export const BINOM_TESTS = ['exact', 'z'] as const satisfies readonly BinomTest[];
+export const BINOM_INTERVALS = [
+  'clopper',
+  'wilson',
+  'agresti',
+  'wald',
+] as const satisfies readonly BinomInterval[];
 export const RELIABILITY_TYPES = [
   'scale',
   'icc',
@@ -2452,6 +2461,40 @@ function FreqForm({ options: o, set, ctx, disabled }: OptionsProps<FreqTestOptio
             onChange={(alternative) => set({ ...o, alternative })}
             options={ALTS}
           />
+          <div className="row2">
+            <Choice
+              label="Test"
+              value={o.binomTest ?? 'exact'}
+              onChange={(v) => {
+                const { binomTest: _t, ...rest } = o;
+                set(v === 'exact' ? rest : { ...rest, binomTest: v });
+              }}
+              options={[
+                ['exact', 'Exact'],
+                ['z', 'Large-sample z'],
+              ]}
+            />
+            <Choice
+              label="Interval"
+              value={o.binomInterval ?? 'clopper'}
+              onChange={(v) => {
+                const { binomInterval: _i, ...rest } = o;
+                set(v === 'clopper' ? rest : { ...rest, binomInterval: v });
+              }}
+              options={[
+                ['clopper', 'Clopper–Pearson'],
+                ['wilson', 'Wilson (score)'],
+                ['agresti', 'Agresti–Coull'],
+                ['wald', 'Laplace–Wald'],
+              ]}
+            />
+          </div>
+          <div className="hint">
+            Exact: binomial probabilities (binom.test). Large-sample: z = (B − n p₀) / √(n p₀ (1 −
+            p₀)), no continuity correction (Hollander, Wolfe & Chicken 2014). Clopper–Pearson’s
+            interval is exact and conservative; Wilson’s is recommended for small n (Brown, Cai &
+            DasGupta 2001); Laplace–Wald’s can leave [0, 1] and undercovers.
+          </div>
         </>
       ) : (
         <div className="field">
@@ -2548,7 +2591,7 @@ function FreqView({ r }: { r: FreqTestResult }) {
               c(ci(r.binomial![i].ciLow, r.binomial![i].ciHigh)),
             ],
           )}
-          note={`Each category against the rest (exact test; Clopper–Pearson interval)${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
+          note={`Each category against the rest (${BINOM_TEST_NAME[r.binomTest ?? 'exact']}; ${BINOM_INTERVAL_NAME[r.binomInterval ?? 'clopper']} interval)${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
         />
       ) : r.multinomial ? (
         <>
@@ -2571,6 +2614,33 @@ function FreqView({ r }: { r: FreqTestResult }) {
     </div>
   );
 }
+
+const BINOM_TEST_NAME = { exact: 'exact test', z: 'large-sample z test' } as const;
+const BINOM_INTERVAL_NAME = {
+  clopper: 'Clopper–Pearson',
+  wilson: 'Wilson (score)',
+  agresti: 'Agresti–Coull',
+  wald: 'Laplace–Wald',
+} as const;
+/** The binomial test's options from a project file (only when set: earlier options are unchanged). */
+function parseBinomOptions(raw: Record<string, unknown>): Partial<FreqTestOptions> {
+  const out: Partial<FreqTestOptions> = {};
+  const t = oneOf(raw.binomTest, BINOM_TESTS, 'exact');
+  if (t !== 'exact') out.binomTest = t;
+  const i = oneOf(raw.binomInterval, BINOM_INTERVALS, 'clopper');
+  if (i !== 'clopper') out.binomInterval = i;
+  return out;
+}
+/** The request's binomial options: only for the binomial test. */
+const binomPart = (o: FreqTestOptions) =>
+  o.type === 'binomial'
+    ? {
+        ...(o.binomTest && o.binomTest !== 'exact' ? { binomTest: o.binomTest } : {}),
+        ...(o.binomInterval && o.binomInterval !== 'clopper'
+          ? { binomInterval: o.binomInterval }
+          : {}),
+      }
+    : {};
 
 function freqCardTitle(o: FreqTestOptions): string {
   if (o.type === 'cochran') {
@@ -2597,6 +2667,10 @@ function parseCochranOptions(raw: Record<string, unknown>): Partial<FreqTestOpti
   return out;
 }
 
+const freqInput = (o: FreqTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): FreqTestInput => {
+  const { binomTest: _t, binomInterval: _i, ...rest } = o;
+  return { ...rest, ...binomPart(o), confidence: ctx.settings.confidence };
+};
 export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
   id: 'freqtest',
   title: 'Binomial and multinomial tests',
@@ -2641,6 +2715,7 @@ export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
           ),
           alternative: oneOf(raw.alternative, ALT_IDS, 'two.sided'),
           ...parseCochranOptions(raw),
+          ...parseBinomOptions(raw),
         }
       : null,
   Options: FreqForm,
@@ -2666,17 +2741,11 @@ export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
       ctx.settings.confidence,
       // (Cochran only: earlier fingerprints are unchanged)
       ...(o.type === 'cochran' ? [(o.vars ?? []).join(','), o.adjust ?? 'holm'] : []),
+      // (binomial, when not the defaults: earlier fingerprints are unchanged)
+      ...Object.values(binomPart(o)),
     ]),
-  run: async (o, ctx) =>
-    (await engine()).freqTestR(freqData(o, ctx), {
-      ...o,
-      confidence: ctx.settings.confidence,
-    }),
-  script: async (o, ctx) =>
-    (await engine()).freqTestScriptR(freqData(o, ctx), {
-      ...o,
-      confidence: ctx.settings.confidence,
-    }),
+  run: async (o, ctx) => (await engine()).freqTestR(freqData(o, ctx), freqInput(o, ctx)),
+  script: async (o, ctx) => (await engine()).freqTestScriptR(freqData(o, ctx), freqInput(o, ctx)),
   summary: (o) => {
     if (o.type === 'cochran') return `Cochran’s Q · ${(o.vars ?? []).join(', ') || '…'}`;
     return `${o.type} · ${o.variable || '…'}${o.type === 'binomial' ? ` vs ${o.testValue}` : ''}`;

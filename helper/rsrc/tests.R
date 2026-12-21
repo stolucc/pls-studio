@@ -1419,8 +1419,9 @@ ps_contingency <- function(req_json, export = FALSE) {
   ))
 }
 
-#' Binomial test (each category against the rest, exact Clopper-Pearson interval)
-#' and the multinomial goodness-of-fit chi-square (equal or given proportions).
+#' Binomial test (each category against the rest; exact by default, or the large-sample z; Clopper-Pearson
+#' interval by default, or Wilson, Agresti-Coull or Laplace-Wald) and the multinomial goodness-of-fit
+#' chi-square (equal or given proportions).
 ps_freqtest <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   if (identical(req$type, "cochran")) {
@@ -1442,6 +1443,10 @@ ps_freqtest <- function(req_json, export = FALSE) {
   if (type == "binomial") {
     p0 <- ps_number(req$testValue %||% 0.5, "test proportion")
     if (p0 <= 0 || p0 >= 1) stop("The test proportion must be between 0 and 1.")
+    binom_test <- req$binomTest %||% "exact"
+    if (!binom_test %in% c("exact", "z")) stop("Invalid binomial test in the request.")
+    binom_ci <- req$binomInterval %||% "clopper"
+    if (!binom_ci %in% c("clopper", "wilson", "agresti", "wald")) stop("Invalid binomial interval in the request.")
     body <- c(
       body,
       sprintf(
@@ -1449,7 +1454,9 @@ ps_freqtest <- function(req_json, export = FALSE) {
         format(p0, digits = 15),
         alt,
         format(conf)
-      )
+      ),
+      if (binom_test == "z") ps_binom_z_lines(p0, alt),
+      if (binom_ci != "clopper") ps_binom_ci_lines(binom_ci, alt, conf)
     )
   } else {
     lv <- levels(factor(fr$data[[v[[x]]]]))
@@ -1481,10 +1488,79 @@ ps_freqtest <- function(req_json, export = FALSE) {
     confidence = conf,
     binomial = if (type == "binomial") unname(lapply(env$tests, function(h) c(ps_htest(h), list(proportion = unname(h$estimate))))) else NULL,
     testValue = if (type == "binomial") p0 else NULL,
+    binomTest = if (type == "binomial") binom_test else NULL,
+    binomInterval = if (type == "binomial") binom_ci else NULL,
     multinomial = if (type == "multinomial") c(ps_htest(env$gof), list(expected = unname(env$gof$expected))) else NULL,
     warnings = env$.warnings,
     engine = list(package = "stats", version = as.character(getRversion()))
   ))
+}
+
+#' The binomial test's large-sample z = (B - n p0) / sqrt(n p0 (1 - p0)), no continuity correction (Hollander,
+#' Wolfe & Chicken 2014, eq. 2.9), in place of binom.test's exact p-value.
+ps_binom_z_lines <- function(p0, alt) {
+  p_of <- switch(alt,
+    two.sided = "2 * pnorm(-abs(z))",
+    greater = "pnorm(z, lower.tail = FALSE)",
+    less = "pnorm(z)"
+  )
+  c(
+    "# Large-sample z test (Hollander, Wolfe & Chicken, eq. 2.9), no continuity correction.",
+    "tests <- lapply(tests, function(h) {",
+    "  B <- unname(h$statistic)",
+    "  n <- unname(h$parameter)",
+    sprintf("  z <- (B - n * %s) / sqrt(n * %s * (1 - %s))", format(p0, digits = 15), format(p0, digits = 15), format(p0, digits = 15)),
+    "  h$statistic <- c(z = z)",
+    "  h$parameter <- NULL",
+    sprintf("  h$p.value <- %s", p_of),
+    "  h",
+    "})"
+  )
+}
+
+#' A binomial proportion's large-sample interval in place of Clopper-Pearson's: Wilson's score interval
+#' (Wilson 1927), Agresti-Coull's (Agresti & Coull 1998: the Wald interval around (B + z^2/2) / (n + z^2)) or
+#' Laplace-Wald's (p-hat +- z sqrt(p-hat (1 - p-hat) / n), not truncated to [0, 1]); Hollander, Wolfe & Chicken
+#' 2014, sec. 2.3. A one-sided alternative gives a one-sided bound at the confidence level, as binom.test.
+ps_binom_ci_lines <- function(method, alt, conf) {
+  z <- switch(alt,
+    two.sided = sprintf("qnorm(1 - (1 - %s) / 2)", format(conf)),
+    sprintf("qnorm(%s)", format(conf))
+  )
+  bounds <- switch(method,
+    wilson = c(
+      "  centre <- (p + z^2 / (2 * n)) / (1 + z^2 / n)",
+      "  half <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)"
+    ),
+    agresti = c(
+      "  pt <- (B + z^2 / 2) / (n + z^2)",
+      "  centre <- pt",
+      "  half <- z * sqrt(pt * (1 - pt) / (n + z^2))"
+    ),
+    wald = c(
+      "  centre <- p",
+      "  half <- z * sqrt(p * (1 - p) / n)"
+    )
+  )
+  ci <- switch(alt,
+    two.sided = "c(centre - half, centre + half)",
+    greater = "c(centre - half, 1)",
+    less = "c(0, centre + half)"
+  )
+  label <- switch(method, wilson = "Wilson (score)", agresti = "Agresti-Coull", wald = "Laplace-Wald")
+  c(
+    sprintf("# %s interval in place of Clopper-Pearson's (Hollander, Wolfe & Chicken, sec. 2.3).", label),
+    sprintf("z <- %s", z),
+    "tests <- setNames(lapply(seq_along(tests), function(i) {",
+    "  h <- tests[[i]]",
+    "  B <- as.numeric(counts[[i]])",
+    "  n <- sum(counts)",
+    "  p <- B / n",
+    bounds,
+    sprintf("  h$conf.int <- structure(%s, conf.level = attr(h$conf.int, \"conf.level\"))", ci),
+    "  h",
+    "}), names(tests))"
+  )
 }
 
 #' Cohen's kappa weights: psych's default (squared distances), linear distances, or a

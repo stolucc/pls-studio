@@ -1732,6 +1732,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'freqtest:binomial': {
+    verified: [
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods, 3rd ed., ch. 2: Example 2.1 (6 of 7, p0 = .15) exact P .000069; Example 2.2 (25 of 50, p0 = 1/3) the large-sample B* = 2.5 with P .0062 and the exact P .0108; Example 2.4 (18 of 20) Wilson’s 95% interval (.699, .972) and the exact one-sided P .0002 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Test: exact (binom.test, the default) or the large-sample z without a continuity correction (Hollander, Wolfe & Chicken eq. 2.9). Interval: Clopper–Pearson (default), Wilson (score), Agresti–Coull or Laplace–Wald (options added 2026-12-21).',
+  },
   'correlation:spearman': {
     verified: [
       {

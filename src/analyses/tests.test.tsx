@@ -183,6 +183,32 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('the binomial test’s z and interval options: parsed, in the fingerprint only when not the defaults', () => {
+    const base = freqTestAnalysis.parseOptions({ type: 'binomial', variable: 'g' })!;
+    expect(base.binomTest).toBeUndefined();
+    expect(base.binomInterval).toBeUndefined();
+    const o = freqTestAnalysis.parseOptions({
+      type: 'binomial',
+      variable: 'g',
+      binomTest: 'z',
+      binomInterval: 'wilson',
+    })!;
+    expect([o.binomTest, o.binomInterval]).toEqual(['z', 'wilson']);
+    expect(
+      freqTestAnalysis.parseOptions({ type: 'binomial', variable: 'g', binomInterval: 'bogus' })!
+        .binomInterval,
+    ).toBeUndefined();
+    const fp = (x: typeof o) => freqTestAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    expect(fp({ ...base, binomInterval: 'agresti' })).not.toBe(
+      fp({ ...base, binomInterval: 'wald' }),
+    );
+    // The defaults written out change nothing (earlier cards stay current).
+    expect(fp({ ...base, binomTest: 'exact', binomInterval: 'clopper' })).toBe(fp(base));
+    // The multinomial test ignores them.
+    const m = { ...base, type: 'multinomial' as const };
+    expect(fp({ ...m, binomTest: 'z' })).toBe(fp(m));
+  });
   it('Spearman’s z approximation: parsed, sent only for Spearman, and in the fingerprint', () => {
     const o = correlationAnalysis.parseOptions({
       vars: ['y', 'x'],
