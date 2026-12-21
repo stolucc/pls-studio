@@ -160,16 +160,22 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
 #' chooses the same way (lavaan's srmr_bentler and srmr_mplus); the app writes mimic's options out for several
 #' groups, so the choice is made here. Byrne (2012): ch. 9, MLM, SRMR .058 (Bentler's; Mplus's way .060);
 #' ch. 8, MLR with missing data, .093 (Mplus's way; Bentler's .097). Without the option, lavaan's SRMR is kept.
+#' A fit measure by name, NA when lavaan did not compute it (fitMeasures is a named vector, so [[ on a name it
+#' lacks is an error; two-level fits, for one, have no srmr_bentler, srmr_mplus or srmr_bentler_nomean).
+ps_fm <- function(fm, name) {
+  if (name %in% names(fm)) fm[[name]] else NA
+}
+
 ps_cb_mplus_srmr <- function(fm, fit, req) {
   if (is.null(req$model$mimic) || isTRUE(lavaan::lavInspect(fit, "categorical"))) {
     return(fm)
   }
   info <- lavaan::lavInspect(fit, "options")$information[1]
   if (identical(info, "expected")) {
-    if (is.finite(fm[["srmr_bentler"]] %||% NA)) fm[["srmr"]] <- fm[["srmr_bentler"]]
+    if (is.finite(ps_fm(fm, "srmr_bentler"))) fm[["srmr"]] <- fm[["srmr_bentler"]]
     return(fm)
   }
-  if (!is.finite(fm[["srmr_mplus"]] %||% NA)) {
+  if (!is.finite(ps_fm(fm, "srmr_mplus"))) {
     return(fm)
   }
   fm[["srmr"]] <- fm[["srmr_mplus"]]
@@ -253,7 +259,7 @@ ps_cb_srmr_nomean <- function(fm, fit, req) {
   if (!isTRUE(lavaan::lavInspect(fit, "meanstructure"))) {
     return(fm)
   }
-  v <- fm[["srmr_bentler_nomean"]] %||% NA
+  v <- ps_fm(fm, "srmr_bentler_nomean")
   if (is.finite(v)) fm[["srmr.nomean"]] <- v
   fm
 }

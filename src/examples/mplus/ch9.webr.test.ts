@@ -45,6 +45,17 @@ it.each([['ex9.1a'], ['ex9.1b'], ['ex9.6']])(
     expect(spec.information).toBe('observed');
     const r = await estimateCbLavaan(data(key), spec, 'casewise', 'MLR', 'product');
     expect(r.converged).toBe(true);
+    // A two-level fit has none of lavaan's single-level SRMR variants (srmr_bentler, srmr_mplus,
+    // srmr_bentler_nomean): asking for Mplus's SRMR, or a mean structure, must not fail on their absence.
+    const asMplus = await estimateCbLavaan(
+      data(key),
+      { ...spec, mimic: 'Mplus' },
+      'casewise',
+      'MLR',
+      'product',
+    );
+    expect(asMplus.converged).toBe(true);
+    expect(asMplus.fit.srmrNoMean ?? null).toBeNull();
     expect(r.groups?.labels).toEqual(['Within', 'Between']);
     const want = MPLUS[key];
     // (x is the computed, grand-mean-centred xc in 9.1a and 9.1b)
