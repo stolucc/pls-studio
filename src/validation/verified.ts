@@ -1687,6 +1687,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'ttest:paired': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed., Table 13.1 and SPSS Figure 13.3 (Everitt’s family therapy group, N = 17): t −4.185 on 16 df, p .001, mean −7.2647 with 95% CI −10.9447 to −3.5847, and the means, SDs and standard errors of both measures; Table 20.3 (15 twin pairs): Wilcoxon’s T+ 111 and T− 9 (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Howell judges Wilcoxon’s T against a table of critical values; the app gives R’s exact p (or the normal approximation with ties).',
+  },
+  'freqtest:multinomial': {
+    verified: [
+      {
+        citation:
+          'Howell (2010), Fundamental Statistics for the Behavioral Sciences, 7th ed., Table 19.1: χ² 4.129 on 1 df for 123 and 157 against 140 each (the text a page later says 6.125, a slip) (added 2026-12-21)',
+        test: 'src/examples/howell.webr.test.ts',
+      },
+    ],
+  },
   'reliability:scale': {
     verified: [
       {

@@ -117,7 +117,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'ttest:paired': {
     title: 'Paired samples (and Wilcoxon signed rank)',
     examples: ['stats-ttest-sleep-paired'],
-    features: ['rengine/tests::paired samples', 'rengine/effects::paired samples'],
+    features: [
+      'rengine/tests::paired samples',
+      'rengine/effects::paired samples',
+      'examples/howell',
+    ],
   },
   'ttest:one': {
     title: 'One sample against a test value',
@@ -261,7 +265,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'freqtest:multinomial': {
     title: 'Multinomial goodness of fit',
     examples: ['stats-multinomial'],
-    features: ['rengine/tests::binomial and multinomial'],
+    features: ['rengine/tests::binomial and multinomial', 'examples/howell'],
   },
   'freqtest:cochran': {
     title: 'Cochran’s Q with pairwise McNemar tests',

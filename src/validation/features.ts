@@ -877,6 +877,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/howell': {
+    title:
+      'Howell (2010): the paired t-test, Wilcoxon’s matched-pairs signed-ranks test and the χ² goodness-of-fit test on the book’s printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Howell, D. C. (2010). Fundamental Statistics for the Behavioral Sciences (7th ed.). Wadsworth: Table 13.1 and Figure 13.3, Table 19.1, Table 20.3',
+      },
+    ],
+  },
   'examples/raykov2006': {
     title:
       'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ² for a CFA, a structural regression model and a latent change model with means',
