@@ -1223,7 +1223,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
     examples: ['ivreg-kmenta'],
-    features: ['rengine/endo::instrumental variables'],
+    features: ['rengine/endo::instrumental variables', 'rengine/endo::2SLS reproduces Wooldridge'],
   },
   'endo:copula': { title: 'Gaussian copula', features: ['rengine/endo::Gaussian copula'] },
   'endo:het': {

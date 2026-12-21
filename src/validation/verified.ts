@@ -1466,6 +1466,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'endo:iv': {
+    verified: [
+      {
+        citation:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15, the printed output of Wooldridge’s Examples 15.1, 15.5 and 15.8 (MROZ, 428 working women): educ instrumented by fatheduc .0592 (SE .035), constant .441 (.446); 2SLS with motheduc and fatheduc, exper and exper² exogenous, every coefficient and SE to 7 digits; Sargan n·R² .3780714 (p .5386372) (added 2026-12-21)',
+        test: 'src/rengine/endo.webr.test.ts',
+      },
+    ],
+  },
   'regression:binomial:cloglog': {
     verified: [
       {
