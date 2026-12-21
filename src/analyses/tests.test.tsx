@@ -639,6 +639,22 @@ describe('agreement of several raters (irr)', () => {
   });
 });
 
+describe('Bland–Altman limits (1.96 or 2 SD)', () => {
+  const t = reliabilityAnalysis;
+  const o = { type: 'blandaltman' as const, vars: ['y', 'x'] };
+
+  it('keeps 2 SD only when chosen, and sends it with Bland–Altman only', () => {
+    expect(t.parseOptions({ ...o, limitMultiplier: 2 })).toEqual({ ...o, limitMultiplier: 2 });
+    expect(t.parseOptions({ ...o, limitMultiplier: 1.96 })).toEqual(o);
+    expect(t.parseOptions({ ...o, limitMultiplier: 3 })).toEqual(o);
+    expect(relInput({ ...o, limitMultiplier: 2 }, ctx)).toMatchObject({ limitMultiplier: 2 });
+    expect('limitMultiplier' in relInput({ ...o, type: 'kappa', limitMultiplier: 2 }, ctx)).toBe(
+      false,
+    );
+    expect(t.fingerprint({ ...o, limitMultiplier: 2 }, ctx)).not.toBe(t.fingerprint(o, ctx));
+  });
+});
+
 describe('Gwet’s AC1 / AC2 (irrCAC)', () => {
   const t = reliabilityAnalysis;
   const o = { type: 'gwet' as const, vars: ['y', 'x', 'g'] };

@@ -336,7 +336,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'reliability:blandaltman': {
     title: 'Bland–Altman limits of agreement',
-    features: ['rengine/tests::Bland'],
+    features: ['rengine/tests::Bland', 'rengine/tests::Bland–Altman limits at 2 SD'],
   },
   bttest: {},
   'bttest:independent': {

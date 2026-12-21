@@ -3407,6 +3407,22 @@ function ReliabilityForm({ options: o, set, ctx, disabled }: OptionsProps<Reliab
           )}
         </>
       )}
+      {o.type === 'blandaltman' && (
+        <Choice
+          label="Limits of agreement"
+          value={o.limitMultiplier === 2 ? '2' : '1.96'}
+          options={[
+            ['1.96', 'Mean ± 1.96 SD'],
+            ['2', 'Mean ± 2 SD'],
+          ]}
+          onChange={(v) => {
+            const { limitMultiplier: _m, ...rest } = o;
+            // 1.96 is the default, so it leaves no option behind.
+            set(v === '2' ? { ...rest, limitMultiplier: 2 } : rest);
+          }}
+          hint="1.96 SD as Bland & Altman (1999); 2 SD as their 1986 Lancet paper, which also notes 1.96 is the more precise."
+        />
+      )}
       {o.type === 'scale' && <BayesReliabilityFields o={o} set={set} />}
       {o.type === 'kripp' && <KrippFields o={o} set={set} />}
       {o.type === 'gwet' && (
@@ -3640,9 +3656,14 @@ function ReliabilityView({ r }: { r: ReliabilityResult }) {
             rows={[
               [c('Mean difference (bias)'), c(r.bias!), c(ci(r.biasCiLow, r.biasCiHigh))],
               [c('SD of the differences'), c(r.sd ?? null), c(null)],
-              [c('Lower limit of agreement'), c(r.lower!), c(null)],
-              [c('Upper limit of agreement'), c(r.upper!), c(null)],
+              [c('Lower limit of agreement'), c(r.lower!), c(ci(r.lowerCi?.[0], r.lowerCi?.[1]))],
+              [c('Upper limit of agreement'), c(r.upper!), c(ci(r.upperCi?.[0], r.upperCi?.[1]))],
             ]}
+            note={
+              `Limits: mean difference ± ${r.limitMultiplier === 2 ? '2' : '1.96'} SD of the differences. ` +
+              'Intervals of the mean difference and of each limit use t on n − 1 df; a limit’s standard ' +
+              'error is about √(3s²/n) (Bland & Altman 1986).'
+            }
           />
           {r.points && <BlandAltman r={r} />}
         </>
@@ -3805,7 +3826,16 @@ export const relInput = (
   ctx: Pick<AnalysisCtx, 'settings'>,
 ): ReliabilityInput => {
   const { kappaTable, kappaWeights, weightMatrix, ...rest } = o;
-  const { bayes, bayesGlb, iterations, krippLevel, bootstrap, gwetWeights, ...plain } = rest;
+  const {
+    bayes,
+    bayesGlb,
+    iterations,
+    krippLevel,
+    bootstrap,
+    gwetWeights,
+    limitMultiplier,
+    ...plain
+  } = rest;
   const kripp =
     o.type === 'kripp'
       ? {
@@ -3828,6 +3858,7 @@ export const relInput = (
     ...bayesian,
     ...kripp,
     ...(o.type === 'gwet' && gwetWeights ? { gwetWeights } : {}),
+    ...(o.type === 'blandaltman' && limitMultiplier === 2 ? { limitMultiplier } : {}),
     confidence: ctx.settings.confidence,
     ...(o.type === 'kappa'
       ? {
@@ -3845,6 +3876,7 @@ function parseKrippOptions(raw: Record<string, unknown>): Partial<ReliabilityOpt
   if (level !== 'nominal') out.krippLevel = level;
   const weights = oneOf(raw.gwetWeights, GWET_WEIGHTS, 'unweighted');
   if (weights !== 'unweighted') out.gwetWeights = weights;
+  if (raw.limitMultiplier === 2) out.limitMultiplier = 2;
   if (raw.bootstrap !== undefined) {
     out.bootstrap = clampStrict(raw.bootstrap, 0, 20000, KRIPP_BOOTSTRAP, true);
   }
@@ -3970,6 +4002,7 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
       ...(o.type === 'scale' && o.bayes ? bayesParts(o, ctx.settings.seed) : []),
       ...(o.type === 'kripp' ? krippParts(o, ctx.settings.seed) : []),
       ...(o.type === 'gwet' ? [o.gwetWeights ?? 'unweighted'] : []),
+      ...(o.type === 'blandaltman' && o.limitMultiplier === 2 ? ['2sd'] : []),
     ]),
   run: async (o, ctx) => (await engine()).reliabilityR(rawData(ctx)!, relInput(o, ctx)),
   script: async (o, ctx) => (await engine()).reliabilityScriptR(rawData(ctx)!, relInput(o, ctx)),

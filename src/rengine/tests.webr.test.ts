@@ -635,4 +635,46 @@ describe('post hoc tests and reliability', () => {
     close(b.biasCiLow, ref.blandAltman.ciLow, 'bias CI');
     expect(b.points!.diff).toHaveLength(12);
   }, 600_000);
+  // Bland & Altman (1986), Lancet i: 307-310, Table 1: peak expiratory flow (l/min) of 17 subjects, first
+  // reading on the large Wright meter and on the mini Wright meter. The paper: mean difference −2.1, s 38.8,
+  // limits at 2 SD −79.7 and 75.5; t = 2.12 on 16 df; the bias's interval −22.0 to 17.8, the limits' (SE 16.3)
+  // −114.3 to −45.1 and 40.9 to 110.1. The paper works from the rounded −2.1 and 38.8, so its limits and
+  // their intervals sit up to .17 from the unrounded values: the check allows .2 there.
+  it('Bland–Altman limits at 2 SD and their intervals, as Bland & Altman (1986)', async () => {
+    const wright = [
+      494, 395, 516, 434, 476, 557, 413, 442, 650, 433, 417, 656, 267, 478, 178, 423, 427,
+    ];
+    const mini = [
+      512, 430, 520, 428, 500, 600, 364, 380, 658, 445, 432, 626, 260, 477, 259, 350, 451,
+    ];
+    const pefr = data({ names: ['wright', 'mini'], cols: [wright, mini], categories: {} });
+    const b = await reliabilityR(pefr, {
+      type: 'blandaltman',
+      vars: ['wright', 'mini'],
+      confidence: 0.95,
+      limitMultiplier: 2,
+    });
+    expect(b.limitMultiplier).toBe(2);
+    near('mean difference', b.bias!, -2.1, 0.05);
+    near('s', b.sd!, 38.8, 0.05);
+    near('bias CI low', b.biasCiLow!, -22.0, 0.06);
+    near('bias CI high', b.biasCiHigh!, 17.8, 0.06);
+    near('lower limit', b.lower!, -79.7, 0.2);
+    near('upper limit', b.upper!, 75.5, 0.2);
+    near('lower limit CI low', b.lowerCi![0], -114.3, 0.2);
+    near('lower limit CI high', b.lowerCi![1], -45.1, 0.2);
+    near('upper limit CI low', b.upperCi![0], 40.9, 0.2);
+    near('upper limit CI high', b.upperCi![1], 110.1, 0.2);
+    // Exactly: mean ± 2 s, and the limits' standard error √(3s²/n) = 16.3.
+    close(b.lower, b.bias! - 2 * b.sd!, 'lower = mean − 2 s');
+    near('limit SE', (b.lowerCi![1] - b.lowerCi![0]) / 2 / 2.119905, 16.3, 0.05);
+    // The default: 1.96 SD (Bland & Altman 1999).
+    const d = await reliabilityR(pefr, {
+      type: 'blandaltman',
+      vars: ['wright', 'mini'],
+      confidence: 0.95,
+    });
+    close(d.upper, d.bias! + 1.96 * d.sd!, 'upper = mean + 1.96 s');
+    expect(d.limitMultiplier).toBe(1.96);
+  }, 600_000);
 });

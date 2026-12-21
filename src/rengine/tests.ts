@@ -929,6 +929,8 @@ export interface ReliabilityInput {
   bootstrap?: number;
   /** Gwet's coefficient: unweighted (AC1) or weighted (AC2; irrCAC's weights). Absent: unweighted. */
   gwetWeights?: GwetWeights;
+  /** Bland–Altman: the limits at 1.96 SD (absent; Bland & Altman 1999) or 2 SD (Bland & Altman 1986). */
+  limitMultiplier?: 2;
 }
 /** irrCAC's weights for Gwet's AC2 (unweighted: AC1). */
 export type GwetWeights = 'unweighted' | 'linear' | 'quadratic' | 'ordinal';
@@ -1043,6 +1045,10 @@ export interface ReliabilityResult {
   upper?: number;
   biasCiLow?: number;
   biasCiHigh?: number;
+  /** Bland–Altman: the intervals of the two limits (Bland & Altman 1986, standard error about √(3s²/n)). */
+  lowerCi?: [number, number];
+  upperCi?: [number, number];
+  limitMultiplier?: number;
   points?: { mean: number[]; diff: number[] };
   /** Kappa of an agreement table: the categories and the table (scaled to the number of subjects), the weights. */
   table?: boolean;

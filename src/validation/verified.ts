@@ -1466,6 +1466,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'reliability:blandaltman': {
+    verified: [
+      {
+        citation:
+          'Bland & Altman (1986), Lancet i: 307–310, Table 1 (PEFR, 17 subjects, first readings): mean difference −2.1, s 38.8, limits at 2 SD −79.7 and 75.5, the bias’s 95% interval −22.0 to 17.8 (t 2.12 on 16 df), and the limits’ intervals −114.3 to −45.1 and 40.9 to 110.1 (SE √(3s²/n) = 16.3). The paper rounds −2.1 and 38.8 before the limits, so those sit up to .17 from the unrounded values (added 2026-12-21)',
+        test: 'src/rengine/tests.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Limits at 1.96 SD (the default; Bland & Altman 1999) or 2 SD (Bland & Altman 1986). Not offered: the exact intervals of the limits (Carkeet 2015, tolerance factors), limits for repeated measurements per subject, and limits that change with the magnitude (regression of the differences on the means, Bland & Altman 1999).',
+  },
   'model:missing:mean': {
     verified: [
       {

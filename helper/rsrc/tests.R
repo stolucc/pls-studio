@@ -1940,6 +1940,11 @@ ps_reliability <- function(req_json, export = FALSE) {
     stop("Choose exactly two variables (the two raters or methods).")
   }
   conf <- ps_bt_conf(req)
+  # Bland-Altman: limits at 1.96 SD (Bland & Altman 1999) or 2 SD (their 1986 paper).
+  ba_mult <- req$limitMultiplier %||% 1.96
+  if (!is.numeric(ba_mult) || length(ba_mult) != 1 || !ba_mult %in% c(1.96, 2)) {
+    stop("Invalid limit multiplier in the request.")
+  }
   bayes <- if (type == "scale" && isTRUE(req$bayes)) {
     ps_bayesrel_options(req, length(vars))
   } else {
@@ -1982,8 +1987,13 @@ ps_reliability <- function(req_json, export = FALSE) {
     blandaltman = c(
       "d <- X[[1]] - X[[2]]; m <- (X[[1]] + X[[2]]) / 2",
       "bias <- mean(d); s <- sd(d); n <- length(d)",
-      "loa <- bias + c(-1, 1) * 1.96 * s  # limits of agreement",
-      sprintf("biasCI <- bias + c(-1, 1) * qt(1 - (1 - %s) / 2, n - 1) * s / sqrt(n)", format(conf))
+      sprintf("loa <- bias + c(-1, 1) * %s * s  # limits of agreement", format(ba_mult)),
+      sprintf("tq <- qt(1 - (1 - %s) / 2, n - 1)", format(conf)),
+      "biasCI <- bias + c(-1, 1) * tq * s / sqrt(n)",
+      "# Bland & Altman (1986): the standard error of each limit is about sqrt(3 s^2 / n)",
+      "loaSe <- sqrt(3 * s^2 / n)",
+      "lowerCI <- loa[1] + c(-1, 1) * tq * loaSe",
+      "upperCI <- loa[2] + c(-1, 1) * tq * loaSe"
     )
   ))
   inputs <- list(data = fr$data)
@@ -1997,7 +2007,7 @@ ps_reliability <- function(req_json, export = FALSE) {
         scale = c("a", "o$omega.tot", "g$glb", "sem", if (!is.null(bayes)) c("summary(br)", "rhat", "ess")),
         icc = c("icc", "data.frame(type = icc$results$type, sem = iccSem)"),
         kappa = "k",
-        blandaltman = c("c(bias = bias, sd = s, lower = loa[1], upper = loa[2])", "biasCI")
+        blandaltman = c("c(bias = bias, sd = s, lower = loa[1], upper = loa[2])", "biasCI", "lowerCI", "upperCI")
       )
     ))
   }
@@ -2061,6 +2071,9 @@ ps_reliability <- function(req_json, export = FALSE) {
         upper = env$loa[2],
         biasCiLow = env$biasCI[1],
         biasCiHigh = env$biasCI[2],
+        lowerCi = as.list(env$lowerCI),
+        upperCi = as.list(env$upperCI),
+        limitMultiplier = ba_mult,
         points = list(mean = unname(env$m[keep]), diff = unname(env$d[keep]))
       )
     }
