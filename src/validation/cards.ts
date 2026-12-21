@@ -1485,7 +1485,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title:
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],
-    features: ['examples/tabachnick'],
+    features: ['examples/tabachnick', 'examples/raykov2006'],
   },
   'model:cbsem:rmr': {
     title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',
@@ -1542,7 +1542,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/lavaan'],
   },
   'model:cbsem:incremental': {
-    title: 'CB-SEM, NFI (Δ1), RFI (ρ1) and IFI (Δ2)',
+    title: 'CB-SEM, NFI (Δ1), RFI (ρ1), IFI (Δ2) and PNFI',
     examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },

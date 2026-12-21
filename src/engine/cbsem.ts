@@ -158,10 +158,21 @@ export interface LisrelC2 {
   rmseaP: number;
   aic: number;
   caic: number;
-  /** ECVI = AIC / n, and its 90% interval from the NCP's. */
+  /** The population discrepancy F0 = NCP / n, and its 90% interval. */
+  f0: number;
+  f0Low: number;
+  f0High: number;
+  /**
+   * ECVI = (NCP + df + 2q) / n with the NCP truncated at 0, and its 90% interval from the NCP's. LISREL 8 prints this
+   * truncated form: with C2 below df the point equals the interval's lower end (Raykov & Marcoulides 2006, p. 170:
+   * 0.297 = (0 + 25 + 40) / 219, where (C2 + 2q) / n would be 0.275). With C2 ≥ df it equals AIC / n.
+   */
   ecvi: number;
   ecviLow: number;
   ecviHigh: number;
+  /** The independence and saturated models' AIC, CAIC and ECVI, when the baseline χ² is known. */
+  independence?: { aic: number; caic: number; ecvi: number };
+  saturated: { aic: number; caic: number; ecvi: number };
 }
 
 /** LISREL 8's indices from C2 (the statistic from either engine): n the χ² multiplier, N the cases, q the free parameters. */
@@ -171,6 +182,7 @@ export function lisrelC2Indices(
   n: number,
   cases: number,
   q: number,
+  baseline?: { chisq: number; df: number },
 ): LisrelC2 {
   // The 90% interval of the noncentrality parameter, by inverting the noncentral χ² distribution of C2.
   const ncpBound = (target: number) => {
@@ -184,10 +196,20 @@ export function lisrelC2Indices(
   const ncpLow = ncpBound(0.95);
   const ncpHigh = ncpBound(0.05);
   const rmseaFrom = (ncp: number) => (df > 0 ? Math.sqrt(ncp / (n * df)) : 0);
+  const ncp = Math.max(c2 - df, 0);
+  // LISREL's AIC = χ² + 2k and CAIC = χ² + k(1 + ln N), for a model with k free parameters; ECVI = AIC / n.
+  const info = (chisq: number, k: number) => ({
+    aic: chisq + 2 * k,
+    caic: chisq + k * (1 + Math.log(cases)),
+    ecvi: (chisq + 2 * k) / n,
+  });
+  // The saturated model has df + q free parameters (one per moment); the independence model df_saturated − df_baseline.
+  const moments = df + q;
+  const okBaseline = baseline && Number.isFinite(baseline.chisq) && baseline.df > 0;
   return {
     chisq: c2,
     pvalue: df > 0 ? 1 - chisqCdf(c2, df) : NaN,
-    ncp: Math.max(c2 - df, 0),
+    ncp,
     ncpLow,
     ncpHigh,
     rmsea: rmseaOf(c2, df, n),
@@ -196,9 +218,14 @@ export function lisrelC2Indices(
     rmseaP: df > 0 ? 1 - ncChisqCdf(c2, df, n * df * 0.05 ** 2) : NaN,
     aic: c2 + 2 * q,
     caic: c2 + q * (1 + Math.log(cases)),
-    ecvi: (c2 + 2 * q) / n,
+    f0: ncp / n,
+    f0Low: ncpLow / n,
+    f0High: ncpHigh / n,
+    ecvi: (ncp + df + 2 * q) / n,
     ecviLow: (ncpLow + df + 2 * q) / n,
     ecviHigh: (ncpHigh + df + 2 * q) / n,
+    independence: okBaseline ? info(baseline.chisq, moments - baseline.df) : undefined,
+    saturated: info(0, moments),
   };
 }
 
@@ -2297,6 +2324,7 @@ export function estimateCb(
       n,
       input.pooled?.cases ?? input.wishartCases ?? n,
       fit.npar,
+      { chisq: fit.baselineChisq, df: fit.baselineDf },
     );
   }
   // Modification indices (modindices.ts): the ML score tests; with MLM and the test statistic as Mplus's, Mplus's

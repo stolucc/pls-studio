@@ -141,20 +141,22 @@ function dfiCol(dfi: DfiForFit | null, index: 'χ²' | 'CFI' | 'RMSEA' | 'SRMR')
 
 /**
  * Bentler and Bonett's NFI, Bollen's RFI (ρ1) and IFI (Δ2), from the (unscaled) χ² and the baseline's
- * (Bollen 1989, pp. 270–275). None without a baseline χ² or with zero df.
+ * (Bollen 1989, pp. 270–275), and James, Mulaik and Brett's parsimony NFI = (df / df_baseline) · NFI, as LISREL prints
+ * it (Mulaik et al. 1989). None without a baseline χ² or with zero df.
  */
 export function incrementalIndices(f: {
   chisq: number;
   df: number;
   baselineChisq: number;
   baselineDf: number;
-}): { nfi: number; rfi: number; ifi: number } | null {
+}): { nfi: number; rfi: number; ifi: number; pnfi: number } | null {
   const { chisq, df, baselineChisq: cb, baselineDf: db } = f;
   if (!(cb > 0) || !(db > 0) || !(df > 0) || !Number.isFinite(chisq)) return null;
   return {
     nfi: (cb - chisq) / cb,
     rfi: (cb / db - chisq / df) / (cb / db),
     ifi: (cb - chisq) / (cb - df),
+    pnfi: (df / db) * ((cb - chisq) / cb),
   };
 }
 
@@ -185,6 +187,7 @@ function incrementalRows(f: CbResult['fit']): Row[] {
     [c('NFI'), c(idx.nfi), c(null)],
     [c('RFI'), c(idx.rfi), c(null)],
     [c('IFI'), c(idx.ifi), c(null)],
+    [c('PNFI'), c(idx.pnfi), c(null)],
   ];
 }
 
@@ -276,10 +279,29 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
             c(`${fmt(f.c2.ncp)} [${fmt(f.c2.ncpLow)}, ${fmt(f.c2.ncpHigh)}]`),
             c(null),
           ],
+          [c('F0 (C2)'), c(`${fmt(f.c2.f0)} [${fmt(f.c2.f0Low)}, ${fmt(f.c2.f0High)}]`), c(null)],
           [c('AIC / CAIC (C2)'), c(`${fmt(f.c2.aic, 3)} / ${fmt(f.c2.caic, 3)}`), c(null)],
           [
             c('ECVI (C2)'),
             c(`${fmt(f.c2.ecvi)} [${fmt(f.c2.ecviLow)}, ${fmt(f.c2.ecviHigh)}]`),
+            c(null),
+          ],
+          ...(f.c2.independence
+            ? [
+                [
+                  c('AIC / CAIC / ECVI (LISREL, independence model)'),
+                  c(
+                    `${fmt(f.c2.independence.aic, 3)} / ${fmt(f.c2.independence.caic, 3)} / ${fmt(f.c2.independence.ecvi)}`,
+                  ),
+                  c(null),
+                ],
+              ]
+            : []),
+          [
+            c('AIC / CAIC / ECVI (LISREL, saturated model)'),
+            c(
+              `${fmt(f.c2.saturated.aic, 3)} / ${fmt(f.c2.saturated.caic, 3)} / ${fmt(f.c2.saturated.ecvi)}`,
+            ),
             c(null),
           ],
         ]

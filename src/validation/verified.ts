@@ -1792,6 +1792,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Bollen (1989), p. 282 (Reisenzein’s sympathy and anger CFA, N = 138, MIIVsem’s reisenzein1986): CN 222 at α = .05 (the app 222.7, (N − 1) χ²_crit / χ² + 1 from the Wishart χ² 9.58), with Δ1 .98, Δ2 1.00, ρ1 .96, ρ2 .99, GFI .98, AGFI .94, χ²/df 1.2 and the standardised χ² 0.4 (added 2026-12-20)',
         test: 'src/examples/bollenFit.webr.test.ts',
       },
+      {
+        citation:
+          'LISREL 8’s “Critical N (CN)” is the α = .01 value: Raykov & Marcoulides (2006), ch. 5 invariance over time (N = 220): 464.534; Tabachnick & Fidell (2013), Table 14.13: 168.123 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
     ],
     alternatives:
       'From the χ² shown and N − 1 (LISREL’s χ² = (N − 1) F); with lavaan’s default χ² (N F) the same model gives 221.1. Bollen prints whole cases (222 for 222.7).',
@@ -1803,6 +1808,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Bollen (1989), Table 8.4 (democracy panel, ML): Δ1 (NFI) .95, Δ2 (IFI) 1.00, ρ1 (RFI) .92, ρ2 (TLI) 1.00; ch. 9 (MIMIC): Δ1 .93, Δ2 .94, ρ1 .83, ρ2 .85, with the baseline’s exogenous covariance free (356.34 on 9 df against the book’s 355.59 from the printed matrix)',
         test: 'src/examples/bollenFit.webr.test.ts',
       },
+      {
+        citation:
+          'Raykov & Marcoulides (2006), ch. 5 invariance over time (LISREL, N = 220): NFI .982, PNFI .682, IFI 1.004, RFI .974; Tabachnick & Fidell (2013), Table 14.13: NFI .864, PNFI .675, IFI .942, RFI .826, in lavaan and the built-in engine (PNFI added 2026-12-21)',
+        test: 'src/examples/tabachnick.webr.test.ts',
+      },
     ],
     alternatives:
       'From the minimum fit χ² and the baseline of uncorrelated variables (exogenous observed covariances free, as lavaan and Bollen ch. 9); not from a robust χ².',
@@ -1813,6 +1823,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 14.13 (LISREL 8, on the book’s wiscsem.sav): the normal-theory WLS χ² 71.045 (p .00454), RMSEA .0612 (.0342, .0859), p-close .221, NCP 28.045 (8.745, 55.235), AIC 117.045, CAIC 212.835, ECVI .673 (.562, .829), every printed digit, in lavaan and the built-in engine (option added 2026-12-20); the exported script reports C2 with lavaan’s lavTest(test = "browne.residual.nt.model")',
         test: 'src/examples/tabachnick.webr.test.ts',
+      },
+      {
+        citation:
+          'Raykov & Marcoulides (2006), ch. 5 invariance over time (LISREL 8, N = 220): C2 20.310 (p .730), NCP 0 (0, 9.101), F0 0 (0, .0416), RMSEA 0 (0, .0408), p-close .981, ECVI .297 (.297, .338), model AIC 60.310 and CAIC 148.182, independence AIC 1195.363, CAIC 1234.905 and ECVI 5.458, saturated AIC 90, CAIC 287.713 and ECVI .411; with C2 below df LISREL’s ECVI truncates the NCP at 0 (the app had given (C2 + 2q)/n = .275; fixed 2026-12-21). Tabachnick & Fidell Table 14.13 adds F0 .161 (.0503, .317) and the independence and saturated rows',
+        test: 'src/examples/raykov2006.webr.test.ts',
       },
     ],
     alternatives:

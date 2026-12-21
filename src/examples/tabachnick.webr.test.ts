@@ -1,6 +1,7 @@
 // Tabachnick & Fidell, Using Multivariate Statistics: the examples (tabachnick.ts) on the book's own SPSS files (read
 // by R; the tests read them from the cache that npm run data:fetch fills) against the output the book prints.
 
+import { hoelterCn, incrementalIndices } from '../components/results/CbTabs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { estimateCb, type LisrelC2 } from '../engine/cbsem';
 import { toSpec } from '../model/project';
@@ -39,7 +40,7 @@ const T1415: [string, string, number, number][] = [
 ];
 
 // Table 14.13: LISREL 8's indices from the normal-theory WLS χ² (C2), as printed (RMSEA to four decimals).
-const T1413_C2: [keyof LisrelC2, number, number][] = [
+const T1413_C2: [Exclude<keyof LisrelC2, 'independence' | 'saturated'>, number, number][] = [
   ['chisq', 71.045, TOL],
   ['pvalue', 0.00454, 0.000005 + 1e-9],
   ['rmsea', 0.0612, 0.00005 + 1e-9],
@@ -54,10 +55,33 @@ const T1413_C2: [keyof LisrelC2, number, number][] = [
   ['ecvi', 0.673, TOL],
   ['ecviLow', 0.562, TOL],
   ['ecviHigh', 0.829, TOL],
+  ['f0', 0.161, TOL],
+  ['f0Low', 0.0503, 0.00005 + 1e-9],
+  ['f0High', 0.317, TOL],
 ];
 const checkC2 = (c2: LisrelC2 | undefined, who: string) => {
   expect(c2, `${who}: C2`).toBeDefined();
   for (const [k, v, tol] of T1413_C2) near(`${k} (C2, ${who})`, c2![k], v, tol);
+  // The independence and saturated models' AIC, CAIC and ECVI.
+  near(`independence AIC (${who})`, c2!.independence!.aic, 538.237, TOL);
+  near(`independence CAIC (${who})`, c2!.independence!.caic, 584.05, TOL);
+  near(`independence ECVI (${who})`, c2!.independence!.ecvi, 3.093, TOL);
+  near(`saturated AIC (${who})`, c2!.saturated.aic, 132, TOL);
+  near(`saturated CAIC (${who})`, c2!.saturated.caic, 406.876, TOL);
+  near(`saturated ECVI (${who})`, c2!.saturated.ecvi, 0.759, TOL);
+};
+// LISREL's NFI and PNFI, from the minimum fit function χ² and the independence model's.
+const checkPnfi = (
+  fit: { chisq: number; df: number; baselineChisq: number; baselineDf: number },
+  who: string,
+) => {
+  const idx = incrementalIndices(fit)!;
+  near(`NFI (${who})`, idx.nfi, 0.864, TOL);
+  near(`PNFI (${who})`, idx.pnfi, 0.675, TOL);
+  near(`IFI (${who})`, idx.ifi, 0.942, TOL);
+  near(`RFI (${who})`, idx.rfi, 0.826, TOL);
+  // LISREL's Critical N: Hoelter's CN at α = .01.
+  near(`CN (${who})`, hoelterCn(fit.chisq, fit.df, 175, 0.01)!, 168.123, 0.005);
 };
 
 describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)', () => {
@@ -92,6 +116,7 @@ describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)',
       near(`SE of ${lhs} =~ ${rhs}`, e!.se!, se, TOL);
     }
     checkC2(r.fit.c2, 'lavaan');
+    checkPnfi(r.fit, 'lavaan');
     // The exported script reports C2 with lavaan's own test.
     const script = await rScript(
       'ps_cb',
@@ -120,6 +145,7 @@ describe('Tabachnick & Fidell, chapter 14: two-factor CFA of the WISC (LISREL)',
       near(`SE of ${lhs} =~ ${rhs}`, e!.se!, se, TOL);
     }
     checkC2(r.fit.c2, 'built-in');
+    checkPnfi(r.fit, 'built-in');
     // Every fit measure as lavaan's with likelihood = "wishart" (RMSEA, the log-likelihood and AIC/BIC included).
     const l = await estimateCbLavaan(data, spec, 'casewise', 'ML', 'product');
     for (const k of [

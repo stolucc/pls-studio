@@ -3,6 +3,7 @@
 // models from the book's printed covariance matrices, fitted by ML with EQS's N − 1 (the Wishart likelihood):
 // the 8-variable CFA of ch. 4 (N = 250), the structural regression model of ch. 5 (N = 220) and the latent change
 // model with means of ch. 13 (N = 161). Run with npm run test:webr.
+import { hoelterCn, incrementalIndices } from '../components/results/CbTabs';
 import { afterAll, beforeAll, it } from 'vitest';
 import type { Dataset, ModelSpec } from '../engine/types';
 import { makeCovariancesExplicit, toSpec } from '../model/project';
@@ -36,6 +37,15 @@ const CH4 = [
   0.39, 0.62,
 ];
 
+// Ch. 5's covariance matrix (lower triangle): IND1–IND3, FR11–FR13, FR21–FR23 (here i, a, b).
+const CH5 = [
+  56.21, 31.55, 75.55, 23.27, 28.3, 44.45, 24.48, 32.24, 22.56, 84.64, 22.51, 29.54, 20.61, 57.61,
+  78.93, 22.65, 27.56, 15.33, 53.57, 49.27, 73.76, 33.24, 46.49, 31.44, 67.81, 54.76, 54.58, 141.77,
+  32.56, 40.37, 25.58, 55.82, 52.33, 47.74, 98.62, 117.33, 30.32, 40.44, 27.69, 54.78, 53.44, 59.52,
+  96.95, 84.87, 106.35,
+];
+const CH5_NAMES = ['i1', 'i2', 'i3', 'a1', 'a2', 'a3', 'b1', 'b2', 'b3'];
+
 function specOf(syntax: string): ModelSpec {
   const spec = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
   return { ...spec, likelihood: 'wishart' };
@@ -62,12 +72,7 @@ it('ch. 4 CFA: ML χ² 20.581 on 17 df, RLS χ² 18.891 and EQS’s AIC and CAIC
 
 it('ch. 5 structural regression model: RLS χ² 48.276', async () => {
   const names = ['i1', 'i2', 'i3', 'a1', 'a2', 'a3', 'b1', 'b2', 'b3'];
-  const lower = [
-    56.21, 31.55, 75.55, 23.27, 28.3, 44.45, 24.48, 32.24, 22.56, 84.64, 22.51, 29.54, 20.61, 57.61,
-    78.93, 22.65, 27.56, 15.33, 53.57, 49.27, 73.76, 33.24, 46.49, 31.44, 67.81, 54.76, 54.58,
-    141.77, 32.56, 40.37, 25.58, 55.82, 52.33, 47.74, 98.62, 117.33, 30.32, 40.44, 27.69, 54.78,
-    53.44, 59.52, 96.95, 84.87, 106.35,
-  ];
+  const lower = CH5;
   const data: Dataset = { names, cols: [], moments: { S: full(lower, 9), n: 220 } };
   const spec = specOf(
     [
@@ -210,4 +215,71 @@ it('ch. 4: tau-equivalence by equality constraints, EQS’s χ² 25.74 and 28.56
   near('SE of residual M2', at('M2', '~~', 'M2').se!, 0.035, T2);
   near('SE of residual S1', at('S1', '~~', 'S1').se!, 0.03, T2);
   near('SE of residual S2', at('S2', '~~', 'S2').se!, 0.032, T2);
+}, 300_000);
+
+it('ch. 5: the FR13–FR23 error covariance (EQS) and loadings equal over time (LISREL’s full fit list)', async () => {
+  const data: Dataset = { names: CH5_NAMES, cols: [], moments: { S: full(CH5, 9), n: 220 } };
+  const base = ['F1 =~ i1 + i2 + i3', 'F2 ~ F1', 'F3 ~ F1 + F2', 'a3 ~~ b3'];
+  const m1 = await estimateCbLavaan(
+    data,
+    specOf([...base, 'F2 =~ a1 + a2 + a3', 'F3 =~ b1 + b2 + b3'].join('\n')),
+    'casewise',
+    'ML',
+  );
+  // EQS, p. 159
+  same('EQS: df', m1.fit.df, 23);
+  near('EQS: χ²', m1.fit.chisq, 20.552, 0.0005 + 1e-9);
+  near('EQS: p', m1.fit.pvalue, 0.6084, 0.00005 + 1e-9);
+  near('EQS: RLS χ²', m1.fit.rlsChisq!, 20.011, 0.0005 + 1e-9);
+  near('EQS: independence χ²', m1.fit.baselineChisq, 1177.363, 0.0005 + 1e-9);
+  near('EQS: model AIC', m1.fit.eqsAic!, -25.44764, 0.00005);
+  near('EQS: model CAIC', m1.fit.eqsCaic!, -126.50107, 0.00005);
+  near('EQS: independence AIC', m1.fit.eqsBaselineAic!, 1105.36278, 0.0005);
+  near('EQS: independence CAIC', m1.fit.eqsBaselineCaic!, 947.19219, 0.0005);
+  near('EQS: NNFI', m1.fit.tli, 1.003, 0.0005 + 1e-9);
+  near('EQS: CFI', m1.fit.cfi, 1, 0.0005 + 1e-9);
+  // LISREL, pp. 170–171: FR12 = FR22 and FR13 = FR23
+  const m2 = await estimateCbLavaan(
+    data,
+    {
+      ...specOf([...base, 'F2 =~ a1 + l2*a2 + l3*a3', 'F3 =~ b1 + l2*b2 + l3*b3'].join('\n')),
+      lisrelC2: true,
+    },
+    'casewise',
+    'ML',
+  );
+  const f = m2.fit;
+  same('LISREL: df', f.df, 25);
+  near('LISREL: minimum fit function χ²', f.chisq, 20.937, 0.0005 + 1e-9);
+  near('LISREL: p', f.pvalue, 0.696, 0.0005 + 1e-9);
+  near('LISREL: NT WLS χ² (C2)', f.c2!.chisq, 20.31, 0.0005 + 1e-9);
+  near('LISREL: p (C2)', f.c2!.pvalue, 0.73, 0.0005 + 1e-9);
+  near('LISREL: NCP', f.c2!.ncp, 0, 1e-9);
+  near('LISREL: NCP 90% upper', f.c2!.ncpHigh, 9.101, 0.0005 + 1e-9);
+  near('LISREL: RMSEA', f.c2!.rmsea, 0, 1e-9);
+  near('LISREL: RMSEA 90% upper', f.c2!.rmseaHigh, 0.0408, 0.00005 + 1e-9);
+  near('LISREL: p (close fit)', f.c2!.rmseaP, 0.981, 0.0005 + 1e-9);
+  near('LISREL: ECVI', f.c2!.ecvi, 0.297, 0.0005 + 1e-9);
+  near('LISREL: ECVI 90% lower', f.c2!.ecviLow, 0.297, 0.0005 + 1e-9);
+  near('LISREL: ECVI 90% upper', f.c2!.ecviHigh, 0.338, 0.0005 + 1e-9);
+  near('LISREL: model AIC', f.c2!.aic, 60.31, 0.0005 + 1e-9);
+  near('LISREL: model CAIC', f.c2!.caic, 148.182, 0.0005 + 1e-9);
+  near('LISREL: independence χ²', f.baselineChisq, 1177.363, 0.0005 + 1e-9);
+  near('LISREL: F0', f.c2!.f0, 0, 1e-9);
+  near('LISREL: F0 90% upper', f.c2!.f0High, 0.0416, 0.00005 + 1e-9);
+  near('LISREL: independence AIC', f.c2!.independence!.aic, 1195.363, 0.0005 + 1e-9);
+  near('LISREL: independence CAIC', f.c2!.independence!.caic, 1234.905, 0.0005 + 1e-9);
+  near('LISREL: independence ECVI', f.c2!.independence!.ecvi, 5.458, 0.0005 + 1e-9);
+  near('LISREL: saturated AIC', f.c2!.saturated.aic, 90, 0.0005 + 1e-9);
+  near('LISREL: saturated CAIC', f.c2!.saturated.caic, 287.713, 0.0005 + 1e-9);
+  near('LISREL: saturated ECVI', f.c2!.saturated.ecvi, 0.411, 0.0005 + 1e-9);
+  const idx = incrementalIndices(f)!;
+  near('LISREL: NFI', idx.nfi, 0.982, 0.0005 + 1e-9);
+  near('LISREL: PNFI', idx.pnfi, 0.682, 0.0005 + 1e-9);
+  near('LISREL: IFI', idx.ifi, 1.004, 0.0005 + 1e-9);
+  near('LISREL: RFI', idx.rfi, 0.974, 0.0005 + 1e-9);
+  // LISREL's "Critical N" is Hoelter's CN at α = .01 (it also matches Tabachnick & Fidell's 141.770 and 168.123).
+  near('LISREL: CN', hoelterCn(f.chisq, f.df, 220, 0.01)!, 464.534, 0.05);
+  near('LISREL: NNFI', f.tli, 1.005, 0.0005 + 1e-9);
+  near('LISREL: CFI', f.cfi, 1, 0.0005 + 1e-9);
 }, 300_000);

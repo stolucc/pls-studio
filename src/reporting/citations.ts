@@ -777,6 +777,21 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1037/0033-2909.88.3.588',
       }),
   },
+  mulaik1989: {
+    cite: 'Mulaik et al., 1989',
+    entry: () =>
+      art({
+        author:
+          'Mulaik, Stanley A. and James, Lawrence R. and Van Alstine, Judith and Bennett, Nathan and Lind, Sherri and Stilwell, C. Dean',
+        title: 'Evaluation of goodness-of-fit indices for structural equation models',
+        journal: 'Psychological Bulletin',
+        year: '1989',
+        volume: '105',
+        number: '3',
+        pages: '430--445',
+        doi: '10.1037/0033-2909.105.3.430',
+      }),
+  },
   bollen1986: {
     cite: 'Bollen, 1986',
     entry: () =>
