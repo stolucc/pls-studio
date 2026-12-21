@@ -1635,7 +1635,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:constraints': {
     title: 'Equality constraints, defined parameters',
-    features: ['rengine/constraints'],
+    features: ['rengine/constraints', 'examples/raykov2006'],
   },
   'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
   'model:cbsem:fixedValues': {

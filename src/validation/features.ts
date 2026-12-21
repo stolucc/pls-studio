@@ -892,7 +892,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'examples/raykov2006': {
     title:
-      'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ² for a CFA, a structural regression model and a latent change model with means',
+      'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ², AIC and CAIC, Cronbach’s α, and tau-equivalence by equality constraints (EQS and Mplus)',
     method: 'CB-SEM',
     level: 'published',
     packages: ['lavaan'],

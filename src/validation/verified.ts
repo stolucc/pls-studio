@@ -1658,6 +1658,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
   },
+  'model:cbsem:constraints': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4 (N = 250): tau-equivalence by equal loadings, EQS χ² 25.74 on 19 df (Ability) and 28.56 on 21 df (and Motivation); the last model in Mplus, χ² 28.713 on 22 df, log-likelihood −1857.682, AIC 3743.364, BIC 3792.664, RMSEA .035, common loadings .546, .563, .623, factor correlations .640, .275, .683 and residual variances (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
+  },
   'model:missing:fiml': {
     verified: [
       {

@@ -156,3 +156,51 @@ it('ch. 4: Cronbach’s α .835 of the eight items (EQS), from data with the pri
   const r = await reliabilityR(data, { type: 'scale', vars: names, confidence: 0.95 });
   near('α', r.alpha!, 0.835, 0.0005 + 1e-9);
 }, 300_000);
+
+const ABILITY_TAU = 'F1 =~ a*A1 + a*A2 + a*A3';
+const MOTIVATION_TAU = 'F2 =~ b*M1 + b*M2 + b*M3';
+const ASPIRATION_TAU = 'F3 =~ c*S1 + c*S2';
+
+it('ch. 4: tau-equivalence by equality constraints, EQS’s χ² 25.74 and 28.56 and Mplus’s final model', async () => {
+  const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
+  const data: Dataset = { names, cols: [], moments: { S: full(CH4, 8), n: 250 } };
+  // (equal loadings with the factor's variance free: the same fit as equal loadings with the variance at 1)
+  const m1 = await estimateCbLavaan(
+    data,
+    specOf([ABILITY_TAU, 'F2 =~ M1 + M2 + M3', 'F3 =~ S1 + S2'].join('\n')),
+    'casewise',
+    'ML',
+  );
+  same('Ability tau-equivalent: df', m1.fit.df, 19);
+  near('Ability tau-equivalent: χ² (EQS)', m1.fit.chisq, 25.74, 0.005 + 0.003);
+  const m2 = await estimateCbLavaan(
+    data,
+    specOf([ABILITY_TAU, MOTIVATION_TAU, 'F3 =~ S1 + S2'].join('\n')),
+    'casewise',
+    'ML',
+  );
+  same('and Motivation: df', m2.fit.df, 21);
+  near('and Motivation: χ² (EQS)', m2.fit.chisq, 28.56, 0.005 + 0.003);
+  // The last model in Mplus (ML with N): χ² 28.713 on 22 df
+  const syntax = [ABILITY_TAU, MOTIVATION_TAU, ASPIRATION_TAU].join('\n');
+  const spec = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
+  const m3 = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+  same('all three: df', m3.fit.df, 22);
+  near('all three: χ² (Mplus)', m3.fit.chisq, 28.713, 0.003);
+  near('baseline χ²', m3.fit.baselineChisq!, 804.276, 0.05);
+  near('log-likelihood H0', m3.fit.logl!, -1857.682, 0.01);
+  near('AIC', m3.fit.aic!, 3743.364, 0.02);
+  near('BIC', m3.fit.bic!, 3792.664, 0.02);
+  near('RMSEA', m3.fit.rmsea, 0.035, 0.0005 + 1e-9);
+  const at = (lhs: string, op: string, rhs: string) =>
+    m3.estimates.find((e) => e.lhs === lhs && e.op === op && e.rhs === rhs)!;
+  // the common loading (variance at 1) = the factor's SD (loadings at 1)
+  near('Ability loading', Math.sqrt(at('F1', '~~', 'F1').est), 0.546, 0.0005 + 0.0005);
+  near('Motivation loading', Math.sqrt(at('F2', '~~', 'F2').est), 0.563, 0.0005 + 0.0005);
+  near('Aspiration loading', Math.sqrt(at('F3', '~~', 'F3').est), 0.623, 0.0005 + 0.0005);
+  near('F1 with F2', at('F1', '~~', 'F2').std!, 0.64, 0.0005 + 0.0005);
+  near('F1 with F3', at('F1', '~~', 'F3').std!, 0.275, 0.0005 + 0.0005);
+  near('F2 with F3', at('F2', '~~', 'F3').std!, 0.683, 0.0005 + 0.0005);
+  near('residual A1', at('A1', '~~', 'A1').est, 0.172, 0.0005 + 0.0005);
+  near('residual S2', at('S2', '~~', 'S2').est, 0.226, 0.0005 + 0.0005);
+}, 300_000);

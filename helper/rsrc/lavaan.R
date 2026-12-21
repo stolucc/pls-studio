@@ -26,6 +26,11 @@ ps_marked <- function(v, fixed = list(), labels = list(), free_first = FALSE, la
   if (isTRUE(free_first) && is.null(fixed[[v[1]]]) && nzchar(pre[1])) {
     return(paste(c(paste0("NA*", v[1]), paste0(pre, v)), collapse = " + "))
   }
+  # (a labelled marker is written twice too, 1* fixes it and the label names it: other loadings with the same label
+  # are then held at its 1, as lavaan reads a*y1 + a*y2 + a*y3 with y1 the marker, and defined parameters can use it)
+  if (!isTRUE(free_first) && is.null(fixed[[v[1]]]) && is.null(group_values[[v[1]]]) && !is.null(labels[[v[1]]])) {
+    return(paste(c(paste0("1*", v[1]), paste0(pre, v)), collapse = " + "))
+  }
   if (!nzchar(pre[1])) {
     pre[1] <- if (isTRUE(free_first)) "NA*" else "1*"
   }
@@ -870,12 +875,11 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
           stop("A loading has both a value per group and a fixed value or label.")
         }
       }
-      # The marker's 1 is fixed: a label on it would have no effect. With the scale from the variance, there is no marker.
+      # With the scale from the variance there is no marker; a label on the marker names its 1 (ps_marked).
       by_variance <- identical(cons[[j]]$scaling, "variance")
       if (!is.null(cons[[j]]$scaling) && !by_variance) {
         stop("Invalid factor scaling in the request.")
       }
-      if (!by_variance && !isTRUE(cons[[j]]$markerFree)) ll <- ll[names(ll) != n$inds[[j]][1]]
       labels <- setNames(ll, unname(n$iv[names(ll)]))
       group_values <- setNames(lg, unname(n$iv[names(lg)]))
       for (iv in names(group_values)) by_group_free(lname[[j]], "=~", iv)
