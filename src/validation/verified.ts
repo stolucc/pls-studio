@@ -1466,6 +1466,26 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:quadratic': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2, nonlinear effects: the quadratic effect of CUSA on CUSL, two-stage, path weighting, mean replacement, CUSL = 0.467 · CUSA − 0.046 · CUSA² (Exhibit 2.23) (seminr) (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Two-stage (the default), orthogonalising and product-indicator terms, as for interactions. cSEM squares the construct scores within its own estimation: .4654 and −.0462 on the same model. The book’s bootstrap p (.055) and BCa interval (−.093, .001) come from random resamples and are not checked.',
+  },
+  'builtin:quadratic': {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: CUSA → CUSL .467 and CUSA² → CUSL −.046, two-stage, the built-in engine (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kripp': {
     verified: [
       {

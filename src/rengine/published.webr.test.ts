@@ -283,6 +283,36 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
     }, 600_000);
   });
 
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2, section on nonlinear
+  // effects: the quadratic effect of CUSA on CUSL, two-stage and standardised, path weighting, mean
+  // replacement: "CUSL = 0.467 · CUSA − 0.046 CUSA²" (Exhibit 2.23).
+  describe.each(ENGINES)('quadratic effect, %s', (engine) => {
+    it('reproduces the linear and quadratic effects of Advanced Issues chapter 2', async () => {
+      const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+      const base = toSpec(exampleModel(ex));
+      const spec: ModelSpec = {
+        ...base,
+        moderations: [{ from: 'CUSA', moderator: 'CUSA', to: 'CUSL', method: 'two_stage' }],
+      };
+      const r = await estimate(engine, data, spec, options('path'));
+      expect(r.n).toBe(344);
+      const c = checks(r);
+      const m = r.moderations.find((x) => x.from === 'CUSA' && x.moderator === 'CUSA');
+      expect(m, 'the CUSA × CUSA term').toBeDefined();
+      const quad = r.pathCoef[m!.construct][c.at('CUSL')];
+      if (engine === 'cSEM') {
+        // cSEM forms the square of the construct scores within its own estimation (no two-stage approach):
+        // .4654 and −.0462, the quadratic effect as printed, the linear one .002 lower.
+        expect(m!.method).toBe('csem_scores');
+        expect(r.pathCoef[c.at('CUSA')][c.at('CUSL')]).toBeCloseTo(0.4654, 4);
+        printed(quad, -0.046, 'CUSA² -> CUSL');
+      } else {
+        c.paths({ 'CUSA -> CUSL': 0.467 });
+        printed(quad, -0.046, 'CUSA² -> CUSL');
+      }
+    }, 600_000);
+  });
+
   // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, ch. 2: corporate reputation (REPU) as a
   // higher-order construct of COMP and LIKE by repeated indicators, the factor weighting scheme (SmartPLS 3).
   describe.each(['seminr', 'cSEM'] as const)(

@@ -1377,7 +1377,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:pls:quadratic': {
     title: 'Quadratic effects',
-    features: ['rengine/quadratic'],
+    features: ['rengine/quadratic', 'rengine/published::quadratic effect'],
     note: 'Recovery of a known curvature, and the R engine against the built-in.',
   },
   'model:pls:interaction': {
@@ -1759,7 +1759,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:quadratic': {
     title: 'Quadratic effects',
-    features: ['engine/quadratic', 'rengine/quadratic'],
+    features: ['engine/quadratic', 'rengine/quadratic', 'rengine/published::quadratic effect'],
   },
   'builtin:categorical': {
     title: 'Categorical exogenous variables (dummy composites)',
