@@ -223,6 +223,8 @@ export interface FimixInput {
   nrep: number;
   seed: number;
   intercepts: boolean;
+  /** flexmix's conventions (default) or SmartPLS 3's: scores standardised with n, ML error variances. */
+  convention?: 'flexmix' | 'smartpls';
 }
 export interface FimixModel {
   k: number;

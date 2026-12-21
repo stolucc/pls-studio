@@ -1180,6 +1180,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Type III (SPSS and SAS GLM’s default; car::Anova SSCP matrices, own test statistics checked against summary.manova and car) and type I (summary.manova) both offered, added 2026-12-19; earlier cards stay type I. Not offered: McKeon’s F for the Hotelling–Lawley trace (SAS; the app gives SPSS’s and R’s), stepdown analysis (Roy–Bargmann).',
   },
+  fimix: {
+    verified: [
+      {
+        citation:
+          'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5: FIMIX-PLS of the extended corporate reputation model on the 336 complete cases, the one-segment solution of Exhibit 5.10 (LnL −1,406.86, 17 parameters, AIC 2,847.72, AIC3 2,864.72, AIC4 2,881.72, BIC 2,912.61, CAIC 2,929.61, MDL5 3,308.18) with the card’s SmartPLS conventions, and Exhibit 5.15’s full-data paths (added 2026-12-21)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Conventions: flexmix (default; scores standardised with n − 1, error variances Σwr² / mean(w) / (n − p)) or as SmartPLS 3 (scores standardised with n, the weighted ML error variance Σwr² / Σw of Hahn et al.’s M-step); flexmix’s give LnL −1,404.89 for the printed −1,406.86. Solutions with two or more segments start at random (the book says readers’ values will differ) and are not compared; their criteria use the same formulas, which reproduce every value of Exhibit 5.10 from its LnL with (K − 1) + 17K parameters.',
+  },
   mga: {
     verified: [
       {

@@ -1105,7 +1105,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   minsample: ex('seminr-corprep-minsample'),
   rebus: { features: ['rengine/segment::REBUS'] },
   pathmox: ft('rengine/pathmox'),
-  fimix: ft('rengine/fimix'),
+  fimix: {
+    features: ['rengine/fimix', 'rengine/published::one-segment FIMIX-PLS'],
+  },
   pos: {
     examples: ['plspm-pos'],
     features: ['rengine/pos'],

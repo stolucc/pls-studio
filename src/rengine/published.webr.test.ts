@@ -30,6 +30,7 @@ import { ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
 import { ctaR, groupsR } from './plsx';
+import { fimixR } from './segment';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -585,6 +586,58 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
     printed(like[0], 0.204, 'cSEM LIKE → CUSL, group 1');
     printed(like[1], 0.425, 'cSEM LIKE → CUSL, group 2');
     printed(c.micom.variance.statistic.QUAL, 0.158, 'cSEM variance QUAL');
+  }, 900_000);
+
+  // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5: FIMIX-PLS of
+  // the extended model on the 336 cases left after casewise deletion. FIMIX starts at random, so
+  // only the one-segment solution is deterministic: Exhibit 5.10's LnL −1,406.86 with 17 parameters
+  // (13 paths and 4 residual variances) and its criteria, with the card's SmartPLS conventions;
+  // Exhibit 5.15's full-data paths.
+  it('reproduces the one-segment FIMIX-PLS fit and the full-data paths (Advanced Issues chapter 5)', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+    const spec = toSpec(exampleModel(ex));
+    const casewise = { ...options('path'), missing: 'casewise' as const };
+    const fx = { classes: [1], nrep: 1, seed: 1, intercepts: false };
+    const r = await fimixR(data, spec, casewise, { ...fx, convention: 'smartpls' });
+    expect(r.n).toBe(336);
+    const one = r.models.find((m) => m.k === 1)!.criteria;
+    expect(one.npar).toBe(17);
+    const exhibit510 = {
+      logLik: -1406.86,
+      AIC: 2847.72,
+      AIC3: 2864.72,
+      AIC4: 2881.72,
+      BIC: 2912.61,
+      CAIC: 2929.61,
+      MDL5: 3308.18,
+    };
+    for (const [k, v] of Object.entries(exhibit510)) {
+      expect(one[k as keyof typeof exhibit510], k).toBeCloseTo(v, 1);
+    }
+    // flexmix's conventions: scores standardised with n − 1, error variances divided by n − p.
+    const flexmix = await fimixR(data, spec, casewise, fx);
+    expect(flexmix.models[0].criteria.logLik).toBeCloseTo(-1404.891, 2);
+    const full = await estimate('cSEM', data, spec, casewise);
+    expect(full.n).toBe(336);
+    const at = (n: string) => full.constructs.indexOf(n);
+    const exhibit515: [string, string, number][] = [
+      ['ATTR', 'COMP', 0.085],
+      ['ATTR', 'LIKE', 0.159],
+      ['COMP', 'CUSA', 0.135],
+      ['COMP', 'CUSL', 0.011],
+      ['CSOR', 'COMP', 0.057],
+      ['CSOR', 'LIKE', 0.19],
+      ['CUSA', 'CUSL', 0.51],
+      ['LIKE', 'CUSA', 0.445],
+      ['LIKE', 'CUSL', 0.334],
+      ['PERF', 'COMP', 0.295],
+      ['PERF', 'LIKE', 0.116],
+      ['QUAL', 'COMP', 0.431],
+      ['QUAL', 'LIKE', 0.378],
+    ];
+    for (const [from, to, v] of exhibit515) {
+      printed(full.pathCoef[at(from)][at(to)], v, `${from} → ${to}`);
+    }
   }, 900_000);
 
   describe.each(['cSEM', 'built-in'] as const)('importance-performance map, %s', (engine) => {
