@@ -1382,6 +1382,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'reliability:kripp': {
+    verified: [
+      {
+        citation:
+          'Krippendorff (2011), Computing Krippendorff’s Alpha-Reliability, examples A–D: α = .095 (binary, two observers), .692 (nominal, two observers), and for four observers by twelve units with 7 values missing .743 nominal, .815 ordinal, .849 interval, .797 ratio (added 2026-12-21)',
+        test: 'src/examples/krippendorff.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kendallw': {
     verified: [
       {

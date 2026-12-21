@@ -321,7 +321,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kripp': {
     title: 'Krippendorff’s alpha with a bootstrap interval (irr)',
     examples: ['irr-kripp-alpha'],
-    features: ['rengine/agreement::Krippendorff'],
+    features: ['rengine/agreement::Krippendorff', 'examples/krippendorff'],
     note: 'The bootstrap over the units against a loop written in desktop R with the same seed.',
   },
   'reliability:gwet': {

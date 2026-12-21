@@ -920,6 +920,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/krippendorff': {
+    title:
+      'Krippendorff (2011): Krippendorff’s α for binary and nominal data with two observers, and for four observers with missing values at the nominal, ordinal, interval and ratio levels, on the paper’s printed data',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['irr'],
+    sources: [
+      {
+        label:
+          'Krippendorff, K. (2011). Computing Krippendorff’s Alpha-Reliability. Annenberg School for Communication, University of Pennsylvania: examples A–D (α = .095, .692; .743, .815, .849, .797)',
+        url: 'https://www.asc.upenn.edu/sites/default/files/2021-03/Computing%20Krippendorff%27s%20Alpha-Reliability.pdf',
+      },
+    ],
+  },
   'examples/raykov2006': {
     title:
       'Raykov & Marcoulides (2006): EQS’s normal-theory RLS χ², AIC and CAIC, Cronbach’s α, and tau-equivalence by equality constraints (EQS and Mplus)',
