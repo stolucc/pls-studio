@@ -483,7 +483,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'pcor:pearson': { title: 'Pearson partial correlations', features: ['rengine/pcor::pearson'] },
   'pcor:spearman': { title: 'Spearman partial correlations', features: ['rengine/pcor::spearman'] },
-  'pcor:kendall': { title: 'Kendall partial correlations', features: ['rengine/pcor::kendall'] },
+  'pcor:kendall': {
+    title: 'Kendall partial correlations',
+    features: ['rengine/pcor::kendall', 'examples/hollander::partial rank'],
+  },
   pwr: {
     examples: ['pwr-cohen'],
     features: ['rengine/cohenPower'],

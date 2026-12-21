@@ -1393,6 +1393,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Both W and the tie-corrected W are reported (Siegel 9.15 and 9.16), each with Friedman’s χ² = k(N − 1)W. Siegel’s Table 9.12 (13 judges, 20 mothers, W = .577) is not used: two of its judges’ rows are not rankings (E gives 11 twice and no 20, I gives 9 twice and no 20), so re-ranking them changes s.',
   },
+  'pcor:kendall': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), pp. 224–228: τxy.z = .63 for four subjects (eq. 9.12, A = 4, B = 0, C = 1, D = 1); Table 9.10’s twelve subjects with τxy = .67, τxz = .39, τyz = .36 (ties corrected) and τxy.z by eq. 9.13 (added 2026-12-21)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Siegel prints τxy.z = .62 for Table 9.10, from the two-decimal τs; the unrounded τb give .614, which the card reports. Siegel (p. 228) notes that the sampling distribution of τxy.z was not known; the card’s z and p are ppcor’s large-sample approximation (Kim 2015), not a test from Siegel.',
+  },
   'pwr:t1': {
     verified: [
       {

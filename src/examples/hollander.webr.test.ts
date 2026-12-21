@@ -29,6 +29,7 @@ import {
   type FreqTestInput,
   type TTestInput,
 } from '../rengine/tests';
+import { pcorR } from '../rengine/pcor';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { near, same } from '../validation/record';
 
@@ -529,4 +530,43 @@ it('Siegel (1956), Tables 9.11 and 9.13: Kendall’s W, and with Kendall’s (19
   near('Table 9.13: W uncorrected (.796)', plain.w, 0.796, 0.0005 + 1e-9);
   near('Table 9.13: W corrected for ties (.828)', corrected.w, 0.828, 0.0005 + 1e-9);
   near('Table 9.13: W corrected = 591 / (742.5 − 3 · 9.5)', corrected.w, 591 / 714, 1e-12);
+}, 300_000);
+
+it('Siegel (1956), pp. 224–228: Kendall’s partial rank correlation τxy.z', async () => {
+  const ranks = (x: number[], y: number[], z: number[]): Dataset => ({
+    names: ['X', 'Y', 'Z'],
+    cols: [x, y, z].map((c) => Float64Array.from(c)),
+  });
+  const input = { vars: ['X', 'Y'], controls: ['Z'], method: 'kendall' as const };
+  // p. 224: four subjects; Table 9.8 gives A = 4, B = 0, C = 1, D = 1, so τxy.z = 4 / √40 = .63 (eq. 9.12).
+  const four = await pcorR(ranks([3, 1, 2, 4], [2, 1, 3, 4], [1, 2, 3, 4]), input);
+  near('p. 226: τxy.z (.63)', four.pairs[0].partial.r, 0.63, 0.005 + 1e-9);
+  near(
+    'p. 226: τxy.z = (AD − BC) / √((A+B)(C+D)(A+C)(B+D))',
+    four.pairs[0].partial.r,
+    4 / Math.sqrt(40),
+    1e-12,
+  );
+  // Table 9.10: twelve subjects' ranks on social status striving (X), authoritarianism (Y) and
+  // conformity (Z, with ties). Siegel's τxy = .67, τxz = .39 and τyz = .36 (ties corrected, eq. 9.10).
+  const data = ranks(
+    [3, 4, 2, 1, 8, 11, 10, 6, 7, 12, 5, 9],
+    [2, 6, 5, 1, 10, 9, 8, 3, 4, 12, 7, 11],
+    [1.5, 1.5, 3.5, 3.5, 5, 6, 7, 8, 9, 10.5, 10.5, 12],
+  );
+  const r = await pcorR(data, input);
+  // His .62 comes from the two-decimal τs in eq. 9.13; the unrounded τs give .614.
+  const rounded = (0.67 - 0.36 * 0.39) / Math.sqrt((1 - 0.36 ** 2) * (1 - 0.39 ** 2));
+  near('p. 228: eq. 9.13 with the printed τs (.62)', rounded, 0.62, 0.005 + 1e-9);
+  // (Kendall τb of the table, as R's cor(method = "kendall") gives them)
+  const txy = 2 / 3;
+  const txz = 0.38770175;
+  const tyz = 0.35668561;
+  near(
+    'τxy.z by eq. 9.13 from the unrounded τs',
+    r.pairs[0].partial.r,
+    (txy - txz * tyz) / Math.sqrt((1 - txz ** 2) * (1 - tyz ** 2)),
+    1e-5,
+  );
+  near('τxy.z (.614)', r.pairs[0].partial.r, 0.6135709, 1e-6);
 }, 300_000);
