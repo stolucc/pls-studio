@@ -1,4 +1,5 @@
-// Tabachnick & Fidell (2013), section 13.7: principal factor extraction of five factors from the 44 Bem Sex Role
+// Tabachnick & Fidell (2013), section 13.4.6: the small-sample example (Tables 13.2, 13.5, 13.6: four variables, two
+// principal factors, varimax), and section 13.7: principal factor extraction of five factors from the 44 Bem Sex Role
 // Inventory items of 340 women, varimax rotation, against the SAS FACTOR output of Tables 13.12, 13.15 and 13.16.
 // The book's data file is downloaded at use (examples/remote); the 11 outliers it deletes are coded in its DUMMY.
 //
@@ -16,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TABACHNICK_FACTOR } from '../examples/remote/source';
 import { exampleTestData } from '../examples/testData';
 import { PACKAGE_EXAMPLES, panelPreset } from '../examples/packages';
+import type { Dataset } from '../engine/types';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { against, example as exampleCheck, near, same } from '../validation/record';
 import { efaR } from './efa';
@@ -184,6 +186,59 @@ describe('Tabachnick & Fidell (2013), section 13.7: principal factors and varima
     const ex = PACKAGE_EXAMPLES.find((e) => e.id === ID)!;
     await expect(efaR(exampleTestData(ex)!, design({ rotation: 'promax' }), 1)).rejects.toThrow(
       'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.',
+    );
+  }, 300_000);
+});
+
+describe('Tabachnick & Fidell (2013), section 13.4.6: the small-sample example (SPSS and SAS FACTOR, Tables 13.5 and 13.6)', () => {
+  // Table 13.2: five skiers' ratings of cost, lift lines, snow depth and powder.
+  const data: Dataset = {
+    names: ['COST', 'LIFT', 'DEPTH', 'POWDER'],
+    cols: [
+      [32, 61, 59, 36, 62],
+      [64, 37, 40, 62, 46],
+      [65, 62, 45, 34, 43],
+      [67, 65, 43, 35, 40],
+    ].map((x) => Float64Array.from(x)),
+  };
+  const small: EfaDesign = {
+    ...DEFAULT_EFA,
+    vars: ['COST', 'LIFT', 'DEPTH', 'POWDER'],
+    method: 'pa',
+    criterion: 'fixed',
+    nfactors: 2,
+    rotation: 'varimax',
+    missing: 'listwise',
+    parallel: 0,
+    threshold: 0,
+    convention: 'SAS',
+  };
+  it('principal axis factoring with varimax: communalities, unrotated and rotated loadings, every printed digit', async () => {
+    const r = await efaR(data, small, 1);
+    // Table 13.5, Initial Eigenvalues (of the correlation matrix): 2.016, 1.942, .038, .004
+    [2.016, 1.942, 0.038, 0.004].forEach((e, i) =>
+      near(`eigenvalue ${i + 1}`, r.eigenvalues[i], e, 0.0005 + 1e-9),
+    );
+    // Table 13.6: final communalities (SAS, 8 digits) and the variance of each rotated factor.
+    [0.96982841, 0.95972502, 0.98877384, 0.9957417].forEach((h, i) =>
+      near(`communality ${data.names[i]}`, r.communality[i], h, 5e-8),
+    );
+    near('variance of rotated factor 1', r.ssLoadings[0], 1.9946455, 5e-7);
+    near('variance of rotated factor 2', r.ssLoadings[1], 1.9194235, 5e-7);
+    // Table 13.6, Rotated Factor Pattern (each factor's sign as printed).
+    const rotated = [
+      [-0.08591, 0.98104],
+      [-0.071, -0.97708],
+      [0.99403, 0.02588],
+      [0.99706, -0.04028],
+    ];
+    const sign = [0, 1].map((j) =>
+      Math.sign(rotated.reduce((a, row, i) => a + row[j] * r.loadings[i][j], 0)),
+    );
+    rotated.forEach((row, i) =>
+      row.forEach((x, j) =>
+        near(`${data.names[i]} on factor ${j + 1}`, sign[j] * r.loadings[i][j], x, 5e-6),
+      ),
     );
   }, 300_000);
 });

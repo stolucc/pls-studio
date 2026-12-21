@@ -333,6 +333,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 13.15: communalities of principal factor extraction (printed, SAS FACTOR)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Tables 13.2, 13.5 and 13.6 (the five skiers, four variables, two factors): the eigenvalues of the correlation matrix (SPSS, 2.016 … .004), the iterated communalities .96982841 … .9957417, the rotated factors’ variances 1.9946455 and 1.9194235 and every varimax loading (SAS FACTOR, 5 decimals) (added 2026-12-21)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
     ],
   },
   'efa:ml': {
@@ -360,6 +365,11 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Tables 13.15 and 13.16: communalities and rotated loadings (printed, SAS FACTOR)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Table 13.6: the small-sample example’s communalities and varimax loadings, every printed digit (SAS FACTOR, method = prinit) (added 2026-12-21)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
     ],
