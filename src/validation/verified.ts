@@ -940,6 +940,20 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:plsApproach:PLS-PM': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, chapters 4 and 6, and Monecke & Leisch (2012), JSS 48(3): the default PLS path modelling approach (seminr, semPLS)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+      {
+        citation:
+          'Rigdon (2013), in Hancock & Mueller (eds.), SEM: A Second Course, 2nd ed., Tables 3.3 to 3.5 (SmartPLS 2, path weighting): Mode A and Mode B weights, loadings, paths and R², the built-in engine (linked 2026-12-21: the same checks as model:pls)',
+        test: 'src/examples/rigdon2013.webr.test.ts',
+      },
+    ],
+  },
   'model:miiv': {
     verified: [
       {
