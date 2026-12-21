@@ -183,6 +183,18 @@ describe('basic-statistics cards', () => {
       }),
     );
   });
+  it('Kruskal–Wallis’s exact p: parsed, and fingerprinted only with one factor and no covariates', () => {
+    const base = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'] })!;
+    expect(base.kruskalExact).toBeUndefined();
+    const o = anovaAnalysis.parseOptions({ dependent: 'y', factors: ['g'], kruskalExact: true })!;
+    expect(o.kruskalExact).toBe(true);
+    const fp = (x: typeof o) => anovaAnalysis.fingerprint(x, ctx);
+    expect(fp(o)).not.toBe(fp(base));
+    const two = { ...base, factors: ['g', 'h'] };
+    expect(fp({ ...two, kruskalExact: true })).toBe(fp(two));
+    const withCov = { ...base, covariates: ['x'] };
+    expect(fp({ ...withCov, kruskalExact: true })).toBe(fp(withCov));
+  });
   it('the rank test’s p-value and Hodges–Lehmann options: parsed, fingerprinted only with the rank test', () => {
     const base = ttestAnalysis.parseOptions({ type: 'one', vars: ['y'], rank: true })!;
     expect(base.rankP).toBeUndefined();

@@ -143,6 +143,8 @@ export interface AnovaInput {
   seed?: number;
   /** One factor: the adjustment of Dunn's comparisons (absent: Holm). */
   adjust?: PAdjust;
+  /** One factor: Kruskal–Wallis's exact p too (every assignment of the ranks; up to a million). */
+  kruskalExact?: boolean;
   /** Estimated marginal means, post hoc tests, simple effects, contrasts (emmeans); absent: none. */
   emm?: EmmOptions | null;
   /** Robust ANOVA on trimmed means (one or two factors), permutation test (one factor); absent: none. */
@@ -182,6 +184,8 @@ export interface AnovaResult {
   /** One factor: why Welch's ANOVA was not run (a group with fewer than two cases); absent or null: it was. */
   welchUnavailable?: string | null;
   kruskal: HTest | null;
+  /** Kruskal–Wallis's exact p (NA above a million assignments) and the number of assignments. */
+  kruskalExact?: { p: number | null; arrangements: number } | null;
   tukey: { comparison: string; diff: number; ciLow: number; ciHigh: number; p: number }[] | null;
   /** One factor: pairwise Wilcoxon rank-sum tests after Kruskal-Wallis, p adjusted by Holm (absent in results from before they were added). */
   pairwiseRank?: { comparison: string; pHolm: number }[] | null;

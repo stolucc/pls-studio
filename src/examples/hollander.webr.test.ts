@@ -4,17 +4,22 @@
 // interval (.699, .972), exact one-sided P .0002). Ch. 3, Wilcoxon's signed-rank test of the Hamilton scale
 // (Examples 3.1, 3.3, 3.4: T+ = 5, exact P .02, T* = −2.07 with P .0192, Hodges–Lehmann −.460, exact 96% interval
 // (−.786, −.010)); ch. 4, the rank-sum test of the chorioamnion data (Examples 4.1, 4.3, 4.4: two-sided exact P .2544,
-// one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
+// one-sided .127, W* = −1.225 with P .110, Hodges–Lehmann −.305, exact 96% interval (−.76, .15)). Ch. 6,
+// Kruskal–Wallis on the mucociliary clearance data (Example 6.1: H = .771, χ² P .68, exact P .7108); ch. 7,
+// Friedman's test with ties on the rounding-first-base times (Example 7.1: S = 11.1, P .0039). Ch. 8: Kendall's τ on the canned tuna data (Example 8.1, Table 8.1: K = 16, τ = 16/36, exact
 // one-sided P .060, the large-sample K* = 1.67) and Spearman's rs with ties on the cirrhosis data (Example 8.5,
 // Table 8.9: rs = .700 by the ties-corrected formula, rs* = √6 · .700 = 1.71, P .0436; cor.test's t approximation
 // prints P = 0.03996). Run with npm run test:webr.
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import {
+  anovaR,
+  anovaScriptR,
   correlationR,
   correlationScriptR,
   freqTestR,
   freqTestScriptR,
+  rmAnovaR,
   ttestR,
   ttestScriptR,
   type CorrelationInput,
@@ -324,4 +329,72 @@ it('ch. 3: the signed-rank test of paired data, exact and large-sample, with Hod
   expect(corrected.rows[0].rankExact ?? null).toBeNull();
   const script = await ttestScriptR(data, { ...paired, rankP: 'normal', rankCi: true });
   expect(script).toContain('exact = FALSE, correct = FALSE, conf.int = TRUE, conf.level = 0.95');
+}, 300_000);
+
+it('ch. 6: Kruskal–Wallis, by χ² and exactly (Example 6.1)', async () => {
+  // Table 6.1: normal subjects, obstructive airway disease, asbestosis.
+  const y = [2.9, 3.0, 2.5, 2.6, 3.2, 3.8, 2.7, 4.0, 2.4, 2.8, 3.4, 3.7, 2.2, 2.0];
+  const g = [1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3];
+  const data: Dataset = { names: ['y', 'g'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  const input = {
+    dependent: 'y',
+    factors: ['g'],
+    covariates: [],
+    ssType: 'III' as const,
+    interactions: true,
+    confidence: 0.95,
+  };
+  const r = await anovaR(data, { ...input, kruskalExact: true });
+  near('H', r.kruskal!.stat, 0.771, 0.0005 + 1e-9);
+  near('large-sample P (.68)', r.kruskal!.p, 0.68, 0.005 + 1e-9);
+  near('exact P (pKW .7108)', r.kruskalExact!.p!, 0.7108, 0.00005 + 1e-9);
+  same('assignments 14!/(5! 4! 5!)', r.kruskalExact!.arrangements, 252252);
+  const plain = await anovaR(data, input);
+  expect(plain.kruskalExact ?? null).toBeNull();
+  const script = await anovaScriptR(data, { ...input, kruskalExact: true });
+  expect(script).toContain('kruskalExact <- local({');
+  // Above a million assignments the exact p is not computed, and the count says why.
+  const big = await anovaR(
+    {
+      names: ['y', 'g'],
+      cols: [
+        Float64Array.from({ length: 30 }, (_, i) => (i * 7) % 30),
+        Float64Array.from({ length: 30 }, (_, i) => (i % 3) + 1),
+      ],
+    },
+    { ...input, kruskalExact: true },
+  );
+  expect(big.kruskalExact!.p ?? null).toBeNull();
+  expect(big.kruskalExact!.arrangements).toBeGreaterThan(1e6);
+}, 300_000);
+
+it('ch. 7: Friedman’s test with ties (Example 7.1)', async () => {
+  // Table 7.1: round out, narrow angle, wide angle; 22 players.
+  const out = [
+    5.4, 5.85, 5.2, 5.55, 5.9, 5.45, 5.4, 5.45, 5.25, 5.85, 5.25, 5.65, 5.6, 5.05, 5.5, 5.45, 5.55,
+    5.45, 5.5, 5.65, 5.7, 6.3,
+  ];
+  const narrow = [
+    5.5, 5.7, 5.6, 5.5, 5.85, 5.55, 5.4, 5.5, 5.15, 5.8, 5.2, 5.55, 5.35, 5.0, 5.5, 5.55, 5.55, 5.5,
+    5.45, 5.6, 5.65, 6.3,
+  ];
+  const wide = [
+    5.55, 5.75, 5.5, 5.4, 5.7, 5.6, 5.35, 5.35, 5.0, 5.7, 5.1, 5.45, 5.45, 4.95, 5.4, 5.5, 5.35,
+    5.55, 5.25, 5.4, 5.55, 6.25,
+  ];
+  const data: Dataset = {
+    names: ['out', 'narrow', 'wide'],
+    cols: [Float64Array.from(out), Float64Array.from(narrow), Float64Array.from(wide)],
+  };
+  const r = await rmAnovaR(data, {
+    levels: ['out', 'narrow', 'wide'],
+    factorName: 'method',
+    between: '',
+  });
+  // S = 12[(53 − 44)² + (47 − 44)² + (32 − 44)²] / [22 · 3 · 4 − (6 + 6 + 6 + 6)/2] = 11.1, P .0039
+  near('S (ties-corrected)', r.friedman!.stat, 11.1, 0.05 + 1e-9);
+  near('S exactly 2808/252', r.friedman!.stat, 2808 / 252, 1e-9);
+  // The book's .0039 is 1 − pchisq(11.1, 2), from S rounded to 11.1; S = 11.143 gives .0038.
+  near('P (.0039 from the rounded S)', r.friedman!.p, 0.0039, 0.0001 + 1e-9);
+  near('P from S = 11.143', r.friedman!.p, 0.0038, 0.00005 + 1e-9);
 }, 300_000);

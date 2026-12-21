@@ -1135,9 +1135,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Tabachnick & Fidell (2013), Tables 6.1, 6.4 and 6.5: ANCOVA with a pretest covariate (SPSS GLM, type III): treatment SS 366.201, F 6.126; covariate SS 137.895; error SS 149.439 on 5 df; and the ANOVA without it (SS 432.889, F 4.52), every printed digit',
         test: 'src/rengine/tabachnick.webr.test.ts',
       },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 6.1 and Table 6.1: Kruskal–Wallis H = .771, large-sample p .68 and exact p .7108 over 252,252 rank splits, every printed digit',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
     ],
     alternatives:
-      'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7).',
+      'Levene: median-centred only (Brown–Forsythe; NIST, car default). Textbook alternatives not offered: mean-centred Levene (Levene 1960; SPSS) and Bartlett’s test (NIST 1.3.5.7). Kruskal–Wallis: χ² p always, exact p on request (one factor; enumerated up to a million rank splits, added 2026-12-21).',
   },
   manova: {
     verified: [
@@ -1215,6 +1220,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Tabachnick & Fidell (2013), Tables 8.1, 8.4 and 8.5 (SPSS MANOVA and GLM): profile analysis of three groups × four activities: levels test SS 172.900, F 44.145, error SS 23.500 on 12 df; flatness and parallelism by Pillai, Wilks, Hotelling–Lawley and Roy, every printed digit',
         test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+      {
+        citation:
+          'Hollander, Wolfe & Chicken (2014), Example 7.1 and Table 7.1: Friedman’s S with tied ranks (2808/252 = 11.14) and p .0039; the book’s p comes from S rounded to 11.1 (.0038 from the exact S)',
+        test: 'src/examples/hollander.webr.test.ts',
       },
     ],
     alternatives:

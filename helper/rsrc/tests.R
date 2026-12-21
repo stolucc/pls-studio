@@ -314,6 +314,9 @@ ps_anova <- function(req_json, export = FALSE) {
   )
   fml <- sprintf("%s ~ %s", v[[y]], rhs)
   oneway <- length(fac) == 1 && !length(cov)
+  # One factor: also Kruskal-Wallis's exact p (every assignment of the ranks to the groups), as Hollander, Wolfe &
+  # Chicken (2014, sec. 6.1) tabulate it; only up to a million assignments.
+  kw_exact <- oneway && isTRUE(req$kruskalExact)
   adjust <- ps_p_adjust(req)
   conf <- ps_bt_conf(req)
   # Marginal means, post hoc tests, simple effects, contrasts (emmeans; R/emm.R).
@@ -356,6 +359,7 @@ ps_anova <- function(req_json, export = FALSE) {
         sprintf("  oneway.test(%s, data = data, var.equal = FALSE)", fml),
         "}",
         sprintf("kruskal <- kruskal.test(%s, data = data)", fml),
+        if (kw_exact) ps_kw_exact_lines(v[[y]], v[[fac[1]]]),
         sprintf("tukey <- TukeyHSD(aov(%s, data = data), conf.level = %s)", fml, format(conf)),
         "# After Kruskal-Wallis: pairwise Wilcoxon rank-sum tests, p adjusted by Holm's method.",
         sprintf(
@@ -377,7 +381,7 @@ ps_anova <- function(req_json, export = FALSE) {
       "tab",
       "shapiro",
       "levene",
-      if (oneway) c("welch", "kruskal", "tukey", "pwRank", "dunn"),
+      if (oneway) c("welch", "kruskal", if (kw_exact) "kruskalExact", "tukey", "pwRank", "dunn"),
       if (es) c("es", if (oneway) "epsilon2"),
       ps_emm_report(emm),
       if (!is.null(rs) && rs$trimmed) "robust",
@@ -445,6 +449,11 @@ ps_anova <- function(req_json, export = FALSE) {
       NULL
     },
     kruskal = if (oneway) ps_htest(env$kruskal) else NULL,
+    kruskalExact = if (oneway && kw_exact) {
+      list(p = env$kruskalExact$p, arrangements = env$kruskalExact$arrangements)
+    } else {
+      NULL
+    },
     tukey = tk,
     pairwiseRank = if (oneway) {
       m <- env$pwRank$p.value
@@ -1573,6 +1582,34 @@ ps_binom_ci_lines <- function(method, alt, conf) {
     sprintf("  h$conf.int <- structure(%s, conf.level = attr(h$conf.int, \"conf.level\"))", ci),
     "  h",
     "}), names(tests))"
+  )
+}
+
+#' Kruskal-Wallis's exact p: the share of all N! / (n1! ... nk!) assignments of the (mid)ranks to groups of the
+#' observed sizes whose statistic is at least the observed one (Hollander, Wolfe & Chicken 2014, sec. 6.1; with ties,
+#' the exact conditional distribution of the midranks). The statistic is compared without its tie correction, a
+#' constant over the assignments. NA, with the count, above a million assignments.
+ps_kw_exact_lines <- function(y, g) {
+  c(
+    "# Kruskal-Wallis's exact p: every assignment of the ranks to groups of these sizes (up to a million).",
+    "kruskalExact <- local({",
+    sprintf("  ok <- !is.na(data$%s) & !is.na(data$%s)", y, g),
+    sprintf("  r <- rank(data$%s[ok])", y),
+    sprintf("  gg <- droplevels(factor(data$%s[ok]))", g),
+    "  n <- as.vector(table(gg))",
+    "  N <- length(r)",
+    "  arrangements <- exp(lfactorial(N) - sum(lfactorial(n)))",
+    "  if (arrangements > 1e6) return(list(p = NA_real_, arrangements = arrangements))",
+    "  observed <- sum(tapply(r, gg, sum)^2 / n)",
+    "  # The sum of R_j^2 / n_j over every split of the ranks (by index) into groups of sizes n.",
+    "  splits <- function(idx, j) {",
+    "    if (j == length(n)) return(sum(r[idx])^2 / n[j])",
+    "    cm <- utils::combn(length(idx), n[j])",
+    "    unlist(lapply(seq_len(ncol(cm)), function(c) sum(r[idx[cm[, c]]])^2 / n[j] + splits(idx[-cm[, c]], j + 1)))",
+    "  }",
+    "  all <- splits(seq_len(N), 1)",
+    "  list(p = mean(all >= observed - 1e-9 * abs(observed)), arrangements = round(arrangements))",
+    "})"
   )
 }
 

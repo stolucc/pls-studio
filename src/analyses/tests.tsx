@@ -967,11 +967,13 @@ export type AnovaOptions = Omit<AnovaInput, 'confidence' | 'effectSizes' | 'seed
  * resampling.
  */
 const anovaInput = (o: AnovaOptions, ctx: Pick<AnalysisCtx, 'settings'>): AnovaInput => {
-  const { effectSizes, ...rest } = o;
+  const { effectSizes, kruskalExact, ...rest } = o;
+  const oneway = o.factors.length === 1 && !o.covariates.length;
   return {
     ...rest,
     confidence: ctx.settings.confidence,
     ...(effectSizes ? { effectSizes: true } : {}),
+    ...(kruskalExact && oneway ? { kruskalExact: true } : {}),
     ...(effectSizes || o.resampling ? { seed: ctx.settings.seed } : {}),
   };
 };
@@ -1037,11 +1039,29 @@ function AnovaForm({ options: o, set, ctx, disabled }: OptionsProps<AnovaOptions
         what="η², partial η², ω² and partial ω² for every term; with one factor, ε² of Kruskal–Wallis"
       />
       {o.factors.length === 1 && !o.covariates.length && (
-        <AdjustChoice
-          o={o}
-          set={set}
-          label="Dunn’s test after Kruskal–Wallis: p-value adjustment"
-        />
+        <>
+          <AdjustChoice
+            o={o}
+            set={set}
+            label="Dunn’s test after Kruskal–Wallis: p-value adjustment"
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!o.kruskalExact}
+              onChange={(e) => {
+                const { kruskalExact: _k, ...rest } = o;
+                set(e.target.checked ? { ...rest, kruskalExact: true } : rest);
+              }}
+            />{' '}
+            Kruskal–Wallis exact p
+          </label>
+          <div className="hint">
+            Every assignment of the ranks to groups of the observed sizes (Hollander, Wolfe &
+            Chicken 2014), next to the χ² approximation; for small samples, up to a million
+            assignments.
+          </div>
+        </>
       )}
       <EmmFields value={o.emm} factors={o.factors} games set={(emm) => set(withEmm(o, emm))} />
       <ResamplingFields
@@ -1162,6 +1182,21 @@ function AnovaView({ r, conf }: { r: AnovaResult; conf: number }) {
                     c(r.kruskal.stat),
                     c(df(r.kruskal)),
                     pCell(r.kruskal.p),
+                  ] as Row,
+                ]
+              : []),
+            ...(r.kruskalExact
+              ? [
+                  [
+                    c('Kruskal–Wallis, exact p'),
+                    c(r.kruskal?.stat ?? null),
+                    c(null),
+                    r.kruskalExact.p === null || !Number.isFinite(r.kruskalExact.p)
+                      ? c(
+                          `not computed: ${fmt(r.kruskalExact.arrangements, 0)} assignments (over a million)`,
+                          'dim',
+                        )
+                      : pCell(r.kruskalExact.p),
                   ] as Row,
                 ]
               : []),
@@ -1286,6 +1321,7 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
           interactions: raw.interactions !== false,
           effectSizes: flag(raw.effectSizes),
           ...parseAdjust(raw),
+          ...(raw.kruskalExact === true ? { kruskalExact: true } : {}),
           ...emmPart(raw),
           ...resamplingPart(raw),
         }
@@ -1317,6 +1353,7 @@ export const anovaAnalysis: AnalysisType<AnovaOptions, AnovaResult & { confidenc
       // (only when set: earlier fingerprints are unchanged)
       ...(o.effectSizes ? ['es', ctx.settings.seed] : []),
       ...(o.adjust ? [o.adjust] : []),
+      ...(o.kruskalExact && o.factors.length === 1 && !o.covariates.length ? ['kwExact'] : []),
       emmFingerprint(o.emm),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
