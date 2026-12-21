@@ -203,4 +203,11 @@ it('ch. 4: tau-equivalence by equality constraints, EQS’s χ² 25.74 and 28.56
   near('F2 with F3', at('F2', '~~', 'F3').std!, 0.683, 0.0005 + 0.0005);
   near('residual A1', at('A1', '~~', 'A1').est, 0.172, 0.0005 + 0.0005);
   near('residual S2', at('S2', '~~', 'S2').est, 0.226, 0.0005 + 0.0005);
+  // Mplus's standard errors from a covariance matrix: the expected information (the app's default)
+  const T2 = 0.0005 + 0.0005;
+  near('SE of residual A1', at('A1', '~~', 'A1').se!, 0.021, T2);
+  near('SE of residual A2', at('A2', '~~', 'A2').se!, 0.024, T2);
+  near('SE of residual M2', at('M2', '~~', 'M2').se!, 0.035, T2);
+  near('SE of residual S1', at('S1', '~~', 'S1').se!, 0.03, T2);
+  near('SE of residual S2', at('S2', '~~', 'S2').se!, 0.032, T2);
 }, 300_000);
