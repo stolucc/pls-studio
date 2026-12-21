@@ -1466,7 +1466,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:information:expected': {
     title: 'CB-SEM, standard errors from the expected information (lavaan’s default for ML)',
     examples: ['lavaan-hs', 'lavaan-poldem'],
-    note: 'Not verified independently yet: the lavaan tutorial is the package’s own output; needs a LISREL or EQS printout with standard errors.',
+    features: ['examples/raykov2006::ch. 4: tau-equivalence by equality constraints'],
   },
   'model:cbsem:pooledWithin': {
     title:

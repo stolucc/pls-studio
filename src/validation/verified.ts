@@ -1934,6 +1934,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'lavaan’s SRMR (the row above) counts the mean residuals too (srmr_bentler); Mplus’s SRMR is a third version (“Fit as Mplus”).',
   },
+  'model:cbsem:information:expected': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4: Mplus’s standard errors of the tau-equivalent model fitted to a covariance matrix (the expected information, Mplus’s default for matrix input): residual SEs .021, .024, .035, .030, .032 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Expected information (lavaan’s default for ML, and Mplus’s for a covariance matrix) or observed (Mplus’s default for raw data; Byrne’s tables, the “Standard errors” setting).',
+  },
   'model:cbsem:rls': {
     verified: [
       {
