@@ -12,7 +12,6 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import { rCall } from './bridge';
 import { endoR, endoScriptR, type EndoInput } from './endo';
-import { near } from '../validation/record';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -199,64 +198,4 @@ it('reads only the columns of its own method: fields left from another method ne
   });
   expect(stale.n).toBe(clean.n);
   expect(stale.coefficients.map((x) => x.est)).toEqual(clean.coefficients.map((x) => x.est));
-}, 900_000);
-
-// Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15 (Wooldridge's Examples 15.1, 15.5 and
-// 15.8, MROZ): married women in the labour force (428 with a wage), log(wage) on education instrumented by the
-// father's education alone, and by both parents' education with experience and its square as exogenous regressors;
-// Sargan's overidentification test n·R² = .378 (p .539). Mroz87 (sampleSelection) holds the same 753 women, wage 0
-// for those not working.
-it('2SLS reproduces Wooldridge’s Examples 15.1, 15.5 and 15.8 as Heiss prints them', async () => {
-  const raw = await pkgData('sampleSelection', 'Mroz87');
-  const col = (n: string) => raw.cols[raw.names.indexOf(n)];
-  const keep = [...col('wage').keys()].filter((i) => col('wage')[i] > 0);
-  const pick = (c: Float64Array) => Float64Array.from(keep, (i) => c[i]);
-  const exper = pick(col('exper'));
-  const d = {
-    names: ['lwage', 'educ', 'exper', 'expersq', 'motheduc', 'fatheduc'],
-    cols: [
-      Float64Array.from(pick(col('wage')), Math.log),
-      pick(col('educ')),
-      exper,
-      Float64Array.from(exper, (x) => x * x),
-      pick(col('motheduc')),
-      pick(col('fatheduc')),
-    ],
-  };
-  expect(keep).toHaveLength(428);
-  const coef = (r: Awaited<ReturnType<typeof endoR>>, t: string) =>
-    r.coefficients.find((x) => x.term === t)!;
-  // Example 15.1: educ .059 (.035), constant .441 (.446).
-  const simple = await endoR(d, {
-    ...base,
-    outcome: 'lwage',
-    exogenous: [],
-    endogenous: ['educ'],
-    instruments: ['fatheduc'],
-  });
-  near('15.1 educ', coef(simple, 'educ').est, 0.05917348, 5e-9);
-  near('15.1 educ SE', coef(simple, 'educ').se!, 0.035, 0.0005);
-  near('15.1 constant', coef(simple, 'Intercept').est, 0.441, 0.0005);
-  near('15.1 constant SE', coef(simple, 'Intercept').se!, 0.446, 0.0005);
-  // Example 15.5/15.8: summary(ivreg) as printed.
-  const tsls = await endoR(d, {
-    ...base,
-    outcome: 'lwage',
-    exogenous: ['exper', 'expersq'],
-    endogenous: ['educ'],
-    instruments: ['motheduc', 'fatheduc'],
-  });
-  const printed: [string, number, number][] = [
-    ['Intercept', 0.0481003, 0.4003281],
-    ['educ', 0.0613966, 0.0314367],
-    ['exper', 0.0441704, 0.0134325],
-    ['expersq', -0.000899, 0.0004017],
-  ];
-  for (const [t, est, se] of printed) {
-    near(`${t}`, coef(tsls, t).est, est, 5e-8);
-    near(`${t} SE`, coef(tsls, t).se!, se, 5e-8);
-  }
-  const sargan = tsls.diagnostics.find((g) => /Sargan/.test(g.test))!;
-  near('Sargan', sargan.stat, 0.3780714, 1e-7);
-  near('Sargan p', sargan.p!, 0.5386372, 1e-7);
 }, 900_000);

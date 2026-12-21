@@ -68,7 +68,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['engine/parcels'],
     note: 'Fit against plain lavaan on the parcels, the spread over allocations against semTools::parcelAllocation (scripts/validation/parcels.R).',
   },
-  screen: ft('rengine/screen::distributions', 'analyses/cards'),
+  screen: ft(
+    'rengine/screen::distributions',
+    'analyses/cards',
+    'rengine/textbook::Mahalanobis distances reproduce Tabachnick',
+  ),
   explore: {
     examples: ['nortest-toothgrowth'],
     features: [
@@ -305,7 +309,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:kappa': {
     title: 'Cohen’s kappa',
     examples: ['psych-kappa-cohen', 'psych-kappa-cohen-nonsymmetric'],
-    features: ['rengine/tests::intraclass', 'rengine/tests::Cohen’s kappa of the documented'],
+    features: ['rengine/tests::intraclass', 'rengine/textbook::Cohen’s kappa of the documented'],
   },
   'reliability:scale:bayes': {
     title: 'Bayesian scale reliability: α, λ2, ω, glb with credible intervals (Bayesrel)',
@@ -316,7 +320,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:fleiss': {
     title: 'Fleiss’ kappa and Conger’s exact kappa (irr)',
     examples: ['irr-fleiss-diagnoses'],
-    features: ['rengine/agreement::Fleiss', 'rengine/tests::Fleiss’ kappa of the documented'],
+    features: ['rengine/agreement::Fleiss', 'rengine/textbook::Fleiss’ kappa of the documented'],
   },
   'reliability:kripp': {
     title: 'Krippendorff’s alpha with a bootstrap interval (irr)',
@@ -336,7 +340,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'reliability:blandaltman': {
     title: 'Bland–Altman limits of agreement',
-    features: ['rengine/tests::Bland', 'rengine/tests::Bland–Altman limits at 2 SD'],
+    features: ['rengine/tests::Bland', 'rengine/textbook::Bland–Altman limits at 2 SD'],
   },
   bttest: {},
   'bttest:independent': {
@@ -421,7 +425,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
   'regression:binomial:cloglog': {
     title: 'Binomial, complementary log-log link',
-    features: ['rengine/regression::cloglog', 'rengine/regression::Example 39.11'],
+    features: ['rengine/regression::cloglog', 'rengine/textbook::Example 39.11'],
     note: 'glm(binomial("cloglog")) on ?menarche (scripts/validation/regression_links.R).',
   },
   'regression:poisson': {
@@ -1223,7 +1227,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
     examples: ['ivreg-kmenta'],
-    features: ['rengine/endo::instrumental variables', 'rengine/endo::2SLS reproduces Wooldridge'],
+    features: [
+      'rengine/endo::instrumental variables',
+      'rengine/textbook::2SLS reproduces Wooldridge',
+    ],
   },
   'endo:copula': { title: 'Gaussian copula', features: ['rengine/endo::Gaussian copula'] },
   'endo:het': {

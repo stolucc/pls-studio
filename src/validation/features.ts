@@ -525,6 +525,25 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/textbook': {
+    title: 'Printed textbook and documented worked examples',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats', 'psych', 'irr', 'ivreg'],
+    sources: [
+      { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
+      {
+        label:
+          'Wikipedia, “Cohen’s kappa” and “Fleiss’ kappa”, worked examples (retrieved 2026-12-21)',
+      },
+      { label: 'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (printed output)' },
+      {
+        label:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., ch. 15: Wooldridge’s Examples 15.1, 15.5 and 15.8',
+      },
+      { label: 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 4.8' },
+    ],
+  },
   'rengine/barcomb': {
     title: 'A published PLS-SEM study (Barcomb et al., ICSE 2019)',
     method: 'PLS-SEM',

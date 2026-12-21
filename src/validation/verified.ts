@@ -56,7 +56,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: the ten largest Mahalanobis distances (printed, SPSS REGRESSION OUTLIERS(MAHAL)) (added 2026-12-21)',
-        test: 'src/rengine/regression.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
   },
@@ -1471,7 +1471,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15, the printed output of Wooldridge’s Examples 15.1, 15.5 and 15.8 (MROZ, 428 working women): educ instrumented by fatheduc .0592 (SE .035), constant .441 (.446); 2SLS with motheduc and fatheduc, exper and exper² exogenous, every coefficient and SE to 7 digits; Sargan n·R² .3780714 (p .5386372) (added 2026-12-21)',
-        test: 'src/rengine/endo.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
   },
@@ -1480,7 +1480,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (complementary log-log model for interval-censored survival times; Prentice & Gloeckler 1978, Allison 1982): flour beetles by day, sex and concentration as frequency-weighted beetle-days; every estimate (day1 −3.9314, sex −.5651, conc 3.0918, days 2–13) and, with observed-information standard errors, every printed SE (.2934, .1141, .2288) (added 2026-12-21)',
-        test: 'src/rengine/regression.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
     alternatives:
@@ -1491,7 +1491,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Wikipedia, “Cohen’s kappa” (retrieved 2026-12-21): the three 2 × 2 tables worked by hand, κ .4 (20, 5, 10, 15), .1304 (45, 15, 25, 15) and .2593 (25, 35, 5, 35) (added 2026-12-21)',
-        test: 'src/rengine/tests.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
     alternatives:
@@ -1502,7 +1502,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects rated by 14 raters into 5 categories, κ .210 (P̄ .378, P̄e .213). Conger’s exact κ is not checked: the example gives counts, not which rater gave which rating (added 2026-12-21)',
-        test: 'src/rengine/tests.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
   },
@@ -1511,7 +1511,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Bland & Altman (1986), Lancet i: 307–310, Table 1 (PEFR, 17 subjects, first readings): mean difference −2.1, s 38.8, limits at 2 SD −79.7 and 75.5, the bias’s 95% interval −22.0 to 17.8 (t 2.12 on 16 df), and the limits’ intervals −114.3 to −45.1 and 40.9 to 110.1 (SE √(3s²/n) = 16.3). The paper rounds −2.1 and 38.8 before the limits, so those sit up to .17 from the unrounded values (added 2026-12-21)',
-        test: 'src/rengine/tests.webr.test.ts',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
     alternatives:
