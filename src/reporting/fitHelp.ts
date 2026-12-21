@@ -27,6 +27,7 @@ export type FitHelpId =
   | 'srmr'
   | 'srmrNoMean'
   | 'rls'
+  | 'eqsIc'
   | 'gfi'
   | 'agfi'
   | 'hoelter'
@@ -261,6 +262,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `Shown for models with a mean structure, to compare with EQS or LISREL output. ${GUIDANCE}`,
     sources: ['hu1999', 'hancock2013growth'],
   },
+  eqsIc: {
+    title: 'AIC and CAIC as EQS prints them',
+    measures:
+      'Akaike’s AIC = χ² − 2 df and Bozdogan’s consistent AIC = χ² − (ln N + 1) df, for the model and for the independence model (Raykov & Marcoulides 2006).',
+    read: 'Smaller is better when comparing models fitted to the same data. They differ from the AIC above by a constant, so they rank models the same way; CAIC penalises parameters more.',
+    cutoff: 'None: only for comparing models.',
+    caveat: `Compare only models fitted to the same variables and cases. ${GUIDANCE}`,
+    sources: ['raykov2006first'],
+  },
   rls: {
     title: 'Normal-theory RLS χ² (EQS)',
     measures:
@@ -396,6 +406,8 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'SRMR (covariances only)': 'srmrNoMean',
   'χ² (normal-theory RLS; EQS)': 'rls',
   'p (RLS χ²)': 'rls',
+  'AIC / CAIC (EQS, model)': 'eqsIc',
+  'AIC / CAIC (EQS, independence model)': 'eqsIc',
   GFI: 'gfi',
   AGFI: 'agfi',
   'Hoelter’s CN (α = .05)': 'hoelter',

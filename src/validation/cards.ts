@@ -1518,6 +1518,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: [],
     features: ['rengine/lavaan', 'examples/raykov2006'],
   },
+  'model:cbsem:eqsIc': {
+    title:
+      'CB-SEM, AIC and CAIC as EQS prints them (χ² − 2 df, χ² − (ln N + 1) df), model and independence model',
+    examples: [],
+    features: ['rengine/lavaan', 'examples/raykov2006'],
+  },
   'model:cbsem:hoelter': {
     title: 'CB-SEM, Hoelter’s critical N (α = .05 and .01)',
     examples: ['bollen-sympathy-anger'],

@@ -98,6 +98,11 @@ export interface CbFit {
   /** EQS's normal-theory RLS χ²: the GLS fit function at the ML estimates (Browne 1974), with its p (ML, complete continuous data). */
   rlsChisq?: number;
   rlsP?: number;
+  /** EQS's AIC = χ² − 2 df and CAIC = χ² − (ln N + 1) df, for the model and the independence model. */
+  eqsAic?: number;
+  eqsCaic?: number;
+  eqsBaselineAic?: number;
+  eqsBaselineCaic?: number;
   /**
    * Root mean square residual (Jöreskog & Sörbom): the unstandardised residuals S − Σ̂, as LISREL and EQS print it
    * (lavaan's rmr: with a mean structure the mean residuals count too). Undefined where the engine gives none.

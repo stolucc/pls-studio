@@ -217,6 +217,26 @@ ps_cb_rls <- function(fm, fit, req) {
   fm
 }
 
+#' EQS's information criteria (Akaike 1987; Bozdogan 1987), as EQS prints them for the model and the independence
+#' model: AIC = chi-square - 2 df and CAIC = chi-square - (ln N + 1) df, N the total sample size. They rank models as
+#' lavaan's AIC does (the difference is a constant for the same data). Raykov & Marcoulides (2006), EQS output of
+#' ch. 4: model AIC -13.41865, CAIC -90.28348; independence AIC 745.05883, CAIC 618.45792 (N = 250).
+ps_cb_eqs_ic <- function(fm, fit) {
+  N <- sum(unlist(lavaan::lavInspect(fit, "nobs")))
+  pen <- log(N) + 1
+  add <- function(fm, chisq, df, aic, caic) {
+    x <- fm[[chisq]] %||% NA
+    d <- fm[[df]] %||% NA
+    if (is.finite(x) && is.finite(d) && d > 0) {
+      fm[[aic]] <- x - 2 * d
+      fm[[caic]] <- x - pen * d
+    }
+    fm
+  }
+  fm <- add(fm, "chisq", "df", "eqs.aic", "eqs.caic")
+  add(fm, "baseline.chisq", "baseline.df", "eqs.baseline.aic", "eqs.baseline.caic")
+}
+
 #' Bentler's SRMR over the covariances only, as EQS and LISREL print it, for a model with a mean structure (lavaan's
 #' srmr_bentler_nomean); lavaan's SRMR there counts the mean residuals too. Hancock, Harring & Lawrence (2013,
 #' p. 317), linear growth model fitted in EQS: SRMR .010 (lavaan's with the means .012). Not with Mplus's SRMR
@@ -2572,6 +2592,7 @@ ps_cb <- function(req_json, export = FALSE) {
     if (!isTRUE(b$mi)) fm <- ps_cb_mplus_srmr(fm, fit, req)
     fm <- ps_cb_srmr_nomean(fm, fit, req)
     if (!isTRUE(b$mi)) fm <- ps_cb_rls(fm, fit, req)
+    if (!isTRUE(b$mi)) fm <- ps_cb_eqs_ic(fm, fit)
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]
@@ -2608,6 +2629,10 @@ ps_cb <- function(req_json, export = FALSE) {
       "srmr",
       "srmr.nomean",
       "rls.chisq",
+      "eqs.aic",
+      "eqs.caic",
+      "eqs.baseline.aic",
+      "eqs.baseline.caic",
       "rls.pvalue",
       "rmr",
       "logl",

@@ -1658,6 +1658,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'EQS prints no p for the RLS χ²; the app gives its upper tail on the model’s df. Not given for categorical, FIML or robust-only fits.',
   },
+  'model:cbsem:eqsIc': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., EQS output of the ch. 4 CFA (N = 250): model AIC −13.41865 and CAIC −90.28348, independence AIC 745.05883 and CAIC 618.45792 (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s AIC (−2 log L + 2q) and LISREL’s C2 AIC/CAIC are also shown; all rank models fitted to the same data alike.',
+  },
   'model:cbsem:hoelter': {
     verified: [
       {

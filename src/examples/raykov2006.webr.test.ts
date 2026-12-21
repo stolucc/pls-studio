@@ -33,7 +33,7 @@ function specOf(syntax: string): ModelSpec {
   return { ...spec, likelihood: 'wishart' };
 }
 
-it('ch. 4 CFA: ML χ² 20.581 on 17 df and RLS χ² 18.891', async () => {
+it('ch. 4 CFA: ML χ² 20.581 on 17 df, RLS χ² 18.891 and EQS’s AIC and CAIC', async () => {
   const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
   const lower = [
     0.45, 0.32, 0.56, 0.27, 0.32, 0.45, 0.17, 0.2, 0.19, 0.55, 0.2, 0.21, 0.18, 0.3, 0.66, 0.19,
@@ -50,6 +50,11 @@ it('ch. 4 CFA: ML χ² 20.581 on 17 df and RLS χ² 18.891', async () => {
   near('ML p', r.fit.pvalue, 0.24558, 0.000005 + 1e-9);
   // EQS prints no p for the RLS χ²: the app's is its upper tail on the model's df.
   near('RLS p (as RLS χ² on 17 df)', r.fit.rlsP!, 0.3347, 0.002);
+  // EQS's information criteria, printed to 5 decimals; χ² is reproduced to about .002 from the 2-decimal matrix.
+  near('model AIC', r.fit.eqsAic!, -13.41865, 0.003);
+  near('model CAIC', r.fit.eqsCaic!, -90.28348, 0.003);
+  near('independence AIC', r.fit.eqsBaselineAic!, 745.05883, 0.05);
+  near('independence CAIC', r.fit.eqsBaselineCaic!, 618.45792, 0.05);
 }, 300_000);
 
 it('ch. 5 structural regression model: RLS χ² 48.276', async () => {

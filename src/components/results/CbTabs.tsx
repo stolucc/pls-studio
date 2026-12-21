@@ -291,6 +291,20 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
           [c('BIC'), c(f.bic, '', 2), c(null)],
         ]
       : []),
+    ...(f.eqsAic !== undefined && Number.isFinite(f.eqsAic)
+      ? [
+          [c('AIC / CAIC (EQS, model)'), c(`${fmt(f.eqsAic, 3)} / ${fmt(f.eqsCaic, 3)}`), c(null)],
+          ...(f.eqsBaselineAic !== undefined && Number.isFinite(f.eqsBaselineAic)
+            ? [
+                [
+                  c('AIC / CAIC (EQS, independence model)'),
+                  c(`${fmt(f.eqsBaselineAic, 3)} / ${fmt(f.eqsBaselineCaic, 3)}`),
+                  c(null),
+                ],
+              ]
+            : []),
+        ]
+      : []),
   ];
   return (
     <>
