@@ -9,6 +9,7 @@ import {
   caseColumns,
   caseCutoffs,
   caseFlags,
+  CollinearityTable,
   Commonality,
   HierarchicalBlocks,
   TermDetails,
@@ -194,5 +195,41 @@ describe('linear regression extras: commonality analysis', () => {
     expect(html).toContain('common');
     expect(html).toContain('Total (R²)');
     expect(html).toContain('0.400');
+  });
+});
+
+describe('linear regression extras: collinearity diagnostics', () => {
+  it('parses the option, sends it for a linear model only, refuses weights, changes the fingerprint', () => {
+    expect(parseLinearExtras({ collinearity: true })).toEqual({ collinearity: true });
+    expect(parseLinearExtras({ collinearity: 1 })).toEqual({});
+    const o = { ...base, predictors: ['a', 'b'], collinearity: true };
+    expect(regressionRequest(data, { ...o, confidence: 0.95 }).collinearity).toBe(true);
+    expect(
+      regressionRequest(data, { ...o, family: 'poisson', confidence: 0.95 }).collinearity,
+    ).toBeUndefined();
+    expect(t.fingerprint(o, ctx)).not.toBe(t.fingerprint({ ...o, collinearity: false }, ctx));
+    expect(t.blocked(o, ctx)).toBeNull();
+    expect(t.blocked({ ...o, weights: 'c' }, ctx)).toBe(
+      'Collinearity diagnostics need a model without weights.',
+    );
+  });
+
+  it('shows a row per dimension with its condition index and the variance proportions, flagging high ones', () => {
+    const html = renderToStaticMarkup(
+      <CollinearityTable
+        d={{
+          terms: ['(Intercept)', 'a'],
+          dimensions: [
+            { eigenvalue: 1.95, condition: 1, proportions: [0.02, 0.02] },
+            { eigenvalue: 0.002, condition: 31.2, proportions: [0.98, 0.98] },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain('Collinearity diagnostics');
+    expect(html).toContain('<th>Condition index</th>');
+    expect(html).toContain('31.20');
+    expect(html).toContain('0.98');
+    expect(html).toContain('class="num bad"');
   });
 });

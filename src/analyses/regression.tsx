@@ -22,6 +22,7 @@ import {
 } from '../rengine/regression';
 import {
   CaseDiagnosticsView,
+  CollinearityTable,
   Commonality,
   HierarchicalBlocks,
   TermDetails,
@@ -80,6 +81,7 @@ export interface RegressionOptions
     | 'blocks'
     | 'caseDiagnostics'
     | 'commonality'
+    | 'collinearity'
   > {
   outcome: string;
   predictors: string[];
@@ -1192,6 +1194,7 @@ function RegressionView({
       {r.blocks && r.blocks.length > 0 && <HierarchicalBlocks r={r} o={o} />}
       {r.details && r.details.length > 0 && <TermDetails details={r.details} />}
       {r.commonality && r.commonality.length > 0 && <Commonality rows={r.commonality} />}
+      {r.collinearity && <CollinearityTable d={r.collinearity} />}
       {r.cases && <CaseDiagnosticsView cases={r.cases} r={r} current={current} />}
       {cv && <Curve r={{ ...r, curves }} cv={cv} />}
     </div>
@@ -1380,6 +1383,8 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       blockVars.some((x) => o.predictors.includes(x))
     )
       return 'Each predictor enters in one block only.';
+    if (isPlainLinear(o) && o.collinearity && o.weights)
+      return 'Collinearity diagnostics need a model without weights.';
     if (isPlainLinear(o) && o.commonality) {
       const k = o.predictors.length + blockVars.length;
       if (o.interactions.length || o.weights)
@@ -1422,6 +1427,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       ...linearExtras({ ...o, confidence: 0.95 }).map((b) => `block:${b.join(',')}`),
       ...(isPlainLinear(o) && o.caseDiagnostics ? ['cases'] : []),
       ...(isPlainLinear(o) && o.commonality ? ['commonality'] : []),
+      ...(isPlainLinear(o) && o.collinearity ? ['collinearity'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => {
@@ -1454,7 +1460,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
 /** The linear model's extras from a project file: blocks of column names (at most 20), case diagnostics. */
 export function parseLinearExtras(
   raw: Record<string, unknown>,
-): Pick<RegressionOptions, 'blocks' | 'caseDiagnostics' | 'commonality'> {
+): Pick<RegressionOptions, 'blocks' | 'caseDiagnostics' | 'commonality' | 'collinearity'> {
   const blocks = (Array.isArray(raw.blocks) ? raw.blocks.slice(0, 20) : [])
     .map((b) => names(b))
     .filter((b) => b.length > 0);
@@ -1462,6 +1468,7 @@ export function parseLinearExtras(
     ...(blocks.length ? { blocks } : {}),
     ...(raw.caseDiagnostics === true ? { caseDiagnostics: true } : {}),
     ...(raw.commonality === true ? { commonality: true } : {}),
+    ...(raw.collinearity === true ? { collinearity: true } : {}),
   };
 }
 
@@ -1544,6 +1551,20 @@ function LinearExtrasForm({
           predictors explain together (common), from the R² of every subset of the predictors
           (Reichwein Zientek &amp; Thompson 2006). 2 to 10 predictors, no interaction terms or
           weights.
+        </div>
+      </div>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.collinearity}
+            onChange={(e) => set({ ...o, collinearity: e.target.checked })}
+          />{' '}
+          Collinearity diagnostics
+        </label>
+        <div className="hint">
+          Condition indices and variance proportions (Belsley, Kuh &amp; Welsch 1980), as SPSS’s
+          COLLIN; no weights.
         </div>
       </div>
     </>

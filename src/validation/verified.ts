@@ -42,6 +42,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors: model-based (OLS), HC0 (White; Mplus MLR), HC3 (small samples) or cluster-robust, all offered.',
   },
+  'regression:collinearity': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: collinearity diagnostics (printed, SPSS REGRESSION COLLIN) (added 2026-12-21)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+  },
+  screen: {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., section 4.2.1, Table 4.8: the ten largest Mahalanobis distances (printed, SPSS REGRESSION OUTLIERS(MAHAL)) (added 2026-12-21)',
+        test: 'src/rengine/regression.webr.test.ts',
+      },
+    ],
+  },
   'regression:commonality': {
     verified: [
       {

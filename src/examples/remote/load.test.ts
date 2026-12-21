@@ -652,6 +652,7 @@ describe('an SPSS file of a pinned book archive (Tabachnick & Fidell)', () => {
       'tabachnick/regress.json',
       'tabachnick/mlm.json',
       'tabachnick/factorlev.json',
+      'tabachnick/screen.json',
     ]);
     expect(remoteHost(TABACHNICK_WISC)).toBe('dl.dropboxusercontent.com');
   });

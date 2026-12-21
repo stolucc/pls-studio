@@ -16,6 +16,16 @@ const column = (d: Dataset, name: string) => {
  */
 export function reshape(d: Dataset, r: Reshape): Dataset {
   const n = d.cols[0]?.length ?? 0;
+  if (r.kind === 'steps') return r.steps.reduce(reshape, d);
+  if (r.kind === 'fillMissing') {
+    const i = d.names.indexOf(r.column);
+    const c = column(d, r.column);
+    const missing = c.reduce((k, v) => k + (Number.isNaN(v) ? 1 : 0), 0);
+    if (missing !== r.count)
+      throw new Error(`The data have ${missing} missing values in ${r.column}, not ${r.count}.`);
+    const filled = Float64Array.from(c, (v) => (Number.isNaN(v) ? r.value : v));
+    return { ...d, cols: d.cols.map((col, j) => (j === i ? filled : col)) };
+  }
   if (r.kind === 'centre') {
     // (each new column after the others; the mean over the rows with a value, a missing value kept missing)
     const added = r.columns.map((k) => {

@@ -79,6 +79,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...ZERO_MODELS,
     'bootstrap',
     'commonality',
+    'collinearity',
   ],
   customml: CUSTOMML_TYPES,
   did: DID_DESIGNS,

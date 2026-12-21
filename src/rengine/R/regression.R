@@ -117,11 +117,15 @@ ps_regression <- function(req_json, export = FALSE) {
   blocks <- Filter(length, ps_string_rows(req$blocks %||% list()))
   case_diag <- isTRUE(req$caseDiagnostics)
   common <- isTRUE(req$commonality)
+  collin <- isTRUE(req$collinearity)
   lm_plain <- family == "gaussian" && !own && !zmod
   if ((length(blocks) || case_diag) && !lm_plain) {
     stop("Blocks and case diagnostics are available for a linear regression.")
   }
   if (length(blocks) > 20) stop("At most 20 blocks.")
+  if (collin && (!lm_plain || nzchar(wcol))) {
+    stop("Collinearity diagnostics are available for an unweighted linear regression.")
+  }
   if (common) {
     n_terms <- length(preds) + length(unlist(blocks))
     if (!lm_plain || nzchar(wcol) || length(ints)) {
@@ -396,6 +400,7 @@ ps_regression <- function(req_json, export = FALSE) {
     if (lm_plain && !nzchar(wcol)) PS_LM_DETAILS_LINES,
     if (case_diag) PS_CASE_LINES,
     if (common) PS_COMMONALITY_LINES,
+    if (collin) PS_COLLINEARITY_LINES,
     ps_rs_regression_lines(rs, fml, conf)
   )
   inputs <- list(data = fr$data)
@@ -450,6 +455,7 @@ ps_regression <- function(req_json, export = FALSE) {
       if (lm_plain && !nzchar(wcol)) "if (exists(\"details\")) details",
       if (case_diag) "head(case_table[order(-case_table$cooks), ], 20)  # the most influential cases",
       if (common) "commonality",
+      if (collin) "collinearity",
       if (!is.null(rs)) "boots"
     )
   }
@@ -1004,6 +1010,24 @@ PS_COMMONALITY_LINES <- c(
   "commonality <- commonality[order(commonality$size, seq_len(cm_full)), ]"
 )
 
+#' Script lines: collinearity diagnostics (Belsley, Kuh & Welsch 1980; SPSS REGRESSION /STATISTICS COLLIN).
+PS_COLLINEARITY_LINES <- c(
+  "# Collinearity diagnostics (Belsley, Kuh & Welsch 1980), as SPSS's COLLIN: the design matrix's columns, the",
+  "# constant included, scaled to unit length; the eigenvalues of their cross-products, the condition indices, and",
+  "# the proportion of each coefficient's variance that goes with each dimension.",
+  "cd_x <- model.matrix(fit)",
+  "cd_x <- sweep(cd_x, 2, sqrt(colSums(cd_x^2)), \"/\")",
+  "cd_e <- eigen(crossprod(cd_x), symmetric = TRUE)",
+  "cd_phi <- sweep(cd_e$vectors^2, 2, cd_e$values, \"/\")",
+  "collinearity <- data.frame(",
+  "  eigenvalue = cd_e$values,",
+  "  condition = sqrt(cd_e$values[1] / cd_e$values),",
+  "  t(cd_phi / rowSums(cd_phi)),",
+  "  check.names = FALSE",
+  ")",
+  "names(collinearity)[-(1:2)] <- colnames(cd_x)"
+)
+
 #' The linear model's extras read back from the script's environment: blocks, per-term details, commonality and
 #' case diagnostics.
 ps_lm_extras <- function(env, nm) {
@@ -1027,6 +1051,19 @@ ps_lm_extras <- function(env, nm) {
         percent = cm$percent[i]
       )
     })
+  }
+  co <- env$collinearity
+  if (!is.null(co)) {
+    out$collinearity <- list(
+      terms = I(nm(names(co)[-(1:2)])),
+      dimensions = lapply(seq_len(nrow(co)), function(i) {
+        list(
+          eigenvalue = co$eigenvalue[i],
+          condition = co$condition[i],
+          proportions = I(unname(unlist(co[i, -(1:2)])))
+        )
+      })
+    )
   }
   ct <- env$case_table
   if (!is.null(ct)) {

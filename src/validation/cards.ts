@@ -361,6 +361,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Commonality analysis of a linear regression (unique and common parts of R²)',
     examples: ['tabachnick-ch5-commonality'],
   },
+  'regression:collinearity': {
+    title:
+      'Collinearity diagnostics of a linear regression (condition indices, variance proportions)',
+    examples: ['tabachnick-ch4-collinearity'],
+  },
   'regression:bootstrap': {
     title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
     features: ['rengine/robust::bootstrap intervals of the coefficients'],
