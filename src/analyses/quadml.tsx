@@ -20,7 +20,7 @@ export interface QuadOptions {
   source?: 'model';
 }
 /** A result of the diagram: the constructs' names (the syntax's factor names mapped back). */
-type Result = QuadResult & { fromModel?: boolean };
+type Result = QuadResult & { fromModel?: boolean; notes?: string[] };
 
 const EXAMPLE = 'CATEGORICAL = u1-u4;\nMODEL:\nf BY u1-u4;\nf ON x;';
 
@@ -218,6 +218,11 @@ function QuadView({ r }: { r: Result }) {
   const z = (p: QuadParam) => (p.se && !p.fixed ? p.est / p.se : null);
   return (
     <div className="tables">
+      {(r.notes ?? []).map((n) => (
+        <p className="hint" key={n}>
+          {n}
+        </p>
+      ))}
       <div className="stat-cards">
         {(
           [
@@ -330,8 +335,9 @@ export const quadAnalysis: AnalysisType<QuadOptions, Result> = {
   },
   run: async (o, ctx) => {
     const q = quadSpec(o, ctx);
-    const r = await (await import('../rengine/quadml')).quadR(q.data, q.spec);
-    return o.source === 'model' ? { ...renamed(r, q.names), fromModel: true } : r;
+    const r: Result = await (await import('../rengine/quadml')).quadR(q.data, q.spec);
+    const withNotes = q.notes.length ? { ...r, notes: q.notes } : r;
+    return o.source === 'model' ? { ...renamed(withNotes, q.names), fromModel: true } : withNotes;
   },
   script: async (o, ctx) => {
     const q = quadSpec(o, ctx);

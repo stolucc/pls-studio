@@ -413,10 +413,14 @@ export function buildQuad(
       case 'USEVAR':
       case 'USEV':
       case 'PROCESSORS':
+        break;
       case 'CHOLESKY':
       case 'MCONVERGENCE':
       case 'LOGCRITERION':
       case 'MITERATIONS':
+        notes.push(
+          `${key} = ${value} is not used: the card maximises the likelihood by BFGS (R's optim) with its own convergence rule (relative change below 1e-10), so the estimates are those at convergence.`,
+        );
         break;
       default:
         fail(

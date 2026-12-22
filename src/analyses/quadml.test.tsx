@@ -224,6 +224,19 @@ describe('Mplus syntax with Mplus’s defaults: the free parameters Mplus counts
       spec('CATEGORICAL = u1-u4; MODEL: f BY u1-u4; MODEL PRIORS: zz ~ N(0, 1);'),
     ).toThrow(/not a label/);
   });
+  it('notes the convergence options it does not use (CHOLESKY, MCONVERGENCE, LOGCRITERION, MITERATIONS)', () => {
+    const p = spec(
+      'VARIABLE: CATEGORICAL = u1-u4;\nANALYSIS: TYPE = RANDOM; ALGORITHM = INTEGRATION; MITERATIONS = 2000; MCONVERGENCE = 0.0001; LOGCRITERION = 0.001; CHOLESKY = ON;\nMODEL: f BY u1-u4;',
+    );
+    expect(p.notes.map((n) => n.split(' =')[0])).toEqual([
+      'MITERATIONS',
+      'MCONVERGENCE',
+      'LOGCRITERION',
+      'CHOLESKY',
+    ]);
+    expect(p.notes[0]).toMatch(/is not used: .*BFGS/);
+    expect(spec('CATEGORICAL = u1-u4; MODEL: f BY u1-u4;').notes).toEqual([]);
+  });
   it('lists the columns a syntax names', () => {
     expect(
       quadColumns('CATEGORICAL = u1-u4; MODEL: f BY u1-u4; f ON x; [t#1-t#3]; t ON f;'),
@@ -268,6 +281,14 @@ describe('integration card: results', () => {
     ])
       expect(html).toContain(s);
     expect(html).not.toContain('Dispersion');
+  });
+  it('shows the parse notes above the fit', () => {
+    const note = 'MITERATIONS = 2000 is not used: the card maximises the likelihood by BFGS.';
+    const html = renderToStaticMarkup(
+      <quad.View result={{ ...r, notes: [note] } as QuadResult} options={{ syntax: '' }} current />,
+    );
+    expect(html).toContain(note);
+    expect(html.indexOf(note)).toBeLessThan(html.indexOf('Log-likelihood'));
   });
 });
 
