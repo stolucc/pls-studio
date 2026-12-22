@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { rCall } from './bridge';
 import { didR, didScriptR } from './did';
+import { callJson, withR } from './runtime';
+import commonR from './R/common.R?raw';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -130,4 +132,76 @@ it('two-way fixed effects with an event study (fixest) reproduces the help-page 
   const r2 = await didR(d, { ...input, post: '', eventStudy: false });
   expect(r2.att.est).toBeCloseTo(ref.base_did.att, 6);
   expect(r2.event).toEqual([]);
+}, 900_000);
+
+it('the control group, covariates and event study reach did and fixest: equal to them run directly', async () => {
+  const run = (code: string, pkg: string) =>
+    withR(['jsonlite', pkg], { common: commonR }, (webR) => callJson(webR, code, null)) as Promise<{
+      est: number;
+      se: number;
+    }>;
+  const mp = await data('did', 'mpdta');
+  const stag = {
+    design: 'staggered' as const,
+    outcome: 'lemp',
+    unit: 'countyreal',
+    time: 'year',
+    treated: 'first.treat',
+    post: '',
+    firstPeriod: null,
+    covariates: ['lpop'],
+    control: 'notyettreated' as const,
+    eventStudy: false,
+    seed: 1,
+    confidence: 0.95,
+  };
+  const direct = (control: string, x: string) =>
+    run(
+      `suppressPackageStartupMessages(library(did)); data(mpdta, package = "did"); set.seed(1)
+       out <- att_gt(yname = "lemp", tname = "year", idname = "countyreal", gname = "first.treat",
+                     xformla = ${x}, data = mpdta, control_group = "${control}", alp = 0.05)
+       a <- aggte(out, type = "simple"); ps_json(list(est = a$overall.att, se = a$overall.se))`,
+      'did',
+    );
+  for (const [control, covariates] of [
+    ['notyettreated', ['lpop']],
+    ['nevertreated', ['lpop']],
+    ['notyettreated', []],
+  ] as const) {
+    const r = await didR(mp, { ...stag, control, covariates: [...covariates] });
+    const d = await direct(control, covariates.length ? '~lpop' : 'NULL');
+    expect(r.att.est, `${control} ${covariates.join()}`).toBeCloseTo(d.est, 8);
+    // (the same seed: the same bootstrap draws)
+    expect(r.att.se, `${control} ${covariates.join()} SE`).toBeCloseTo(d.se, 8);
+    expect(r.control).toBe(control);
+    expect(r.event.length, 'no event study').toBe(0);
+  }
+
+  // Two-way fixed effects without the event study, the post periods from the first treated period.
+  const bd = await data('fixest', 'base_did');
+  const twfe = {
+    design: 'twfe' as const,
+    outcome: 'y',
+    unit: 'id',
+    time: 'period',
+    treated: 'treat',
+    post: '',
+    firstPeriod: 6,
+    covariates: [],
+    control: 'nevertreated' as const,
+    eventStudy: false,
+    seed: 1,
+    confidence: 0.95,
+  };
+  const r = await didR(bd, twfe);
+  const f = await run(
+    `suppressPackageStartupMessages(library(fixest)); data(base_did, package = "fixest")
+     base_did$post <- as.integer(base_did$period >= 6)
+     e <- feols(y ~ treat:post | id + period, data = base_did, cluster = ~id)
+     ps_json(list(est = unname(coef(e)[1]), se = unname(se(e)[1])))`,
+    'fixest',
+  );
+  expect(r.att.est).toBeCloseTo(f.est, 8);
+  expect(r.att.se).toBeCloseTo(f.se, 8);
+  expect(r.event.length, 'no event study').toBe(0);
 }, 900_000);
