@@ -579,8 +579,11 @@ function cbDraft(input: ReportInput, cb: WithEngine<CbResult>, d: Draft) {
   if (input.invariance) {
     const strict = input.invariance.levels.some((l) => l.level === 'strict') ? ' and strict' : '';
     d.add(
-      `Measurement invariance across groups was tested by comparing configural, metric, scalar${strict} models ` +
-        'with χ² difference tests and changes in CFI and RMSEA.',
+      input.invariance.order === 'thresholds'
+        ? `Measurement invariance of the ordinal indicators across groups was tested thresholds first (Wu & Estabrook, 2016), comparing configural, threshold, metric, scalar${strict} models ` +
+            'with scaled χ² difference tests and changes in CFI and RMSEA.'
+        : `Measurement invariance across groups was tested by comparing configural, metric, scalar${strict} models ` +
+            'with χ² difference tests and changes in CFI and RMSEA.',
     );
   }
 }

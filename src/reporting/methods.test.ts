@@ -278,3 +278,32 @@ describe('citations', () => {
     ]);
   });
 });
+
+describe('methods text: the invariance comparison', () => {
+  const level = (l: string) => ({ level: l, chisq: 1, df: 1, cfi: 1, rmsea: 0, srmr: 0 }) as never;
+  it('names the order of the models', () => {
+    const classic = methodsText(
+      cbInput({
+        invariance: {
+          robust: false,
+          levels: ['configural', 'metric', 'scalar', 'strict'].map(level),
+          warnings: [],
+        },
+      }),
+    ).text;
+    expect(classic).toContain('comparing configural, metric, scalar and strict models');
+    const wu = methodsText(
+      cbInput({
+        invariance: {
+          robust: true,
+          order: 'thresholds',
+          levels: ['configural', 'thresholds', 'metric', 'scalar'].map(level),
+          warnings: [],
+        },
+      }),
+    ).text;
+    expect(wu).toContain(
+      'tested thresholds first (Wu & Estabrook, 2016), comparing configural, threshold, metric, scalar models',
+    );
+  });
+});

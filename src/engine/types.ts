@@ -191,6 +191,12 @@ export interface MultigroupSpec {
   structural?: StructuralEquality[];
   meanStructure?: false;
   ordinalScales?: 'free';
+  /**
+   * The invariance comparison's order with ordinal indicators: absent, thresholds first (configural, thresholds,
+   * loadings, intercepts; Wu & Estabrook 2016, through semTools as the guided invariance card); 'classic': loadings
+   * first (configural, metric, scalar, strict). Continuous indicators always use the classic order.
+   */
+  order?: 'classic';
   /** 'appearance': values per group (byGroup) are in the order the groups first appear in the data, lavaan's order
    *  (lavaan syntax, projects saved before format 3, not yet converted); absent: in the order of the group codes. */
   valueOrder?: 'appearance';

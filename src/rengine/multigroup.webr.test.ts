@@ -7,7 +7,14 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import type { InvarianceLevel, ModelSpec } from '../engine/types';
-import { cbScriptLavaan, estimateCbLavaan, invarianceR } from './lavaan';
+import {
+  cbScriptLavaan,
+  estimateCbLavaan,
+  invarianceR,
+  invarianceScriptR,
+  thresholdsFirstInput,
+} from './lavaan';
+import { guidedInvarianceR } from './invariance';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -124,8 +131,12 @@ describe('multiple groups (lavaan)', () => {
       ordered: items,
       multigroup: { column: 'school', invariance: 'configural', free: [] },
     };
-    // delta: the comparison stops at scalar and says why; the strict model itself is refused
-    const delta = await invarianceR(ord, two, 'casewise', 'WLSMV');
+    const classic = (m: ModelSpec): ModelSpec => ({
+      ...m,
+      multigroup: { ...m.multigroup!, order: 'classic' },
+    });
+    // delta, classic order: the comparison stops at scalar and says why; the strict model itself is refused
+    const delta = await invarianceR(ord, classic(two), 'casewise', 'WLSMV');
     expect(delta.levels.map((l) => l.level)).toEqual(['configural', 'metric', 'scalar']);
     expect(delta.warnings.join(' ')).toMatch(/No strict level.*theta/);
     const strict = { ...two, multigroup: { ...two.multigroup!, invariance: 'strict' as const } };
@@ -135,7 +146,7 @@ describe('multiple groups (lavaan)', () => {
     // theta: four levels, the strict one holding the six residual variances equal
     const theta = await invarianceR(
       ord,
-      { ...two, parameterization: 'theta' },
+      classic({ ...two, parameterization: 'theta' }),
       'casewise',
       'WLSMV',
     );
@@ -148,7 +159,28 @@ describe('multiple groups (lavaan)', () => {
       'WLSMV',
     );
     expect(fit.fit.df).toBe(theta.levels[3].df);
-  }, 900_000);
+    // thresholds first (the default with ordinal indicators): the guided card's steps (Wu & Estabrook 2016)
+    for (const parameterization of ['delta', 'theta'] as const) {
+      const m = parameterization === 'theta' ? { ...two, parameterization } : two;
+      const wu = await invarianceR(ord, m, 'casewise', 'WLSMV');
+      const steps = ['configural', 'thresholds', 'metric', 'scalar'];
+      expect(wu.order).toBe('thresholds');
+      expect(wu.levels.map((l) => l.level)).toEqual(
+        parameterization === 'theta' ? [...steps, 'strict'] : steps,
+      );
+      const g = await guidedInvarianceR(ord, thresholdsFirstInput(ord, m, 'casewise', 'WLSMV')!);
+      wu.levels.forEach((l, i) => {
+        expect(l.chisq).toBe(g.steps[i].chisq);
+        expect(l.df).toBe(g.steps[i].df);
+        expect(l.dfDiff).toBe(g.steps[i].dfDiff);
+      });
+      // the configural model is the classic one, identified differently
+      expect(wu.levels[0].df).toBe(delta.levels[0].df);
+      expect(wu.levels[0].chisq).toBeCloseTo(delta.levels[0].chisq, 4);
+      const script = await invarianceScriptR(ord, m, 'casewise', 'WLSMV');
+      expect(script).toContain('measEq.syntax');
+    }
+  }, 1_200_000);
 
   it('levels that did not converge: says so instead of failing inside lavTestLRT', async () => {
     // Every 10th case (15 and 16 per school): no level converges; lavTestLRT stopped with "missing value where

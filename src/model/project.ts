@@ -1886,6 +1886,7 @@ function parseMultigroup(r: Record<string, unknown>, ids: Set<string>): Multigro
     ...(structural.length ? { structural } : {}),
     ...(r.meanStructure === false ? { meanStructure: false as const } : {}),
     ...(r.ordinalScales === 'free' ? { ordinalScales: 'free' as const } : {}),
+    ...(r.order === 'classic' ? { order: 'classic' as const } : {}),
   };
 }
 
