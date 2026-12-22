@@ -966,3 +966,102 @@ it('principal components reproduce SAS PROC FACTOR’s Example 34.1 (Harman’s 
   near('variance of component 1', r.ssLoadings[0], 2.8733136, 5e-7);
   near('variance of component 2', r.ssLoadings[1], 1.7966601, 5e-7);
 }, 300_000);
+
+// SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997: articles of 915 biochemistry PhD students;
+// pscl’s bioChemists is the same data): the zero-inflated Poisson and negative binomial models, every predictor in
+// both parts. ZIP to every printed digit (1.5e-6: the last digit of a few rows). SAS stops the ZINB fit with a
+// gradient of .004 (iteration 81, quasi-Newton), so its zero part is printed about 4e-5 short of the maximum.
+it('zero-inflated Poisson and negative binomial reproduce SAS PROC COUNTREG’s Example 12.2 (Long 1997)', async () => {
+  const raw = await rCall<{
+    names: string[];
+    cols: (number | null)[][];
+    levels?: Record<string, string[]>;
+  }>('ps_dataset', { package: 'pscl', name: 'bioChemists', na: [] }, 'pscl');
+  const data: Dataset = {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    ...(raw.levels && !Array.isArray(raw.levels) ? { categories: raw.levels } : {}),
+  };
+  const base: RegressionInput = {
+    outcome: 'art',
+    predictors: ['fem', 'mar', 'kid5', 'phd', 'ment'],
+    categorical: [],
+    interactions: [],
+    family: 'poisson',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+    zeroModel: 'zeroinfl',
+    zeroPart: 'same',
+  };
+  const terms = ['(Intercept)', 'femWomen', 'marMarried', 'kid5', 'phd', 'ment'];
+  const check = (
+    r: Awaited<ReturnType<typeof regressionR>>,
+    printed: [number, number][],
+    tolCount: number,
+    tolZero: number,
+  ) => {
+    expect(r.fit.n).toBe(915);
+    printed.forEach(([est, se], i) => {
+      const part = i < 6 ? null : 'zero';
+      const term = terms[i % 6];
+      const c = r.coefficients.find((x) => (x.part ?? null) === part && x.term === term)!;
+      expect(c, `${part ?? 'count'} ${term}`).toBeTruthy();
+      const tol = part ? tolZero : tolCount;
+      near(`${part ?? 'count'} ${term}`, c.est, est, tol);
+      near(`${part ?? 'count'} ${term} SE`, c.se!, se, tol);
+    });
+  };
+  // Output 12.2.5 (ZIP): log likelihood −1605, AIC 3234, SBC 3291
+  const zip = await regressionR(data, base);
+  check(
+    zip,
+    [
+      [0.640838, 0.121306],
+      [-0.209145, 0.063405],
+      [0.103751, 0.071111],
+      [-0.14332, 0.047429],
+      [-0.006166, 0.031008],
+      [0.018098, 0.002295],
+      [-0.57706, 0.509383],
+      [0.109747, 0.280082],
+      [-0.354013, 0.317611],
+      [0.217101, 0.196481],
+      [0.001272, 0.145262],
+      [-0.134114, 0.045244],
+    ],
+    1.5e-6,
+    5e-6,
+  );
+  expect(Math.round(zip.fit.logLik)).toBe(-1605);
+  expect(Math.round(zip.fit.aic)).toBe(3234);
+  expect(Math.round(zip.fit.bic)).toBe(3291);
+  // Output 12.2.6 (ZINB): log likelihood −1550, AIC 3126, SBC 3189; _Alpha .376681 (.051029) = 1/θ
+  const zinb = await regressionR(data, { ...base, family: 'negbin' });
+  check(
+    zinb,
+    [
+      [0.416749, 0.143596],
+      [-0.195506, 0.075592],
+      [0.097582, 0.084452],
+      [-0.151731, 0.054206],
+      [-0.0007, 0.03627],
+      [0.024786, 0.003493],
+      [-0.191646, 1.322782],
+      [0.635937, 0.84889],
+      [-1.499456, 0.938639],
+      [0.628429, 0.442773],
+      [-0.037726, 0.308001],
+      [-0.882288, 0.316217],
+    ],
+    5e-6,
+    6e-5,
+  );
+  expect(Math.round(zinb.fit.logLik)).toBe(-1550);
+  expect(Math.round(zinb.fit.aic)).toBe(3126);
+  expect(Math.round(zinb.fit.bic)).toBe(3189);
+  near('α = 1/θ', 1 / zinb.fit.theta!, 0.376681, 2e-6);
+}, 900_000);

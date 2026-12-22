@@ -529,7 +529,18 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     title: 'Printed textbook and documented worked examples',
     method: 'Basic statistics',
     level: 'published',
-    packages: ['stats', 'psych', 'irr', 'ivreg', 'pROC', 'MASS', 'ppcor', 'MIIVsem', 'lavaan'],
+    packages: [
+      'stats',
+      'psych',
+      'irr',
+      'ivreg',
+      'pROC',
+      'MASS',
+      'ppcor',
+      'MIIVsem',
+      'lavaan',
+      'pscl',
+    ],
     sources: [
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
@@ -540,6 +551,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       { label: 'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (printed output)' },
       { label: 'SAS/STAT 12.3 User’s Guide, PROC PROBIT, Example 75.1 (printed output)' },
       { label: 'SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1 (printed output)' },
+      { label: 'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (printed output)' },
       {
         label:
           'SAS/STAT 9.3 User’s Guide, PROC GENMOD, Gamma Distribution Applied to Life Data (printed output)',

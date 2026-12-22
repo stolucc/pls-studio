@@ -1592,6 +1592,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
   },
+  'regression:zeroinfl': {
+    verified: [
+      {
+        citation:
+          'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997, 915 biochemists): zero-inflated Poisson, every coefficient and SE of both parts to the printed digit (the last digit of a few rows: 1.5e-6), log likelihood, AIC, SBC; zero-inflated negative binomial: count part to 5e-6, α = 1/θ; its zero part within 6e-5, SAS stopping with a gradient of .004 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'regression:gamma:log': {
     verified: [
       {

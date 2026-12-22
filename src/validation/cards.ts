@@ -491,7 +491,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:zeroinfl': {
     title: 'Zero-inflated Poisson / negative binomial (pscl)',
     examples: ['pscl-zinb'],
-    features: ['rengine/regression::pscl'],
+    features: ['rengine/regression::pscl', 'rengine/textbook::COUNTREG'],
   },
   'regression:hurdle': {
     title: 'Hurdle Poisson / negative binomial (pscl)',
