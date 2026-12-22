@@ -209,6 +209,107 @@ describe('exploratory graph analysis (EGAnet)', () => {
     close(r.loadings, modes.tmfg.loadings, 6);
   }, 900_000);
 
+  it('the community algorithm, the correlation and the bootstrap reach EGAnet: equal to EGA and bootEGA run directly', async () => {
+    const wmt = await load('EGAnet', 'wmt2');
+    const vars = Array.from({ length: 18 }, (_, i) => `wmt${i + 1}`);
+    const direct = (args: string, B: number) =>
+      withR(['jsonlite', 'EGAnet'], { common: commonR }, (webR) =>
+        callJson(
+          webR,
+          `suppressPackageStartupMessages(library(EGAnet))
+           d <- wmt2[, 7:24]
+           e <- EGA(d, ${args}, plot.EGA = FALSE)
+           b <- if (${B} > 0) bootEGA(d, iter = ${B}, seed = 3, ${args}, ncores = 1, plot.itemStability = FALSE, plot.typicalStructure = FALSE, verbose = FALSE)
+           ps_json(list(dims = e$n.dim, membership = I(unname(as.numeric(e$wc))), w = I(unname(e$network)),
+             freq = if (${B} > 0) I(unname(as.numeric(b$frequency$Frequency))) else NULL,
+             freqDims = if (${B} > 0) I(unname(as.numeric(as.character(b$frequency[[1]])))) else NULL))`,
+          null,
+        ),
+      ) as Promise<{
+        dims: number;
+        membership: number[];
+        w: number[][];
+        freq?: number[];
+        freqDims?: number[];
+      }>;
+    for (const [algorithm, corr] of [
+      ['louvain', 'pearson'],
+      ['leiden', 'spearman'],
+      ['walktrap', 'spearman'],
+    ] as const) {
+      const r = await egaR(wmt, {
+        vars,
+        model: 'glasso',
+        algorithm,
+        corr,
+        boot: { samples: 0, seed: 1 },
+      });
+      const d = await direct(`model = "glasso", algorithm = "${algorithm}", corr = "${corr}"`, 0);
+      const label = `${algorithm}, ${corr}`;
+      expect(r.dims, label).toBe(d.dims);
+      expect(r.membership, label).toEqual(d.membership);
+      close(r.weights, d.w, 10);
+      const script = await egaScriptR(wmt, {
+        vars,
+        model: 'glasso',
+        algorithm,
+        corr,
+        boot: { samples: 0, seed: 1 },
+      });
+      expect(script).toContain(`algorithm = "${algorithm}", corr = "${corr}"`);
+    }
+    // (wmt2's items are binary, where Spearman's correlation is Pearson's: the correlation is checked on bfi's
+    // six-point items, where they differ)
+    const bfi = await load('psych', 'bfi');
+    const items = ['A1', 'A2', 'A3', 'A4', 'A5', 'C1', 'C2', 'C3', 'C4', 'C5'];
+    const rows = Array.from({ length: 300 }, (_, i) => i);
+    const sub: Dataset = {
+      names: items,
+      cols: items.map((n) => Float64Array.from(rows, (i) => bfi.cols[bfi.names.indexOf(n)][i])),
+    };
+    const nets: number[][][] = [];
+    for (const corr of ['pearson', 'spearman'] as const) {
+      const r = await egaR(sub, {
+        vars: items,
+        model: 'glasso',
+        algorithm: 'walktrap',
+        corr,
+        boot: { samples: 0, seed: 1 },
+      });
+      const d = (await withR(['jsonlite', 'EGAnet'], { common: commonR }, (webR) =>
+        callJson(
+          webR,
+          `suppressPackageStartupMessages(library(EGAnet)); data(bfi, package = "psych")
+           d <- bfi[1:300, ${JSON.stringify(items).replace('[', 'c(').replace(']', ')')}]
+           e <- EGA(d, model = "glasso", algorithm = "walktrap", corr = "${corr}", plot.EGA = FALSE)
+           ps_json(list(w = I(unname(e$network))))`,
+          null,
+        ),
+      )) as { w: number[][] };
+      close(r.weights, d.w, 10);
+      nets.push(r.weights);
+    }
+    const gap = Math.max(
+      ...nets[0].flatMap((row, i) => row.map((v, j) => Math.abs(v - nets[1][i][j]))),
+    );
+    expect(gap).toBeGreaterThan(1e-3);
+    const rb = await egaR(wmt, {
+      vars,
+      model: 'glasso',
+      algorithm: 'walktrap',
+      corr: 'pearson',
+      boot: { samples: 10, seed: 3 },
+    });
+    // (walktrap: webR's igraph 2.3.1 and desktop R's 2.3.4 split some bootstrap samples differently with Louvain,
+    // so its bootstrap frequencies differ between the engines while each equals bootEGA run in its own engine)
+    const db = await direct('model = "glasso", algorithm = "walktrap", corr = "pearson"', 10);
+    expect(rb.samples).toBe(10);
+    const want = db.freqDims!.map((k, i) => ({ dims: k, share: expect.closeTo(db.freq![i], 10) }));
+    expect([...rb.frequency!].sort((x, y) => x.dims - y.dims)).toEqual(
+      want.sort((x, y) => x.dims - y.dims),
+    );
+  }, 1_200_000);
+
   it('bootEGA: dimension frequencies and item stability', async () => {
     const wmt = await load('EGAnet', 'wmt2');
     const r = await egaR(wmt, {
