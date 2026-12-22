@@ -15,6 +15,9 @@ import {
 import { arimaR, type ArimaInput } from './timeseries';
 import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
+import { efaR } from './efa';
+import { rCall } from './bridge';
+import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -24,6 +27,15 @@ afterAll(stopTestRuntime);
 function computed(r: object, echoed: string[]): string {
   const drop = new Set([...echoed, 'engine', 'warnings']);
   return JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => !drop.has(k))));
+}
+
+/** The run, with the option that failed named in its error. */
+async function labelled<T>(label: unknown, p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    throw new Error(`${JSON.stringify(label)}: ${(e as Error).message}`);
+  }
 }
 
 /** A seeded uniform generator (mulberry32), so the data are the same in every run. */
@@ -426,4 +438,103 @@ describe('every card option reaches R', () => {
     expect(computed(await rocR(d, { ...boot, seed: 2 }), echoed), 'seed').not.toBe(bb);
     expect(computed(await rocR(d, { ...boot, bootN: 300 }), echoed), 'bootN').not.toBe(bb);
   }, 900_000);
+
+  it('EFA: extraction, rotation, retention criterion, missing values, correlations and the extra solutions', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'psych', name: 'bfi', na: [] },
+      'psych',
+    );
+    // the first ten items (agreeableness, conscientiousness), with their missing values
+    const items = raw.names.slice(0, 10);
+    const d: Dataset = {
+      names: items,
+      cols: items.map((n) =>
+        Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => (typeof v === 'number' ? v : NaN)),
+      ),
+    };
+    const base: EfaDesign = {
+      ...DEFAULT_EFA,
+      vars: items,
+      criterion: 'fixed',
+      nfactors: 3,
+      parallel: 0,
+    };
+    const echoed = ['method', 'rotation', 'oblique', 'criterion', 'correlation', 'estimator'];
+    const b = computed(await efaR(d, base, 1), echoed);
+    const flips: Partial<EfaDesign>[] = [
+      { method: 'ml' },
+      { method: 'pa' },
+      { method: 'pca' },
+      { method: 'lavaan', rotation: 'geominQ' },
+      { rotation: 'promax' },
+      { rotation: 'geominQ' },
+      { rotation: 'varimax' },
+      { rotation: 'quartimax' },
+      { rotation: 'none' },
+      { nfactors: 2 },
+      { missing: 'listwise' },
+      { correlation: 'polychoric' },
+      { parallel: 20 },
+      { compare: { method: 'ml', rotation: 'varimax' } },
+      { schmid: true },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, efaR(d, { ...base, ...over }, 1)), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // each retention criterion keeps the number of factors it suggests
+    const kaiser = await efaR(d, { ...base, criterion: 'kaiser' }, 1);
+    expect(kaiser.k).toBe(kaiser.kaiser);
+    const map = await efaR(d, { ...base, criterion: 'map' }, 1);
+    expect(map.k).toBe(map.map.suggested);
+    const par = await efaR(d, { ...base, criterion: 'parallel', parallel: 20 }, 1);
+    expect(par.k).toBe(par.parallel!.suggested);
+    // the parallel analysis's seed
+    expect(computed(await efaR(d, { ...base, parallel: 20 }, 2), echoed)).not.toBe(
+      computed(await efaR(d, { ...base, parallel: 20 }, 1), echoed),
+    );
+    // the SAS and SPSS convention (principal axis, varimax)
+    const pa = { ...base, method: 'pa' as const, rotation: 'varimax' as const };
+    expect(computed(await efaR(d, { ...pa, convention: 'SAS' }, 1), echoed), 'convention').not.toBe(
+      computed(await efaR(d, pa, 1), echoed),
+    );
+    // the lavaan extraction's own options
+    const lav = { ...base, method: 'lavaan' as const, rotation: 'geominQ' as const };
+    const lb = computed(await efaR(d, lav, 1), echoed);
+    for (const over of [
+      { epsilon: 0.01 },
+      { information: 'expected' as const },
+      { from: 2 },
+      { rotation: 'bigeomin' as const, from: 2 },
+    ])
+      expect(
+        computed(await efaR(d, { ...lav, ...over }, 1), echoed),
+        JSON.stringify(over),
+      ).not.toBe(lb);
+    // with missing values fitted by full-information ML, lavaan's default is the observed information
+    expect(
+      computed(await efaR(d, { ...lav, information: 'observed' }, 1), echoed),
+      'observed = default',
+    ).toBe(lb);
+    // with complete cases, the default is the expected
+    const lw = { ...lav, missing: 'listwise' as const };
+    const lwb = computed(await efaR(d, lw, 1), echoed);
+    expect(
+      computed(await efaR(d, { ...lw, information: 'observed' }, 1), echoed),
+      'listwise observed',
+    ).not.toBe(lwb);
+    expect(
+      computed(await efaR(d, { ...lw, information: 'expected' }, 1), echoed),
+      'listwise expected',
+    ).toBe(lwb);
+    const wlsmv = { ...lav, correlation: 'polychoric' as const };
+    const wb = computed(await efaR(d, wlsmv, 1), echoed);
+    for (const over of [{ wlsmvSe: 'lavaan' as const }, { mimic: 'Mplus' as const }])
+      expect(
+        computed(await efaR(d, { ...wlsmv, ...over }, 1), echoed),
+        JSON.stringify(over),
+      ).not.toBe(wb);
+  }, 1_200_000);
 });

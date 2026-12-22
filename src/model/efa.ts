@@ -61,8 +61,12 @@ export interface EfaDesign {
   correlation: 'pearson' | 'polychoric';
   /** lavaan extraction: geomin's ε (absent: lavaan's 0.001; Mplus uses 0.0001 with two factors, 0.001 with three, 0.01 with four or more). */
   epsilon?: number;
-  /** lavaan extraction, maximum likelihood: standard errors from the observed information (Mplus's default); absent: the expected. */
-  information?: 'observed';
+  /**
+   * lavaan extraction, maximum likelihood: standard errors from the observed information (Mplus's default) or the
+   * expected; absent: lavaan's default, the expected, or the observed when missing values are fitted by
+   * full-information ML (valid when they are missing at random; the expected needs them missing completely at random).
+   */
+  information?: 'observed' | 'expected';
   /** lavaan extraction, WLSMV (polychoric): 'lavaan': lavaan 0.7's standard errors (observed information in the sandwich); absent: Mplus's (classic WLSMV, the default). */
   wlsmvSe?: 'lavaan';
   /** lavaan extraction, WLSMV (polychoric): the test statistic as Mplus's (lavaan mimic = "Mplus"). */
@@ -143,7 +147,9 @@ export function parseEfaDesign(v: unknown): EfaDesign | undefined {
     ...(typeof r.epsilon === 'number' && r.epsilon > 0 && r.epsilon <= 1
       ? { epsilon: r.epsilon }
       : {}),
-    ...(r.information === 'observed' ? { information: 'observed' as const } : {}),
+    ...(r.information === 'observed' || r.information === 'expected'
+      ? { information: r.information }
+      : {}),
     ...(r.wlsmvSe === 'lavaan' ? { wlsmvSe: 'lavaan' as const } : {}),
     ...(r.mimic === 'Mplus' ? { mimic: 'Mplus' as const } : {}),
     ...(r.convention === 'SAS' ? { convention: 'SAS' as const } : {}),
