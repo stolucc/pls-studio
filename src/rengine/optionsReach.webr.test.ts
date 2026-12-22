@@ -3,6 +3,11 @@
 // must differ from the base run's. An option the R function silently ignored would leave the result unchanged.
 // Run with npm run test:webr.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseCsv } from '../engine/dataset';
+import { materialise, template } from '../process/templates';
+import { estimateCpaR, type CpaInput } from './cpa';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset, ModelSpec } from '../engine/types';
 import {
@@ -40,6 +45,7 @@ import {
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
+import { lmmR, type LmmInput } from './mixed';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
 import { META_METHODS, metaR, type MetaInput } from './meta';
@@ -1389,5 +1395,133 @@ describe('every card option reaches R', () => {
     expect(mres(await mumlR(md, { ...mb, between: 'saturated' })), 'between saturated').not.toBe(
       mres(await mumlR(md, mb)),
     );
+  }, 900_000);
+
+  it('PROCESS: probing, HC standard errors, bootstrap, level, covariates, missing values, dichotomous Y and counterfactual effects', async () => {
+    const dir = join(__dirname, '..', 'process', '__fixtures__', 'reference');
+    const ref = parseCsv(readFileSync(join(dir, 'data.csv'), 'utf8')).dataset;
+    const at = (nm: string) => ref.cols[ref.names.indexOf(nm)];
+    const roles = { x: 'x', y: 'y', m: ['m1'], w: 'w' };
+    const names = ['x', 'y', 'm1', 'w', 'c1'];
+    const d: Dataset = { names, cols: names.map(at) };
+    const base: CpaInput = {
+      graph: materialise(template(7)!, roles),
+      model: 7,
+      order: ['w', 'z'],
+      variables: names.map((name) => ({ name, indicators: [name] })),
+      covariates: ['c1'],
+      missing: 'casewise',
+      probe: 'percentiles',
+      boot: { samples: 50, seed: 1 },
+      confidence: 0.95,
+    };
+    const res = (r: object) =>
+      computed(r, ['probe', 'hc', 'confidence', 'boot', 'missing', 'covariates']);
+    const run = (over: Partial<CpaInput>, data = d) =>
+      labelled(over, estimateCpaR(data, { ...base, ...over }));
+    const b = res(await run({}));
+    for (const over of [
+      { probe: 'meansd' as const },
+      ...(['HC0', 'HC1', 'HC2', 'HC3', 'HC4'] as const).map((hc) => ({ hc })),
+      { boot: { samples: 60, seed: 1 } },
+      { boot: { samples: 50, seed: 2 } },
+      { confidence: 0.9 },
+      { covariates: [] },
+    ])
+      expect(res(await run(over)), JSON.stringify(over)).not.toBe(b);
+    // missing values: casewise against mean replacement on data with holes
+    const holed: Dataset = {
+      names,
+      cols: d.cols.map((c, j) =>
+        Float64Array.from(c, (v, i) => (j > 0 && (i * 5 + j) % 37 === 0 ? NaN : v)),
+      ),
+    };
+    const hb = res(await run({}, holed));
+    expect(hb, 'holes change the casewise result').not.toBe(b);
+    expect(res(await run({ missing: 'mean' }, holed)), 'mean replacement').not.toBe(hb);
+    // counterfactual effects (model 4 with an X by M interaction) at two pairs of X values
+    const m4 = {
+      graph: materialise(template(4)!, { x: 'x', y: 'y', m: ['m1'] }),
+      model: 4,
+      variables: ['x', 'y', 'm1', 'c1'].map((name) => ({ name, indicators: [name] })),
+    };
+    const cf1 = res(await run({ ...m4, counterfactual: { xref: 0, xcf: 1 } }));
+    expect(
+      res(await run({ ...m4, counterfactual: { xref: -1, xcf: 1 } })),
+      'counterfactual values',
+    ).not.toBe(cf1);
+    // a dichotomous Y: logistic regression of y split at its median
+    const y = at('y');
+    const med = [...y].sort((p, q) => p - q)[Math.floor(y.length / 2)];
+    const by: Dataset = {
+      names,
+      cols: d.cols.map((c, j) =>
+        names[j] === 'y' ? Float64Array.from(c, (v) => (v > med ? 1 : 0)) : c,
+      ),
+    };
+    const lin = res(await run({}, by));
+    expect(res(await run({ binaryY: true }, by)), 'dichotomous Y').not.toBe(lin);
+  }, 1_800_000);
+
+  it('multilevel regression: centring, estimation, slopes, interactions, independence, levels, robust SEs, variance tests, factors and the design effect', async () => {
+    const z = normal(uniform(51));
+    const rows = 600;
+    const school = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 60) + 1);
+    const cls = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 12) + 1);
+    const u0 = Array.from({ length: 50 }, () => z());
+    const u1 = Array.from({ length: 50 }, () => 0.4 * z());
+    const s0 = Array.from({ length: 10 }, () => 0.6 * z());
+    const x1 = Float64Array.from({ length: rows }, (_, i) => z() + 0.3 * u0[cls[i] - 1]);
+    const x2 = Float64Array.from({ length: rows }, () => z());
+    const grp = Float64Array.from({ length: rows }, (_, i) => (i % 3) + 1);
+    const y = Float64Array.from({ length: rows }, (_, i) => {
+      const c = cls[i] - 1;
+      return (
+        u0[c] +
+        s0[school[i] - 1] +
+        (0.5 + u1[c]) * x1[i] +
+        0.3 * x2[i] +
+        0.2 * grp[i] +
+        z() * (1 + 0.3 * (x2[i] > 0 ? 1 : 0))
+      );
+    });
+    const d: Dataset = {
+      names: ['y', 'x1', 'x2', 'grp', 'cls', 'school'],
+      cols: [y, x1, x2, grp, cls, school],
+    };
+    const base: LmmInput = {
+      outcome: 'y',
+      predictors: ['x1', 'x2'],
+      cluster: 'cls',
+      slopes: [],
+      center: 'none',
+      estimation: 'REML',
+    };
+    const res = (r: object) => computed(r, ['center', 'estimation', 'se', 'confidence', 'deff']);
+    const b = res(await lmmR(d, base));
+    for (const over of [
+      { center: 'grand' as const },
+      { center: 'cluster' as const },
+      { estimation: 'ML' as const },
+      { slopes: ['x1'] },
+      { interactions: [['x1', 'x2']] },
+      { levels: [{ cluster: 'school', slopes: [] }] },
+      { factors: ['grp'], predictors: ['x1', 'x2', 'grp'] },
+      { deff: 2 },
+    ])
+      expect(
+        res(await labelled(over, lmmR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const ml = { ...base, estimation: 'ML' as const, slopes: ['x1'] };
+    const mb = res(await lmmR(d, ml));
+    for (const over of [
+      { se: 'robust' as const },
+      { varianceTests: true },
+      { independent: ['x1'] },
+    ])
+      expect(res(await labelled(over, lmmR(d, { ...ml, ...over }))), JSON.stringify(over)).not.toBe(
+        mb,
+      );
   }, 900_000);
 });
