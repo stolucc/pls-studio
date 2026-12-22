@@ -297,7 +297,11 @@ describe('model comparison card (CB-SEM)', () => {
     paths: [],
     correlations: [{ id: 'k', kind: 'construct', a: 'A', b: 'B' }],
   };
-  const o = { alternative: { model: alt, savedAt: 5 }, nested: 'auto' as const };
+  const o = {
+    alternative: { model: alt, savedAt: 5 },
+    nested: 'auto' as const,
+    bollenStine: false,
+  };
   it('re-reads the saved alternative strictly from project files', () => {
     expect(cm.parseOptions(o)).toEqual(o);
     expect(
@@ -305,11 +309,14 @@ describe('model comparison card (CB-SEM)', () => {
         alternative: { model: { constructs: 'x' }, savedAt: 1 },
         nested: 'nested',
       }),
-    ).toEqual({ alternative: null, nested: 'nested' });
+    ).toEqual({ alternative: null, nested: 'nested', bollenStine: false });
     expect(cm.parseOptions({ alternative: { model: alt, savedAt: '9' }, nested: 'evil' })).toEqual({
       alternative: { model: alt, savedAt: 0 },
       nested: 'auto',
+      bollenStine: false,
     });
+    expect(cm.parseOptions({ ...o, bollenStine: true })).toEqual({ ...o, bollenStine: true });
+    expect(cm.parseOptions({ ...o, bollenStine: 'yes' })).toEqual(o);
     expect(cm.parseOptions(7)).toBeNull();
   });
   it('needs ML-family estimation, the same observed variables, a valid alternative that differs from the diagram', () => {
@@ -360,8 +367,38 @@ describe('model comparison card (CB-SEM)', () => {
       ),
     ).toMatch(/raw data/);
   });
+  it('the Bollen–Stine bootstrap of the difference needs ML and one group', () => {
+    const b = { ...o, bollenStine: true };
+    expect(compareModelsProblem(b, ctx())).toBeNull();
+    expect(compareModelsProblem(b, ctx({ settings: { ...settings, estimator: 'MLR' } }))).toMatch(
+      /Bollen–Stine.*ML test statistic/,
+    );
+    expect(
+      compareModelsProblem(o, ctx({ settings: { ...settings, estimator: 'MLR' } })),
+    ).toBeNull();
+    expect(
+      compareModelsProblem(
+        {
+          ...b,
+          alternative: {
+            model: { ...alt, multigroup: { column: 'g', invariance: 'configural', free: [] } },
+            savedAt: 1,
+          },
+        },
+        ctx(),
+      ),
+    ).toMatch(/single-group/);
+  });
   it('is stale when the alternative or the nesting choice changes', () => {
     const f = cm.fingerprint(o, ctx());
+    expect(cm.fingerprint({ ...o, bollenStine: true }, ctx())).not.toBe(f);
+    expect(
+      cm.fingerprint(
+        { ...o, bollenStine: true },
+        ctx({ settings: { ...settings, bootSamples: 7 } }),
+      ),
+    ).not.toBe(cm.fingerprint({ ...o, bollenStine: true }, ctx()));
+    expect(cm.fingerprint(o, ctx({ settings: { ...settings, bootSamples: 7 } }))).toBe(f);
     expect(cm.fingerprint({ ...o, nested: 'nested' }, ctx())).not.toBe(f);
     expect(
       cm.fingerprint(

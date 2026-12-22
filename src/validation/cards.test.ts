@@ -67,6 +67,7 @@ const EFA_EXTRA_MODES = ['congruence', 'schmid', 'sas', 'matrix'];
 const CARD_MODES: Record<string, readonly string[]> = {
   chart: CHART_KINDS,
   ttest: [...TTEST_TYPES, ...RESAMPLING_MODES],
+  cbmodels: ['bollenstine'],
   pwr: PWR_TEST_IDS,
   pcor: PCOR_METHODS,
   correlation: [...CORRELATION_METHODS, 'bootstrap', 'permutation'],

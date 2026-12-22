@@ -1064,7 +1064,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/network::TMFG'],
     note: 'EGAnet::EGA(model = "TMFG") (scripts/validation/network_modes.R).',
   },
-  bollenstine: { examples: ['lavaan-hs-bollenstine'], features: ['rengine/cbExtras::Bollen'] },
+  bollenstine: {
+    examples: ['lavaan-hs-bollenstine', 'bollen-democracy-panel'],
+    features: ['rengine/cbExtras::Bollen'],
+  },
   cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
   cbsam: { examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'] },
   cbcomposites: {
@@ -1088,6 +1091,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   cbmodels: {
     examples: ['nonnest2-hs-vuong'],
     features: ['rengine/cbDiag::nonnest2', 'rengine/cbDiag::a nested pair'],
+  },
+  'cbmodels:bollenstine': {
+    title: 'Bollen–Stine bootstrap of the χ² difference',
+    examples: ['bollen-democracy-panel'],
   },
   epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
   specsearch: ft('rengine/search::every combination'),

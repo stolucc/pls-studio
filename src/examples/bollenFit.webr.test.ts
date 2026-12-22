@@ -10,6 +10,8 @@ import type { Dataset, ModelSpec } from '../engine/types';
 import { DEFAULT_SETTINGS, toSpec, type ModelState } from '../model/project';
 import { rCall, type RPackage } from '../rengine/bridge';
 import { estimateCbLavaan } from '../rengine/lavaan';
+import { compareModelsR } from '../rengine/cbDiag';
+import { bollenStineR } from '../rengine/cbExtras';
 import { startTestRuntime, stopTestRuntime } from '../rengine/webrTestRuntime';
 import { against, example, near, same } from '../validation/record';
 import { builtinDefinition } from '../validation/textbook';
@@ -245,3 +247,52 @@ it('sympathy and anger (ch. 7): every overall fit measure Bollen lists, with Hoe
   expect(b.fit.gfi).toBeCloseTo(r.fit.gfi!, 5);
   expect(b.fit.agfi).toBeCloseTo(r.fit.agfi!, 5);
 }, 600_000);
+
+it('Bollen & Stine (1992): the democracy models A and B, their bootstrap p and the bootstrap of the χ² difference', async () => {
+  // Model A: the panel with six error covariances (Figure 3); model B: the same without them.
+  const ex = makeDemocracyPanelExample(DEFAULT_SETTINGS);
+  const specA = toSpec(ex.model);
+  const specB = toSpec({ ...ex.model, correlations: [] });
+  example('bollen-democracy-panel', {
+    title:
+      'Industrialisation and political democracy, loadings equal over time (Bollen 1989, ch. 8)',
+    method: 'CB-SEM',
+    packages: ['lavaan'],
+    definition: builtinDefinition(ex),
+  });
+  against({
+    label:
+      'Bollen & Stine (1992), Sociological Methods & Research 21(2), pp. 218–220: the industrialization and political democracy example',
+    level: 'published',
+  });
+  const call = (spec: ModelSpec) => ({
+    data: ex.data,
+    spec,
+    missing: 'casewise' as const,
+    estimator: 'ML' as const,
+    interaction: 'product' as const,
+  });
+  const r = await compareModelsR(call(specA), specB, 'auto', { samples: 250, seed: 1 });
+  // "T_A is 39.6 with 38 df for model A and T_B is 73.6 with 44 df for model B"
+  near('T_A (Bollen & Stine 39.6)', r.fit1.chisq!, 39.6, 0.05);
+  same('df of model A (Bollen & Stine)', r.fit1.df!, 38);
+  near('T_B (Bollen & Stine 73.6)', r.fit2.chisq!, 73.6, 0.05);
+  same('df of model B (Bollen & Stine)', r.fit2.df!, 44);
+  // "(T_B − T_A) equal to 34 with 6 df ... (p < 0.001)"
+  near('T_B − T_A (Bollen & Stine 34)', r.lrt.chisq!, 34, 0.5);
+  same('Δdf (Bollen & Stine)', r.lrt.df!, 6);
+  expect(r.lrt.p!).toBeLessThan(0.001);
+  // The modified bootstrap under model B: "none of the bootstrapped differences was this large"
+  const bs = r.bollenStine!;
+  expect(bs.error).toBeFalsy();
+  same('data transformed under model B, the more restricted', bs.restricted!, 2);
+  near('bootstrapped difference: the observed one', bs.observed!, r.lrt.chisq!, 1e-6);
+  same('Δdf of the bootstrapped difference', bs.df!, 6);
+  expect(bs.used!).toBeGreaterThanOrEqual(245);
+  expect(bs.samples).toBe(250);
+  near('Bollen–Stine p of the difference (Bollen & Stine: near zero)', bs.p!, 0, 0.01);
+  // Model B alone: "The T_B of 73.6 has a bootstrap p value of 0.055" (250 replications; the Monte Carlo
+  // standard error of a p near .05 from 250 draws is about .014).
+  const b = await bollenStineR(call(specB), { samples: 250, seed: 1 });
+  near('Bollen–Stine p of model B (Bollen & Stine .055, 250 draws)', b.p, 0.055, 0.035);
+}, 1_800_000);

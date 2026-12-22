@@ -32,7 +32,7 @@ import {
   type LocalFitResult,
   type LocalFitTest,
 } from '../rengine/cbDiag';
-import { cbCall, cbFingerprint, cbModelBlocked } from './cbModel';
+import { bootOf, cbCall, cbFingerprint, cbModelBlocked } from './cbModel';
 import { clampNum, columnsFingerprint, Hint, isObj, oneOf } from './common';
 import { useStore } from '../store';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
@@ -635,6 +635,8 @@ export const discriminantAnalysis: AnalysisType<DiscriminantOptions, Discriminan
 export interface CompareModelsOptions {
   alternative: { model: ModelState; savedAt: number } | null;
   nested: Nesting;
+  /** Also the Bollen & Stine (1992) bootstrap of the χ² difference (samples and seed from the Model settings). */
+  bollenStine: boolean;
 }
 
 /** The saved alternative in a line: its size, its groups and when it was saved. */
@@ -655,6 +657,10 @@ const indicatorSet = (m: ModelState) =>
 /** Why the two models cannot be compared (beyond the diagram's own problems); null when they can. */
 export function compareModelsProblem(o: CompareModelsOptions, ctx: AnalysisCtx): string | null {
   const s = ctx.settings;
+  if (o.bollenStine && s.estimator !== 'ML')
+    return 'The Bollen–Stine bootstrap of the χ² difference uses the ML test statistic: choose ML in Model settings, or turn the bootstrap off.';
+  if (o.bollenStine && (ctx.model?.multigroup || o.alternative?.model.multigroup))
+    return 'The Bollen–Stine bootstrap of the χ² difference is for single-group models.';
   if (!['ML', 'MLR', 'MLM'].includes(s.estimator))
     return 'Comparing models needs a maximum-likelihood estimator (ML, MLR or MLM): Vuong’s tests use each case’s log-likelihood.';
   if (ctx.model?.ordered?.length)
@@ -714,6 +720,32 @@ export function CompareModelsView({ r }: { r: CompareModelsResult }) {
   const netVerdict = nestingVerdict(n, equalDf);
   const v = r.vuong;
   const ic = r.icci;
+  const bs = r.bollenStine;
+  const bsRows: Row[] = !bs
+    ? []
+    : bs.error
+      ? [
+          [
+            c('Bollen–Stine bootstrap of the χ² difference'),
+            c('not available', 'dim'),
+            c(null),
+            c(bs.error, 'bad'),
+          ],
+        ]
+      : [
+          [
+            c(`Bollen–Stine bootstrap of the χ² difference (Δdf = ${bs.df ?? '—'})`),
+            c(bs.observed, undefined, 3),
+            pCell(bs.p),
+            c(
+              [
+                `Data transformed so that model ${bs.restricted ?? '—'} (more df) holds; p is the share of ${bs.used ?? '—'} of ${bs.samples ?? '—'} bootstrap differences at least as large as the observed one (Bollen & Stine 1992).`,
+                ...bs.notes,
+              ].join(' '),
+              'dim',
+            ),
+          ],
+        ];
   let vuongRows: Row[];
   if (v.error) {
     vuongRows = [[c('Vuong’s tests'), c('not available', 'dim'), c(null), c(v.error, 'bad')]];
@@ -835,6 +867,7 @@ export function CompareModelsView({ r }: { r: CompareModelsResult }) {
                   'dim',
                 ),
               ],
+          ...bsRows,
           ...vuongRows,
           ic.error
             ? [
@@ -915,6 +948,17 @@ function CompareModelsForm({ options: o, set, ctx, disabled }: OptionsProps<Comp
           ))}
         </div>
       </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={o.bollenStine}
+          onChange={(e) => set({ ...o, bollenStine: e.target.checked })}
+        />{' '}
+        <span>Also bootstrap the χ² difference (Bollen &amp; Stine 1992)</span>
+      </label>
+      {o.bollenStine && (
+        <div className="hint">{`The data are transformed so that the more restricted model holds exactly; both models are refitted to ${bootOf(ctx).samples} bootstrap samples (seed ${bootOf(ctx).seed}, Model settings). This takes a while.`}</div>
+      )}
     </fieldset>
   );
 }
@@ -925,7 +969,7 @@ export const compareModelsAnalysis: AnalysisType<CompareModelsOptions, CompareMo
   sub: 'nesting and equivalence, χ² difference, Vuong’s tests for nested and non-nested models, AIC/BIC intervals (lavaan, nonnest2)',
   group: CB_GROUP,
   fitsModel: true,
-  defaults: () => ({ alternative: null, nested: 'auto' }),
+  defaults: () => ({ alternative: null, nested: 'auto', bollenStine: false }),
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
     let alternative: CompareModelsOptions['alternative'] = null;
@@ -942,6 +986,7 @@ export const compareModelsAnalysis: AnalysisType<CompareModelsOptions, CompareMo
     return {
       alternative,
       nested: oneOf(raw.nested, ['auto', 'nested', 'nonnested'] as const, 'auto'),
+      bollenStine: raw.bollenStine === true,
     };
   },
   Options: CompareModelsForm,
@@ -957,6 +1002,7 @@ export const compareModelsAnalysis: AnalysisType<CompareModelsOptions, CompareMo
       alt ? JSON.stringify(toSpec(alt)) : null,
       o.nested,
       col ? columnsFingerprint(ctx, [col]) : null,
+      o.bollenStine ? `bs:${bootOf(ctx).samples}:${bootOf(ctx).seed}` : null,
     ]);
   },
   run: async (o, ctx) =>
@@ -964,12 +1010,14 @@ export const compareModelsAnalysis: AnalysisType<CompareModelsOptions, CompareMo
       cbCall(ctx),
       toSpec(o.alternative!.model),
       o.nested,
+      o.bollenStine ? bootOf(ctx) : null,
     ),
   script: async (o, ctx) =>
     (await import('../rengine/cbDiag')).compareModelsScriptR(
       cbCall(ctx),
       toSpec(o.alternative!.model),
       o.nested,
+      o.bollenStine ? bootOf(ctx) : null,
     ),
   summary: (o) =>
     o.alternative

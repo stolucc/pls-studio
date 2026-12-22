@@ -1724,6 +1724,25 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  bollenstine: {
+    verified: [
+      {
+        citation:
+          'Bollen & Stine (1992), Sociological Methods & Research 21(2), p. 220: model B of the industrialization and political democracy example, T_B 73.6 on 44 df with bootstrap p .055 from 250 replications; the card gives T_B 73.62 and p within the Monte Carlo error of 250 draws (20 seeds in desktop R: .020 to .068, mean .047) (added 2026-12-22)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+  },
+  'cbmodels:bollenstine': {
+    verified: [
+      {
+        citation:
+          'Bollen & Stine (1992), Sociological Methods & Research 21(2), pp. 218–220: models A and B (T_A 39.6 on 38 df, T_B 73.6 on 44 df), the difference 34 on 6 df, and the modified bootstrap of the difference under model B, which none of 250 bootstrap differences reached; the card gives 39.64, 73.62, 33.98 on 6 df and a bootstrap p below .01 (added 2026-12-22)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives: 'The χ² difference test with its asymptotic p, or its Bollen–Stine bootstrap p.',
+  },
   'roc:pauc:correct': {
     verified: [
       {
