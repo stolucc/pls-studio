@@ -614,7 +614,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'EFA by lavaan (ML, WLSMV; Mplus-style)',
     examples: ['mplus-ex4.1part1', 'mplus-ex4.2', 'mplus-ex4.7'],
   },
-  'efa:pca': { title: 'Principal components (psych)', features: ['rengine/efa::Harman.5'] },
+  'efa:pca': {
+    title: 'Principal components (psych)',
+    features: ['rengine/efa::Harman.5', 'rengine/textbook::Example 34.1'],
+  },
   'efa:sas': {
     title: 'Principal axis and varimax iterated as SAS and SPSS',
     examples: ['tabachnick-ch13-factor'],

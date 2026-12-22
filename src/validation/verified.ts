@@ -374,6 +374,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'efa:pca': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1: Harman’s socioeconomic data, the eigenvalues (8 decimals), the unrotated component pattern, final communalities and the variance of each component, every printed digit; two components kept by the eigenvalues-above-one rule (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'efa:lavaan': {
     verified: [
       {

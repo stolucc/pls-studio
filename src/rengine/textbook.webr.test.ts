@@ -22,6 +22,8 @@ import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
+import { efaR } from './efa';
+import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -911,3 +913,56 @@ it('the two-step Heckman model reproduces Wooldridge’s Example 17.5 as Heiss p
   near('sigma', err('sigma').est, 0.66363, 5e-6);
   near('rho', err('rho').est, 0.04861, 5e-6);
 }, 900_000);
+
+// SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1 (Principal Component Analysis): Harman’s (1976) twelve
+// census tracts, five variables (psych’s Harman.5 is the same data). Eigenvalues to 8 decimals, the unrotated
+// component pattern to 5, final communalities to 8; two components kept by the eigenvalues-above-one rule.
+it('principal components reproduce SAS PROC FACTOR’s Example 34.1 (Harman’s socioeconomic data)', async () => {
+  const cols: Record<string, number[]> = {
+    Population: [5700, 1000, 3400, 3800, 4000, 8200, 1200, 9100, 9900, 9600, 9600, 9400],
+    School: [12.8, 10.9, 8.8, 13.6, 12.8, 8.3, 11.4, 11.5, 12.5, 13.7, 9.6, 11.4],
+    Employment: [2500, 600, 1000, 1700, 1600, 2600, 400, 3300, 3400, 3600, 3300, 4000],
+    Services: [270, 10, 10, 140, 140, 60, 10, 60, 180, 390, 80, 100],
+    HouseValue: [25000, 10000, 9000, 25000, 25000, 12000, 16000, 14000, 18000, 25000, 12000, 13000],
+  };
+  const names = Object.keys(cols);
+  const data: Dataset = { names, cols: names.map((n) => Float64Array.from(cols[n])) };
+  const r = await efaR(
+    data,
+    {
+      ...DEFAULT_EFA,
+      vars: names,
+      method: 'pca',
+      criterion: 'kaiser',
+      rotation: 'none',
+      parallel: 0,
+      threshold: 0,
+    },
+    1,
+  );
+  expect(r.loadings[0].length).toBe(2);
+  [2.87331359, 1.79666009, 0.21483689, 0.09993405, 0.01525537].forEach((e, i) =>
+    near(`eigenvalue ${i + 1}`, r.eigenvalues[i], e, 5e-9),
+  );
+  const pattern: Record<string, [number, number]> = {
+    Population: [0.58096, 0.80642],
+    School: [0.76704, -0.54476],
+    Employment: [0.67243, 0.72605],
+    Services: [0.93239, -0.10431],
+    HouseValue: [0.79116, -0.55818],
+  };
+  // (each component's sign as SAS prints it)
+  const sign = [0, 1].map((j) =>
+    Math.sign(names.reduce((a, v, i) => a + pattern[v][j] * r.loadings[i][j], 0)),
+  );
+  names.forEach((v, i) =>
+    pattern[v].forEach((x, j) =>
+      near(`${v} on component ${j + 1}`, sign[j] * r.loadings[i][j], x, 5e-6),
+    ),
+  );
+  [0.98782629, 0.88510555, 0.97930583, 0.88023562, 0.93750041].forEach((h, i) =>
+    near(`communality ${names[i]}`, r.communality[i], h, 5e-8),
+  );
+  near('variance of component 1', r.ssLoadings[0], 2.8733136, 5e-7);
+  near('variance of component 2', r.ssLoadings[1], 1.7966601, 5e-7);
+}, 300_000);
