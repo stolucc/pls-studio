@@ -116,7 +116,30 @@ ps_pls_predict_seminr <- function(req, folds, reps, seed, export) {
       if (technique == "EA") "the exogenous constructs (predict_EA)" else "each construct's direct antecedents (predict_DA)"
     ),
     sprintf("set.seed(%d)", seed),
-    sprintf("pred <- predict_pls(fit, technique = predict_%s, noFolds = %d, reps = %d)", technique, folds, reps),
+    if (reps == 1) {
+      sprintf("pred <- predict_pls(fit, technique = predict_%s, noFolds = %d, reps = 1)", technique, folds)
+    } else {
+      c(
+        "# One call per repetition, each with its own random order of the cases, then the predictions averaged: what",
+        "# predict_pls(reps = ...) does from seminr 2.6.0 (equal to it to rounding). seminr 2.5.0, the browser's version, drew",
+        "# the order once, so every repetition repeated the first.",
+        sprintf(
+          "preds <- lapply(seq_len(%d), function(r) predict_pls(fit, technique = predict_%s, noFolds = %d, reps = 1))",
+          reps,
+          technique,
+          folds
+        ),
+        "pred <- preds[[1]]",
+        "for (f in c(\"PLS_out_of_sample\", \"PLS_in_sample\", \"lm_out_of_sample\", \"lm_in_sample\")) {",
+        "  pred$items[[f]] <- Reduce(`+`, lapply(preds, function(p) as.matrix(p$items[[f]]))) / length(preds)",
+        "}",
+        "actual <- as.matrix(pred$items$item_actuals[, colnames(pred$items$PLS_out_of_sample)])",
+        "pred$items$PLS_out_of_sample_residuals <- actual - pred$items$PLS_out_of_sample",
+        "pred$items$PLS_in_sample_residuals <- actual - pred$items$PLS_in_sample",
+        "pred$items$lm_out_of_sample_residuals <- actual - pred$items$lm_out_of_sample",
+        "pred$items$lm_in_sample_residuals <- actual - pred$items$lm_in_sample"
+      )
+    },
     "s <- summary(pred)",
     "# Q2predict: 1 - the out-of-sample squared error over that of the sample mean",
     "act <- as.matrix(pred$items$item_actuals[, colnames(s$PLS_out_of_sample), drop = FALSE])",

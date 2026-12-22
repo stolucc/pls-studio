@@ -46,6 +46,9 @@ import {
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
 import { lmmR, type LmmInput } from './mixed';
+import { predictR, type PredictResult, type PredictSettings } from './plsx';
+import { callJson, withR } from './runtime';
+import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
 import { META_METHODS, metaR, type MetaInput } from './meta';
@@ -1753,5 +1756,79 @@ describe('every card option reaches R', () => {
     const sc = await irtScriptR(lsat, items, 'mixture', { classes: 2, nrep: 4, seed: 4321 });
     expect(sc).toContain('set.seed(4321)');
     expect(sc).toContain('mirt_mixture(items, 2, 4,');
+  }, 1_200_000);
+
+  it('PLSpredict in seminr: technique (EA, DA), folds, repetitions and seed, equal to seminr’s predict_pls run directly', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const mobi: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const opts = { ...DEFAULT_OPTIONS };
+    const run = (cv: Partial<PredictSettings>) =>
+      labelled(
+        cv,
+        predictR(mobi, flat, opts, {
+          folds: 5,
+          repetitions: 1,
+          seed: 7,
+          engine: 'seminr',
+          technique: 'EA',
+          ...cv,
+        }),
+      );
+    const q2 = (r: PredictResult) => r.indicators.map((i) => i.q2);
+    const ea = await run({});
+    expect(ea.predictEngine).toBe('seminr');
+    // seminr itself, with the demo's model and the same seed
+    const own = (await withR(['jsonlite', 'seminr'], { common: commonR }, (webR) =>
+      callJson(
+        webR,
+        `local({ suppressPackageStartupMessages(library(seminr))
+        mm <- constructs(composite("Image", multi_items("IMAG", 1:5)), composite("Expectation", multi_items("CUEX", 1:3)),
+          composite("Quality", multi_items("PERQ", 1:7)), composite("Value", multi_items("PERV", 1:2)),
+          composite("Satisfaction", multi_items("CUSA", 1:3)), composite("Complaints", single_item("CUSCO")),
+          composite("Loyalty", multi_items("CUSL", 1:3)))
+        sm <- relationships(paths(from = "Image", to = c("Expectation", "Satisfaction", "Loyalty")),
+          paths(from = "Expectation", to = c("Quality", "Value", "Satisfaction")),
+          paths(from = "Quality", to = c("Value", "Satisfaction")), paths(from = "Value", to = "Satisfaction"),
+          paths(from = "Satisfaction", to = c("Complaints", "Loyalty")), paths(from = "Complaints", to = "Loyalty"))
+        fit <- estimate_pls(mobi, mm, sm)
+        q <- function(tech, reps = 1) { set.seed(7); p <- predict_pls(fit, technique = tech, noFolds = 5, reps = reps)
+          s <- summary(p); it <- colnames(s$PLS_out_of_sample)
+          act <- as.matrix(p$items$item_actuals[, it]); res <- as.matrix(p$items$PLS_out_of_sample_residuals[, it])
+          list(items = it, q2 = unname(1 - colSums(res^2) / colSums(sweep(act, 2, colMeans(act))^2))) }
+        a <- q(predict_EA); d <- q(predict_DA)
+        # (seminr 2.5.0, the browser's, repeats the first repetition: its own reps are no reference)
+        r2 <- if (packageVersion("seminr") >= "2.6.0") q(predict_EA, 2)$q2
+        ps_json(list(items = a$items, EA = a$q2, DA = d$q2, reps2 = r2)) })`,
+        null,
+      ),
+    )) as { EA: number[]; DA: number[]; items: string[]; reps2: number[] | null };
+    const da = await run({ technique: 'DA' });
+    expect(da.technique).toBe('DA');
+    expect(q2(da)).not.toEqual(q2(ea));
+    {
+      expect(ea.indicators.map((i) => i.indicator)).toEqual(own.items);
+      q2(ea).forEach((v, k) => expect(v, `EA Q² of ${own.items[k]}`).toBeCloseTo(own.EA[k], 6));
+      q2(da).forEach((v, k) => expect(v, `DA Q² of ${own.items[k]}`).toBeCloseTo(own.DA[k], 6));
+    }
+    // repetitions: averaged over differently ordered folds (seminr 2.6.0's predict_pls where it is available)
+    const twice = await run({ repetitions: 2 });
+    expect(q2(twice), 'two repetitions').not.toEqual(q2(ea));
+    if (own.reps2)
+      q2(twice).forEach((v, k) =>
+        expect(v, `Q² of ${own.items[k]}, 2 repetitions`).toBeCloseTo(own.reps2![k], 10),
+      );
+    // folds and seed reach predict_pls
+    for (const cv of [{ folds: 10 }, { seed: 8 }]) {
+      const r = await run(cv);
+      expect(q2(r), JSON.stringify(cv)).not.toEqual(q2(ea));
+    }
   }, 1_200_000);
 });
