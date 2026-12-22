@@ -34,7 +34,7 @@ async function labelled<T>(label: unknown, p: Promise<T>): Promise<T> {
   try {
     return await p;
   } catch (e) {
-    throw new Error(`${JSON.stringify(label)}: ${(e as Error).message}`);
+    throw new Error(`${JSON.stringify(label)}: ${(e as Error).message}`, { cause: e });
   }
 }
 
