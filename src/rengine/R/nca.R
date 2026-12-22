@@ -139,6 +139,21 @@ ps_nca <- function(req_json, export = FALSE) {
   v <- fr$v
   X <- unname(v[xs])
   Y <- v[[yn]]
+  # A condition or outcome with one value (in its complete pairs) has a scope
+  # of zero area, so no effect size: say so instead of failing inside.
+  for (j in seq_along(X)) {
+    ok <- complete.cases(fr$data[, c(X[j], Y)])
+    one <- c(
+      if (length(unique(fr$data[[X[j]]][ok])) < 2) xs[j],
+      if (length(unique(fr$data[[Y]][ok])) < 2) yn
+    )
+    if (length(one)) {
+      stop(sprintf(
+        "%s takes a single value in the cases with both %s and %s, so the scope has no area and NCA has no effect size: choose another variable.",
+        paste(unique(one), collapse = " and "), xs[j], yn
+      ), call. = FALSE)
+    }
+  }
   body <- c(
     PS_NCA_FUNCTIONS,
     if (outliers) PS_NCA_OUTLIER_FUNCTIONS,
