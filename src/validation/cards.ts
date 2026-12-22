@@ -1617,7 +1617,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:estimator:2SLS': {
     title: 'CB-SEM, MIIV-2SLS',
-    features: ['rengine/analyses::reproduces the reference'],
+    features: [
+      'rengine/analyses::reproduces the reference',
+      'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+    ],
   },
   'model:cbsem:estimator:RML': { title: 'CB-SEM, robust ML (rsem)', features: ['rengine/rsem'] },
   'model:missing:mean': {
@@ -1759,7 +1762,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:miiv': {
     title: 'Built-in MIIV-2SLS',
-    features: ['engine/validation::miiv_', 'engine/miivVariance'],
+    features: [
+      'engine/validation::miiv_',
+      'engine/miivVariance',
+      'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+    ],
   },
   'builtin:ipma': {
     title: 'Built-in IPMA',

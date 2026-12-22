@@ -9,6 +9,10 @@ import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { exampleTestData, remoteTestData } from '../examples/testData';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
+import { makeAirQualityExample } from '../examples/bollen1989';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { estimateMiiv } from '../engine/miiv';
+import { miivR } from './analyses';
 import { near } from '../validation/record';
 import { rCall } from './bridge';
 import { endoR, type EndoInput } from './endo';
@@ -564,4 +568,23 @@ it('partial and semipartial correlations reproduce Keith’s Appendix C', async 
   // (semiBA: Locus of Control with Optimism adjusted for the controls)
   near('semipartial correlation', pair.semiBA.r, 0.271, 0.0005);
   expect(pair.partial.p).toBeLessThan(0.001);
+}, 900_000);
+
+// Bollen (1989), Structural Equations with Latent Variables, section 9.4, equations 9.54–9.55 and 9.68: Cermak's
+// perceived air quality (one factor, overall as the marker, N = 57). Each loading by two-stage least squares with the
+// other indicators as instruments (Hägglund's FABIN3, the same estimator as MIIV-2SLS): 1.703, 1.683, .726. Bollen
+// computes from rounded intermediate values; on the printed matrix the loadings are 1.7028, 1.6836, .7270. His
+// variances and standard errors are Hägglund's least-squares ones (LISREL's starting values), not MIIV-2SLS's.
+it('MIIV-2SLS loadings reproduce Bollen’s instrumental-variable example (air quality)', async () => {
+  const ex = makeAirQualityExample(DEFAULT_SETTINGS);
+  const spec = toSpec(ex.model);
+  const book: Record<string, number> = { clarity: 1.703, color: 1.683, odor: 0.726 };
+  const loading = (est: { op: string; rhs: string; est: number }[], v: string) =>
+    est.find((e) => e.op === '=~' && e.rhs === v)!.est;
+  const r = await miivR(ex.data, spec, 'casewise');
+  const own = estimateMiiv(ex.data, spec, 'casewise');
+  for (const [v, b] of Object.entries(book)) {
+    near(`${v} (R)`, loading(r.estimates, v), b, 0.0015);
+    near(`${v} (built-in)`, loading(own.estimates, v), b, 0.0015);
+  }
 }, 900_000);

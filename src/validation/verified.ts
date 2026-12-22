@@ -1539,6 +1539,28 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:estimator:2SLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
+  },
+  'builtin:miiv': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
+  },
   'reliability:kappa': {
     verified: [
       {
