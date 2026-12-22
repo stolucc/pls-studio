@@ -243,3 +243,55 @@ describe('piecewise SEM (piecewiseSEM)', () => {
     );
   }, 600_000);
 });
+
+describe('piecewise SEM with nlme', () => {
+  const NLME_SHIPLEY: PsemStructure = {
+    equations: [
+      { y: 'DD', x: ['lat'] },
+      { y: 'Date', x: ['DD'] },
+      { y: 'Growth', x: ['Date'] },
+    ],
+    isolated: [],
+    correlations: [],
+  };
+
+  it('random intercepts per site by nlme’s lme equal piecewiseSEM', async () => {
+    const d = await dataset('shipley');
+    const r = await psemR(d, NLME_SHIPLEY, {
+      families: {},
+      group: 'site',
+      mixed: 'nlme',
+      standardize: 'latent.linear',
+    });
+    compare('shipley nlme', r, ref.shipleyNlme, 1e-5);
+    expect(r.mixed).toBe('nlme');
+    expect(r.engine.nlme).toBeTruthy();
+    const script = await psemScriptR(d, NLME_SHIPLEY, {
+      families: {},
+      group: 'site',
+      mixed: 'nlme',
+      standardize: 'latent.linear',
+    });
+    expect(script).toContain('lme(DD ~ lat, random = ~ 1 | site, data = data)');
+    expect(script).toContain('library(nlme)');
+    // lme4 on the same model gives other tests of the claims (Kenward–Roger degrees of freedom)
+    const lme4 = await psemR(d, NLME_SHIPLEY, {
+      families: {},
+      group: 'site',
+      mixed: 'lme4',
+      standardize: 'latent.linear',
+    });
+    expect(Math.abs(lme4.fisherC - r.fisherC)).toBeGreaterThan(1e-3);
+  }, 600_000);
+
+  it('nlme with a binary outcome is refused', async () => {
+    await expect(
+      psemR(await dataset('shipley'), SHIPLEY, {
+        families: { Live: 'binomial' },
+        group: 'site',
+        mixed: 'nlme',
+        standardize: 'latent.linear',
+      }),
+    ).rejects.toThrow(/nlme's lme fits normal outcomes only/);
+  }, 600_000);
+});

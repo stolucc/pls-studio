@@ -268,12 +268,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     script('hypotheses.R', 'direct restriktor::goric, semTools::goricaSEM and bain::bain calls'),
   ),
   'rengine/apim': native(
-    'Dyadic APIM: distinguishable and indistinguishable dyads, k, test of distinguishability',
+    'Dyadic APIM: distinguishable and indistinguishable dyads, k, tests of distinguishability and equal effects, multilevel',
     'CB-SEM',
-    ['lavaan'],
+    ['lavaan', 'nlme'],
     script(
       'apim.R',
-      'dySEM 1.4.1 scriptAPIM syntax and hand-written lavaan syntax (Kenny, Kashy & Cook 2006)',
+      'dySEM 1.4.1 scriptAPIM syntax and hand-written lavaan syntax (Kenny, Kashy & Cook 2006); gls and lmerTest for the multilevel model',
     ),
   ),
   'rengine/inequality': native(
@@ -560,8 +560,23 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'dynamic',
       'metafor',
       'metadat',
+      'piecewiseSEM',
+      'nlme',
+      'WRS2',
     ],
     sources: [
+      {
+        label:
+          'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
+      },
+      {
+        label:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, ch. 7: the roommates of Table 7.1 (Tables 7.2–7.3; pp. 168–169)',
+      },
+      {
+        label:
+          'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, the kelp-forest piecewise SEM with random intercepts (nlme), Supporting Information Appendix S2',
+      },
       {
         label:
           'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, the Bornmann et al. (2007) three-level example',
@@ -719,8 +734,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/psem': native(
     'Piecewise SEM: d-separation tests, Fisher’s C, AIC, standardised coefficients',
     'Regression',
-    ['piecewiseSEM', 'lme4'],
-    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data'),
+    ['piecewiseSEM', 'lme4', 'nlme'],
+    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme)'),
   ),
   'rengine/lcaAux': native(
     'Latent classes’ auxiliary variables: three-step (classification errors, BCH, ML three-step)',

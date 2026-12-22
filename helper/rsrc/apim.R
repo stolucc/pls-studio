@@ -10,7 +10,8 @@
 #
 # Both models are fitted; the LR test between them is the omnibus test of distinguishability (Kenny et
 # al. 2006, ch. 6). k = partner / actor effect on the same member's Y (Kenny & Ledermann 2010), with
-# delta-method and optionally percentile bootstrap intervals.
+# delta-method and optionally percentile bootstrap intervals. The LR test of equal actor and partner effects (k = 1;
+# Kenny et al. 2006, p. 169) fits the reported model with a = p (for distinguishable dyads a1 = p1 and a2 = p2).
 
 #' Syntax lines for a latent variable (`s`: "x" or "y"): items m1 (member 1) and m2 (member 2).
 ps_apim_latent <- function(s, m1, m2, lv, dist) {
@@ -160,6 +161,9 @@ ps_apim <- function(req_json, export = FALSE) {
     stop("The APIM takes casewise deletion or FIML for missing values.")
   }
   dist <- !identical(req$dyads, "indistinguishable")
+  estimation <- req$estimation %||% "sem"
+  if (!(length(estimation) == 1 && estimation %in% c("sem", "mlm"))) stop("Invalid estimation in the request.")
+  if (estimation == "mlm") return(ps_apim_mlm(req, cols, dist, export))
   fr <- ps_long_frame(req, unlist(cols, use.names = FALSE))
   o <- ps_long_options(req, "APIM models")
   v <- lapply(cols, function(cs) unname(fr$v[cs]))
@@ -215,6 +219,16 @@ ps_apim <- function(req_json, export = FALSE) {
     "# Omnibus test of distinguishability: do the parameters of the members differ?",
     "distinguishability <- lavTestLRT(fit_indist, fit_dist)",
     sprintf("fit <- %s  # the model reported", if (dist) "fit_dist" else "fit_indist"),
+    "# Are the actor and partner effects equal (k = 1)? The reported model with them held equal, and the LR test",
+    call(
+      "fit_equal",
+      sprintf(
+        "paste(%s, \"%s\", sep = \"\\n\")",
+        if (dist) "apim_dist" else "apim_indist",
+        if (dist) "p1 == a1; p2 == a2" else "p == a"
+      )
+    ),
+    "equal_effects <- lavTestLRT(fit_equal, fit)",
     sprintf("estimates <- parameterEstimates(fit, standardized = TRUE, level = %s)", format(level)),
     boot_lines
   )
@@ -225,7 +239,7 @@ ps_apim <- function(req_json, export = FALSE) {
       if (dist) "distinguishable" else "indistinguishable"
     )
     report <- c(
-      "summary(fit, fit.measures = TRUE, standardized = TRUE)", "distinguishability",
+      "summary(fit, fit.measures = TRUE, standardized = TRUE)", "distinguishability", "equal_effects",
       if (B > 0) "subset(boot_ci, op %in% c(\"~\", \":=\"))"
     )
     return(ps_script(title, "lavaan", inputs, body, report))
@@ -242,6 +256,7 @@ ps_apim <- function(req_json, export = FALSE) {
   ps_json(list(
     n = lavaan::lavInspect(env$fit, "nobs"),
     dyads = if (dist) "distinguishable" else "indistinguishable",
+    estimation = "sem",
     latent = list(x = length(v$x1) > 1, y = length(v$y1) > 1),
     effects = lapply(effects, function(l) ps_apim_row(pe, bc, l)),
     k = lapply(ks, function(l) ps_apim_row(pe, bc, l)),
@@ -255,6 +270,137 @@ ps_apim <- function(req_json, export = FALSE) {
       p = unname(cmp[["Pr(>Chisq)"]][2]),
       scaled = scaled
     ),
+    equalTest = list(
+      chisqDiff = unname(env$equal_effects[["Chisq diff"]][2]),
+      dfDiff = unname(env$equal_effects[["Df diff"]][2]),
+      p = unname(env$equal_effects[["Pr(>Chisq)"]][2]),
+      scaled = scaled
+    ),
     level = level, boot = B, warnings = env$.warnings, engine = ps_engine("lavaan")
+  ))
+}
+
+
+# The APIM of indistinguishable dyads as a multilevel model (Kenny, Kashy & Cook 2006, pp. 158-162): the pairwise data
+# (one row per member: their own X as the actor, the other member's X as the partner predictor) with the two members'
+# errors correlated by compound symmetry, by REML (nlme's gls; unlike a random intercept, compound symmetry allows a
+# negative covariance). The tests of the fixed effects use Satterthwaite's degrees of freedom (SAS's DDFM=SATTERTH,
+# SPSS's MIXED): df = 2 Var(b)^2 / Var(Var(b)), Var(Var(b)) by the delta method from the REML information of the two
+# covariance parameters. Pseudo R² = 1 - (CS + residual) / (CS' + residual') of the model without the predictors.
+ps_apim_mlm <- function(req, cols, dist, export) {
+  if (dist) stop("The multilevel APIM is for indistinguishable dyads: choose SEM for distinguishable dyads.")
+  if (any(lengths(cols) != 1)) stop("The multilevel APIM takes observed X and Y (one column each): choose SEM for latent variables.")
+  if (!identical(req$missing, "casewise")) {
+    stop("The multilevel APIM uses the complete dyads: choose casewise deletion, or SEM for FIML.")
+  }
+  if (!is.null(req[["boot", exact = TRUE]])) stop("Bootstrap intervals are an option of the SEM APIM.")
+  fr <- ps_long_frame(req, unlist(cols, use.names = FALSE))
+  v <- lapply(cols, function(cs) unname(fr$v[cs]))
+  level <- 0.95
+  body <- c(
+    "suppressPackageStartupMessages(library(nlme))",
+    "data <- data[complete.cases(data), , drop = FALSE]  # the complete dyads",
+    "if (nrow(data) < 4) stop(\"The multilevel APIM needs at least four complete dyads.\")",
+    "# Pairwise data: one row per member, with their own X (actor) and the other member's X (partner)",
+    "n <- nrow(data)",
+    sprintf(
+      "pairs <- data.frame(dyad = rep(seq_len(n), 2), member = rep(1:2, each = n), y = c(data$%s, data$%s), actor = c(data$%s, data$%s), partner = c(data$%s, data$%s))",
+      v$y1, v$y2, v$x1, v$x2, v$x2, v$x1
+    ),
+    "pairs <- pairs[order(pairs$dyad, pairs$member), ]",
+    "# Compound symmetry within the dyad, REML (as SAS's PROC MIXED with TYPE=CS and SPSS's MIXED with COVTYPE(CS))",
+    "fit <- gls(y ~ actor + partner, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")",
+    "fit0 <- gls(y ~ 1, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")",
+    "# The REML log-likelihood of a dyad's variance and covariance theta = (v, cv), for the design matrix X: gls's",
+    "# estimates polished on it (gls stops at a looser tolerance), the fixed effects their GLS estimates at theta",
+    "dyads <- split(seq_len(nrow(pairs)), pairs$dyad)",
+    "xvx <- function(th, X) {",
+    "  Vi <- solve(matrix(c(th[1], th[2], th[2], th[1]), 2))",
+    "  Reduce(`+`, lapply(dyads, function(k) t(X[k, , drop = FALSE]) %*% Vi %*% X[k, , drop = FALSE]))",
+    "}",
+    "gls_at <- function(th, X) {",
+    "  Vi <- solve(matrix(c(th[1], th[2], th[2], th[1]), 2))",
+    "  solve(xvx(th, X), Reduce(`+`, lapply(dyads, function(k) t(X[k, , drop = FALSE]) %*% Vi %*% pairs$y[k])))",
+    "}",
+    "reml <- function(th, X) {",
+    "  if (th[1] <= abs(th[2])) return(-Inf)",
+    "  V2 <- matrix(c(th[1], th[2], th[2], th[1]), 2)",
+    "  Vi <- solve(V2)",
+    "  r <- pairs$y - X %*% gls_at(th, X)",
+    "  q <- sum(vapply(dyads, function(k) c(t(r[k]) %*% Vi %*% r[k]), 0))",
+    "  -0.5 * (length(dyads) * c(determinant(V2)$modulus) + c(determinant(xvx(th, X))$modulus) + q)",
+    "}",
+    "theta_of <- function(m, X) {",
+    "  v <- m$sigma^2",
+    "  start <- c(v, coef(m$modelStruct$corStruct, unconstrained = FALSE)[[1]] * v)",
+    "  optim(start, function(t) -reml(t, X), method = \"Nelder-Mead\", control = list(reltol = 1e-15, maxit = 5000))$par",
+    "}",
+    "X <- model.matrix(~ actor + partner, pairs)",
+    "X0 <- model.matrix(~ 1, pairs)",
+    "theta <- theta_of(fit, X)",
+    "theta0 <- theta_of(fit0, X0)",
+    "parts <- c(cs = theta[2], residual = theta[1] - theta[2])",
+    "parts0 <- c(cs = theta0[2], residual = theta0[1] - theta0[2])",
+    "pseudo_r2 <- 1 - sum(parts) / sum(parts0)",
+    "reml_deviance <- -2 * (reml(theta, X) - (nrow(pairs) - ncol(X)) / 2 * log(2 * pi))",
+    "# Satterthwaite's degrees of freedom: Phi(theta) = (X' V^-1 X)^-1 the fixed effects' covariance, and",
+    "# df = 2 Phi_jj^2 / (g' A g), g the gradient of Phi_jj in theta and A the inverse of the REML information",
+    "A <- solve(optimHess(theta, function(t) -reml(t, X)))",
+    "phi <- function(th) solve(xvx(th, X))",
+    "step <- 1e-6 * max(1, abs(theta))",
+    "satterthwaite <- vapply(seq_len(ncol(X)), function(j) {",
+    "  g <- vapply(1:2, function(m) {",
+    "    e <- c(0, 0)",
+    "    e[m] <- step",
+    "    (phi(theta + e)[j, j] - phi(theta - e)[j, j]) / (2 * step)",
+    "  }, 0)",
+    "  2 * phi(theta)[j, j]^2 / c(t(g) %*% A %*% g)",
+    "}, 0)",
+    "b <- setNames(c(gls_at(theta, X)), colnames(X))",
+    "vb <- phi(theta)",
+    "dimnames(vb) <- list(colnames(X), colnames(X))",
+    "se <- sqrt(diag(vb))",
+    "t_value <- b / se",
+    "p_value <- 2 * pt(-abs(t_value), satterthwaite)",
+    sprintf("crit <- qt(%s, satterthwaite)", format(1 - (1 - level) / 2)),
+    "effects <- data.frame(term = names(b), est = b, se = se, df = satterthwaite, t = t_value, p = p_value, low = b - crit * se, high = b + crit * se)",
+    "# k = partner / actor effect (Kenny & Ledermann 2010), delta-method standard error",
+    "vc <- vb[c(\"actor\", \"partner\"), c(\"actor\", \"partner\")]",
+    "k <- b[[\"partner\"]] / b[[\"actor\"]]",
+    "k_grad <- c(-b[[\"partner\"]] / b[[\"actor\"]]^2, 1 / b[[\"actor\"]])",
+    "k_se <- sqrt(c(t(k_grad) %*% vc %*% k_grad))"
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script(
+      "Actor-partner interdependence model, indistinguishable dyads (multilevel, nlme)", "nlme", inputs, body,
+      c("summary(fit)", "effects", "parts", "pseudo_r2", "c(k = k, se = k_se)")
+    ))
+  }
+  env <- ps_run(body, inputs)
+  e <- env$effects
+  z <- qnorm(1 - (1 - level) / 2)
+  row <- function(i, label) {
+    list(label = label, est = e$est[i], se = e$se[i], df = e$df[i], t = e$t[i], p = e$p[i], low = e$low[i], high = e$high[i])
+  }
+  ps_json(list(
+    n = nrow(env$data),
+    dyads = "indistinguishable",
+    estimation = "mlm",
+    latent = list(x = FALSE, y = FALSE),
+    mlm = list(
+      intercept = row(1, "intercept"),
+      effects = list(row(2, "a"), row(3, "p")),
+      k = list(label = "k", est = env$k, se = env$k_se, low = env$k - z * env$k_se, high = env$k + z * env$k_se),
+      cs = unname(env$parts[["cs"]]),
+      residual = unname(env$parts[["residual"]]),
+      icc = unname(env$parts[["cs"]] / sum(env$parts)),
+      pseudoR2 = env$pseudo_r2,
+      remlDeviance = env$reml_deviance
+    ),
+    level = level,
+    boot = 0,
+    warnings = env$.warnings,
+    engine = ps_engine("nlme")
   ))
 }

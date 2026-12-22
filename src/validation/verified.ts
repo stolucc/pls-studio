@@ -1705,6 +1705,45 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:mixed:nlme': {
+    verified: [
+      {
+        citation:
+          'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, p. 576: the kelp-forest model of Byrnes et al. (2011) with a random intercept per site by nlme’s lme, C(10) = 15.64, P = 0.11 (n = 253), from the article’s Supporting Information data; lme4 (Kenward–Roger degrees of freedom) gives 15.567 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
+  },
+  'apim:mlm': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, Table 7.3 (SPSS MIXED, COVTYPE(CS)) for the roommates of Table 7.1: intercept 4.7909782 (SE .6386893, df 18), actor −.5908267 and partner .8877726 (SE .2493903, Satterthwaite df 36.998, t −2.369 and 3.560, 95% CIs), CS .9476986, residual 1.6529797; −2 RLL 148.4 (Table 7.2), pseudo R² .196 and partial ICC .36 (p. 160) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'SEM with the members’ parameters held equal (Olsen & Kenny 2006; the default) or the multilevel model of the pairwise data.',
+  },
+  'ttest:trimmed': {
+    verified: [
+      {
+        citation:
+          'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT scores of Table 4.3, 20% trimmed mean 596.2, SE 14.92, 8 df, 0.95 CI (561.8, 630.6) (p. 113); the ozone experiment of Table 5.3, Yuen’s test with 20% trimming Ty = 3.4, p = .0037, CI (5.3, 22.85), and with none (Welch) Ty = 2.46, p = .019, CI (1.96, 20.8) (p. 160) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'anova:trimmed': {
+    verified: [
+      {
+        citation:
+          'Wilcox (2012), pp. 296–297: three groups 1–10, 2–11, 5–14, t1way with no trimming Ft = 4.558442 on 2 and 18 df, p = .02502042; with the largest value raised to 40, p = .17 (printed truncated; R’s oneway.test and the card: .176981) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'roc:ci:hanley': {
     verified: [
       {

@@ -2,6 +2,8 @@
 // printed (or a package's copy of the same data) and the numbers to the printed digit. Each test's source is named
 // in its comment and in src/validation/verified.ts. Run with npm run test:webr.
 
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { DataInfo } from '../model/project';
 import type { Dataset, ModelSpec } from '../engine/types';
@@ -10,7 +12,9 @@ import { mulberry32 } from '../engine/stats';
 import { dfiR } from './dfi';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
-import { exampleTestData, remoteTestData } from '../examples/testData';
+import { DATA_CACHE, exampleTestData, remoteTestData } from '../examples/testData';
+import { psemR, type PsemInput, type PsemStructure } from './psem';
+import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
 import { estimateCbLavaan } from './lavaan';
@@ -24,7 +28,7 @@ import { regressionR, regressionScriptR, type RegressionInput } from './regressi
 import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
-import { reliabilityR } from './tests';
+import { anovaR, reliabilityR, ttestR, type TTestInput } from './tests';
 import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
 import { DEFAULT_EFA } from '../model/efa';
@@ -1612,3 +1616,271 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
   expect(script).toContain('egger <- regtest(res, model = "lm")');
   expect(script).toContain('filled <- trimfill(res, estimator = "R0")');
 }, 900_000);
+
+// Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, "piecewiseSEM: piecewise structural equation modelling
+// in R for ecology, evolution, and systematics": the re-analysis of Byrnes et al.'s (2011) kelp-forest food webs with a
+// random intercept per site (nlme's lme), C(10) = 15.64, P = 0.11 (p. 576). The data are the article's Supporting
+// Information (Appendix S2, mee312512-sup-0002-appendixs2.csv, on Wiley's site; not kept in this repository): put it
+// at .cache/lefcheck/kelp.csv to run the check. Preparation as the article's Appendix S1: -Inf wave heights as
+// missing, log(x + 1) of the kelp covers, complete cases on its 14 variables (n = 253), the wave × previous-kelp product.
+const KELP_FILE = join(DATA_CACHE, 'lefcheck', 'kelp.csv');
+
+function kelpData(): Dataset {
+  const lines = readFileSync(KELP_FILE, 'utf8').trim().split(/\r?\n/);
+  const header = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(',').map((v) => v.replace(/"/g, '')));
+  const col = (name: string) => header.indexOf(name);
+  const num = (v: string) => (v === 'NA' || v === '' || v === '-Inf' ? NaN : Number(v));
+  const logged = new Set(['kelp', 'prev.kelp', 'spring_canopy_150']);
+  const keep = [
+    'max_Max.OV',
+    'prev.kelp',
+    'habitat',
+    'spring_canopy_150',
+    'kelp',
+    'algae_richness',
+    'sessile_invert_richness',
+    'mobile_richness',
+    'richness',
+    'consumer_richness',
+    'linkdensity',
+    'TRANSECT',
+    'YEAR',
+  ];
+  const sites = [...new Set(rows.map((r) => r[col('SITE')]))].sort();
+  const out: Record<string, number[]> = { site: [], wave_kelp_int: [] };
+  for (const k of keep) out[k] = [];
+  for (const r of rows) {
+    const vals = keep.map((k) => {
+      const x = num(r[col(k)]);
+      return logged.has(k) ? Math.log(x + 1) : x;
+    });
+    if (vals.some((x) => !Number.isFinite(x)) || !r[col('SITE')]) continue;
+    keep.forEach((k, i) => out[k].push(vals[i]));
+    out.site.push(sites.indexOf(r[col('SITE')]) + 1);
+    out.wave_kelp_int.push(vals[0] * vals[1]);
+  }
+  const names = Object.keys(out);
+  return { names, cols: names.map((n) => Float64Array.from(out[n])) };
+}
+
+const round2 = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+it.skipIf(!existsSync(KELP_FILE))(
+  'Lefcheck (2016): the kelp-forest model with random intercepts by nlme’s lme, C(10) = 15.64, P = 0.11',
+  async () => {
+    const d = kelpData();
+    expect(d.cols[0].length).toBe(253);
+    const kelp: PsemStructure = {
+      equations: [
+        { y: 'spring_canopy_150', x: ['max_Max.OV', 'prev.kelp', 'wave_kelp_int', 'habitat'] },
+        { y: 'kelp', x: ['max_Max.OV', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+        { y: 'richness', x: ['kelp', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+        { y: 'linkdensity', x: ['richness', 'kelp', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+      ],
+      isolated: [],
+      correlations: [],
+    };
+    const input: PsemInput = {
+      families: {},
+      group: 'site',
+      mixed: 'nlme',
+      standardize: 'latent.linear',
+    };
+    const r = await psemR(d, kelp, input);
+    expect(r.n).toBe(253);
+    expect(r.df).toBe(10);
+    expect(round2(r.fisherC, 2)).toBe(15.64);
+    expect(round2(r.p!, 2)).toBe(0.11);
+    // lme4 (Kenward–Roger degrees of freedom) gives 15.567: the article's numbers need nlme
+    const lme4 = await psemR(d, kelp, { ...input, mixed: 'lme4' });
+    expect(round2(lme4.fisherC, 2)).not.toBe(15.64);
+  },
+  600_000,
+);
+
+// Kenny, Kashy & Cook (2006), Dyadic Data Analysis, ch. 7: the fictitious roommates of Table 7.1 (20 dyads,
+// housework H and satisfaction S of each roommate), the APIM of indistinguishable dyads.
+// Multilevel (pp. 159–162): SPSS's MIXED with COVTYPE(CS), Table 7.3: intercept 4.7909782 (SE .6386893, df 18),
+// actor −.5908267 and partner .8877726 (SE .2493903, df 36.998, t −2.369 and 3.560, CI −1.0961402 to −.0855131 and
+// .3824590 to 1.3930861), CS covariance .9476986, residual 1.6529797; SAS's −2 RLL 148.4 (Table 7.2); pseudo R² .196
+// and the partial intraclass correlation .36 (p. 160).
+// SEM (pp. 168–169): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
+// and partner effects equal too. Both are lavaan's ML χ² times (N − 1) / N (the book's program: the χ² on N − 1);
+// the book's difference χ²′(1) = 12.06 does not follow from its own 22.97 − 10.83 = 12.14.
+const ROOMMATES = {
+  H1: [
+    1.2, 4.3, 0.4, 0.3, 3.2, 1.1, 2.0, 0.4, 0.3, 3.2, 0.8, 2.3, 1.0, 2.5, 2.0, 1.8, 4.3, 1.0, 2.5,
+    1.0,
+  ],
+  H2: [
+    0.6, 2.3, 0.6, 0.5, 1.0, 0.8, 1.5, 1.6, 0.5, 2.0, 2.1, 2.5, 2.0, 1.5, 0.5, 2.6, 2.0, 2.0, 2.5,
+    0.5,
+  ],
+  S1: [6, 5, 3, 6, 2, 3, 5, 7, 3, 5, 8, 5, 4, 6, 5, 7, 2, 4, 6, 3],
+  S2: [7, 9, 4, 8, 6, 8, 7, 4, 3, 8, 5, 7, 6, 7, 6, 4, 4, 4, 5, 4],
+};
+const roommates = (): Dataset => ({
+  names: Object.keys(ROOMMATES),
+  cols: Object.values(ROOMMATES).map((v) => Float64Array.from(v)),
+});
+const ROOMMATE_INPUT: ApimInput = {
+  x1: ['H1'],
+  x2: ['H2'],
+  y1: ['S1'],
+  y2: ['S2'],
+  dyads: 'indistinguishable',
+  estimator: 'ML',
+  missing: 'casewise',
+};
+
+it('Kenny, Kashy & Cook (2006): the roommates’ APIM as a multilevel model equals SPSS’s Table 7.3', async () => {
+  const r = await apimR(roommates(), { ...ROOMMATE_INPUT, estimation: 'mlm' });
+  const m = r.mlm!;
+  expect(r.n).toBe(20);
+  near('intercept', m.intercept.est!, 4.7909782, 1e-6);
+  near('intercept SE', m.intercept.se!, 0.6386893, 1e-6);
+  near('intercept df', m.intercept.df!, 18, 1e-3);
+  const [a, p] = m.effects;
+  near('actor', a.est!, -0.5908267, 1e-6);
+  near('partner', p.est!, 0.8877726, 1e-6);
+  near('actor SE', a.se!, 0.2493903, 1e-6);
+  near('partner SE', p.se!, 0.2493903, 1e-6);
+  near('Satterthwaite df', a.df!, 36.998, 5e-4);
+  near('partner df', p.df!, 36.998, 5e-4);
+  near('actor t', a.t!, -2.369, 5e-4);
+  near('partner t', p.t!, 3.56, 5e-4);
+  near('actor CI low', a.low!, -1.0961402, 1e-6);
+  near('actor CI high', a.high!, -0.0855131, 1e-6);
+  near('partner CI low', p.low!, 0.382459, 1e-6);
+  near('partner CI high', p.high!, 1.3930861, 1e-6);
+  near('CS covariance', m.cs!, 0.9476986, 1e-6);
+  near('residual', m.residual!, 1.6529797, 1e-6);
+  near('-2 RLL', m.remlDeviance!, 148.4, 0.05);
+  // (the book's .196 is 1 − (0.948 + 1.653) / (.262 + 2.975) from rounded components; unrounded .19654)
+  near('pseudo R²', m.pseudoR2!, 0.196, 1e-3);
+  near('partial ICC', m.icc!, 0.36, 5e-3);
+}, 600_000);
+
+it('Kenny, Kashy & Cook (2006): the roommates’ SEM χ² values, and the test of equal actor and partner effects', async () => {
+  const r = await apimR(roommates(), ROOMMATE_INPUT);
+  const N = 20;
+  const book = (x: number) => (x * (N - 1)) / N;
+  expect(r.indistFit.df).toBe(6);
+  near('χ²(6) on N − 1', book(r.indistFit.chisq!), 10.83, 0.005);
+  expect(r.equalTest.dfDiff).toBe(1);
+  near('χ²(7) on N − 1', book(r.indistFit.chisq! + r.equalTest.chisqDiff!), 22.97, 0.005);
+  near('actor (ML)', r.effects[0].est!, -0.591, 5e-4);
+  near('partner (ML)', r.effects[1].est!, 0.888, 5e-4);
+}, 600_000);
+
+// Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.
+// p. 113: the LSAT scores of 15 law schools (Table 4.3): 20% trimmed mean 596.2, standard error 14.92, 15 − 6 − 1 = 8
+// degrees of freedom, 0.95 confidence interval (561.8, 630.6).
+// p. 160: the ozone experiment (Table 5.3: 23 control rats, 22 in ozone), Yuen's test with 20% trimming Ty = 3.4,
+// p = .0037, interval (5.3, 22.85); with no trimming (Welch) Ty = 2.46, p = .019, interval (1.96, 20.8).
+const WILCOX_T: Omit<TTestInput, 'type' | 'vars'> = {
+  pairs: [],
+  group: '',
+  testValue: 0,
+  student: true,
+  welch: false,
+  rank: false,
+  alternative: 'two.sided',
+  confidence: 0.95,
+  resampling: { trimmed: true, trim: 0.2, bootstrap: false, permutation: false, resamples: 1000 },
+  seed: 1234,
+};
+
+it('Wilcox (2012): the 20% trimmed mean of the LSAT scores, its standard error and interval', async () => {
+  const lsat = [545, 555, 558, 572, 575, 576, 578, 580, 594, 605, 635, 651, 653, 661, 666];
+  const r = await ttestR(
+    { names: ['lsat'], cols: [Float64Array.from(lsat)] },
+    { ...WILCOX_T, type: 'one', vars: ['lsat'] },
+  );
+  const t = r.rows[0].resampling!.trimmed!;
+  near('trimmed mean', t.estimate!, 596.2, 0.05);
+  near('standard error', t.se!, 14.92, 0.005);
+  expect(t.df).toBe(8);
+  near('CI low', t.ciLow!, 561.8, 0.05);
+  near('CI high', t.ciHigh!, 630.6, 0.05);
+}, 600_000);
+
+it('Wilcox (2012): Yuen’s test of the ozone experiment, 20% trimming and none (Welch)', async () => {
+  const control = [
+    41.0, 38.4, 24.4, 25.9, 21.9, 18.3, 13.1, 27.3, 28.5, -16.9, 26.0, 17.4, 21.8, 15.4, 27.4, 19.2,
+    22.4, 17.7, 26.0, 29.4, 21.4, 26.6, 22.7,
+  ];
+  const ozone = [
+    10.1, 6.1, 20.4, 7.3, 14.3, 15.5, -9.9, 6.8, 28.2, 17.9, -9.0, -12.9, 14.0, 6.6, 12.1, 15.7,
+    39.9, -15.9, 54.6, -14.7, 44.1, -9.0,
+  ];
+  const d: Dataset = {
+    names: ['gain', 'group'],
+    cols: [
+      Float64Array.from([...control, ...ozone]),
+      Float64Array.from([...control.map(() => 1), ...ozone.map(() => 2)]),
+    ],
+    categories: { group: ['control', 'ozone'] },
+  };
+  const run = async (trim: number) =>
+    (
+      await ttestR(d, {
+        ...WILCOX_T,
+        type: 'independent',
+        vars: ['gain'],
+        group: 'group',
+        resampling: { ...WILCOX_T.resampling!, trim },
+      })
+    ).rows[0].resampling!.trimmed!;
+  const y = await run(0.2);
+  near('Yuen Ty', Math.abs(y.t!), 3.4, 0.05);
+  near('Yuen p', y.p!, 0.0037, 5e-5);
+  near('Yuen CI, lower', Math.min(Math.abs(y.ciLow!), Math.abs(y.ciHigh!)), 5.3, 0.05);
+  near('Yuen CI, upper', Math.max(Math.abs(y.ciLow!), Math.abs(y.ciHigh!)), 22.85, 0.005);
+  const w = await run(0);
+  near('Welch Ty', Math.abs(w.t!), 2.46, 0.005);
+  near('Welch p', w.p!, 0.019, 5e-4);
+  near('Welch CI, lower', Math.min(Math.abs(w.ciLow!), Math.abs(w.ciHigh!)), 1.96, 0.005);
+  near('Welch CI, upper', Math.max(Math.abs(w.ciLow!), Math.abs(w.ciHigh!)), 20.8, 0.05);
+}, 600_000);
+
+// Wilcox (2012), pp. 296–297: three groups 1–10, 2–11 and 5–14; t1way with no trimming gives Ft = 4.558442 on 2 and
+// 18 degrees of freedom, p = .02502042; with the third group's largest value raised to 40 the p-value rises to .17
+// (printed truncated: .177).
+it('Wilcox (2012): the heteroscedastic one-way ANOVA of means (t1way, tr = 0) and its outlier example', async () => {
+  const g1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const g2 = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const g3 = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+  const run = async (third: number[]) => {
+    const d: Dataset = {
+      names: ['y', 'g'],
+      cols: [
+        Float64Array.from([...g1, ...g2, ...third]),
+        Float64Array.from([...g1.map(() => 1), ...g2.map(() => 2), ...third.map(() => 3)]),
+      ],
+      categories: { g: ['1', '2', '3'] },
+    };
+    const r = await anovaR(d, {
+      dependent: 'y',
+      factors: ['g'],
+      covariates: [],
+      ssType: 'III',
+      interactions: true,
+      confidence: 0.95,
+      seed: 1234,
+      resampling: { trimmed: true, trim: 0, bootstrap: false, permutation: false, resamples: 1000 },
+    });
+    return (r.resampling as { robust: { stat: number; df1: number; df2: number; p: number }[] })
+      .robust[0];
+  };
+  const t = await run(g3);
+  near('Ft', t.stat, 4.558442, 1e-6);
+  expect(t.df1).toBe(2);
+  near('df2', t.df2, 18, 0.5);
+  near('p', t.p, 0.02502042, 1e-7);
+  const outlier = await run([...g3.slice(0, 9), 40]);
+  // (the book's .17 is truncated: Welch's F 1.9277 on 2 and 16.438 df, p = .176981, as R's oneway.test gives)
+  near('p with the outlier', outlier.p, 0.17, 0.01);
+  near('p with the outlier (Welch, oneway.test)', outlier.p, 0.176981, 1e-6);
+}, 600_000);

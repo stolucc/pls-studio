@@ -142,7 +142,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'ttest:trimmed': {
     title: 'Trimmed means: Yuen’s tests, the one-sample trimmed-mean t-test (WRS2)',
-    features: ['rengine/robust::robust and resampling t-tests'],
+    features: ['rengine/robust::robust and resampling t-tests', 'rengine/textbook::Wilcox (2012)'],
     note: 'Against WRS2::yuen and yuend; the one-sample test against Wilcox’s trimci formula with WRS2::winvar (scripts/validation/robust.R).',
   },
   'ttest:bootstrap': {
@@ -173,7 +173,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'anova:trimmed': {
     title: 'Robust one- and two-way ANOVA on trimmed means (WRS2 t1way, t2way)',
     examples: ['wrs2-viagra'],
-    features: ['rengine/robust::robust and permutation ANOVA'],
+    features: ['rengine/robust::robust and permutation ANOVA', 'rengine/textbook::Wilcox (2012)'],
   },
   'anova:permutation': {
     title: 'k-sample permutation test (coin::oneway_test)',
@@ -1023,6 +1023,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Random intercepts (lmer, glmer)',
     features: ['rengine/psem::random intercepts'],
   },
+  'psem:mixed:nlme': {
+    title: 'Random intercepts by nlme’s lme',
+    features: [
+      'rengine/psem::random intercepts per site by nlme',
+      'rengine/textbook::Lefcheck (2016)',
+    ],
+  },
   'psem:standardize:Menard.OE': {
     title: 'Observation-empirical standardisation',
     features: ['rengine/psem::observation-empirical'],
@@ -1174,6 +1181,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'apim:indistinguishable': {
     title: 'Indistinguishable dyads',
     features: ['rengine/apim::indistinguishable'],
+  },
+  'apim:mlm': {
+    title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
+    features: ['rengine/apim::multilevel', 'rengine/textbook::Kenny, Kashy & Cook (2006)'],
   },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },

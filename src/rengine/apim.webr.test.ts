@@ -138,6 +138,56 @@ describe('the APIM (lavaan)', () => {
     }
   }, 900_000);
 
+  it('observed mean scores: the test of equal actor and partner effects equals lavaan’s LR test of a = p', async () => {
+    const r = await apimR(withMeans(commitment()), { ...OBSERVED, dyads: 'indistinguishable' });
+    rel('equal effects: χ²', r.equalTest.chisqDiff, REF.observed.equal.chisqDiff);
+    same('equal effects: df', r.equalTest.dfDiff ?? NaN, 1);
+    rel('equal effects: p', r.equalTest.p, REF.observed.equal.p);
+  }, 600_000);
+
+  it('observed mean scores, multilevel: compound symmetry by REML equals gls and lmerTest’s Satterthwaite df', async () => {
+    const r = await apimR(withMeans(commitment()), {
+      ...OBSERVED,
+      dyads: 'indistinguishable',
+      estimation: 'mlm',
+    });
+    const m = r.mlm!;
+    const M = REF.multilevel;
+    expect(r.estimation).toBe('mlm');
+    same('complete dyads', r.n, M.n);
+    const fixed = [m.intercept, ...m.effects];
+    fixed.forEach((e, i) => {
+      rel(`${e.label} estimate`, e.est, M.est[i], 1e-6);
+      rel(`${e.label} SE`, e.se, M.se[i], 1e-5);
+      rel(`${e.label} Satterthwaite df`, e.df, M.df[i], 1e-4);
+      rel(`${e.label} t`, e.t, M.t[i], 1e-5);
+    });
+    // (lmer's optimum and gls's differ by ~1e-6 relative; the card polishes gls's on the exact REML likelihood)
+    rel('CS covariance', m.cs, M.cs, 1e-5);
+    rel('residual variance', m.residual, M.residual, 1e-5);
+    rel('pseudo R²', m.pseudoR2, M.pseudoR2, 1e-4);
+    rel('−2 REML log-likelihood', m.remlDeviance, M.remlDeviance, 1e-7);
+    const script = await apimScriptR(withMeans(commitment()), {
+      ...OBSERVED,
+      dyads: 'indistinguishable',
+      estimation: 'mlm',
+    });
+    expect(script).toContain('correlation = corCompSymm(form = ~ 1 | dyad)');
+  }, 600_000);
+
+  it('the multilevel estimation refuses distinguishable dyads, latent variables and FIML', async () => {
+    const mlm = { ...OBSERVED, dyads: 'indistinguishable' as const, estimation: 'mlm' as const };
+    await expect(
+      apimR(withMeans(commitment()), { ...mlm, dyads: 'distinguishable' }),
+    ).rejects.toThrow(/for indistinguishable dyads/);
+    await expect(
+      apimR(commitment(), { ...LATENT, dyads: 'indistinguishable', estimation: 'mlm' }),
+    ).rejects.toThrow(/observed X and Y/);
+    await expect(apimR(withMeans(commitment()), { ...mlm, missing: 'fiml' })).rejects.toThrow(
+      /complete dyads/,
+    );
+  }, 600_000);
+
   it('MLR: the models’ rows on the scaled basis of the difference test (Satorra–Bentler 2001)', async () => {
     const data = withMeans(commitment());
     const ml = await apimR(data, { ...OBSERVED, dyads: 'indistinguishable' });

@@ -1,6 +1,6 @@
 # Piecewise SEM (Shipley 2000, 2009; Lefcheck 2016) of an observed-variable path model with piecewiseSEM: each
 # endogenous variable's equation fitted on its own (lm, or glm with a binomial or Poisson family; with a grouping column
-# lmer / glmer with a random intercept), the basis set of independence claims the path diagram implies (d-separation),
+# lmer / glmer with a random intercept, or nlme's lme for normal outcomes as in Lefcheck 2016), the basis set of independence claims the path diagram implies (d-separation),
 # each claim's test, Shipley's Fisher's C, the AIC and AICc of the model, and coefficients standardised by
 # piecewiseSEM's rules (for binomial outcomes the latent-theoretic or the observation-empirical approach; Grace et al.
 # 2018). coefs(), fisherC() and the AIC of summary() round their numbers (to 4 and 3 decimals): the script takes the
@@ -28,6 +28,12 @@ ps_psem <- function(req_json, export = FALSE) {
     stop("Invalid standardisation in the request.")
   }
   group <- req$group
+  mixed <- req$mixed %||% "lme4"
+  if (!(length(mixed) == 1 && mixed %in% c("lme4", "nlme"))) stop("Invalid mixed-model package in the request.")
+  if (is.null(group)) mixed <- "lme4" # (no grouping column: lm / glm either way)
+  if (mixed == "nlme" && any(fam != "gaussian")) {
+    stop("nlme's lme fits normal outcomes only: choose lme4 (glmer) for binary or count outcomes.")
+  }
   vars <- unique(c(ys, unlist(xs), isolated, unlist(cors)))
   if (!is.null(group) && !(is.character(group) && length(group) == 1 && !group %in% vars)) {
     stop("The grouping column must be a column that is not a variable of the model.")
@@ -36,6 +42,14 @@ ps_psem <- function(req_json, export = FALSE) {
   v <- fr$v
   g <- if (is.null(group)) NULL else v[[group]]
   eq_line <- function(i) {
+    if (mixed == "nlme") {
+      return(sprintf(
+        "  lme(%s ~ %s, random = ~ 1 | %s, data = data)",
+        v[[ys[i]]],
+        paste(v[xs[[i]]], collapse = " + "),
+        g
+      ))
+    }
     f <- sprintf(
       "%s ~ %s%s",
       v[[ys[i]]],
@@ -55,7 +69,13 @@ ps_psem <- function(req_json, export = FALSE) {
     vapply(cors, function(p) sprintf("%s %%~~%% %s", v[[p[1]]], v[[p[2]]]), "")
   )
   body <- c(
-    sprintf("suppressPackageStartupMessages({ library(piecewiseSEM)%s })", if (is.null(g)) "" else "; library(lme4)"),
+    sprintf(
+      "suppressPackageStartupMessages({ library(piecewiseSEM)%s })",
+      if (is.null(g)) "" else if (mixed == "nlme") "; library(nlme)" else "; library(lme4)"
+    ),
+    if (mixed == "nlme") {
+      "# nlme's lme (REML): the tests of the claims use lme's own denominator degrees of freedom, as in Lefcheck (2016)"
+    },
     "# (lme4 2.x warns that piecewiseSEM still imports lme4's nobars(), which moved to reformulas: nothing about the results)",
     "quiet <- function(expr) withCallingHandlers(expr, warning = function(w) if (grepl(\"moved to the reformulas package\", conditionMessage(w), fixed = TRUE)) invokeRestart(\"muffleWarning\"))",
     "data <- data[complete.cases(data), , drop = FALSE]  # every equation on the same cases",
@@ -105,7 +125,10 @@ ps_psem <- function(req_json, export = FALSE) {
   inputs <- list(data = fr$data)
   if (export) {
     return(ps_script(
-      "Piecewise SEM (piecewiseSEM)", c("piecewiseSEM", if (!is.null(g)) "lme4"), inputs, body,
+      "Piecewise SEM (piecewiseSEM)",
+      c("piecewiseSEM", if (!is.null(g)) (if (mixed == "nlme") "nlme" else "lme4")),
+      inputs,
+      body,
       c("dsep", "fisher", "ic", "coefficients", "r2")
     ))
   }
@@ -170,7 +193,8 @@ ps_psem <- function(req_json, export = FALSE) {
     r2 = rsq,
     standardizeType = std,
     group = if (is.null(group)) NULL else group,
+    mixed = if (is.null(group)) NULL else mixed,
     warnings = env$.warnings,
-    engine = ps_engine("piecewiseSEM", lme4 = "lme4")
+    engine = ps_engine("piecewiseSEM", lme4 = "lme4", nlme = "nlme")
   ))
 }

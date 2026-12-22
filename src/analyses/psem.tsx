@@ -1,5 +1,5 @@
 // Piecewise SEM (Shipley 2000, 2009; Lefcheck 2016): the observed-variable path model on the canvas fitted one
-// equation at a time (lm / glm; lmer / glmer with a random intercept for a grouping column), tested by Shipley's
+// equation at a time (lm / glm; lmer / glmer, or nlme's lme, with a random intercept for a grouping column), tested by Shipley's
 // d-separation claims and Fisher's C, with AIC, AICc and standardised coefficients (piecewiseSEM; rengine/psem.ts).
 
 import { fmt } from '../format';
@@ -9,6 +9,7 @@ import {
   psemColumns,
   psemStructure,
   type PsemFamily,
+  type PsemMixed,
   type PsemResult,
   type PsemStandardize,
 } from '../rengine/psem';
@@ -27,11 +28,13 @@ import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
 /**
  * families: per endogenous variable (data column), its family (absent: normal); group: a column whose groups get a
- * random intercept in every equation; standardize: how non-normal outcomes' coefficients are standardised.
+ * random intercept in every equation; mixed: the package of those mixed models; standardize: how non-normal
+ * outcomes' coefficients are standardised.
  */
 export interface PsemOptions {
   families: Record<string, PsemFamily>;
   group?: string;
+  mixed: PsemMixed;
   standardize: PsemStandardize;
 }
 
@@ -41,8 +44,13 @@ export const PSEM_STANDARDIZE: readonly (readonly [PsemStandardize, string])[] =
 ];
 const FAMILY_IDS = PSEM_FAMILIES.map(([id]) => id);
 
+export const PSEM_MIXED: readonly (readonly [PsemMixed, string])[] = [
+  ['lme4', 'lme4 (lmer / glmer)'],
+  ['nlme', 'nlme (lme)'],
+];
+
 /** The card's statistically distinct modes (validation/cards.ts): each family, mixed models, the OE standardisation. */
-export const PSEM_MODES = [...FAMILY_IDS, 'mixed', 'standardize:Menard.OE'] as const;
+export const PSEM_MODES = [...FAMILY_IDS, 'mixed', 'mixed:nlme', 'standardize:Menard.OE'] as const;
 
 /** The structure of the canvas, or why there is none. */
 function structureOf(ctx: AnalysisCtx) {
@@ -121,9 +129,21 @@ function PsemOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<PsemOp
       />
       <div className="hint">
         With a grouping column (e.g. site) every equation is a mixed model with a random intercept
-        per group (lme4’s lmer and glmer); the tests of mixed models use Kenward–Roger degrees of
-        freedom.
+        per group.
       </div>
+      {o.group && (
+        <Choice
+          label="Mixed models"
+          value={o.mixed}
+          options={PSEM_MIXED}
+          onChange={(mixed) => set({ ...o, mixed })}
+          hint={
+            o.mixed === 'nlme'
+              ? 'nlme’s lme (normal outcomes only), as in Lefcheck (2016): the tests use lme’s own denominator degrees of freedom.'
+              : 'lme4’s lmer and glmer: the tests of normal outcomes use Kenward–Roger degrees of freedom.'
+          }
+        />
+      )}
       {nonNormal && (
         <Choice
           label="Standardising non-normal outcomes"
@@ -215,7 +235,7 @@ function PsemView({ r }: { r: PsemResult }) {
           'Standardised',
         ]}
         rows={pathRows}
-        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group}` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
+        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group} (${r.mixed === 'nlme' ? 'nlme’s lme' : 'lme4'})` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
       />
       {errors.length > 0 && (
         <Table
@@ -264,7 +284,12 @@ function parseFamilies(raw: unknown): Record<string, PsemFamily> {
 }
 
 function inputOf(o: PsemOptions, ctx: AnalysisCtx) {
-  return { families: familiesFor(o, ctx), group: o.group, standardize: o.standardize };
+  return {
+    families: familiesFor(o, ctx),
+    group: o.group,
+    mixed: o.mixed,
+    standardize: o.standardize,
+  };
 }
 
 export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
@@ -272,11 +297,16 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
   title: 'Piecewise SEM',
   sub: 'path model fitted equation by equation (lm, glm, mixed models); d-separation tests, Fisher’s C (piecewiseSEM)',
   group: 'Regression and causal inference',
-  defaults: () => ({ families: {}, standardize: 'latent.linear' }),
+  defaults: () => ({ families: {}, mixed: 'lme4', standardize: 'latent.linear' }),
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
     const o: PsemOptions = {
       families: parseFamilies(raw.families),
+      mixed: oneOf(
+        raw.mixed,
+        PSEM_MIXED.map(([id]) => id),
+        'lme4',
+      ),
       standardize: oneOf(
         raw.standardize,
         PSEM_STANDARDIZE.map(([id]) => id),
@@ -295,6 +325,8 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
     const cols = psemColumns(s);
     if (o.group && cols.includes(o.group))
       return 'The grouping column cannot be a variable of the model.';
+    if (o.group && o.mixed === 'nlme' && Object.keys(familiesFor(o, ctx)).length > 0)
+      return 'nlme’s lme fits normal outcomes only: choose lme4 for binary or count outcomes.';
     return missingColumns(ctx, o.group ? [...cols, o.group] : cols, 'Piecewise SEM');
   },
   fingerprint: (o, ctx) => {
@@ -305,6 +337,7 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
       JSON.stringify(s),
       JSON.stringify(familiesFor(o, ctx)),
       o.group ?? '',
+      o.group ? o.mixed : '',
       o.standardize,
     ];
     return columnsFingerprint(ctx, o.group ? [...cols, o.group] : cols, extra);
@@ -322,6 +355,6 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
   summary: (o) => {
     const fams = Object.values(o.families);
     const kinds = [...new Set(fams)].join(', ');
-    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}` : ''}`;
+    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}${o.mixed === 'nlme' ? ' (nlme)' : ''}` : ''}`;
   },
 };

@@ -4021,7 +4021,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       ['firesev', 'cover'],
       ['cover', 'rich'],
     ],
-    panel: { kind: 'psem', families: {}, standardize: 'latent.linear' },
+    panel: { kind: 'psem', families: {}, mixed: 'lme4', standardize: 'latent.linear' },
     settings: CB('ML'),
   },
   {

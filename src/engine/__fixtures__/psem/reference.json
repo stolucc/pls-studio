@@ -369,6 +369,103 @@
       }
     ]
   },
+  "shipleyNlme": {
+    "claims": [
+      {
+        "claim": "Date ~ lat + DD",
+        "df": 18,
+        "stat": 0.236093934325605,
+        "p": 0.81602537418743
+      },
+      {
+        "claim": "Growth ~ lat + Date",
+        "df": 18,
+        "stat": -0.132814309668242,
+        "p": 0.895813730513296
+      },
+      {
+        "claim": "Growth ~ DD + lat + Date",
+        "df": 1409,
+        "stat": 2.14844698439747,
+        "p": 0.0318482708015229
+      }
+    ],
+    "fisherC": 7.52020959347752,
+    "fisherRounded": {
+      "Fisher.C": 7.52,
+      "df": 6,
+      "P.Value": 0.275
+    },
+    "aic": 26346.3942609606,
+    "aicc": 26346.4784124333,
+    "aicRounded": {
+      "AIC": 26346.394,
+      "AICc": 26346.478,
+      "K": 12,
+      "n": 1431
+    },
+    "coefs": [
+      {
+        "response": "DD",
+        "predictor": "lat",
+        "est": -0.846036018094321,
+        "se": 0.117458702215349,
+        "df": 18,
+        "stat": -7.20283812214441,
+        "p": 1.05661447350774e-06,
+        "std": -0.696415254593317,
+        "stdRounded": -0.6964
+      },
+      {
+        "response": "Date",
+        "predictor": "DD",
+        "est": -0.467369847053917,
+        "se": 0.0195020390678975,
+        "df": 1410,
+        "stat": -23.9651784834777,
+        "p": 9.49375487810084e-107,
+        "std": -0.589919875598275,
+        "stdRounded": -0.5899
+      },
+      {
+        "response": "Growth",
+        "predictor": "Date",
+        "est": 0.135705347016107,
+        "se": 0.0263051272225692,
+        "df": 1410,
+        "stat": 5.15889339245147,
+        "p": 2.83819563552218e-07,
+        "std": 0.172578073102369,
+        "stdRounded": 0.1726
+      }
+    ],
+    "r2": [
+      {
+        "Response": "DD",
+        "family": "gaussian",
+        "link": "identity",
+        "method": "none",
+        "Marginal": 0.487723136591639,
+        "Conditional": 0.678410036120759
+      },
+      {
+        "Response": "Date",
+        "family": "gaussian",
+        "link": "identity",
+        "method": "none",
+        "Marginal": 0.367900660422004,
+        "Conditional": 0.703363627360675
+      },
+      {
+        "Response": "Growth",
+        "family": "gaussian",
+        "link": "identity",
+        "method": "none",
+        "Marginal": 0.0301479044864834,
+        "Conditional": 0.347990683100021
+      }
+    ]
+  },
   "binomialLT": {
     "claims": [
       {

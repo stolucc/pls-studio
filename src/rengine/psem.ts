@@ -118,9 +118,14 @@ export function psemColumns(s: PsemStructure): string[] {
   return [...new Set(all)];
 }
 
+/** The package of the mixed models (with a grouping column): lme4 (lmer / glmer) or nlme (lme, normal outcomes). */
+export type PsemMixed = 'lme4' | 'nlme';
+
 export interface PsemInput {
   families: Record<string, PsemFamily>;
   group?: string;
+  /** Only with a group (default lme4). */
+  mixed?: PsemMixed;
   standardize: PsemStandardize;
 }
 
@@ -170,8 +175,10 @@ export interface PsemResult {
   r2: PsemR2[];
   standardizeType: PsemStandardize;
   group?: string;
+  /** With a group: the package of the mixed models. */
+  mixed?: PsemMixed;
   warnings: string[];
-  engine: REngineInfo & { lme4?: string };
+  engine: REngineInfo & { lme4?: string; nlme?: string };
 }
 
 export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
@@ -186,7 +193,7 @@ export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
     isolated: s.isolated,
     correlations: s.correlations,
     standardizeType: o.standardize,
-    ...(o.group ? { group: o.group } : {}),
+    ...(o.group ? { group: o.group, mixed: o.mixed ?? 'lme4' } : {}),
     data: rColumns(data, o.group ? [...cols, o.group] : cols),
   };
 }
@@ -240,6 +247,7 @@ export async function psemR(data: Dataset, s: PsemStructure, o: PsemInput): Prom
     r2,
     standardizeType: raw.standardizeType,
     group: raw.group ?? undefined,
+    mixed: raw.mixed === 'nlme' || raw.mixed === 'lme4' ? raw.mixed : undefined,
     warnings: rStrings(raw.warnings),
     engine: raw.engine,
   };
