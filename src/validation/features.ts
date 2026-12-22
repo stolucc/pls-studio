@@ -377,6 +377,23 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['metaSEM'],
     script('metasem.R', 'desktop metaSEM'),
   ),
+  'rengine/cheung': {
+    title: 'Cheung (2015): printed metaSEM results',
+    method: 'Basic statistics',
+    level: 'published',
+    // (the Meta-analysis card's metafor runs in both engines; metaSEM's data and TSSEM need desktop R)
+    packages: ['metaSEM'],
+    sources: [
+      {
+        label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5, Digman (1997) by TSSEM',
+      },
+      {
+        label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 4.7, Jaramillo05',
+      },
+    ],
+  },
   'rengine/semtree': native(
     'SEM trees and forests',
     'CB-SEM',
@@ -541,11 +558,29 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'lavaan',
       'pscl',
       'dynamic',
+      'metafor',
+      'metadat',
     ],
     sources: [
       {
         label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, the Bornmann et al. (2007) three-level example',
+      },
+      {
+        label:
           'McNeish & Wolf (2023), Psychological Methods 28(1), dynamic fit index worked example (Tables 3–5)',
+      },
+      {
+        label:
+          'Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1 (teacher expectancy): trim-and-fill',
+      },
+      {
+        label:
+          'Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5 (BCG meta-regression)',
+      },
+      {
+        label:
+          'Konstantopoulos (2011), Research Synthesis Methods 2, 61–76, Table 4 (two-level school-calendar model)',
       },
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {

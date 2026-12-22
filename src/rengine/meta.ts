@@ -69,6 +69,9 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
   return 'none';
 }
 
+export type MetaSeType = 'conditional' | 'full';
+/** The intervals of τ², τ, I² and H²: Q-profile (metafor's default) or profile likelihood (metaSEM; Cheung 2015). */
+export type MetaHeterogeneityCi = 'QP' | 'PL' | 'SATT';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */
@@ -77,18 +80,33 @@ export interface MetaInput {
   varType: 'vi' | 'sei';
   method: MetaMethod;
   knha: boolean;
+  /** t tests on k − p df, the standard errors not adjusted (metafor's test = "t"; SAS PROC MIXED's). */
+  tTest: boolean;
   transf: MetaTransf;
   moderators: string[];
   /** The moderators entered as factors. */
   categorical: string[];
   /** A three-level model: the column of the clusters the effect sizes are nested in. */
   cluster: string;
+  /**
+   * Standard errors: metafor's, the variance components taken as known ('conditional'), or from
+   * the observed information of all parameters, as metaSEM gives them (Cheung 2015; 'full', ML only).
+   */
+  seType: MetaSeType;
+  /** A two-level random-effects model: how the heterogeneity intervals are computed. */
+  heterogeneityCi: MetaHeterogeneityCi;
   /** The column of study labels (text columns show their text). */
   label: string;
   bias: boolean;
+  /** Egger's test as metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
+  eggerModel: MetaEggerModel;
+  /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
+  trimfillEstimator: MetaTrimfillEstimator;
   influence: boolean;
   confidence: number;
 }
+export type MetaEggerModel = 'rma' | 'lm';
+export type MetaTrimfillEstimator = 'L0' | 'R0' | 'Q0';
 
 export interface MetaCoef {
   term: string;
@@ -136,7 +154,10 @@ export interface MetaResult {
   measure: MetaMeasure;
   method: MetaMethod;
   knha: boolean;
+  tTest?: boolean;
   threeLevel: boolean;
+  seType?: MetaSeType;
+  heterogeneityCi?: MetaHeterogeneityCi;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -156,15 +177,20 @@ export interface MetaResult {
     R2?: number | null;
     ci?: { tau2: Bounds | null; tau: Bounds | null; I2: Bounds | null; H2: Bounds | null };
     sigma2?: number[];
+    /** Their standard errors (full observed information only). */
+    sigma2se?: number[];
     levels?: string[];
     clusters?: number;
   };
   fit: { logLik: number; deviance: number; AIC: number; BIC: number; AICc: number };
   bias?: {
-    egger: MetaRegtest;
+    egger: MetaRegtest & { model?: MetaEggerModel };
     rank: { tau: number; p: number };
     trimfill: {
+      estimator?: MetaTrimfillEstimator;
       k0: number;
+      /** The standard error of k0 (Duval & Tweedie 2000, eq. 4 and 5). */
+      k0Se?: number;
       side: string;
       est: number;
       se: number;
@@ -246,12 +272,16 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     varType: i.varType,
     method: i.method,
     knha: i.knha,
+    tTest: i.tTest,
     transf: measureTransf(i.measure, i.transf),
     moderators: i.moderators,
     categorical: i.categorical.filter((m) => i.moderators.includes(m)),
     ...(i.cluster ? { cluster: i.cluster } : {}),
+    ...(i.cluster || i.seType === 'full' ? { seType: i.seType } : {}),
+    ...(!i.cluster && i.method !== 'FE' ? { heterogeneityCi: i.heterogeneityCi } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
+    ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),
     influence: i.influence,
     confidence: i.confidence,
     data: rColumns(data, used),
@@ -280,6 +310,9 @@ export async function metaR(data: Dataset, input: MetaInput): Promise<MetaResult
       ...(raw.heterogeneity.sigma2 !== undefined
         ? {
             sigma2: rList(raw.heterogeneity.sigma2),
+            ...(raw.heterogeneity.sigma2se !== undefined
+              ? { sigma2se: rList(raw.heterogeneity.sigma2se) }
+              : {}),
             I2: rList(raw.heterogeneity.I2),
             levels: rList(raw.heterogeneity.levels),
           }

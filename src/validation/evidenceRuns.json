@@ -33,6 +33,7 @@
   ],
   "desktop": [
     "src/rengine/metasem.webr.test.ts",
+    "src/rengine/cheung.webr.test.ts",
     "src/rengine/semtree.webr.test.ts",
     "src/rengine/plssem.webr.test.ts"
   ],

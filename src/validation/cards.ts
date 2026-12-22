@@ -851,7 +851,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:knha': {
     title: 'Knapp–Hartung adjustment',
-    features: ['rengine/meta::with and without Knapp–Hartung'],
+    features: [
+      'rengine/meta::with and without Knapp–Hartung',
+      'rengine/textbook::Knapp & Hartung (2003)',
+    ],
   },
   'meta:moderators': {
     title: 'Meta-regression on continuous moderators',
@@ -866,11 +869,51 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:threelevel': {
     title: 'Three-level model (rma.mv)',
-    features: ['rengine/meta::three-level model'],
+    features: ['rengine/meta::three-level model', 'rengine/textbook::Cheung (2015)'],
+  },
+  'meta:threelevel:fullse': {
+    title: 'Three-level standard errors from the full observed information (metaSEM)',
+    features: ['rengine/textbook::Cheung (2015)'],
   },
   'meta:bias': {
     title: 'Publication bias: Egger, rank correlation, trim-and-fill, PET-PEESE',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: [
+      'rengine/meta::random-effects model of dat.bcg',
+      'rengine/textbook::Duval & Tweedie (2000)',
+    ],
+  },
+  'meta:fullse': {
+    title: 'Two-level ML with standard errors from the full observed information (metaSEM)',
+    features: [
+      'rengine/textbook::Cheung (2015): the BCG log odds ratios',
+      'rengine/cheung::Cheung (2015): the Meta-analysis card',
+    ],
+  },
+  'meta:ttest': {
+    title: 't and F tests on k − p df, standard errors not adjusted',
+    features: ['rengine/textbook::Konstantopoulos (2011)'],
+    note: 'For three-level models this is what the card’s Knapp–Hartung box ran before 2026-12-22 (metafor’s rma.mv, test = "t"); such saved cards now show it under this name. Konstantopoulos’s (2011) three-level t intervals (SAS, ddfm = bw) are not reproduced.',
+  },
+  'meta:hetci:SATT': {
+    title: 'Satterthwaite intervals of τ² (SAS PROC MIXED)',
+    features: ['rengine/textbook::Konstantopoulos (2011)'],
+  },
+  'meta:hetci:PL': {
+    title: 'Profile-likelihood intervals of τ² and I²',
+    features: ['rengine/cheung::Cheung (2015): the Meta-analysis card'],
+  },
+  'meta:bias:egger:lm': {
+    title: 'Egger’s test as Egger et al. (1997) ran it (weighted regression)',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+  },
+  'meta:bias:trimfill:R0': {
+    title: 'Trim-and-fill with the R0 estimator',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+  },
+  'meta:bias:trimfill:Q0': {
+    title: 'Trim-and-fill with the Q0 estimator',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0.',
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',
@@ -1165,8 +1208,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'semPower’s help-page examples and semPower.powerLav run natively; the RMSEA equivalence test against dynamic::equivTest (scripts/validation/sempower.R); power for the tests of close and not-close fit against semTools::findRMSEApower, and n_max against Hancock & Feng’s (2026) Table 2 (scripts/validation/rmseaFitNmax.R).',
   },
   metasem: {},
-  'metasem:REM': { title: 'Random-effects TSSEM', features: ['rengine/metasem::random effects'] },
-  'metasem:FEM': { title: 'Fixed-effects TSSEM', features: ['rengine/metasem::fixed effects'] },
+  'metasem:REM': {
+    title: 'Random-effects TSSEM',
+    features: ['rengine/metasem::random effects', 'rengine/cheung::Cheung (2015): Digman97'],
+    note: 'Cheung (2015) ran metaSEM before 1.2, whose random-effects stage 1 took each study’s sampling covariances from its own correlations; the card’s “Sampling covariances” option offers that (acov = "individual") next to metaSEM’s current default (“weighted”), which does not give the printed numbers (Q 1220 for 2381).',
+  },
+  'metasem:FEM': {
+    title: 'Fixed-effects TSSEM',
+    features: ['rengine/metasem::fixed effects', 'rengine/cheung::Cheung (2015): Digman97'],
+    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is between metaSEM versions.',
+  },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
   bsem: {},
   'bsem:blavaan': {

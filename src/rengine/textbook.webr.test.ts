@@ -25,6 +25,7 @@ import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
+import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
 import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -1280,3 +1281,334 @@ it('McNeish & Wolf (2023): the card repeats the paper’s dynamic fit cutoffs fo
   expect(Number(cell('Sensitivity', 'RMSEA').replace('%', ''))).toBeLessThan(95);
   expect(Number(cell('Sensitivity', 'CFI').replace('%', ''))).toBeLessThan(95);
 }, 1_800_000);
+
+// Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, the three-level example on
+// Bornmann et al. (2007): 66 log odds ratios of gender differences in grant awards nested in 21 clusters,
+// ML (metaSEM::meta3). Model 0, p. 203: intercept −0.10078 (SE 0.04013), τ²(2) 0.00380 (0.00272),
+// τ²(3) 0.01414 (0.00914), Q 221.3 on 65 df, I²(2) .16, I²(3) .58, −2LL 25.8. Model 1 with Type
+// (fellowship = 1), p. 210: intercept −0.00661 (0.03711), slope −0.19559 (0.05416), τ²(2) 0.00353,
+// τ²(3) 0.00291. metaSEM's standard errors come from the observed information of all parameters;
+// metafor's take the variance components as known (an option of the card).
+it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s standard errors as an option', async () => {
+  // The same 66 effect sizes as metadat's dat.bornmann2007 (metaSEM's Bornmann07 stores the log odds ratios
+  // rounded; from the counts they agree to 5e-6). metaSEM does not run in the browser; metadat does.
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.bornmann2007', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => raw.cols[raw.names.indexOf(n)].map((v) => Number(v));
+  // The cluster: a study's effect sizes are numbered from 1 (obs); its type (fellowship or grant) is a text
+  // column, which the dataset loader leaves out, so it is given here as in the data.
+  let cluster = 0;
+  const clusters = num('obs').map((o) => (o === 1 ? ++cluster : cluster));
+  const fellowship = [
+    1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1,
+    0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0,
+  ];
+  const [wa, wt, ma, mt] = ['waward', 'wtotal', 'maward', 'mtotal'].map(num);
+  const d: Dataset = {
+    names: ['ai', 'bi', 'ci', 'di', 'Cluster', 'Type2'],
+    cols: [
+      Float64Array.from(wa),
+      Float64Array.from(wt, (t, k) => t - wa[k]),
+      Float64Array.from(ma),
+      Float64Array.from(mt, (t, k) => t - ma[k]),
+      Float64Array.from(clusters),
+      Float64Array.from(fellowship),
+    ],
+  };
+  expect(cluster).toBe(21);
+  expect(fellowship.length).toBe(wa.length);
+  const base: MetaInput = {
+    measure: 'OR',
+    columns: { ai: 'ai', bi: 'bi', ci: 'ci', di: 'di' },
+    varType: 'vi',
+    method: 'ML',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: 'Cluster',
+    seType: 'full',
+    heterogeneityCi: 'QP',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const m0 = await metaR(d, base);
+  const i0 = m0.coefs[0];
+  near('Cheung Model 0 intercept', i0.est, -0.10078, 1e-5);
+  near('Cheung Model 0 SE (metaSEM)', i0.se, 0.04013, 1e-5);
+  near('Cheung Model 0 lbound', i0.ciLow, -0.17944, 1e-5);
+  near('Cheung Model 0 ubound', i0.ciHigh, -0.02212, 1e-5);
+  const [s3, s2] = m0.heterogeneity.sigma2!;
+  near('Cheung τ²(3)', s3, 0.01414, 1e-5);
+  near('Cheung τ²(2)', s2, 0.0038, 1e-5);
+  near('Cheung SE τ²(3)', m0.heterogeneity.sigma2se![0], 0.00914, 1e-5);
+  near('Cheung SE τ²(2)', m0.heterogeneity.sigma2se![1], 0.00272, 1e-5);
+  near('Cheung Q (221.3; from the counts, not the rounded log odds ratios)', m0.Q, 221.3, 0.05);
+  near('Cheung Q df', m0.Qdf, 65, 0);
+  const i2 = m0.heterogeneity.I2 as number[];
+  near('Cheung I²(3) (%)', i2[0], 58.39, 0.006);
+  near('Cheung I²(2) (%)', i2[1], 15.68, 0.006);
+  near('Cheung −2LL', -2 * m0.fit.logLik, 25.8, 0.05);
+  const m1 = await metaR(d, { ...base, moderators: ['Type2'] });
+  near('Cheung Model 1 intercept', m1.coefs[0].est, -0.00661, 1e-5);
+  near('Cheung Model 1 intercept SE', m1.coefs[0].se, 0.03711, 1e-5);
+  near('Cheung Model 1 slope', m1.coefs[1].est, -0.19559, 1e-5);
+  near('Cheung Model 1 slope SE', m1.coefs[1].se, 0.05416, 1e-5);
+  near('Cheung Model 1 τ²(2)', m1.heterogeneity.sigma2![1], 0.00353, 1e-5);
+  near('Cheung Model 1 τ²(3)', m1.heterogeneity.sigma2![0], 0.00291, 1e-5);
+  // metafor's own standard errors differ (variance components as known): the option changes them.
+  const c1 = await metaR(d, { ...base, moderators: ['Type2'], seType: 'conditional' });
+  expect(c1.coefs[1].est).toBeCloseTo(m1.coefs[1].est, 6);
+  expect(Math.abs(c1.coefs[1].se - m1.coefs[1].se)).toBeGreaterThan(0.001);
+  // REML has no metaSEM counterpart for the coefficients: refused in words.
+  await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
+}, 900_000);
+
+// Cheung (2015), ch. 5.7 (BCG, metaSEM's meta() of the log odds ratios): ML with standard errors from the full observed
+// information, as metaSEM gives them: −0.74197 (SE 0.17863), τ² 0.30246 (SE 0.15663), Q = 163.2 on 12 df. metafor's
+// own standard errors (τ² taken as known) are 0.17795 and 0.15486. The trials from metadat's dat.bcg.
+it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard errors', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.bcg', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = {
+    names: ['tpos', 'tneg', 'cpos', 'cneg'],
+    cols: ['tpos', 'tneg', 'cpos', 'cneg'].map(num),
+  };
+  const base: MetaInput = {
+    measure: 'OR',
+    columns: { ai: 'tpos', bi: 'tneg', ci: 'cpos', di: 'cneg' },
+    varType: 'vi',
+    method: 'ML',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'full',
+    heterogeneityCi: 'QP',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const r = await metaR(d, base);
+  near('Cheung BCG estimate', r.coefs[0].est, -0.74197, 5e-6);
+  near('Cheung BCG SE (metaSEM)', r.coefs[0].se, 0.17863, 5e-6);
+  near('Cheung BCG CI low', r.coefs[0].ciLow, -1.09208, 5e-6);
+  near('Cheung BCG CI high', r.coefs[0].ciHigh, -0.39185, 5e-6);
+  near('Cheung BCG pooled SE', r.pooled!.se!, 0.17863, 5e-6);
+  near('Cheung BCG τ²', r.heterogeneity.tau2!, 0.30246, 5e-6);
+  near('Cheung BCG τ² SE (metaSEM)', r.heterogeneity.tau2se!, 0.15663, 5e-6);
+  near('Cheung BCG Q', r.Q!, 163.2, 0.05);
+  expect(r.Qdf).toBe(12);
+  const metafor = await metaR(d, { ...base, seType: 'conditional' });
+  near('BCG SE, τ² as known (metafor)', metafor.coefs[0].se, 0.17795, 5e-6);
+  near('BCG τ² SE (metafor)', metafor.heterogeneity.tau2se!, 0.15486, 5e-6);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('full <- full_information_se(res, q)');
+  // REML has no metaSEM counterpart for these standard errors: refused in words
+  await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
+}, 900_000);
+
+// Konstantopoulos (2011), Research Synthesis Methods 2, 61–76, Table 4: the 56 modified-school-calendar studies
+// (metadat's dat.konstantopoulos2011), the two-level model as SAS PROC MIXED fits it: REML, t tests on k − 1 df
+// (0.128, SE 0.044, 95% CI 0.040–0.216) and the Satterthwaite interval of τ² (0.088, SE 0.020, 0.059–0.146).
+// (Table 5's three-level numbers are not reproduced: they agree with ML, not REML, and its intervals with neither.)
+it('Konstantopoulos (2011): the two-level calendar meta-analysis with SAS PROC MIXED’s t tests and Satterthwaite interval', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.konstantopoulos2011', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = { names: ['yi', 'vi', 'year'], cols: [num('yi'), num('vi'), num('year')] };
+  expect(d.cols[0].length).toBe(56);
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'REML',
+    knha: false,
+    tTest: true,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SATT',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const r = await metaR(d, base);
+  expect(r.tTest).toBe(true);
+  expect(r.coefs[0].df).toBe(55);
+  near('Konstantopoulos intercept', r.coefs[0].est, 0.128, 5e-4);
+  near('Konstantopoulos SE', r.coefs[0].se, 0.044, 5e-4);
+  near('Konstantopoulos CI low (t, 55 df)', r.coefs[0].ciLow, 0.04, 5e-4);
+  near('Konstantopoulos CI high', r.coefs[0].ciHigh, 0.216, 5e-4);
+  near('Konstantopoulos τ²', r.heterogeneity.tau2!, 0.088, 5e-4);
+  near('Konstantopoulos τ² SE', r.heterogeneity.tau2se!, 0.02, 5e-4);
+  near('Konstantopoulos τ² CI low (Satterthwaite)', r.heterogeneity.ci!.tau2!.ciLow, 0.059, 5e-4);
+  near('Konstantopoulos τ² CI high', r.heterogeneity.ci!.tau2!.ciHigh, 0.146, 5e-4);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('test = "t"');
+  expect(script).toContain('nu <- 2 * (res$tau2 / tau2_se)^2');
+}, 900_000);
+
+// Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5: the BCG trials (Table I; metadat's dat.bcg),
+// the log relative risk by their (19) and (20) (0.5 added to the cases and to the group sizes), regressed on the
+// latitude centred at its mean. With the method-of-moments (DerSimonian–Laird) τ² = 0.0622: y = −0.708 − 0.029 x,
+// t-scores −7.08 and −4.30 by the usual standard errors and −6.00 and −3.64 by theirs; with empirical Bayes
+// τ² = 0.1388, y = −0.720 − 0.028 x, the two tests the same (their section 3). (Their REML τ², 0.0614, is not
+// metafor's 0.0755 on the same data: not checked.)
+it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted tests', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.bcg', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => raw.cols[raw.names.indexOf(n)].map((v) => Number(v));
+  const [a, b, c, d0, lat] = ['tpos', 'tneg', 'cpos', 'cneg', 'ablat'].map(num);
+  const nv = a.map((x, i) => x + b[i]);
+  const nc = c.map((x, i) => x + d0[i]);
+  const y = a.map(
+    (x, i) => Math.log((x + 0.5) / (nv[i] + 0.5)) - Math.log((c[i] + 0.5) / (nc[i] + 0.5)),
+  );
+  const v = a.map(
+    (x, i) => 1 / (x + 0.5) - 1 / (nv[i] + 0.5) + 1 / (c[i] + 0.5) - 1 / (nc[i] + 0.5),
+  );
+  // their Table V, the 'usual' within-trial variances
+  const tableV = [
+    0.2939, 0.1811, 0.3638, 0.0199, 0.0505, 0.0069, 0.2109, 0.004, 0.0556, 0.0712, 0.0124, 0.4667,
+    0.0701,
+  ];
+  v.forEach((x, i) => near(`K&H variance, trial ${i + 1}`, x, tableV[i], 1e-4));
+  const mean = lat.reduce((s, x) => s + x, 0) / lat.length;
+  const data: Dataset = {
+    names: ['yi', 'vi', 'x'],
+    cols: [Float64Array.from(y), Float64Array.from(v), Float64Array.from(lat, (x) => x - mean)],
+  };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: ['x'],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'QP',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const t = (r: { coefs: { stat: number }[] }) => r.coefs.map((k) => k.stat);
+  const mm = await metaR(data, base);
+  near('K&H MM τ²', mm.heterogeneity.tau2!, 0.0622, 5e-5);
+  near('K&H MM intercept', mm.coefs[0].est, -0.708, 5e-4);
+  near('K&H MM slope', mm.coefs[1].est, -0.029, 5e-4);
+  near('K&H MM usual t, intercept', t(mm)[0], -7.08, 0.005);
+  near('K&H MM usual t, slope', t(mm)[1], -4.3, 0.005);
+  const kh = await metaR(data, { ...base, knha: true });
+  near('K&H MM adjusted t, intercept', t(kh)[0], -6.0, 0.005);
+  near('K&H MM adjusted t, slope', t(kh)[1], -3.64, 0.005);
+  expect(kh.coefs[1].df).toBe(11);
+  const eb = await metaR(data, { ...base, method: 'EB' });
+  near('K&H EB τ²', eb.heterogeneity.tau2!, 0.1388, 5e-5);
+  near('K&H EB intercept', eb.coefs[0].est, -0.72, 5e-4);
+  near('K&H EB slope', eb.coefs[1].est, -0.028, 5e-4);
+  const ebKh = await metaR(data, { ...base, method: 'EB', knha: true });
+  t(ebKh).forEach((x, k) => near(`K&H EB tests the same, ${k}`, x, t(eb)[k], 1e-4));
+}, 900_000);
+
+// Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1: the 19 teacher-expectancy studies (Raudenbush 1984; metadat's
+// dat.raudenbush1985). DerSimonian–Laird random effects; the paper's estimators of the number of missing studies
+// (L0 = 3, R0 = 2 with standard errors 2.9 and 2.4, Q0 = 6) and the filled estimate; the Egger (p = .06) and Begg
+// (p = .07) tests it quotes, Egger's as Egger et al. (1997) ran it, a weighted regression.
+it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the estimators and Egger’s form as options', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.raudenbush1985', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = { names: ['yi', 'vi'], cols: [num('yi'), num('vi')] };
+  expect(d.cols[0].length).toBe(19);
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'QP',
+    label: '',
+    bias: true,
+    eggerModel: 'lm',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const l0 = await metaR(d, base);
+  near('D&T random-effects estimate', l0.pooled!.est, 0.089, 5e-4);
+  near('D&T CI low', l0.pooled!.ciLow, -0.02, 5e-4);
+  near('D&T CI high', l0.pooled!.ciHigh, 0.199, 5e-4);
+  const tf = l0.bias!.trimfill;
+  expect(tf.estimator).toBe('L0');
+  expect(tf.k0).toBe(3);
+  expect(tf.side).toBe('left');
+  near('D&T L0 standard error', tf.k0Se!, 2.9, 0.05);
+  near('D&T filled estimate', tf.est, 0.027, 5e-4);
+  near('D&T filled CI low', tf.ciLow, -0.1, 5e-4);
+  near('D&T filled CI high', tf.ciHigh, 0.155, 5e-4);
+  expect(l0.bias!.egger.model).toBe('lm');
+  near('D&T Egger p (weighted regression)', l0.bias!.egger.p, 0.06, 0.005);
+  near('D&T Begg p', l0.bias!.rank.p, 0.07, 0.005);
+
+  const r0 = await metaR(d, { ...base, trimfillEstimator: 'R0' });
+  expect(r0.bias!.trimfill.estimator).toBe('R0');
+  expect(r0.bias!.trimfill.k0).toBe(2);
+  near('D&T R0 standard error', r0.bias!.trimfill.k0Se!, 2.4, 0.05);
+  const q0 = await metaR(d, { ...base, trimfillEstimator: 'Q0' });
+  expect(q0.bias!.trimfill.k0).toBe(6);
+
+  // metafor's default Egger test (the standard error as a moderator of the random-effects model) is a different
+  // test: p = .013 here, not the .06 the paper quotes
+  const rma = await metaR(d, { ...base, eggerModel: 'rma' });
+  expect(rma.bias!.egger.model).toBe('rma');
+  expect(rma.bias!.egger.p).toBeLessThan(0.03);
+  const script = await metaScriptR(d, { ...base, trimfillEstimator: 'R0' });
+  expect(script).toContain('egger <- regtest(res, model = "lm")');
+  expect(script).toContain('filled <- trimfill(res, estimator = "R0")');
+}, 900_000);

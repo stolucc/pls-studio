@@ -53,6 +53,32 @@ describe('the Meta-analysis card', () => {
       method: 'PM',
       transf: 'ztor',
     });
+    expect(meta.parseOptions({ seType: 'full' })).toMatchObject({ seType: 'full' });
+    expect(meta.parseOptions({ seType: 'robust' })).toMatchObject({ seType: 'conditional' });
+    expect(meta.parseOptions({ heterogeneityCi: 'PL' })).toMatchObject({ heterogeneityCi: 'PL' });
+    expect(meta.parseOptions({ heterogeneityCi: 'GENQ' })).toMatchObject({ heterogeneityCi: 'QP' });
+    expect(meta.parseOptions({ heterogeneityCi: 'SATT' })).toMatchObject({
+      heterogeneityCi: 'SATT',
+    });
+    // a three-level card saved with the Knapp–Hartung box ran plain t tests: it keeps them, under their name
+    expect(meta.parseOptions({ cluster: 'study', knha: true })).toMatchObject({
+      knha: false,
+      tTest: true,
+    });
+    expect(meta.parseOptions({ knha: true })).toMatchObject({ knha: true, tTest: false });
+    expect(meta.parseOptions({ knha: true, tTest: true })).toMatchObject({
+      knha: true,
+      tTest: false,
+    });
+    expect(meta.parseOptions({ tTest: true })).toMatchObject({ knha: false, tTest: true });
+    expect(meta.parseOptions({ eggerModel: 'lm', trimfillEstimator: 'Q0' })).toMatchObject({
+      eggerModel: 'lm',
+      trimfillEstimator: 'Q0',
+    });
+    expect(meta.parseOptions({ eggerModel: 'glm', trimfillEstimator: 'X0' })).toMatchObject({
+      eggerModel: 'rma',
+      trimfillEstimator: 'L0',
+    });
     expect(meta.parseOptions(null)).toBeNull();
   });
 
@@ -67,6 +93,32 @@ describe('the Meta-analysis card', () => {
     expect(meta.blocked({ ...rr, moderators: ['tpos'] }, ctx)).toContain('Moderators must be');
     expect(meta.blocked({ ...rr, cluster: 'study', method: 'DL' }, ctx)).toContain('REML or ML');
     expect(meta.blocked({ ...rr, cluster: 'study' }, ctx)).toBeNull();
+    // metaSEM's three-level standard errors (Cheung 2015): ML and z tests only
+    const full = { ...rr, cluster: 'study', seType: 'full' as const };
+    expect(meta.blocked(full, ctx)).toContain('choose ML');
+    expect(meta.blocked({ ...full, method: 'ML' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...full, method: 'ML', knha: true }, ctx)).toContain('Knapp–Hartung');
+    // ... and of a two-level model, as metaSEM's meta() gives them
+    expect(meta.blocked({ ...rr, seType: 'full', method: 'REML' }, ctx)).toContain('choose ML');
+    expect(meta.blocked({ ...rr, seType: 'full', method: 'ML' }, ctx)).toBeNull();
+    // profile-likelihood intervals of the heterogeneity need a likelihood
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL', method: 'DL' }, ctx)).toContain(
+      'ML or REML',
+    );
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL', method: 'FE' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SATT', method: 'DL' }, ctx)).toContain(
+      'ML or REML',
+    );
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SATT' }, ctx)).toBeNull();
+    // t tests: not with Knapp–Hartung, not with metaSEM's z tests; Knapp–Hartung not with three levels
+    expect(meta.blocked({ ...rr, knha: true, tTest: true }, ctx)).toContain('Choose either');
+    expect(meta.blocked({ ...rr, tTest: true }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, cluster: 'study', tTest: true }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, cluster: 'study', knha: true }, ctx)).toContain('three-level');
+    expect(meta.blocked({ ...rr, method: 'ML', seType: 'full', tTest: true }, ctx)).toContain(
+      'turn t tests off',
+    );
     expect(meta.blocked({ ...rr, label: 'nope' }, ctx)).toBe('Not in the data: nope.');
     expect(meta.blocked(rr, { ...ctx, data: null })).toContain('needs raw data');
   });
@@ -90,6 +142,35 @@ describe('the Meta-analysis card', () => {
     expect(req.labels).toEqual(['Aronson', 'Ferguson', 'Rosenthal']);
     expect(req.data.names).toEqual(['tpos', 'tneg', 'cpos', 'cneg', 'ablat']);
     expect(req).not.toHaveProperty('cluster');
+    expect(req).not.toHaveProperty('seType');
+    // the bias options travel only with the bias tests
+    expect(
+      metaRequest(data, metaInput({ ...rr, eggerModel: 'lm', trimfillEstimator: 'R0' }, ctx)),
+    ).toMatchObject({
+      eggerModel: 'lm',
+      trimfillEstimator: 'R0',
+    });
+    expect(metaRequest(data, metaInput({ ...rr, bias: false }, ctx))).not.toHaveProperty(
+      'eggerModel',
+    );
+    // the standard errors' kind travels for a two-level model when it is metaSEM's; the intervals' kind with τ²
+    expect(
+      metaRequest(data, metaInput({ ...rr, method: 'ML', seType: 'full' }, ctx)),
+    ).toMatchObject({
+      seType: 'full',
+      heterogeneityCi: 'QP',
+    });
+    expect(
+      metaRequest(data, metaInput({ ...rr, heterogeneityCi: 'PL' }, ctx)).heterogeneityCi,
+    ).toBe('PL');
+    expect(metaRequest(data, metaInput({ ...rr, method: 'FE' }, ctx))).not.toHaveProperty(
+      'heterogeneityCi',
+    );
+    expect(metaRequest(data, metaInput({ ...rr, cluster: 'study' }, ctx))).not.toHaveProperty(
+      'heterogeneityCi',
+    );
+    const three = metaRequest(data, metaInput({ ...rr, cluster: 'study', seType: 'full' }, ctx));
+    expect(three).toMatchObject({ cluster: 'study', seType: 'full' });
     // (given effect sizes: the second column is the variance or the SE, and the scale is the user's)
     const gen = metaRequest(
       data,
@@ -204,7 +285,28 @@ describe('the Meta-analysis card', () => {
     expect(html).toContain('Aronson');
     expect(html).toContain('0.489');
     expect(html).toContain('a ratio (exp)');
-    expect(html).toContain('Trim-and-fill (1 added on the right)');
+    // (a result saved before the estimator was recorded is L0's, metafor's default)
+    expect(html).toContain('Trim-and-fill (L0: 1 added on the right)');
+    expect(html).toContain('the standard error as a moderator of the model');
+    // Egger et al.'s weighted regression and another trim-and-fill estimator are named in the table
+    const lm = renderToStaticMarkup(
+      <meta.View
+        result={{
+          ...r,
+          bias: {
+            ...r.bias!,
+            egger: { ...r.bias!.egger, df: 11, model: 'lm' },
+            trimfill: { ...r.bias!.trimfill, estimator: 'R0', k0Se: 2.449 },
+          },
+        }}
+        options={rr}
+        current
+      />,
+    );
+    expect(lm).toContain('Egger’s regression test (weighted regression)');
+    expect(lm).toContain('t(11) = -0.800');
+    expect(lm).toContain('Trim-and-fill (R0: 1 added on the right, SE 2.45)');
+    expect(lm).toContain('Egger et al. 1997');
     expect(html).toContain('PET is the corrected estimate');
     expect(html).toContain('Random-effects model');
   });

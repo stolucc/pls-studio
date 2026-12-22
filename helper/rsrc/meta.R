@@ -71,6 +71,11 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Invalid estimator in the request.")
   }
   knha <- isTRUE(req$knha)
+  # t tests on k - p df with the standard errors not adjusted (metafor's test = "t"; SAS PROC MIXED's)
+  t_test <- isTRUE(req$tTest)
+  if (knha && t_test) {
+    stop("Choose either the Knapp-Hartung adjustment or t tests without it.")
+  }
   transf <- req$transf %||% "none"
   if (!(is.character(transf) && length(transf) == 1 && transf %in% names(PS_META_TRANSF))) {
     stop("Invalid back-transformation in the request.")
@@ -100,12 +105,52 @@ ps_meta <- function(req_json, export = FALSE) {
       stop("A three-level model is estimated by REML or ML.")
     }
   }
+  se_type <- req$seType %||% "conditional"
+  if (!(is.character(se_type) && length(se_type) == 1 && se_type %in% c("conditional", "full"))) {
+    stop("Invalid standard-error type in the request.")
+  }
+  # Standard errors from the observed information of all parameters, variance components included, as metaSEM's
+  # meta() and meta3L() give them (Cheung 2015); metafor's own take the variance components as known.
+  full_se <- se_type == "full"
+  if (full_se && method != "ML") {
+    stop("Standard errors from the full observed information are those of metaSEM's ML models: choose ML.")
+  }
+  # The intervals of tau², tau, I² and H² of a two-level model: Q-profile (metafor's default) or profile likelihood
+  # (metaSEM's likelihood-based intervals, Cheung 2015).
+  het_ci <- req$heterogeneityCi %||% "QP"
+  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT"))) {
+    stop("Invalid heterogeneity interval type in the request.")
+  }
+  het_ci_used <- !three_level && method != "FE"
+  if (het_ci_used && het_ci == "PL" && !(method %in% c("ML", "REML"))) {
+    stop("Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.")
+  }
+  if (full_se && (knha || t_test)) {
+    stop("Standard errors from the full observed information come with z tests: turn the Knapp-Hartung adjustment and t tests off.")
+  }
+  if (three_level && knha) {
+    stop("The Knapp-Hartung adjustment is not available for three-level models (experimental in metafor): choose t tests.")
+  }
+  if (het_ci_used && het_ci == "SATT" && !(method %in% c("ML", "REML"))) {
+    stop("Satterthwaite intervals of the heterogeneity need the standard error of tau² by ML or REML: choose one of them.")
+  }
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
   }
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   level <- ps_num(100 * conf)
   bias <- isTRUE(req$bias) && !length(moderators) && !three_level
+  # Egger's test as metafor's default meta-regression on the standard error ("rma"), or as Egger et al. (1997) ran
+  # it, a weighted least squares regression ("lm"); trim-and-fill's estimator of the number of missing studies
+  # (Duval & Tweedie 2000: L0, R0 or Q0).
+  egger_model <- req$eggerModel %||% "rma"
+  if (!(is.character(egger_model) && length(egger_model) == 1 && egger_model %in% c("rma", "lm"))) {
+    stop("Invalid Egger test model in the request.")
+  }
+  tf_estimator <- req$trimfillEstimator %||% "L0"
+  if (!(is.character(tf_estimator) && length(tf_estimator) == 1 && tf_estimator %in% c("L0", "R0", "Q0"))) {
+    stop("Invalid trim-and-fill estimator in the request.")
+  }
   influence <- isTRUE(req$influence) && !three_level
 
   fr <- ps_long_frame(req, unique(c(role_cols, moderators, cluster)))
@@ -136,7 +181,7 @@ ps_meta <- function(req_json, export = FALSE) {
       mods,
       v[[cluster]],
       method,
-      if (knha) ", test = \"t\"" else "",
+      if (t_test) ", test = \"t\"" else "",
       level
     )
   } else {
@@ -144,7 +189,7 @@ ps_meta <- function(req_json, export = FALSE) {
       "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s, level = %s)",
       mods,
       method,
-      if (knha) ", test = \"knha\"" else "",
+      if (knha) ", test = \"knha\"" else if (t_test) ", test = \"t\"" else "",
       level
     )
   }
@@ -172,22 +217,115 @@ ps_meta <- function(req_json, export = FALSE) {
       "# The meta-analytic model"
     },
     fit_line,
+    if (full_se && !three_level) {
+      c(
+        "# Standard errors from the observed information of all the parameters (the coefficients and tau²), as",
+        "# metaSEM's meta() gives them (Cheung 2015, ch. 4). metafor's own treat tau² as known.",
+        "full_information_se <- function(res, q) {  # q: the normal quantile of the confidence level",
+        "  X <- stats::model.matrix(res); y <- as.numeric(res$yi); v <- as.numeric(res$vi); p <- ncol(X)",
+        "  if (res$tau2 < 1e-8) stop(\"tau² is estimated at 0: its information is not defined, so these standard errors are not either.\")",
+        "  nll <- function(th) {",
+        "    w <- v + th[p + 1]",
+        "    r <- y - X %*% th[seq_len(p)]",
+        "    0.5 * (sum(log(w)) + sum(r^2 / w) + length(y) * log(2 * pi))",
+        "  }",
+        "  # (steps of 1e-5: tau² can be small, and optimHess's default 1e-3 is too coarse for it)",
+        "  th <- c(as.numeric(stats::coef(res)), res$tau2)",
+        "  H <- stats::optimHess(th, nll, control = list(ndeps = rep(1e-5, length(th))))",
+        "  se <- sqrt(diag(solve(H)))",
+        "  b <- as.numeric(stats::coef(res)); s <- se[seq_len(p)]; z <- b / s",
+        "  list(",
+        "    coefs = data.frame(estimate = b, se = s, zval = z, pval = 2 * stats::pnorm(-abs(z)), ci.lb = b - q * s, ci.ub = b + q * s,",
+        "      row.names = rownames(stats::coef(summary(res)))),",
+        "    tau2_se = se[p + 1]",
+        "  )",
+        "}",
+        sprintf("q <- stats::qnorm(1 - (1 - %s) / 2)", format(conf, digits = 17)),
+        "full <- full_information_se(res, q)"
+      )
+    },
+    if (full_se && three_level) {
+      c(
+        "# Standard errors from the observed information of all parameters (the coefficients and both variance",
+        "# components), as metaSEM's three-level model gives them (Cheung 2015, ch. 6). metafor's own treat the",
+        "# variance components as known.",
+        "full_information_se <- function(res, cluster, q) {  # q: the normal quantile of the confidence level",
+        "  X <- stats::model.matrix(res); y <- as.numeric(res$yi); v <- as.numeric(res$vi); p <- ncol(X)",
+        "  if (any(res$sigma2 < 1e-8)) stop(\"A variance component is estimated at 0: its information is not defined, so these standard errors are not either.\")",
+        "  same <- outer(cluster, cluster, \"==\") * 1",
+        "  nll <- function(th) {",
+        "    V <- diag(v + th[p + 2], length(v)) + th[p + 1] * same  # sigma2[1]: between clusters, sigma2[2]: within",
+        "    r <- y - X %*% th[seq_len(p)]",
+        "    0.5 * (as.numeric(determinant(V)$modulus) + sum(r * solve(V, r)) + length(y) * log(2 * pi))",
+        "  }",
+        "  # (steps of 1e-5: the variance components are small, and optimHess's default 1e-3 is too coarse for them)",
+        "  th <- c(as.numeric(stats::coef(res)), res$sigma2)",
+        "  H <- stats::optimHess(th, nll, control = list(ndeps = rep(1e-5, length(th))))",
+        "  se <- sqrt(diag(solve(H)))",
+        "  b <- as.numeric(stats::coef(res)); s <- se[seq_len(p)]; z <- b / s",
+        "  list(",
+        "    coefs = data.frame(estimate = b, se = s, zval = z, pval = 2 * stats::pnorm(-abs(z)), ci.lb = b - q * s, ci.ub = b + q * s,",
+        "      row.names = rownames(stats::coef(summary(res)))),",
+        "    sigma2_se = se[p + 1:2]",
+        "  )",
+        "}",
+        sprintf("q <- stats::qnorm(1 - (1 - %s) / 2)", format(conf, digits = 17)),
+        sprintf("full <- full_information_se(res, as.integer(factor(dat[[%s]])), q)", ps_q(v[[cluster]]))
+      )
+    },
     if (!length(moderators)) {
       c(
         "pooled <- stats::predict(res)  # the pooled estimate with its confidence and prediction intervals",
-        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf)
+        if (full_se) {
+          c(
+            "# ... with the full-information standard error",
+            "pooled$se <- full$coefs$se[1]",
+            "pooled$ci.lb <- pooled$pred - q * pooled$se; pooled$ci.ub <- pooled$pred + q * pooled$se",
+            sprintf("pooled$pi.lb <- pooled$pred - q * sqrt(pooled$se^2 + %s)", if (three_level) "sum(res$sigma2)" else "res$tau2"),
+            sprintf("pooled$pi.ub <- pooled$pred + q * sqrt(pooled$se^2 + %s)", if (three_level) "sum(res$sigma2)" else "res$tau2")
+          )
+        },
+        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf),
+        if (nzchar(tf) && full_se) {
+          sprintf(
+            "for (k in c(\"ci.lb\", \"ci.ub\", \"pi.lb\", \"pi.ub\")) pooled_back[[k]] <- (%s)(pooled[[k]])",
+            tf
+          )
+        }
       )
     },
     if (!three_level && method != "FE") {
-      "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
+      if (het_ci == "PL") {
+        "heterogeneity <- confint(res, type = \"PL\")  # confidence intervals of tau², tau, I² and H² (profile likelihood)"
+      } else if (het_ci == "SATT") {
+        c(
+          "# Satterthwaite interval of tau² (SAS PROC MIXED's covtest; Konstantopoulos 2011): nu = 2 (tau² / SE)², and",
+          "# tau, I² and H² at its bounds (metafor's typical within-study variance s2)",
+          sprintf("tau2_se <- %s", if (full_se) "full$tau2_se" else "res$se.tau2"),
+          "nu <- 2 * (res$tau2 / tau2_se)^2",
+          sprintf("t2 <- c(res$tau2, nu * res$tau2 / stats::qchisq(c(%s, %s), nu))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
+          "s2 <- res$tau2 * (100 - res$I2) / res$I2",
+          "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
+        )
+      } else {
+        "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
+      }
     }
   )
   bias_lines <- if (bias) {
     c(
       "# Publication bias",
-      "egger <- regtest(res)  # Egger's regression test (the standard error as moderator)",
+      if (egger_model == "rma") {
+        "egger <- regtest(res)  # Egger's regression test (the standard error as moderator)"
+      } else {
+        "egger <- regtest(res, model = \"lm\")  # Egger et al.'s (1997) test: weighted least squares on the standard error"
+      },
       "rank <- ranktest(res)  # Begg and Mazumdar's rank correlation test",
-      "filled <- trimfill(res)  # Duval and Tweedie's trim-and-fill",
+      if (tf_estimator == "L0") {
+        "filled <- trimfill(res)  # Duval and Tweedie's trim-and-fill"
+      } else {
+        sprintf("filled <- trimfill(res, estimator = \"%s\")  # Duval and Tweedie's trim-and-fill", tf_estimator)
+      },
       "pet <- regtest(res, model = \"lm\", predictor = \"sei\")  # PET (weighted least squares)",
       "peese <- regtest(res, model = \"lm\", predictor = \"vi\")  # PEESE (weighted least squares)"
     )
@@ -266,6 +404,7 @@ ps_meta <- function(req_json, export = FALSE) {
     typical <- (res$k - res$p) / sum(diag(P))
     list(
       sigma2 = res$sigma2,
+      sigma2se = if (full_se) env$full$sigma2_se else NULL,
       I2 = 100 * res$sigma2 / (sum(res$sigma2) + typical),
       levels = I(c(cluster, "effect size")),
       clusters = res$s.nlevels[1]
@@ -280,7 +419,7 @@ ps_meta <- function(req_json, export = FALSE) {
     }
     list(
       tau2 = res$tau2,
-      tau2se = res$se.tau2,
+      tau2se = if (full_se) env$full$tau2_se else res$se.tau2,
       I2 = res$I2,
       H2 = res$H2,
       R2 = res$R2,
@@ -293,10 +432,13 @@ ps_meta <- function(req_json, export = FALSE) {
     measure = measure,
     method = method,
     knha = knha,
+    tTest = t_test,
     threeLevel = three_level,
     k = res$k,
     studies = studies,
-    coefs = ps_meta_coefs(stats::coef(summary(res)), fr$back),
+    coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
+    seType = if (three_level || full_se) se_type else NULL,
+    heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,
@@ -314,10 +456,12 @@ ps_meta <- function(req_json, export = FALSE) {
     tfl <- env$filled
     fill <- tfl$fill
     out$bias <- list(
-      egger = ps_meta_regtest(env$egger),
+      egger = c(ps_meta_regtest(env$egger), list(model = egger_model)),
       rank = list(tau = unname(env$rank$tau), p = unname(env$rank$pval)),
       trimfill = list(
+        estimator = tf_estimator,
         k0 = tfl$k0,
+        k0Se = tfl$se.k0,
         side = tfl$side,
         est = as.numeric(tfl$beta),
         se = tfl$se,

@@ -1743,6 +1743,107 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'The χ² difference test with its asymptotic p, or its Bollen–Stine bootstrap p.',
   },
+  'meta:threelevel': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, Bornmann et al. (2007) data, ML: the intercept −0.10078, τ²(2) 0.00380 and τ²(3) 0.01414, Q 221.3 on 65 df, I²(2) 15.68% and I²(3) 58.39%, −2LL 25.8, and with the fellowship moderator −0.00661, −0.19559, τ² 0.00353 and 0.00291, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'REML or ML; standard errors with the variance components taken as known (metafor) or from the full observed information (metaSEM).',
+  },
+  'meta:fullse': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 5 (BCG log odds ratios): −0.74197 (SE 0.17863), τ² 0.30246 (SE 0.15663), Q 163.2; ch. 4.7 (Jaramillo05): 0.18662 (SE 0.01933), τ² 0.01703 (SE 0.00414), and with the centred individualism index 0.185963 (0.019030), −0.001321 (0.000977), τ² 0.016341 (0.004020), as metaSEM’s meta() prints them; metafor’s own SEs differ (0.17795, 0.15486) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:ttest': {
+    verified: [
+      {
+        citation:
+          'Konstantopoulos (2011), Research Synthesis Methods 2, Table 4 (two-level, REML): 0.128 (SE 0.044), 95% CI 0.040–0.216 by t on 55 df, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:hetci:SATT': {
+    verified: [
+      {
+        citation:
+          'Konstantopoulos (2011), Table 4: τ² 0.088 (SE 0.020), Satterthwaite 95% CI 0.059–0.146, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:hetci:PL': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 4.7 (Jaramillo05): likelihood-based 95% intervals τ² (0.0106, 0.0276) and I² (0.732, 0.877), as printed; the Q-profile ones differ (added 2026-12-22)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
+  'meta:knha': {
+    verified: [
+      {
+        citation:
+          'Knapp & Hartung (2003), Statistics in Medicine 22, section 5 (BCG trials, latitude centred, their within-trial variances): method-of-moments τ² 0.0622, y = −0.708 − 0.029x, usual t −7.08 and −4.30, adjusted t −6.00 and −3.64; empirical Bayes τ² 0.1388, −0.720 − 0.028x, both tests equal, as printed. Their REML τ² (0.0614) is not metafor’s (0.0755): not checked (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:bias': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Biometrics 56, Example 1 (teacher expectancy, DerSimonian–Laird): random-effects estimate 0.089 (−0.020, 0.199), L0 = 3 missing studies on the left (SE 2.9), filled estimate 0.027 (−0.100, 0.155), Begg’s p .07, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:bias:egger:lm': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Example 1: Egger et al.’s test p = .06, as quoted; metafor’s default form (the standard error as a moderator of the random-effects model) gives .013 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:bias:trimfill:R0': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Example 1: R0 = 2 missing studies, SE 2.4, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'metasem:REM': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), section 7.5, Digman97 by random-effects TSSEM with acov = "individual": pooled correlations and τ² to the printed three digits, stage-2 loadings within 2e-4 and SEs within 1e-4, CFI .9911, RMSEA .0158, SRMR .0463 as printed, χ² 8.507 for 8.512, Q 2390 for 2381 (metaSEM 1.5 vs the book’s version) (added 2026-12-22)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
+  'meta:threelevel:fullse': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 6: metaSEM’s standard errors, intercept 0.04013, τ²(2) 0.00272, τ²(3) 0.00914, and with the moderator 0.03711 and 0.05416, with their Wald intervals, as printed; metafor’s, which take the variance components as known, differ (0.03442 and 0.05194) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc:correct': {
     verified: [
       {
