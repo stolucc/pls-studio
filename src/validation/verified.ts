@@ -1530,6 +1530,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
   },
+  'pcor:pearson': {
+    verified: [
+      {
+        citation:
+          'Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C, Figures C.1 and C.6 (SPSS; data from the author’s site): 801 NELS students, the partial correlation of Optimism and Locus of Control controlling for Parent Involvement, SES and Grades .284, and the semipartial correlation with the controls removed from Optimism only .271 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kappa': {
     verified: [
       {

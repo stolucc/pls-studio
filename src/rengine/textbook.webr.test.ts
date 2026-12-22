@@ -7,11 +7,13 @@ import type { DataInfo } from '../model/project';
 import type { Dataset } from '../engine/types';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
-import { exampleTestData } from '../examples/testData';
+import { exampleTestData, remoteTestData } from '../examples/testData';
+import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { near } from '../validation/record';
 import { rCall } from './bridge';
 import { endoR, type EndoInput } from './endo';
 import { regressionR, regressionScriptR, type RegressionInput } from './regression';
+import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
@@ -545,3 +547,21 @@ it('ROC area, DeLong interval and cut-points reproduce Hanley & McNeil’s CT ra
     expect(b[0].threshold).toBeLessThan(4);
   }
 }, 600_000);
+
+// Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C, Figures C.1 and C.6 (SPSS): 801 NELS students,
+// the partial correlation of Optimism and Locus of Control controlling for Parent Involvement, SES and Grades, .284;
+// and the semipartial correlation, the controls removed from Optimism only, .271. The data come from Keith's site.
+it('partial and semipartial correlations reproduce Keith’s Appendix C', async () => {
+  const data = remoteTestData(KEITH_OPTIMISM);
+  const r = await pcorR(data, {
+    vars: ['optimism', 'f1locus2'],
+    controls: ['par_inv', 'byses', 'bygrads'],
+    method: 'pearson',
+  });
+  expect(r.n).toBe(801);
+  const pair = r.pairs[0];
+  near('partial correlation', pair.partial.r, 0.284, 0.0005);
+  // (semiBA: Locus of Control with Optimism adjusted for the controls)
+  near('semipartial correlation', pair.semiBA.r, 0.271, 0.0005);
+  expect(pair.partial.p).toBeLessThan(0.001);
+}, 900_000);

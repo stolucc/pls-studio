@@ -470,9 +470,10 @@ describe('pinned example files', () => {
     expect(f.sha256).toBe('27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051');
   });
 
-  it('pins the two book archives at their hosts: Byrne’s at Routledge, Tabachnick & Fidell’s at Dropbox’s content host', () => {
+  it('pins the book archives at their hosts: Byrne’s at Routledge, Tabachnick & Fidell’s at Dropbox’s content host, Keith’s at his site', () => {
     expect(Object.keys(PINNED_FILES).sort()).toEqual([
       'byrne-mplus',
+      'keith-appendices',
       'snijders-religion',
       'tabachnick-spss',
     ]);
@@ -486,5 +487,9 @@ describe('pinned example files', () => {
     // (www.dropbox.com answers with a redirect, which the route does not follow: the content host answers 200)
     expect(new URL(PINNED_FILES['tabachnick-spss'].url).host).toBe('dl.dropboxusercontent.com');
     expect(PINNED_FILES['tabachnick-spss'].bytes).toBe(105681);
+    // (the file itself: tzkeith.com's attachment pages redirect to it, the route asks for the file directly)
+    expect(PINNED_FILES['keith-appendices'].url).toBe(
+      'https://tzkeith.com/wp-content/uploads/2019/01/Data-for-appendices.zip',
+    );
   });
 });

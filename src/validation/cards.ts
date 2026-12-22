@@ -493,7 +493,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['ppcor-help'],
     note: 'Partial and semi-partial correlations against ppcor in desktop R (scripts/validation/regression_extras.R).',
   },
-  'pcor:pearson': { title: 'Pearson partial correlations', features: ['rengine/pcor::pearson'] },
+  'pcor:pearson': {
+    title: 'Pearson partial correlations',
+    features: ['rengine/pcor::pearson', 'rengine/textbook::Keith’s Appendix C'],
+  },
   'pcor:spearman': { title: 'Spearman partial correlations', features: ['rengine/pcor::spearman'] },
   'pcor:kendall': {
     title: 'Kendall partial correlations',

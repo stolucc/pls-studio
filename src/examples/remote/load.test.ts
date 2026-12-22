@@ -16,6 +16,8 @@ import {
   BYRNE_SOURCES,
   BYRNE_ZIP,
   TABACHNICK_SOURCES,
+  KEITH_SOURCES,
+  KEITH_OPTIMISM,
   TABACHNICK_WISC,
   TABACHNICK_ZIP,
   EVANS_MAIHDA_DATA,
@@ -463,7 +465,12 @@ describe('a pinned zip archive of two tables', () => {
 
   it('pins the same archive in the app and in the server’s allowlist; McNeish et al.’s sample leaves out Turkey', () => {
     if (RELIGION_DATA.kind !== 'pinnedZip') throw new Error('RELIGION_DATA is a pinned zip');
-    expect(PINNED_SOURCES).toEqual([RELIGION_DATA, ...BYRNE_SOURCES, ...TABACHNICK_SOURCES]);
+    expect(PINNED_SOURCES).toEqual([
+      RELIGION_DATA,
+      ...BYRNE_SOURCES,
+      ...TABACHNICK_SOURCES,
+      ...KEITH_SOURCES,
+    ]);
     const server = readFileSync(
       join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
       'utf8',
@@ -655,5 +662,12 @@ describe('an SPSS file of a pinned book archive (Tabachnick & Fidell)', () => {
       'tabachnick/screen.json',
     ]);
     expect(remoteHost(TABACHNICK_WISC)).toBe('dl.dropboxusercontent.com');
+  });
+
+  it('caches Keith’s appendix files under keith/, file names made safe, from the author’s site', () => {
+    expect(KEITH_SOURCES.map(remoteCacheFile)).toEqual([
+      'keith/nels-optimism-partial-11-item.json',
+    ]);
+    expect(remoteHost(KEITH_OPTIMISM)).toBe('tzkeith.com');
   });
 });
