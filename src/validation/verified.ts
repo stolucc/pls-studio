@@ -1476,6 +1476,28 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:reliability': {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4, EQS output p. 127: “reliability coefficient rho” .891 of the sum of all eight indicators under the three-factor model, the app’s total ω (added 2026-12-21)',
+        test: 'src/examples/raykov2006.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Each factor’s ω and α (semTools::compRelSEM) and the total ω (new: EQS’s ρ). The per-factor values are checked against semTools only. EQS’s greatest lower bound (.913) is the exact one; psych’s factor-analytic glb (the scale-reliability card) gives .898 on the same matrix, and the exact one needs Rcsdp, which the app does not carry.',
+  },
+  'builtin:cbsem': {
+    verified: [
+      {
+        citation:
+          'Byrne (2012), Structural Equation Modeling with Mplus, Tables 3.5–3.6 (ML: χ² 159.112, baseline 1703.155, CFI .961, TLI .953, RMSEA .049 and its interval and close-fit p, every estimate), Figure 4.3 (ML χ² 695.719; MLM, Satorra–Bentler as Mplus 588.869, scaling factor 1.181) and Table 6.2, the built-in engine on the book’s data (added 2026-12-21)',
+        test: 'src/examples/byrne.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'This source covers ML and MLM. The built-in MLMV, MLR, GLS and ULS are checked against lavaan only. The built-in engine estimates no mean structure and gives expected-information standard errors (Byrne prints the observed), as the app says when it is chosen.',
+  },
   'endo:iv': {
     verified: [
       {

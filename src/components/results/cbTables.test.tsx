@@ -140,3 +140,11 @@ describe('residuals tab, ordinal indicators', () => {
     expect(out).toContain('0.500'); // Φ(0)
   });
 });
+
+describe('reliability tab, the total score', () => {
+  it('names the total-score ω (EQS’s ρ) only when the R engine gives it', () => {
+    expect(html({})).not.toContain('total ω');
+    const out = html({ omegaTotal: 0.8909 });
+    expect(out).toContain('ω 0.891 (semTools’s total ω; EQS’s reliability coefficient ρ)');
+  });
+});

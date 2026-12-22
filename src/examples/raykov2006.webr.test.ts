@@ -162,6 +162,20 @@ it('ch. 4: Cronbach’s α .835 of the eight items (EQS), from data with the pri
   near('α', r.alpha!, 0.835, 0.0005 + 1e-9);
 }, 300_000);
 
+// Ch. 4's EQS output of the three-factor model (p. 127): “RELIABILITY COEFFICIENT RHO = .891”, the model-based
+// reliability of the sum of all eight indicators (semTools's total ω), next to Cronbach's α .835 (checked above).
+it('ch. 4: EQS’s reliability coefficient ρ .891 of the total score (the model’s total ω)', async () => {
+  const names = ['A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'S1', 'S2'];
+  const data: Dataset = { names, cols: [], moments: { S: full(CH4, 8), n: 250 } };
+  const r = await estimateCbLavaan(
+    data,
+    specOf(['F1 =~ A1 + A2 + A3', 'F2 =~ M1 + M2 + M3', 'F3 =~ S1 + S2'].join('\n')),
+    'casewise',
+    'ML',
+  );
+  near('total ω (EQS ρ)', r.omegaTotal!, 0.891, 0.0005 + 1e-9);
+}, 300_000);
+
 const ABILITY_TAU = 'F1 =~ a*A1 + a*A2 + a*A3';
 const MOTIVATION_TAU = 'F2 =~ b*M1 + b*M2 + b*M3';
 const ASPIRATION_TAU = 'F3 =~ c*S1 + c*S2';

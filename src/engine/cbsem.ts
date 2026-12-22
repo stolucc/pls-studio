@@ -318,6 +318,8 @@ export interface CbResult {
   lvCor: number[][];
   /** cr, ave from the standardised loadings; omega, alpha: semTools::compRelSEM (R engine only). */
   reliability: { cr: number; ave: number; omega?: number; alpha?: number }[];
+  /** ω of the sum of all the factors' indicators (semTools total omega; EQS's ρ). R engine, two or more factors. */
+  omegaTotal?: number;
   /**
    * How well scores stand in for each factor (proxy.ts): determinacy, Guttman's minimum correlation and the sum
    * score's correlation with the factor; null for a factor with fewer than two indicators. Absent where not computed.
