@@ -43,6 +43,10 @@ import {
   rmAnovaR,
   type RmAnovaInput,
   type TTestInput,
+  banovaR,
+  bbinomialR,
+  type BAnovaResult,
+  type BBinomialInput,
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
@@ -1980,4 +1984,61 @@ describe('every card option reaches R', () => {
     expect(adj.levels[0].df - all.levels[0].df).toBe(3);
     expect(all.lag).toBe('all');
   }, 1_200_000);
+
+  it('Bayesian binomial and ANCOVA: the logistic prior’s scale, its draws, and the factor × covariate interactions', async () => {
+    const u = uniform(77);
+    const n = 80;
+    const yes = Float64Array.from({ length: n }, () => (u() < 0.38 ? 1 : 0));
+    const bin = (i: Partial<BBinomialInput>) =>
+      labelled(
+        i,
+        bbinomialR(
+          { names: ['yes'], cols: [yes] },
+          {
+            variable: 'yes',
+            testValue: 0.5,
+            alternative: 'two.sided',
+            priorA: 1,
+            priorB: 1,
+            confidence: 0.95,
+            prior: 'logistic',
+            priorScale: 0.5,
+            seed: 1,
+            iterations: 4000,
+            ...i,
+          },
+        ),
+      );
+    const r05 = await bin({});
+    const r1 = await bin({ priorScale: 1 });
+    expect(r1.priorScale).toBe(1);
+    expect(r1.rows[0].bf10).not.toBeCloseTo(r05.rows[0].bf10, 6);
+    const other = await bin({ seed: 2 });
+    expect(other.rows[0].median).not.toBe(r05.rows[0].median);
+    const beta = await bin({ prior: 'beta' });
+    expect(beta.rows[0].bf10).not.toBeCloseTo(r05.rows[0].bf10, 6);
+    // ANCOVA: the covariate's slope differing by group enters the models when asked
+    const d = groupsData();
+    const anc = (covariateInteractions: boolean) =>
+      banovaR(d, {
+        dependent: 'x3',
+        factors: ['g'],
+        covariates: ['x1'],
+        interactions: true,
+        priorFixed: 0.5,
+        priorCovariates: Math.SQRT2 / 4,
+        seed: 1,
+        iterations: 2000,
+        ...(covariateInteractions ? { covariateInteractions } : {}),
+      });
+    const without = await anc(false);
+    const withI = await anc(true);
+    expect(withI.covariateInteractions).toBe(true);
+    const names = (r: BAnovaResult) => r.models.map((m) => m.model);
+    expect(names(without).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m))).toBe(false);
+    expect(
+      names(withI).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m)),
+      names(withI).join(' | '),
+    ).toBe(true);
+  }, 900_000);
 });
