@@ -40,6 +40,8 @@ export interface MixtureResult {
   /** The free parameters at the maximum (to start a refit from, e.g. with the classes in another order). */
   theta: number[];
   warnings: string[];
+  /** Options of the syntax that were read but not used (from the parse, not from R). */
+  notes?: string[];
   engine: REngineInfo;
 }
 

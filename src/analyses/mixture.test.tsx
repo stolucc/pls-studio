@@ -186,6 +186,31 @@ describe('mixture model card: view', () => {
       'reached by 2 of the 2 starts',
     ])
       expect(html).toContain(t);
+    expect(html).not.toContain('is not used');
+    const noted = renderToStaticMarkup(
+      <View
+        result={{ ...r, notes: ['STSCALE = 1 is not used: x.'] }}
+        options={{ syntax: '' }}
+        current
+      />,
+    );
+    expect(noted).toContain('STSCALE = 1 is not used: x.');
+  });
+});
+
+describe('mixture model card: Mplus options read but not used', () => {
+  const base = 'CLASSES = c (2);\nMODEL:\n%OVERALL%\ny ON x1;';
+  it('STITERATIONS, STSCALE and LRTSTARTS are noted, not silently dropped', () => {
+    expect(spec(base).notes).toEqual([]);
+    const notes = spec(`STITERATIONS = 20;\nSTSCALE = 1;\nLRTSTARTS = 0 0 40 10;\n${base}`).notes;
+    expect(notes).toHaveLength(3);
+    expect(notes[0]).toMatch(/^STITERATIONS = 20 is not used: the card perturbs each parameter/);
+    expect(notes[1]).toMatch(/^STSCALE = 1 is not used/);
+    expect(notes[2]).toMatch(
+      /^LRTSTARTS = 0 0 40 10 is not used: the card has no bootstrapped likelihood-ratio test \(TECH14\)/,
+    );
+    // (NAMES and PROCESSORS change nothing in the model: no note)
+    expect(spec(`PROCESSORS = 4;\n${base}`).notes).toEqual([]);
   });
 });
 
