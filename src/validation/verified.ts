@@ -592,8 +592,49 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'irt:rasch': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT Rasch model with a common discrimination, log-likelihood −2466.938 and discrimination .7551',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:rasch:fixed': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT Rasch model with the discrimination held at 1, log-likelihood −2473.054, difficulties and the LRT 12.23 against the free model',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:grm': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): Environment graded response model, log-likelihood −1091.232 and the discriminations',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:grm:equal': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): Environment graded response model with equal discriminations, log-likelihood −1106.334, thresholds and discrimination 2.233',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'irt:twopl': {
     verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT 2PL log-likelihood −2466.65',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation: 'Mplus User’s Guide, example 5.5part2: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch5.webr.test.ts',

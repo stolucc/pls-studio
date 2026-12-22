@@ -740,6 +740,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/items::matches ltm'],
   },
   'irt:grm': { title: 'Graded response', features: ['rengine/items::matches ltm'] },
+  'irt:rasch:fixed': {
+    title: 'Rasch with the discrimination held at 1 (the classical Rasch model)',
+    features: ['rengine/textbook::Rizopoulos (2006)'],
+  },
+  'irt:grm:equal': {
+    title: 'Graded response with equal discriminations (constrained)',
+    features: ['rengine/textbook::Rizopoulos (2006)'],
+  },
   'irt:gpcm': { title: 'Generalised partial credit', examples: ['mplus-ex5.5'] },
   'irt:threepl': { title: '3PL', examples: ['mirt-lsat7-3pl', 'mplus-ex5.5part3'] },
   'irt:fourpl': { title: '4PL', examples: ['mplus-ex5.5part4'] },

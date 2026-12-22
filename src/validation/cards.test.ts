@@ -87,7 +87,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   efa: [...EFA_METHODS.map((m) => m.id), ...EFA_EXTRA_MODES],
   cmb: CMB_TYPES,
   methodvariance: MV_TECHNIQUES,
-  irt: IRT_MODELS,
+  irt: [...IRT_MODELS, 'rasch:fixed', 'grm:equal'],
   guidedinvariance: GUIDED_MODES,
   lca: [...LCA_KINDS.map((k) => k.id), ...LCA_AUX_METHODS.map(([m]) => `aux:${m}`)],
   quadml: QUAD_SOURCES,

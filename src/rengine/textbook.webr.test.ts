@@ -32,6 +32,8 @@ import { rocR, type RocInput } from './roc';
 import { anovaR, reliabilityR, ttestR, type TTestInput } from './tests';
 import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
+import { irtR } from './items';
+import { parseCsv } from '../engine/dataset';
 import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -2218,3 +2220,63 @@ it('Sidik & Jonkman (2005): the asthma studies, τ² by DL, REML and Sidik & Jon
   near('REML τ² (2-decimal d)', reml.heterogeneity.tau2!, 1.134, 3e-3);
   near('REML SE (2-decimal d)', reml.coefs[0].se, 0.317, 1.5e-3);
 }, 900_000);
+
+// Rizopoulos (2006), "ltm: An R package for latent variable modeling and item response theory analyses", Journal of
+// Statistical Software 17(5). LSAT (Bock & Lieberman 1970, N = 1000), pp. 6–12: the Rasch model with the
+// discrimination held at 1, log L −2473.054, difficulties −2.8720, −1.0630, −0.2576, −1.3881, −2.2188; with a common
+// discrimination estimated, −2466.938, difficulties −3.6153, −1.3224, −0.3176, −1.7301, −2.7802 and discrimination
+// .7551; the 2PL −2466.65. Environment (6 three-category items, N = 291), pp. 15–17: the constrained graded response
+// model −1106.334 (common discrimination 2.233), the free one −1091.232. The text says grm() uses 21 quadrature
+// points; the printed GRM results are those of 15 (ltm's default in 2006), which the card is given here.
+const ITEMS_DIR = join(__dirname, '..', 'engine', '__fixtures__', 'items');
+const itemsData = (f: string) => parseCsv(readFileSync(join(ITEMS_DIR, f), 'utf8')).dataset;
+
+it('Rizopoulos (2006): the Rasch model of the LSAT, with the discrimination held at 1 and estimated, and the 2PL', async () => {
+  const d = itemsData('lsat.csv');
+  const fixed = await irtR(d, d.names, 'rasch', { raschFixed: true });
+  expect(fixed.raschFixed).toBe(true);
+  near('log L, discrimination 1', fixed.logLik, -2473.054, 5e-4);
+  const want1 = [-2.872, -1.063, -0.2576, -1.3881, -2.2188];
+  fixed.params.forEach((p, i) => {
+    near(`${p.item} difficulty (a = 1)`, p.values.Dffclt, want1[i], 5e-5);
+    near(`${p.item} discrimination 1`, p.values.Dscrmn, 1, 1e-12);
+  });
+  const free = await irtR(d, d.names, 'rasch');
+  near('log L, common discrimination', free.logLik, -2466.938, 5e-4);
+  const want2 = [-3.6153, -1.3224, -0.3176, -1.7301, -2.7802];
+  free.params.forEach((p, i) => {
+    near(`${p.item} difficulty`, p.values.Dffclt, want2[i], 5e-5);
+    near(`${p.item} common discrimination`, p.values.Dscrmn, 0.7551, 5e-5);
+  });
+  near('likelihood-ratio test of a = 1: 12.23', 2 * (free.logLik - fixed.logLik), 12.23, 0.005);
+  const twopl = await irtR(d, d.names, 'twopl');
+  near('2PL log L', twopl.logLik, -2466.65, 0.005);
+  // (the request carries raschFixed for the Rasch model only)
+  expect(twopl.raschFixed).toBe(false);
+}, 600_000);
+
+it('Rizopoulos (2006): the graded response model of the Environment items, constrained and free', async () => {
+  const d = itemsData('environment.csv');
+  const eq = await irtR(d, d.names, 'grm', { grmEqual: true, quadrature: 15 });
+  expect(eq.grmEqual).toBe(true);
+  near('log L, equal discriminations', eq.logLik, -1106.334, 5e-4);
+  const want = [
+    [0.388, 1.966],
+    [1.047, 2.533],
+    [0.82, 1.975],
+    [0.475, 2.42],
+    [0.844, 2.025],
+    [0.056, 1.251],
+  ];
+  eq.params.forEach((p, i) => {
+    near(`${p.item} threshold 1`, p.values.Extrmt1, want[i][0], 5e-4);
+    near(`${p.item} threshold 2`, p.values.Extrmt2, want[i][1], 5e-4);
+    near(`${p.item} discrimination`, p.values.Dscrmn, 2.233, 5e-4);
+  });
+  const free = await irtR(d, d.names, 'grm', { quadrature: 15 });
+  near('log L, free discriminations', free.logLik, -1091.232, 5e-4);
+  const disc = [1.393, 2.44, 3.157, 3.141, 2.9, 1.811];
+  free.params.forEach((p, i) =>
+    near(`${p.item} discrimination (free)`, p.values.Dscrmn, disc[i], 5e-4),
+  );
+}, 600_000);
