@@ -1763,6 +1763,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:ttest': {
+    verified: [
+      {
+        citation:
+          'Konstantopoulos (2011), Research Synthesis Methods 2, Table 4 (two-level, REML): 0.128 (SE 0.044), 95% CI 0.040–0.216 by t on 55 df, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:hetci:SATT': {
+    verified: [
+      {
+        citation:
+          'Konstantopoulos (2011), Table 4: τ² 0.088 (SE 0.020), Satterthwaite 95% CI 0.059–0.146, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'meta:hetci:PL': {
     verified: [
       {

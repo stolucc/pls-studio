@@ -159,6 +159,7 @@ it('Cheung (2015): the Meta-analysis card with metaSEM’s options repeats meta(
     varType: 'vi',
     method: 'ML',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: [],
     categorical: [],

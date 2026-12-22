@@ -1327,6 +1327,7 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
     varType: 'vi',
     method: 'ML',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: [],
     categorical: [],
@@ -1392,6 +1393,7 @@ it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard error
     varType: 'vi',
     method: 'ML',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: [],
     categorical: [],
@@ -1422,6 +1424,55 @@ it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard error
   expect(script).toContain('full <- full_information_se(res, q)');
   // REML has no metaSEM counterpart for these standard errors: refused in words
   await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
+}, 900_000);
+
+// Konstantopoulos (2011), Research Synthesis Methods 2, 61–76, Table 4: the 56 modified-school-calendar studies
+// (metadat's dat.konstantopoulos2011), the two-level model as SAS PROC MIXED fits it: REML, t tests on k − 1 df
+// (0.128, SE 0.044, 95% CI 0.040–0.216) and the Satterthwaite interval of τ² (0.088, SE 0.020, 0.059–0.146).
+// (Table 5's three-level numbers are not reproduced: they agree with ML, not REML, and its intervals with neither.)
+it('Konstantopoulos (2011): the two-level calendar meta-analysis with SAS PROC MIXED’s t tests and Satterthwaite interval', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.konstantopoulos2011', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = { names: ['yi', 'vi', 'year'], cols: [num('yi'), num('vi'), num('year')] };
+  expect(d.cols[0].length).toBe(56);
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'REML',
+    knha: false,
+    tTest: true,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SATT',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const r = await metaR(d, base);
+  expect(r.tTest).toBe(true);
+  expect(r.coefs[0].df).toBe(55);
+  near('Konstantopoulos intercept', r.coefs[0].est, 0.128, 5e-4);
+  near('Konstantopoulos SE', r.coefs[0].se, 0.044, 5e-4);
+  near('Konstantopoulos CI low (t, 55 df)', r.coefs[0].ciLow, 0.04, 5e-4);
+  near('Konstantopoulos CI high', r.coefs[0].ciHigh, 0.216, 5e-4);
+  near('Konstantopoulos τ²', r.heterogeneity.tau2!, 0.088, 5e-4);
+  near('Konstantopoulos τ² SE', r.heterogeneity.tau2se!, 0.02, 5e-4);
+  near('Konstantopoulos τ² CI low (Satterthwaite)', r.heterogeneity.ci!.tau2!.ciLow, 0.059, 5e-4);
+  near('Konstantopoulos τ² CI high', r.heterogeneity.ci!.tau2!.ciHigh, 0.146, 5e-4);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('test = "t"');
+  expect(script).toContain('nu <- 2 * (res$tau2 / tau2_se)^2');
 }, 900_000);
 
 // Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5: the BCG trials (Table I; metadat's dat.bcg),
@@ -1463,6 +1514,7 @@ it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted 
     varType: 'vi',
     method: 'DL',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: ['x'],
     categorical: [],
@@ -1514,6 +1566,7 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
     varType: 'vi',
     method: 'DL',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: [],
     categorical: [],

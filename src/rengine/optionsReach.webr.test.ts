@@ -1294,6 +1294,7 @@ describe('every card option reaches R', () => {
       varType: 'vi',
       method: 'REML',
       knha: false,
+      tTest: false,
       transf: 'none',
       moderators: [],
       categorical: [],
@@ -1312,6 +1313,7 @@ describe('every card option reaches R', () => {
     const flips: Partial<MetaInput>[] = [
       ...META_METHODS.map(([m]) => ({ method: m })).filter((o) => o.method !== 'REML'),
       { knha: true },
+      { tTest: true },
       { confidence: 0.9 },
       { measure: 'RR' },
       { measure: 'RD' },
@@ -1357,6 +1359,19 @@ describe('every card option reaches R', () => {
     expect(pl.heterogeneity.ci!.tau2!.ciHigh, 'profile-likelihood τ² interval').not.toBeCloseTo(
       qp.heterogeneity.ci!.tau2!.ciHigh,
       6,
+    );
+    const satt = await metaR(d, { ...base, heterogeneityCi: 'SATT' });
+    expect(satt.heterogeneity.ci!.tau2!.ciHigh, 'Satterthwaite τ² interval').not.toBeCloseTo(
+      qp.heterogeneity.ci!.tau2!.ciHigh,
+      6,
+    );
+    // three-level t tests: the same standard errors as z, t quantiles
+    const z3 = await metaR(d, { ...base, cluster: 'site' });
+    const t3 = await metaR(d, { ...base, cluster: 'site', tTest: true });
+    expect(t3.coefs[0].se, 'three-level t: SE unchanged').toBeCloseTo(z3.coefs[0].se, 10);
+    expect(t3.coefs[0].ciLow, 'three-level t: wider interval').toBeLessThan(z3.coefs[0].ciLow);
+    await expect(metaR(d, { ...base, cluster: 'site', knha: true })).rejects.toThrow(
+      /not available for three-level models/,
     );
     // effect sizes given: variances or standard errors, and the back-transformation
     const lo = bcg.map(([a, bb, c, dd]) => Math.log((a * dd) / (bb * c)));
@@ -1617,6 +1632,7 @@ describe('every card option reaches R', () => {
       varType: 'vi',
       method: 'REML',
       knha: false,
+      tTest: false,
       transf: 'none',
       moderators: [],
       categorical: [],

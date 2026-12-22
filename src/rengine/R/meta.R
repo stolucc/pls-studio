@@ -71,6 +71,11 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Invalid estimator in the request.")
   }
   knha <- isTRUE(req$knha)
+  # t tests on k - p df with the standard errors not adjusted (metafor's test = "t"; SAS PROC MIXED's)
+  t_test <- isTRUE(req$tTest)
+  if (knha && t_test) {
+    stop("Choose either the Knapp-Hartung adjustment or t tests without it.")
+  }
   transf <- req$transf %||% "none"
   if (!(is.character(transf) && length(transf) == 1 && transf %in% names(PS_META_TRANSF))) {
     stop("Invalid back-transformation in the request.")
@@ -113,14 +118,21 @@ ps_meta <- function(req_json, export = FALSE) {
   # The intervals of tau², tau, I² and H² of a two-level model: Q-profile (metafor's default) or profile likelihood
   # (metaSEM's likelihood-based intervals, Cheung 2015).
   het_ci <- req$heterogeneityCi %||% "QP"
-  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL"))) {
+  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT"))) {
     stop("Invalid heterogeneity interval type in the request.")
   }
-  if (het_ci == "PL" && !(method %in% c("ML", "REML"))) {
+  het_ci_used <- !three_level && method != "FE"
+  if (het_ci_used && het_ci == "PL" && !(method %in% c("ML", "REML"))) {
     stop("Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.")
   }
-  if (full_se && knha) {
-    stop("Standard errors from the full observed information come with z tests: turn the Knapp-Hartung adjustment off.")
+  if (full_se && (knha || t_test)) {
+    stop("Standard errors from the full observed information come with z tests: turn the Knapp-Hartung adjustment and t tests off.")
+  }
+  if (three_level && knha) {
+    stop("The Knapp-Hartung adjustment is not available for three-level models (experimental in metafor): choose t tests.")
+  }
+  if (het_ci_used && het_ci == "SATT" && !(method %in% c("ML", "REML"))) {
+    stop("Satterthwaite intervals of the heterogeneity need the standard error of tau² by ML or REML: choose one of them.")
   }
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
@@ -169,7 +181,7 @@ ps_meta <- function(req_json, export = FALSE) {
       mods,
       v[[cluster]],
       method,
-      if (knha) ", test = \"t\"" else "",
+      if (t_test) ", test = \"t\"" else "",
       level
     )
   } else {
@@ -177,7 +189,7 @@ ps_meta <- function(req_json, export = FALSE) {
       "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s, level = %s)",
       mods,
       method,
-      if (knha) ", test = \"knha\"" else "",
+      if (knha) ", test = \"knha\"" else if (t_test) ", test = \"t\"" else "",
       level
     )
   }
@@ -285,6 +297,16 @@ ps_meta <- function(req_json, export = FALSE) {
     if (!three_level && method != "FE") {
       if (het_ci == "PL") {
         "heterogeneity <- confint(res, type = \"PL\")  # confidence intervals of tau², tau, I² and H² (profile likelihood)"
+      } else if (het_ci == "SATT") {
+        c(
+          "# Satterthwaite interval of tau² (SAS PROC MIXED's covtest; Konstantopoulos 2011): nu = 2 (tau² / SE)², and",
+          "# tau, I² and H² at its bounds (metafor's typical within-study variance s2)",
+          sprintf("tau2_se <- %s", if (full_se) "full$tau2_se" else "res$se.tau2"),
+          "nu <- 2 * (res$tau2 / tau2_se)^2",
+          sprintf("t2 <- c(res$tau2, nu * res$tau2 / stats::qchisq(c(%s, %s), nu))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
+          "s2 <- res$tau2 * (100 - res$I2) / res$I2",
+          "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
+        )
       } else {
         "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
       }
@@ -410,6 +432,7 @@ ps_meta <- function(req_json, export = FALSE) {
     measure = measure,
     method = method,
     knha = knha,
+    tTest = t_test,
     threeLevel = three_level,
     k = res$k,
     studies = studies,

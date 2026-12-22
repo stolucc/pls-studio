@@ -578,6 +578,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5 (BCG meta-regression)',
       },
+      {
+        label:
+          'Konstantopoulos (2011), Research Synthesis Methods 2, 61–76, Table 4 (two-level school-calendar model)',
+      },
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
         label:

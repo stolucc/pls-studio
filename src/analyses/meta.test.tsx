@@ -57,6 +57,20 @@ describe('the Meta-analysis card', () => {
     expect(meta.parseOptions({ seType: 'robust' })).toMatchObject({ seType: 'conditional' });
     expect(meta.parseOptions({ heterogeneityCi: 'PL' })).toMatchObject({ heterogeneityCi: 'PL' });
     expect(meta.parseOptions({ heterogeneityCi: 'GENQ' })).toMatchObject({ heterogeneityCi: 'QP' });
+    expect(meta.parseOptions({ heterogeneityCi: 'SATT' })).toMatchObject({
+      heterogeneityCi: 'SATT',
+    });
+    // a three-level card saved with the Knapp–Hartung box ran plain t tests: it keeps them, under their name
+    expect(meta.parseOptions({ cluster: 'study', knha: true })).toMatchObject({
+      knha: false,
+      tTest: true,
+    });
+    expect(meta.parseOptions({ knha: true })).toMatchObject({ knha: true, tTest: false });
+    expect(meta.parseOptions({ knha: true, tTest: true })).toMatchObject({
+      knha: true,
+      tTest: false,
+    });
+    expect(meta.parseOptions({ tTest: true })).toMatchObject({ knha: false, tTest: true });
     expect(meta.parseOptions({ eggerModel: 'lm', trimfillEstimator: 'Q0' })).toMatchObject({
       eggerModel: 'lm',
       trimfillEstimator: 'Q0',
@@ -93,6 +107,18 @@ describe('the Meta-analysis card', () => {
     );
     expect(meta.blocked({ ...rr, heterogeneityCi: 'PL' }, ctx)).toBeNull();
     expect(meta.blocked({ ...rr, heterogeneityCi: 'PL', method: 'FE' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SATT', method: 'DL' }, ctx)).toContain(
+      'ML or REML',
+    );
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SATT' }, ctx)).toBeNull();
+    // t tests: not with Knapp–Hartung, not with metaSEM's z tests; Knapp–Hartung not with three levels
+    expect(meta.blocked({ ...rr, knha: true, tTest: true }, ctx)).toContain('Choose either');
+    expect(meta.blocked({ ...rr, tTest: true }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, cluster: 'study', tTest: true }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, cluster: 'study', knha: true }, ctx)).toContain('three-level');
+    expect(meta.blocked({ ...rr, method: 'ML', seType: 'full', tTest: true }, ctx)).toContain(
+      'turn t tests off',
+    );
     expect(meta.blocked({ ...rr, label: 'nope' }, ctx)).toBe('Not in the data: nope.');
     expect(meta.blocked(rr, { ...ctx, data: null })).toContain('needs raw data');
   });

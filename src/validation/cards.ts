@@ -889,6 +889,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/cheung::Cheung (2015): the Meta-analysis card',
     ],
   },
+  'meta:ttest': {
+    title: 't and F tests on k − p df, standard errors not adjusted',
+    features: ['rengine/textbook::Konstantopoulos (2011)'],
+    note: 'For three-level models this is what the card’s Knapp–Hartung box ran before 2026-12-22 (metafor’s rma.mv, test = "t"); such saved cards now show it under this name. Konstantopoulos’s (2011) three-level t intervals (SAS, ddfm = bw) are not reproduced.',
+  },
+  'meta:hetci:SATT': {
+    title: 'Satterthwaite intervals of τ² (SAS PROC MIXED)',
+    features: ['rengine/textbook::Konstantopoulos (2011)'],
+  },
   'meta:hetci:PL': {
     title: 'Profile-likelihood intervals of τ² and I²',
     features: ['rengine/cheung::Cheung (2015): the Meta-analysis card'],

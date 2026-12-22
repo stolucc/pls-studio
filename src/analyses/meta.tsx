@@ -46,6 +46,8 @@ export interface MetaOptions {
   varType: 'vi' | 'sei';
   method: MetaMethod;
   knha: boolean;
+  /** t tests on k − p df, the standard errors not adjusted (metafor's test = "t"; SAS PROC MIXED's). */
+  tTest: boolean;
   /** Given effect sizes (GEN): the scale they are on, for the back-transformed pooled estimate. */
   transf: MetaTransf;
   moderators: string[];
@@ -76,12 +78,14 @@ export const META_MODES = [
   'measure:GEN:sei',
   ...METHOD_IDS.map((m) => `method:${m}`),
   'knha',
+  'ttest',
   'moderators',
   'categorical',
   'threelevel',
   'threelevel:fullse',
   'fullse',
   'hetci:PL',
+  'hetci:SATT',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -230,16 +234,27 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           >
             <option value="QP">Q-profile (metafor)</option>
             <option value="PL">Profile likelihood (metaSEM; Cheung 2015, ML or REML)</option>
+            <option value="SATT">Satterthwaite (SAS PROC MIXED; ML or REML)</option>
           </select>
         </div>
+      )}
+      {twoLevel && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={o.knha}
+            onChange={(e) => set({ ...o, knha: e.target.checked, tTest: false })}
+          />{' '}
+          Knapp–Hartung adjustment (t and F tests; better coverage with few studies)
+        </label>
       )}
       <label className="check">
         <input
           type="checkbox"
-          checked={o.knha}
-          onChange={(e) => set({ ...o, knha: e.target.checked })}
+          checked={o.tTest}
+          onChange={(e) => set({ ...o, tTest: e.target.checked, knha: false })}
         />{' '}
-        Knapp–Hartung adjustment (t and F tests; better coverage with few studies)
+        t and F tests on k − p df, standard errors not adjusted (as SAS PROC MIXED)
       </label>
       <OrderedPicker
         label="Moderators: meta-regression (optional)"
@@ -332,7 +347,11 @@ function modelText(r: MetaResult): string {
   const model =
     r.method === 'FE' ? 'equal-effects model' : `random-effects model (τ² by ${method})`;
   const what = r.threeLevel ? `three-level ${model}` : model;
-  const test = r.knha ? '; Knapp–Hartung t and F tests' : '';
+  const test = r.knha
+    ? '; Knapp–Hartung t and F tests'
+    : r.tTest
+      ? '; t and F tests on k − p df (standard errors not adjusted)'
+      : '';
   const se =
     r.seType === 'full'
       ? '; standard errors from the observed information of all parameters, as metaSEM (Cheung 2015)'
@@ -542,7 +561,14 @@ function MetaView({ r }: { r: Result }) {
       <Table
         title={moderated ? 'Meta-regression' : 'Model'}
         file="meta-coefficients"
-        columns={['Term', 'Estimate', 'Std. error', r.knha ? 't' : 'z', 'p', `${pct}% CI`]}
+        columns={[
+          'Term',
+          'Estimate',
+          'Std. error',
+          r.knha || r.tTest ? 't' : 'z',
+          'p',
+          `${pct}% CI`,
+        ]}
         rows={r.coefs.map((k) => [
           c(k.term === 'intrcpt' ? 'Intercept' : k.term),
           c(k.est),
@@ -560,7 +586,7 @@ function MetaView({ r }: { r: Result }) {
         note={
           r.threeLevel
             ? 'Variance components of the three-level model and the share of the total variance at each level (multilevel I², Cheung 2014).'
-            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
+            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : r.heterogeneityCi === 'SATT' ? 'Satterthwaite’s approximation from τ²’s standard error, as SAS PROC MIXED (Konstantopoulos 2011)' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
         }
       />
       {!moderated && <FunnelPlot r={r} pct={pct} />}
@@ -608,6 +634,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     varType: 'vi',
     method: 'REML',
     knha: false,
+    tTest: false,
     transf: 'none',
     moderators: [],
     categorical: [],
@@ -635,13 +662,15 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       columns,
       varType: oneOf(raw.varType, ['vi', 'sei'] as const, 'vi'),
       method: oneOf(raw.method, METHOD_IDS, 'REML'),
-      knha: flag(raw.knha),
+      // (a three-level card saved with the Knapp–Hartung box ran t tests: it keeps them, under their own name)
+      knha: flag(raw.knha) && !name(raw.cluster),
+      tTest: flag(raw.knha) ? !!name(raw.cluster) : flag(raw.tTest),
       transf: oneOf(raw.transf, TRANSFS, 'none'),
       moderators,
       categorical: names(raw.categorical).filter((m) => moderators.includes(m)),
       cluster: name(raw.cluster),
       seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
-      heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL'] as const, 'QP'),
+      heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL', 'SATT'] as const, 'QP'),
       label: name(raw.label),
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
@@ -680,6 +709,22 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       o.method !== 'REML'
     ) {
       return 'Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.';
+    }
+    if (
+      !o.cluster &&
+      o.method !== 'FE' &&
+      o.heterogeneityCi === 'SATT' &&
+      !['ML', 'REML'].includes(o.method)
+    ) {
+      return 'Satterthwaite intervals of the heterogeneity need the standard error of τ² by ML or REML: choose one of them.';
+    }
+    if (o.knha && o.tTest)
+      return 'Choose either the Knapp–Hartung adjustment or t tests without it.';
+    if (o.cluster && o.knha) {
+      return 'The Knapp–Hartung adjustment is not available for three-level models (experimental in metafor): choose t tests.';
+    }
+    if (o.seType === 'full' && o.tTest) {
+      return 'Standard errors from the full observed information come with z tests: turn t tests off.';
     }
     if (o.seType === 'full' && o.knha) {
       return 'Standard errors from the full observed information come with z tests: turn the Knapp–Hartung adjustment off.';

@@ -50,6 +50,7 @@ const BASE: MetaInput = {
   varType: 'vi',
   method: 'EB',
   knha: false,
+  tTest: false,
   transf: 'none',
   moderators: [],
   categorical: [],

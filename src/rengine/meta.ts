@@ -71,7 +71,7 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
 
 export type MetaSeType = 'conditional' | 'full';
 /** The intervals of τ², τ, I² and H²: Q-profile (metafor's default) or profile likelihood (metaSEM; Cheung 2015). */
-export type MetaHeterogeneityCi = 'QP' | 'PL';
+export type MetaHeterogeneityCi = 'QP' | 'PL' | 'SATT';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */
@@ -80,6 +80,8 @@ export interface MetaInput {
   varType: 'vi' | 'sei';
   method: MetaMethod;
   knha: boolean;
+  /** t tests on k − p df, the standard errors not adjusted (metafor's test = "t"; SAS PROC MIXED's). */
+  tTest: boolean;
   transf: MetaTransf;
   moderators: string[];
   /** The moderators entered as factors. */
@@ -152,6 +154,7 @@ export interface MetaResult {
   measure: MetaMeasure;
   method: MetaMethod;
   knha: boolean;
+  tTest?: boolean;
   threeLevel: boolean;
   seType?: MetaSeType;
   heterogeneityCi?: MetaHeterogeneityCi;
@@ -269,6 +272,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     varType: i.varType,
     method: i.method,
     knha: i.knha,
+    tTest: i.tTest,
     transf: measureTransf(i.measure, i.transf),
     moderators: i.moderators,
     categorical: i.categorical.filter((m) => i.moderators.includes(m)),

@@ -57,6 +57,7 @@ const BASE: MetaInput = {
   varType: 'vi',
   method: 'REML',
   knha: false,
+  tTest: false,
   transf: 'none',
   moderators: [],
   categorical: [],
