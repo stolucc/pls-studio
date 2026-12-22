@@ -1537,6 +1537,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
 
   // Plumbing: syntax, security, messages, chunking.
   'rengine/common': 'none',
+  // (each card option flipped and the result required to change; no estimate to compare)
+  'rengine/optionsReach': 'none',
   'rengine/lavSampstat': 'none',
   // (DDDFI's levels read and ordered, sets the package fails on refused; no estimate to compare)
   'rengine/dfi': 'none',
