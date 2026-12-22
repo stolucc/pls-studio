@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Dataset } from '../../engine/types';
+import type { QcaOptions } from '../../analyses/qca';
 import { categoriesOf } from '../../io';
 import { DEFAULT_SETTINGS } from '../../model/project';
 import { analysisType } from '../../analyses/registry';
@@ -517,4 +518,76 @@ it('a condition or outcome named like one of QCA’s arguments is refused with t
   // (a name QCA does not read as an argument still works)
   const r = (await rename(o.conditions[0], 'x')) as QcaResult;
   expect(r.solutions.complex).not.toBeNull();
+}, 900_000);
+
+it('the truth-table options reach QCA: frequency, consistency and PRI cut-offs, sort order and case labels', async () => {
+  const { ctx, t, options } = await open('qca-lf-lipset');
+  const base = options as QcaOptions;
+  const run = (o: Partial<QcaOptions>, data = ctx.data) =>
+    t.run({ ...base, ...o } as never, { ...ctx, data }, () => {}) as Promise<QcaResult>;
+  const conds = base.conditions.map((c) => `"${c}"`).join(', ');
+  /** QCA's own truthTable on the same calibrated data, rows in its printed order. */
+  const direct = (args: string) =>
+    sameR<{ id: string[]; out: string[]; n: number[] }>(`
+      data(LF, package = "QCA")
+      tt <- truthTable(LF, outcome = "${base.outcome}", conditions = c(${conds}), ${args}, show.cases = TRUE)
+      r <- tt$tt[tt$rowsorder, , drop = FALSE]; r <- r[r$n > 0, , drop = FALSE]
+      ps_json(list(id = I(rownames(r)), out = I(as.character(r$OUT)), n = I(as.integer(r$n))))
+    `);
+  const rows = (r: QcaResult) => ({
+    id: r.truthTable.rows.map((x) => x.id),
+    out: r.truthTable.rows.map((x) => x.out),
+    n: r.truthTable.rows.map((x) => x.n),
+  });
+  // (LF's rows: incl .904/.804/.709…, PRI .886/.719/…; so incl.cut 0.7 turns row 24 to 1, pri.cut 0.8 turns
+  // row 22 to 0, n.cut 2 makes the single-case rows remainders, and sort.by "n" reorders)
+  const cases: [Partial<QcaOptions>, string][] = [
+    [
+      { nCut: 1, inclCut: 0.8, priCut: 0, sortBy: 'OUT, incl' },
+      'incl.cut = 0.8, n.cut = 1, pri.cut = 0, sort.by = "OUT, incl"',
+    ],
+    [
+      { nCut: 2, inclCut: 0.8, priCut: 0, sortBy: 'OUT, incl' },
+      'incl.cut = 0.8, n.cut = 2, pri.cut = 0, sort.by = "OUT, incl"',
+    ],
+    [
+      { nCut: 1, inclCut: 0.7, priCut: 0, sortBy: 'OUT, incl' },
+      'incl.cut = 0.7, n.cut = 1, pri.cut = 0, sort.by = "OUT, incl"',
+    ],
+    [
+      { nCut: 1, inclCut: 0.8, priCut: 0.8, sortBy: 'OUT, incl' },
+      'incl.cut = 0.8, n.cut = 1, pri.cut = 0.8, sort.by = "OUT, incl"',
+    ],
+    [
+      { nCut: 1, inclCut: 0.8, priCut: 0, sortBy: 'n' },
+      'incl.cut = 0.8, n.cut = 1, pri.cut = 0, sort.by = "n"',
+    ],
+  ];
+  const seen = new Set<string>();
+  for (const [o, args] of cases) {
+    const got = rows(await run(o));
+    expect(got, `truth table with ${args}`).toEqual(await direct(args));
+    seen.add(JSON.stringify(got));
+  }
+  // (each option changed the table: n.cut drops rows to remainders, pri.cut turns rows to 0, sort.by reorders)
+  expect(seen.size, 'every option changes the truth table').toBe(cases.length);
+
+  // Case labels: a text column names the cases in the table.
+  const names = await sameR<string[]>('data(LF, package = "QCA"); ps_json(I(rownames(LF)))');
+  const d0 = ctx.data!;
+  const labelled: Dataset = {
+    ...d0,
+    names: [...d0.names, 'country'],
+    cols: [...d0.cols, Float64Array.from(names, (_, i) => i + 1)],
+    categories: { ...(d0.categories ?? {}), country: names },
+  };
+  const r0 = await run({});
+  const r1 = await run({ labels: 'country' }, labelled);
+  expect(r1.labels).toEqual(names);
+  expect(r0.truthTable.rows.map((x) => x.cases).join(' ')).not.toEqual(
+    r1.truthTable.rows.map((x) => x.cases).join(' '),
+  );
+  expect(r1.truthTable.rows.flatMap((x) => x.cases.split(',')).sort()).toEqual(
+    expect.arrayContaining([names[0]]),
+  );
 }, 900_000);
