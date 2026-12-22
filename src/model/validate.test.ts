@@ -598,3 +598,21 @@ describe('latent means not identified by group-specific intercepts (Byrne 2012, 
     expect(errors(m)).not.toContain(text('F1'));
   });
 });
+
+describe('principal component weights', () => {
+  it('refuses a one-indicator construct, which cSEM cannot weight by PCA, and allows the others', () => {
+    const model = exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!);
+    const pca = show(model, null, { ...DEFAULT_SETTINGS, method: 'pls', plsApproach: 'PCA' });
+    const single = model.constructs.filter((c) => c.indicators.length === 1);
+    expect(single.length).toBeGreaterThan(0);
+    for (const c of single)
+      expect(pca).toContain(
+        `error: "${c.name}" has one indicator: principal component weights need at least two per construct. Choose another weighting approach, or give it a second indicator. [${idOf(model, c.id)}]`,
+      );
+    expect(pca.filter((m) => m.includes('principal component weights'))).toHaveLength(
+      single.length,
+    );
+    const gsca = show(model, null, { ...DEFAULT_SETTINGS, method: 'pls', plsApproach: 'GSCA' });
+    expect(gsca.join(' ')).not.toMatch(/principal component weights/);
+  });
+});

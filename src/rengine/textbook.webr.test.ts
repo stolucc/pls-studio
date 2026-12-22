@@ -7,13 +7,23 @@ import type { DataInfo } from '../model/project';
 import type { Dataset } from '../engine/types';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
-import { exampleTestData } from '../examples/testData';
+import { exampleTestData, remoteTestData } from '../examples/testData';
+import { KEITH_OPTIMISM } from '../examples/remote/source';
+import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
+import { estimateCbLavaan } from './lavaan';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { estimateMiiv } from '../engine/miiv';
+import { miivR } from './analyses';
 import { near } from '../validation/record';
 import { rCall } from './bridge';
 import { endoR, type EndoInput } from './endo';
 import { regressionR, regressionScriptR, type RegressionInput } from './regression';
+import { pcorR } from './pcor';
 import { screenR } from './screen';
+import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
+import { efaR } from './efa';
+import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -243,6 +253,140 @@ it('cloglog with observed-information standard errors reproduces SAS PROC LOGIST
   expect(await regressionScriptR(data, input)).toContain('d2mu <- dmu * (1 - exp(eta))');
 }, 900_000);
 
+// SAS/STAT 14.1 User's Guide, PROC LOGISTIC, Example 72.3 (“Ordinal Logistic Regression”; McCullagh & Nelder 1989,
+// p. 175): four cheese additives, 52 ratings each on a 9-point scale, as frequencies. SAS models P(y ≤ k) with
+// additive 4 as the reference, by Fisher scoring, so its standard errors are the expected information's. polr's
+// coefficients are SAS's with the sign turned (logit P(y ≤ k) = ζk − η); its thresholds are SAS's intercepts.
+it('ordinal logit with expected-information standard errors reproduces SAS PROC LOGISTIC Example 72.3', async () => {
+  const counts = [
+    [0, 0, 1, 7, 8, 8, 19, 8, 1],
+    [6, 9, 12, 11, 7, 6, 1, 0, 0],
+    [1, 1, 6, 8, 23, 7, 5, 1, 0],
+    [0, 0, 0, 1, 3, 7, 14, 16, 11],
+  ];
+  const rows: number[][] = [];
+  counts.forEach((row, a) =>
+    row.forEach((k, y) => {
+      // additive 4 coded 0, so that it is the reference level
+      if (k) rows.push([y + 1, a === 3 ? 0 : a + 1, k]);
+    }),
+  );
+  const cheese: Dataset = {
+    names: ['taste', 'additive', 'freq'],
+    cols: [0, 1, 2].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const input: RegressionInput = {
+    outcome: 'taste',
+    predictors: ['additive'],
+    categorical: ['additive'],
+    interactions: [],
+    family: 'ordinal',
+    link: 'logistic',
+    trials: '',
+    weights: 'freq',
+    se: 'expected',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(cheese, input);
+  const coef = (k: number) => r.coefficients.find((c) => c.term.endsWith(String(k)))!;
+  // SAS: Additive 1 1.6128 (.3778), 2 4.9645 (.4741), 3 3.3227 (.4251)
+  const sas = [
+    [1.6128, 0.3778],
+    [4.9645, 0.4741],
+    [3.3227, 0.4251],
+  ];
+  expect(r.coefficients).toHaveLength(3);
+  sas.forEach(([est, se], i) => {
+    // (additive 2: 4.96466 here; polr and SAS stop at slightly different points)
+    near(`additive ${i + 1}`, -coef(i + 1).est, est, 0.0002);
+    near(`additive ${i + 1} SE`, coef(i + 1).se, se, 0.00005);
+  });
+  // SAS's intercepts: −7.0801 (.5624) … 1.4930 (.3310)
+  const intercepts = [
+    [-7.0801, 0.5624],
+    [-6.0249, 0.4755],
+    [-4.9254, 0.4272],
+    [-3.8568, 0.3902],
+    [-2.5205, 0.3431],
+    [-1.5685, 0.3086],
+    [-0.0669, 0.2658],
+    [1.493, 0.331],
+  ];
+  expect(r.thresholds).toHaveLength(8);
+  r.thresholds.forEach((t, i) => {
+    near(`intercept ${i + 1}`, t.est, intercepts[i][0], 0.00015);
+    near(`intercept ${i + 1} SE`, t.se, intercepts[i][1], 0.00005);
+  });
+  // −2 log L 711.348, AIC 733.348
+  near('-2 log L', -2 * r.fit.logLik, 711.348, 0.0005);
+  near('AIC', r.fit.aic, 733.348, 0.0005);
+  // polr's own (observed-information) errors differ: additive 1 .3805.
+  const model = await regressionR(cheese, { ...input, se: 'model' });
+  near(
+    'observed-information SE',
+    model.coefficients.find((c) => c.term.endsWith('1'))!.se,
+    0.3805,
+    0.00005,
+  );
+  expect(await regressionScriptR(cheese, input)).toContain(
+    'se_expected <- sqrt(diag(solve(info)))',
+  );
+}, 900_000);
+
+// SAS/STAT 12.3 User's Guide, PROC PROBIT, Example 75.1 (“Dosage Levels”): seven doses, responses out of N, probit
+// of log10(dose). PROC PROBIT maximises by Newton–Raphson, so its standard errors are the observed information's;
+// glm's are the expected information's. Its log-likelihood leaves out the binomial coefficients, which one row per
+// subject does too.
+it('binary probit with observed-information standard errors reproduces SAS PROC PROBIT Example 75.1', async () => {
+  const doses = [1, 2, 3, 4, 5, 6, 7];
+  const n = [10, 12, 10, 10, 12, 10, 10];
+  const responded = [1, 2, 4, 5, 8, 8, 10];
+  const rows: number[][] = [];
+  doses.forEach((d, i) => {
+    for (let k = 0; k < n[i]; k++) rows.push([k < responded[i] ? 1 : 0, Math.log10(d)]);
+  });
+  const dosage: Dataset = {
+    names: ['response', 'logdose'],
+    cols: [0, 1].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const input: RegressionInput = {
+    outcome: 'response',
+    predictors: ['logdose'],
+    categorical: [],
+    interactions: [],
+    family: 'binomial',
+    link: 'probit',
+    trials: '',
+    weights: '',
+    se: 'observed',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(dosage, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS: Intercept −1.8127 (.4493; 95% −2.6934 to −.9320), Log10(Dose) 3.4181 (.7455; 1.9569 to 4.8794)
+  near('intercept', coef('(Intercept)').est, -1.8127, 0.00005);
+  near('intercept SE', coef('(Intercept)').se, 0.4493, 0.00005);
+  near('intercept CI low', coef('(Intercept)').ciLow, -2.6934, 0.00005);
+  near('intercept CI high', coef('(Intercept)').ciHigh, -0.932, 0.00005);
+  near('log dose', coef('logdose').est, 3.4181, 0.00005);
+  near('log dose SE', coef('logdose').se, 0.7455, 0.00005);
+  near('log dose CI low', coef('logdose').ciLow, 1.9569, 0.00005);
+  near('log dose CI high', coef('logdose').ciHigh, 4.8794, 0.00005);
+  // Log likelihood −37.28038802; tolerance distribution MU = −intercept / slope = .53032254
+  near('log-likelihood', r.fit.logLik, -37.28038802, 1e-6);
+  near('ED50 (log10 dose)', -coef('(Intercept)').est / coef('logdose').est, 0.53032254, 1e-6);
+  // glm's expected-information errors: .4663 and .7644.
+  const model = await regressionR(dosage, { ...input, se: 'model' });
+  near(
+    'expected-information slope SE',
+    model.coefficients.find((c) => c.term === 'logdose')!.se,
+    0.7644,
+    0.00005,
+  );
+}, 900_000);
+
 // Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15 (Wooldridge's Examples 15.1, 15.5 and
 // 15.8, MROZ): married women in the labour force (428 with a wage), log(wage) on education instrumented by the
 // father's education alone, and by both parents' education with experience and its square as exogenous regressors;
@@ -327,4 +471,649 @@ it('the Screening card’s Mahalanobis distances reproduce Tabachnick & Fidell, 
     .slice(0, 2)
     .map((x) => subno[x.row - 1]);
   expect(top2).toEqual([137, 262]);
+}, 600_000);
+
+// Hanley & McNeil (1982), Radiology 143: 29–36, Table I: 109 CT images rated 1 (definitely normal) to 5 (definitely
+// abnormal), 58 normal (33, 6, 6, 11, 2) and 51 abnormal (3, 2, 2, 11, 33); W = .893. Stata's roctab manual runs the
+// same data (hanley.dta): ROC area .8932, DeLong et al. (1988) standard error .0307, asymptotic normal 95% interval
+// .83295 to .95339, Hanley & McNeil's standard error .0320 (option hanley), and the sensitivity and specificity at each cut-point (rating ≥ 2: 94.12%, 56.90%; ≥ 4: 86.27%,
+// 77.59%; ≥ 5: 64.71%, 96.55%).
+it('ROC area, DeLong interval and cut-points reproduce Hanley & McNeil’s CT ratings as Stata’s roctab prints them', async () => {
+  const normal = [33, 6, 6, 11, 2];
+  const abnormal = [3, 2, 2, 11, 33];
+  const disease: number[] = [];
+  const rating: number[] = [];
+  const add = (counts: number[], d: number) =>
+    counts.forEach((k, i) => {
+      for (let j = 0; j < k; j++) {
+        disease.push(d);
+        rating.push(i + 1);
+      }
+    });
+  add(normal, 0);
+  add(abnormal, 1);
+  const input: RocInput = {
+    response: 'disease',
+    positive: 1,
+    source: 'column',
+    predictor: 'rating',
+    predictors: [],
+    direction: '<',
+    ciMethod: 'delong',
+    bootN: 2000,
+    cutpoint: 'youden',
+    compare: 'none',
+    predictor2: '',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  const r = await rocR(
+    data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }),
+    input,
+  );
+  expect([r.n, r.cases, r.controls]).toEqual([109, 51, 58]);
+  near('ROC area', r.auc, 0.8932, 0.00005);
+  near('DeLong SE', r.aucSe, 0.0307, 0.00005);
+  near('95% CI low', r.aucCi.low, 0.83295, 0.000005);
+  near('95% CI high', r.aucCi.high, 0.95339, 0.000005);
+  // Stata's detail table: each cut-point "rating ≥ k" is a point of the curve.
+  const STATA: [number, number][] = [
+    [0.9412, 0.569],
+    [0.902, 0.6724],
+    [0.8627, 0.7759],
+    [0.6471, 0.9655],
+  ];
+  for (const [sens, spec] of STATA) {
+    const i = r.curve.tpr.findIndex(
+      (t, k) => Math.abs(t - sens) < 0.00005 && Math.abs(1 - r.curve.fpr[k] - spec) < 0.00005,
+    );
+    expect(i, `curve point ${sens}, ${spec}`).toBeGreaterThanOrEqual(0);
+  }
+  // Stata's hanley option: Hanley & McNeil's own standard error, .0320 (the paper's worked example: .032;
+  // Q1 and Q2 counted from Table I as in their Table II give .031990).
+  const hm = await rocR(
+    data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }),
+    { ...input, ciMethod: 'hanley' },
+  );
+  near('Hanley & McNeil SE', hm.aucSe, 0.032, 0.00005);
+  near('Hanley & McNeil CI low', hm.aucCi.low, hm.auc - 1.959964 * hm.aucSe, 1e-6);
+  // Youden's J is largest at rating ≥ 4 (.8627 + .7759 − 1), as it is for the point closest to the top left.
+  for (const cutpoint of ['youden', 'closest.topleft'] as const) {
+    const b = (
+      await rocR(data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }), {
+        ...input,
+        cutpoint,
+      })
+    ).best;
+    expect(b).toHaveLength(1);
+    near(`${cutpoint} sensitivity`, b[0].sensitivity, 0.8627, 0.00005);
+    near(`${cutpoint} specificity`, b[0].specificity, 0.7759, 0.00005);
+    expect(b[0].threshold).toBeGreaterThan(3);
+    expect(b[0].threshold).toBeLessThan(4);
+  }
+}, 600_000);
+
+// Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C, Figures C.1 and C.6 (SPSS): 801 NELS students,
+// the partial correlation of Optimism and Locus of Control controlling for Parent Involvement, SES and Grades, .284;
+// and the semipartial correlation, the controls removed from Optimism only, .271. The data come from Keith's site.
+it('partial and semipartial correlations reproduce Keith’s Appendix C', async () => {
+  const data = remoteTestData(KEITH_OPTIMISM);
+  const r = await pcorR(data, {
+    vars: ['optimism', 'f1locus2'],
+    controls: ['par_inv', 'byses', 'bygrads'],
+    method: 'pearson',
+  });
+  expect(r.n).toBe(801);
+  const pair = r.pairs[0];
+  near('partial correlation', pair.partial.r, 0.284, 0.0005);
+  // (semiBA: Locus of Control with Optimism adjusted for the controls)
+  near('semipartial correlation', pair.semiBA.r, 0.271, 0.0005);
+  expect(pair.partial.p).toBeLessThan(0.001);
+}, 900_000);
+
+// Bollen (1989), Structural Equations with Latent Variables, section 9.4, equations 9.54–9.55 and 9.68: Cermak's
+// perceived air quality (one factor, overall as the marker, N = 57). Each loading by two-stage least squares with the
+// other indicators as instruments (Hägglund's FABIN3, the same estimator as MIIV-2SLS): 1.703, 1.683, .726. Bollen
+// computes from rounded intermediate values; on the printed matrix the loadings are 1.7028, 1.6836, .7270. His
+// variances and standard errors are Hägglund's least-squares ones (LISREL's starting values), not MIIV-2SLS's.
+it('MIIV-2SLS loadings reproduce Bollen’s instrumental-variable example (air quality)', async () => {
+  const ex = makeAirQualityExample(DEFAULT_SETTINGS);
+  const spec = toSpec(ex.model);
+  const book: Record<string, number> = { clarity: 1.703, color: 1.683, odor: 0.726 };
+  const loading = (est: { op: string; rhs: string; est: number }[], v: string) =>
+    est.find((e) => e.op === '=~' && e.rhs === v)!.est;
+  const r = await miivR(ex.data, spec, 'casewise');
+  const own = estimateMiiv(ex.data, spec, 'casewise');
+  for (const [v, b] of Object.entries(book)) {
+    near(`${v} (R)`, loading(r.estimates, v), b, 0.0015);
+    near(`${v} (built-in)`, loading(own.estimates, v), b, 0.0015);
+  }
+}, 900_000);
+
+// Bollen (1989), Structural Equations with Latent Variables, Table 9.4: the eight democracy indicators of 1960 and 1965
+// (75 countries, lavaan's PoliticalDemocracy, his data), loadings equal over the years, each indicator's errors
+// covarying over time and the two from one source in a year; GLS (χ² 14.31) against WLS in its ADF form (χ² 25.53),
+// both on 16 df. Estimates and standard errors printed to two decimals; LISREL VI.
+it('ADF (WLS) and GLS reproduce Bollen’s Table 9.4', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+    'lavaan',
+  );
+  // y1–y8 are the eight indicators in the book's order
+  const data: Dataset = {
+    names: raw.names.map((n) => (/^y[1-8]$/.test(n) ? DEM_NAMES[Number(n.slice(1)) - 1] : n)),
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+  const spec = toSpec(makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model);
+  const book = {
+    GLS: {
+      chisq: 14.31,
+      loadings: [
+        [1.12, 0.14],
+        [1.22, 0.13],
+        [1.21, 0.13],
+      ],
+      errors: [
+        [1.64, 0.42],
+        [7.1, 1.38],
+        [3.8, 0.95],
+        [3.13, 0.73],
+        [2.47, 0.53],
+        [3.91, 0.88],
+        [3.15, 0.69],
+        [3.01, 0.71],
+      ],
+    },
+    WLS: {
+      chisq: 25.53,
+      loadings: [
+        [1.11, 0.11],
+        [1.05, 0.09],
+        [1.16, 0.09],
+      ],
+      errors: [
+        [1.3, 0.34],
+        [7.12, 1.11],
+        [3.53, 0.78],
+        [2.72, 0.63],
+        [2.29, 0.57],
+        [3.77, 0.68],
+        [2.6, 0.44],
+        [3.45, 0.73],
+      ],
+    },
+  } as const;
+  for (const est of ['GLS', 'WLS'] as const) {
+    const r = await estimateCbLavaan(data, spec, 'casewise', est, 'product');
+    const b = book[est];
+    near(`${est} χ²`, r.fit.chisq, b.chisq, 0.005);
+    expect(r.fit.df).toBe(16);
+    const loadings = DEM_NAMES.slice(1, 4).map(
+      (v) => r.estimates.find((e) => e.op === '=~' && e.rhs === v)!,
+    );
+    // (two printed decimals, and a LISREL VI that differs from lavaan in the third: GLS VAR(ε3) 3.794, WLS SE .564)
+    loadings.forEach((e, i) => {
+      near(`${est} loading ${i + 2}`, e.est, b.loadings[i][0], 0.0075);
+      near(`${est} loading ${i + 2} SE`, e.se!, b.loadings[i][1], 0.0075);
+    });
+    DEM_NAMES.forEach((v, i) => {
+      const e = r.estimates.find((x) => x.op === '~~' && x.lhs === v && x.rhs === v)!;
+      near(`${est} VAR(ε${i + 1})`, e.est, b.errors[i][0], 0.0075);
+      near(`${est} VAR(ε${i + 1}) SE`, e.se!, b.errors[i][1], 0.0075);
+    });
+  }
+}, 900_000);
+
+// SAS/STAT 9.3 User's Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data”: the lifetimes of 201 machine
+// parts from two manufacturers, gamma with a log link. SAS estimates the scale (the gamma shape) by maximum
+// likelihood, which sets the standard errors and the log-likelihood; glm uses the Pearson dispersion.
+it('gamma with the dispersion by maximum likelihood reproduces SAS PROC GENMOD (life data)', async () => {
+  const a = [
+    620, 470, 260, 89, 388, 242, 103, 100, 39, 460, 284, 1285, 218, 393, 106, 158, 152, 477, 403,
+    103, 69, 158, 818, 947, 399, 1274, 32, 12, 134, 660, 548, 381, 203, 871, 193, 531, 317, 85,
+    1410, 250, 41, 1101, 32, 421, 32, 343, 376, 1512, 1792, 47, 95, 76, 515, 72, 1585, 253, 6, 860,
+    89, 1055, 537, 101, 385, 176, 11, 565, 164, 16, 1267, 352, 160, 195, 1279, 356, 751, 500, 803,
+    560, 151, 24, 689, 1119, 1733, 2194, 763, 555, 14, 45, 776, 1,
+  ];
+  const b = [
+    1747, 945, 12, 1453, 14, 150, 20, 41, 35, 69, 195, 89, 1090, 1868, 294, 96, 618, 44, 142, 892,
+    1307, 310, 230, 30, 403, 860, 23, 406, 1054, 1935, 561, 348, 130, 13, 230, 250, 317, 304, 79,
+    1793, 536, 12, 9, 256, 201, 733, 510, 660, 122, 27, 273, 1231, 182, 289, 667, 761, 1096, 43, 44,
+    87, 405, 998, 1409, 61, 278, 407, 113, 25, 940, 28, 848, 41, 646, 575, 219, 303, 304, 38, 195,
+    1061, 174, 377, 388, 10, 246, 323, 198, 234, 39, 308, 55, 729, 813, 1216, 1618, 539, 6, 1566,
+    459, 946, 764, 794, 35, 181, 147, 116, 141, 19, 380, 609, 546,
+  ];
+  expect(a.length + b.length).toBe(201);
+  const life: Dataset = {
+    names: ['lifetime', 'mfgA'],
+    cols: [
+      Float64Array.from([...a, ...b]),
+      Float64Array.from([...a.map(() => 1), ...b.map(() => 0)]),
+    ],
+  };
+  const input: RegressionInput = {
+    outcome: 'lifetime',
+    predictors: ['mfgA'],
+    categorical: [],
+    interactions: [],
+    family: 'gamma',
+    link: 'log',
+    dispersion: 'ml',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(life, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS: Intercept 6.1302 (.1043; Wald 5.9257 to 6.3347), mfg A .0199 (.1559; −.2857 to .3255), p .8985
+  near('intercept', coef('(Intercept)').est, 6.1302, 0.00005);
+  near('intercept SE', coef('(Intercept)').se, 0.1043, 0.00005);
+  near('intercept CI low', coef('(Intercept)').ciLow, 5.9257, 0.00005);
+  near('intercept CI high', coef('(Intercept)').ciHigh, 6.3347, 0.00005);
+  near('mfg A', coef('mfgA').est, 0.0199, 0.00005);
+  near('mfg A SE', coef('mfgA').se, 0.1559, 0.00005);
+  near('mfg A CI low', coef('mfgA').ciLow, -0.2857, 0.00005);
+  near('mfg A CI high', coef('mfgA').ciHigh, 0.3255, 0.00005);
+  near('mfg A p', coef('mfgA').p, 0.8985, 0.00005);
+  // Scale .8275 (.0714); log likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453; LR type 3 χ² .02, p .8985
+  near('shape', r.fit.gammaShape!, 0.8275, 0.00005);
+  near('shape SE', r.fit.gammaShapeSe!, 0.0714, 0.00005);
+  near('log-likelihood', r.fit.logLik, -1432.4177, 0.00005);
+  near('AIC', r.fit.aic, 2870.8353, 0.0001);
+  near('BIC', r.fit.bic, 2880.7453, 0.0001);
+  near('LR p', r.lrt!.p, 0.8985, 0.00005);
+  // Deviance 287.0591 on 199 df (unscaled; the same under either dispersion)
+  near('deviance', r.fit.deviance!, 287.0591, 0.00005);
+  // glm's Pearson dispersion gives other standard errors: mfg A .1463.
+  const pearson = await regressionR(life, { ...input, dispersion: undefined });
+  near(
+    'Pearson-dispersion SE',
+    pearson.coefficients.find((c) => c.term === 'mfgA')!.se,
+    0.1463,
+    0.00005,
+  );
+  expect(pearson.fit.gammaShape ?? null).toBeNull();
+}, 900_000);
+
+// SAS/STAT 13.2 User's Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong &
+// Clarke-Pearson 1988: 43 ovarian cancer patients; albumin, total protein and the K-G score, 10 − the recorded score;
+// the event is popind = 0, low values marking it). SAS's ROC areas with their DeLong standard errors, and its
+// ROCCONTRAST against the K-G score: each difference with its Wald interval, χ² and p.
+it('paired DeLong comparisons reproduce SAS PROC LOGISTIC’s ROC contrasts (DeLong et al. 1988)', async () => {
+  const v = [
+    [3.0, 5.8, 10, 0],
+    [3.2, 6.3, 5, 1],
+    [3.9, 6.8, 3, 1],
+    [2.8, 4.8, 6, 0],
+    [3.2, 5.8, 3, 1],
+    [0.9, 4.0, 5, 0],
+    [2.5, 5.7, 8, 0],
+    [1.6, 5.6, 5, 1],
+    [3.8, 5.7, 5, 1],
+    [3.7, 6.7, 6, 1],
+    [3.2, 5.4, 4, 1],
+    [3.8, 6.6, 6, 1],
+    [4.1, 6.6, 5, 1],
+    [3.6, 5.7, 5, 1],
+    [4.3, 7.0, 4, 1],
+    [3.6, 6.7, 4, 0],
+    [2.3, 4.4, 6, 1],
+    [4.2, 7.6, 4, 0],
+    [4.0, 6.6, 6, 0],
+    [3.5, 5.8, 6, 1],
+    [3.8, 6.8, 7, 1],
+    [3.0, 4.7, 8, 0],
+    [4.5, 7.4, 5, 1],
+    [3.7, 7.4, 5, 1],
+    [3.1, 6.6, 6, 1],
+    [4.1, 8.2, 6, 1],
+    [4.3, 7.0, 5, 1],
+    [4.3, 6.5, 4, 1],
+    [3.2, 5.1, 5, 1],
+    [2.6, 4.7, 6, 1],
+    [3.3, 6.8, 6, 0],
+    [1.7, 4.0, 7, 0],
+    [3.7, 6.1, 5, 1],
+    [3.3, 6.3, 7, 1],
+    [4.2, 7.7, 6, 1],
+    [3.5, 6.2, 5, 1],
+    [2.9, 5.7, 9, 0],
+    [2.1, 4.8, 7, 1],
+    [2.8, 6.2, 8, 0],
+    [4.0, 7.0, 7, 1],
+    [3.3, 5.7, 6, 1],
+    [3.7, 6.9, 5, 1],
+    [3.6, 6.6, 5, 1],
+  ];
+  expect(v).toHaveLength(43);
+  const ovarian = data({
+    names: ['alb', 'tp', 'kg', 'popind'],
+    cols: [v.map((r) => r[0]), v.map((r) => r[1]), v.map((r) => 10 - r[2]), v.map((r) => r[3])],
+    categories: {},
+  });
+  const input: RocInput = {
+    response: 'popind',
+    positive: 0,
+    source: 'column',
+    predictor: 'alb',
+    predictors: [],
+    direction: '>',
+    ciMethod: 'delong',
+    bootN: 2000,
+    cutpoint: 'youden',
+    compare: 'paired',
+    predictor2: 'kg',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  // Albumin .7366 (.0927; .5549 to .9182); Albumin − K-G score .0108 (.0953; −.1761 to .1976), χ² .0127, p .9102
+  const alb = await rocR(ovarian, input);
+  near('albumin AUC', alb.auc, 0.7366, 0.00005);
+  near('albumin SE', alb.aucSe, 0.0927, 0.00005);
+  near('albumin CI low', alb.aucCi.low, 0.5549, 0.00005);
+  near('albumin CI high', alb.aucCi.high, 0.9182, 0.00005);
+  const c1 = alb.comparison!;
+  near('K-G score AUC', c1.aucs[1], 0.7258, 0.00005);
+  near('albumin − K-G difference', c1.aucs[0] - c1.aucs[1], 0.0108, 0.00005);
+  near('difference CI low', c1.ciLow!, -0.1761, 0.00005);
+  near('difference CI high', c1.ciHigh!, 0.1976, 0.00005);
+  near('χ² (albumin − K-G)', c1.statistic ** 2, 0.0127, 0.00005);
+  near('p (albumin − K-G)', c1.p, 0.9102, 0.00005);
+  // Total protein .6478 (.1000); Total protein − K-G score −.0780 (−.2830 to .1271), χ² .5554, p .4561
+  const tp = await rocR(ovarian, { ...input, predictor: 'tp' });
+  near('total protein AUC', tp.auc, 0.6478, 0.00005);
+  near('total protein SE', tp.aucSe, 0.1, 0.00005);
+  const c2 = tp.comparison!;
+  near('total protein − K-G difference', c2.aucs[0] - c2.aucs[1], -0.078, 0.00005);
+  near('difference CI low (tp)', c2.ciLow!, -0.283, 0.00005);
+  near('difference CI high (tp)', c2.ciHigh!, 0.1271, 0.00005);
+  near('χ² (total protein − K-G)', c2.statistic ** 2, 0.5554, 0.00005);
+  near('p (total protein − K-G)', c2.p, 0.4561, 0.00005);
+  // The K-G score's own: .7258 (.1028)
+  const kg = await rocR(ovarian, { ...input, predictor: 'kg', compare: 'none', predictor2: '' });
+  near('K-G SE', kg.aucSe, 0.1028, 0.00005);
+}, 900_000);
+
+// Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5 (Wooldridge's Example 17.5, the wage offer
+// equation of married women, MROZ): the two-step heckit, a probit for working (inlf) and log(wage) for the 428 who
+// work, as printed (2-step Heckman / heckit estimation, 753 observations). Mroz87 (sampleSelection) holds the same
+// women; log(wage) is missing for those who do not work.
+it('the two-step Heckman model reproduces Wooldridge’s Example 17.5 as Heiss prints it', async () => {
+  const raw = await pkgData('sampleSelection', 'Mroz87');
+  const col = (n: string) => raw.cols[raw.names.indexOf(n)];
+  const exper = col('exper');
+  const d: Dataset = {
+    names: ['inlf', 'lwage', 'educ', 'exper', 'expersq', 'nwifeinc', 'age', 'kidslt6', 'kidsge6'],
+    cols: [
+      col('lfp'),
+      Float64Array.from(col('wage'), (w) => (w > 0 ? Math.log(w) : NaN)),
+      col('educ'),
+      exper,
+      Float64Array.from(exper, (x) => x * x),
+      col('nwifeinc'),
+      col('age'),
+      col('kids5'),
+      col('kids618'),
+    ],
+  };
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'heckman',
+    outcome: 'lwage',
+    exogenous: ['educ', 'exper', 'expersq'],
+    endogenous: [],
+    instruments: [],
+    selection: {
+      outcome: 'inlf',
+      regressors: ['educ', 'exper', 'expersq', 'nwifeinc', 'age', 'kidslt6', 'kidsge6'],
+    },
+    heckmanMethod: '2step',
+  });
+  expect(r.n).toBe(753);
+  const row = (eq: string, t: string) =>
+    r.coefficients.find(
+      (c) => c.equation === eq && (c.term === t || (t === 'Intercept' && /Intercept/.test(c.term))),
+    )!;
+  const printed: [string, string, number, number][] = [
+    ['selection', 'Intercept', 0.270077, 0.508593],
+    ['selection', 'educ', 0.130905, 0.025254],
+    ['selection', 'exper', 0.123348, 0.018716],
+    ['selection', 'expersq', -0.001887, 0.0006],
+    ['selection', 'nwifeinc', -0.012024, 0.00484],
+    ['selection', 'age', -0.052853, 0.008477],
+    ['selection', 'kidslt6', -0.868328, 0.118522],
+    ['selection', 'kidsge6', 0.036005, 0.043477],
+    ['outcome', 'Intercept', -0.5781032, 0.3050062],
+    ['outcome', 'educ', 0.1090655, 0.015523],
+    ['outcome', 'exper', 0.0438873, 0.0162611],
+    ['outcome', 'expersq', -0.0008591, 0.0004389],
+  ];
+  for (const [eq, t, est, se] of printed) {
+    const c = row(eq, t);
+    expect(
+      c,
+      `${eq} ${t} (have ${r.coefficients.map((x) => `${x.equation}:${x.term}`).join(', ')})`,
+    ).toBeTruthy();
+    // (R's coefficient table rounds to its own digits: −.8683285 prints as −.868328)
+    near(`${eq} ${t}`, c.est, est, 1e-6);
+    near(`${eq} ${t} SE`, c.se!, se, 1e-6);
+  }
+  // Error terms: invMillsRatio .03226 (.13362), sigma .66363, rho .04861
+  const err = (t: string) =>
+    r.coefficients.find((c) => c.equation === 'error terms' && c.term === t)!;
+  near('inverse Mills ratio', err('invMillsRatio').est, 0.03226, 5e-6);
+  near('inverse Mills ratio SE', err('invMillsRatio').se!, 0.13362, 5e-6);
+  near('sigma', err('sigma').est, 0.66363, 5e-6);
+  near('rho', err('rho').est, 0.04861, 5e-6);
+}, 900_000);
+
+// SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1 (Principal Component Analysis): Harman’s (1976) twelve
+// census tracts, five variables (psych’s Harman.5 is the same data). Eigenvalues to 8 decimals, the unrotated
+// component pattern to 5, final communalities to 8; two components kept by the eigenvalues-above-one rule.
+it('principal components reproduce SAS PROC FACTOR’s Example 34.1 (Harman’s socioeconomic data)', async () => {
+  const cols: Record<string, number[]> = {
+    Population: [5700, 1000, 3400, 3800, 4000, 8200, 1200, 9100, 9900, 9600, 9600, 9400],
+    School: [12.8, 10.9, 8.8, 13.6, 12.8, 8.3, 11.4, 11.5, 12.5, 13.7, 9.6, 11.4],
+    Employment: [2500, 600, 1000, 1700, 1600, 2600, 400, 3300, 3400, 3600, 3300, 4000],
+    Services: [270, 10, 10, 140, 140, 60, 10, 60, 180, 390, 80, 100],
+    HouseValue: [25000, 10000, 9000, 25000, 25000, 12000, 16000, 14000, 18000, 25000, 12000, 13000],
+  };
+  const names = Object.keys(cols);
+  const data: Dataset = { names, cols: names.map((n) => Float64Array.from(cols[n])) };
+  const r = await efaR(
+    data,
+    {
+      ...DEFAULT_EFA,
+      vars: names,
+      method: 'pca',
+      criterion: 'kaiser',
+      rotation: 'none',
+      parallel: 0,
+      threshold: 0,
+    },
+    1,
+  );
+  expect(r.loadings[0].length).toBe(2);
+  [2.87331359, 1.79666009, 0.21483689, 0.09993405, 0.01525537].forEach((e, i) =>
+    near(`eigenvalue ${i + 1}`, r.eigenvalues[i], e, 5e-9),
+  );
+  const pattern: Record<string, [number, number]> = {
+    Population: [0.58096, 0.80642],
+    School: [0.76704, -0.54476],
+    Employment: [0.67243, 0.72605],
+    Services: [0.93239, -0.10431],
+    HouseValue: [0.79116, -0.55818],
+  };
+  // (each component's sign as SAS prints it)
+  const sign = [0, 1].map((j) =>
+    Math.sign(names.reduce((a, v, i) => a + pattern[v][j] * r.loadings[i][j], 0)),
+  );
+  names.forEach((v, i) =>
+    pattern[v].forEach((x, j) =>
+      near(`${v} on component ${j + 1}`, sign[j] * r.loadings[i][j], x, 5e-6),
+    ),
+  );
+  [0.98782629, 0.88510555, 0.97930583, 0.88023562, 0.93750041].forEach((h, i) =>
+    near(`communality ${names[i]}`, r.communality[i], h, 5e-8),
+  );
+  near('variance of component 1', r.ssLoadings[0], 2.8733136, 5e-7);
+  near('variance of component 2', r.ssLoadings[1], 1.7966601, 5e-7);
+}, 300_000);
+
+// SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997: articles of 915 biochemistry PhD students;
+// pscl’s bioChemists is the same data): the zero-inflated Poisson and negative binomial models, every predictor in
+// both parts. ZIP to every printed digit (1.5e-6: the last digit of a few rows). SAS stops the ZINB fit with a
+// gradient of .004 (iteration 81, quasi-Newton), so its zero part is printed about 4e-5 short of the maximum.
+it('zero-inflated Poisson and negative binomial reproduce SAS PROC COUNTREG’s Example 12.2 (Long 1997)', async () => {
+  const raw = await rCall<{
+    names: string[];
+    cols: (number | null)[][];
+    levels?: Record<string, string[]>;
+  }>('ps_dataset', { package: 'pscl', name: 'bioChemists', na: [] }, 'pscl');
+  const data: Dataset = {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    ...(raw.levels && !Array.isArray(raw.levels) ? { categories: raw.levels } : {}),
+  };
+  const base: RegressionInput = {
+    outcome: 'art',
+    predictors: ['fem', 'mar', 'kid5', 'phd', 'ment'],
+    categorical: [],
+    interactions: [],
+    family: 'poisson',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+    zeroModel: 'zeroinfl',
+    zeroPart: 'same',
+  };
+  const terms = ['(Intercept)', 'femWomen', 'marMarried', 'kid5', 'phd', 'ment'];
+  const check = (
+    r: Awaited<ReturnType<typeof regressionR>>,
+    printed: [number, number][],
+    tolCount: number,
+    tolZero: number,
+  ) => {
+    expect(r.fit.n).toBe(915);
+    printed.forEach(([est, se], i) => {
+      const part = i < 6 ? null : 'zero';
+      const term = terms[i % 6];
+      const c = r.coefficients.find((x) => (x.part ?? null) === part && x.term === term)!;
+      expect(c, `${part ?? 'count'} ${term}`).toBeTruthy();
+      const tol = part ? tolZero : tolCount;
+      near(`${part ?? 'count'} ${term}`, c.est, est, tol);
+      near(`${part ?? 'count'} ${term} SE`, c.se!, se, tol);
+    });
+  };
+  // Output 12.2.5 (ZIP): log likelihood −1605, AIC 3234, SBC 3291
+  const zip = await regressionR(data, base);
+  check(
+    zip,
+    [
+      [0.640838, 0.121306],
+      [-0.209145, 0.063405],
+      [0.103751, 0.071111],
+      [-0.14332, 0.047429],
+      [-0.006166, 0.031008],
+      [0.018098, 0.002295],
+      [-0.57706, 0.509383],
+      [0.109747, 0.280082],
+      [-0.354013, 0.317611],
+      [0.217101, 0.196481],
+      [0.001272, 0.145262],
+      [-0.134114, 0.045244],
+    ],
+    1.5e-6,
+    5e-6,
+  );
+  expect(Math.round(zip.fit.logLik)).toBe(-1605);
+  expect(Math.round(zip.fit.aic)).toBe(3234);
+  expect(Math.round(zip.fit.bic)).toBe(3291);
+  // Output 12.2.6 (ZINB): log likelihood −1550, AIC 3126, SBC 3189; _Alpha .376681 (.051029) = 1/θ
+  const zinb = await regressionR(data, { ...base, family: 'negbin' });
+  check(
+    zinb,
+    [
+      [0.416749, 0.143596],
+      [-0.195506, 0.075592],
+      [0.097582, 0.084452],
+      [-0.151731, 0.054206],
+      [-0.0007, 0.03627],
+      [0.024786, 0.003493],
+      [-0.191646, 1.322782],
+      [0.635937, 0.84889],
+      [-1.499456, 0.938639],
+      [0.628429, 0.442773],
+      [-0.037726, 0.308001],
+      [-0.882288, 0.316217],
+    ],
+    5e-6,
+    6e-5,
+  );
+  expect(Math.round(zinb.fit.logLik)).toBe(-1550);
+  expect(Math.round(zinb.fit.aic)).toBe(3126);
+  expect(Math.round(zinb.fit.bic)).toBe(3189);
+  near('α = 1/θ', 1 / zinb.fit.theta!, 0.376681, 2e-6);
+}, 900_000);
+
+// SAS/STAT 9.3 User’s Guide, PROC PROBIT, Example 74.2 (“Multilevel Response”): insects’ symptoms (none, mild,
+// severe) under two preparations at four doses, as frequencies; the parallel-lines (ordinal probit) model. SAS models
+// P(y ≤ k) = Φ(intercept_k + xβ) with Intercept2 the gap between the two intercepts; polr’s Φ(ζk − η) turns the
+// slopes’ signs. Prep is coded test = 0 (SAS’s reference). The cell with no insects is left out, as SAS does (23 rows).
+it('ordinal probit reproduces SAS PROC PROBIT Example 74.2 (parallel lines)', async () => {
+  const counts: [number, number, number[]][] = [
+    [1, 10, [33, 7, 10]],
+    [1, 20, [17, 13, 17]],
+    [1, 30, [14, 3, 28]],
+    [1, 40, [9, 8, 32]],
+    [0, 10, [44, 6, 0]],
+    [0, 20, [32, 10, 12]],
+    [0, 30, [23, 7, 21]],
+    [0, 40, [16, 6, 19]],
+  ];
+  const rows: number[][] = [];
+  for (const [prep, dose, ns] of counts)
+    ns.forEach((n, y) => {
+      if (n) rows.push([y + 1, prep, Math.log10(dose), n]);
+    });
+  expect(rows).toHaveLength(23);
+  const multi: Dataset = {
+    names: ['symptoms', 'prep', 'ldose', 'n'],
+    cols: [0, 1, 2, 3].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const r = await regressionR(multi, {
+    outcome: 'symptoms',
+    predictors: ['prep', 'ldose'],
+    categorical: ['prep'],
+    interactions: [],
+    family: 'ordinal',
+    link: 'probit',
+    trials: '',
+    weights: 'n',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  });
+  // Output 74.2.2: Prep stand −0.5675 (.1259), LDose −2.3721 (.2949); Intercept 3.4148 (.4126), Intercept2 .4678
+  const prep = r.coefficients.find((c) => c.term.startsWith('prep'))!;
+  const ldose = r.coefficients.find((c) => c.term === 'ldose')!;
+  near('Prep stand', -prep.est, -0.5675, 5e-5);
+  near('Prep stand SE', prep.se, 0.1259, 5e-5);
+  near('LDose', -ldose.est, -2.3721, 5e-5);
+  near('LDose SE', ldose.se, 0.2949, 5e-5);
+  expect(r.thresholds).toHaveLength(2);
+  near('Intercept', r.thresholds[0].est, 3.4148, 5e-5);
+  near('Intercept SE', r.thresholds[0].se, 0.4126, 5e-5);
+  near('Intercept2', r.thresholds[1].est - r.thresholds[0].est, 0.4678, 5e-5);
+  near('log likelihood', r.fit.logLik, -346.306141, 5e-7);
 }, 600_000);

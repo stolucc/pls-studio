@@ -2007,6 +2007,20 @@ describe('lavaan options taken from Mplus defaults', () => {
         /MIIV-2SLS has its own standard errors/.test(e),
       ),
     ).toBe(true);
+    // the expected information chosen explicitly (absent: lavaan's default, the observed under FIML)
+    expect(toSpec({ ...m, information: 'expected' }).information).toBe('expected');
+    expect(
+      parseProject(
+        serializeProject({ ...m, information: 'expected' }, DEFAULT_SETTINGS, null, null),
+      ).model.information,
+    ).toBe('expected');
+    expect(errors({ ...m, information: 'expected' })).toEqual([]);
+    expect(errors({ ...m, information: 'expected' }, { engine: 'builtin' })).toEqual([]);
+    expect(
+      errors({ ...m, information: 'expected' }, { estimator: '2SLS' }).some((e) =>
+        /MIIV-2SLS has its own standard errors/.test(e),
+      ),
+    ).toBe(true);
   });
 
   it('WLSMV standard errors and test statistic: Mplus’s standard errors by default, lavaan 0.7’s or Mplus’s χ² on request', () => {

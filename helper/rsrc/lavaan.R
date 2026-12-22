@@ -1609,10 +1609,11 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     if (!matrix_input) stop("sample.cov.rescale applies to covariance-matrix input.")
     extra <- paste0(extra, ", sample.cov.rescale = FALSE")
   }
-  # Standard errors from the observed information (the Hessian; Mplus's default for ML) instead of lavaan's expected information.
+  # Standard errors from the observed information (the Hessian; Mplus's default for ML) or the expected, as chosen;
+  # absent: lavaan's default (the expected, the observed with missing = "ml").
   if (!is.null(req$model$information)) {
-    if (!identical(req$model$information, "observed")) stop("Invalid information in the request.")
-    extra <- paste0(extra, ", information = \"observed\"")
+    if (!req$model$information %in% c("observed", "expected")) stop("Invalid information in the request.")
+    extra <- paste0(extra, sprintf(", information = \"%s\"", req$model$information))
   }
   # WLSMV standard errors as Mplus computes them (the default; wlsmvSe = "lavaan" keeps lavaan 0.7's), and the
   # test statistic as Mplus (mimic = "Mplus"): ps_wlsmv_se.
@@ -2521,7 +2522,12 @@ ps_cb <- function(req_json, export = FALSE) {
     }
     # The reliability of the sum of all the factors' indicators under the model (EQS's "reliability coefficient
     # rho", Raykov & Marcoulides 2006, ch. 4): semTools's total omega, with two or more factors.
-    omega_total <- if (no_rel || length(measured) < 2) {
+    # (semTools has no total score of categorical and continuous indicators together: none then)
+    mixed_scales <- !no_rel && local({
+      ord <- lavaan::lavNames(rfit, "ov.ord")
+      length(ord) > 0 && length(setdiff(lavaan::lavNames(rfit, "ov.ind"), ord)) > 0
+    })
+    omega_total <- if (no_rel || length(measured) < 2 || mixed_scales) {
       NULL
     } else {
       ps_try(

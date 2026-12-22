@@ -362,8 +362,12 @@ export interface ModelState {
   bounds?: 'standard' | 'wide';
   /** CB-SEM (lavaan), MLR: the small-sample correction of the sandwich standard errors (information.meat.hc, lavaan 0.7-3) (Troubleshoot tab). */
   meatHc?: 'HC1' | 'HC2' | 'HC3';
-  /** CB-SEM (lavaan): standard errors from the observed information (Mplus's ML default); absent = lavaan's expected information. */
-  information?: 'observed';
+  /**
+   * CB-SEM (lavaan): standard errors from the observed information (the Hessian; Mplus's default for ML) or the
+   * expected; absent: lavaan's default, the expected, but the observed when missing values are fitted by
+   * full-information ML (missing = "ml"; also with complete data).
+   */
+  information?: 'observed' | 'expected';
   /** CB-SEM (lavaan), WLSMV with ordinal indicators: 'lavaan': lavaan 0.7's standard errors (the observed information in the sandwich); absent: Mplus's (classic WLSMV, the expected information; the default, also for projects saved before the option). */
   wlsmvSe?: 'lavaan';
   /**
@@ -2282,7 +2286,9 @@ export function parseModelState(m: unknown): ModelState {
           },
         }
       : {}),
-    ...(m.information === 'observed' ? { information: 'observed' as const } : {}),
+    ...(m.information === 'observed' || m.information === 'expected'
+      ? { information: m.information }
+      : {}),
     ...(m.startValues === 'simple' ? { startValues: 'simple' as const } : {}),
     ...(m.optimizer === 'BFGS' ? { optimizer: 'BFGS' as const } : {}),
     ...(m.bounds === 'standard' || m.bounds === 'wide' ? { bounds: m.bounds } : {}),

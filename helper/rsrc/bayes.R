@@ -1415,7 +1415,7 @@ ps_bsem_inla <- function(s, export) {
           npv,
           npv
         ),
-        sprintf("set.seed(%d)", seed), sprintf("pv <- predict(fit, nsamp = %d)", npv)
+        sprintf("set.seed(%d)", seed), sprintf("pv <- blavaan::predict(fit, nsamp = %d)", npv)
       )
     }
   )

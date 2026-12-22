@@ -75,6 +75,10 @@ describe('EFA design from a project file', () => {
       information: 'observed',
       from: 2,
     });
+    // the expected information chosen explicitly (absent: lavaan's default)
+    expect(parseEfaDesign({ method: 'lavaan', information: 'expected' })!.information).toBe(
+      'expected',
+    );
     const bad = parseEfaDesign({ method: 'lavaan', epsilon: -1, information: 'robust', from: 0 })!;
     expect([bad.epsilon, bad.information, bad.from]).toEqual([undefined, undefined, undefined]);
     expect(parseEfaDesign('nope')).toBeUndefined();

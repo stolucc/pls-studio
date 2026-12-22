@@ -55,6 +55,7 @@ type Result = RocResult & { input: RocInput };
 /** The card's statistically distinct modes (validation/cards.ts). */
 export const ROC_MODES = [
   'ci:delong',
+  'ci:hanley',
   'ci:bootstrap',
   'source:logistic',
   'direction',
@@ -187,9 +188,11 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
           options={
             [
               ['delong', 'DeLong'],
+              ['hanley', 'Hanley & McNeil'],
               ['bootstrap', 'Bootstrap'],
             ] as const
           }
+          hint="DeLong et al. (1988), pROC’s and Stata’s default; Hanley & McNeil (1982), their original formula, with its two pair probabilities counted from the data; or a stratified bootstrap."
         />
         {o.ciMethod === 'bootstrap' && (
           <NumField
@@ -474,7 +477,12 @@ function ComparisonTable({ r, pct }: { r: Result; pct: number }) {
 
 function RocView({ r }: { r: Result }) {
   const pct = Math.round(r.input.confidence * 100);
-  const intervalName = r.ciMethod === 'delong' ? 'DeLong' : `bootstrap, ${r.input.bootN} samples`;
+  const intervalName =
+    r.ciMethod === 'delong'
+      ? 'DeLong'
+      : r.ciMethod === 'hanley'
+        ? 'Hanley & McNeil'
+        : `bootstrap, ${r.input.bootN} samples`;
   const cases = r.levels[1];
   const items: [string, string][] = [
     ['AUC', fmt(r.auc)],
@@ -597,7 +605,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
       predictor: name(raw.predictor),
       predictors: names(raw.predictors),
       direction: oneOf(raw.direction, DIRECTIONS, 'auto'),
-      ciMethod: oneOf(raw.ciMethod, ['delong', 'bootstrap'] as const, 'delong'),
+      ciMethod: oneOf(raw.ciMethod, ['delong', 'bootstrap', 'hanley'] as const, 'delong'),
       bootN: clampNum(raw.bootN, 100, 100000, 2000, true),
       cutpoint: oneOf(raw.cutpoint, ['youden', 'closest.topleft'] as const, 'youden'),
       compare: oneOf(raw.compare, ['none', 'paired', 'groups'] as const, 'none'),

@@ -1049,14 +1049,26 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
               <select
                 id="efa-info"
                 className="select"
-                value={d.information ?? 'expected'}
+                value={d.information ?? 'default'}
                 onChange={(e) =>
-                  setDesign({ information: e.target.value === 'observed' ? 'observed' : undefined })
+                  setDesign({
+                    information:
+                      e.target.value === 'observed' || e.target.value === 'expected'
+                        ? e.target.value
+                        : undefined,
+                  })
                 }
               >
-                <option value="expected">Expected information (lavaan)</option>
+                <option value="default">lavaan’s default</option>
+                <option value="expected">Expected information</option>
                 <option value="observed">Observed information (Mplus)</option>
               </select>
+              <div className="hint">
+                lavaan’s default is the expected information, but the observed when missing values
+                are fitted by full-information ML: only the observed is valid when values are
+                missing at random (Savalei 2010); the expected needs them missing completely at
+                random.
+              </div>
             </div>
           )}
           {d.correlation === 'polychoric' && (

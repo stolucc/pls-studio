@@ -1,0 +1,1602 @@
+// Every option of the discriminant, canonical correlation, loglinear and ARIMA cards reaches R and changes what it
+// computes: each option is flipped on its own and the result, without the fields that only echo the options back,
+// must differ from the base run's. An option the R function silently ignored would leave the result unchanged.
+// Run with npm run test:webr.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseCsv } from '../engine/dataset';
+import { materialise, template } from '../process/templates';
+import { estimateCpaR, type CpaInput } from './cpa';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Dataset, ModelSpec } from '../engine/types';
+import {
+  cancorrR,
+  discrimR,
+  loglinearR,
+  type DiscrimInput,
+  type LoglinearInput,
+} from './multivariate';
+import { arimaR, type ArimaInput } from './timeseries';
+import { regressionR, type RegressionInput } from './regression';
+import { rocR, type RocInput } from './roc';
+import { efaR } from './efa';
+import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
+import { growthR } from './longitudinal';
+import { estimatePlsR, type PlsResultR } from './pls';
+import { bootstrapR } from './analyses';
+import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
+import { DEFAULT_OPTIONS, type BootstrapOptions, type PlsOptions } from '../engine/types';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { DEM_NAMES, makeDemocracyCfaExample } from '../examples/bollen1989';
+import {
+  anovaR,
+  contingencyR,
+  correlationR,
+  manovaR,
+  reliabilityR,
+  ttestR,
+  type AnovaInput,
+  type CorrelationInput,
+  type ReliabilityInput,
+  rmAnovaR,
+  type RmAnovaInput,
+  type TTestInput,
+} from './tests';
+import { RESAMPLING_DEFAULTS } from './resampling';
+import { rCall } from './bridge';
+import { lmmR, type LmmInput } from './mixed';
+import { mtmmR, type MtmmInput } from './validity';
+import { mumlR, type MumlInput } from './muml';
+import { META_METHODS, metaR, type MetaInput } from './meta';
+import type { EmmOptions } from './emm';
+import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
+import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
+
+beforeAll(startTestRuntime);
+afterAll(stopTestRuntime);
+
+/** The result as JSON without the echoed options and the bookkeeping. */
+function computed(r: object, echoed: string[]): string {
+  const drop = new Set([...echoed, 'engine', 'warnings']);
+  return JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => !drop.has(k))));
+}
+
+/** The run, with the option that failed named in its error. */
+async function labelled<T>(label: unknown, p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    throw new Error(`${JSON.stringify(label)}: ${(e as Error).message}`, { cause: e });
+  }
+}
+
+/** A seeded uniform generator (mulberry32), so the data are the same in every run. */
+function uniform(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const normal = (u: () => number) => () =>
+  Math.sqrt(-2 * Math.log(u() + 1e-12)) * Math.cos(2 * Math.PI * u());
+
+// Three groups of unequal size and unequal spread, three predictors.
+function groupsData(): Dataset {
+  const z = normal(uniform(11));
+  const g: number[] = [],
+    x: number[][] = [[], [], []];
+  [30, 50, 70].forEach((n, k) => {
+    for (let i = 0; i < n; i++) {
+      g.push(k + 1);
+      x[0].push(k * 0.8 + (1 + k * 0.5) * z());
+      x[1].push(-k * 0.5 + z());
+      x[2].push(k * 0.3 + (1 + k) * z() + 0.4 * x[0][x[0].length - 1]);
+    }
+  });
+  return { names: ['g', 'x1', 'x2', 'x3'], cols: [g, ...x].map((c) => Float64Array.from(c)) };
+}
+
+describe('every card option reaches R', () => {
+  it('discriminant analysis: priors, rule and leave-one-out', async () => {
+    const d = groupsData();
+    const base: DiscrimInput = {
+      group: 'g',
+      predictors: ['x1', 'x2', 'x3'],
+      priors: 'equal',
+      rule: 'linear',
+      crossValidate: false,
+    };
+    const echoed = ['priors', 'rule', 'crossValidate', 'prior'];
+    const b = computed(await discrimR(d, base), echoed);
+    for (const over of [
+      { priors: 'proportional' },
+      { rule: 'quadratic' },
+      { crossValidate: true },
+    ] as Partial<DiscrimInput>[])
+      expect(
+        computed(await discrimR(d, { ...base, ...over }), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+  }, 300_000);
+
+  it('canonical correlation: the two sets', async () => {
+    const d = groupsData();
+    const b = computed(await cancorrR(d, { set1: ['x1'], set2: ['x2', 'x3'] }), ['set1', 'set2']);
+    const swapped = computed(await cancorrR(d, { set1: ['x1', 'x2'], set2: ['x3'] }), [
+      'set1',
+      'set2',
+    ]);
+    expect(swapped).not.toBe(b);
+  }, 300_000);
+
+  it('loglinear: coding, the added constant and the model', async () => {
+    // a 2 × 2 × 3 table with an A × B association, as counts
+    const counts = [12, 30, 7, 25, 9, 14, 40, 11, 6, 18, 22, 3];
+    const rows: number[][] = [];
+    let i = 0;
+    for (let a = 1; a <= 2; a++)
+      for (let b = 1; b <= 2; b++) for (let c = 1; c <= 3; c++) rows.push([a, b, c, counts[i++]]);
+    const d: Dataset = {
+      names: ['A', 'B', 'C', 'n'],
+      cols: [0, 1, 2, 3].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+    };
+    const base: LoglinearInput = {
+      factors: ['A', 'B', 'C'],
+      count: 'n',
+      model: [['A', 'B'], ['C']],
+      coding: 'effect',
+      delta: 0.5,
+    };
+    const echoed = ['coding', 'delta'];
+    const b = computed(await loglinearR(d, base), echoed);
+    for (const over of [
+      { coding: 'dummy' },
+      { delta: 0 },
+      {
+        model: [
+          ['A', 'B'],
+          ['A', 'C'],
+        ],
+      },
+    ] as Partial<LoglinearInput>[])
+      expect(
+        computed(await loglinearR(d, { ...base, ...over }), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+  }, 300_000);
+
+  it('ARIMA: every model, forecast and diagnostic option', async () => {
+    // a positive, stationary seasonal series (period 4) with a step from t = 60, and the step as an intervention
+    const z = normal(uniform(7));
+    const n = 96;
+    const y: number[] = [],
+      step: number[] = [];
+    let e = 0;
+    for (let t = 0; t < n; t++) {
+      e = 0.6 * e + z();
+      step.push(t >= 60 ? 1 : 0);
+      y.push(50 + 4 * Math.sin((2 * Math.PI * t) / 4) + 3 * step[t] + e);
+    }
+    const d: Dataset = { names: ['y', 'step'], cols: [y, step].map((c) => Float64Array.from(c)) };
+    const base: ArimaInput = {
+      series: 'y',
+      transform: 'none',
+      order: [1, 0, 0],
+      seasonal: [0, 0, 0],
+      period: 4,
+      mean: true,
+      method: 'CSS-ML',
+      interventions: [],
+      h: 8,
+      level: 0.95,
+      backtransform: 'median',
+      lags: 10,
+    };
+    const echoed = [
+      'transform',
+      'order',
+      'seasonal',
+      'period',
+      'mean',
+      'method',
+      'interventions',
+      'backtransform',
+      'level',
+    ];
+    const b = computed(await arimaR(d, base), echoed);
+    const flips: Partial<ArimaInput>[] = [
+      { transform: 'log' },
+      { order: [2, 0, 0] },
+      { seasonal: [1, 0, 0] },
+      { seasonal: [1, 0, 0], period: 8 },
+      { mean: false },
+      { method: 'CSS' },
+      { h: 4 },
+      { level: 0.8 },
+      { lags: 6 },
+    ];
+    for (const over of flips) {
+      const r = computed(await arimaR(d, { ...base, ...over }), echoed);
+      if (over.period) {
+        // the period is compared with the seasonal model that uses it
+        const seasonal = computed(await arimaR(d, { ...base, seasonal: [1, 0, 0] }), echoed);
+        expect(r, 'period').not.toBe(seasonal);
+      } else expect(r, JSON.stringify(over)).not.toBe(b);
+    }
+    // interventions refuse forecasts (their future values are unknown): compared without forecasts
+    const noForecast = computed(await arimaR(d, { ...base, h: 0 }), echoed);
+    expect(
+      computed(await arimaR(d, { ...base, h: 0, interventions: ['step'] }), echoed),
+      'interventions',
+    ).not.toBe(noForecast);
+    // the back-transform matters only for a logged series' forecasts
+    const logged = { ...base, transform: 'log' as const };
+    const median = computed(await arimaR(d, logged), echoed);
+    expect(
+      computed(await arimaR(d, { ...logged, backtransform: 'mean' }), echoed),
+      'backtransform',
+    ).not.toBe(median);
+  }, 600_000);
+
+  // One data set for every family: predictors x1, x2 and a three-level cat, 24 clusters, weights, and an outcome per
+  // family (continuous, binary, successes of trials, counts with extra zeros, ordinal, positive, censored at 0,
+  // survival times with ties and status, three categories).
+  function regressionData(): Dataset {
+    const u = uniform(5),
+      z = normal(uniform(6));
+    const n = 240;
+    const cols: Record<string, number[]> = {};
+    const put = (k: string, v: number) => (cols[k] ??= []).push(v);
+    for (let i = 0; i < n; i++) {
+      const x1 = z(),
+        x2 = z(),
+        cat = 1 + (i % 3),
+        clu = 1 + (i % 24);
+      const eta = 0.5 * x1 - 0.4 * x2 + 0.3 * (cat - 2) + 0.4 * Math.sin(clu);
+      put('x1', x1);
+      put('x2', x2);
+      put('cat', cat);
+      put('clu', clu);
+      put('w', 0.5 + u());
+      put('y', eta + (1 + 0.5 * Math.abs(x1)) * z());
+      put('yb', u() < 1 / (1 + Math.exp(-eta)) ? 1 : 0);
+      put('ntr', 10);
+      put('ysucc', Math.round(10 / (1 + Math.exp(-eta)) + (u() - 0.5)));
+      put('ycount', u() < 0.3 ? 0 : Math.floor(Math.exp(0.5 + 0.4 * eta) * (0.5 + u())));
+      put('yo', Math.max(1, Math.min(4, Math.round(2.5 + eta + z()))));
+      put('yg', Math.exp(1 + 0.3 * eta) * (0.2 - Math.log(u() + 1e-9)));
+      put('ycen', Math.max(0, eta + z()));
+      put('time', Math.ceil(10 * Math.exp(-0.5 * eta) * -Math.log(u() + 1e-9)));
+      put('status', u() < 0.75 ? 1 : 0);
+      put('ym', 1 + (Math.floor(u() * 2.999 + (eta > 0 ? 0.4 : 0)) % 3));
+    }
+    const names = Object.keys(cols);
+    return { names, cols: names.map((k) => Float64Array.from(cols[k])) };
+  }
+  const reg = (over: Partial<RegressionInput>): RegressionInput => ({
+    outcome: 'y',
+    predictors: ['x1', 'x2', 'cat'],
+    categorical: ['cat'],
+    interactions: [],
+    family: 'gaussian',
+    link: 'identity',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+    ...over,
+  });
+  const regEchoed = [
+    'family',
+    'link',
+    'dispersion',
+    'se',
+    'censoring',
+    'inflated',
+    'reference',
+    'ties',
+    'zeroModel',
+    'zeroPart',
+    'confidence',
+    'seVcov',
+    'seName',
+  ];
+  /** Each flip against its base, by family. */
+  const REG_FLIPS: [string, Partial<RegressionInput>, Partial<RegressionInput>[]][] = [
+    [
+      'gaussian',
+      {},
+      [
+        { se: 'HC0' },
+        { se: 'HC3' },
+        { se: 'cluster', cluster: 'clu' },
+        { confidence: 0.9 },
+        { weights: 'w' },
+        { categorical: [] },
+        { interactions: [['x1', 'x2']] },
+        { blocks: [['clu']] },
+        { caseDiagnostics: true },
+        { commonality: true },
+        { collinearity: true },
+        { randomSlope: 'x1' },
+      ],
+    ],
+    [
+      'binomial',
+      { outcome: 'yb', family: 'binomial', link: 'logit' },
+      [{ link: 'probit' }, { link: 'cloglog' }],
+    ],
+    [
+      'binomial trials',
+      { outcome: 'ysucc', family: 'binomial', link: 'logit', trials: 'ntr' },
+      [{ link: 'probit' }],
+    ],
+    [
+      'poisson',
+      { outcome: 'ycount', family: 'poisson', link: 'log' },
+      [
+        { inflated: true },
+        { zeroModel: 'zeroinfl', zeroPart: 'same' },
+        { zeroModel: 'hurdle', zeroPart: 'same' },
+      ],
+    ],
+    [
+      'zero part',
+      {
+        outcome: 'ycount',
+        family: 'poisson',
+        link: 'log',
+        zeroModel: 'zeroinfl',
+        zeroPart: 'same',
+      },
+      [{ zeroPart: 'intercept' }, { zeroPart: 'chosen', zeroPredictors: ['x1'] }],
+    ],
+    ['negbin', { outcome: 'ycount', family: 'negbin', link: 'log' }, [{ se: 'HC0' }]],
+    [
+      'gamma',
+      { outcome: 'yg', family: 'gamma', link: 'inverse' },
+      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],
+    ],
+    [
+      'ordinal',
+      { outcome: 'yo', family: 'ordinal', link: 'logistic', categorical: ['cat'] },
+      [{ link: 'probit' }, { link: 'cloglog' }, { se: 'expected' }],
+    ],
+    [
+      'multinomial',
+      { outcome: 'ym', family: 'multinomial', link: 'logit' },
+      [{ reference: 'last' }],
+    ],
+    [
+      'censored',
+      { outcome: 'ycen', family: 'censored', link: 'identity' },
+      [{ censoring: 'above' }, { inflated: true }],
+    ],
+    [
+      'survival',
+      { outcome: 'time', family: 'survival', link: 'identity', status: 'status' },
+      [{ ties: 'breslow' }, { ties: 'exact' }, { statusCensored: true }, { cuts: [5, 15] }],
+    ],
+  ];
+  it.each(REG_FLIPS)(
+    'regression, %s: each option changes the result',
+    async (_name, baseOver, flips) => {
+      const d = regressionData();
+      const base = reg(baseOver);
+      const b = computed(await regressionR(d, base), regEchoed);
+      for (const over of flips) {
+        const r = await regressionR(d, { ...base, ...over });
+        expect(computed(r, regEchoed), JSON.stringify(over)).not.toBe(b);
+      }
+    },
+    900_000,
+  );
+
+  it('regression, binomial: counts without their trials are refused with a plain message', async () => {
+    const d = regressionData();
+    await expect(
+      regressionR(d, reg({ outcome: 'ysucc', family: 'binomial', link: 'logit' })),
+    ).rejects.toThrow(
+      'A logistic model needs a 0/1 outcome: "ysucc" runs from 1 to 9. For counts of successes, choose the column with the number of trials.',
+    );
+  }, 300_000);
+
+  it('ROC: direction, positive value, interval, cut-point, comparisons and partial AUC', async () => {
+    const d = regressionData();
+    const base: RocInput = {
+      response: 'yb',
+      positive: 1,
+      source: 'column',
+      predictor: 'x1',
+      predictors: ['x1', 'x2'],
+      direction: 'auto',
+      ciMethod: 'delong',
+      bootN: 200,
+      cutpoint: 'youden',
+      compare: 'none',
+      predictor2: '',
+      group: '',
+      pauc: null,
+      seed: 1,
+      confidence: 0.95,
+    };
+    const echoed = [
+      'direction',
+      'ciMethod',
+      'cutpoint',
+      'compare',
+      'confidence',
+      'positive',
+      'source',
+    ];
+    const b = computed(await rocR(d, base), echoed);
+    const flips: Partial<RocInput>[] = [
+      { positive: 0 },
+      { direction: '>' },
+      { ciMethod: 'hanley' },
+      { ciMethod: 'bootstrap' },
+      { cutpoint: 'closest.topleft' },
+      { compare: 'paired', predictor2: 'x2' },
+      { compare: 'groups', group: 'status' },
+      { source: 'logistic', predictors: ['x1', 'x2'] },
+      { pauc: { focus: 'specificity', from: 0.8, to: 1, correct: false } },
+      { confidence: 0.9 },
+    ];
+    for (const over of flips)
+      expect(computed(await rocR(d, { ...base, ...over }), echoed), JSON.stringify(over)).not.toBe(
+        b,
+      );
+    const partial = {
+      ...base,
+      pauc: { focus: 'specificity' as const, from: 0.8, to: 1, correct: false },
+    };
+    const p = computed(await rocR(d, partial), echoed);
+    for (const over of [
+      { pauc: { ...partial.pauc, correct: true } },
+      { pauc: { ...partial.pauc, focus: 'sensitivity' as const } },
+      { pauc: { ...partial.pauc, from: 0.9 } },
+    ])
+      expect(
+        computed(await rocR(d, { ...partial, ...over }), echoed),
+        JSON.stringify(over),
+      ).not.toBe(p);
+    // the bootstrap's own settings
+    const boot = { ...base, ciMethod: 'bootstrap' as const };
+    const bb = computed(await rocR(d, boot), echoed);
+    expect(computed(await rocR(d, { ...boot, seed: 2 }), echoed), 'seed').not.toBe(bb);
+    expect(computed(await rocR(d, { ...boot, bootN: 300 }), echoed), 'bootN').not.toBe(bb);
+  }, 900_000);
+
+  it('EFA: extraction, rotation, retention criterion, missing values, correlations and the extra solutions', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'psych', name: 'bfi', na: [] },
+      'psych',
+    );
+    // the first ten items (agreeableness, conscientiousness), with their missing values
+    const items = raw.names.slice(0, 10);
+    const d: Dataset = {
+      names: items,
+      cols: items.map((n) =>
+        Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => (typeof v === 'number' ? v : NaN)),
+      ),
+    };
+    const base: EfaDesign = {
+      ...DEFAULT_EFA,
+      vars: items,
+      criterion: 'fixed',
+      nfactors: 3,
+      parallel: 0,
+    };
+    const echoed = ['method', 'rotation', 'oblique', 'criterion', 'correlation', 'estimator'];
+    const b = computed(await efaR(d, base, 1), echoed);
+    const flips: Partial<EfaDesign>[] = [
+      { method: 'ml' },
+      { method: 'pa' },
+      { method: 'pca' },
+      { method: 'lavaan', rotation: 'geominQ' },
+      { rotation: 'promax' },
+      { rotation: 'geominQ' },
+      { rotation: 'varimax' },
+      { rotation: 'quartimax' },
+      { rotation: 'none' },
+      { nfactors: 2 },
+      { missing: 'listwise' },
+      { correlation: 'polychoric' },
+      { parallel: 20 },
+      { compare: { method: 'ml', rotation: 'varimax' } },
+      { schmid: true },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, efaR(d, { ...base, ...over }, 1)), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // each retention criterion keeps the number of factors it suggests
+    const kaiser = await efaR(d, { ...base, criterion: 'kaiser' }, 1);
+    expect(kaiser.k).toBe(kaiser.kaiser);
+    const map = await efaR(d, { ...base, criterion: 'map' }, 1);
+    expect(map.k).toBe(map.map.suggested);
+    const par = await efaR(d, { ...base, criterion: 'parallel', parallel: 20 }, 1);
+    expect(par.k).toBe(par.parallel!.suggested);
+    // the parallel analysis's seed
+    expect(computed(await efaR(d, { ...base, parallel: 20 }, 2), echoed)).not.toBe(
+      computed(await efaR(d, { ...base, parallel: 20 }, 1), echoed),
+    );
+    // the SAS and SPSS convention (principal axis, varimax)
+    const pa = { ...base, method: 'pa' as const, rotation: 'varimax' as const };
+    expect(computed(await efaR(d, { ...pa, convention: 'SAS' }, 1), echoed), 'convention').not.toBe(
+      computed(await efaR(d, pa, 1), echoed),
+    );
+    // the lavaan extraction's own options
+    const lav = { ...base, method: 'lavaan' as const, rotation: 'geominQ' as const };
+    const lb = computed(await efaR(d, lav, 1), echoed);
+    for (const over of [
+      { epsilon: 0.01 },
+      { information: 'expected' as const },
+      { from: 2 },
+      { rotation: 'bigeomin' as const, from: 2 },
+    ])
+      expect(
+        computed(await efaR(d, { ...lav, ...over }, 1), echoed),
+        JSON.stringify(over),
+      ).not.toBe(lb);
+    // with missing values fitted by full-information ML, lavaan's default is the observed information
+    expect(
+      computed(await efaR(d, { ...lav, information: 'observed' }, 1), echoed),
+      'observed = default',
+    ).toBe(lb);
+    // with complete cases, the default is the expected
+    const lw = { ...lav, missing: 'listwise' as const };
+    const lwb = computed(await efaR(d, lw, 1), echoed);
+    expect(
+      computed(await efaR(d, { ...lw, information: 'observed' }, 1), echoed),
+      'listwise observed',
+    ).not.toBe(lwb);
+    expect(
+      computed(await efaR(d, { ...lw, information: 'expected' }, 1), echoed),
+      'listwise expected',
+    ).toBe(lwb);
+    const wlsmv = { ...lav, correlation: 'polychoric' as const };
+    const wb = computed(await efaR(d, wlsmv, 1), echoed);
+    for (const over of [{ wlsmvSe: 'lavaan' as const }, { mimic: 'Mplus' as const }])
+      expect(
+        computed(await efaR(d, { ...wlsmv, ...over }, 1), echoed),
+        JSON.stringify(over),
+      ).not.toBe(wb);
+  }, 1_200_000);
+
+  const RES = { ...RESAMPLING_DEFAULTS, resamples: 199 };
+
+  it('t-tests: every option of the one-sample, paired and independent tests', async () => {
+    const d = regressionData();
+    const base: TTestInput = {
+      type: 'independent',
+      vars: ['y', 'x1'],
+      pairs: [],
+      group: 'status',
+      testValue: 0,
+      student: true,
+      welch: true,
+      rank: true,
+      alternative: 'two.sided',
+      confidence: 0.95,
+    };
+    const echoed = ['type', 'alternative', 'confidence', 'rankP', 'leveneCenter'];
+    const b = computed(await ttestR(d, base), echoed);
+    const flips: Partial<TTestInput>[] = [
+      { student: false },
+      { welch: false },
+      { rank: false },
+      { rankP: 'normal' },
+      { rankP: 'exact' },
+      { rankCi: true },
+      { leveneCenter: 'mean' },
+      { alternative: 'greater' },
+      { alternative: 'less' },
+      { confidence: 0.9 },
+      { effectSizes: true },
+      { tost: { low: -0.2, high: 0.2, units: 'smd' } },
+      { tost: { low: -0.2, high: 0.2, units: 'raw' } },
+      { resampling: { ...RES, trimmed: true } },
+      { resampling: { ...RES, bootstrap: true } },
+      { resampling: { ...RES, permutation: true } },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, ttestR(d, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const tr = { ...base, resampling: { ...RES, trimmed: true } };
+    expect(
+      computed(
+        await ttestR(d, { ...base, resampling: { ...RES, trimmed: true, trim: 0.1 } }),
+        echoed,
+      ),
+      'trim',
+    ).not.toBe(computed(await ttestR(d, tr), echoed));
+    const one = { ...base, type: 'one' as const, group: '' };
+    expect(computed(await ttestR(d, { ...one, testValue: 0.5 }), echoed), 'testValue').not.toBe(
+      computed(await ttestR(d, one), echoed),
+    );
+    const paired = {
+      ...base,
+      type: 'paired' as const,
+      group: '',
+      vars: [],
+      pairs: [['y', 'x1']] as [string, string][],
+    };
+    const pb = computed(await ttestR(d, paired), echoed);
+    for (const over of [
+      { rankP: 'normal' as const },
+      { alternative: 'less' as const },
+      { effectSizes: true },
+    ])
+      expect(
+        computed(await labelled(over, ttestR(d, { ...paired, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(pb);
+  }, 900_000);
+
+  it('ANOVA: sums of squares, covariates, interactions, adjustments and the tests offered', async () => {
+    const d = regressionData();
+    const base: AnovaInput = {
+      dependent: 'y',
+      factors: ['cat', 'status'],
+      covariates: [],
+      ssType: 'I',
+      interactions: true,
+      confidence: 0.95,
+    };
+    const echoed = ['ssType', 'confidence', 'adjust', 'leveneCenter'];
+    const b = computed(await anovaR(d, base), echoed);
+    const flips: Partial<AnovaInput>[] = [
+      { ssType: 'III' },
+      { interactions: false },
+      { covariates: ['x1'] },
+      { effectSizes: true },
+      { leveneCenter: 'mean' },
+      {
+        emm: {
+          terms: [['cat']],
+          posthoc: [['cat']],
+          adjust: ['tukey'],
+          gamesHowell: true,
+          simple: null,
+          contrasts: [],
+          plot: null,
+          df: 'kenward-roger',
+        } as never,
+      },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, anovaR(d, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // one factor: the rank tests and the robust and resampling options
+    const one = { ...base, factors: ['cat'], interactions: false };
+    const ob = computed(await anovaR(d, one), echoed);
+    for (const over of [
+      // (the level reaches Tukey's intervals, effect sizes and marginal means: Tukey's with one factor)
+      { confidence: 0.9 },
+      // (Dunn's comparisons, with one factor)
+      { adjust: 'bonferroni' },
+      { adjust: 'BH' },
+      { kruskalExact: true },
+      { jonckheere: 'decreasing' as const },
+      { resampling: { ...RES, trimmed: true } },
+      { resampling: { ...RES, permutation: true } },
+    ] as Partial<AnovaInput>[])
+      expect(
+        computed(await labelled(over, anovaR(d, { ...one, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(ob);
+    // the two directions of the ordered alternative
+    expect(
+      computed(await anovaR(d, { ...one, jonckheere: 'increasing' }), echoed),
+      'direction',
+    ).not.toBe(computed(await anovaR(d, { ...one, jonckheere: 'decreasing' }), echoed));
+    const perm = { ...one, resampling: { ...RES, permutation: true } };
+    expect(computed(await anovaR(d, { ...perm, seed: 2 }), echoed), 'seed').not.toBe(
+      computed(await anovaR(d, { ...perm, seed: 1 }), echoed),
+    );
+  }, 900_000);
+
+  it('correlation: method, alternative, deletion, interval and the tests offered', async () => {
+    const d = regressionData();
+    // a missing value, so that the deletion matters
+    const x2 = Float64Array.from(d.cols[d.names.indexOf('x2')]);
+    x2[3] = NaN;
+    const dm: Dataset = { ...d, cols: d.cols.map((c, j) => (d.names[j] === 'x2' ? x2 : c)) };
+    const base: CorrelationInput = {
+      vars: ['x1', 'x2', 'y', 'yo'],
+      method: 'pearson',
+      alternative: 'two.sided',
+      deletion: 'pairwise',
+      confidence: 0.95,
+    };
+    const echoed = ['method', 'alternative', 'deletion', 'confidence'];
+    const b = computed(await correlationR(dm, base), echoed);
+    const flips: Partial<CorrelationInput>[] = [
+      { method: 'spearman' },
+      { method: 'kendall' },
+      { method: 'polychoric', vars: ['yo', 'yb', 'status', 'cat'] },
+      { alternative: 'greater' },
+      { deletion: 'listwise' },
+      { confidence: 0.9 },
+      { tostBound: 0.1 },
+      { resampling: { ...RES, bootstrap: true } },
+      { resampling: { ...RES, permutation: true } },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, correlationR(dm, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const sp = { ...base, method: 'spearman' as const };
+    const spb = computed(await correlationR(dm, sp), echoed);
+    for (const over of [{ exact: true }, { spearmanZ: true }])
+      expect(
+        computed(await labelled(over, correlationR(dm, { ...sp, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(spb);
+  }, 900_000);
+
+  it('CB-SEM and growth: the standard errors’ information as chosen, lavaan’s default labelled as it is', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+      'lavaan',
+    );
+    const cols = raw.cols.map((c) =>
+      Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN)),
+    );
+    const d: Dataset = {
+      names: raw.names.map((n) => (/^y[1-8]$/.test(n) ? DEM_NAMES[Number(n.slice(1)) - 1] : n)),
+      cols,
+    };
+    const spec = toSpec(makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model);
+    const ses = async (missing: 'fiml' | 'casewise', information?: 'observed' | 'expected') =>
+      JSON.stringify(
+        (
+          await estimateCbLavaan(d, information ? { ...spec, information } : spec, missing, 'ML')
+        ).estimates.map((e) => e.se),
+      );
+    // FIML (missing = "ml"; here with complete data): lavaan's default is the observed information
+    const fimlDefault = await ses('fiml');
+    expect(await ses('fiml', 'observed'), 'FIML: observed = default').toBe(fimlDefault);
+    expect(await ses('fiml', 'expected'), 'FIML: expected').not.toBe(fimlDefault);
+    // listwise: the expected
+    const lwDefault = await ses('casewise');
+    expect(await ses('casewise', 'expected'), 'listwise: expected = default').toBe(lwDefault);
+    expect(await ses('casewise', 'observed'), 'listwise: observed').not.toBe(lwDefault);
+    // the growth card takes the Model settings' choice, both values
+    const g = (information?: 'observed' | 'expected') =>
+      growthR(d, {
+        measures: DEM_NAMES.slice(0, 4),
+        times: [0, 1, 2, 3],
+        shape: 'linear',
+        covariates: [],
+        estimator: 'ML',
+        missing: 'fiml',
+        ...(information ? { information } : {}),
+      }).then((r) => JSON.stringify(r.estimates));
+    const gDefault = await g();
+    expect(await g('observed'), 'growth: observed = default under FIML').toBe(gDefault);
+    expect(await g('expected'), 'growth: expected').not.toBe(gDefault);
+  }, 900_000);
+
+  /** Three raters' scores 1 to 4 of the same 240 subjects (and two continuous measurements), from the outcome yo. */
+  function ratingsData(): Dataset {
+    const d = regressionData();
+    const yo = d.cols[d.names.indexOf('yo')];
+    const u = uniform(9);
+    const jitter = (v: number) =>
+      Math.max(1, Math.min(4, v + (u() < 0.2 ? (u() < 0.5 ? -1 : 1) : 0)));
+    const r1 = Array.from(yo),
+      r2 = r1.map(jitter),
+      r3 = r1.map(jitter);
+    const m1 = Array.from(d.cols[d.names.indexOf('y')]),
+      m2 = m1.map((v) => v + 0.3 + 0.5 * (u() - 0.5));
+    return {
+      names: ['r1', 'r2', 'r3', 'm1', 'm2', 'x1', 'x2', 'y'],
+      cols: [
+        r1,
+        r2,
+        r3,
+        m1,
+        m2,
+        ...['x1', 'x2', 'y'].map((n) => Array.from(d.cols[d.names.indexOf(n)])),
+      ].map((c) => Float64Array.from(c)),
+    };
+  }
+
+  it('reliability: each coefficient’s options', async () => {
+    const d = ratingsData();
+    const echoed = ['type', 'confidence', 'kappaWeights', 'krippLevel', 'gwetWeights'];
+    const cases: [Partial<ReliabilityInput>, Partial<ReliabilityInput>[]][] = [
+      // (the frequentist scale coefficients have no interval: the level reaches the Bayesian ones)
+      [{ type: 'scale', vars: ['r1', 'r2', 'r3', 'y'] }, [{ vars: ['r1', 'r2', 'r3'] }]],
+      [{ type: 'icc', vars: ['r1', 'r2', 'r3'] }, [{ confidence: 0.9 }]],
+      [
+        { type: 'kappa', vars: ['r1', 'r2'] },
+        [
+          { confidence: 0.9 },
+          { kappaWeights: 'linear' },
+          {
+            kappaWeights: 'custom',
+            weightMatrix: [
+              [0, 1, 3, 3],
+              [1, 0, 1, 3],
+              [3, 1, 0, 1],
+              [3, 3, 1, 0],
+            ],
+          },
+        ],
+      ],
+      // (Fleiss' kappa: z test, no interval)
+      [{ type: 'fleiss', vars: ['r1', 'r2', 'r3'] }, [{ vars: ['r1', 'r2'] }]],
+      [
+        { type: 'kripp', vars: ['r1', 'r2', 'r3'], bootstrap: 200, seed: 1 },
+        [
+          { krippLevel: 'ordinal' },
+          { krippLevel: 'interval' },
+          { bootstrap: 300 },
+          { seed: 2 },
+          { confidence: 0.9 },
+        ],
+      ],
+      [{ type: 'kendallw', vars: ['r1', 'r2', 'r3'] }, [{ vars: ['r1', 'r2'] }]],
+      [
+        { type: 'gwet', vars: ['r1', 'r2', 'r3'] },
+        [
+          { gwetWeights: 'linear' },
+          { gwetWeights: 'quadratic' },
+          { gwetWeights: 'ordinal' },
+          { confidence: 0.9 },
+        ],
+      ],
+      [{ type: 'blandaltman', vars: ['m1', 'm2'] }, [{ limitMultiplier: 2 }, { confidence: 0.9 }]],
+    ];
+    for (const [baseOver, flips] of cases) {
+      const base = { vars: [], confidence: 0.95, ...baseOver } as ReliabilityInput;
+      const b = computed(await labelled(baseOver, reliabilityR(d, base)), echoed);
+      for (const over of flips)
+        expect(
+          computed(
+            await labelled([baseOver.type, over], reliabilityR(d, { ...base, ...over })),
+            echoed,
+          ),
+          `${base.type} ${JSON.stringify(over)}`,
+        ).not.toBe(b);
+    }
+  }, 900_000);
+
+  it('contingency and MANOVA: their options', async () => {
+    const d = regressionData();
+    const base = { rows: 'cat', columns: 'status', counts: '', confidence: 0.95 };
+    const echoed = ['confidence'];
+    const b = computed(await contingencyR(d, base), echoed);
+    expect(
+      computed(await contingencyR(d, { ...base, effectSizes: true }), echoed),
+      'effect sizes',
+    ).not.toBe(b);
+    const es = { ...base, effectSizes: true };
+    expect(
+      computed(await contingencyR(d, { ...es, confidence: 0.9 }), echoed),
+      'confidence',
+    ).not.toBe(computed(await contingencyR(d, es), echoed));
+    const r = ratingsData();
+    const paired = { rows: 'r1', columns: 'r2', counts: '', confidence: 0.95 };
+    expect(computed(await contingencyR(r, { ...paired, paired: true }), echoed), 'paired').not.toBe(
+      computed(await contingencyR(r, paired), echoed),
+    );
+    const mb = { dependents: ['y', 'x1'], factors: ['cat', 'status'], interactions: true };
+    const m = computed(await manovaR(d, mb), ['ssType']);
+    for (const over of [{ ssType: 'III' as const }, { interactions: false }])
+      expect(
+        computed(await manovaR(d, { ...mb, ...over }), ['ssType']),
+        JSON.stringify(over),
+      ).not.toBe(m);
+  }, 900_000);
+
+  it('PLS-SEM: scheme, PLSc, iterations, tolerance, missing values, approach and second-order approach, in both packages', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const full: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    // a few holes, so the missing-value treatments have something to act on
+    const holed: Dataset = {
+      names: full.names,
+      cols: full.cols.map((c, j) =>
+        Float64Array.from(c, (v, i) => ((i * 7 + j * 3) % 41 === 0 ? NaN : v)),
+      ),
+    };
+    const result = (r: PlsResultR) =>
+      JSON.stringify([r.n, r.weights, r.loadings, r.pathCoef, r.rSquared]);
+    const base: PlsOptions = { ...DEFAULT_OPTIONS };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const hoc = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-hoc')!));
+    for (const pkg of ['cSEM', 'seminr'] as const) {
+      const run = (d: Dataset, over: Partial<PlsOptions>, spec = flat) =>
+        labelled({ pkg, ...over }, estimatePlsR(d, spec, { ...base, ...over }, pkg));
+      const b = result(await run(full, {}));
+      const flips: Partial<PlsOptions>[] = [
+        { scheme: 'factor' },
+        { maxIter: 2 },
+        { tolerance: 1e-2 },
+      ];
+      if (pkg === 'seminr')
+        await expect(
+          estimatePlsR(full, flat, { ...base, scheme: 'centroid' }, pkg),
+        ).rejects.toThrow(/seminr offers the path and factor weighting schemes only/);
+      else flips.push({ scheme: 'centroid' });
+      if (pkg === 'cSEM') flips.push({ approach: 'GSCA' }, { approach: 'unit' });
+      // PLSc corrects common factors only: on the composites it rightly changes nothing, so it is flipped on the
+      // same model with its multi-item constructs declared as common factors
+      const factors = {
+        ...flat,
+        constructs: flat.constructs.map((k) =>
+          k.indicators.length > 1 ? { ...k, type: 'factor' as const } : k,
+        ),
+      };
+      expect(
+        result(await run(full, {}, factors)),
+        `${pkg}: composites vs factors, without PLSc`,
+      ).toBe(b);
+      expect(
+        result(await run(full, { consistent: true }, factors)),
+        `${pkg}: PLSc on common factors`,
+      ).not.toBe(b);
+      expect(
+        result(await run(full, { consistent: true })),
+        `${pkg}: PLSc leaves composites alone`,
+      ).toBe(b);
+      for (const over of flips)
+        expect(result(await run(full, over)), JSON.stringify({ pkg, ...over })).not.toBe(b);
+      if (pkg === 'cSEM') {
+        // PCA weights: cSEM 0.7.1 cannot weight a one-indicator construct by PCA, so that is refused plainly; without
+        // the one-item construct (and its paths) PCA gives its own answer
+        await expect(estimatePlsR(full, flat, { ...base, approach: 'PCA' }, pkg)).rejects.toThrow(
+          /Principal component weights need at least two indicators per construct: "Complaints" has one/,
+        );
+        const single = new Set(
+          flat.constructs.filter((k) => k.indicators.length === 1).map((k) => k.name),
+        );
+        const multi = {
+          ...flat,
+          constructs: flat.constructs.filter((k) => !single.has(k.name)),
+          paths: flat.paths.filter((q) => !single.has(q.from) && !single.has(q.to)),
+        };
+        const pm = result(await run(full, {}, multi));
+        expect(result(await run(full, { approach: 'PCA' }, multi)), 'cSEM: PCA').not.toBe(pm);
+      }
+      // missing values: each treatment the package offers gives its own answer on data with holes
+      const mean = result(await run(holed, {}));
+      expect(mean, `${pkg}: holes change the mean-replaced result`).not.toBe(b);
+      expect(result(await run(holed, { missing: 'casewise' })), `${pkg}: casewise`).not.toBe(mean);
+      // second-order approach
+      const hb = result(await run(full, {}, hoc));
+      const approaches =
+        pkg === 'cSEM' ? (['embedded', 'repeated'] as const) : (['repeated'] as const);
+      for (const hocApproach of approaches)
+        expect(
+          result(await run(full, { hocApproach }, hoc)),
+          `${pkg}: second order ${hocApproach}`,
+        ).not.toBe(hb);
+    }
+  }, 1_800_000);
+
+  it('PLS-SEM bootstrap: samples, seed, level, tails, interval and the estimation options, in both packages', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const d: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const stats = (r: { stats: unknown }) => JSON.stringify(r.stats);
+    const boot: BootstrapOptions = { samples: 40, seed: 3, confidence: 0.95 };
+    // (seminr bootstraps in worker processes, which R in the browser cannot start: desktop R only)
+    const pkgs = process.env.PS_NATIVE_R ? (['cSEM', 'seminr'] as const) : (['cSEM'] as const);
+    for (const pkg of pkgs) {
+      const run = (b: Partial<BootstrapOptions>, o: Partial<PlsOptions> = {}) =>
+        labelled(
+          { pkg, ...b, ...o },
+          bootstrapR(
+            d,
+            flat,
+            {
+              kind: 'plsBoot',
+              pkg,
+              options: { ...DEFAULT_OPTIONS, ...o },
+              boot: { ...boot, ...b },
+            },
+            () => 'x',
+          ),
+        );
+      const b0 = stats(await run({}));
+      expect(stats(await run({})), `${pkg}: same seed, same draws`).toBe(b0);
+      const flips: [Partial<BootstrapOptions>, Partial<PlsOptions>][] = [
+        [{ samples: 50 }, {}],
+        [{ seed: 4 }, {}],
+        [{ confidence: 0.9 }, {}],
+        [{ tails: 1 }, {}],
+        [{}, { scheme: 'factor' }],
+      ];
+      if (pkg === 'cSEM')
+        flips.push([{ interval: 'bca' }, {}], [{ interval: 'studentized', samples: 20 }, {}]);
+      else await expect(run({ interval: 'bca' })).rejects.toThrow(/BCa intervals need a jackknife/);
+      for (const [b, o] of flips)
+        expect(stats(await run(b, o)), JSON.stringify({ pkg, ...b, ...o })).not.toBe(b0);
+      // (inadmissible PLSc draws, kept or dropped: bca.webr.test.ts, on a model where many draws are inadmissible)
+    }
+  }, 2_400_000);
+
+  it('CB-SEM: likelihood, baseline, Mplus conventions, mean structure, sandwich corrections, ULS weights, survey design, WLSMV options and the remedies', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+      'lavaan',
+    );
+    const cols = raw.cols.map((c) =>
+      Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN)),
+    );
+    const n = cols[0].length;
+    const u = uniform(21);
+    const names = raw.names.map((nm) =>
+      /^y[1-8]$/.test(nm) ? DEM_NAMES[Number(nm.slice(1)) - 1] : nm,
+    );
+    // survey columns: weights, 15 clusters of 5 in 3 strata
+    const w = Float64Array.from({ length: n }, () => 0.5 + u());
+    const clu = Float64Array.from({ length: n }, (_, i) => Math.floor(i / 5) + 1);
+    const str = Float64Array.from({ length: n }, (_, i) => (Math.floor(i / 5) % 3) + 1);
+    const d: Dataset = { names: [...names, 'w', 'clu', 'str'], cols: [...cols, w, clu, str] };
+    // (the example follows LISREL with the Wishart likelihood: start from lavaan's default, the normal likelihood)
+    const { likelihood: _wishart, ...spec } = toSpec(
+      makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model,
+    );
+    type Est = Parameters<typeof estimateCbLavaan>[3];
+    const fit = (over: Partial<ModelSpec>, est: Est = 'ML') =>
+      labelled({ est, ...over }, estimateCbLavaan(d, { ...spec, ...over }, 'casewise', est));
+    const numbers = (r: Awaited<ReturnType<typeof estimateCbLavaan>>) =>
+      JSON.stringify([r.estimates.map((e) => [e.est, e.se]), r.fit]);
+    const changes = async (
+      est: Est,
+      flips: Partial<ModelSpec>[],
+      base: Partial<ModelSpec> = {},
+    ) => {
+      const b = numbers(await fit(base, est));
+      for (const over of flips)
+        expect(
+          numbers(await fit({ ...base, ...over }, est)),
+          JSON.stringify({ est, ...over }),
+        ).not.toBe(b);
+    };
+    await changes('ML', [{ likelihood: 'wishart' }, { meanStructure: true }]);
+    // the baseline: with exogenous observed variables (error-free single indicators) their covariances stay free
+    // in lavaan's baseline unless the independence model is chosen; a CFA has none, so two are added
+    const k0 = spec.constructs[0];
+    const withX: Partial<ModelSpec> = {
+      constructs: [
+        ...spec.constructs,
+        { ...k0, name: 'X1', indicators: ['x1'] },
+        { ...k0, name: 'X2', indicators: ['x2'] },
+      ],
+      paths: [...spec.paths, { from: 'X1', to: k0.name }, { from: 'X2', to: k0.name }],
+    };
+    const cfi = async (over: Partial<ModelSpec>) => (await fit({ ...withX, ...over })).fit.cfi;
+    expect(await cfi({ baseline: 'independence' }), 'independence baseline').not.toBe(
+      await cfi({}),
+    );
+    // (Mplus's conventions are offered with the robust estimators and WLSMV)
+    await changes('MLM', [{ mimic: 'Mplus' }]);
+    await changes('MLR', [{ mimic: 'Mplus' }]);
+    // (HC2 and HC3 weight by the leverage of the predictors in regression equations: a CFA has none, so they are
+    // checked on the model with paths)
+    await changes('MLR', [{ meatHc: 'HC1' }]);
+    await changes('MLR', [{ meatHc: 'HC1' }, { meatHc: 'HC2' }, { meatHc: 'HC3' }], withX);
+    expect(numbers(await fit({ ...withX, meatHc: 'HC2' }, 'MLR')), 'HC2 and HC3 differ').not.toBe(
+      numbers(await fit({ ...withX, meatHc: 'HC3' }, 'MLR')),
+    );
+    await changes('ULS', [{ ulsWeights: 'lisrel' }]);
+    await changes('MLR', [{ weights: 'w' }, { cluster: 'clu' }]);
+    await changes('MLR', [{ strata: 'str' }], { cluster: 'clu' });
+    // the remedies reach the fit call (on a well-behaved model they find the same optimum)
+    for (const over of [
+      { startValues: 'simple' as const },
+      { optimizer: 'BFGS' as const },
+      { bounds: 'standard' as const },
+      { bounds: 'wide' as const },
+      { positiveVariances: true },
+    ]) {
+      const script = await cbScriptLavaan(d, { ...spec, ...over }, 'casewise', 'ML');
+      expect(script, JSON.stringify(over)).toMatch(
+        /start = "simple"|optim.method = "BFGS"|bounds = "standard"|bounds = "wide"|bounds = "pos.var"/,
+      );
+      await fit(over);
+    }
+    // WLSMV on the indicators cut into four ordered categories
+    const cut = (c: Float64Array) => {
+      const q = [...c].sort((a, b) => a - b);
+      const at = (p: number) => q[Math.floor(p * (q.length - 1))];
+      const [a, b, e] = [at(0.25), at(0.5), at(0.75)];
+      return Float64Array.from(c, (v) => (v <= a ? 1 : v <= b ? 2 : v <= e ? 3 : 4));
+    };
+    const ind = spec.constructs.flatMap((k) => k.indicators);
+    const od: Dataset = {
+      names: d.names,
+      cols: d.cols.map((c, j) => (ind.includes(d.names[j]) ? cut(c) : c)),
+    };
+    const ofit = (over: Partial<ModelSpec>) =>
+      labelled(
+        { WLSMV: true, ...over },
+        estimateCbLavaan(od, { ...spec, ordered: ind, ...over }, 'casewise', 'WLSMV'),
+      );
+    const ob = numbers(await ofit({}));
+    for (const over of [
+      { wlsmvSe: 'lavaan' as const },
+      { wlsmvTest: 'meanVariance' as const },
+      { parameterization: 'theta' as const },
+    ])
+      expect(numbers(await ofit(over)), JSON.stringify(over)).not.toBe(ob);
+  }, 1_800_000);
+
+  it('repeated-measures ANOVA: comparisons, Page’s test, marginal means and their options', async () => {
+    const z = normal(uniform(31));
+    const n = 48;
+    const t: number[][] = [[], [], []];
+    const g: number[] = [],
+      h: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const person = z();
+      g.push((i % 2) + 1);
+      h.push((Math.floor(i / 2) % 2) + 1);
+      t[0].push(person + z() * 0.8);
+      t[1].push(person + 0.3 + (i % 2) * 0.4 + z() * 1.2);
+      t[2].push(person + 0.7 + z());
+    }
+    const d: Dataset = {
+      names: ['t1', 't2', 't3', 'g', 'h'],
+      cols: [...t, g, h].map((c) => Float64Array.from(c)),
+    };
+    const one: RmAnovaInput = { levels: ['t1', 't2', 't3'], factorName: 'time', between: '' };
+    // (page is the option's name and also the result's key: the result's is kept)
+    const res = (r: object) => computed(r, ['adjust', 'confidence']);
+    const b = res(await rmAnovaR(d, one));
+    for (const over of [
+      { adjust: 'bonferroni' as const },
+      { adjust: 'BH' as const },
+      { page: 'increasing' as const },
+    ])
+      expect(
+        res(await labelled(over, rmAnovaR(d, { ...one, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    expect(res(await rmAnovaR(d, { ...one, page: 'decreasing' })), 'Page decreasing').not.toBe(
+      res(await rmAnovaR(d, { ...one, page: 'increasing' })),
+    );
+    // marginal means: level, adjustment, simple effects and contrasts
+    const emm: EmmOptions = {
+      terms: [['time'], ['g', 'time']],
+      posthoc: [['time']],
+      adjust: ['tukey'],
+      gamesHowell: false,
+      simple: null,
+      contrasts: [],
+      plot: null,
+      df: 'kenward-roger',
+    };
+    const mixed: RmAnovaInput = { ...one, between: 'g', emm };
+    const eb = res(await rmAnovaR(d, mixed));
+    for (const over of [
+      { confidence: 0.9 },
+      { emm: { ...emm, adjust: ['bonferroni' as const] } },
+      { emm: { ...emm, adjust: ['none' as const] } },
+      { emm: { ...emm, simple: { factor: 'time', by: 'g' } } },
+      {
+        emm: {
+          ...emm,
+          contrasts: [
+            {
+              factor: 'time',
+              type: 'polynomial' as const,
+              reference: 'first' as const,
+              weights: [],
+            },
+          ],
+        },
+      },
+      { moreBetween: ['h'] },
+    ])
+      expect(
+        res(await labelled(over, rmAnovaR(d, { ...mixed, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(eb);
+  }, 900_000);
+
+  it('meta-analysis: estimator, Knapp–Hartung, measure, moderators, three levels, bias, influence, level and given effect sizes', async () => {
+    // metafor's dat.bcg (Colditz et al. 1994): BCG vaccine trials, counts by arm and absolute latitude
+    const bcg = [
+      [4, 119, 11, 128, 44],
+      [6, 300, 29, 274, 55],
+      [3, 228, 11, 209, 42],
+      [62, 13536, 248, 12619, 52],
+      [33, 5036, 47, 5761, 13],
+      [180, 1361, 372, 1079, 44],
+      [8, 2537, 10, 619, 19],
+      [505, 87886, 499, 87892, 13],
+      [29, 7470, 45, 7232, 27],
+      [17, 1699, 65, 1600, 42],
+      [186, 50448, 141, 27197, 18],
+      [5, 2493, 3, 2338, 33],
+      [27, 16886, 29, 17825, 33],
+    ];
+    const col = (k: number) => Float64Array.from(bcg, (r) => r[k]);
+    const d: Dataset = {
+      names: ['tpos', 'tneg', 'cpos', 'cneg', 'ablat', 'zone', 'site'],
+      cols: [
+        col(0),
+        col(1),
+        col(2),
+        col(3),
+        col(4),
+        Float64Array.from(bcg, (r) => (r[4] > 35 ? 2 : 1)),
+        Float64Array.from(bcg, (_, i) => Math.floor(i / 3) + 1),
+      ],
+    };
+    const base: MetaInput = {
+      measure: 'OR',
+      columns: { ai: 'tpos', bi: 'tneg', ci: 'cpos', di: 'cneg' },
+      varType: 'vi',
+      method: 'REML',
+      knha: false,
+      transf: 'none',
+      moderators: [],
+      categorical: [],
+      cluster: '',
+      label: '',
+      bias: false,
+      influence: false,
+      confidence: 0.95,
+    };
+    const res = (r: object) => computed(r, ['method', 'knha', 'confidence', 'measure']);
+    const b = res(await metaR(d, base));
+    const flips: Partial<MetaInput>[] = [
+      ...META_METHODS.map(([m]) => ({ method: m })).filter((o) => o.method !== 'REML'),
+      { knha: true },
+      { confidence: 0.9 },
+      { measure: 'RR' },
+      { measure: 'RD' },
+      { moderators: ['ablat'] },
+      { moderators: ['zone'], categorical: ['zone'] },
+      { cluster: 'site' },
+      { bias: true },
+      { influence: true },
+    ];
+    for (const over of flips)
+      expect(
+        res(await labelled(over, metaR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    expect(
+      res(await metaR(d, { ...base, moderators: ['zone'], categorical: ['zone'] })),
+      'zone as a factor and as a number',
+    ).not.toBe(res(await metaR(d, { ...base, moderators: ['zone'] })));
+    // effect sizes given: variances or standard errors, and the back-transformation
+    const lo = bcg.map(([a, bb, c, dd]) => Math.log((a * dd) / (bb * c)));
+    const v = bcg.map(([a, bb, c, dd]) => 1 / a + 1 / bb + 1 / c + 1 / dd);
+    const g: Dataset = { names: ['yi', 'v'], cols: [Float64Array.from(lo), Float64Array.from(v)] };
+    const gen: MetaInput = { ...base, measure: 'GEN', columns: { yi: 'yi', vi: 'v' } };
+    const gb = res(await metaR(g, gen));
+    // (standard errors: the column under its own role, as the card's picker for it)
+    const se: Dataset = { names: ['yi', 's'], cols: [g.cols[0], Float64Array.from(v, Math.sqrt)] };
+    const bySe = await metaR(se, { ...gen, varType: 'sei', columns: { yi: 'yi', sei: 's' } });
+    const byV = await metaR(g, gen);
+    expect(bySe.pooled!.est, 'standard errors = variances: estimate').toBeCloseTo(
+      byV.pooled!.est,
+      10,
+    );
+    expect(bySe.pooled!.se!, 'standard errors = variances: its SE').toBeCloseTo(
+      byV.pooled!.se!,
+      10,
+    );
+    expect(
+      res(await metaR(g, { ...gen, varType: 'sei', columns: { yi: 'yi', sei: 'v' } })),
+      'variances read as standard errors',
+    ).not.toBe(gb);
+    expect(res(await metaR(g, { ...gen, transf: 'exp' })), 'back-transformation').not.toBe(gb);
+    // given as log odds ratios with their variances, the same as computed from the counts
+    expect((await metaR(g, gen)).pooled?.est ?? null, 'given = computed').toBeCloseTo(
+      (await metaR(d, base)).pooled?.est ?? NaN,
+      10,
+    );
+  }, 900_000);
+
+  it('MTMM and MUML: reference method, method loadings, held residuals, fit convention and the between level', async () => {
+    // three traits by three methods, 300 cases (trait loadings .6, method loadings .4)
+    const z = normal(uniform(41));
+    const n = 300;
+    const names: string[] = [];
+    const cols: number[][] = [];
+    const T = Array.from({ length: n }, () => [z(), z(), z()]);
+    const M = Array.from({ length: n }, () => [z(), z(), z()]);
+    for (let t = 0; t < 3; t++)
+      for (let m = 0; m < 3; m++) {
+        names.push(`t${t + 1}m${m + 1}`);
+        cols.push(
+          T.map((tr, i) => 0.6 * (tr[t] + 0.3 * tr[(t + 1) % 3]) + 0.4 * M[i][m] + 0.6 * z()),
+        );
+      }
+    const d: Dataset = { names, cols: cols.map((c) => Float64Array.from(c)) };
+    const base: MtmmInput = {
+      traits: [0, 1, 2].map((t) => ({
+        name: `T${t + 1}`,
+        indicators: names.filter((x) => x.startsWith(`t${t + 1}`)),
+      })),
+      methods: [0, 1, 2].map((m) => ({
+        name: `M${m + 1}`,
+        indicators: names.filter((x) => x.endsWith(`m${m + 1}`)),
+      })),
+      reference: 'M1',
+      methodLoadings: 'free',
+    };
+    const res = (r: object) =>
+      computed(r, ['reference', 'methodLoadings', 'fitAs', 'zeroResiduals']);
+    const b = res(await mtmmR(d, base));
+    for (const over of [
+      { reference: 'M3' },
+      { methodLoadings: 'fixed' as const },
+      { zeroResiduals: ['t1m1'] },
+      { fitAs: 'mplus' as const },
+    ])
+      expect(
+        res(await labelled(over, mtmmR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // MUML: 60 clusters of 8, two factors within, the between level as factors or saturated
+    const zz = normal(uniform(43));
+    const rows = 480;
+    const cl = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 8) + 1);
+    const cb = Array.from({ length: 60 }, () => [zz(), zz()]);
+    const ind = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'];
+    const fw = Array.from({ length: rows }, () => [zz(), zz()]);
+    const mcols = ind.map((_, k) =>
+      Float64Array.from({ length: rows }, (_, i) => {
+        const f = k < 3 ? 0 : 1;
+        return 0.7 * fw[i][f] + 0.5 * cb[cl[i] - 1][f] + 0.6 * zz();
+      }),
+    );
+    const md: Dataset = { names: [...ind, 'cl'], cols: [...mcols, cl] };
+    const mb: MumlInput = {
+      factors: [
+        { name: 'A', indicators: ['a1', 'a2', 'a3'] },
+        { name: 'B', indicators: ['b1', 'b2', 'b3'] },
+      ],
+      cluster: 'cl',
+      between: 'factors',
+      betweenOf: {},
+    };
+    const mres = (r: object) => computed(r, ['between']);
+    expect(mres(await mumlR(md, { ...mb, between: 'saturated' })), 'between saturated').not.toBe(
+      mres(await mumlR(md, mb)),
+    );
+  }, 900_000);
+
+  it('PROCESS: probing, HC standard errors, bootstrap, level, covariates, missing values, dichotomous Y and counterfactual effects', async () => {
+    const dir = join(__dirname, '..', 'process', '__fixtures__', 'reference');
+    const ref = parseCsv(readFileSync(join(dir, 'data.csv'), 'utf8')).dataset;
+    const at = (nm: string) => ref.cols[ref.names.indexOf(nm)];
+    const roles = { x: 'x', y: 'y', m: ['m1'], w: 'w' };
+    const names = ['x', 'y', 'm1', 'w', 'c1'];
+    const d: Dataset = { names, cols: names.map(at) };
+    const base: CpaInput = {
+      graph: materialise(template(7)!, roles),
+      model: 7,
+      order: ['w', 'z'],
+      variables: names.map((name) => ({ name, indicators: [name] })),
+      covariates: ['c1'],
+      missing: 'casewise',
+      probe: 'percentiles',
+      boot: { samples: 50, seed: 1 },
+      confidence: 0.95,
+    };
+    const res = (r: object) =>
+      computed(r, ['probe', 'hc', 'confidence', 'boot', 'missing', 'covariates']);
+    const run = (over: Partial<CpaInput>, data = d) =>
+      labelled(over, estimateCpaR(data, { ...base, ...over }));
+    const b = res(await run({}));
+    for (const over of [
+      { probe: 'meansd' as const },
+      ...(['HC0', 'HC1', 'HC2', 'HC3', 'HC4'] as const).map((hc) => ({ hc })),
+      { boot: { samples: 60, seed: 1 } },
+      { boot: { samples: 50, seed: 2 } },
+      { confidence: 0.9 },
+      { covariates: [] },
+    ])
+      expect(res(await run(over)), JSON.stringify(over)).not.toBe(b);
+    // missing values: casewise against mean replacement on data with holes
+    const holed: Dataset = {
+      names,
+      cols: d.cols.map((c, j) =>
+        Float64Array.from(c, (v, i) => (j > 0 && (i * 5 + j) % 37 === 0 ? NaN : v)),
+      ),
+    };
+    const hb = res(await run({}, holed));
+    expect(hb, 'holes change the casewise result').not.toBe(b);
+    expect(res(await run({ missing: 'mean' }, holed)), 'mean replacement').not.toBe(hb);
+    // counterfactual effects (model 4 with an X by M interaction) at two pairs of X values
+    const m4 = {
+      graph: materialise(template(4)!, { x: 'x', y: 'y', m: ['m1'] }),
+      model: 4,
+      variables: ['x', 'y', 'm1', 'c1'].map((name) => ({ name, indicators: [name] })),
+    };
+    const cf1 = res(await run({ ...m4, counterfactual: { xref: 0, xcf: 1 } }));
+    expect(
+      res(await run({ ...m4, counterfactual: { xref: -1, xcf: 1 } })),
+      'counterfactual values',
+    ).not.toBe(cf1);
+    // a dichotomous Y: logistic regression of y split at its median
+    const y = at('y');
+    const med = [...y].sort((p, q) => p - q)[Math.floor(y.length / 2)];
+    const by: Dataset = {
+      names,
+      cols: d.cols.map((c, j) =>
+        names[j] === 'y' ? Float64Array.from(c, (v) => (v > med ? 1 : 0)) : c,
+      ),
+    };
+    const lin = res(await run({}, by));
+    expect(res(await run({ binaryY: true }, by)), 'dichotomous Y').not.toBe(lin);
+  }, 1_800_000);
+
+  it('multilevel regression: centring, estimation, slopes, interactions, independence, levels, robust SEs, variance tests, factors and the design effect', async () => {
+    const z = normal(uniform(51));
+    const rows = 600;
+    const school = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 60) + 1);
+    const cls = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 12) + 1);
+    const u0 = Array.from({ length: 50 }, () => z());
+    const u1 = Array.from({ length: 50 }, () => 0.4 * z());
+    const s0 = Array.from({ length: 10 }, () => 0.6 * z());
+    const x1 = Float64Array.from({ length: rows }, (_, i) => z() + 0.3 * u0[cls[i] - 1]);
+    const x2 = Float64Array.from({ length: rows }, () => z());
+    const grp = Float64Array.from({ length: rows }, (_, i) => (i % 3) + 1);
+    const y = Float64Array.from({ length: rows }, (_, i) => {
+      const c = cls[i] - 1;
+      return (
+        u0[c] +
+        s0[school[i] - 1] +
+        (0.5 + u1[c]) * x1[i] +
+        0.3 * x2[i] +
+        0.2 * grp[i] +
+        z() * (1 + 0.3 * (x2[i] > 0 ? 1 : 0))
+      );
+    });
+    const d: Dataset = {
+      names: ['y', 'x1', 'x2', 'grp', 'cls', 'school'],
+      cols: [y, x1, x2, grp, cls, school],
+    };
+    const base: LmmInput = {
+      outcome: 'y',
+      predictors: ['x1', 'x2'],
+      cluster: 'cls',
+      slopes: [],
+      center: 'none',
+      estimation: 'REML',
+    };
+    const res = (r: object) => computed(r, ['center', 'estimation', 'se', 'confidence', 'deff']);
+    const b = res(await lmmR(d, base));
+    for (const over of [
+      { center: 'grand' as const },
+      { center: 'cluster' as const },
+      { estimation: 'ML' as const },
+      { slopes: ['x1'] },
+      { interactions: [['x1', 'x2']] },
+      { levels: [{ cluster: 'school', slopes: [] }] },
+      { factors: ['grp'], predictors: ['x1', 'x2', 'grp'] },
+      { deff: 2 },
+    ])
+      expect(
+        res(await labelled(over, lmmR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const ml = { ...base, estimation: 'ML' as const, slopes: ['x1'] };
+    const mb = res(await lmmR(d, ml));
+    for (const over of [
+      { se: 'robust' as const },
+      { varianceTests: true },
+      { independent: ['x1'] },
+    ])
+      expect(res(await labelled(over, lmmR(d, { ...ml, ...over }))), JSON.stringify(over)).not.toBe(
+        mb,
+      );
+  }, 900_000);
+
+  it('a cSEM model first does not break the calculations after it (cSEM’s predict masks the generic)', async () => {
+    // (one R session serves every calculation: what cSEM attaches stays attached)
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const mobi: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    await estimatePlsR(mobi, flat, { ...DEFAULT_OPTIONS }, 'cSEM');
+    // meta-analysis: predict(res) for the pooled estimate
+    const bcg = [
+      [4, 119, 11, 128],
+      [6, 300, 29, 274],
+      [3, 228, 11, 209],
+      [62, 13536, 248, 12619],
+      [33, 5036, 47, 5761],
+    ];
+    const md: Dataset = {
+      names: ['a', 'b', 'c', 'd'],
+      cols: [0, 1, 2, 3].map((k) => Float64Array.from(bcg, (r) => r[k])),
+    };
+    const meta = await metaR(md, {
+      measure: 'OR',
+      columns: { ai: 'a', bi: 'b', ci: 'c', di: 'd' },
+      varType: 'vi',
+      method: 'REML',
+      knha: false,
+      transf: 'none',
+      moderators: [],
+      categorical: [],
+      cluster: '',
+      label: '',
+      bias: false,
+      influence: false,
+      confidence: 0.95,
+    });
+    expect(Number.isFinite(meta.pooled!.est), 'meta-analysis after cSEM').toBe(true);
+    // ARIMA forecasts: predict(fit, n.ahead)
+    const z = normal(uniform(61));
+    let e = 0;
+    const y = Float64Array.from({ length: 60 }, () => (e = 0.6 * e + z()) + 10);
+    const ar = await arimaR({ names: ['y'], cols: [y] }, {
+      series: 'y',
+      transform: 'none',
+      order: [1, 0, 0],
+      seasonal: [0, 0, 0],
+      period: 4,
+      mean: true,
+      method: 'CSS-ML',
+      interventions: [],
+      h: 4,
+      level: 0.95,
+      backtransform: 'median',
+      lags: 10,
+    } as ArimaInput);
+    expect(JSON.stringify(ar), 'ARIMA forecasts after cSEM').toContain('forecast');
+    // regression: the ordinal model's probability curves and the zero-inflated model's expected zeros
+    const d = regressionData();
+    await regressionR(d, reg({ outcome: 'yo', family: 'ordinal', link: 'logistic' }));
+    await regressionR(
+      d,
+      reg({
+        outcome: 'ycount',
+        family: 'poisson',
+        link: 'log',
+        zeroModel: 'zeroinfl',
+        zeroPart: 'same',
+      }),
+    );
+  }, 900_000);
+});

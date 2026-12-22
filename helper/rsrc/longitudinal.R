@@ -20,14 +20,15 @@ ps_long_options <- function(req, what = "Longitudinal models") {
   if (!est %in% c("ML", "MLR")) stop(sprintf("%s use the ML or MLR estimator.", what))
   # (fiml: lavaan handles the missing values (FIML, pairwise, two-stage), so no rows are dropped beforehand)
   info <- req$information
-  if (!is.null(info) && !(identical(info, "observed") && est == "ML")) {
-    stop("Invalid information in the request: observed information is an option for ML.")
+  if (!is.null(info) && !(info %in% c("observed", "expected") && est == "ML")) {
+    stop("Invalid information in the request: the observed or expected information is an option for ML.")
   }
-  # (`extra`: the further lavaan arguments of the call: standard errors from the observed information, as Mplus)
+  # (`extra`: the further lavaan arguments of the call: standard errors from the information chosen (observed: as
+  # Mplus); absent: lavaan's default, the observed with FIML)
   list(
     est = est,
     fiml = !is.null(PS_LAVAAN_MISSING[[req$missing %||% ""]]),
-    extra = if (!is.null(info)) ", information = \"observed\"" else ""
+    extra = if (!is.null(info)) sprintf(", information = \"%s\"", info) else ""
   )
 }
 
@@ -683,7 +684,7 @@ ps_tvem <- function(req_json, export = FALSE) {
     "# Standard errors: sandwich clustered by subject around the smoothing-corrected covariance (Vc), as the tvem",
     "# package computes them: the working variance of the scores is var() of the residuals (tvem's working_sigsqd),",
     "# not mgcv's scale estimate (RSS / (n - edf)), which makes them larger by about (n - 1) / (n - edf).",
-    "X <- predict(fit, type = \"lpmatrix\")",
+    "X <- stats::predict(fit, type = \"lpmatrix\")",
     "e <- fit$y - fitted(fit)",
     "scores <- rowsum(X * (e / var(e)), cluster)",
     "V <- fit$Vc %*% crossprod(scores) %*% fit$Vc",
@@ -692,7 +693,7 @@ ps_tvem <- function(req_json, export = FALSE) {
     "at <- data[rep(1, 100), ]",
     sprintf("at[[%s]] <- grid", ps_q(tt)),
     sprintf("at[, %s] <- 1", ps_q(x)),
-    "G <- predict(fit, newdata = at, type = \"lpmatrix\")",
+    "G <- stats::predict(fit, newdata = at, type = \"lpmatrix\")",
     "term <- sub(\"[.][0-9]+$\", \"\", colnames(G))",
     "curve <- function(cols) {",
     "  est <- drop(G[, cols, drop = FALSE] %*% coef(fit)[cols])",

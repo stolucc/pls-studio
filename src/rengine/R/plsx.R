@@ -45,7 +45,7 @@ ps_pls_predict <- function(req_json, export = FALSE) {
     "# regression of each endogenous indicator on all exogenous indicators (LM). Q2_predict > 0: better than the training means.",
     "# Each repetition with its own seed (cSEM's .r > 1 cannot be made reproducible); the metrics are averaged.",
     sprintf(
-      "runs <- lapply(seq_len(%d), function(k) predict(fit, .benchmark = \"lm\", .cv_folds = %d, .r = 1, .seed = %d + k, .handle_inadmissibles = \"ignore\")$Prediction_metrics)",
+      "runs <- lapply(seq_len(%d), function(k) cSEM::predict(fit, .benchmark = \"lm\", .cv_folds = %d, .r = 1, .seed = %d + k, .handle_inadmissibles = \"ignore\")$Prediction_metrics)",
       reps,
       folds,
       seed

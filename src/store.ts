@@ -223,7 +223,7 @@ export interface State {
   /** CB-SEM with ordinal indicators: the theta parameterisation (residual variances) instead of delta (scale factors). */
   setParameterization: (p: 'theta' | null) => void;
   /** CB-SEM: standard errors from the observed information, or lavaan's default (null). */
-  setInformation: (information: 'observed' | null) => void;
+  setInformation: (information: 'observed' | 'expected' | null) => void;
   /** CB-SEM, WLSMV: lavaan 0.7's standard errors ('lavaan'), or Mplus's (null, the default). */
   setWlsmvSe: (se: 'lavaan' | null) => void;
   /** CB-SEM, WLSMV: Mplus 5's mean- and variance-adjusted test with estimated df, or the default (null). */

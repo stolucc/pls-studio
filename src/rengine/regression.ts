@@ -27,8 +27,13 @@ export interface RegressionInput {
   categorical: string[];
   interactions: string[][];
   family: Family;
-  /** binomial: logit, probit, cloglog; ordinal: logistic, probit, cloglog. */
+  /** binomial: logit, probit, cloglog; ordinal: logistic, probit, cloglog; gamma: inverse (also sent as logit), log, identity. */
   link: string;
+  /**
+   * gamma: the dispersion from the Pearson residuals (glm's; absent) or by maximum likelihood (the shape's ML
+   * estimate, as SAS PROC GENMOD), which changes the standard errors and the log-likelihood.
+   */
+  dispersion?: 'pearson' | 'ml';
   /** binomial counts: the number of trials per row (the outcome is the number of successes). */
   trials: string;
   /** Frequency weights. */
@@ -37,7 +42,7 @@ export interface RegressionInput {
    * HC0: White's sandwich (Mplus MLR); HC3: the leverage-corrected one (small samples); observed: binomial models,
    * the observed rather than the expected information (SAS's Newton–Raphson; differs for probit and cloglog).
    */
-  se: 'model' | 'HC0' | 'HC3' | 'cluster' | 'observed';
+  se: 'model' | 'HC0' | 'HC3' | 'cluster' | 'observed' | 'expected';
   cluster: string;
   confidence: number;
   /** censored: censored from below (at the lowest value) or above (at the highest). */
@@ -185,6 +190,9 @@ export interface RegressionResult {
     dispersion?: number;
     theta?: number;
     thetaSe?: number;
+    /** gamma with the dispersion by maximum likelihood: the shape (SAS's scale) and its standard error. */
+    gammaShape?: number;
+    gammaShapeSe?: number;
     /** censored: the residual variance and its standard error (delta method), as Mplus prints it; the censored, zero and event counts. */
     residualVariance?: number;
     residualVarianceSe?: number;
@@ -293,6 +301,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     ...(linear && i.collinearity ? { collinearity: true } : {}),
     cluster,
     status,
+    dispersion: i.family === 'gamma' && i.dispersion === 'ml' ? 'ml' : 'pearson',
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
     ties: i.family === 'survival' && !(i.cuts ?? []).length ? (i.ties ?? 'efron') : 'efron',
     categories,

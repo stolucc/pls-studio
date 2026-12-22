@@ -69,6 +69,12 @@ export const PINNED_FILES: Record<string, { url: string; bytes: number; sha256: 
     bytes: 105681,
     sha256: '9d3c2904bcbfb8784ffb99a1d58eb1b17bbba7a41dd73982dbbd703b8fbd15e0',
   },
+  // Keith, Multiple Regression and Beyond (3rd ed.): the author's archive of the data for the appendices
+  'keith-appendices': {
+    url: 'https://tzkeith.com/wp-content/uploads/2019/01/Data-for-appendices.zip',
+    bytes: 1642544,
+    sha256: 'e62fc93a7f98c5572f65c84370607909a449ca9bb6dbd55010926593223f760b',
+  },
 };
 
 /** The hosts the OSF downloads and their redirects may lead to (osf.io redirects to files.osf.io). */

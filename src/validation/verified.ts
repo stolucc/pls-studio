@@ -374,6 +374,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'efa:pca': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1: Harman’s socioeconomic data, the eigenvalues (8 decimals), the unrotated component pattern, final communalities and the variance of each component, every printed digit; two components kept by the eigenvalues-above-one rule (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'efa:lavaan': {
     verified: [
       {
@@ -1518,6 +1527,155 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors from the expected information (glm’s, the default) or the observed (“Observed information (as SAS)”; SAS’s Newton–Raphson). They agree for the logit link and differ for probit and cloglog: conc .2312 against .2288 here.',
   },
+  'regression:binomial:probit': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 12.3 User’s Guide, PROC PROBIT, Example 75.1 (dosage levels: seven doses, probit of log10 dose): with observed-information standard errors, intercept −1.8127 (.4493; 95% −2.6934 to −.9320), log10(dose) 3.4181 (.7455; 1.9569 to 4.8794), log-likelihood −37.28038802 and the tolerance mean .53032254 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the expected information (glm’s, the default; SAS PROC LOGISTIC’s Fisher scoring) or the observed (“Observed information (as SAS)”; PROC PROBIT’s Newton–Raphson): .7644 against .7455 for the slope here.',
+  },
+  'regression:ordinal': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (cheese tasting; McCullagh & Nelder 1989, p. 175): with expected-information standard errors, the three additive effects (1.6128, 4.9645, 3.3227, signs turned as polr writes the model) and their SEs (.3778, .4741, .4251), all eight intercepts and SEs, −2 log L 711.348 and AIC 733.348 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
+  },
+  'pcor:pearson': {
+    verified: [
+      {
+        citation:
+          'Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C, Figures C.1 and C.6 (SPSS; data from the author’s site): 801 NELS students, the partial correlation of Optimism and Locus of Control controlling for Parent Involvement, SES and Grades .284, and the semipartial correlation with the controls removed from Optimism only .271 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:estimator:2SLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
+  },
+  'builtin:miiv': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
+  },
+  'model:cbsem:estimator:WLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, Table 9.4 (WLS in its ADF form, LISREL VI; the eight democracy indicators of 1960 and 1965 on lavaan’s PoliticalDemocracy, loadings equal over the years, correlated errors): χ² 25.53 on 16 df, the three loadings (1.11, 1.05, 1.16) and eight error variances with their SEs to the printed two decimals; one SE differs in the third decimal (VAR(ε5) .564 against .57) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The weight matrix from fourth-order moments with divisor N (lavaan’s default, which reproduces Bollen’s χ²); Browne’s (1984) unbiased estimator gives 25.36 here and is not offered.',
+  },
+  'regression:gamma': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (201 machine-part lifetimes, two manufacturers, log link): with the dispersion by maximum likelihood, both estimates, SEs, Wald limits and p (.8985), the scale .8275 (.0714), log-likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453, deviance 287.0591 and the likelihood-ratio p (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
+  },
+  'regression:ordinal:probit': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC PROBIT, Example 74.2 (multilevel response, parallel lines): both slopes and SEs, the first intercept and its SE, Intercept2 (the gap between the intercepts) to the printed digit; log likelihood −346.306141 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'builtin:stats': {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook, Tables 1.3.6.7.1, 1.3.6.7.2 and 1.3.6.7.4: t and χ² critical values (upper and lower tails) and normal areas, every printed digit (added 2026-12-22)',
+        test: 'src/engine/statsTables.test.ts',
+      },
+    ],
+  },
+  'regression:zeroinfl': {
+    verified: [
+      {
+        citation:
+          'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997, 915 biochemists): zero-inflated Poisson, every coefficient and SE of both parts to the printed digit (the last digit of a few rows: 1.5e-6), log likelihood, AIC, SBC; zero-inflated negative binomial: count part to 5e-6, α = 1/θ; its zero part within 6e-5, SAS stopping with a gradient of .004 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:gamma:log': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (LINK=LOG): every printed estimate, SE and fit statistic, with the dispersion by maximum likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:compare:paired': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): the ROCCONTRAST against the K-G score, albumin − K-G .0108 (Wald −.1761 to .1976, χ² .0127, p .9102) and total protein − K-G −.0780 (−.2830 to .1271, χ² .5554, p .4561), with each area and its DeLong SE (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:direction': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): low albumin, total protein and K-G values marking the event: the areas .7366, .6478, .7258 and their SEs (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:positive': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): the outcome value 0 chosen as the event (SAS’s EVENT = 0): the areas .7366, .6478, .7258 and their SEs (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:heckman': {
+    verified: [
+      {
+        citation:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5 (Wooldridge’s Example 17.5, MROZ, on sampleSelection’s Mroz87): the two-step heckit, every printed estimate and SE of the probit selection equation and the log(wage) equation (educ .1090655, .0155230), the inverse Mills ratio .03226 (.13362), σ .66363 and ρ .04861 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Two-step (heckit, as Wooldridge) or maximum likelihood (the default). Only the two-step estimates are checked against a printed source here.',
+  },
   'reliability:kappa': {
     verified: [
       {
@@ -1534,6 +1692,43 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Wikipedia, “Fleiss’ kappa”, worked example (retrieved 2026-12-21): 10 subjects rated by 14 raters into 5 categories, κ .210 (P̄ .378, P̄e .213). Conger’s exact κ is not checked: the example gives counts, not which rater gave which rating (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:ci:delong': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1982), Radiology 143: 29–36, Table I (109 CT images rated 1–5), as Stata’s roctab manual prints it for hanley.dta: ROC area .8932, DeLong’s standard error .0307 and 95% interval .83295–.95339 (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:ci:hanley': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1982), the worked example of Table I: standard error .032; Stata’s roctab, option hanley: .0320. Q1 and Q2 are counted from the data as in the paper’s Table II (tied ratings as there), giving .031990; the paper’s approximations Q1 = A/(2 − A), Q2 = 2A²/(1 + A) give .0325 and are not used (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
+  },
+  'roc:cutpoint:youden': {
+    verified: [
+      {
+        citation:
+          'Stata’s roctab detail table for Hanley & McNeil’s Table I: every cut-point’s sensitivity and specificity; Youden’s J is largest at rating ≥ 4 (86.27%, 77.59%) (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:cutpoint:closest.topleft': {
+    verified: [
+      {
+        citation:
+          'Stata’s roctab detail table for Hanley & McNeil’s Table I: the point closest to the top-left corner is rating ≥ 4 (86.27%, 77.59%), from the printed sensitivities and specificities (added 2026-12-21)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
@@ -1968,6 +2163,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Bollen (1989), Structural Equations with Latent Variables, Table 4.3 (union sentiment, LISREL VI on the printed matrix): every GLS estimate to the printed three decimals (φ11 1.014, ψ33 19.343), χ² 1.25 on 3 df; Table 8.3 (the democracy panel, on lavaan’s PoliticalDemocracy): γ11 1.81 (.45), γ21 .72, β21 .80, λ6 2.24, λ7 1.89, χ² 38.6 on 38 df, in lavaan and the built-in engine',
         test: 'src/examples/bollenFit.webr.test.ts',
+      },
+      {
+        citation:
+          'Bollen (1989), Table 9.4 (the eight democracy indicators of 1960 and 1965 on lavaan’s PoliticalDemocracy, loadings equal over the years, correlated errors): χ² 14.31 on 16 df, the three loadings and eight error variances with their SEs to the printed two decimals (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
     alternatives:

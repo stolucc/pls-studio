@@ -20,11 +20,21 @@ ps_regression <- function(req_json, export = FALSE) {
   if (family == "ordinal" && !link %in% c("logistic", "probit", "cloglog")) {
     stop("Invalid link in the request.")
   }
+  # Gamma: glm's inverse link unless chosen (older cards sent "logit", which meant the inverse link)
+  if (family == "gamma") {
+    if (link == "logit") link <- "inverse"
+    if (!link %in% c("inverse", "log", "identity")) stop("Invalid link in the request.")
+  }
+  dispersion <- req$dispersion %||% "pearson"
+  if (!dispersion %in% c("pearson", "ml")) stop("Invalid dispersion choice in the request.")
+  if (dispersion == "ml" && family != "gamma") {
+    stop("The dispersion by maximum likelihood is offered for gamma models.")
+  }
   trials <- req$trials %||% ""
   wcol <- req$weights %||% ""
   cluster <- req$cluster %||% ""
   se <- req$se %||% "model"
-  if (!se %in% c("model", "HC0", "HC3", "cluster", "observed")) {
+  if (!se %in% c("model", "HC0", "HC3", "cluster", "observed", "expected")) {
     stop("Invalid standard-error choice in the request.")
   }
   if (se == "cluster" && !nzchar(cluster)) {
@@ -95,7 +105,10 @@ ps_regression <- function(req_json, export = FALSE) {
   if (se == "observed" && family != "binomial") {
     stop("Standard errors from the observed information are offered for binomial models.")
   }
-  if (se != "model" && family == "ordinal") {
+  if (se == "expected" && family != "ordinal") {
+    stop("Standard errors from the expected information are offered for ordinal models.")
+  }
+  if (!se %in% c("model", "expected") && family == "ordinal") {
     stop("Robust standard errors are available for lm and glm models; ordinal models report their own.")
   }
   if (se %in% c("HC3", "cluster") && zmod) {
@@ -168,6 +181,17 @@ ps_regression <- function(req_json, export = FALSE) {
       sprintf("data$%s <- ps_labelled(data$%s, %s)", v[[y]], v[[y]], ps_q(unlist(levels_of[[y]])))
     )
   }
+  # A numeric outcome of a logistic model without trials: 0/1 (or proportions, with weights as their denominators).
+  if (family == "binomial" && !nzchar(trials) && is.null(levels_of[[y]])) {
+    yv <- fr$data[[v[[y]]]]
+    yv <- yv[!is.na(yv)]
+    if (length(yv) && (min(yv) < 0 || max(yv) > 1)) {
+      stop(sprintf(
+        "A logistic model needs a 0/1 outcome: \"%s\" runs from %s to %s. For counts of successes, choose the column with the number of trials.",
+        y, format(min(yv)), format(max(yv))
+      ))
+    }
+  }
   if (family == "ordinal" && !is.null(levels_of[[y]])) {
     fac_lines <- c(fac_lines, sprintf("data$%s <- factor(data$%s, ordered = TRUE)", v[[y]], v[[y]]))
   }
@@ -228,12 +252,13 @@ ps_regression <- function(req_json, export = FALSE) {
   # maximum likelihood written out, is computed here rather than by sandwich::vcovHC)
   own_hc0 <- se == "HC0" && (family %in% c("negbin", "multinomial") || own || zmod)
   libs <- c(
-    if (family %in% c("negbin", "ordinal")) "MASS",
+    if (family %in% c("negbin", "ordinal") || dispersion == "ml") "MASS",
     if (family == "multinomial") "nnet",
     if (family == "survival" || (family == "censored" && !inflated)) "survival",
     if (zmod) "pscl",
     if (zmod && se == "HC0") "sandwich",
-    if (se != "model" && !zmod && (!own_hc0 || piecewise)) c("sandwich", "lmtest")
+    if (se != "model" && !zmod && (!own_hc0 || piecewise)) c("sandwich", "lmtest"),
+    if (dispersion == "ml" && se == "model") "lmtest"
   )
   # Durbin-Watson test of the residuals of an unweighted lm (lmtest::dwtest refits without weights).
   durbin <- family == "gaussian" && !own && !nzchar(wcol)
@@ -343,14 +368,14 @@ ps_regression <- function(req_json, export = FALSE) {
       "}",
       "vz <- vuong_z(fit, std)",
       "# Zeros: observed, and expected under this model and under the standard one (the sums of the predicted P(y = 0)).",
-      "zeros <- c(observed = sum(fit$y == 0), model = sum(predict(fit, type = \"prob\")[, 1]), standard = sum(predprob(std)[, 1]))"
+      "zeros <- c(observed = sum(fit$y == 0), model = sum(stats::predict(fit, type = \"prob\")[, 1]), standard = sum(predprob(std)[, 1]))"
     )
   } else {
     switch(family,
       gaussian = sprintf("fit <- lm(%s, data = data%s)", fml, w),
       binomial = sprintf("fit <- glm(%s, family = binomial(link = \"%s\"), data = data%s)", fml, link, w),
       poisson = sprintf("fit <- glm(%s, family = poisson, data = data%s)", fml, w),
-      gamma = sprintf("fit <- glm(%s, family = Gamma, data = data%s)", fml, w),
+      gamma = sprintf("fit <- glm(%s, family = Gamma(link = \"%s\"), data = data%s)", fml, link, w),
       negbin = sprintf("fit <- glm.nb(%s, data = data%s)", fml, w),
       ordinal = sprintf("fit <- polr(%s, data = data%s, method = \"%s\", Hess = TRUE)", fml, w, link),
       multinomial = sprintf("fit <- multinom(%s, data = data%s, Hess = TRUE, trace = FALSE)", fml, w),
@@ -398,6 +423,8 @@ ps_regression <- function(req_json, export = FALSE) {
     if (se == "HC0" && !own_hc0) "# Heteroskedasticity-consistent (HC0, White) standard errors: the maximum-likelihood sandwich, as Mplus MLR.\nvc <- vcovHC(fit, type = \"HC0\"); ct <- coeftest(fit, vcov. = vc)",
     if (se == "cluster") sprintf("# Standard errors clustered by %s.\nvc <- vcovCL(fit, cluster = ~%s); ct <- coeftest(fit, vcov. = vc)", ps_comment(cluster), v[[cluster]]),
     if (se == "observed") ps_observed_info_lines(link),
+    if (se == "expected") ps_ordinal_expected_lines(link),
+    if (dispersion == "ml") ps_gamma_ml_lines(se == "model"),
     if (durbin) PS_DURBIN_WATSON_LINES,
     if (length(blocks)) ps_block_lines(c(rhs_first, block_rhs), lhs, w),
     # (standardised coefficients and the part and partial correlations of an unweighted linear model)
@@ -610,7 +637,7 @@ ps_regression <- function(req_json, export = FALSE) {
     )))
   }
   if (family %in% c("ordinal")) {
-    s <- summary(fit)$coefficients
+    s <- if (se == "expected") env$ct_expected else summary(fit)$coefficients
     k <- length(coef(fit))
     for (i in seq_len(nrow(s))) {
       p <- 2 * pnorm(-abs(s[i, 3]))
@@ -664,10 +691,10 @@ ps_regression <- function(req_json, export = FALSE) {
       )
     }
   } else {
-    ct <- if (se == "model") lmtest_free(fit) else env$ct
+    ct <- if (se == "model" && dispersion != "ml") lmtest_free(fit) else env$ct
     # (the interval uses the quantile of the test's distribution: t on the residual df for lm, and for Gamma with its
     # own standard errors, as summary() tests them; coeftest tests a glm with sandwich standard errors by z)
-    tdist <- family == "gaussian" || (family == "gamma" && se == "model")
+    tdist <- family == "gaussian" || (family == "gamma" && se == "model" && dispersion != "ml")
     q <- if (tdist) qt(1 - (1 - conf) / 2, df.residual(fit)) else z
     for (i in seq_len(nrow(ct))) {
       coefs[[length(coefs) + 1]] <- list(
@@ -682,7 +709,7 @@ ps_regression <- function(req_json, export = FALSE) {
       )
     }
   }
-  ll <- as.numeric(logLik(fit))
+  ll <- if (dispersion == "ml") env$loglik_ml else as.numeric(logLik(fit))
   npar <- attr(logLik(fit), "df")
   n <- nrow(env$data)
   # The null model (intercept only) for the likelihood-ratio test and McFadden's pseudo R2.
@@ -722,7 +749,7 @@ ps_regression <- function(req_json, export = FALSE) {
             weights = if (nzchar(wcol)) env$data[[v[[wcol]]]]
           )
         )
-        as.numeric(logLik(nf))
+        if (dispersion == "ml") ps_gamma_ml_loglik(nf) else as.numeric(logLik(nf))
       },
       "The intercept-only model (for the likelihood-ratio test)"
     )
@@ -767,8 +794,9 @@ ps_regression <- function(req_json, export = FALSE) {
   fitv <- list(
     n = n,
     logLik = ll,
-    aic = AIC(fit),
-    bic = BIC(fit),
+    # (with the dispersion by maximum likelihood, from that log-likelihood; otherwise R's own)
+    aic = if (dispersion == "ml") -2 * ll + 2 * npar else AIC(fit),
+    bic = if (dispersion == "ml") -2 * ll + npar * log(nobs(fit)) else BIC(fit),
     npar = npar,
     r2 = if (family == "gaussian") summary(fit)$r.squared else NULL,
     adjR2 = if (family == "gaussian") summary(fit)$adj.r.squared else NULL,
@@ -778,6 +806,9 @@ ps_regression <- function(req_json, export = FALSE) {
     dfResidual = if (inherits(fit, "glm") || inherits(fit, "lm")) df.residual(fit) else NULL,
     dispersion = if (family %in% c("poisson", "binomial") && !zmod) deviance(fit) / df.residual(fit) else NULL,
     theta = if (family == "negbin") unname(fit$theta[1]) else NULL,
+    # (gamma with the dispersion by maximum likelihood: the shape, SAS's scale, and its standard error)
+    gammaShape = if (dispersion == "ml") unname(env$shape$alpha) else NULL,
+    gammaShapeSe = if (dispersion == "ml") unname(env$shape$SE) else NULL,
     # (pscl: theta's standard error by the delta method from log(theta)'s; none with the sandwich, which holds theta fixed)
     thetaSe = theta_se,
     zeros = if (zmod) env$zeros[["observed"]] else NULL,
@@ -859,14 +890,14 @@ ps_regression <- function(req_json, export = FALSE) {
     pred <- ps_try(
       {
         if (family == "multinomial") {
-          p <- predict(fit, nd, type = "probs")
+          p <- stats::predict(fit, nd, type = "probs")
           if (!is.matrix(p)) p <- cbind(1 - p, p, deparse.level = 0)
           list(levels = fit$lev, probs = lapply(seq_len(ncol(p)), function(j) unname(p[, j])))
         } else if (family == "ordinal") {
-          p <- predict(fit, nd, type = "probs")
+          p <- stats::predict(fit, nd, type = "probs")
           list(levels = levels(d[[v[[y]]]]), probs = lapply(seq_len(ncol(p)), function(j) unname(p[, j])))
         } else {
-          list(y = unname(predict(fit, nd, type = "response")))
+          list(y = unname(stats::predict(fit, nd, type = "response")))
         }
       },
       sprintf("The fitted curve over %s", xn)
@@ -1145,6 +1176,69 @@ ps_labelled_lines <- function() {
   c(
     "# A coded column as a factor with its category names (codes 1..k, or a recoded column's sorted values)",
     paste("ps_labelled <-", paste(deparse(ps_labelled, width.cutoff = 120L), collapse = "\n"))
+  )
+}
+
+#' A gamma glm with the dispersion by maximum likelihood, as SAS PROC GENMOD estimates it: the shape's ML estimate
+#' (MASS::gamma.shape), the standard errors with its inverse as the dispersion, and the log-likelihood at it. glm
+#' estimates the dispersion from the Pearson residuals; the coefficients are the same.
+ps_gamma_ml_lines <- function(model_se) {
+  c(
+    "# The dispersion by maximum likelihood (as SAS PROC GENMOD); glm's own is the Pearson estimate.",
+    "shape <- gamma.shape(fit)",
+    if (model_se) c(
+      "vc <- vcov(summary(fit, dispersion = 1 / shape$alpha))",
+      "ct <- coeftest(fit, vcov. = vc, df = Inf)"
+    ),
+    "rate <- shape$alpha / fitted(fit)",
+    "loglik_ml <- sum(fit$prior.weights * dgamma(fit$y, shape = shape$alpha, rate = rate, log = TRUE))"
+  )
+}
+
+#' The log-likelihood of a gamma glm at its ML shape (the intercept-only model's, for the likelihood-ratio test).
+ps_gamma_ml_loglik <- function(f) {
+  a <- MASS::gamma.shape(f)$alpha
+  sum(f$prior.weights * dgamma(f$y, shape = a, rate = a / fitted(f), log = TRUE))
+}
+
+#' Standard errors of an ordinal (polr) model from the expected (Fisher) information, as SAS PROC LOGISTIC reports
+#' them for cumulative models. polr reports the observed information (its Hessian); the two differ for every link.
+#' Each row adds sum_j (dp_j/dθ)(dp_j/dθ)' / p_j, θ being the coefficients and then the thresholds.
+ps_ordinal_expected_lines <- function(link) {
+  cdf <- switch(link,
+    logistic = c("plogis", "dlogis"),
+    probit = c("pnorm", "dnorm"),
+    cloglog = c("function(u) 1 - exp(-exp(u))", "function(u) exp(u - exp(u))"),
+    stop("Invalid link in the request.")
+  )
+  c(
+    "# Standard errors from the expected (Fisher) information, as SAS PROC LOGISTIC reports them for cumulative",
+    "# models; polr's own come from the observed information.",
+    sprintf("cdf <- %s", cdf[1]),
+    sprintf("pdf <- %s", cdf[2]),
+    "mf <- model.frame(fit)",
+    "X <- model.matrix(delete.response(terms(fit)), mf)[, -1, drop = FALSE]",
+    "row_weights <- model.weights(mf)",
+    "if (is.null(row_weights)) row_weights <- rep(1, nrow(X))",
+    "b <- coef(fit)",
+    "zeta <- fit$zeta",
+    "n_cat <- length(zeta) + 1",
+    "info <- matrix(0, length(b) + length(zeta), length(b) + length(zeta))",
+    "for (i in seq_len(nrow(X))) {",
+    "  u <- zeta - sum(X[i, ] * b)",
+    "  p <- diff(c(0, cdf(u), 1))",
+    "  dens <- c(0, pdf(u), 0)",
+    "  # Each category's probability differentiated by the coefficients, then by the thresholds",
+    "  d_coef <- -outer(diff(dens), X[i, ])",
+    "  d_zeta <- matrix(0, n_cat, length(zeta))",
+    "  d_zeta[cbind(seq_along(zeta), seq_along(zeta))] <- pdf(u)",
+    "  d_zeta[cbind(seq_along(zeta) + 1, seq_along(zeta))] <- -pdf(u)",
+    "  D <- cbind(d_coef, d_zeta)",
+    "  info <- info + row_weights[i] * crossprod(D / sqrt(p))",
+    "}",
+    "est <- c(b, zeta)",
+    "se_expected <- sqrt(diag(solve(info)))",
+    "ct_expected <- cbind(Value = est, `Std. Error` = se_expected, `t value` = est / se_expected)"
   )
 }
 

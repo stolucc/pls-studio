@@ -239,6 +239,18 @@ it.each([
   900_000,
 );
 
+it.each([
+  ['log', 'clotting_log'],
+  ['identity', 'clotting_identity'],
+])(
+  'gamma with the %s link on ?glm’s clotting times equals glm(Gamma) natively',
+  async (link, key) => {
+    const r = await sameAsLink('stats-clotting', link, key);
+    expect(r.warnings, r.warnings.join(' | ')).toEqual([]);
+  },
+  900_000,
+);
+
 type PsclRef = {
   coefficients: { term: string; est: number; se: number }[];
   logLik: number;

@@ -422,7 +422,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['datasets-infert', 'mass-birthwt', 'mplus-ex3.5', 'mplus-ex6.19'],
     features: ['rengine/tabachnick::chapter 10'],
   },
-  'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
+  'regression:binomial:probit': {
+    title: 'Binomial, probit link',
+    examples: ['mass-menarche'],
+    features: ['rengine/textbook::Example 75.1'],
+  },
   'regression:binomial:cloglog': {
     title: 'Binomial, complementary log-log link',
     features: ['rengine/regression::cloglog', 'rengine/textbook::Example 39.11'],
@@ -437,11 +441,32 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Negative binomial',
     examples: ['mass-quine', 'mplus-ex3.8part2'],
   },
-  'regression:gamma': { title: 'Gamma', examples: ['stats-clotting'] },
-  'regression:ordinal': { title: 'Ordinal (proportional odds, logit)', examples: ['mass-housing'] },
+  'regression:gamma': {
+    title: 'Gamma',
+    examples: ['stats-clotting'],
+    features: ['rengine/textbook::PROC GENMOD (life data)'],
+  },
+  'regression:gamma:log': {
+    title: 'Gamma, log link',
+    features: [
+      'rengine/regression::on ?glm’s clotting times',
+      'rengine/textbook::PROC GENMOD (life data)',
+    ],
+    note: 'glm(Gamma(link = "log")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
+  'regression:gamma:identity': {
+    title: 'Gamma, identity link',
+    features: ['rengine/regression::on ?glm’s clotting times'],
+    note: 'glm(Gamma(link = "identity")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
+  'regression:ordinal': {
+    title: 'Ordinal (proportional odds, logit)',
+    examples: ['mass-housing'],
+    features: ['rengine/textbook::Example 72.3'],
+  },
   'regression:ordinal:probit': {
     title: 'Ordinal, probit link',
-    features: ['rengine/regression::ordinal'],
+    features: ['rengine/regression::ordinal', 'rengine/textbook::Example 74.2'],
     note: 'MASS::polr(method = "probit") on ?housing (scripts/validation/regression_links.R).',
   },
   'regression:ordinal:cloglog': {
@@ -466,7 +491,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:zeroinfl': {
     title: 'Zero-inflated Poisson / negative binomial (pscl)',
     examples: ['pscl-zinb'],
-    features: ['rengine/regression::pscl'],
+    features: ['rengine/regression::pscl', 'rengine/textbook::COUNTREG'],
   },
   'regression:hurdle': {
     title: 'Hurdle Poisson / negative binomial (pscl)',
@@ -485,7 +510,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['ppcor-help'],
     note: 'Partial and semi-partial correlations against ppcor in desktop R (scripts/validation/regression_extras.R).',
   },
-  'pcor:pearson': { title: 'Pearson partial correlations', features: ['rengine/pcor::pearson'] },
+  'pcor:pearson': {
+    title: 'Pearson partial correlations',
+    features: ['rengine/pcor::pearson', 'rengine/textbook::Keith’s Appendix C'],
+  },
   'pcor:spearman': { title: 'Spearman partial correlations', features: ['rengine/pcor::spearman'] },
   'pcor:kendall': {
     title: 'Kendall partial correlations',
@@ -586,7 +614,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'EFA by lavaan (ML, WLSMV; Mplus-style)',
     examples: ['mplus-ex4.1part1', 'mplus-ex4.2', 'mplus-ex4.7'],
   },
-  'efa:pca': { title: 'Principal components (psych)', features: ['rengine/efa::Harman.5'] },
+  'efa:pca': {
+    title: 'Principal components (psych)',
+    features: ['rengine/efa::Harman.5', 'rengine/textbook::Example 34.1'],
+  },
   'efa:sas': {
     title: 'Principal axis and varimax iterated as SAS and SPSS',
     examples: ['tabachnick-ch13-factor'],
@@ -848,7 +879,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   roc: ex('proc-asah'),
   'roc:ci:delong': {
     title: 'AUC with DeLong’s interval',
-    features: ['rengine/roc::ROC curve of s100b'],
+    features: [
+      'rengine/roc::ROC curve of s100b',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
+  },
+  'roc:ci:hanley': {
+    title: 'AUC with Hanley & McNeil’s standard error',
+    features: ['rengine/textbook::ROC area, DeLong interval and cut-points'],
   },
   'roc:ci:bootstrap': {
     title: 'AUC with a bootstrap interval',
@@ -860,23 +898,35 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:direction': {
     title: 'Low predictor values marking cases (direction)',
-    features: ['rengine/roc::low values mark cases'],
+    features: [
+      'rengine/roc::low values mark cases',
+      'rengine/textbook::ROC contrasts (DeLong et al. 1988)',
+    ],
   },
   'roc:positive': {
     title: 'The outcome value marking cases chosen',
-    features: ['rengine/roc::levels reversed'],
+    features: [
+      'rengine/roc::levels reversed',
+      'rengine/textbook::ROC contrasts (DeLong et al. 1988)',
+    ],
   },
   'roc:cutpoint:youden': {
     title: 'Best cut-point by Youden’s J',
-    features: ['rengine/roc::Youden cut-point'],
+    features: [
+      'rengine/roc::Youden cut-point',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
   },
   'roc:cutpoint:closest.topleft': {
     title: 'Best cut-point closest to the top-left corner',
-    features: ['rengine/roc::closest to the top-left'],
+    features: [
+      'rengine/roc::closest to the top-left',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
   },
   'roc:compare:paired': {
     title: 'DeLong’s paired test of two predictors',
-    features: ['rengine/roc::paired test'],
+    features: ['rengine/roc::paired test', 'rengine/textbook::ROC contrasts (DeLong et al. 1988)'],
   },
   'roc:compare:groups': {
     title: 'DeLong’s unpaired test between two groups',
@@ -1245,7 +1295,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'endo:heckman': {
     title: 'Heckman selection',
     examples: ['sampleselection-mroz'],
-    features: ['rengine/endo::Heckman'],
+    features: ['rengine/endo::Heckman', 'rengine/textbook::Example 17.5'],
   },
   lmm: {
     examples: [
@@ -1540,7 +1590,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:estimator:GLS': {
     title: 'CB-SEM, GLS',
     examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
-    features: ['rengine/lavaan'],
+    features: ['rengine/lavaan', 'rengine/textbook::ADF (WLS) and GLS reproduce Bollen'],
   },
   'model:cbsem:estimator:ULS': {
     title: 'CB-SEM, ULS',
@@ -1585,7 +1635,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
-  'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },
+  'model:cbsem:estimator:WLS': {
+    title: 'CB-SEM, WLS (ADF)',
+    features: ['rengine/adf', 'rengine/textbook::ADF (WLS) and GLS reproduce Bollen'],
+  },
   'model:cbsem:estimator:WLSMV': {
     title: 'CB-SEM, WLSMV (ordinal indicators)',
     examples: ['mplus-ex3.4', 'mplus-ex5.2', 'mplus-ex5.3', 'mplus-ex5.16'],
@@ -1593,7 +1646,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:estimator:2SLS': {
     title: 'CB-SEM, MIIV-2SLS',
-    features: ['rengine/analyses::reproduces the reference'],
+    features: [
+      'rengine/analyses::reproduces the reference',
+      'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+    ],
   },
   'model:cbsem:estimator:RML': { title: 'CB-SEM, robust ML (rsem)', features: ['rengine/rsem'] },
   'model:missing:mean': {
@@ -1737,7 +1793,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:miiv': {
     title: 'Built-in MIIV-2SLS',
-    features: ['engine/validation::miiv_', 'engine/miivVariance'],
+    features: [
+      'engine/validation::miiv_',
+      'engine/miivVariance',
+      'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+    ],
   },
   'builtin:ipma': {
     title: 'Built-in IPMA',
@@ -1790,7 +1850,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'R and built-in simulations agree within Monte Carlo error.',
   },
   'builtin:nonnormal': { title: 'Non-normal data (Vale–Maurelli)', features: ['engine/nonnormal'] },
-  'builtin:stats': { title: 'Distributions (t, χ²)', features: ['engine/stats'] },
+  'builtin:stats': {
+    title: 'Distributions (t, χ²)',
+    features: ['engine/stats', 'engine/statsTables'],
+  },
 };
 
 // The independent verification (verified.ts) on the entries it ticks.

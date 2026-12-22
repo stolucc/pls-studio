@@ -16,7 +16,7 @@ export interface RocInput {
   predictors: string[];
   /** Which values mark cases: auto (pROC decides by the medians), higher (<) or lower (>). */
   direction: 'auto' | '<' | '>';
-  ciMethod: 'delong' | 'bootstrap';
+  ciMethod: 'delong' | 'bootstrap' | 'hanley';
   bootN: number;
   cutpoint: 'youden' | 'closest.topleft';
   compare: 'none' | 'paired' | 'groups';
@@ -52,7 +52,7 @@ export interface RocResult {
   auc: number;
   aucSe: number;
   aucCi: { low: number; high: number };
-  ciMethod: 'delong' | 'bootstrap';
+  ciMethod: 'delong' | 'bootstrap' | 'hanley';
   curve: RocPoints;
   best: RocCut[];
   cutpoint: 'youden' | 'closest.topleft';

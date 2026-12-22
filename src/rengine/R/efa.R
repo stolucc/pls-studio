@@ -86,7 +86,10 @@ ps_efa <- function(req_json, export = FALSE) {
   if (!is.null(eps) && !(is.numeric(eps) && length(eps) == 1 && eps > 0 && eps <= 1)) {
     stop("Invalid geomin epsilon in the request.")
   }
-  observed <- identical(req$information, "observed")
+  info <- req$information
+  if (!is.null(info) && !(identical(info, "observed") || identical(info, "expected"))) {
+    stop("Invalid information in the request.")
+  }
   # WLSMV (polychoric): standard errors as Mplus's (ps_mplus_se_lines), unless wlsmvSe is "lavaan" (lavaan 0.7's
   # observed information in the sandwich).
   if (!is.null(req$wlsmvSe) && !identical(req$wlsmvSe, "lavaan")) {
@@ -159,7 +162,7 @@ ps_efa <- function(req_json, export = FALSE) {
           c("estimator = \"ML\"", "meanstructure = TRUE")
         },
         if (!matrix_input) sprintf("missing = \"%s\"", if (listwise) "listwise" else if (poly) "pairwise" else "ml"),
-        if (observed && !poly) "information = \"observed\"",
+        if (!is.null(info) && !poly) sprintf("information = \"%s\"", info),
         if (mimic) c("mimic = \"Mplus\"", "gamma.vcov.mplus = FALSE"),
         if (mplus_se) "information.bread = \"expected\""
       ), collapse = ", ")
@@ -231,7 +234,9 @@ ps_efa <- function(req_json, export = FALSE) {
         )
       )
     },
-    sprintf("map <- VSS(%s, n = %d, fm = \"%s\"%s, plot = FALSE)$map", src, min(8L, length(v) - 1L), fm, carg),
+    # (Velicer's MAP rests on principal components whatever the extraction; VSS's fm only fits its other indices, and a
+    # factor method fitted with up to 8 factors can fail on few items and take the whole analysis with it: "pc")
+    sprintf("map <- VSS(%s, n = %d, fm = \"pc\"%s, plot = FALSE)$map", src, min(8L, length(v) - 1L), carg),
     sprintf("# The solution: %s, %s, rotation %s.", PS_EFA_METHODS[[method]], what, rotation),
     kline,
     if (criterion != "fixed") sprintf("k <- max(%dL, min(k, ncol(R) - 1L), na.rm = TRUE)", if (lav && rotation %in% c("bigeomin", "biquartimin")) 2L else 1L),

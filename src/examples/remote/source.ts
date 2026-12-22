@@ -469,6 +469,40 @@ export const TABACHNICK_SOURCES: RemoteData[] = [
   TABACHNICK_SCREEN,
 ];
 
+/**
+ * Keith (2019), Multiple Regression and Beyond, 3rd ed.: the data for the appendices, from the author's companion site
+ * (tzkeith.com, “Data Files–Third Edition”). Not redistributed: downloaded when needed, pinned by size and SHA-256.
+ */
+export const KEITH_APPENDICES_ZIP = {
+  key: 'keith-appendices',
+  url: 'https://tzkeith.com/wp-content/uploads/2019/01/Data-for-appendices.zip',
+  bytes: 1642544,
+  sha256: 'e62fc93a7f98c5572f65c84370607909a449ca9bb6dbd55010926593223f760b',
+  page: 'https://tzkeith.com/data-files-2/',
+} as const;
+
+/** One of Keith's SPSS data files for the appendices, read by R. */
+export const keithData = (member: string): RemoteData => ({
+  kind: 'pinnedFile',
+  key: KEITH_APPENDICES_ZIP.key,
+  url: KEITH_APPENDICES_ZIP.url,
+  bytes: KEITH_APPENDICES_ZIP.bytes,
+  sha256: KEITH_APPENDICES_ZIP.sha256,
+  member,
+  names: [],
+  spss: true,
+  file: `keith/${member
+    .replace(/\.sav$/i, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')}.json`,
+  page: KEITH_APPENDICES_ZIP.page,
+});
+
+/** Keith (2019), Appendix C: optimism, locus of control, parent involvement, SES and grades of 801 NELS students. */
+export const KEITH_OPTIMISM = keithData('nels optimism partial 11 item.sav');
+
+export const KEITH_SOURCES: RemoteData[] = [KEITH_OPTIMISM];
+
 /** The Byrne data files the examples use (each from the one pinned archive). */
 /** Chapter 5: the Chinese Beck Depression Inventory II of 486 Hong Kong adolescents (free format, ordinal 0–3). */
 export const BYRNE_BDI = byrneData('bdihk2c2.dat', [
@@ -503,4 +537,5 @@ export const PINNED_SOURCES: RemoteData[] = [
   RELIGION_DATA,
   ...BYRNE_SOURCES,
   ...TABACHNICK_SOURCES,
+  ...KEITH_SOURCES,
 ];

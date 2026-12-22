@@ -53,7 +53,7 @@ const ESTIMATORS: { id: Settings['estimator']; label: string; hint: string }[] =
   {
     id: 'ML',
     label: 'maximum likelihood',
-    hint: 'Normal-theory ML with expected-information standard errors.',
+    hint: 'Normal-theory ML; standard errors from the expected information, or the observed when missing values are fitted by full-information ML (lavaan’s defaults).',
   },
   {
     id: 'MLM',
@@ -577,23 +577,32 @@ export function EstimatorOptions() {
       </div>
       <OrdinalSuggestion disabled={readOnlyChecks} />
       {settings.estimator === 'ML' && (
-        <label className="check" style={{ marginTop: 8 }}>
-          <input
-            type="checkbox"
-            checked={model.information === 'observed'}
+        <div className="field" style={{ marginTop: 8 }}>
+          <label htmlFor="cb-information">Standard errors</label>
+          <select
+            id="cb-information"
+            className="select"
+            value={model.information ?? 'default'}
             disabled={readOnlyChecks}
-            onChange={(e) => setInformation(e.target.checked ? 'observed' : null)}
-          />
-          <span>
-            Standard errors from the observed information
-            <br />
-            <span className="hint">
-              The second derivatives of the log-likelihood at the estimates (lavaan information =
-              “observed”; the default of Mplus for ML) instead of lavaan’s expected information.
-              Estimates and χ² are the same; standard errors differ slightly.
-            </span>
-          </span>
-        </label>
+            onChange={(e) =>
+              setInformation(
+                e.target.value === 'observed' || e.target.value === 'expected'
+                  ? e.target.value
+                  : null,
+              )
+            }
+          >
+            <option value="default">lavaan’s default</option>
+            <option value="expected">Expected information</option>
+            <option value="observed">Observed information (Mplus)</option>
+          </select>
+          <div className="hint">
+            lavaan’s default is the expected information, but the observed (the second derivatives
+            of the log-likelihood) when missing values are fitted by full-information ML, also with
+            complete data: only the observed is valid when values are missing at random (Savalei
+            2010). Estimates and χ² are the same; standard errors differ slightly.
+          </div>
+        </div>
       )}
       {(model.ordered?.length ?? 0) > 0 && (
         <div className="field" style={{ marginTop: 8 }}>

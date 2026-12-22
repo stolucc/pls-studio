@@ -275,7 +275,7 @@ describe('the Analyses tab', () => {
       mode: true,
       group: 'cards',
       checks: [],
-      pending: ['stats-clotting'],
+      pending: ['stats-clotting', 'rengine/textbook::PROC GENMOD (life data)'],
     });
     expect(rows.find((r) => r.key === 'builtin:stats')!.group).toBe('builtin');
   });

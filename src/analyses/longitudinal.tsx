@@ -668,13 +668,12 @@ export const MISSING_NOTE: Partial<Record<string, string>> = {
 /** lavaan settings from the project: ML or MLR, and its missing-data treatment. */
 export const lavaanOf = (ctx: Pick<AnalysisCtx, 'settings' | 'model'>) => {
   const estimator = ctx.settings.estimator === 'MLR' ? ('MLR' as const) : ('ML' as const);
-  // (standard errors from the observed information: the Model settings' option under ML, as Mplus)
+  // (standard errors from the observed or expected information: the Model settings' option under ML)
+  const information = ctx.model?.information;
   return {
     estimator,
     missing: ctx.settings.missing,
-    ...(estimator === 'ML' && ctx.model?.information === 'observed'
-      ? { information: 'observed' as const }
-      : {}),
+    ...(estimator === 'ML' && information ? { information } : {}),
   };
 };
 /** Time scores 0, 1, 2, … unless given. */
@@ -819,7 +818,8 @@ function GrowthOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Grow
       <div className="hint">
         lavaan {l.estimator}
         {MISSING_NOTE[l.missing] ?? ''}
-        {l.information ? ', observed-information standard errors' : ''} (from the Model settings).
+        {l.information ? `, ${l.information}-information standard errors` : ''} (from the Model
+        settings).
       </div>
     </fieldset>
   );
@@ -879,7 +879,8 @@ function RiclpmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Ricl
       <div className="hint">
         lavaan {l.estimator}
         {MISSING_NOTE[l.missing] ?? ''}
-        {l.information ? ', observed-information standard errors' : ''} (from the Model settings).
+        {l.information ? `, ${l.information}-information standard errors` : ''} (from the Model
+        settings).
       </div>
     </fieldset>
   );

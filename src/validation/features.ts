@@ -529,7 +529,18 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     title: 'Printed textbook and documented worked examples',
     method: 'Basic statistics',
     level: 'published',
-    packages: ['stats', 'psych', 'irr', 'ivreg'],
+    packages: [
+      'stats',
+      'psych',
+      'irr',
+      'ivreg',
+      'pROC',
+      'MASS',
+      'ppcor',
+      'MIIVsem',
+      'lavaan',
+      'pscl',
+    ],
     sources: [
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
@@ -537,11 +548,38 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
           'Wikipedia, “Cohen’s kappa” and “Fleiss’ kappa”, worked examples (retrieved 2026-12-21)',
       },
       { label: 'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (printed output)' },
+      { label: 'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (printed output)' },
+      { label: 'SAS/STAT 12.3 User’s Guide, PROC PROBIT, Example 75.1 (printed output)' },
+      { label: 'SAS/STAT 9.3 User’s Guide, PROC FACTOR, Example 34.1 (printed output)' },
+      { label: 'SAS/STAT 9.3 User’s Guide, PROC PROBIT, Example 74.2 (printed output)' },
+      { label: 'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (printed output)' },
+      {
+        label:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, Gamma Distribution Applied to Life Data (printed output)',
+      },
+      {
+        label:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, Comparing Receiver Operating Characteristic Curves (printed output)',
+      },
+      {
+        label:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5: Wooldridge’s Example 17.5',
+      },
+      { label: 'Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C' },
+      {
+        label:
+          'Bollen (1989), Structural Equations with Latent Variables, section 9.4 and Table 9.4',
+      },
       {
         label:
           'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., ch. 15: Wooldridge’s Examples 15.1, 15.5 and 15.8',
       },
       { label: 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 4.8' },
+      {
+        label:
+          'Hanley & McNeil (1982), Radiology 143: 29–36, Table I and the worked standard error',
+      },
+      { label: 'Stata Base Reference Manual, roctab, Examples 1–3 (hanley.dta)' },
     ],
   },
   'rengine/barcomb': {
@@ -1443,6 +1481,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
     ],
   },
+  'engine/statsTables': {
+    title: 'Distributions (t, χ², normal) against printed tables',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.6.7: Tables 1.3.6.7.1 (normal), 1.3.6.7.2 (t) and 1.3.6.7.4 (χ²)',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda367.htm',
+      },
+    ],
+  },
   'engine/rmseaSmallDf': {
     title:
       'RMSEA of a correct model with few degrees of freedom: Kenny, Kaniskan & McCoach’s rates',
@@ -1486,6 +1537,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
 
   // Plumbing: syntax, security, messages, chunking.
   'rengine/common': 'none',
+  // (each card option flipped and the result required to change; no estimate to compare)
+  'rengine/optionsReach': 'none',
   'rengine/lavSampstat': 'none',
   // (DDDFI's levels read and ordered, sets the package fails on refused; no estimate to compare)
   'rengine/dfi': 'none',

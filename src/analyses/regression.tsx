@@ -74,6 +74,7 @@ export interface RegressionOptions
     | 'statusCensored'
     | 'cuts'
     | 'ties'
+    | 'dispersion'
     | 'randomSlope'
     | 'zeroModel'
     | 'zeroPart'
@@ -108,7 +109,11 @@ export const FAMILIES: readonly (readonly [Family, string, string])[] = [
   ],
   ['poisson', 'Poisson', 'A count outcome; check the dispersion (glm, poisson).'],
   ['negbin', 'Negative binomial', 'An over-dispersed count outcome (MASS::glm.nb).'],
-  ['gamma', 'Gamma', 'A positive, right-skewed outcome; inverse link (glm, Gamma).'],
+  [
+    'gamma',
+    'Gamma',
+    'A positive, right-skewed outcome; inverse, log or identity link (glm, Gamma).',
+  ],
   ['ordinal', 'Ordinal (proportional odds)', 'An ordered categorical outcome (MASS::polr).'],
   [
     'multinomial',
@@ -187,7 +192,16 @@ export const LINKS: Record<string, readonly (readonly [string, string])[]> = {
     ['probit', 'Probit'],
     ['cloglog', 'Complementary log-log'],
   ],
+  gamma: [
+    ['inverse', 'Inverse'],
+    ['log', 'Log'],
+    ['identity', 'Identity'],
+  ],
 };
+
+/** The link shown for the card: a gamma card saved before its links were offered holds "logit", meaning the inverse. */
+const shownLink = (o: { family: string; link: string }) =>
+  o.family === 'gamma' && !['inverse', 'log', 'identity'].includes(o.link) ? 'inverse' : o.link;
 
 function RegressionOptionsForm({
   options: o,
@@ -220,15 +234,18 @@ function RegressionOptionsForm({
           onChange={(e) => {
             const family = e.target.value as Family;
             const own =
-              family === 'ordinal' ||
+              (family === 'ordinal' && o.se !== 'expected') ||
               (ownSe({ family, inflated: o.inflated, randomSlope: o.randomSlope }) &&
                 o.se !== 'HC0');
             set({
               ...o,
               family,
-              link: family === 'ordinal' ? 'logistic' : 'logit',
+              link: family === 'ordinal' ? 'logistic' : family === 'gamma' ? 'inverse' : 'logit',
+              dispersion: family === 'gamma' ? o.dispersion : undefined,
               trials: family === 'binomial' ? o.trials : '',
-              ...(own || (o.se === 'observed' && family !== 'binomial')
+              ...(own ||
+              (o.se === 'observed' && family !== 'binomial') ||
+              (o.se === 'expected' && family !== 'ordinal')
                 ? { se: 'model', cluster: '' }
                 : {}),
             });
@@ -245,9 +262,21 @@ function RegressionOptionsForm({
       {links && (
         <Choice
           label="Link"
-          value={o.link}
+          value={shownLink(o)}
           onChange={(link) => set({ ...o, link })}
           options={links}
+        />
+      )}
+      {o.family === 'gamma' && (
+        <Choice
+          label="Dispersion"
+          value={o.dispersion ?? 'pearson'}
+          onChange={(dispersion) => set({ ...o, dispersion })}
+          options={[
+            ['pearson', 'Pearson (glm)'],
+            ['ml', 'Maximum likelihood (as SAS)'],
+          ]}
+          hint="glm estimates the dispersion from the Pearson residuals; SAS PROC GENMOD by maximum likelihood (the shape). The coefficients are the same; the standard errors and the log-likelihood differ."
         />
       )}
       <ColumnSelect
@@ -590,22 +619,37 @@ function RegressionOptionsForm({
             id="reg-se"
             className="select"
             value={o.se}
-            disabled={o.family === 'ordinal'}
             onChange={(e) => {
               const se = e.target.value as RegressionInput['se'];
               set({ ...o, se, cluster: se === 'cluster' ? o.cluster : '' });
             }}
           >
-            <option value="model">Model-based</option>
-            {!ownSe(o) && <option value="HC3">Robust (HC3; small samples)</option>}
-            <option value="HC0">
-              {isZeroModel(o) ? 'Robust (HC0, sandwich)' : 'Robust (HC0, White; as Mplus MLR)'}
+            <option value="model">
+              {o.family === 'ordinal' ? 'Model-based (observed information)' : 'Model-based'}
             </option>
-            {!ownSe(o) && <option value="cluster">Cluster-robust</option>}
+            {o.family === 'ordinal' && (
+              <option value="expected">Expected information (as SAS)</option>
+            )}
+            {o.family !== 'ordinal' && !ownSe(o) && (
+              <option value="HC3">Robust (HC3; small samples)</option>
+            )}
+            {o.family !== 'ordinal' && (
+              <option value="HC0">
+                {isZeroModel(o) ? 'Robust (HC0, sandwich)' : 'Robust (HC0, White; as Mplus MLR)'}
+              </option>
+            )}
+            {o.family !== 'ordinal' && !ownSe(o) && <option value="cluster">Cluster-robust</option>}
             {o.family === 'binomial' && (
               <option value="observed">Observed information (as SAS)</option>
             )}
           </select>
+          {o.se === 'expected' && (
+            <div className="hint">
+              The expected (Fisher) information, as SAS PROC LOGISTIC reports it for cumulative
+              models. polr’s model-based errors use the observed information (its Hessian); the two
+              differ slightly for every link.
+            </div>
+          )}
           {o.se === 'observed' && (
             <div className="hint">
               The Hessian of the log-likelihood, as SAS PROC LOGISTIC’s Newton–Raphson. glm’s
@@ -937,6 +981,7 @@ function robustSeName(se: string) {
   if (se === 'HC3') return 'Heteroskedasticity-consistent (HC3)';
   if (se === 'HC0') return 'Heteroskedasticity-consistent (HC0, White; Mplus MLR)';
   if (se === 'observed') return 'Observed-information';
+  if (se === 'expected') return 'Expected-information';
   return 'Cluster-robust';
 }
 
@@ -993,6 +1038,14 @@ function RegressionView({
       : []),
     ...(f.theta !== undefined && f.theta !== null
       ? ([['θ', fmt(f.theta, 2)]] as [string, string][])
+      : []),
+    ...(typeof f.gammaShape === 'number'
+      ? ([
+          [
+            'Shape (ML; SAS’s scale)',
+            `${fmt(f.gammaShape, 4)}${typeof f.gammaShapeSe === 'number' ? ` (SE ${fmt(f.gammaShapeSe, 4)})` : ''}`,
+          ],
+        ] as [string, string][])
       : []),
     ...(f.residualVariance !== undefined && f.residualVariance !== null
       ? ([
@@ -1320,7 +1373,11 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
           link: name(raw.link, 20) || 'logit',
           trials: name(raw.trials),
           weights: name(raw.weights),
-          se: oneOf(raw.se, ['model', 'HC0', 'HC3', 'cluster', 'observed'] as const, 'model'),
+          se: oneOf(
+            raw.se,
+            ['model', 'HC0', 'HC3', 'cluster', 'observed', 'expected'] as const,
+            'model',
+          ),
           cluster: name(raw.cluster),
           plot: name(raw.plot),
           // (the options of censored, inflated, multinomial and survival models only when set)
@@ -1333,6 +1390,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
             ? { cuts: parseCuts(raw.cuts.filter((x) => typeof x === 'number').join(',')) }
             : {}),
           ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
+          ...(raw.dispersion === 'ml' ? { dispersion: 'ml' as const } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
             ? {
@@ -1368,7 +1426,11 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
     if (o.se === 'cluster' && !o.cluster) return 'Choose the cluster column.';
     if (o.se === 'observed' && o.family !== 'binomial')
       return 'Observed-information standard errors are offered for binomial models.';
-    if (o.se !== 'model' && o.family === 'ordinal')
+    if (o.dispersion === 'ml' && o.family !== 'gamma')
+      return 'The dispersion by maximum likelihood is offered for gamma models.';
+    if (o.se === 'expected' && o.family !== 'ordinal')
+      return 'Expected-information standard errors are offered for ordinal models.';
+    if (o.se !== 'model' && o.se !== 'expected' && o.family === 'ordinal')
       return 'Robust standard errors apply to linear and generalised linear models; choose model-based errors for ordinal models.';
     if ((o.se === 'HC3' || o.se === 'cluster') && ownSe(o))
       return 'Choose model-based or HC0 (Mplus MLR) standard errors for this model.';
@@ -1436,6 +1498,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         ? [`ties:${o.ties}`]
         : []),
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
+      ...(o.family === 'gamma' && o.dispersion === 'ml' ? ['dispersion:ml'] : []),
       ...(isZeroModel(o)
         ? [`zero:${o.zeroModel}:${o.zeroPart ?? 'same'}:${zeroPreds(o).join(',')}`]
         : []),
