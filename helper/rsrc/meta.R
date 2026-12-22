@@ -138,6 +138,16 @@ ps_meta <- function(req_json, export = FALSE) {
   if (het_ci_used && het_ci == "SJ" && method != "SJ") {
     stop("Sidik & Jonkman's interval of the heterogeneity is for their estimator: choose the Sidik-Jonkman (SJ) estimator.")
   }
+  # The Sidik-Jonkman estimator's starting value: metafor's crude one, var(yi) (k - 1) / k (Sidik & Jonkman's MV), or
+  # Hedges' (HE) estimate (their MVvc, Sidik & Jonkman 2007, Statistics in Medicine 26, 1964-1981).
+  sj_start <- req$sjStart %||% "crude"
+  if (!(is.character(sj_start) && length(sj_start) == 1 && sj_start %in% c("crude", "HE"))) {
+    stop("Invalid Sidik-Jonkman starting value in the request.")
+  }
+  if (sj_start == "HE" && method != "SJ") {
+    stop("The starting value from Hedges' estimator is for the Sidik-Jonkman (SJ) estimator: choose SJ.")
+  }
+  sj_from_he <- sj_start == "HE"
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
   }
@@ -190,12 +200,19 @@ ps_meta <- function(req_json, export = FALSE) {
     )
   } else {
     fit_line <- sprintf(
-      "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s, level = %s)",
+      "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s%s, level = %s)",
       mods,
       method,
       if (knha) ", test = \"knha\"" else if (t_test) ", test = \"t\"" else "",
+      if (sj_from_he) ", control = list(tau2.init = tau2_he)" else "",
       level
     )
+    if (sj_from_he) {
+      fit_line <- c(
+        sprintf("tau2_he <- rma(yi, vi%s, data = dat, method = \"HE\")$tau2  # Sidik-Jonkman start from Hedges' estimate", mods),
+        fit_line
+      )
+    }
   }
   tf <- PS_META_TRANSF[[transf]]
   body <- c(
@@ -452,6 +469,7 @@ ps_meta <- function(req_json, export = FALSE) {
     coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
     seType = if (three_level || full_se) se_type else NULL,
     heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
+    sjStart = if (method == "SJ") sj_start else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

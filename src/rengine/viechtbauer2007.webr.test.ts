@@ -63,6 +63,7 @@ const BASE: MetaInput = {
   cluster: '',
   seType: 'conditional',
   heterogeneityCi: 'QP',
+  sjStart: 'crude',
   label: '',
   bias: false,
   eggerModel: 'rma',

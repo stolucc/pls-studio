@@ -1338,6 +1338,7 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
     cluster: 'Cluster',
     seType: 'full',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1404,6 +1405,7 @@ it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard error
     cluster: '',
     seType: 'full',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1456,6 +1458,7 @@ it('Konstantopoulos (2011): the two-level calendar meta-analysis with SAS PROC M
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'SATT',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1525,6 +1528,7 @@ it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted 
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1577,6 +1581,7 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: true,
     eggerModel: 'lm',
@@ -1952,6 +1957,7 @@ it('Sidik & Jonkman (2005): the ulcer trials, τ² by four estimators and Sidik 
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'SJ',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1983,4 +1989,184 @@ it('Sidik & Jonkman (2005): the ulcer trials, τ² by four estimators and Sidik 
   expect(Math.abs(qp.heterogeneity.ci!.tau2!.ciLow - 0.887)).toBeGreaterThan(0.1);
   const script = await metaScriptR(d, base);
   expect(script).toContain('dfr <- res$k - res$p');
+}, 900_000);
+
+// Sidik & Jonkman (2007), Statistics in Medicine 26, 1964–1981, Table I: the postoperative complications in the 29
+// trials of laparoscopic versus open inguinal hernia repair compiled by Memon et al. (2003, British Journal of Surgery
+// 90, 1479–1492, Fig. 5; cases of patients, laparoscopic then open). Seven τ² estimators of the log odds ratio, the
+// pooled log odds ratio, its SE and 95% limits. MV is their estimator from metafor's crude start, MVvc from Hedges'.
+const HERNIA = [
+  [4, 32, 7, 72],
+  [2, 51, 11, 49],
+  [16, 22, 18, 23],
+  [20, 150, 33, 142],
+  [54, 487, 99, 507],
+  [15, 60, 46, 60],
+  [5, 24, 2, 25],
+  [10, 43, 6, 49],
+  [28, 42, 23, 37],
+  [40, 88, 81, 87],
+  [4, 20, 15, 18],
+  [5, 18, 8, 20],
+  [62, 207, 48, 199],
+  [13, 138, 15, 130],
+  [8, 110, 9, 89],
+  [6, 58, 1, 66],
+  [4, 54, 4, 48],
+  [17, 42, 21, 44],
+  [108, 361, 155, 356],
+  [14, 52, 15, 56],
+  [6, 48, 9, 52],
+  [14, 52, 13, 52],
+  [7, 28, 6, 34],
+  [6, 75, 16, 75],
+  [24, 60, 30, 60],
+  [6, 44, 9, 43],
+  [164, 200, 191, 200],
+  [15, 80, 13, 80],
+  [5, 30, 5, 28],
+];
+
+it('Sidik & Jonkman (2007): the hernia trials, τ² by seven estimators', async () => {
+  // Memon et al.'s totals: 682 of 2676 against 909 of 2701
+  const total = (j: number) => HERNIA.reduce((s, t) => s + t[j], 0);
+  expect([total(0), total(1), total(2), total(3)]).toEqual([682, 2676, 909, 2701]);
+  const col = (f: (t: number[]) => number) => Float64Array.from(HERNIA.map(f));
+  const d: Dataset = {
+    names: ['ai', 'bi', 'ci', 'di'],
+    cols: [col((t) => t[0]), col((t) => t[1] - t[0]), col((t) => t[2]), col((t) => t[3] - t[2])],
+  };
+  const base: MetaInput = {
+    measure: 'OR',
+    columns: { ai: 'ai', bi: 'bi', ci: 'ci', di: 'di' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'QP',
+    sjStart: 'crude',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  // [label, estimator, start, τ², θ, SE, lower, upper]
+  const want: [
+    string,
+    MetaInput['method'],
+    MetaInput['sjStart'],
+    number,
+    number,
+    number,
+    number,
+    number,
+  ][] = [
+    ['MM', 'DL', 'crude', 0.429, -0.477, 0.155, -0.782, -0.173],
+    ['VC', 'HE', 'crude', 0.841, -0.467, 0.197, -0.854, -0.08],
+    ['ML', 'ML', 'crude', 0.562, -0.473, 0.17, -0.807, -0.14],
+    ['REML', 'REML', 'crude', 0.598, -0.472, 0.174, -0.813, -0.131],
+    ['EB', 'EB', 'crude', 0.703, -0.47, 0.185, -0.832, -0.108],
+    ['MV', 'SJ', 'crude', 0.818, -0.467, 0.195, -0.85, -0.084],
+    ['MVvc', 'SJ', 'HE', 0.747, -0.469, 0.189, -0.839, -0.099],
+  ];
+  for (const [label, method, sjStart, tau2, est, se, low, high] of want) {
+    const r = await metaR(d, { ...base, method, sjStart });
+    near(`${label} τ²`, r.heterogeneity.tau2!, tau2, 5e-4);
+    near(`${label} θ`, r.coefs[0].est, est, 5e-4);
+    near(`${label} SE`, r.coefs[0].se, se, 5e-4);
+    near(`${label} lower`, r.coefs[0].ciLow, low, 5e-4);
+    near(`${label} upper`, r.coefs[0].ciHigh, high, 5e-4);
+    if (method === 'SJ') expect(r.sjStart).toBe(sjStart);
+  }
+  const script = await metaScriptR(d, { ...base, method: 'SJ', sjStart: 'HE' });
+  expect(script).toContain('control = list(tau2.init = tau2_he)');
+}, 900_000);
+
+// Sidik & Jonkman (2005), JRSS C 54, section 3.2 and Table 2: the 13 aminophylline asthma studies of Malzahn et al.
+// (2000, Biometrika 87, Table 1: total size N and unbiased standardised difference d, printed to 2 decimals), groups
+// N/2 each or (N − 1)/2 and (N + 1)/2, and the study variances Sidik & Jonkman use for every estimator:
+// σ̂² = (N/(mn) + d²)·2/((N − 4){Γ(ξ − ½)/Γ(ξ)}²) − d², ξ = (N − 2)/2. They used Malzahn et al.'s unrounded d, so
+// REML (1.134, SE 0.317) is matched to the 2-decimal data only within 3e-3.
+const ASTHMA: [number, number][] = [
+  [20, -0.43],
+  [50, -0.04],
+  [48, -0.84],
+  [24, -1.67],
+  [29, -1.03],
+  [20, -2.41],
+  [23, -0.08],
+  [13, 0.26],
+  [23, 2.93],
+  [51, 0.51],
+  [61, 0.72],
+  [66, 0.03],
+  [40, -0.02],
+];
+
+it('Sidik & Jonkman (2005): the asthma studies, τ² by DL, REML and Sidik & Jonkman with their interval', async () => {
+  const lgamma = (x: number) => {
+    // Lanczos (g = 7), enough for ξ ≥ 5
+    const c = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
+      1.5056327351493116e-7,
+    ];
+    const z = x - 1;
+    let a = c[0];
+    for (let k = 1; k < 9; k++) a += c[k] / (z + k);
+    const t = z + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a);
+  };
+  const y = ASTHMA.map(([, d]) => d);
+  const v = ASTHMA.map(([N, d]) => {
+    const m = N % 2 === 0 ? N / 2 : (N - 1) / 2;
+    const n = N - m;
+    const xi = (N - 2) / 2;
+    const g = Math.exp(lgamma(xi - 0.5) - lgamma(xi));
+    return ((N / (m * n) + d * d) * 2) / ((N - 4) * g * g) - d * d;
+  });
+  near('σ̂² of study 1 (R: 0.2122)', v[0], 0.2122, 5e-5);
+  const d: Dataset = { names: ['yi', 'vi'], cols: [Float64Array.from(y), Float64Array.from(v)] };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'SJ',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SJ',
+    sjStart: 'crude',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const sj = await metaR(d, base);
+  near('SJ τ²', sj.heterogeneity.tau2!, 1.34, 5e-4);
+  near('SJ τ² CI low', sj.heterogeneity.ci!.tau2!.ciLow, 0.689, 5e-4);
+  near('SJ τ² CI high', sj.heterogeneity.ci!.tau2!.ciHigh, 3.651, 5e-4);
+  near('SJ θ', sj.coefs[0].est, -0.16, 5e-4);
+  near('SJ SE', sj.coefs[0].se, 0.342, 5e-4);
+  const dl = await metaR(d, { ...base, method: 'DL', heterogeneityCi: 'QP' });
+  near('DL τ²', dl.heterogeneity.tau2!, 0.649, 5e-4);
+  near('DL θ', dl.coefs[0].est, -0.157, 5e-4);
+  near('DL SE', dl.coefs[0].se, 0.251, 5e-4);
+  near('DL lower', dl.coefs[0].ciLow, -0.649, 5e-4);
+  const reml = await metaR(d, { ...base, method: 'REML', heterogeneityCi: 'QP' });
+  near('REML τ² (2-decimal d)', reml.heterogeneity.tau2!, 1.134, 3e-3);
+  near('REML SE (2-decimal d)', reml.coefs[0].se, 0.317, 1.5e-3);
 }, 900_000);

@@ -839,7 +839,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:SJ': {
     title: 'Random effects, Sidik–Jonkman',
-    features: ['rengine/meta::every tau² estimator'],
+    features: [
+      'rengine/meta::every tau² estimator',
+      'rengine/textbook::Sidik & Jonkman (2005)',
+      'rengine/textbook::Sidik & Jonkman (2007)',
+    ],
+  },
+  'meta:sjstart:HE': {
+    title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',
+    features: ['rengine/textbook::Sidik & Jonkman (2007)'],
   },
   'meta:method:EB': {
     title: 'Random effects, empirical Bayes',

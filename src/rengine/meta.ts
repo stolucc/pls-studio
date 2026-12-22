@@ -72,6 +72,8 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
 export type MetaSeType = 'conditional' | 'full';
 /** The intervals of τ², τ, I² and H²: Q-profile (metafor's default) or profile likelihood (metaSEM; Cheung 2015). */
 export type MetaHeterogeneityCi = 'QP' | 'PL' | 'SATT' | 'SJ';
+/** The Sidik–Jonkman estimator's starting value: metafor's crude one (their MV) or Hedges' (HE; their MVvc). */
+export type MetaSjStart = 'crude' | 'HE';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */
@@ -95,6 +97,8 @@ export interface MetaInput {
   seType: MetaSeType;
   /** A two-level random-effects model: how the heterogeneity intervals are computed. */
   heterogeneityCi: MetaHeterogeneityCi;
+  /** The SJ estimator: start from metafor's crude value or Hedges' estimate (Sidik & Jonkman 2007). */
+  sjStart: MetaSjStart;
   /** The column of study labels (text columns show their text). */
   label: string;
   bias: boolean;
@@ -158,6 +162,7 @@ export interface MetaResult {
   threeLevel: boolean;
   seType?: MetaSeType;
   heterogeneityCi?: MetaHeterogeneityCi;
+  sjStart?: MetaSjStart;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -279,6 +284,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     ...(i.cluster ? { cluster: i.cluster } : {}),
     ...(i.cluster || i.seType === 'full' ? { seType: i.seType } : {}),
     ...(!i.cluster && i.method !== 'FE' ? { heterogeneityCi: i.heterogeneityCi } : {}),
+    ...(!i.cluster && i.method === 'SJ' ? { sjStart: i.sjStart } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
     ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),

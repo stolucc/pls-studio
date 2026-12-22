@@ -15,6 +15,7 @@ import {
   metaRoles,
   type MetaEggerModel,
   type MetaHeterogeneityCi,
+  type MetaSjStart,
   type MetaInput,
   type MetaSeType,
   type MetaTrimfillEstimator,
@@ -57,6 +58,7 @@ export interface MetaOptions {
   seType: MetaSeType;
   /** A two-level random-effects model's τ², τ, I² and H² intervals: Q-profile or profile likelihood. */
   heterogeneityCi: MetaHeterogeneityCi;
+  sjStart: MetaSjStart;
   label: string;
   bias: boolean;
   /** Egger's test: metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
@@ -87,6 +89,7 @@ export const META_MODES = [
   'hetci:PL',
   'hetci:SATT',
   'hetci:SJ',
+  'sjstart:HE',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -224,6 +227,22 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           </select>
         </div>
       )}
+      {twoLevel && o.method === 'SJ' && (
+        <div className="field">
+          <label htmlFor="meta-sjstart">Sidik–Jonkman starting value</label>
+          <select
+            id="meta-sjstart"
+            value={o.sjStart}
+            disabled={disabled}
+            onChange={(e) => set({ ...o, sjStart: e.target.value as MetaSjStart })}
+          >
+            <option value="crude">
+              Crude, var(y)·(k − 1)/k (metafor; Sidik &amp; Jonkman’s MV)
+            </option>
+            <option value="HE">Hedges’ estimate (Sidik &amp; Jonkman’s MVvc, 2007)</option>
+          </select>
+        </div>
+      )}
       {twoLevel && o.method !== 'FE' && (
         <div className="field">
           <label htmlFor="meta-hetci">Heterogeneity intervals</label>
@@ -347,7 +366,9 @@ function StatCards({ items }: { items: [string, string][] }) {
 function modelText(r: MetaResult): string {
   const method = META_METHODS.find(([id]) => id === r.method)?.[1] ?? r.method;
   const model =
-    r.method === 'FE' ? 'equal-effects model' : `random-effects model (τ² by ${method})`;
+    r.method === 'FE'
+      ? 'equal-effects model'
+      : `random-effects model (τ² by ${method}${r.sjStart === 'HE' ? ', started from Hedges’ estimate' : ''})`;
   const what = r.threeLevel ? `three-level ${model}` : model;
   const test = r.knha
     ? '; Knapp–Hartung t and F tests'
@@ -643,6 +664,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: true,
     eggerModel: 'rma',
@@ -673,6 +695,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       cluster: name(raw.cluster),
       seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
       heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL', 'SATT', 'SJ'] as const, 'QP'),
+      sjStart: oneOf(raw.sjStart, ['crude', 'HE'] as const, 'crude'),
       label: name(raw.label),
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
@@ -751,7 +774,10 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
   script: async (o, ctx) =>
     (await import('../rengine/meta')).metaScriptR(rawData(ctx)!, metaInput(o, ctx)),
   summary: (o) => {
-    const method = o.method === 'FE' ? 'equal effects' : `random effects (${o.method})`;
+    const method =
+      o.method === 'FE'
+        ? 'equal effects'
+        : `random effects (${o.method}${o.method === 'SJ' && !o.cluster && o.sjStart === 'HE' ? ', from HE' : ''})`;
     const parts = [META_MEASURES[o.measure].label, method];
     if (o.moderators.length) parts.push(`moderators: ${o.moderators.join(', ')}`);
     if (o.cluster) parts.push(`three-level by ${o.cluster}`);

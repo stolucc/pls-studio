@@ -1301,6 +1301,7 @@ describe('every card option reaches R', () => {
       cluster: '',
       seType: 'conditional',
       heterogeneityCi: 'QP',
+      sjStart: 'crude',
       label: '',
       bias: false,
       eggerModel: 'rma',
@@ -1374,6 +1375,14 @@ describe('every card option reaches R', () => {
     await expect(metaR(d, { ...base, heterogeneityCi: 'SJ' })).rejects.toThrow(
       /for their estimator/,
     );
+    // the Sidik–Jonkman estimator's starting value: Hedges' estimate (MVvc) moves τ²
+    const sjHe = await metaR(d, { ...base, method: 'SJ', sjStart: 'HE' });
+    expect(sjHe.sjStart).toBe('HE');
+    expect(sjHe.heterogeneity.tau2, 'Sidik–Jonkman from Hedges').not.toBeCloseTo(
+      sjQp.heterogeneity.tau2!,
+      6,
+    );
+    await expect(metaR(d, { ...base, sjStart: 'HE' })).rejects.toThrow(/choose SJ/);
     // three-level t tests: the same standard errors as z, t quantiles
     const z3 = await metaR(d, { ...base, cluster: 'site' });
     const t3 = await metaR(d, { ...base, cluster: 'site', tTest: true });
@@ -1648,6 +1657,7 @@ describe('every card option reaches R', () => {
       cluster: '',
       seType: 'conditional',
       heterogeneityCi: 'QP',
+      sjStart: 'crude',
       label: '',
       bias: false,
       eggerModel: 'rma',

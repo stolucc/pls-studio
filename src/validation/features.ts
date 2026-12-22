@@ -570,6 +570,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
       {
         label:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) hernia trials',
+      },
+      {
+        label:
           'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
       },
       {

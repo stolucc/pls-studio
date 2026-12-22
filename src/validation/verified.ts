@@ -2149,6 +2149,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .598, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): τ² = .019, μ = .084, SE .052, z 1.62',
         test: 'src/rengine/raudenbush.webr.test.ts',
       },
@@ -2187,6 +2192,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (MM) = .429, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.2323, μ = −0.3240, SE 0.1540',
         test: 'src/rengine/dersimonian.webr.test.ts',
       },
@@ -2194,6 +2204,11 @@ export const VERIFIED: Record<string, Tick> = {
   },
   'meta:method:HE': {
     verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (VC) = .841, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials (Cochran’s estimator): τ = 0.4410, μ = −0.4035, SE 0.2327',
@@ -2214,6 +2229,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .562, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Viechtbauer (2005), pp. 271–272: τ² = 0.197 (creativity) and 0.013 (self-concept), 3 decimals',
         test: 'src/rengine/viechtbauer2005.webr.test.ts',
       },
@@ -2228,8 +2248,38 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:method:SJ': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials 1–39, τ² = 1.328, pooled log odds ratio −1.017 (SE 0.231)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (MV) = .818, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:sjstart:HE': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, Sidik–Jonkman τ² from Hedges’ start (MVvc) = .747, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'metafor’s crude start, var(y)·(k − 1)/k (default; their MV), or Hedges’ estimate (their MVvc).',
+  },
   'meta:method:EB': {
     verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .703, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'Berkey et al. (1995), p. 408, BCG trials with smoothed variances: τ² = 0.268, μ = −0.5429, SE 0.1842; with latitude: τ² = 0.157, b0 = −0.6303 (0.1591), b1 = −0.0268 (0.0110)',

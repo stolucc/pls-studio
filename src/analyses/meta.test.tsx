@@ -61,6 +61,9 @@ describe('the Meta-analysis card', () => {
       heterogeneityCi: 'SATT',
     });
     expect(meta.parseOptions({ heterogeneityCi: 'SJ' })).toMatchObject({ heterogeneityCi: 'SJ' });
+    expect(meta.parseOptions({ sjStart: 'HE' })).toMatchObject({ sjStart: 'HE' });
+    expect(meta.parseOptions({ sjStart: 'VC' })).toMatchObject({ sjStart: 'crude' });
+    expect(meta.parseOptions({})).toMatchObject({ sjStart: 'crude' });
     // a three-level card saved with the Knapp–Hartung box ran plain t tests: it keeps them, under their name
     expect(meta.parseOptions({ cluster: 'study', knha: true })).toMatchObject({
       knha: false,
