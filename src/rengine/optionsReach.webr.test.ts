@@ -22,10 +22,14 @@ import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { DEM_NAMES, makeDemocracyCfaExample } from '../examples/bollen1989';
 import {
   anovaR,
+  contingencyR,
   correlationR,
+  manovaR,
+  reliabilityR,
   ttestR,
   type AnovaInput,
   type CorrelationInput,
+  type ReliabilityInput,
   type TTestInput,
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
@@ -770,5 +774,119 @@ describe('every card option reaches R', () => {
     const gDefault = await g();
     expect(await g('observed'), 'growth: observed = default under FIML').toBe(gDefault);
     expect(await g('expected'), 'growth: expected').not.toBe(gDefault);
+  }, 900_000);
+
+  /** Three raters' scores 1 to 4 of the same 240 subjects (and two continuous measurements), from the outcome yo. */
+  function ratingsData(): Dataset {
+    const d = regressionData();
+    const yo = d.cols[d.names.indexOf('yo')];
+    const u = uniform(9);
+    const jitter = (v: number) =>
+      Math.max(1, Math.min(4, v + (u() < 0.2 ? (u() < 0.5 ? -1 : 1) : 0)));
+    const r1 = Array.from(yo),
+      r2 = r1.map(jitter),
+      r3 = r1.map(jitter);
+    const m1 = Array.from(d.cols[d.names.indexOf('y')]),
+      m2 = m1.map((v) => v + 0.3 + 0.5 * (u() - 0.5));
+    return {
+      names: ['r1', 'r2', 'r3', 'm1', 'm2', 'x1', 'x2', 'y'],
+      cols: [
+        r1,
+        r2,
+        r3,
+        m1,
+        m2,
+        ...['x1', 'x2', 'y'].map((n) => Array.from(d.cols[d.names.indexOf(n)])),
+      ].map((c) => Float64Array.from(c)),
+    };
+  }
+
+  it('reliability: each coefficient’s options', async () => {
+    const d = ratingsData();
+    const echoed = ['type', 'confidence', 'kappaWeights', 'krippLevel', 'gwetWeights'];
+    const cases: [Partial<ReliabilityInput>, Partial<ReliabilityInput>[]][] = [
+      // (the frequentist scale coefficients have no interval: the level reaches the Bayesian ones)
+      [{ type: 'scale', vars: ['r1', 'r2', 'r3', 'y'] }, [{ vars: ['r1', 'r2', 'r3'] }]],
+      [{ type: 'icc', vars: ['r1', 'r2', 'r3'] }, [{ confidence: 0.9 }]],
+      [
+        { type: 'kappa', vars: ['r1', 'r2'] },
+        [
+          { confidence: 0.9 },
+          { kappaWeights: 'linear' },
+          {
+            kappaWeights: 'custom',
+            weightMatrix: [
+              [0, 1, 3, 3],
+              [1, 0, 1, 3],
+              [3, 1, 0, 1],
+              [3, 3, 1, 0],
+            ],
+          },
+        ],
+      ],
+      // (Fleiss' kappa: z test, no interval)
+      [{ type: 'fleiss', vars: ['r1', 'r2', 'r3'] }, [{ vars: ['r1', 'r2'] }]],
+      [
+        { type: 'kripp', vars: ['r1', 'r2', 'r3'], bootstrap: 200, seed: 1 },
+        [
+          { krippLevel: 'ordinal' },
+          { krippLevel: 'interval' },
+          { bootstrap: 300 },
+          { seed: 2 },
+          { confidence: 0.9 },
+        ],
+      ],
+      [{ type: 'kendallw', vars: ['r1', 'r2', 'r3'] }, [{ vars: ['r1', 'r2'] }]],
+      [
+        { type: 'gwet', vars: ['r1', 'r2', 'r3'] },
+        [
+          { gwetWeights: 'linear' },
+          { gwetWeights: 'quadratic' },
+          { gwetWeights: 'ordinal' },
+          { confidence: 0.9 },
+        ],
+      ],
+      [{ type: 'blandaltman', vars: ['m1', 'm2'] }, [{ limitMultiplier: 2 }, { confidence: 0.9 }]],
+    ];
+    for (const [baseOver, flips] of cases) {
+      const base = { vars: [], confidence: 0.95, ...baseOver } as ReliabilityInput;
+      const b = computed(await labelled(baseOver, reliabilityR(d, base)), echoed);
+      for (const over of flips)
+        expect(
+          computed(
+            await labelled([baseOver.type, over], reliabilityR(d, { ...base, ...over })),
+            echoed,
+          ),
+          `${base.type} ${JSON.stringify(over)}`,
+        ).not.toBe(b);
+    }
+  }, 900_000);
+
+  it('contingency and MANOVA: their options', async () => {
+    const d = regressionData();
+    const base = { rows: 'cat', columns: 'status', counts: '', confidence: 0.95 };
+    const echoed = ['confidence'];
+    const b = computed(await contingencyR(d, base), echoed);
+    expect(
+      computed(await contingencyR(d, { ...base, effectSizes: true }), echoed),
+      'effect sizes',
+    ).not.toBe(b);
+    const es = { ...base, effectSizes: true };
+    expect(
+      computed(await contingencyR(d, { ...es, confidence: 0.9 }), echoed),
+      'confidence',
+    ).not.toBe(computed(await contingencyR(d, es), echoed));
+    const r = ratingsData();
+    const paired = { rows: 'r1', columns: 'r2', counts: '', confidence: 0.95 };
+    expect(computed(await contingencyR(r, { ...paired, paired: true }), echoed), 'paired').not.toBe(
+      computed(await contingencyR(r, paired), echoed),
+    );
+    const mb = { dependents: ['y', 'x1'], factors: ['cat', 'status'], interactions: true };
+    const m = computed(await manovaR(d, mb), ['ssType']);
+    for (const over of [{ ssType: 'III' as const }, { interactions: false }])
+      expect(
+        computed(await manovaR(d, { ...mb, ...over }), ['ssType']),
+        JSON.stringify(over),
+      ).not.toBe(m);
   }, 900_000);
 });
