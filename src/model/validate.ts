@@ -516,6 +516,14 @@ function checkPlsOptions(v: Ctx): Issue[] {
         c.id,
       );
   }
+  // cSEM 0.7.1's principal component weights fail on a one-indicator construct (R/pls.R refuses it too).
+  if (method.method === 'pls' && approach === 'PCA')
+    for (const c of model.constructs)
+      if (!c.components?.length && c.indicators.length === 1)
+        err(
+          `"${c.name}" has one indicator: principal component weights need at least two per construct. Choose another weighting approach, or give it a second indicator.`,
+          c.id,
+        );
   if (model.copulas?.length) {
     if (method.method !== 'pls')
       err(

@@ -70,6 +70,15 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     stop("Invalid weighting approach in the request.")
   }
   gsca <- approach != "PLS-PM" # (any approach other than PLS path modeling: cSEM's .approach_weights)
+  if (approach == "PCA") {
+    # cSEM 0.7.1's PCA weights fail on a one-indicator construct (its indicator block drops to a number before
+    # isSymmetric), with an error that names neither the construct nor the cause.
+    single <- n$cname[!hoc & lengths(n$inds) == 1]
+    if (length(single)) {
+      stop(sprintf("Principal component weights need at least two indicators per construct: %s has one. Choose another weighting approach, or give it a second indicator.",
+        paste0("\"", single, "\"", collapse = ", ")))
+    }
+  }
   hoc_approach <- o$hocApproach %||% "two_stage"
   if (!hoc_approach %in% c("two_stage", "embedded", "repeated")) {
     stop("Invalid second-order approach in the request.")

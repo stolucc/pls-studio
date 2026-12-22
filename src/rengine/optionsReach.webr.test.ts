@@ -18,6 +18,9 @@ import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
 import { estimateCbLavaan } from './lavaan';
 import { growthR } from './longitudinal';
+import { estimatePlsR, type PlsResultR } from './pls';
+import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
+import { DEFAULT_OPTIONS, type PlsOptions } from '../engine/types';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { DEM_NAMES, makeDemocracyCfaExample } from '../examples/bollen1989';
 import {
@@ -889,4 +892,96 @@ describe('every card option reaches R', () => {
         JSON.stringify(over),
       ).not.toBe(m);
   }, 900_000);
+
+  it('PLS-SEM: scheme, PLSc, iterations, tolerance, missing values, approach and second-order approach, in both packages', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const full: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    // a few holes, so the missing-value treatments have something to act on
+    const holed: Dataset = {
+      names: full.names,
+      cols: full.cols.map((c, j) =>
+        Float64Array.from(c, (v, i) => ((i * 7 + j * 3) % 41 === 0 ? NaN : v)),
+      ),
+    };
+    const result = (r: PlsResultR) =>
+      JSON.stringify([r.n, r.weights, r.loadings, r.pathCoef, r.rSquared]);
+    const base: PlsOptions = { ...DEFAULT_OPTIONS };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const hoc = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-hoc')!));
+    for (const pkg of ['cSEM', 'seminr'] as const) {
+      const run = (d: Dataset, over: Partial<PlsOptions>, spec = flat) =>
+        labelled({ pkg, ...over }, estimatePlsR(d, spec, { ...base, ...over }, pkg));
+      const b = result(await run(full, {}));
+      const flips: Partial<PlsOptions>[] = [
+        { scheme: 'factor' },
+        { maxIter: 2 },
+        { tolerance: 1e-2 },
+      ];
+      if (pkg === 'seminr')
+        await expect(
+          estimatePlsR(full, flat, { ...base, scheme: 'centroid' }, pkg),
+        ).rejects.toThrow(/seminr offers the path and factor weighting schemes only/);
+      else flips.push({ scheme: 'centroid' });
+      if (pkg === 'cSEM') flips.push({ approach: 'GSCA' }, { approach: 'unit' });
+      // PLSc corrects common factors only: on the composites it rightly changes nothing, so it is flipped on the
+      // same model with its multi-item constructs declared as common factors
+      const factors = {
+        ...flat,
+        constructs: flat.constructs.map((k) =>
+          k.indicators.length > 1 ? { ...k, type: 'factor' as const } : k,
+        ),
+      };
+      expect(
+        result(await run(full, {}, factors)),
+        `${pkg}: composites vs factors, without PLSc`,
+      ).toBe(b);
+      expect(
+        result(await run(full, { consistent: true }, factors)),
+        `${pkg}: PLSc on common factors`,
+      ).not.toBe(b);
+      expect(
+        result(await run(full, { consistent: true })),
+        `${pkg}: PLSc leaves composites alone`,
+      ).toBe(b);
+      for (const over of flips)
+        expect(result(await run(full, over)), JSON.stringify({ pkg, ...over })).not.toBe(b);
+      if (pkg === 'cSEM') {
+        // PCA weights: cSEM 0.7.1 cannot weight a one-indicator construct by PCA, so that is refused plainly; without
+        // the one-item construct (and its paths) PCA gives its own answer
+        await expect(estimatePlsR(full, flat, { ...base, approach: 'PCA' }, pkg)).rejects.toThrow(
+          /Principal component weights need at least two indicators per construct: "Complaints" has one/,
+        );
+        const single = new Set(
+          flat.constructs.filter((k) => k.indicators.length === 1).map((k) => k.name),
+        );
+        const multi = {
+          ...flat,
+          constructs: flat.constructs.filter((k) => !single.has(k.name)),
+          paths: flat.paths.filter((q) => !single.has(q.from) && !single.has(q.to)),
+        };
+        const pm = result(await run(full, {}, multi));
+        expect(result(await run(full, { approach: 'PCA' }, multi)), 'cSEM: PCA').not.toBe(pm);
+      }
+      // missing values: each treatment the package offers gives its own answer on data with holes
+      const mean = result(await run(holed, {}));
+      expect(mean, `${pkg}: holes change the mean-replaced result`).not.toBe(b);
+      expect(result(await run(holed, { missing: 'casewise' })), `${pkg}: casewise`).not.toBe(mean);
+      // second-order approach
+      const hb = result(await run(full, {}, hoc));
+      const approaches =
+        pkg === 'cSEM' ? (['embedded', 'repeated'] as const) : (['repeated'] as const);
+      for (const hocApproach of approaches)
+        expect(
+          result(await run(full, { hocApproach }, hoc)),
+          `${pkg}: second order ${hocApproach}`,
+        ).not.toBe(hb);
+    }
+  }, 1_800_000);
 });
