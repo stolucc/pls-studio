@@ -20,6 +20,9 @@ export interface RocInput {
   bootN: number;
   cutpoint: 'youden' | 'closest.topleft';
   compare: 'none' | 'paired' | 'groups';
+  /** The comparison's test: DeLong's for the AUCs, the bootstrap (for partial AUCs when one is chosen), or
+   *  Venkatraman's permutation test of the whole curves (pROC's roc.test). */
+  compareMethod: 'delong' | 'bootstrap' | 'venkatraman';
   predictor2: string;
   group: string;
   pauc: { focus: 'specificity' | 'sensitivity'; from: number; to: number; correct: boolean } | null;
@@ -60,6 +63,9 @@ export interface RocResult {
   partial?: { value: number; ciLow: number | null; ciHigh: number | null };
   comparison?: {
     type: 'paired' | 'groups';
+    method: RocInput['compareMethod'];
+    /** The bootstrap test compared partial AUCs (aucs are then the partial ones). */
+    partial: boolean;
     statistic: number;
     df: number | null;
     p: number;
@@ -103,6 +109,7 @@ export function rocRequest(data: Dataset, i: RocInput) {
     bootN: i.bootN,
     cutpoint: i.cutpoint,
     compare: i.compare,
+    ...(i.compare !== 'none' ? { compareMethod: i.compareMethod } : {}),
     predictor2: i.compare === 'paired' ? i.predictor2 : '',
     group: i.compare === 'groups' ? i.group : '',
     ...(i.pauc ? { pauc: i.pauc } : {}),

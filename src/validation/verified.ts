@@ -1715,6 +1715,44 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
   },
+  'dynamicfit:cfaHB': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2023), Psychological Methods 28(1), worked example (three factors, 15 items, N = 500, Tables 3–5): on data whose covariance equals the Table 3 standardized model exactly, the card gives the cross-loading magnitude .445, Level-1 SRMR .035 and RMSEA .023 as printed and CFI .985 (printed .987, within the 500-replication Monte Carlo error), and the paper’s verdict that only SRMR keeps both error rates at 5% (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  bollenstine: {
+    verified: [
+      {
+        citation:
+          'Bollen & Stine (1992), Sociological Methods & Research 21(2), p. 220: model B of the industrialization and political democracy example, T_B 73.6 on 44 df with bootstrap p .055 from 250 replications; the card gives T_B 73.62 and p within the Monte Carlo error of 250 draws (20 seeds in desktop R: .020 to .068, mean .047) (added 2026-12-22)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+  },
+  'cbmodels:bollenstine': {
+    verified: [
+      {
+        citation:
+          'Bollen & Stine (1992), Sociological Methods & Research 21(2), pp. 218–220: models A and B (T_A 39.6 on 38 df, T_B 73.6 on 44 df), the difference 34 on 6 df, and the modified bootstrap of the difference under model B, which none of 250 bootstrap differences reached; the card gives 39.64, 73.62, 33.98 on 6 df and a bootstrap p below .01 (added 2026-12-22)',
+        test: 'src/examples/bollenFit.webr.test.ts',
+      },
+    ],
+    alternatives: 'The χ² difference test with its asymptotic p, or its Bollen–Stine bootstrap p.',
+  },
+  'roc:pauc:correct': {
+    verified: [
+      {
+        citation:
+          'McClish (1989), Medical Decision Making 9, p. 191: the standardization ½ (1 + (A − min) / (max − min)), her worked example (A = 0.18 between false-positive rates 0.7 and 0.9 gives 0.75, between 0.3 and 0.5 gives 0.92), and the card’s corrected partial AUC equal to it over both ranges on Hanley & McNeil’s CT ratings, to 1e-10 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'Uncorrected partial area, or McClish’s standardized one.',
+  },
   'roc:cutpoint:youden': {
     verified: [
       {

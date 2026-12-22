@@ -273,6 +273,25 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
   }
   nested <- req$compare$nested %||% "auto"
   if (!nested %in% c("auto", "nested", "nonnested")) stop("Invalid nesting choice in the request.")
+  bs <- req$compare$bollenStine
+  bs_samples <- 0L
+  if (!is.null(bs)) {
+    bs_samples <- as.integer(ps_number(bs$samples, "Bollen-Stine samples"))
+    bs_seed <- as.integer(ps_number(bs$seed %||% 1, "seed"))
+    if (is.na(bs_samples) || bs_samples < 10L || bs_samples > 100000L) {
+      stop("The Bollen-Stine bootstrap of the difference needs between 10 and 100000 samples.")
+    }
+    if (is.na(bs_seed)) stop("Invalid seed in the request.")
+    if (!identical(req$estimator, "ML")) {
+      stop("The Bollen-Stine bootstrap of the chi-square difference uses the ML test statistic: choose ML in Model settings.")
+    }
+    if (!is.null(req$data$moments)) {
+      stop("The Bollen-Stine bootstrap of the chi-square difference resamples cases: it needs raw data, not a covariance matrix.")
+    }
+    if (length(req$model$multigroup) || length(req$alternative$multigroup)) {
+      stop("The Bollen-Stine bootstrap of the chi-square difference is for single-group models.")
+    }
+  }
   at <- match("model <- '", b2$body)
   seg <- b2$body[at:match(b2$call, b2$body)]
   seg[1] <- "model_2 <- '"
@@ -308,9 +327,37 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
     "note_vt <- note; note <- character(0)",
     "# Confidence intervals of the AIC and BIC differences (model 1 minus model 2); for non-nested, distinguishable models",
     "ic <- try_test(icci(fit_1, fit_2))",
-    "note_ic <- note"
+    "note_ic <- note",
+    if (bs_samples > 0L) {
+      c(
+        "note <- character(0)",
+        "# Bollen & Stine (1992): bootstrap of the chi-square difference. The data are transformed so that the",
+        "# more restricted model (more df) holds exactly; both models are refitted to every bootstrap sample of the",
+        "# transformed data, and the p-value is the share of bootstrap differences at least as large as the observed.",
+        "bollen_stine_difference <- function(fit_1, fit_2, samples, seed) {",
+        "  df_1 <- fitMeasures(fit_1, \"df\"); df_2 <- fitMeasures(fit_2, \"df\")",
+        "  if (df_1 == df_2) stop(\"The two models have equal df: the chi-square difference test does not apply.\")",
+        "  restricted <- if (df_1 > df_2) 1L else 2L",
+        "  fit_r <- if (restricted == 1L) fit_1 else fit_2",
+        "  fit_u <- if (restricted == 1L) fit_2 else fit_1",
+        "  observed <- unname(fitMeasures(fit_r, \"chisq\") - fitMeasures(fit_u, \"chisq\"))",
+        "  set.seed(seed)",
+        "  draws <- bootstrapLavaan(fit_r, R = samples, type = \"bollen.stine\", FUN = function(x) {",
+        "    f_u <- update(fit_u, data = as.data.frame(lavInspect(x, \"data\")))",
+        "    if (!lavInspect(f_u, \"converged\")) return(NA_real_)",
+        "    unname(fitMeasures(x, \"chisq\") - fitMeasures(f_u, \"chisq\"))",
+        "  })",
+        "  draws <- as.numeric(draws)",
+        "  used <- draws[is.finite(draws)]",
+        "  list(restricted = restricted, observed = observed, df = unname(abs(df_1 - df_2)),",
+        "    p = mean(used >= observed), used = length(used), samples = samples, draws = used)",
+        "}",
+        sprintf("bsd <- try_test(bollen_stine_difference(fit_1, fit_2, samples = %d, seed = %d))", bs_samples, bs_seed),
+        "note_bsd <- note"
+      )
+    }
   )
-  report <- c("print(net)", "print(lrt)", "print(vt)", "print(ic)")
+  report <- c("print(net)", "print(lrt)", "print(vt)", "print(ic)", if (bs_samples > 0L) "print(bsd[c(\"observed\", \"df\", \"p\", \"used\")])")
   if (export) {
     return(ps_script("Comparing two models: NET, chi-square difference, Vuong's tests (lavaan, nonnest2)", c("lavaan", "nonnest2"), b1$inputs, body, report))
   }
@@ -388,6 +435,22 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
     lrt = c(lrtOut, why(lrt, env$note_lrt)),
     vuong = c(vtOut, why(vt, env$note_vt)),
     icci = c(icOut, why(ic, env$note_ic)),
+    bollenStine = if (bs_samples > 0L) {
+      bsd <- env$bsd
+      c(
+        if (is.list(bsd)) {
+          list(
+            restricted = bsd$restricted,
+            observed = ps_num1(bsd$observed),
+            df = ps_num1(bsd$df),
+            p = ps_num1(bsd$p),
+            used = bsd$used,
+            samples = bsd$samples
+          )
+        },
+        why(bsd, env$note_bsd)
+      )
+    },
     nestedChoice = nested,
     warnings = env$.warnings,
     engine = ps_engine("nonnest2", lavaan = "lavaan")

@@ -357,6 +357,18 @@ export interface CompareModelsResult {
     bicHigh: number | null;
     level: number | null;
   };
+  /** Bollen & Stine (1992) bootstrap of the χ² difference, under the more restricted model; null when not asked for. */
+  bollenStine:
+    | (TestNote & {
+        /** 1 or 2: the model with more df, under which the data were transformed. */
+        restricted: number | null;
+        observed: number | null;
+        df: number | null;
+        p: number | null;
+        used: number | null;
+        samples: number | null;
+      })
+    | null;
   nestedChoice: Nesting;
   warnings: string[];
   engine: REngineInfo & { lavaan?: string };
@@ -389,6 +401,7 @@ export function parseCompareModels(r: Record<string, any>): CompareModelsResult 
   const lrt = r.lrt ?? {};
   const vt = r.vuong ?? {};
   const ic = r.icci ?? {};
+  const bs = r.bollenStine;
   return {
     fit1: fitOf(r.fit1),
     fit2: fitOf(r.fit2),
@@ -431,6 +444,18 @@ export function parseCompareModels(r: Record<string, any>): CompareModelsResult 
       bicHigh: rNum(ic.bicHigh),
       level: rNum(ic.level),
     },
+    bollenStine:
+      bs && typeof bs === 'object' && !Array.isArray(bs)
+        ? {
+            ...noteOf(bs),
+            restricted: rNum(bs.restricted),
+            observed: rNum(bs.observed),
+            df: rNum(bs.df),
+            p: rNum(bs.p),
+            used: rNum(bs.used),
+            samples: rNum(bs.samples),
+          }
+        : null,
     nestedChoice:
       r.nestedChoice === 'nested' || r.nestedChoice === 'nonnested' ? r.nestedChoice : 'auto',
     warnings: rStrings(r.warnings),
@@ -438,7 +463,13 @@ export function parseCompareModels(r: Record<string, any>): CompareModelsResult 
   };
 }
 /** The request: model 1's, with the data columns of both models and the alternative's model. */
-export function compareModelsRequest(c: CbCall, alternative: ModelSpec, nested: Nesting) {
+export type BollenStineBoot = { samples: number; seed: number } | null;
+export function compareModelsRequest(
+  c: CbCall,
+  alternative: ModelSpec,
+  nested: Nesting,
+  bollenStine: BollenStineBoot = null,
+) {
   const both: ModelSpec = {
     ...c.spec,
     constructs: [...c.spec.constructs, ...alternative.constructs],
@@ -448,7 +479,7 @@ export function compareModelsRequest(c: CbCall, alternative: ModelSpec, nested: 
   const alt = cbRequest(c.data, alternative, c.missing, c.estimator, c.interaction).model;
   return cbCallRequest(c, {
     alternative: alt,
-    compare: { nested },
+    compare: { nested, ...(bollenStine ? { bollenStine } : {}) },
     data: cbRequest(c.data, both, c.missing, c.estimator, c.interaction).data,
   });
 }
@@ -456,17 +487,27 @@ export async function compareModelsR(
   c: CbCall,
   alternative: ModelSpec,
   nested: Nesting,
+  bollenStine: BollenStineBoot = null,
 ): Promise<CompareModelsResult> {
   return parseCompareModels(
     await rCall<Record<string, any>>(
       'ps_cb_compare_models',
-      compareModelsRequest(c, alternative, nested),
+      compareModelsRequest(c, alternative, nested, bollenStine),
       'nonnest2',
     ),
   );
 }
-export const compareModelsScriptR = (c: CbCall, alternative: ModelSpec, nested: Nesting) =>
-  rScript('ps_cb_compare_models', compareModelsRequest(c, alternative, nested), 'nonnest2');
+export const compareModelsScriptR = (
+  c: CbCall,
+  alternative: ModelSpec,
+  nested: Nesting,
+  bollenStine: BollenStineBoot = null,
+) =>
+  rScript(
+    'ps_cb_compare_models',
+    compareModelsRequest(c, alternative, nested, bollenStine),
+    'nonnest2',
+  );
 
 // ---------- EPC-based judgement of misspecification (semTools::epcEquivFit) ----------
 

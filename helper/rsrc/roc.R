@@ -56,6 +56,8 @@ ps_roc <- function(req_json, export = FALSE) {
   group <- req$group %||% ""
   if (compare == "paired" && !nzchar(predictor2)) stop("Choose the second predictor.")
   if (compare == "groups" && !nzchar(group)) stop("Choose the grouping column.")
+  compare_method <- req$compareMethod %||% "delong"
+  if (!compare_method %in% c("delong", "bootstrap", "venkatraman")) stop("Invalid comparison test in the request.")
   pauc <- req$pauc
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   positive <- req$positive
@@ -78,14 +80,15 @@ ps_roc <- function(req_json, export = FALSE) {
     sprintf("lv <- c(values[values != %s], %s)  # controls, then cases", ps_num(positive), ps_num(positive))
   }
   # (`dir`: R code for the direction, a quoted choice or the main curve's `curve$direction`)
-  roc_call <- function(rows, pred, dir) {
+  roc_call <- function(rows, pred, dir, extra = "") {
     sprintf(
-      "roc(data$%s%s, data$%s%s, levels = lv, direction = %s, quiet = TRUE)",
+      "roc(data$%s%s, data$%s%s, levels = lv, direction = %s%s, quiet = TRUE)",
       y,
       rows,
       pred,
       rows,
-      dir
+      dir,
+      extra
     )
   }
   # The comparisons' curves take the main curve's direction: with "auto" each would pick the direction giving an
@@ -157,22 +160,54 @@ ps_roc <- function(req_json, export = FALSE) {
     )
   }
   compare_lines <- NULL
-  if (compare == "paired") {
-    compare_lines <- c(
-      "# The second predictor on the same cases: DeLong's test for two correlated ROC curves",
-      sprintf("curve2 <- %s", roc_call("", v[[predictor2]], same_dir)),
-      "test <- roc.test(curve, curve2, method = \"delong\", paired = TRUE)"
-    )
-  } else if (compare == "groups") {
-    compare_lines <- c(
-      sprintf("# The predictor in each group of %s: DeLong's test for two independent ROC curves", ps_comment(group)),
-      sprintf("groups <- sort(unique(data$%s))", v[[group]]),
-      "if (length(groups) != 2) stop(\"The grouping column must have exactly two values.\")",
-      sprintf("in_1 <- data$%s == groups[1]", v[[group]]),
-      sprintf("curve_1 <- %s", roc_call("[in_1]", x, same_dir)),
-      sprintf("curve_2 <- %s", roc_call("[!in_1]", x, same_dir)),
-      "test <- roc.test(curve_1, curve_2, method = \"delong\", paired = FALSE)"
-    )
+  if (compare != "none") {
+    # The test's curves: with the bootstrap test and a partial AUC chosen, the curves carry the partial AUC, so the
+    # test compares the partial AUCs (pROC's roc.test; Robin et al. 2011). DeLong's test compares full AUCs, and
+    # Venkatraman's the whole curves.
+    partial_test <- compare_method == "bootstrap" && !is.null(pauc)
+    extra <- if (partial_test) paste0(", ", pauc_args) else ""
+    paired <- compare == "paired"
+    test_call <- function(a, b) {
+      if (compare_method == "delong") {
+        sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = %s)", a, b, if (paired) "TRUE" else "FALSE")
+      } else {
+        c(
+          sprintf("set.seed(%d)", seed),
+          sprintf(
+            "test <- roc.test(%s, %s, method = \"%s\", paired = %s, boot.n = %d%s)",
+            a,
+            b,
+            compare_method,
+            if (paired) "TRUE" else "FALSE",
+            boot_n,
+            if (compare_method == "bootstrap") ", boot.stratified = TRUE" else ""
+          )
+        )
+      }
+    }
+    what <- c(
+      delong = "DeLong's test of the two AUCs",
+      bootstrap = if (partial_test) "the bootstrap test of the two partial AUCs" else "the bootstrap test of the two AUCs",
+      venkatraman = "Venkatraman's permutation test of the two whole curves"
+    )[[compare_method]]
+    if (paired) {
+      compare_lines <- c(
+        sprintf("# The second predictor on the same cases (paired): %s", what),
+        sprintf("curve_a <- %s", roc_call("", x, same_dir, extra)),
+        sprintf("curve_b <- %s", roc_call("", v[[predictor2]], same_dir, extra)),
+        test_call("curve_a", "curve_b")
+      )
+    } else {
+      compare_lines <- c(
+        sprintf("# The predictor in each group of %s (unpaired): %s", ps_comment(group), what),
+        sprintf("groups <- sort(unique(data$%s))", v[[group]]),
+        "if (length(groups) != 2) stop(\"The grouping column must have exactly two values.\")",
+        sprintf("in_1 <- data$%s == groups[1]", v[[group]]),
+        sprintf("curve_a <- %s", roc_call("[in_1]", x, same_dir, extra)),
+        sprintf("curve_b <- %s", roc_call("[!in_1]", x, same_dir, extra)),
+        test_call("curve_a", "curve_b")
+      )
+    }
   }
   body <- c(
     "suppressPackageStartupMessages(library(pROC))",
@@ -257,13 +292,17 @@ ps_roc <- function(req_json, export = FALSE) {
   }
   if (compare != "none") {
     test <- env$test
-    second <- if (compare == "paired") list(env$curve2) else list(env$curve_1, env$curve_2)
+    second <- if (compare == "paired") list(env$curve_b) else list(env$curve_a, env$curve_b)
     out$comparison <- list(
       type = compare,
+      method = compare_method,
+      partial = compare_method == "bootstrap" && !is.null(pauc),
       statistic = unname(test$statistic),
-      df = if (is.null(test$parameter)) NULL else unname(test$parameter),
+      # (DeLong's unpaired test and the bootstrap test print df; the bootstrap's is not a count of samples)
+      df = if (is.null(test$parameter) || compare_method != "delong") NULL else unname(test$parameter),
       p = test$p.value,
-      aucs = I(unname(as.numeric(test$estimate))),
+      # the AUCs the test compares: partial ones when the curves carry a partial AUC
+      aucs = I(c(as.numeric(env$curve_a$auc), as.numeric(env$curve_b$auc))),
       ciLow = if (is.null(test$conf.int)) NULL else test$conf.int[1],
       ciHigh = if (is.null(test$conf.int)) NULL else test$conf.int[2],
       groups = if (compare == "groups") I(as.numeric(env$groups)) else NULL,

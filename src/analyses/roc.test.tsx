@@ -65,6 +65,10 @@ describe('the ROC card', () => {
     });
     expect(roc.parseOptions({ ciMethod: 'hanley' })).toMatchObject({ ciMethod: 'hanley' });
     expect(roc.parseOptions({ ciMethod: 'bamber' })).toMatchObject({ ciMethod: 'delong' });
+    expect(roc.parseOptions({ compareMethod: 'venkatraman' })).toMatchObject({
+      compareMethod: 'venkatraman',
+    });
+    expect(roc.parseOptions({ compareMethod: 'sign' })).toMatchObject({ compareMethod: 'delong' });
     expect(roc.parseOptions(7)).toBeNull();
   });
 
@@ -122,6 +126,15 @@ describe('the ROC card', () => {
     const pauc = rocRequest(data, rocInput({ ...base, pauc: true, positive: 1 }, ctx));
     expect(pauc.pauc).toEqual({ focus: 'specificity', from: 0.8, to: 1, correct: false });
     expect(pauc.positive).toBe(1);
+    // the comparison's test is sent only with a comparison
+    expect(
+      rocRequest(data, rocInput({ ...base, compareMethod: 'bootstrap' }, ctx)),
+    ).not.toHaveProperty('compareMethod');
+    const boot = rocRequest(
+      data,
+      rocInput({ ...base, compare: 'paired', predictor2: 'wfns', compareMethod: 'bootstrap' }, ctx),
+    );
+    expect(boot.compareMethod).toBe('bootstrap');
   });
 
   it('shows the AUC, the curve, the cut-point and the comparison', async () => {
@@ -153,6 +166,8 @@ describe('the ROC card', () => {
       partial: { value: 0.0806, ciLow: null, ciHigh: null },
       comparison: {
         type: 'paired',
+        method: 'delong',
+        partial: false,
         statistic: -2.209,
         df: null,
         p: 0.0272,

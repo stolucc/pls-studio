@@ -82,7 +82,7 @@ export const cbCall = (ctx: AnalysisCtx): CbCall => ({
 });
 const fitNote = (ctx: AnalysisCtx) =>
   `The CB-SEM model on the canvas, estimated with ${ctx.settings.estimator} (Model settings).`;
-const bootOf = (ctx: AnalysisCtx) => ({
+export const bootOf = (ctx: AnalysisCtx) => ({
   samples: Math.max(10, Math.min(100000, Math.floor(ctx.settings.bootSamples))),
   seed: ctx.settings.seed,
 });

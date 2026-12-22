@@ -42,6 +42,7 @@ export interface RocOptions {
   bootN: number;
   cutpoint: RocInput['cutpoint'];
   compare: RocInput['compare'];
+  compareMethod: RocInput['compareMethod'];
   predictor2: string;
   group: string;
   pauc: boolean;
@@ -64,6 +65,8 @@ export const ROC_MODES = [
   'cutpoint:closest.topleft',
   'compare:paired',
   'compare:groups',
+  'compare:bootstrap',
+  'compare:venkatraman',
   'pauc',
   'pauc:correct',
 ] as const;
@@ -86,8 +89,21 @@ function valuesOf(ctx: AnalysisCtx, column: string, max = 12): [number, string][
 
 const COMPARE_HINTS: Record<RocOptions['compare'], string | undefined> = {
   none: undefined,
-  paired: 'DeLong’s test for two ROC curves of the same cases (paired).',
-  groups: 'DeLong’s test for the predictor’s ROC curves in two independent groups (unpaired).',
+  paired: 'Two ROC curves of the same cases (paired).',
+  groups: 'The predictor’s ROC curves in two independent groups (unpaired).',
+};
+const TEST_HINTS: Record<RocOptions['compareMethod'], string> = {
+  delong:
+    'DeLong, DeLong & Clarke-Pearson (1988): the difference of the two AUCs over its standard error.',
+  bootstrap:
+    'The difference of the two AUCs over its bootstrap standard error (stratified, the samples and seed of the interval). With a partial AUC chosen, it compares the partial AUCs (Robin et al. 2011).',
+  venkatraman:
+    'Venkatraman (2000) and Venkatraman & Begg (1996): a permutation test of whether the two curves differ anywhere, not only in their area.',
+};
+const TEST_NAMES: Record<RocOptions['compareMethod'], string> = {
+  delong: 'DeLong',
+  bootstrap: 'bootstrap',
+  venkatraman: 'Venkatraman',
 };
 
 function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOptions>) {
@@ -236,6 +252,21 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
         }
         hint={COMPARE_HINTS[o.compare]}
       />
+      {o.compare !== 'none' && (
+        <Choice
+          label="Test"
+          value={o.compareMethod}
+          onChange={(compareMethod) => set({ ...o, compareMethod })}
+          options={
+            [
+              ['delong', 'DeLong'],
+              ['bootstrap', 'Bootstrap'],
+              ['venkatraman', 'Venkatraman'],
+            ] as const
+          }
+          hint={TEST_HINTS[o.compareMethod]}
+        />
+      )}
       {o.compare === 'paired' && (
         <ColumnSelect
           id="roc-predictor2"
@@ -452,25 +483,25 @@ function ComparisonTable({ r, pct }: { r: Result; pct: number }) {
   const names = paired
     ? [r.input.predictor || 'Fitted probability', r.input.predictor2]
     : (k.groups ?? [1, 2]).map((g) => `Group ${g}`);
-  const stat = k.df ? `D(${fmt(k.df, 1)}) = ${fmt(k.statistic)}` : `Z = ${fmt(k.statistic)}`;
+  const symbol = k.method === 'venkatraman' ? 'E' : k.method === 'bootstrap' || !paired ? 'D' : 'Z';
+  const stat = k.df
+    ? `D(${fmt(k.df, 1)}) = ${fmt(k.statistic)}`
+    : `${symbol} = ${fmt(k.statistic)}`;
+  const area = k.partial ? 'partial AUC' : 'AUC';
   const diff = k.ciLow !== null && k.ciHigh !== null ? `[${fmt(k.ciLow)}, ${fmt(k.ciHigh)}]` : '';
   return (
     <Table
-      title={
-        paired
-          ? 'Comparison of two predictors (DeLong, paired)'
-          : 'Comparison of two groups (DeLong, unpaired)'
-      }
+      title={`Comparison of two ${paired ? 'predictors' : 'groups'} (${TEST_NAMES[k.method]}, ${paired ? 'paired' : 'unpaired'})`}
       file="roc-comparison"
       columns={[
-        `AUC ${names[0]}`,
-        `AUC ${names[1]}`,
+        `${area} ${names[0]}`,
+        `${area} ${names[1]}`,
         'Statistic',
         'p',
         `${pct}% CI of the difference`,
       ]}
       rows={[[c(k.aucs[0]), c(k.aucs[1]), c(stat), pCell(k.p), c(diff)]]}
-      note={`DeLong, DeLong & Clarke-Pearson (1988): the difference of the two AUCs over its standard error; a small p means the curves differ in their AUC. Both curves take the main curve’s direction (${r.direction === '<' ? 'higher' : 'lower'} values mark cases), so an AUC below 0.5 means the ${paired ? 'predictor' : 'predictor in that group'} works the other way.`}
+      note={`${TEST_HINTS[k.method]} A small p means the curves differ${k.method === 'venkatraman' ? '' : ` in their ${area}`}. Both curves take the main curve’s direction (${r.direction === '<' ? 'higher' : 'lower'} values mark cases), so an AUC below 0.5 means the ${paired ? 'predictor' : 'predictor in that group'} works the other way.`}
     />
   );
 }
@@ -561,6 +592,7 @@ export const rocInput = (o: RocOptions, ctx: Pick<AnalysisCtx, 'settings'>): Roc
   bootN: o.bootN,
   cutpoint: o.cutpoint,
   compare: o.compare,
+  compareMethod: o.compareMethod,
   predictor2: o.predictor2,
   group: o.group,
   pauc: o.pauc
@@ -586,6 +618,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
     bootN: 2000,
     cutpoint: 'youden',
     compare: 'none',
+    compareMethod: 'delong',
     predictor2: '',
     group: '',
     pauc: false,
@@ -609,6 +642,11 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
       bootN: clampNum(raw.bootN, 100, 100000, 2000, true),
       cutpoint: oneOf(raw.cutpoint, ['youden', 'closest.topleft'] as const, 'youden'),
       compare: oneOf(raw.compare, ['none', 'paired', 'groups'] as const, 'none'),
+      compareMethod: oneOf(
+        raw.compareMethod,
+        ['delong', 'bootstrap', 'venkatraman'] as const,
+        'delong',
+      ),
       predictor2: name(raw.predictor2),
       group: name(raw.group),
       pauc: flag(raw.pauc),

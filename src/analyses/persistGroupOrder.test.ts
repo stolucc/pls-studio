@@ -74,6 +74,7 @@ function compareCard(model: ModelState): Card {
   const options: CompareModelsOptions = {
     alternative: { model, savedAt: 1 },
     nested: 'auto',
+    bollenStine: false,
   };
   return { id: 'card-compare', kind: 'analysis', type: 'cbmodels', options };
 }
