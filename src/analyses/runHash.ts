@@ -72,6 +72,7 @@ export const SETTING_ROLES = {
   hc: 'estimation',
   counterfactual: 'estimation',
   plsFSquare: 'estimation',
+  plsDG: 'estimation',
   miMethod: 'imputation',
   miAuxiliary: 'imputation',
   miNominal: 'imputation',
@@ -114,7 +115,11 @@ export function estimationSettings(s: Settings): Partial<Settings> {
   // only for the built-in PLS engine, the one it applies to)
   const fSquareApplies =
     s.plsFSquare !== 'reestimate' && s.engine === 'builtin' && s.method === 'pls';
-  const unique = [...new Set(keys)].filter((k) => k !== 'plsFSquare' || fSquareApplies);
+  // (likewise d_G's logarithm, which both PLS engines report)
+  const dGApplies = s.plsDG !== 'ln' && s.method === 'pls';
+  const unique = [...new Set(keys)].filter(
+    (k) => (k !== 'plsFSquare' || fSquareApplies) && (k !== 'plsDG' || dGApplies),
+  );
   return Object.fromEntries(unique.map((k) => [k, s[k]])) as Partial<Settings>;
 }
 
@@ -161,6 +166,7 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   plsApproach: 'weighting approach',
   hocApproach: 'second-order approach',
   plsFSquare: 'f² definition',
+  plsDG: 'd_G logarithm',
   consistent: 'PLSc',
   scheme: 'weighting scheme',
   maxIter: 'max. iterations',

@@ -132,6 +132,12 @@ describe('Inspector markup', () => {
       Object.fromEntries(model.constructs.map((c) => [c.name, show(s, [c.id])])),
     ).toMatchSnapshot(),
   );
+  it('d_G’s logarithm is offered with either PLS engine', () => {
+    expect(show({ method: 'pls', engine: 'r' }, [])).toContain('aria-label="d_G logarithm"');
+    expect(show({ method: 'pls', engine: 'builtin', plsDG: 'log10' }, [])).toContain(
+      'As ADANCO (Henseler 2021) and cSEM print it.',
+    );
+  });
   it('the f² definition is offered for the built-in PLS engine only', () => {
     const own = show({ method: 'pls', engine: 'builtin' }, []);
     expect(own).toContain('aria-label="f² definition"');

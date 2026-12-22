@@ -20,6 +20,7 @@ import type {
   ConstructQuality,
   ConstructType,
   Dataset,
+  Discrepancies,
   Mode,
   ModelFit,
   ModelSpec,
@@ -27,7 +28,6 @@ import type {
   PlsResult,
 } from './types';
 import {
-  BUILTIN_PLS_DEFINITIONS,
   copulaName,
   DEFAULT_OPTIONS,
   interactionName,
@@ -727,7 +727,12 @@ export function hasNonlinearTerms(spec: ModelSpec): boolean {
   return !!(spec.moderations?.length || spec.threeWay?.length || spec.copulas?.length);
 }
 
-export function modelFit(m: CompiledModel, R: Mat, st: ReturnType<typeof structural>): ModelFit {
+export function modelFit(
+  m: CompiledModel,
+  R: Mat,
+  st: ReturnType<typeof structural>,
+  dG: PlsOptions['dG'] = 'ln',
+): ModelFit {
   const sat = impliedIndicatorCor(m, R, st.loadings, st.C);
   const est = impliedIndicatorCor(
     m,
@@ -735,7 +740,10 @@ export function modelFit(m: CompiledModel, R: Mat, st: ReturnType<typeof structu
     st.loadings,
     impliedConstructCor(m, st.C, st.pathCoef, st.rSquared),
   );
-  return { saturated: discrepancies(R, sat), estimated: discrepancies(R, est) };
+  // (d_G in log10, as ADANCO and cSEM, is the natural-log value divided by (ln 10)²)
+  const base = (d: Discrepancies): Discrepancies =>
+    dG === 'log10' ? { ...d, dG: d.dG / Math.LN10 ** 2 } : d;
+  return { saturated: base(discrepancies(R, sat)), estimated: base(discrepancies(R, est)) };
 }
 
 function vifDiag(R: number[][]): number[] {
@@ -1410,7 +1418,7 @@ export function estimatePls(
     htmt2: htmtChecks.htmt2,
     fit: hasNonlinearTerms(spec)
       ? { saturated: NO_DISCREPANCIES, estimated: NO_DISCREPANCIES }
-      : modelFit(m, R, st),
+      : modelFit(m, R, st, opts.dG),
     consistent: opts.consistent,
     types: m.types,
     moderations: prep.moderations,
@@ -1420,7 +1428,7 @@ export function estimatePls(
       normality: cramerVonMises(scores[m.constructs.indexOf(k.from)]),
     })),
     fSquare,
-    definitions: { ...BUILTIN_PLS_DEFINITIONS, fSquare: opts.fSquare ?? 'reestimate' },
+    definitions: { dG: opts.dG ?? 'ln', fSquare: opts.fSquare ?? 'reestimate' },
     vifInner,
     vifOuter,
     scores,

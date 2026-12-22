@@ -147,6 +147,9 @@ export function parseFitTest(raw: Raw): FitTestResult & { warnings: string[] } {
   return {
     samples: raw.samples,
     failed: raw.failed,
+    ...(raw.used
+      ? { used: { saturated: num(raw.used.saturated), estimated: num(raw.used.estimated) } }
+      : {}),
     observed: f(raw.observed),
     hi95: f(raw.hi95),
     hi99: f(raw.hi99),

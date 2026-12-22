@@ -11,13 +11,16 @@ ps_fittest <- function(req_json, export = FALSE) {
   b <- ps_pls_build(req)
   B <- as.integer(req$boot$samples)
   seed <- as.integer(req$boot$seed)
+  # Inadmissible PLSc draws: dropped (cSEM's default) or kept, as the app's setting says.
+  handle <- if (identical(req$boot$inadmissible, "keep")) "ignore" else "drop"
   body <- c(
     b$body,
     "# Bootstrap test of exact overall fit (Dijkstra & Henseler 2015): HI95 / HI99 are the 95% / 99% quantiles",
-    "# of each discrepancy under the null of exact fit. d_G is reported by cSEM with log10.",
+    "# of each discrepancy under the null of exact fit. d_G is reported by cSEM with log10 (as ADANCO).",
+    if (!identical(b$o$dG, "log10")) "# (The app shows d_G with the natural logarithm, Dijkstra & Henseler 2015: (ln 10)^2 = 5.30 times larger.)",
     sprintf("set.seed(%d)", seed),
-    sprintf("test_estimated <- testOMF(fit, .R = %d, .seed = %d, .alpha = c(0.05, 0.01))", B, seed),
-    sprintf("test_saturated <- testOMF(fit, .R = %d, .seed = %d, .alpha = c(0.05, 0.01), .saturated = TRUE)", B, seed)
+    sprintf("test_estimated <- testOMF(fit, .R = %d, .seed = %d, .alpha = c(0.05, 0.01), .handle_inadmissibles = \"%s\")", B, seed, handle),
+    sprintf("test_saturated <- testOMF(fit, .R = %d, .seed = %d, .alpha = c(0.05, 0.01), .saturated = TRUE, .handle_inadmissibles = \"%s\")", B, seed, handle)
   )
   if (export) {
     return(ps_script(
@@ -26,8 +29,9 @@ ps_fittest <- function(req_json, export = FALSE) {
     ))
   }
   env <- ps_run(body, b$inputs)
-  # The app reports d_G with the natural logarithm (Dijkstra & Henseler 2015).
-  disc <- function(v) list(srmr = unname(v[["SRMR"]]), dULS = unname(v[["dL"]]), dG = unname(v[["dG"]]) * log(10)^2)
+  # d_G with the natural logarithm (Dijkstra & Henseler 2015; the default) or base 10 (ADANCO, cSEM), as asked.
+  dg_scale <- if (identical(b$o$dG, "log10")) 1 else log(10)^2
+  disc <- function(v) list(srmr = unname(v[["SRMR"]]), dULS = unname(v[["dL"]]), dG = unname(v[["dG"]]) * dg_scale)
   part <- function(t) {
     list(
       obs = disc(t$Test_statistic), hi95 = disc(t$Critical_value[, "95%"]), hi99 = disc(t$Critical_value[, "99%"]),
@@ -37,7 +41,8 @@ ps_fittest <- function(req_json, export = FALSE) {
   s <- part(env$test_saturated)
   e <- part(env$test_estimated)
   ps_json(list(
-    samples = B, failed = B - min(s$ok, e$ok),
+    # (as the built-in engine: samples = draws both models used, the smaller count; used = each model's own)
+    samples = min(s$ok, e$ok), failed = B - min(s$ok, e$ok), used = list(saturated = s$ok, estimated = e$ok),
     observed = list(saturated = s$obs, estimated = e$obs), hi95 = list(saturated = s$hi95, estimated = e$hi95),
     hi99 = list(saturated = s$hi99, estimated = e$hi99), warnings = env$.warnings
   ))

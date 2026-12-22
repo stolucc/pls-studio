@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bootstrapPls } from './bootstrap';
+import { bootstrapPls, sampleIndices, sampleSeed } from './bootstrap';
 import { parseCsv } from './dataset';
 import { estimatePls } from './pls';
 import type { ModelSpec } from './types';
@@ -97,5 +97,30 @@ describe('parallel bootstrapping', () => {
     const seen = new Set(Array.from({ length: 1000 }, (_, b) => sampleSeed(1234, b)));
     expect(seen.size).toBe(1000);
     expect(sampleSeed(1, 0)).not.toBe(sampleSeed(2, 0));
+  });
+});
+
+describe('the seed of the bootstrap samples', () => {
+  // Seeds 1 and 2 used to draw the same samples in another order (seed XOR index, then hashed).
+  it('different seeds draw different sets of samples, even when they differ in one bit', () => {
+    const key = (seed: number) =>
+      new Set(
+        Array.from({ length: 500 }, (_, b) => Array.from(sampleIndices(seed, b, 30)).join(',')),
+      );
+    for (const [s1, s2] of [
+      [1, 2],
+      [1, 3],
+      [1234, 1235],
+      [0, 1],
+    ]) {
+      const a = key(s1);
+      const shared = [...key(s2)].filter((k) => a.has(k)).length;
+      expect(shared, `${s1} vs ${s2}`).toBe(0);
+    }
+  });
+  it('one seed gives distinct samples, the same ones on every run', () => {
+    const seeds = new Set(Array.from({ length: 10000 }, (_, b) => sampleSeed(7, b)));
+    expect(seeds.size).toBe(10000);
+    expect(Array.from(sampleIndices(7, 3, 5))).toEqual(Array.from(sampleIndices(7, 3, 5)));
   });
 });

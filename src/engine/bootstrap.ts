@@ -80,14 +80,24 @@ export interface RangePart {
 /** Inner resamples per bootstrap sample for studentized intervals (Efron & Tibshirani: 25–200 suffice for a standard error). */
 export const STUDENTIZED_INNER = 50;
 
-/** Deterministic per-sample seed (integer hash of seed and sample index). */
-export function sampleSeed(seed: number, b: number): number {
-  let h = (seed ^ 0x9e3779b9) >>> 0;
-  h = Math.imul(h ^ (b + 0x7f4a7c15), 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
+/** A 32-bit integer hash with full avalanche (every input bit changes about half the output bits). */
+function mix32(x: number): number {
+  let h = x >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b);
   h ^= h >>> 16;
   return h >>> 0;
+}
+
+/**
+ * Deterministic per-sample seed: the seed and the sample index are each hashed before they are combined.
+ * (Before 2026-12-22 the seed was XORed with the index and then hashed, so two seeds differing in a few low
+ * bits drew almost the same set of samples, reordered: seeds 1 and 2 gave identical bootstrap quantiles.)
+ */
+export function sampleSeed(seed: number, b: number): number {
+  return mix32(mix32(seed ^ 0x9e3779b9) ^ mix32(b + 0x7f4a7c15));
 }
 
 export function sampleIndices(seed: number, b: number, n: number): Uint32Array {
@@ -344,8 +354,14 @@ function cbJob(
 // ---------- test of exact overall model fit (Dijkstra & Henseler 2015) ----------
 
 export interface FitTestResult {
+  /** Draws used by both models (the smaller count); failed: the rest of those drawn. */
   samples: number;
   failed: number;
+  /**
+   * Draws each model's quantiles rest on: a draw that did not converge, or with PLSc an inadmissible one
+   * (unless kept), is dropped for that model only, as cSEM's testOMF runs the two tests separately.
+   */
+  used?: { saturated: number; estimated: number };
   observed: ModelFit;
   /** 95% and 99% quantiles of each discrepancy under the null of exact fit (HI95 / HI99). */
   hi95: ModelFit;
@@ -390,8 +406,15 @@ export function rotateToImplied(
  * Bootstrapping Z* gives the reference distribution of each discrepancy;
  * an observed value above HI95 rejects exact fit at the 5% level.
  */
-function fitTestJob(data: Dataset, spec: ModelSpec, options: Partial<PlsOptions>): Job {
-  const opts = { ...DEFAULT_OPTIONS, ...options };
+function fitTestJob(
+  data: Dataset,
+  spec: ModelSpec,
+  options: Partial<PlsOptions>,
+  keepInadmissible = false,
+): Job {
+  // (inadmissible PLSc draws: dropped, as cSEM's testOMF does by default, or kept on request with |ρA|,
+  // as the parameter bootstrap: plsJob)
+  const opts = { ...DEFAULT_OPTIONS, ...options, ...(keepInadmissible ? { absRhoA: true } : {}) };
   if (spec.weights)
     throw new Error(
       'The test of exact fit is not available with sampling weights (its bootstrap is unweighted).',
@@ -406,7 +429,7 @@ function fitTestJob(data: Dataset, spec: ModelSpec, options: Partial<PlsOptions>
   const { cols } = prep;
   const { m, X: Z, core, st } = prep.estimate(cols);
   const R = Z.map((a) => Z.map((b) => corStd(a, b)));
-  const observed = modelFit(m, R, st);
+  const observed = modelFit(m, R, st, opts.dG);
   const implied = {
     saturated: impliedIndicatorCor(m, R, st.loadings, st.C),
     estimated: impliedIndicatorCor(
@@ -429,9 +452,13 @@ function fitTestJob(data: Dataset, spec: ModelSpec, options: Partial<PlsOptions>
       WHICH.flatMap((which, w) => {
         const Xb = standardizeColumns(resample(rotated[w], idx), m.indicatorNames);
         const cb = plsCore(Xb, m, opts, core.w);
-        if (!cb.converged) throw new Error('not converged');
+        // (a failed or dropped draw is NaN for this model only: mergeFitTest counts each model's own)
+        if (!cb.converged) return DISC.map(() => NaN);
         const Rb = Xb.map((a) => Xb.map((c) => corStd(a, c)));
-        const fit = modelFit(m, Rb, structural(m, Xb, cb, opts.consistent, opts.absRhoA))[which];
+        const stb = structural(m, Xb, cb, opts.consistent, opts.absRhoA);
+        if (!keepInadmissible && opts.consistent && plscProblems(m, stb, Rb).problems.length)
+          return DISC.map(() => NaN);
+        const fit = modelFit(m, Rb, stb, opts.dG)[which];
         return DISC.map((d) => fit[d]);
       }),
   };
@@ -447,7 +474,7 @@ function jobFor(req: RangeRequest) {
     const missing = { ...DEFAULT_OPTIONS, ...req.options }.missing;
     return cbJob(req.data, req.spec, missing, req.estimator ?? 'ML');
   }
-  return fitTestJob(req.data, req.spec, req.options);
+  return fitTestJob(req.data, req.spec, req.options, req.keepInadmissible);
 }
 
 export function runRange(req: RangeRequest, hooks: BootstrapHooks = {}): RangePart {
@@ -640,7 +667,25 @@ export function mergeBootstrap(
 }
 
 export function mergeFitTest(parts: RangePart[]): FitTestResult {
-  const { ordered, kept, ok, failed } = collect(parts);
+  const ordered = [...parts].sort((a, b) => a.start - b.start);
+  const total = ordered.reduce((s, p) => s + (p.draws[0]?.length ?? 0), 0);
+  // Each model keeps its own usable draws (a draw dropped for one model still counts for the other).
+  const kept: number[][] = ordered[0].params.map(() => []);
+  const used = WHICH.map((_, w) => {
+    let ok = 0;
+    for (const part of ordered) {
+      const len = part.draws[0]?.length ?? 0;
+      for (let k = 0; k < len; k++) {
+        const ix = DISC.map((_d, j) => w * DISC.length + j);
+        if (!ix.every((i) => Number.isFinite(part.draws[i][k]))) continue;
+        for (const i of ix) kept[i].push(part.draws[i][k]);
+        ok++;
+      }
+    }
+    return ok;
+  });
+  const ok = Math.min(...used);
+  if (ok < 2) throw new Error('Too few bootstrap samples could be estimated.');
   const q = (w: number, prob: number) =>
     Object.fromEntries(
       DISC.map((d, k) => [
@@ -650,7 +695,8 @@ export function mergeFitTest(parts: RangePart[]): FitTestResult {
     ) as unknown as ModelFit['saturated'];
   return {
     samples: ok,
-    failed,
+    failed: total - ok,
+    used: { saturated: used[0], estimated: used[1] },
     observed: ordered[0].observed!,
     hi95: { saturated: q(0, 0.95), estimated: q(1, 0.95) },
     hi99: { saturated: q(0, 0.99), estimated: q(1, 0.99) },
@@ -678,9 +724,20 @@ const whole = (
   seed: number,
   hooks: BootstrapHooks,
   estimator?: CbEstimator,
+  keepInadmissible?: boolean,
 ) =>
   runRange(
-    { job, data, spec, options, estimator, seed, start: 0, end: Math.max(2, Math.floor(samples)) },
+    {
+      job,
+      data,
+      spec,
+      options,
+      estimator,
+      seed,
+      start: 0,
+      end: Math.max(2, Math.floor(samples)),
+      ...(keepInadmissible ? { keepInadmissible } : {}),
+    },
     hooks,
   );
 
@@ -701,10 +758,22 @@ export function fitTestPls(
   data: Dataset,
   spec: ModelSpec,
   options: Partial<PlsOptions>,
-  bopts: Pick<BootstrapOptions, 'samples' | 'seed'>,
+  bopts: Pick<BootstrapOptions, 'samples' | 'seed'> & { keepInadmissible?: boolean },
   hooks: BootstrapHooks = {},
 ): FitTestResult {
-  return mergeFitTest([whole('fittest', data, spec, options, bopts.samples, bopts.seed, hooks)]);
+  return mergeFitTest([
+    whole(
+      'fittest',
+      data,
+      spec,
+      options,
+      bopts.samples,
+      bopts.seed,
+      hooks,
+      undefined,
+      bopts.keepInadmissible,
+    ),
+  ]);
 }
 
 export function bootstrapCb(

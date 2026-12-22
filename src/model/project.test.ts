@@ -1354,6 +1354,11 @@ describe('the f² definition setting', () => {
     expect(parseSettings({ plsFSquare: 'cohen' }).plsFSquare).toBe('reestimate');
     expect(parseSettings({}).plsFSquare).toBe('reestimate');
   });
+  it('d_G’s logarithm is parsed strictly and defaults to the natural one', () => {
+    expect(parseSettings({ plsDG: 'log10' }).plsDG).toBe('log10');
+    expect(parseSettings({ plsDG: 'log2' }).plsDG).toBe('ln');
+    expect(parseSettings({}).plsDG).toBe('ln');
+  });
 });
 
 describe('the second-order approach setting', () => {

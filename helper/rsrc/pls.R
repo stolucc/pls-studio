@@ -638,7 +638,10 @@ ps_pls_out <- function(req, b, env) {
         v <- if (two || !linear || isTRUE(b$repeated)) NULL else safe(f(fit, .saturated = sat, ...), what)
         if (is.null(v)) NA_real_ else as.numeric(v)
       }
-      list(srmr = g(cSEM::calculateSRMR), dULS = g(cSEM::calculateDL), dG = g(cSEM::calculateDG) * log(10)^2)
+      # (cSEM's calculateDG uses log10, as ADANCO; with the natural logarithm, Dijkstra & Henseler's formula,
+      # it is (ln 10)^2 times larger: the app's default)
+      dg_scale <- if (identical(b$o$dG, "log10")) 1 else log(10)^2
+      list(srmr = g(cSEM::calculateSRMR), dULS = g(cSEM::calculateDL), dG = g(cSEM::calculateDG) * dg_scale)
     }
     f2 <- untemp(safe(cSEM::calculatef2(fit2), "Effect sizes f² (cSEM::calculatef2)"))
     fsq <- if (is.matrix(f2)) t(mat(f2, all_l, all_l)) else matrix(NA_real_, K, K)
@@ -847,10 +850,10 @@ ps_pls_out <- function(req, b, env) {
     # Ordinal indicators (OrdPLS/OrdPLSc: polychoric and polyserial correlations), by the user's names.
     ordinal = if (length(b$ord)) as.list(b$ord) else NULL,
     fSquare = fsq, vifInner = vif, vifOuter = vif_outer,
-    # Which definitions d_G and f² follow (the app's PlsDefinitions): d_G in natural logs (cSEM's log10 value
-    # converted above; seminr reports none); f² as cSEM's calculatef2 computes it (regression on the other
+    # Which definitions d_G and f² follow (the app's PlsDefinitions): d_G in natural logs or base 10, as asked
+    # (cSEM's log10 value converted above; seminr reports none); f² as cSEM's calculatef2 computes it (regression on the other
     # predictors' scores, no re-estimation) or as seminr does (the model re-estimated without the path).
-    definitions = list(dG = "ln", fSquare = if (b$pkg == "cSEM") "regression" else "reestimate"),
+    definitions = list(dG = if (identical(b$o$dG, "log10")) "log10" else "ln", fSquare = if (b$pkg == "cSEM") "regression" else "reestimate"),
     scores = lapply(seq_len(K), function(j) unname(scores[, j])),
     # (cSEM's two-stage approach always corrects a second-order common factor in stage 2 and says so; the script explains it.)
     droppedRows = nrow(b$inputs$data) - nrow(env$data), warnings = ps_quiet_2ndorder(env$.warnings),

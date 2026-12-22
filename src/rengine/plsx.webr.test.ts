@@ -167,6 +167,21 @@ describe('PLS assessment (cSEM)', () => {
       expect(r.micom.c[k], k).toBeCloseTo(v, 6);
     const kl = r.mga.find((a) => a.approach === 'Klesel')!.overall!;
     expect(kl.dG.statistic).toBeCloseTo(Math.log(10) ** 2 * ref.klesel.dG, 6); // (natural logarithm; cSEM base 10)
+    // (asked for in base 10, as ADANCO and cSEM: cSEM's own value, the same p-value)
+    const r10 = await groupsR(
+      d,
+      spec,
+      { ...options, dG: 'log10' },
+      {
+        group: 'gender',
+        approaches: ['Klesel'],
+        samples: 30,
+        seed: 1,
+      },
+    );
+    const kl10 = r10.mga.find((a) => a.approach === 'Klesel')!.overall!;
+    expect(kl10.dG.statistic).toBeCloseTo(ref.klesel.dG, 6);
+    expect(kl10.dG.p).toBe(kl.dG.p);
     expect(kl.dL.statistic).toBeCloseTo(ref.klesel.dL, 5);
     const chin = r.mga.find((a) => a.approach === 'Chin')!.comparisons![0];
     expect(chin.groups).toBe('female_male');
@@ -301,6 +316,15 @@ describe('PLS assessment (cSEM)', () => {
     const LN = (m: string) => (m === 'dG' ? Math.log(10) ** 2 : 1);
     for (const f of r.fit)
       expect(f.statistic, f.measure).toBeCloseTo(LN(f.measure) * ref5.statistic[f.measure], 6);
+    // (asked for in base 10: cSEM's values as they are)
+    const r10 = await ccaR(
+      d,
+      it,
+      { ...options, scheme: 'factor', tolerance: 1e-6, maxIter: 100, dG: 'log10' },
+      { samples: 40, seed: 7, alpha: 0.05 },
+    );
+    for (const f of r10.fit)
+      expect(f.statistic, f.measure).toBeCloseTo(ref5.statistic[f.measure], 6);
     for (const w of r.weights)
       expect(w.est, w.indicator).toBeCloseTo(ref5.weights[w.construct][w.indicator], 6);
     expect(r.weights).toHaveLength(16);
@@ -338,8 +362,8 @@ describe('PLS assessment (cSEM)', () => {
       expect(w.low, w.indicator).toBeCloseTo(own.low[`${w.construct} <~ ${w.indicator}`], 10);
       expect(w.high, w.indicator).toBeCloseTo(own.high[`${w.construct} <~ ${w.indicator}`], 10);
     }
-    expect(await ccaScriptR(d, it, options, { samples: 40, seed: 7, alpha: 0.05 })).toContain(
-      '.saturated = TRUE',
-    );
+    const ccaScript = await ccaScriptR(d, it, options, { samples: 40, seed: 7, alpha: 0.05 });
+    expect(ccaScript).toContain('.saturated = TRUE');
+    expect(ccaScript).toContain('(ln 10)^2 = 5.30 times larger');
   }, 900_000);
 });

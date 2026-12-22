@@ -16,6 +16,7 @@ export function plsOptionsOf(st: Settings): PlsOptions {
     approach: st.plsApproach,
     hocApproach: st.hocApproach,
     fSquare: st.plsFSquare,
+    dG: st.plsDG,
     mi: { m: st.miImputations, seed: st.seed, method: st.miMethod },
   };
 }

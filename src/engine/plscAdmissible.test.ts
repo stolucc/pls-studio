@@ -209,12 +209,13 @@ describe('PLSc admissibility', () => {
       mobiCc,
       mobiFactors,
       { consistent: true },
-      { samples: 40, seed: 3, confidence: 0.95 },
+      { samples: 200, seed: 3, confidence: 0.95 },
     );
-    // 38 of these 40 draws are inadmissible by cSEM's rules; checking only ρA and the correlations
-    // within ±1 (before cSEM's PSD checks were added) dropped 25.
-    expect(boot.failed).toBe(38);
-    expect(boot.samples + boot.failed).toBe(40);
+    // Over 90% of these draws are inadmissible by cSEM's rules (197 of 200 here); checking only ρA and the
+    // correlations within ±1 (before cSEM's PSD checks were added) dropped about 60%.
+    expect(boot.failed / 200).toBeGreaterThan(0.9);
+    expect(boot.samples).toBeGreaterThanOrEqual(2);
+    expect(boot.samples + boot.failed).toBe(200);
   });
 });
 

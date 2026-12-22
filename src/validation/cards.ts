@@ -1459,6 +1459,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:pls:fittest': {
     title: 'PLS model fit test (cSEM testOMF)',
     features: ['rengine/analyses::fit test'],
+    note: 'Not yet independently verified. Henseler (2021) Figure 6.4 (ADANCO 2.3.1): the observed SRMR, d_ULS and d_G (base 10) of both models match exactly (examples/henseler2021), but ADANCO’s HI95/HI99 are about 4% above cSEM’s and the built-in engine’s for SRMR and d_ULS, beyond seed-to-seed spread; ADANCO’s implementation is not documented (closest reconstruction: Cholesky orthogonalization of centred, unstandardized data, inadmissible draws kept).',
   },
   'model:bootInterval:percentile': {
     title: 'Bootstrap, percentile intervals',
@@ -1826,7 +1827,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'builtin:fit': {
     title: 'Built-in PLS fit test',
     features: ['engine/fit::testOMF'],
-    note: 'Observed discrepancies exactly, bootstrap quantiles within Monte Carlo error of cSEM::testOMF (scripts/validation/fit_test.R).',
+    note: 'Observed discrepancies exactly, bootstrap quantiles within Monte Carlo error of cSEM::testOMF (scripts/validation/fit_test.R); inadmissible PLSc draws dropped per model as testOMF does (kept on request; before 2026-12-22 always kept). Not yet independently verified: see model:pls:fittest on ADANCO.',
   },
   'builtin:copula': { title: 'Gaussian copula terms', features: ['engine/copula'] },
   'builtin:wpls': {
