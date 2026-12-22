@@ -299,6 +299,63 @@ describe('against native BayesFactor (desktop R, same version and seeds)', () =>
     expect(inter.priorInclusion).toBeCloseTo(0.2, 12);
     expect(inter.bfInclusion / full.bfM).toBeCloseTo(1, 10);
   }, 600_000);
+  it('the fixed-effect and covariate prior widths reach BayesFactor: exact equalities with the t-test and regression', async () => {
+    // BayesFactor scales a two-level factor's prior by sqrt(2): ANOVA r = 1/sqrt(2) is the t-test's r = 1.
+    const one = await banovaR(data(native.toothgrowth), {
+      dependent: 'len',
+      factors: ['supp'],
+      covariates: [],
+      interactions: true,
+      priorFixed: Math.SQRT1_2,
+      priorCovariates: Math.SQRT2 / 4,
+      seed: 1234,
+      iterations: 10000,
+    });
+    const t = await bttestR(data(native.toothgrowth), {
+      ...B,
+      type: 'independent',
+      vars: ['len'],
+      group: 'supp',
+      priorWidth: 1,
+    });
+    bf(one.models[1].bf10, t.rows[0].bf10, 'supp, r = 1/sqrt(2) = t-test r = 1');
+    expect(one.priorFixed).toBeCloseTo(Math.SQRT1_2, 12);
+    // The covariate-only model of an ANCOVA is the regression on that covariate, at the covariate prior width.
+    const anc = await banovaR(data(native.mtcars), {
+      dependent: 'mpg',
+      factors: ['am'],
+      covariates: ['wt'],
+      interactions: true,
+      priorFixed: 0.5,
+      priorCovariates: 0.5,
+      seed: 1234,
+      iterations: 10000,
+    });
+    const reg = await bregressionR(data(native.mtcars), {
+      outcome: 'mpg',
+      predictors: ['wt'],
+      priorWidth: 0.5,
+      modelPrior: 'uniform',
+      seed: 1234,
+      iterations: 5000,
+      confidence: 0.95,
+    });
+    const wt = anc.models.find((m) => m.model === 'wt')!;
+    bf(wt.bf10, reg.models[1].bf10, 'wt alone, covariate width 0.5 = regression width 0.5');
+    const ancDefault = await banovaR(data(native.mtcars), {
+      dependent: 'mpg',
+      factors: ['am'],
+      covariates: ['wt'],
+      interactions: true,
+      priorFixed: 0.5,
+      priorCovariates: Math.SQRT2 / 4,
+      seed: 1234,
+      iterations: 10000,
+    });
+    expect(
+      Math.abs(Math.log(ancDefault.models.find((m) => m.model === 'wt')!.bf10 / wt.bf10)),
+    ).toBeGreaterThan(0.01);
+  }, 600_000);
   it('ANCOVA: a factor and a covariate', async () => {
     const r = await banovaR(data(native.mtcars), {
       dependent: 'mpg',
@@ -377,6 +434,23 @@ describe('repeated measures, regression, robustness and sequential analyses', ()
       );
     });
     expect(r.effects.map((e) => e.effect)).toEqual(['conc', 'type', 'conc × type']);
+  }, 600_000);
+  it('repeated-measures ANOVA: the random-effect prior width reaches BayesFactor', async () => {
+    const at = (priorRandom: number) =>
+      brmanovaR(data(native.co2), {
+        levels: ['c95', 'c175', 'c250', 'c350'],
+        factorName: 'conc',
+        between: 'type',
+        priorFixed: 0.5,
+        priorRandom,
+        seed: 1234,
+        iterations: 10000,
+      });
+    const [a, b] = [await at(1), await at(0.25)];
+    expect(b.priorRandom).toBe(0.25);
+    const m = (r: typeof a) => r.models.find((x) => x.model === 'type')!;
+    const gap = Math.abs(Math.log(m(a).bf10 / m(b).bf10));
+    expect(gap).toBeGreaterThan(3 * (m(a).error + m(b).error));
   }, 600_000);
   it('linear regression: every subset against native BayesFactor and the Zellner–Siow integral; model priors and inclusion', async () => {
     const u = await bregressionR(data(native.mtcarsFull), {

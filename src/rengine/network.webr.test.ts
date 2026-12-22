@@ -11,6 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { rCall } from './bridge';
 import { egaR, egaScriptR, networkR } from './network';
+import { callJson, withR } from './runtime';
+import commonR from './R/common.R?raw';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -99,6 +101,52 @@ describe('network analysis (bootnet, qgraph)', () => {
     },
     900_000,
   );
+
+  it('listwise deletion and the EBIC gamma reach bootnet: equal to estimateNetwork run directly', async () => {
+    // (the first 100 cases: on all of bfi the network is dense and the smallest penalty wins for every gamma, so
+    // gamma would change nothing; here 0.5, 0.25 and 0 give three networks)
+    const full = await load('psych', 'bfi');
+    const bfi = { ...full, cols: full.cols.map((c) => c.slice(0, 100)) };
+    const vars = modes.names as string[];
+    const direct = (missing: string, gamma: number) =>
+      withR(['jsonlite', 'bootnet', 'qgraph'], { common: commonR }, (webR) =>
+        callJson(
+          webR,
+          `suppressPackageStartupMessages(library(bootnet)); data(bfi, package = "psych")
+           d <- bfi[1:100, ${JSON.stringify(vars).replace('[', 'c(').replace(']', ')')}]
+           net <- suppressWarnings(estimateNetwork(d, default = "EBICglasso", corMethod = "cor", missing = "${missing}", tuning = ${gamma}, verbose = FALSE))
+           ps_json(list(w = I(unname(net$graph))))`,
+          null,
+        ),
+      ) as Promise<{ w: number[][] }>;
+    const seen: string[] = [];
+    for (const [missing, gamma] of [
+      ['pairwise', 0.5],
+      ['listwise', 0.5],
+      ['pairwise', 0.25],
+      ['pairwise', 0],
+    ] as const) {
+      const r = await networkR(bfi, {
+        vars,
+        estimator: 'EBICglasso',
+        corMethod: 'cor',
+        missing,
+        gamma,
+        boot: { samples: 0, seed: 1 },
+      });
+      close(r.weights, (await direct(missing, gamma)).w, 8);
+      // (listwise at gamma 0.5 leaves no edge: qgraph then gives no strength column; the card says so and gives 0)
+      const empty = r.weights.every((row) => row.every((v) => v === 0));
+      expect(empty, `${missing} ${gamma}: empty`).toBe(missing === 'listwise');
+      if (empty) {
+        expect(r.centrality.strength).toEqual(vars.map(() => 0));
+        expect(r.warnings.some((w) => w.includes('has no edges'))).toBe(true);
+      }
+      seen.push(JSON.stringify(r.weights.map((row) => row.map((v) => v.toFixed(6)))));
+    }
+    // (each setting changed the network)
+    expect(new Set(seen).size).toBe(4);
+  }, 900_000);
 
   it('case-dropping stability gives CS coefficients', async () => {
     const bfi = await load('psych', 'bfi');

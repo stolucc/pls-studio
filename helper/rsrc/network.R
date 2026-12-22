@@ -67,10 +67,19 @@ ps_network <- function(req_json, export = FALSE) {
   env <- ps_run(body, inputs)
   W <- env$W
   ce <- env$central
+  if (all(W == 0)) {
+    ps_warning(sprintf(
+      "The %s network has no edges: every partial correlation was set to 0. %s",
+      estimator,
+      if (estimator == "EBICglasso") "A lower EBIC gamma (0 is the least strict) or more cases may find edges." else "The variables are unrelated in these data."
+    ))
+  }
   ps_json(list(
     names = I(colnames(W)), weights = lapply(seq_len(nrow(W)), function(i) I(unname(W[i, ]))),
     centrality = list(
-      strength = I(unname(ce$Strength)),
+      # (an empty network: qgraph takes the matrix as unweighted and gives Degree, not Strength; strength is the sum
+      # of the absolute edge weights, 0 here)
+      strength = I(unname(if (is.null(ce$Strength)) rowSums(abs(W)) else ce$Strength)),
       expectedInfluence = I(unname(ce$ExpectedInfluence)),
       closeness = I(unname(ce$Closeness)),
       betweenness = I(unname(ce$Betweenness))

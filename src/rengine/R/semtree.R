@@ -23,9 +23,10 @@ ps_semtree_nodes <- function(node, back, fr, parent = NULL, edge = NULL) {
     n = node$N,
     terminal = leaf,
     rule = if (!leaf && !is.null(r)) list(variable = ps_back(r$name, back), relation = as.character(r$relation), value = I(as.character(r$value))) else NULL,
-    lr = if (!leaf) node$lr else NULL,
+    # (as numbers: with the fair method semtree keeps them as logLik objects)
+    lr = if (!leaf) as.numeric(node$lr) else NULL,
     df = if (!leaf) node$df else NULL,
-    p = if (!leaf) node$p else NULL,
+    p = if (!leaf) as.numeric(node$p) else NULL,
     params = lapply(seq_len(nrow(fr)), function(i) {
       list(
         lhs = ps_back(fr$lhs[i], back), op = fr$op[i], rhs = if (fr$op[i] == "~1") "" else ps_back(fr$rhs[i], back),
@@ -142,6 +143,17 @@ ps_semtree <- function(req_json, export = FALSE) {
     return(ps_script(sprintf("SEM tree%s (semtree)", if (trees > 0) " and forest" else ""), c("lavaan", "semtree"), inputs, body, c("print(tree)", "toTable(tree)", if (trees > 0) "importance")))
   }
   env <- ps_run(body, inputs)
+  # A root left unsplit with no test statistic: semtree could not compute its tests (its score-based tests stop
+  # when the model's covariance matrix of the estimates cannot be inverted, with only a console message), so the
+  # tree has no split for that reason, not because no covariate matters.
+  root <- env$tree
+  if (identical(root$caption, "TERMINAL") && all(is.na(root$lr)) && is.null(root$p) && nrow(env$data) >= 2 * minn) {
+    ps_warning(sprintf(
+      "semtree could not compute the %s at the root, so the tree has no split for that reason, not because no covariate matters.%s",
+      if (method == "score") "score-based tests (the model's covariance matrix of the estimates could not be inverted)" else "tests of the splits",
+      if (method == "score") " Choose the likelihood-ratio tests, or check the model for estimates on the boundary." else ""
+    ))
+  }
   imp <- if (trees > 0) {
     list(
       variables = I(unname(ps_back(names(env$importance), back))),

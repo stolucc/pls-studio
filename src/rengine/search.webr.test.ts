@@ -506,6 +506,57 @@ describe('regularised SEM (lslx)', () => {
     );
   }, 900_000);
 
+  it('ridge, elastic net and lasso, BIC or AIC: each reaches lslx (its method, grid and choice)', async () => {
+    const call = {
+      data: hs,
+      spec: SFA,
+      missing: 'casewise' as const,
+      estimator: 'ML' as const,
+      interaction: 'product' as const,
+    };
+    const grid = { auto: false, length: 12, from: 0.01, to: 0.5 };
+    const fit = (
+      penalty: RegsemRequest['penalty'],
+      deltas: RegsemRequest['deltas'],
+      selector: 'bic' | 'aic' = 'bic',
+    ) => regsemR(call, { penalise: ['loadings'], penalty, selector, deltas, lambda: grid });
+    const lasso = await fit('lasso', []);
+    const ridge = await fit('ridge', []);
+    const enet = await fit('enet', [0.5]);
+    for (const [r, m] of [
+      [lasso, 'lasso'],
+      [ridge, 'ridge'],
+      [enet, 'enet'],
+    ] as const) {
+      expect(r.method, m).toBe(m);
+      expect(r.path, m).toHaveLength(12);
+      // (the level chosen is the BIC's minimum on the path)
+      const best = r.path.filter((l) => l.bic !== null).reduce((x, y) => (y.bic! < x.bic! ? y : x));
+      expect(r.selected.lambda, m).toBeCloseTo(best.lambda, 10);
+    }
+    expect(enet.selected.delta).toBe(0.5);
+    // (ridge shrinks without zeros; the lasso sets some cross-loadings to zero)
+    const zeros = (r: typeof lasso) =>
+      r.estimates.filter((e) => r.penalised.includes(e.label) && e.est === 0).length;
+    expect(zeros(ridge)).toBe(0);
+    expect(zeros(lasso)).toBeGreaterThan(0);
+    const aic = await fit('lasso', [], 'aic');
+    const bestAic = aic.path
+      .filter((l) => l.aic !== null)
+      .reduce((x, y) => (y.aic! < x.aic! ? y : x));
+    expect(aic.selected.lambda).toBeCloseTo(bestAic.lambda, 10);
+    expect(aic.selected.lambda).toBeLessThanOrEqual(lasso.selected.lambda);
+    const script = await regsemScriptR(call, {
+      penalise: ['loadings'],
+      penalty: 'enet',
+      selector: 'aic',
+      deltas: [0.5],
+      lambda: grid,
+    });
+    expect(script).toContain('penalty_method = "elastic_net"');
+    expect(script).toMatch(/selector = "aic"/);
+  }, 900_000);
+
   it('penalises paths and residual covariances, exports the script, and refuses what lslx cannot take', async () => {
     const pd = {
       ...SFA,

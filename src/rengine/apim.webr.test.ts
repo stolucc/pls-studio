@@ -170,6 +170,20 @@ describe('the APIM (lavaan)', () => {
     expect(bounds(mlr)).toEqual(bounds(ml));
   }, 900_000);
 
+  it('the confidence level reaches lavaan: with the same draws, 90% percentile intervals lie inside the 95% ones', async () => {
+    const data = withMeans(commitment());
+    const input = { ...OBSERVED, dyads: 'indistinguishable' as const };
+    const at = (level: number) => apimR(data, { ...input, boot: { samples: 200, seed: 7, level } });
+    const [w, n] = [await at(0.95), await at(0.9)];
+    expect(n.level).toBe(0.9);
+    const rows = (r: typeof w) => [...r.effects, ...r.k];
+    rows(n).forEach((e, i) => {
+      const wide = rows(w)[i];
+      expect(e.bootLow!, e.label).toBeGreaterThan(wide.bootLow!);
+      expect(e.bootHigh!, e.label).toBeLessThan(wide.bootHigh!);
+    });
+  }, 900_000);
+
   it('exports the script it runs', async () => {
     const script = await apimScriptR(commitment(), { ...LATENT, dyads: 'indistinguishable' });
     expect(script).toContain('distinguishability <- lavTestLRT(fit_indist, fit_dist)');

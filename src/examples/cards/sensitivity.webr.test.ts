@@ -74,7 +74,10 @@ async function load(e: PackageExample): Promise<Dataset> {
     ...categoriesOf(raw.levels),
   };
 }
-async function run<R>(e: PackageExample): Promise<{ r: R; script: string }> {
+async function run<R>(
+  e: PackageExample,
+  extra: Record<string, unknown> = {},
+): Promise<{ r: R; script: string }> {
   const data = await load(e);
   const ctx: AnalysisCtx = {
     data,
@@ -85,7 +88,7 @@ async function run<R>(e: PackageExample): Promise<{ r: R; script: string }> {
     model: exampleModel(e),
   };
   const t = analysisType(e.panel!.kind)!;
-  const options = t.parseOptions({ ...t.defaults(ctx), ...panelPreset(e.panel!) })!;
+  const options = t.parseOptions({ ...t.defaults(ctx), ...panelPreset(e.panel!), ...extra })!;
   expect(t.blocked(options, ctx), `${e.id}: the card is ready to run`).toBeNull();
   const r = (await t.run(options, ctx, () => {})) as R & { warnings: string[] };
   cleanRun(r.warnings.length);
@@ -199,4 +202,26 @@ it('mediation-jobs-medsens: mediation’s ?medsens Example 1, the curves and whe
   near('R² of the outcome equation', r.r2y, m['r.square.y'], 1e-10);
   expect(script).toContain('fit_m <- lm(job_seek ~ treat + econ_hard + sex + age, data = data)');
   expect(script).toContain('sens <- medsens(med, rho.by = 0.1, eps = 0.01, effect.type = "both")');
+}, 900_000);
+
+it('mediation sensitivity: the step of rho and the tolerance reach medsens', async () => {
+  const e = ex('mediation-jobs-medsens');
+  const base = await run<MedsensResult>(e);
+  const fine = await run<MedsensResult>(e, { rhoBy: 0.05 });
+  // (rho over (-1, 1) by the step: 19 points at 0.1, 39 at 0.05; where the curves cross 0 does not move)
+  expect(base.r.rho).toHaveLength(19);
+  expect(fine.r.rho).toHaveLength(39);
+  expect(fine.r.acmeZero.rho!).toBeCloseTo(base.r.acmeZero.rho!, 1);
+  fine.r.rho.forEach((rho, i) => {
+    const j = base.r.rho.findIndex((x) => Math.abs(x - rho) < 1e-9);
+    if (j >= 0)
+      expect(fine.r.acme.est[i], `ACME at rho = ${rho}`).toBeCloseTo(base.r.acme.est[j], 8);
+  });
+  expect(fine.script).toContain('medsens(med, rho.by = 0.05, eps = 0.01');
+  const tight = await run<MedsensResult>(e, { eps: 1e-6 });
+  expect(tight.script).toContain('eps = 1e-06');
+  // (a tighter tolerance moves the iterated estimates a little)
+  const moved = Math.max(...tight.r.acme.est.map((v, i) => Math.abs(v - base.r.acme.est[i])));
+  expect(moved).toBeGreaterThan(0);
+  expect(moved).toBeLessThan(0.01);
 }, 900_000);

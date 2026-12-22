@@ -79,6 +79,49 @@ describe('SEM trees (semtree, desktop R)', () => {
     expect(r.forest!.importance[2]).toBeNull();
   }, 600_000);
 
+  it('the test method, depth, minimum node size and alpha reach semtree.control', async () => {
+    const base = await semTreeR(model, input);
+    const splits = (r: typeof base) => r.nodes.filter((n) => !n.terminal).length;
+    expect(splits(base)).toBeGreaterThan(1);
+    // (one level: a single split)
+    const one = await semTreeR(model, { ...input, maxDepth: 1 });
+    expect(splits(one)).toBe(1);
+    expect(one.nodes).toHaveLength(3);
+    // (every node at least 400 cases: no split leaves two such halves)
+    const big = await semTreeR(model, { ...input, minN: 400 });
+    expect(splits(big)).toBeLessThan(splits(base));
+    // (a strict alpha keeps only the strongest splits)
+    const strict = await semTreeR(model, { ...input, alpha: 1e-12 });
+    expect(splits(strict)).toBeLessThan(splits(base));
+    // score-based tests: semtree cannot invert this model's covariance matrix of the estimates (its latent covariance
+    // matrix is not positive definite) and stops with a console message; the card says so instead of showing a tree
+    // without a split as if no covariate mattered
+    const score = await semTreeR(model, { ...input, method: 'score' });
+    expect(score.method).toBe('score');
+    expect(score.nodes).toHaveLength(1);
+    expect(
+      score.warnings.some((w) => w.startsWith('semtree could not compute the score-based tests')),
+    ).toBe(true);
+    // (a tree without a split for want of an effect has no such warning)
+    expect(strict.warnings.some((w) => w.startsWith('semtree could not compute'))).toBe(false);
+    const script = await semTreeScriptR(model, {
+      ...input,
+      method: 'fair',
+      alpha: 0.01,
+      maxDepth: 2,
+      minN: 50,
+    });
+    expect(script).toContain(
+      'semtree.control(method = "fair", alpha = 0.01, max.depth = 2, min.N = 50, verbose = FALSE, progress.bar = FALSE)',
+    );
+    const fair = await semTreeR(model, { ...input, method: 'fair' });
+    expect(fair.method).toBe('fair');
+    expect(splits(fair)).toBeGreaterThan(0);
+    // (semtree keeps the fair method's statistic and p as logLik objects: plain numbers here)
+    expect(typeof fair.nodes[0].lr).toBe('number');
+    expect(typeof fair.nodes[0].p).toBe('number');
+  }, 900_000);
+
   it('refuses a covariate that is a model variable', async () => {
     await expect(
       semTreeR(model, { ...input, covariates: [{ name: 'o1', type: 'numeric' }] }),
