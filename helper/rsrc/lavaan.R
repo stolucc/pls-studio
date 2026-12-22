@@ -1505,6 +1505,12 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     if (!lev %in% c("configural", "metric", "scalar", "strict")) {
       stop("Invalid invariance level in the request.")
     }
+    # Strict invariance holds the residual variances equal; an ordinal indicator has one only under the theta
+    # parameterisation (Millsap & Yun-Tein 2004; Wu & Estabrook 2016): under delta lavaan's "residuals" constrains nothing,
+    # so the model would silently equal the scalar one.
+    if (lev == "strict" && length(ordered) && !theta) {
+      stop("Equal residual variances of ordinal indicators can be tested only with the theta parameterisation: choose it under Ordinal indicators, or stay with scalar invariance.")
+    }
     structural <- unlist(mg$structural)
     if (!all(structural %in% c("regressions", "lv.variances", "lv.covariances", "means"))) {
       stop("Invalid structural equality in the request.")
@@ -3016,6 +3022,10 @@ ps_invariance <- function(req_json, export = FALSE) {
     stop("The comparison of invariance levels is not available with multiple imputation; estimate each level in turn, or use FIML.")
   }
   levels <- c("configural", "metric", "scalar", "strict")
+  # (ordinal indicators under delta have no residual variances to hold equal: no strict level)
+  ordinal_delta <- length(intersect(unlist(req$model$ordered), unlist(lapply(req$model$constructs, function(c) c$indicators)))) &&
+    !identical(req$model$parameterization, "theta")
+  if (ordinal_delta) levels <- levels[1:3]
   builds <- lapply(levels, function(l) {
     r <- req
     r$model$multigroup$invariance <- l
@@ -3028,16 +3038,19 @@ ps_invariance <- function(req_json, export = FALSE) {
   body <- c(
     pre, "# The model at each level of measurement invariance",
     vapply(seq_along(levels), function(i) sub("^fit <- ", sprintf("fit_%s <- ", levels[i]), call_of(builds[[i]])), ""),
-    ps_converged_code("list(configural = fit_configural, metric = fit_metric, scalar = fit_scalar, strict = fit_strict)"),
+    ps_converged_code(sprintf("list(%s)", paste(sprintf("%s = fit_%s", levels, levels), collapse = ", "))),
     "# Chi-square difference tests between successive levels",
-    "lrt <- lavTestLRT(fit_configural, fit_metric, fit_scalar, fit_strict)"
+    sprintf("lrt <- lavTestLRT(%s)", paste0("fit_", levels, collapse = ", "))
   )
   if (export) {
     return(ps_script(
       "Measurement invariance (lavaan)", "lavaan", b$inputs, body,
       c(
         "lrt",
-        "sapply(list(configural = fit_configural, metric = fit_metric, scalar = fit_scalar, strict = fit_strict), fitMeasures, fit.measures = c(\"chisq\", \"df\", \"cfi\", \"rmsea\", \"srmr\"))"
+        sprintf(
+          "sapply(list(%s), fitMeasures, fit.measures = c(\"chisq\", \"df\", \"cfi\", \"rmsea\", \"srmr\"))",
+          paste(sprintf("%s = fit_%s", levels, levels), collapse = ", ")
+        )
       )
     ))
   }
@@ -3071,7 +3084,12 @@ ps_invariance <- function(req_json, export = FALSE) {
         }
       )
     }),
-    warnings = env$.warnings
+    warnings = c(
+      env$.warnings,
+      if (ordinal_delta) {
+        "No strict level: equal residual variances of ordinal indicators can be tested only with the theta parameterisation."
+      }
+    )
   ))
 }
 
