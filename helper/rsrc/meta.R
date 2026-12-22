@@ -116,9 +116,10 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Standard errors from the full observed information are those of metaSEM's ML models: choose ML.")
   }
   # The intervals of tau², tau, I² and H² of a two-level model: Q-profile (metafor's default) or profile likelihood
-  # (metaSEM's likelihood-based intervals, Cheung 2015).
+  # (metaSEM's likelihood-based intervals, Cheung 2015), Satterthwaite's (SAS PROC MIXED) or, for the Sidik-Jonkman
+  # estimator, Sidik & Jonkman's own (2005): (k - p) tau² / chi²(k - p) at the two tail probabilities.
   het_ci <- req$heterogeneityCi %||% "QP"
-  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT"))) {
+  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT", "SJ"))) {
     stop("Invalid heterogeneity interval type in the request.")
   }
   het_ci_used <- !three_level && method != "FE"
@@ -133,6 +134,9 @@ ps_meta <- function(req_json, export = FALSE) {
   }
   if (het_ci_used && het_ci == "SATT" && !(method %in% c("ML", "REML"))) {
     stop("Satterthwaite intervals of the heterogeneity need the standard error of tau² by ML or REML: choose one of them.")
+  }
+  if (het_ci_used && het_ci == "SJ" && method != "SJ") {
+    stop("Sidik & Jonkman's interval of the heterogeneity is for their estimator: choose the Sidik-Jonkman (SJ) estimator.")
   }
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
@@ -304,6 +308,15 @@ ps_meta <- function(req_json, export = FALSE) {
           sprintf("tau2_se <- %s", if (full_se) "full$tau2_se" else "res$se.tau2"),
           "nu <- 2 * (res$tau2 / tau2_se)^2",
           sprintf("t2 <- c(res$tau2, nu * res$tau2 / stats::qchisq(c(%s, %s), nu))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
+          "s2 <- res$tau2 * (100 - res$I2) / res$I2",
+          "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
+        )
+      } else if (het_ci == "SJ") {
+        c(
+          "# Sidik & Jonkman's (2005) interval of their estimate: (k - p) tau² / chi²(k - p) at the two tail probabilities,",
+          "# and tau, I² and H² at its bounds (metafor's typical within-study variance s2)",
+          "dfr <- res$k - res$p",
+          sprintf("t2 <- c(res$tau2, dfr * res$tau2 / stats::qchisq(c(%s, %s), dfr))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
           "s2 <- res$tau2 * (100 - res$I2) / res$I2",
           "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
         )

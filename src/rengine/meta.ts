@@ -71,7 +71,7 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
 
 export type MetaSeType = 'conditional' | 'full';
 /** The intervals of τ², τ, I² and H²: Q-profile (metafor's default) or profile likelihood (metaSEM; Cheung 2015). */
-export type MetaHeterogeneityCi = 'QP' | 'PL' | 'SATT';
+export type MetaHeterogeneityCi = 'QP' | 'PL' | 'SATT' | 'SJ';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */

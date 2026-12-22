@@ -1884,3 +1884,103 @@ it('Wilcox (2012): the heteroscedastic one-way ANOVA of means (t1way, tr = 0) an
   near('p with the outlier', outlier.p, 0.17, 0.01);
   near('p with the outlier (Welch, oneway.test)', outlier.p, 0.176981, 1e-6);
 }, 600_000);
+
+// Sidik & Jonkman (2005), Journal of the Royal Statistical Society C 54, 367–384, Table 1: Efron's (1996, Table 1)
+// stomach-ulcer trials 1–39 (trials 40 and 41 left out), log odds ratios with 0.5 added to every cell. τ² by DL 0.665,
+// REML 0.618, Hedges–Olkin ("GHO") 1.305 and their own estimator 1.328 with its interval (0.887, 2.206); the pooled
+// log odds ratios −0.961 (SE 0.187), −0.955 (0.183), −1.016 (0.230), −1.017 (0.231); Cochran's Q = 82.19 on 38 df.
+const ULCER = [
+  [7, 8, 11, 2],
+  [8, 11, 8, 8],
+  [5, 29, 4, 35],
+  [7, 29, 4, 27],
+  [3, 9, 0, 12],
+  [4, 3, 4, 0],
+  [4, 13, 13, 11],
+  [1, 15, 13, 3],
+  [3, 11, 7, 15],
+  [2, 36, 12, 20],
+  [6, 6, 8, 0],
+  [2, 5, 7, 2],
+  [9, 12, 7, 17],
+  [7, 14, 5, 20],
+  [3, 22, 11, 21],
+  [4, 7, 6, 4],
+  [2, 8, 8, 2],
+  [1, 30, 4, 23],
+  [4, 24, 15, 16],
+  [7, 36, 16, 27],
+  [6, 34, 13, 8],
+  [4, 14, 5, 34],
+  [14, 54, 13, 61],
+  [6, 15, 8, 13],
+  [0, 6, 6, 0],
+  [1, 9, 5, 10],
+  [5, 12, 5, 10],
+  [0, 10, 12, 2],
+  [0, 22, 8, 16],
+  [2, 16, 10, 11],
+  [1, 14, 7, 6],
+  [8, 16, 15, 12],
+  [6, 6, 7, 2],
+  [0, 20, 5, 18],
+  [4, 13, 2, 14],
+  [10, 30, 12, 8],
+  [3, 13, 2, 14],
+  [4, 30, 5, 14],
+  [7, 31, 15, 22],
+];
+
+it('Sidik & Jonkman (2005): the ulcer trials, τ² by four estimators and Sidik & Jonkman’s interval', async () => {
+  const y = ULCER.map(([a, b, c, d]) =>
+    Math.log(((a + 0.5) * (d + 0.5)) / ((b + 0.5) * (c + 0.5))),
+  );
+  const v = ULCER.map(
+    ([a, b, c, d]) => 1 / (a + 0.5) + 1 / (b + 0.5) + 1 / (c + 0.5) + 1 / (d + 0.5),
+  );
+  const d: Dataset = { names: ['yi', 'vi'], cols: [Float64Array.from(y), Float64Array.from(v)] };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'SJ',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SJ',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const sj = await metaR(d, base);
+  near('SJ τ²', sj.heterogeneity.tau2!, 1.328, 5e-4);
+  near('SJ τ² CI low', sj.heterogeneity.ci!.tau2!.ciLow, 0.887, 5e-4);
+  near('SJ τ² CI high', sj.heterogeneity.ci!.tau2!.ciHigh, 2.206, 5e-4);
+  near('SJ θ', sj.coefs[0].est, -1.017, 5e-4);
+  near('SJ SE', sj.coefs[0].se, 0.231, 5e-4);
+  near('Q', sj.Q, 82.19, 0.005);
+  expect(sj.Qdf).toBe(38);
+  const want: [MetaInput['method'], number, number, number][] = [
+    ['DL', 0.665, -0.961, 0.187],
+    ['REML', 0.618, -0.955, 0.183],
+    ['HE', 1.305, -1.016, 0.23],
+  ];
+  for (const [method, tau2, est, se] of want) {
+    const r = await metaR(d, { ...base, method, heterogeneityCi: 'QP' });
+    near(`${method} τ²`, r.heterogeneity.tau2!, tau2, 5e-4);
+    near(`${method} θ`, r.coefs[0].est, est, 5e-4);
+    near(`${method} SE`, r.coefs[0].se, se, 5e-4);
+  }
+  // metafor's Q-profile interval of the same estimate is another one
+  const qp = await metaR(d, { ...base, heterogeneityCi: 'QP' });
+  expect(Math.abs(qp.heterogeneity.ci!.tau2!.ciLow - 0.887)).toBeGreaterThan(0.1);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('dfr <- res$k - res$p');
+}, 900_000);

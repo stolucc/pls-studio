@@ -1365,6 +1365,15 @@ describe('every card option reaches R', () => {
       qp.heterogeneity.ci!.tau2!.ciHigh,
       6,
     );
+    const sjQp = await metaR(d, { ...base, method: 'SJ' });
+    const sjCi = await metaR(d, { ...base, method: 'SJ', heterogeneityCi: 'SJ' });
+    expect(sjCi.heterogeneity.ci!.tau2!.ciHigh, 'Sidik–Jonkman τ² interval').not.toBeCloseTo(
+      sjQp.heterogeneity.ci!.tau2!.ciHigh,
+      6,
+    );
+    await expect(metaR(d, { ...base, heterogeneityCi: 'SJ' })).rejects.toThrow(
+      /for their estimator/,
+    );
     // three-level t tests: the same standard errors as z, t quantiles
     const z3 = await metaR(d, { ...base, cluster: 'site' });
     const t3 = await metaR(d, { ...base, cluster: 'site', tTest: true });

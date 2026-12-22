@@ -1744,6 +1744,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:hetci:SJ': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials 1–39, τ² by DL .665, REML .618, Hedges–Olkin 1.305 and Sidik–Jonkman 1.328 with its interval (0.887, 2.206), the pooled log odds ratios and standard errors, Q = 82.19 on 38 df (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Q-profile (default), profile likelihood, Satterthwaite, or Sidik & Jonkman’s for their estimator.',
+  },
   'roc:ci:hanley': {
     verified: [
       {

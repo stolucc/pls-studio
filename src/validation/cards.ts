@@ -898,6 +898,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Satterthwaite intervals of τ² (SAS PROC MIXED)',
     features: ['rengine/textbook::Konstantopoulos (2011)'],
   },
+  'meta:hetci:SJ': {
+    title: 'Heterogeneity intervals: Sidik & Jonkman’s for their estimator',
+    features: ['rengine/textbook::Sidik & Jonkman (2005)'],
+  },
   'meta:hetci:PL': {
     title: 'Profile-likelihood intervals of τ² and I²',
     features: ['rengine/cheung::Cheung (2015): the Meta-analysis card'],

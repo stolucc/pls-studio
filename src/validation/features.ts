@@ -566,6 +566,9 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
     sources: [
       {
+        label: 'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials',
+      },
+      {
         label:
           'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
       },

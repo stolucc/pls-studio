@@ -60,6 +60,7 @@ describe('the Meta-analysis card', () => {
     expect(meta.parseOptions({ heterogeneityCi: 'SATT' })).toMatchObject({
       heterogeneityCi: 'SATT',
     });
+    expect(meta.parseOptions({ heterogeneityCi: 'SJ' })).toMatchObject({ heterogeneityCi: 'SJ' });
     // a three-level card saved with the Knapp–Hartung box ran plain t tests: it keeps them, under their name
     expect(meta.parseOptions({ cluster: 'study', knha: true })).toMatchObject({
       knha: false,
@@ -111,6 +112,10 @@ describe('the Meta-analysis card', () => {
       'ML or REML',
     );
     expect(meta.blocked({ ...rr, heterogeneityCi: 'SATT' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SJ', method: 'DL' }, ctx)).toContain(
+      'Sidik–Jonkman (SJ) estimator',
+    );
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'SJ', method: 'SJ' }, ctx)).toBeNull();
     // t tests: not with Knapp–Hartung, not with metaSEM's z tests; Knapp–Hartung not with three levels
     expect(meta.blocked({ ...rr, knha: true, tTest: true }, ctx)).toContain('Choose either');
     expect(meta.blocked({ ...rr, tTest: true }, ctx)).toBeNull();
