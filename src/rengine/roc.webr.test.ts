@@ -61,6 +61,7 @@ const BASE: RocInput = {
   bootN: 500,
   cutpoint: 'youden',
   compare: 'none',
+  compareMethod: 'delong',
   predictor2: '',
   group: '',
   pauc: null,
@@ -142,6 +143,56 @@ describe('ROC analysis (pROC)', () => {
 
   // scripts/validation/roc_direction.R: with ">" chosen for s100b, pROC's "auto" would give the comparison curves "<"
   // (and AUCs above 0.5); they take the main curve's direction, as pROC called with it.
+  it('?roc.test: the bootstrap test of two partial AUCs and Venkatraman’s test, paired and unpaired, equal pROC', async () => {
+    type T = { statistic: number; p: number; aucs: number[] };
+    const check = (label: string, r: RocResult, t: T, method: string, partial: boolean) => {
+      const k = r.comparison!;
+      same(`${label}: method`, k.method, method);
+      expect(k.partial, `${label}: partial`).toBe(partial);
+      rel(`${label}: statistic`, k.statistic, t.statistic);
+      rel(`${label}: p`, k.p, t.p);
+      rel(`${label}: first AUC`, k.aucs[0], t.aucs[0]);
+      rel(`${label}: second AUC`, k.aucs[1], t.aucs[1]);
+    };
+    const paired = { ...BASE, compare: 'paired' as const, predictor2: 'wfns', bootN: 500 };
+    // (Robin et al. 2011 compare these partial AUCs, specificity 90–100%, by the bootstrap)
+    const pauc = { focus: 'specificity' as const, from: 0.9, to: 1, correct: false };
+    check(
+      'bootstrap, partial AUCs',
+      await rocR(data, { ...paired, compareMethod: 'bootstrap', pauc }),
+      ref.bootPartial,
+      'bootstrap',
+      true,
+    );
+    check(
+      'Venkatraman, paired',
+      await rocR(data, { ...paired, compareMethod: 'venkatraman' }),
+      ref.venkPaired,
+      'venkatraman',
+      false,
+    );
+    const groups = { ...BASE, compare: 'groups' as const, group: 'gender', bootN: 500 };
+    check(
+      'bootstrap, unpaired',
+      await rocR(data, { ...groups, compareMethod: 'bootstrap' }),
+      ref.bootUnpaired,
+      'bootstrap',
+      false,
+    );
+    check(
+      'Venkatraman, unpaired',
+      await rocR(data, { ...groups, compareMethod: 'venkatraman' }),
+      ref.venkUnpaired,
+      'venkatraman',
+      false,
+    );
+    const script = await rocScriptR(data, { ...paired, compareMethod: 'bootstrap', pauc });
+    expect(script).toContain(
+      'method = "bootstrap", paired = TRUE, boot.n = 500, boot.stratified = TRUE',
+    );
+    expect(script).toContain('partial.auc = c(1, 0.9)');
+  }, 900_000);
+
   it('comparisons use the main curve’s direction, paired and between groups, as pROC', async () => {
     const dir = JSON.parse(
       readFileSync(
@@ -198,7 +249,9 @@ describe('ROC analysis (pROC)', () => {
     expect(script).toContain(
       'curve <- roc(data$outcome, data$s100b, levels = lv, direction = "auto", quiet = TRUE)',
     );
-    expect(script).toContain('test <- roc.test(curve, curve2, method = "delong", paired = TRUE)');
+    expect(script).toContain(
+      'test <- roc.test(curve_a, curve_b, method = "delong", paired = TRUE)',
+    );
     await expect(rocR(data, { ...BASE, response: 'wfns' })).rejects.toThrow(/exactly two values/);
   }, 600_000);
 });

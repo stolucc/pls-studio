@@ -932,10 +932,39 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'DeLong’s unpaired test between two groups',
     features: ['rengine/roc::unpaired test'],
   },
-  'roc:pauc': { title: 'Partial AUC', features: ['rengine/roc::partial AUCs'] },
+  'roc:compare:bootstrap': {
+    title: 'Comparison by the bootstrap test (partial AUCs when chosen)',
+    features: ['rengine/roc::bootstrap test of two partial AUCs'],
+    note:
+      'Not yet independently verified: equals pROC’s roc.test(method = "bootstrap") with the same seed, paired (partial AUCs, ' +
+      'specificity 90–100%) and unpaired. Robin et al. (2011) print p = 0.8 for the partial AUCs of WFNS and S100β; pROC ' +
+      '1.19.1 gives 0.95, as its partial AUCs differ from the paper’s (see roc:pauc).',
+  },
+  'roc:compare:venkatraman': {
+    title: 'Comparison by Venkatraman’s permutation test of the whole curves',
+    features: ['rengine/roc::bootstrap test of two partial AUCs'],
+    note:
+      'Not yet independently verified: equals pROC’s roc.test(method = "venkatraman") with the same seed, paired and unpaired. ' +
+      'Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives 0.012 with 500 permutations and 0.018 ' +
+      'with 2,000.',
+  },
+  'roc:pauc': {
+    title: 'Partial AUC',
+    features: ['rengine/roc::partial AUCs'],
+    note:
+      'Not yet independently verified. Robin et al. (2011, BMC Bioinformatics 12:77) print, for aSAH, partial AUCs of WFNS ' +
+      'and S100β of 3.1% and 3.0% (specificity 90–100%) and 4.3 and 1.4 (sensitivity 90–100%); pROC 1.19.1, and so the ' +
+      'card, gives 3.34%, 3.28%, 4.01 and 1.38 on the same data (2026-12-22): the 2011 pROC computed the partial area ' +
+      'differently, and the change is not in pROC’s NEWS. McClish (1989) is the next source.',
+  },
   'roc:pauc:correct': {
     title: 'Partial AUC with McClish’s correction and bootstrap interval',
     features: ['rengine/roc::McClish-corrected'],
+    note:
+      'Not yet independently verified. Robin et al. (2011) print WFNS’s corrected partial AUC (specificity 90–100%) as 63.7%: ' +
+      'McClish’s formula on their own uncorrected 3.1% gives exactly that, 0.5 (1 + (0.031 − 0.005) / (0.1 − 0.005)), and ' +
+      'the card gives 65.0% from pROC 1.19.1’s 3.34% (see roc:pauc). Their bootstrap tests (p = 0.8 and 0.005) and ' +
+      'Venkatraman’s test (p = 0.004) are not among the card’s comparisons (DeLong only).',
   },
   psem: {},
   'psem:gaussian': { title: 'Normal outcomes (lm)', features: ['rengine/psem::keeley model'] },
@@ -1136,7 +1165,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'bsem:inlavaan': { title: 'INLA approximation (INLAvaan)', features: ['rengine/inlavaan'] },
   plspredict: { examples: ['seminr-corprep-predict'], features: ['rengine/plsx::PLSpredict'] },
-  blindfold: ft('rengine/plsx::blindfolding'),
+  blindfold: {
+    features: ['rengine/plsx::blindfolding'],
+    note:
+      'Not yet independently verified. Hair et al. (2017), A Primer on PLS-SEM (2nd ed.), Exhibit 6.18 (SmartPLS 3, corporate ' +
+      'reputation extended model, mean replacement, D = 7): cross-validated redundancy Q² COMP .415, LIKE .406, CUSA .280, ' +
+      'CUSL .415; the card gives .408, .398, .274, .404 (2026-12-22, desktop R). The Primer describes the same per-column ' +
+      'omission pattern and the mean of the remaining data as the trivial prediction; SmartPLS documents no formulas and ' +
+      'dropped blindfolding in SmartPLS 4. Closest variants: predicted values left on the round’s standardized scale ' +
+      '(.417, .410, .282, .417), or that with 0 as the trivial prediction (.414, .405, .279, .413): neither exact, so ' +
+      'the card keeps the Primer’s description.',
+  },
   compare: { examples: ['seminr-mobi-compare'], features: ['rengine/plsx::model comparison'] },
   mga: {
     examples: ['csem-gender'],

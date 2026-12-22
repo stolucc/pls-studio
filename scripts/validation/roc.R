@@ -50,6 +50,22 @@ male <- aSAH$gender == "Male"
 r_male <- roc(aSAH$outcome[male], aSAH$s100b[male], quiet = TRUE)
 r_female <- roc(aSAH$outcome[!male], aSAH$s100b[!male], quiet = TRUE)
 unpaired <- roc.test(r_male, r_female, method = "delong", paired = FALSE)
+# The other tests of roc.test (Robin et al. 2011): the bootstrap test of the partial AUCs (specificity 90-100%) of
+# s100b and wfns, Venkatraman's paired test of the whole curves, and both unpaired between the sexes; the curves take
+# s100b's direction, as the card's, 500 stratified bootstrap samples or permutations after set.seed(1).
+dir1 <- r1$direction
+p1 <- roc(aSAH$outcome, aSAH$s100b, direction = dir1, partial.auc = c(1, 0.9), partial.auc.focus = "specificity", quiet = TRUE)
+p2 <- roc(aSAH$outcome, aSAH$wfns, direction = dir1, partial.auc = c(1, 0.9), partial.auc.focus = "specificity", quiet = TRUE)
+set.seed(1)
+boot_partial <- roc.test(p1, p2, method = "bootstrap", paired = TRUE, boot.n = 500, boot.stratified = TRUE)
+r2d <- roc(aSAH$outcome, aSAH$wfns, direction = dir1, quiet = TRUE)
+set.seed(1)
+venk_paired <- roc.test(r1, r2d, method = "venkatraman", paired = TRUE, boot.n = 500)
+set.seed(1)
+boot_unpaired <- roc.test(r_male, r_female, method = "bootstrap", paired = FALSE, boot.n = 500, boot.stratified = TRUE)
+set.seed(1)
+venk_unpaired <- roc.test(r_male, r_female, method = "venkatraman", paired = FALSE, boot.n = 500)
+test_ref <- function(t, a, b) list(statistic = unname(t$statistic), p = t$p.value, aucs = c(as.numeric(a$auc), as.numeric(b$auc)))
 fit <- glm(outcome == "Poor" ~ age + s100b, family = binomial, data = aSAH)
 r_fit <- roc(aSAH$outcome, fitted(fit), direction = "<", quiet = TRUE)
 r_ndka <- roc(aSAH$outcome, aSAH$ndka, direction = ">", quiet = TRUE)
@@ -79,6 +95,10 @@ ref <- list(
     aucs = unname(as.numeric(paired$estimate)),
     ci = as.numeric(paired$conf.int)
   ),
+  bootPartial = test_ref(boot_partial, p1, p2),
+  venkPaired = test_ref(venk_paired, r1, r2d),
+  bootUnpaired = test_ref(boot_unpaired, r_male, r_female),
+  venkUnpaired = test_ref(venk_unpaired, r_male, r_female),
   unpaired = list(
     statistic = unname(unpaired$statistic),
     df = unname(unpaired$parameter),

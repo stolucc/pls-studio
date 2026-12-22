@@ -439,6 +439,7 @@ describe('every card option reaches R', () => {
       bootN: 200,
       cutpoint: 'youden',
       compare: 'none',
+      compareMethod: 'delong',
       predictor2: '',
       group: '',
       pauc: null,
@@ -471,6 +472,14 @@ describe('every card option reaches R', () => {
       expect(computed(await rocR(d, { ...base, ...over }), echoed), JSON.stringify(over)).not.toBe(
         b,
       );
+    // The comparison's test: each method changes the test, against DeLong's on the same pair
+    const paired = { ...base, compare: 'paired' as const, predictor2: 'x2' };
+    const dl = (await rocR(d, paired)).comparison!;
+    for (const compareMethod of ['bootstrap', 'venkatraman'] as const) {
+      const k = (await rocR(d, { ...paired, compareMethod })).comparison!;
+      expect(k.method).toBe(compareMethod);
+      expect(k.p, compareMethod).not.toBe(dl.p);
+    }
     const partial = {
       ...base,
       pauc: { focus: 'specificity' as const, from: 0.8, to: 1, correct: false },
