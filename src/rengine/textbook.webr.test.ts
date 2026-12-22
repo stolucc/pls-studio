@@ -244,6 +244,140 @@ it('cloglog with observed-information standard errors reproduces SAS PROC LOGIST
   expect(await regressionScriptR(data, input)).toContain('d2mu <- dmu * (1 - exp(eta))');
 }, 900_000);
 
+// SAS/STAT 14.1 User's Guide, PROC LOGISTIC, Example 72.3 (“Ordinal Logistic Regression”; McCullagh & Nelder 1989,
+// p. 175): four cheese additives, 52 ratings each on a 9-point scale, as frequencies. SAS models P(y ≤ k) with
+// additive 4 as the reference, by Fisher scoring, so its standard errors are the expected information's. polr's
+// coefficients are SAS's with the sign turned (logit P(y ≤ k) = ζk − η); its thresholds are SAS's intercepts.
+it('ordinal logit with expected-information standard errors reproduces SAS PROC LOGISTIC Example 72.3', async () => {
+  const counts = [
+    [0, 0, 1, 7, 8, 8, 19, 8, 1],
+    [6, 9, 12, 11, 7, 6, 1, 0, 0],
+    [1, 1, 6, 8, 23, 7, 5, 1, 0],
+    [0, 0, 0, 1, 3, 7, 14, 16, 11],
+  ];
+  const rows: number[][] = [];
+  counts.forEach((row, a) =>
+    row.forEach((k, y) => {
+      // additive 4 coded 0, so that it is the reference level
+      if (k) rows.push([y + 1, a === 3 ? 0 : a + 1, k]);
+    }),
+  );
+  const cheese: Dataset = {
+    names: ['taste', 'additive', 'freq'],
+    cols: [0, 1, 2].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const input: RegressionInput = {
+    outcome: 'taste',
+    predictors: ['additive'],
+    categorical: ['additive'],
+    interactions: [],
+    family: 'ordinal',
+    link: 'logistic',
+    trials: '',
+    weights: 'freq',
+    se: 'expected',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(cheese, input);
+  const coef = (k: number) => r.coefficients.find((c) => c.term.endsWith(String(k)))!;
+  // SAS: Additive 1 1.6128 (.3778), 2 4.9645 (.4741), 3 3.3227 (.4251)
+  const sas = [
+    [1.6128, 0.3778],
+    [4.9645, 0.4741],
+    [3.3227, 0.4251],
+  ];
+  expect(r.coefficients).toHaveLength(3);
+  sas.forEach(([est, se], i) => {
+    // (additive 2: 4.96466 here; polr and SAS stop at slightly different points)
+    near(`additive ${i + 1}`, -coef(i + 1).est, est, 0.0002);
+    near(`additive ${i + 1} SE`, coef(i + 1).se, se, 0.00005);
+  });
+  // SAS's intercepts: −7.0801 (.5624) … 1.4930 (.3310)
+  const intercepts = [
+    [-7.0801, 0.5624],
+    [-6.0249, 0.4755],
+    [-4.9254, 0.4272],
+    [-3.8568, 0.3902],
+    [-2.5205, 0.3431],
+    [-1.5685, 0.3086],
+    [-0.0669, 0.2658],
+    [1.493, 0.331],
+  ];
+  expect(r.thresholds).toHaveLength(8);
+  r.thresholds.forEach((t, i) => {
+    near(`intercept ${i + 1}`, t.est, intercepts[i][0], 0.00015);
+    near(`intercept ${i + 1} SE`, t.se, intercepts[i][1], 0.00005);
+  });
+  // −2 log L 711.348, AIC 733.348
+  near('-2 log L', -2 * r.fit.logLik, 711.348, 0.0005);
+  near('AIC', r.fit.aic, 733.348, 0.0005);
+  // polr's own (observed-information) errors differ: additive 1 .3805.
+  const model = await regressionR(cheese, { ...input, se: 'model' });
+  near(
+    'observed-information SE',
+    model.coefficients.find((c) => c.term.endsWith('1'))!.se,
+    0.3805,
+    0.00005,
+  );
+  expect(await regressionScriptR(cheese, input)).toContain(
+    'se_expected <- sqrt(diag(solve(info)))',
+  );
+}, 900_000);
+
+// SAS/STAT 12.3 User's Guide, PROC PROBIT, Example 75.1 (“Dosage Levels”): seven doses, responses out of N, probit
+// of log10(dose). PROC PROBIT maximises by Newton–Raphson, so its standard errors are the observed information's;
+// glm's are the expected information's. Its log-likelihood leaves out the binomial coefficients, which one row per
+// subject does too.
+it('binary probit with observed-information standard errors reproduces SAS PROC PROBIT Example 75.1', async () => {
+  const doses = [1, 2, 3, 4, 5, 6, 7];
+  const n = [10, 12, 10, 10, 12, 10, 10];
+  const responded = [1, 2, 4, 5, 8, 8, 10];
+  const rows: number[][] = [];
+  doses.forEach((d, i) => {
+    for (let k = 0; k < n[i]; k++) rows.push([k < responded[i] ? 1 : 0, Math.log10(d)]);
+  });
+  const dosage: Dataset = {
+    names: ['response', 'logdose'],
+    cols: [0, 1].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const input: RegressionInput = {
+    outcome: 'response',
+    predictors: ['logdose'],
+    categorical: [],
+    interactions: [],
+    family: 'binomial',
+    link: 'probit',
+    trials: '',
+    weights: '',
+    se: 'observed',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(dosage, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS: Intercept −1.8127 (.4493; 95% −2.6934 to −.9320), Log10(Dose) 3.4181 (.7455; 1.9569 to 4.8794)
+  near('intercept', coef('(Intercept)').est, -1.8127, 0.00005);
+  near('intercept SE', coef('(Intercept)').se, 0.4493, 0.00005);
+  near('intercept CI low', coef('(Intercept)').ciLow, -2.6934, 0.00005);
+  near('intercept CI high', coef('(Intercept)').ciHigh, -0.932, 0.00005);
+  near('log dose', coef('logdose').est, 3.4181, 0.00005);
+  near('log dose SE', coef('logdose').se, 0.7455, 0.00005);
+  near('log dose CI low', coef('logdose').ciLow, 1.9569, 0.00005);
+  near('log dose CI high', coef('logdose').ciHigh, 4.8794, 0.00005);
+  // Log likelihood −37.28038802; tolerance distribution MU = −intercept / slope = .53032254
+  near('log-likelihood', r.fit.logLik, -37.28038802, 1e-6);
+  near('ED50 (log10 dose)', -coef('(Intercept)').est / coef('logdose').est, 0.53032254, 1e-6);
+  // glm's expected-information errors: .4663 and .7644.
+  const model = await regressionR(dosage, { ...input, se: 'model' });
+  near(
+    'expected-information slope SE',
+    model.coefficients.find((c) => c.term === 'logdose')!.se,
+    0.7644,
+    0.00005,
+  );
+}, 900_000);
+
 // Heiss (2020), Using R for Introductory Econometrics, 2nd ed., chapter 15 (Wooldridge's Examples 15.1, 15.5 and
 // 15.8, MROZ): married women in the labour force (428 with a wage), log(wage) on education instrumented by the
 // father's education alone, and by both parents' education with experience and its square as exogenous regressors;

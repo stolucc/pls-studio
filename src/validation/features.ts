@@ -529,7 +529,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     title: 'Printed textbook and documented worked examples',
     method: 'Basic statistics',
     level: 'published',
-    packages: ['stats', 'psych', 'irr', 'ivreg', 'pROC'],
+    packages: ['stats', 'psych', 'irr', 'ivreg', 'pROC', 'MASS'],
     sources: [
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
@@ -537,6 +537,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
           'Wikipedia, “Cohen’s kappa” and “Fleiss’ kappa”, worked examples (retrieved 2026-12-21)',
       },
       { label: 'SAS/STAT User’s Guide, PROC LOGISTIC, Example 39.11 (printed output)' },
+      { label: 'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (printed output)' },
+      { label: 'SAS/STAT 12.3 User’s Guide, PROC PROBIT, Example 75.1 (printed output)' },
       {
         label:
           'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., ch. 15: Wooldridge’s Examples 15.1, 15.5 and 15.8',

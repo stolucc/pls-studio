@@ -220,7 +220,7 @@ function RegressionOptionsForm({
           onChange={(e) => {
             const family = e.target.value as Family;
             const own =
-              family === 'ordinal' ||
+              (family === 'ordinal' && o.se !== 'expected') ||
               (ownSe({ family, inflated: o.inflated, randomSlope: o.randomSlope }) &&
                 o.se !== 'HC0');
             set({
@@ -228,7 +228,9 @@ function RegressionOptionsForm({
               family,
               link: family === 'ordinal' ? 'logistic' : 'logit',
               trials: family === 'binomial' ? o.trials : '',
-              ...(own || (o.se === 'observed' && family !== 'binomial')
+              ...(own ||
+              (o.se === 'observed' && family !== 'binomial') ||
+              (o.se === 'expected' && family !== 'ordinal')
                 ? { se: 'model', cluster: '' }
                 : {}),
             });
@@ -590,22 +592,37 @@ function RegressionOptionsForm({
             id="reg-se"
             className="select"
             value={o.se}
-            disabled={o.family === 'ordinal'}
             onChange={(e) => {
               const se = e.target.value as RegressionInput['se'];
               set({ ...o, se, cluster: se === 'cluster' ? o.cluster : '' });
             }}
           >
-            <option value="model">Model-based</option>
-            {!ownSe(o) && <option value="HC3">Robust (HC3; small samples)</option>}
-            <option value="HC0">
-              {isZeroModel(o) ? 'Robust (HC0, sandwich)' : 'Robust (HC0, White; as Mplus MLR)'}
+            <option value="model">
+              {o.family === 'ordinal' ? 'Model-based (observed information)' : 'Model-based'}
             </option>
-            {!ownSe(o) && <option value="cluster">Cluster-robust</option>}
+            {o.family === 'ordinal' && (
+              <option value="expected">Expected information (as SAS)</option>
+            )}
+            {o.family !== 'ordinal' && !ownSe(o) && (
+              <option value="HC3">Robust (HC3; small samples)</option>
+            )}
+            {o.family !== 'ordinal' && (
+              <option value="HC0">
+                {isZeroModel(o) ? 'Robust (HC0, sandwich)' : 'Robust (HC0, White; as Mplus MLR)'}
+              </option>
+            )}
+            {o.family !== 'ordinal' && !ownSe(o) && <option value="cluster">Cluster-robust</option>}
             {o.family === 'binomial' && (
               <option value="observed">Observed information (as SAS)</option>
             )}
           </select>
+          {o.se === 'expected' && (
+            <div className="hint">
+              The expected (Fisher) information, as SAS PROC LOGISTIC reports it for cumulative
+              models. polr’s model-based errors use the observed information (its Hessian); the two
+              differ slightly for every link.
+            </div>
+          )}
           {o.se === 'observed' && (
             <div className="hint">
               The Hessian of the log-likelihood, as SAS PROC LOGISTIC’s Newton–Raphson. glm’s
@@ -937,6 +954,7 @@ function robustSeName(se: string) {
   if (se === 'HC3') return 'Heteroskedasticity-consistent (HC3)';
   if (se === 'HC0') return 'Heteroskedasticity-consistent (HC0, White; Mplus MLR)';
   if (se === 'observed') return 'Observed-information';
+  if (se === 'expected') return 'Expected-information';
   return 'Cluster-robust';
 }
 
@@ -1320,7 +1338,11 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
           link: name(raw.link, 20) || 'logit',
           trials: name(raw.trials),
           weights: name(raw.weights),
-          se: oneOf(raw.se, ['model', 'HC0', 'HC3', 'cluster', 'observed'] as const, 'model'),
+          se: oneOf(
+            raw.se,
+            ['model', 'HC0', 'HC3', 'cluster', 'observed', 'expected'] as const,
+            'model',
+          ),
           cluster: name(raw.cluster),
           plot: name(raw.plot),
           // (the options of censored, inflated, multinomial and survival models only when set)
@@ -1368,7 +1390,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
     if (o.se === 'cluster' && !o.cluster) return 'Choose the cluster column.';
     if (o.se === 'observed' && o.family !== 'binomial')
       return 'Observed-information standard errors are offered for binomial models.';
-    if (o.se !== 'model' && o.family === 'ordinal')
+    if (o.se === 'expected' && o.family !== 'ordinal')
+      return 'Expected-information standard errors are offered for ordinal models.';
+    if (o.se !== 'model' && o.se !== 'expected' && o.family === 'ordinal')
       return 'Robust standard errors apply to linear and generalised linear models; choose model-based errors for ordinal models.';
     if ((o.se === 'HC3' || o.se === 'cluster') && ownSe(o))
       return 'Choose model-based or HC0 (Mplus MLR) standard errors for this model.';

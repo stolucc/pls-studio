@@ -422,7 +422,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['datasets-infert', 'mass-birthwt', 'mplus-ex3.5', 'mplus-ex6.19'],
     features: ['rengine/tabachnick::chapter 10'],
   },
-  'regression:binomial:probit': { title: 'Binomial, probit link', examples: ['mass-menarche'] },
+  'regression:binomial:probit': {
+    title: 'Binomial, probit link',
+    examples: ['mass-menarche'],
+    features: ['rengine/textbook::Example 75.1'],
+  },
   'regression:binomial:cloglog': {
     title: 'Binomial, complementary log-log link',
     features: ['rengine/regression::cloglog', 'rengine/textbook::Example 39.11'],
@@ -438,7 +442,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mass-quine', 'mplus-ex3.8part2'],
   },
   'regression:gamma': { title: 'Gamma', examples: ['stats-clotting'] },
-  'regression:ordinal': { title: 'Ordinal (proportional odds, logit)', examples: ['mass-housing'] },
+  'regression:ordinal': {
+    title: 'Ordinal (proportional odds, logit)',
+    examples: ['mass-housing'],
+    features: ['rengine/textbook::Example 72.3'],
+  },
   'regression:ordinal:probit': {
     title: 'Ordinal, probit link',
     features: ['rengine/regression::ordinal'],

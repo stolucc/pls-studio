@@ -146,6 +146,28 @@ describe('regression card', () => {
         ctx(),
       ),
     ).toBeNull();
+    // Expected-information standard errors (SAS's cumulative models): ordinal models only.
+    expect(regressionAnalysis.parseOptions({ family: 'ordinal', se: 'expected' })?.se).toBe(
+      'expected',
+    );
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'binomial', se: 'expected' }),
+        ctx(),
+      ),
+    ).toMatch(/ordinal models/);
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'ordinal', link: 'probit', se: 'expected' }),
+        ctx(),
+      ),
+    ).toBeNull();
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'ordinal', se: 'HC0' }),
+        ctx(),
+      ),
+    ).toMatch(/model-based errors for ordinal/);
     expect(regressionAnalysis.blocked(o({ outcome: 'g', predictors: ['a'] }), ctx())).toMatch(
       /text column/,
     );

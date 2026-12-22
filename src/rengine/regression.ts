@@ -37,7 +37,7 @@ export interface RegressionInput {
    * HC0: White's sandwich (Mplus MLR); HC3: the leverage-corrected one (small samples); observed: binomial models,
    * the observed rather than the expected information (SAS's Newton–Raphson; differs for probit and cloglog).
    */
-  se: 'model' | 'HC0' | 'HC3' | 'cluster' | 'observed';
+  se: 'model' | 'HC0' | 'HC3' | 'cluster' | 'observed' | 'expected';
   cluster: string;
   confidence: number;
   /** censored: censored from below (at the lowest value) or above (at the highest). */

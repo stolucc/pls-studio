@@ -1508,6 +1508,28 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors from the expected information (glm’s, the default) or the observed (“Observed information (as SAS)”; SAS’s Newton–Raphson). They agree for the logit link and differ for probit and cloglog: conc .2312 against .2288 here.',
   },
+  'regression:binomial:probit': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 12.3 User’s Guide, PROC PROBIT, Example 75.1 (dosage levels: seven doses, probit of log10 dose): with observed-information standard errors, intercept −1.8127 (.4493; 95% −2.6934 to −.9320), log10(dose) 3.4181 (.7455; 1.9569 to 4.8794), log-likelihood −37.28038802 and the tolerance mean .53032254 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the expected information (glm’s, the default; SAS PROC LOGISTIC’s Fisher scoring) or the observed (“Observed information (as SAS)”; PROC PROBIT’s Newton–Raphson): .7644 against .7455 for the slope here.',
+  },
+  'regression:ordinal': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (cheese tasting; McCullagh & Nelder 1989, p. 175): with expected-information standard errors, the three additive effects (1.6128, 4.9645, 3.3227, signs turned as polr writes the model) and their SEs (.3778, .4741, .4251), all eight intercepts and SEs, −2 log L 711.348 and AIC 733.348 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
+  },
   'reliability:kappa': {
     verified: [
       {

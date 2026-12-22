@@ -24,7 +24,7 @@ ps_regression <- function(req_json, export = FALSE) {
   wcol <- req$weights %||% ""
   cluster <- req$cluster %||% ""
   se <- req$se %||% "model"
-  if (!se %in% c("model", "HC0", "HC3", "cluster", "observed")) {
+  if (!se %in% c("model", "HC0", "HC3", "cluster", "observed", "expected")) {
     stop("Invalid standard-error choice in the request.")
   }
   if (se == "cluster" && !nzchar(cluster)) {
@@ -95,7 +95,10 @@ ps_regression <- function(req_json, export = FALSE) {
   if (se == "observed" && family != "binomial") {
     stop("Standard errors from the observed information are offered for binomial models.")
   }
-  if (se != "model" && family == "ordinal") {
+  if (se == "expected" && family != "ordinal") {
+    stop("Standard errors from the expected information are offered for ordinal models.")
+  }
+  if (!se %in% c("model", "expected") && family == "ordinal") {
     stop("Robust standard errors are available for lm and glm models; ordinal models report their own.")
   }
   if (se %in% c("HC3", "cluster") && zmod) {
@@ -398,6 +401,7 @@ ps_regression <- function(req_json, export = FALSE) {
     if (se == "HC0" && !own_hc0) "# Heteroskedasticity-consistent (HC0, White) standard errors: the maximum-likelihood sandwich, as Mplus MLR.\nvc <- vcovHC(fit, type = \"HC0\"); ct <- coeftest(fit, vcov. = vc)",
     if (se == "cluster") sprintf("# Standard errors clustered by %s.\nvc <- vcovCL(fit, cluster = ~%s); ct <- coeftest(fit, vcov. = vc)", ps_comment(cluster), v[[cluster]]),
     if (se == "observed") ps_observed_info_lines(link),
+    if (se == "expected") ps_ordinal_expected_lines(link),
     if (durbin) PS_DURBIN_WATSON_LINES,
     if (length(blocks)) ps_block_lines(c(rhs_first, block_rhs), lhs, w),
     # (standardised coefficients and the part and partial correlations of an unweighted linear model)
@@ -610,7 +614,7 @@ ps_regression <- function(req_json, export = FALSE) {
     )))
   }
   if (family %in% c("ordinal")) {
-    s <- summary(fit)$coefficients
+    s <- if (se == "expected") env$ct_expected else summary(fit)$coefficients
     k <- length(coef(fit))
     for (i in seq_len(nrow(s))) {
       p <- 2 * pnorm(-abs(s[i, 3]))
@@ -1145,6 +1149,47 @@ ps_labelled_lines <- function() {
   c(
     "# A coded column as a factor with its category names (codes 1..k, or a recoded column's sorted values)",
     paste("ps_labelled <-", paste(deparse(ps_labelled, width.cutoff = 120L), collapse = "\n"))
+  )
+}
+
+#' Standard errors of an ordinal (polr) model from the expected (Fisher) information, as SAS PROC LOGISTIC reports
+#' them for cumulative models. polr reports the observed information (its Hessian); the two differ for every link.
+#' Each row adds sum_j (dp_j/dθ)(dp_j/dθ)' / p_j, θ being the coefficients and then the thresholds.
+ps_ordinal_expected_lines <- function(link) {
+  cdf <- switch(link,
+    logistic = c("plogis", "dlogis"),
+    probit = c("pnorm", "dnorm"),
+    cloglog = c("function(u) 1 - exp(-exp(u))", "function(u) exp(u - exp(u))"),
+    stop("Invalid link in the request.")
+  )
+  c(
+    "# Standard errors from the expected (Fisher) information, as SAS PROC LOGISTIC reports them for cumulative",
+    "# models; polr's own come from the observed information.",
+    sprintf("cdf <- %s", cdf[1]),
+    sprintf("pdf <- %s", cdf[2]),
+    "mf <- model.frame(fit)",
+    "X <- model.matrix(delete.response(terms(fit)), mf)[, -1, drop = FALSE]",
+    "row_weights <- model.weights(mf)",
+    "if (is.null(row_weights)) row_weights <- rep(1, nrow(X))",
+    "b <- coef(fit)",
+    "zeta <- fit$zeta",
+    "n_cat <- length(zeta) + 1",
+    "info <- matrix(0, length(b) + length(zeta), length(b) + length(zeta))",
+    "for (i in seq_len(nrow(X))) {",
+    "  u <- zeta - sum(X[i, ] * b)",
+    "  p <- diff(c(0, cdf(u), 1))",
+    "  dens <- c(0, pdf(u), 0)",
+    "  # Each category's probability differentiated by the coefficients, then by the thresholds",
+    "  d_coef <- -outer(diff(dens), X[i, ])",
+    "  d_zeta <- matrix(0, n_cat, length(zeta))",
+    "  d_zeta[cbind(seq_along(zeta), seq_along(zeta))] <- pdf(u)",
+    "  d_zeta[cbind(seq_along(zeta) + 1, seq_along(zeta))] <- -pdf(u)",
+    "  D <- cbind(d_coef, d_zeta)",
+    "  info <- info + row_weights[i] * crossprod(D / sqrt(p))",
+    "}",
+    "est <- c(b, zeta)",
+    "se_expected <- sqrt(diag(solve(info)))",
+    "ct_expected <- cbind(Value = est, `Std. Error` = se_expected, `t value` = est / se_expected)"
   )
 }
 
