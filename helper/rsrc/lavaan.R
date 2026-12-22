@@ -2507,7 +2507,12 @@ ps_cb <- function(req_json, export = FALSE) {
     }
     # The reliability of the sum of all the factors' indicators under the model (EQS's "reliability coefficient
     # rho", Raykov & Marcoulides 2006, ch. 4): semTools's total omega, with two or more factors.
-    omega_total <- if (no_rel || length(measured) < 2) {
+    # (semTools has no total score of categorical and continuous indicators together: none then)
+    mixed_scales <- !no_rel && local({
+      ord <- lavaan::lavNames(rfit, "ov.ord")
+      length(ord) > 0 && length(setdiff(lavaan::lavNames(rfit, "ov.ind"), ord)) > 0
+    })
+    omega_total <- if (no_rel || length(measured) < 2 || mixed_scales) {
       NULL
     } else {
       ps_try(
