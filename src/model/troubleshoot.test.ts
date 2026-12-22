@@ -148,7 +148,18 @@ describe('troubleshoot', () => {
     const small = byId(troubleshoot(TWO, twoFactors(30), CB), 'sample-size');
     expect(kinds(small)).toEqual([{ kind: 'bounds', bounds: 'standard' }]);
     expect(small.sources).toContain('De Jonckere & Rosseel (2022)');
-    const mlr = byId(troubleshoot(TWO, twoFactors(30), { ...CB, estimator: 'MLR' }), 'sample-size');
+    // (HC2 / HC3 weight by the leverage of regression predictors: offered with a path, not for a CFA, where lavaan's
+    // corrected standard errors equal the uncorrected)
+    const cfaMlr = byId(
+      troubleshoot(TWO, twoFactors(30), { ...CB, estimator: 'MLR' }),
+      'sample-size',
+    );
+    expect(kinds(cfaMlr)).toEqual([{ kind: 'bounds', bounds: 'standard' }]);
+    const REG = model([C('F1', ['a1', 'a2', 'a3']), C('F2', ['b1', 'b2', 'b3'])], {
+      paths: [{ id: 'p1', from: 'F1', to: 'F2' }] as ModelState['paths'],
+      correlations: [],
+    });
+    const mlr = byId(troubleshoot(REG, twoFactors(30), { ...CB, estimator: 'MLR' }), 'sample-size');
     expect(kinds(mlr)).toEqual([
       { kind: 'bounds', bounds: 'standard' },
       { kind: 'meat-hc', hc: 'HC3' },

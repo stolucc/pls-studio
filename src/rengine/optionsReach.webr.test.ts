@@ -4,7 +4,7 @@
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Dataset } from '../engine/types';
+import type { Dataset, ModelSpec } from '../engine/types';
 import {
   cancorrR,
   discrimR,
@@ -16,7 +16,7 @@ import { arimaR, type ArimaInput } from './timeseries';
 import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
-import { estimateCbLavaan } from './lavaan';
+import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
 import { growthR } from './longitudinal';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
@@ -1034,4 +1034,113 @@ describe('every card option reaches R', () => {
       // (inadmissible PLSc draws, kept or dropped: bca.webr.test.ts, on a model where many draws are inadmissible)
     }
   }, 2_400_000);
+
+  it('CB-SEM: likelihood, baseline, Mplus conventions, mean structure, sandwich corrections, ULS weights, survey design, WLSMV options and the remedies', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+      'lavaan',
+    );
+    const cols = raw.cols.map((c) =>
+      Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN)),
+    );
+    const n = cols[0].length;
+    const u = uniform(21);
+    const names = raw.names.map((nm) =>
+      /^y[1-8]$/.test(nm) ? DEM_NAMES[Number(nm.slice(1)) - 1] : nm,
+    );
+    // survey columns: weights, 15 clusters of 5 in 3 strata
+    const w = Float64Array.from({ length: n }, () => 0.5 + u());
+    const clu = Float64Array.from({ length: n }, (_, i) => Math.floor(i / 5) + 1);
+    const str = Float64Array.from({ length: n }, (_, i) => (Math.floor(i / 5) % 3) + 1);
+    const d: Dataset = { names: [...names, 'w', 'clu', 'str'], cols: [...cols, w, clu, str] };
+    // (the example follows LISREL with the Wishart likelihood: start from lavaan's default, the normal likelihood)
+    const { likelihood: _wishart, ...spec } = toSpec(
+      makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model,
+    );
+    type Est = Parameters<typeof estimateCbLavaan>[3];
+    const fit = (over: Partial<ModelSpec>, est: Est = 'ML') =>
+      labelled({ est, ...over }, estimateCbLavaan(d, { ...spec, ...over }, 'casewise', est));
+    const numbers = (r: Awaited<ReturnType<typeof estimateCbLavaan>>) =>
+      JSON.stringify([r.estimates.map((e) => [e.est, e.se]), r.fit]);
+    const changes = async (
+      est: Est,
+      flips: Partial<ModelSpec>[],
+      base: Partial<ModelSpec> = {},
+    ) => {
+      const b = numbers(await fit(base, est));
+      for (const over of flips)
+        expect(
+          numbers(await fit({ ...base, ...over }, est)),
+          JSON.stringify({ est, ...over }),
+        ).not.toBe(b);
+    };
+    await changes('ML', [{ likelihood: 'wishart' }, { meanStructure: true }]);
+    // the baseline: with exogenous observed variables (error-free single indicators) their covariances stay free
+    // in lavaan's baseline unless the independence model is chosen; a CFA has none, so two are added
+    const k0 = spec.constructs[0];
+    const withX: Partial<ModelSpec> = {
+      constructs: [
+        ...spec.constructs,
+        { ...k0, name: 'X1', indicators: ['x1'] },
+        { ...k0, name: 'X2', indicators: ['x2'] },
+      ],
+      paths: [...spec.paths, { from: 'X1', to: k0.name }, { from: 'X2', to: k0.name }],
+    };
+    const cfi = async (over: Partial<ModelSpec>) => (await fit({ ...withX, ...over })).fit.cfi;
+    expect(await cfi({ baseline: 'independence' }), 'independence baseline').not.toBe(
+      await cfi({}),
+    );
+    // (Mplus's conventions are offered with the robust estimators and WLSMV)
+    await changes('MLM', [{ mimic: 'Mplus' }]);
+    await changes('MLR', [{ mimic: 'Mplus' }]);
+    // (HC2 and HC3 weight by the leverage of the predictors in regression equations: a CFA has none, so they are
+    // checked on the model with paths)
+    await changes('MLR', [{ meatHc: 'HC1' }]);
+    await changes('MLR', [{ meatHc: 'HC1' }, { meatHc: 'HC2' }, { meatHc: 'HC3' }], withX);
+    expect(numbers(await fit({ ...withX, meatHc: 'HC2' }, 'MLR')), 'HC2 and HC3 differ').not.toBe(
+      numbers(await fit({ ...withX, meatHc: 'HC3' }, 'MLR')),
+    );
+    await changes('ULS', [{ ulsWeights: 'lisrel' }]);
+    await changes('MLR', [{ weights: 'w' }, { cluster: 'clu' }]);
+    await changes('MLR', [{ strata: 'str' }], { cluster: 'clu' });
+    // the remedies reach the fit call (on a well-behaved model they find the same optimum)
+    for (const over of [
+      { startValues: 'simple' as const },
+      { optimizer: 'BFGS' as const },
+      { bounds: 'standard' as const },
+      { bounds: 'wide' as const },
+      { positiveVariances: true },
+    ]) {
+      const script = await cbScriptLavaan(d, { ...spec, ...over }, 'casewise', 'ML');
+      expect(script, JSON.stringify(over)).toMatch(
+        /start = "simple"|optim.method = "BFGS"|bounds = "standard"|bounds = "wide"|bounds = "pos.var"/,
+      );
+      await fit(over);
+    }
+    // WLSMV on the indicators cut into four ordered categories
+    const cut = (c: Float64Array) => {
+      const q = [...c].sort((a, b) => a - b);
+      const at = (p: number) => q[Math.floor(p * (q.length - 1))];
+      const [a, b, e] = [at(0.25), at(0.5), at(0.75)];
+      return Float64Array.from(c, (v) => (v <= a ? 1 : v <= b ? 2 : v <= e ? 3 : 4));
+    };
+    const ind = spec.constructs.flatMap((k) => k.indicators);
+    const od: Dataset = {
+      names: d.names,
+      cols: d.cols.map((c, j) => (ind.includes(d.names[j]) ? cut(c) : c)),
+    };
+    const ofit = (over: Partial<ModelSpec>) =>
+      labelled(
+        { WLSMV: true, ...over },
+        estimateCbLavaan(od, { ...spec, ordered: ind, ...over }, 'casewise', 'WLSMV'),
+      );
+    const ob = numbers(await ofit({}));
+    for (const over of [
+      { wlsmvSe: 'lavaan' as const },
+      { wlsmvTest: 'meanVariance' as const },
+      { parameterization: 'theta' as const },
+    ])
+      expect(numbers(await ofit(over)), JSON.stringify(over)).not.toBe(ob);
+  }, 1_800_000);
 });
