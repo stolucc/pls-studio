@@ -1481,6 +1481,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
     ],
   },
+  'engine/statsTables': {
+    title: 'Distributions (t, χ², normal) against printed tables',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.6.7: Tables 1.3.6.7.1 (normal), 1.3.6.7.2 (t) and 1.3.6.7.4 (χ²)',
+        url: 'https://www.itl.nist.gov/div898/handbook/eda/section3/eda367.htm',
+      },
+    ],
+  },
   'engine/rmseaSmallDf': {
     title:
       'RMSEA of a correct model with few degrees of freedom: Kenny, Kaniskan & McCoach’s rates',

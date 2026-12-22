@@ -1601,6 +1601,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'builtin:stats': {
+    verified: [
+      {
+        citation:
+          'NIST/SEMATECH e-Handbook, Tables 1.3.6.7.1, 1.3.6.7.2 and 1.3.6.7.4: t and χ² critical values (upper and lower tails) and normal areas, every printed digit (added 2026-12-22)',
+        test: 'src/engine/statsTables.test.ts',
+      },
+    ],
+  },
   'regression:zeroinfl': {
     verified: [
       {
