@@ -1023,6 +1023,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Random intercepts (lmer, glmer)',
     features: ['rengine/psem::random intercepts'],
   },
+  'psem:mixed:nlme': {
+    title: 'Random intercepts by nlme’s lme',
+    features: ['rengine/psem::random intercepts per site by nlme'],
+  },
   'psem:standardize:Menard.OE': {
     title: 'Observation-empirical standardisation',
     features: ['rengine/psem::observation-empirical'],

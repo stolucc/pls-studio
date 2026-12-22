@@ -560,8 +560,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'dynamic',
       'metafor',
       'metadat',
+      'piecewiseSEM',
+      'nlme',
     ],
     sources: [
+      {
+        label:
+          'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, the kelp-forest piecewise SEM with random intercepts (nlme), Supporting Information Appendix S2',
+      },
       {
         label:
           'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, the Bornmann et al. (2007) three-level example',
@@ -719,8 +725,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/psem': native(
     'Piecewise SEM: d-separation tests, Fisher’s C, AIC, standardised coefficients',
     'Regression',
-    ['piecewiseSEM', 'lme4'],
-    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data'),
+    ['piecewiseSEM', 'lme4', 'nlme'],
+    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme)'),
   ),
   'rengine/lcaAux': native(
     'Latent classes’ auxiliary variables: three-step (classification errors, BCH, ML three-step)',

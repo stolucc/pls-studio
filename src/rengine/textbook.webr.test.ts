@@ -2,6 +2,8 @@
 // printed (or a package's copy of the same data) and the numbers to the printed digit. Each test's source is named
 // in its comment and in src/validation/verified.ts. Run with npm run test:webr.
 
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { DataInfo } from '../model/project';
 import type { Dataset, ModelSpec } from '../engine/types';
@@ -10,7 +12,8 @@ import { mulberry32 } from '../engine/stats';
 import { dfiR } from './dfi';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
-import { exampleTestData, remoteTestData } from '../examples/testData';
+import { DATA_CACHE, exampleTestData, remoteTestData } from '../examples/testData';
+import { psemR, type PsemInput, type PsemStructure } from './psem';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
 import { estimateCbLavaan } from './lavaan';
@@ -1612,3 +1615,85 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
   expect(script).toContain('egger <- regtest(res, model = "lm")');
   expect(script).toContain('filled <- trimfill(res, estimator = "R0")');
 }, 900_000);
+
+// Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, "piecewiseSEM: piecewise structural equation modelling
+// in R for ecology, evolution, and systematics": the re-analysis of Byrnes et al.'s (2011) kelp-forest food webs with a
+// random intercept per site (nlme's lme), C(10) = 15.64, P = 0.11 (p. 576). The data are the article's Supporting
+// Information (Appendix S2, mee312512-sup-0002-appendixs2.csv, on Wiley's site; not kept in this repository): put it
+// at .cache/lefcheck/kelp.csv to run the check. Preparation as the article's Appendix S1: -Inf wave heights as
+// missing, log(x + 1) of the kelp covers, complete cases on its 14 variables (n = 253), the wave × previous-kelp product.
+const KELP_FILE = join(DATA_CACHE, 'lefcheck', 'kelp.csv');
+
+function kelpData(): Dataset {
+  const lines = readFileSync(KELP_FILE, 'utf8').trim().split(/\r?\n/);
+  const header = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(',').map((v) => v.replace(/"/g, '')));
+  const col = (name: string) => header.indexOf(name);
+  const num = (v: string) => (v === 'NA' || v === '' || v === '-Inf' ? NaN : Number(v));
+  const logged = new Set(['kelp', 'prev.kelp', 'spring_canopy_150']);
+  const keep = [
+    'max_Max.OV',
+    'prev.kelp',
+    'habitat',
+    'spring_canopy_150',
+    'kelp',
+    'algae_richness',
+    'sessile_invert_richness',
+    'mobile_richness',
+    'richness',
+    'consumer_richness',
+    'linkdensity',
+    'TRANSECT',
+    'YEAR',
+  ];
+  const sites = [...new Set(rows.map((r) => r[col('SITE')]))].sort();
+  const out: Record<string, number[]> = { site: [], wave_kelp_int: [] };
+  for (const k of keep) out[k] = [];
+  for (const r of rows) {
+    const vals = keep.map((k) => {
+      const x = num(r[col(k)]);
+      return logged.has(k) ? Math.log(x + 1) : x;
+    });
+    if (vals.some((x) => !Number.isFinite(x)) || !r[col('SITE')]) continue;
+    keep.forEach((k, i) => out[k].push(vals[i]));
+    out.site.push(sites.indexOf(r[col('SITE')]) + 1);
+    out.wave_kelp_int.push(vals[0] * vals[1]);
+  }
+  const names = Object.keys(out);
+  return { names, cols: names.map((n) => Float64Array.from(out[n])) };
+}
+
+const round2 = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+it.skipIf(!existsSync(KELP_FILE))(
+  'Lefcheck (2016): the kelp-forest model with random intercepts by nlme’s lme, C(10) = 15.64, P = 0.11',
+  async () => {
+    const d = kelpData();
+    expect(d.cols[0].length).toBe(253);
+    const kelp: PsemStructure = {
+      equations: [
+        { y: 'spring_canopy_150', x: ['max_Max.OV', 'prev.kelp', 'wave_kelp_int', 'habitat'] },
+        { y: 'kelp', x: ['max_Max.OV', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+        { y: 'richness', x: ['kelp', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+        { y: 'linkdensity', x: ['richness', 'kelp', 'prev.kelp', 'habitat', 'spring_canopy_150'] },
+      ],
+      isolated: [],
+      correlations: [],
+    };
+    const input: PsemInput = {
+      families: {},
+      group: 'site',
+      mixed: 'nlme',
+      standardize: 'latent.linear',
+    };
+    const r = await psemR(d, kelp, input);
+    expect(r.n).toBe(253);
+    expect(r.df).toBe(10);
+    expect(round2(r.fisherC, 2)).toBe(15.64);
+    expect(round2(r.p!, 2)).toBe(0.11);
+    // lme4 (Kenward–Roger degrees of freedom) gives 15.567: the article's numbers need nlme
+    const lme4 = await psemR(d, kelp, { ...input, mixed: 'lme4' });
+    expect(round2(lme4.fisherC, 2)).not.toBe(15.64);
+  },
+  600_000,
+);

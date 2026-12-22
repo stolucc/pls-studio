@@ -89,12 +89,15 @@ describe('the Piecewise SEM card', () => {
         standardize: 'x',
         group: 7,
       }),
-    ).toEqual({ families: { rich: 'poisson' }, standardize: 'latent.linear' });
+    ).toEqual({ families: { rich: 'poisson' }, mixed: 'lme4', standardize: 'latent.linear' });
     expect(psem.parseOptions({ families: [], standardize: 'Menard.OE', group: 'site' })).toEqual({
       families: {},
+      mixed: 'lme4',
       standardize: 'Menard.OE',
       group: 'site',
     });
+    expect(psem.parseOptions({ families: {}, mixed: 'nlme', group: 'site' })!.mixed).toBe('nlme');
+    expect(psem.parseOptions({ families: {}, mixed: 'nls', group: 'site' })!.mixed).toBe('lme4');
     expect(psem.parseOptions(null)).toBeNull();
   });
 
@@ -105,6 +108,12 @@ describe('the Piecewise SEM card', () => {
       'The grouping column cannot be a variable of the model.',
     );
     expect(psem.blocked({ ...o, group: 'nope' }, ctx())).toBe('Not in the data: nope.');
+    expect(psem.blocked({ ...o, group: 'site', mixed: 'nlme' }, ctx())).toBeNull();
+    expect(
+      psem.blocked({ ...o, group: 'site', mixed: 'nlme', families: { rich: 'poisson' } }, ctx()),
+    ).toBe('nlme’s lme fits normal outcomes only: choose lme4 for binary or count outcomes.');
+    // (without a grouping column the package is not used)
+    expect(psem.blocked({ ...o, mixed: 'nlme', families: { rich: 'poisson' } }, ctx())).toBeNull();
     expect(psem.blocked(o, ctx(model({ paths: [] })))).toContain('Draw paths');
   });
 
@@ -114,10 +123,17 @@ describe('the Piecewise SEM card', () => {
     expect(psem.fingerprint({ ...o, families: { rich: 'poisson' } }, ctx())).not.toBe(fp);
     expect(psem.fingerprint({ ...o, families: { age: 'poisson' } }, ctx())).toBe(fp);
     expect(psem.fingerprint({ ...o, group: 'site' }, ctx())).not.toBe(fp);
+    expect(psem.fingerprint({ ...o, group: 'site', mixed: 'nlme' }, ctx())).not.toBe(
+      psem.fingerprint({ ...o, group: 'site' }, ctx()),
+    );
+    expect(psem.fingerprint({ ...o, mixed: 'nlme' }, ctx())).toBe(fp);
     expect(psem.fingerprint({ ...o, standardize: 'Menard.OE' }, ctx())).not.toBe(fp);
     expect(psem.fingerprint(o, ctx(model({ paths: model().paths.slice(0, 3) })))).not.toBe(fp);
     expect(psem.summary({ ...o, families: { rich: 'poisson' }, group: 'site' })).toBe(
       'normal and poisson · random intercept for site',
+    );
+    expect(psem.summary({ ...o, group: 'site', mixed: 'nlme' })).toBe(
+      'normal outcomes · random intercept for site (nlme)',
     );
   });
 

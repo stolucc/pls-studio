@@ -1705,6 +1705,16 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:mixed:nlme': {
+    verified: [
+      {
+        citation:
+          'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, p. 576: the kelp-forest model of Byrnes et al. (2011) with a random intercept per site by nlme’s lme, C(10) = 15.64, P = 0.11 (n = 253), from the article’s Supporting Information data; lme4 (Kenward–Roger degrees of freedom) gives 15.567 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
+  },
   'roc:ci:hanley': {
     verified: [
       {

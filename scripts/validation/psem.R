@@ -1,5 +1,5 @@
 # Reference results for the Piecewise SEM card (R/psem.R): piecewiseSEM called directly on its own data (keeley,
-# shipley). For each model: the tests of directed separation (dSep(), unrounded), Fisher's C, df and p (fisherC()),
+# shipley; lmer / glmer and nlme's lme for the random intercepts). For each model: the tests of directed separation (dSep(), unrounded), Fisher's C, df and p (fisherC()),
 # the AIC and AICc (summary()$AIC: the sum of the equations' AIC and MuMIn::AICc), the coefficients with their
 # standardised values (coefs(); unrounded from the same standardisation, piecewiseSEM:::stdCoefs) and the R² (rsquared()).
 # fisherC(), summary() and coefs() round (3 and 4 decimals): their rounded values are recorded as well, and the test
@@ -12,6 +12,7 @@ if (length(args)) .libPaths(c(args[1], .libPaths()))
 suppressPackageStartupMessages({
   library(piecewiseSEM)
   library(lme4)
+  library(nlme)
   library(jsonlite)
 })
 data(keeley)
@@ -23,6 +24,9 @@ sh$site <- factor(sh$site)
 rownames(sh) <- NULL
 sh0 <- shipley[complete.cases(shipley[, c("lat", "DD", "Date", "Growth", "Live")]), ]
 rownames(sh0) <- NULL
+sh1 <- shipley[complete.cases(shipley[, c("lat", "DD", "Date", "Growth", "site")]), ]
+sh1$site <- factor(sh1$site)
+rownames(sh1) <- NULL
 
 record <- function(eqs, extras = list(), data, std = "latent.linear") {
   model <- do.call(psem, c(eqs, extras, list(data = data)))
@@ -76,6 +80,12 @@ ref <- list(
     lmer(Growth ~ Date + (1 | site), data = sh),
     glmer(Live ~ Growth + (1 | site), family = binomial(link = "logit"), data = sh)
   ), data = sh),
+  # The normal part of ?shipley's model with nlme's lme (REML) and a random intercept per site, as Lefcheck (2016) fitted
+  shipleyNlme = record(list(
+    lme(DD ~ lat, random = ~ 1 | site, data = sh1),
+    lme(Date ~ DD, random = ~ 1 | site, data = sh1),
+    lme(Growth ~ Date, random = ~ 1 | site, data = sh1)
+  ), data = sh1),
   # The same without random effects (glm for survival): the latent-theoretic and observation-empirical standardisations
   binomialLT = record(
     list(
