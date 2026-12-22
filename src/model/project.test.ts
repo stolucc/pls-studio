@@ -113,6 +113,22 @@ describe('project files', () => {
     expect(p.info!.missingCells).toBe(1);
     expect(toSpec(p.model).paths).toEqual([{ from: 'Alpha', to: 'Beta' }]);
   });
+  it('keeps the invariance comparison’s classic order with the groups', () => {
+    const m = {
+      ...base,
+      multigroup: {
+        column: 'g',
+        invariance: 'configural' as const,
+        free: [],
+        order: 'classic' as const,
+      },
+    };
+    const p = parseProject(serializeProject(m, DEFAULT_SETTINGS, null, null));
+    expect(p.model.multigroup?.order).toBe('classic');
+    const other = JSON.parse(serializeProject(m, DEFAULT_SETTINGS, null, null));
+    other.model.multigroup.order = 'evil';
+    expect(parseProject(JSON.stringify(other)).model.multigroup?.order).toBeUndefined();
+  });
   it('rejects foreign or malformed files', () => {
     expect(() => parseProject('nope')).toThrow(/not valid JSON/);
     expect(() => parseProject('{"format":"other"}')).toThrow(/Not a PLS Studio/);

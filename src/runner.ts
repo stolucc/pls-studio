@@ -355,7 +355,7 @@ export function runInvariance() {
     done: 0,
     total: 1,
     workers: 1,
-    label: 'Measurement invariance: four models with lavaan…',
+    label: 'Measurement invariance: the models of the comparison with lavaan…',
   });
   const data = s.data,
     spec = toSpec(s.model);
@@ -369,7 +369,7 @@ export function runInvariance() {
       logged();
       t.toast(
         'success',
-        'Measurement invariance: configural, metric, scalar and strict models compared.',
+        `Measurement invariance: ${r.levels.map((l) => l.level).join(', ')} models compared.`,
       );
     })
     .catch((e) => {

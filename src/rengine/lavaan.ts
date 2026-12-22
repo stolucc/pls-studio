@@ -2,6 +2,7 @@
 // R/lavaan.R; this module builds the request and turns lavaan's output into
 // the app's CbResult, so every view works unchanged.
 
+import type { GuidedInvarianceInput } from './invariance';
 import {
   lisrelC2Indices,
   type CbEstimate,
@@ -470,8 +471,10 @@ export function cbScriptLavaan(
 export interface InvarianceResult {
   /** Robust (scaled) statistics, as the estimator provides. */
   robust: boolean;
+  /** 'thresholds': ordinal indicators compared thresholds first (Wu & Estabrook 2016; the guided card's steps). */
+  order?: 'thresholds';
   levels: {
-    level: 'configural' | 'metric' | 'scalar' | 'strict';
+    level: 'configural' | 'thresholds' | 'metric' | 'scalar' | 'strict';
     chisq: number;
     df: number;
     cfi: number;
@@ -486,12 +489,86 @@ export interface InvarianceResult {
   warnings: string[];
 }
 
+/**
+ * With ordinal indicators (and the order not set to classic): the guided card's input for Wu & Estabrook's
+ * thresholds-first sequence, built from the model; null for the classic order. Throws when the model is not one the
+ * sequence applies to (a measurement model of factors, without freed or structural equalities, from raw data).
+ */
+export function thresholdsFirstInput(
+  data: Dataset,
+  spec: ModelSpec,
+  missing: MissingTreatment,
+  estimator: CbEstimator,
+): GuidedInvarianceInput | null {
+  const mg = spec.multigroup;
+  const indicators = spec.constructs.flatMap((c) => c.indicators);
+  const ordered = (spec.ordered ?? []).filter((i) => indicators.includes(i));
+  if (!mg || !ordered.length || mg.order === 'classic') return null;
+  const why = (s: string) =>
+    new Error(
+      `${s} The thresholds-first order (Wu & Estabrook) compares a measurement model: choose the classic order under the comparison, or use the guided invariance card.`,
+    );
+  if (data.moments && data.cols.length === 0) throw why('These data are covariance matrices.');
+  if (spec.paths.length) throw why('The model has paths between constructs.');
+  if (spec.constructs.some((c) => c.type !== 'factor' || c.covariate))
+    throw why('The model has constructs that are not factors.');
+  if (mg.free.length || mg.structural?.length)
+    throw why('Partial invariance or structural equalities are set under Groups.');
+  if (estimator !== 'WLSMV') throw why('Ordinal indicators are estimated with WLSMV here.');
+  const parameterization = spec.parameterization ?? 'delta';
+  return {
+    factors: spec.constructs.map((c) => ({ name: c.name, indicators: c.indicators })),
+    group: mg.column,
+    ordered,
+    estimator: 'WLSMV',
+    missing,
+    parameterization,
+    // (equal residual variances of ordinal items: only under theta)
+    strict: parameterization === 'theta',
+    free: [],
+  };
+}
+
 export async function invarianceR(
   data: Dataset,
   spec: ModelSpec,
   missing: MissingTreatment,
   estimator: CbEstimator,
 ): Promise<InvarianceResult> {
+  const guided = thresholdsFirstInput(data, spec, missing, estimator);
+  if (guided) {
+    const { guidedInvarianceR } = await import('./invariance');
+    const g = await guidedInvarianceR(data, guided);
+    const failed = g.steps.find((s) => !s.converged);
+    if (failed)
+      throw new Error(
+        `The ${failed.step} model did not converge, so the models cannot be compared.`,
+      );
+    return {
+      robust: true,
+      order: 'thresholds',
+      levels: g.steps.map((s) => ({
+        level: s.step,
+        chisq: s.chisq!,
+        df: s.df!,
+        cfi: s.cfi!,
+        rmsea: s.rmsea!,
+        srmr: s.srmr!,
+        ...(s.chisqDiff !== undefined ? { chisqDiff: s.chisqDiff, dfDiff: s.dfDiff, p: s.p } : {}),
+        ...(s.cfiChange !== undefined
+          ? { cfiChange: s.cfiChange, rmseaChange: s.rmseaChange }
+          : {}),
+      })),
+      warnings: [
+        ...g.warnings,
+        ...(guided.strict
+          ? []
+          : [
+              'No strict step: equal residual variances of ordinal indicators can be tested only with the theta parameterisation.',
+            ]),
+      ],
+    };
+  }
   const raw = await rCall<Record<string, any>>(
     'ps_invariance',
     cbRequest(data, spec, missing, estimator),
@@ -506,6 +583,8 @@ export function invarianceScriptR(
   missing: MissingTreatment,
   estimator: CbEstimator,
 ): Promise<string> {
+  const guided = thresholdsFirstInput(data, spec, missing, estimator);
+  if (guided) return import('./invariance').then((m) => m.guidedInvarianceScriptR(data, guided));
   return rScript('ps_invariance', cbRequest(data, spec, missing, estimator), 'lavaan');
 }
 

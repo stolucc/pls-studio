@@ -495,6 +495,20 @@ describe('the Groups section and the invariance tab with covariance-matrix data'
     const inv = render(<CbTab tab="invariance" cb={{} as never} boot={null} />);
     expect(inv).not.toContain('covariance matrix (one sample, no cases)');
     expect(inv).toContain('Compare configural, metric, scalar and strict');
+    // (continuous indicators: no choice of order)
+    expect(inv).not.toContain('Thresholds first');
+    // ordinal indicators: thresholds first by default, the classic order on request
+    useStore.setState((st) => ({ model: { ...st.model, ordered: ['x1', 'x2'] } }));
+    const ord = render(<CbTab tab="invariance" cb={{} as never} boot={null} />);
+    expect(ord).toContain('Thresholds first (Wu &amp; Estabrook 2016)');
+    expect(ord).toContain('Compare configural, thresholds, loadings and intercepts');
+    useStore
+      .getState()
+      .setMultigroup({ ...useStore.getState().model.multigroup!, order: 'classic' });
+    expect(render(<CbTab tab="invariance" cb={{} as never} boot={null} />)).toContain(
+      'Compare configural, metric, scalar and strict',
+    );
+    useStore.setState((st) => ({ model: { ...st.model, ordered: [] } }));
     const dv = render(<DataWorkspace />);
     expect(dv).toContain('2 covariance matrices, N = 220');
     expect(dv).toContain('Younger (N = 100)');

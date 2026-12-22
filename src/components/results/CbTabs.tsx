@@ -759,6 +759,12 @@ function Invariance({ cb }: { cb: CbResult }) {
 
 function LiveInvariance({ cb }: { cb: CbResult }) {
   const multigroup = useStore((s) => s.model.multigroup);
+  const setMultigroup = useStore((s) => s.setMultigroup);
+  // (ordinal indicators in the model: the comparison's order is a choice)
+  const ordinal = useStore((s) => {
+    const used = new Set(s.model.constructs.flatMap((c) => c.indicators));
+    return (s.model.ordered ?? []).some((i) => used.has(i));
+  });
   const matrix = useStore(
     (s) => !!s.data?.moments && s.data.cols.length === 0 && !s.data.moments.groups,
   );
@@ -778,8 +784,29 @@ function LiveInvariance({ cb }: { cb: CbResult }) {
   return (
     <div className="tables">
       <div className="table-tools">
+        {ordinal && (
+          <label className="inline">
+            Order{' '}
+            <select
+              aria-label="Order of the invariance comparison"
+              value={multigroup.order ?? 'thresholds'}
+              disabled={!!job}
+              onChange={(e) => {
+                const { order: _o, ...rest } = multigroup;
+                setMultigroup(e.target.value === 'classic' ? { ...rest, order: 'classic' } : rest);
+              }}
+            >
+              <option value="thresholds">Thresholds first (Wu &amp; Estabrook 2016)</option>
+              <option value="classic">Loadings first (configural, metric, scalar)</option>
+            </select>
+          </label>
+        )}
         <button className="btn sm primary" disabled={!!job} onClick={() => runInvariance()}>
-          {inv ? 'Run again' : 'Compare configural, metric, scalar and strict'}
+          {inv
+            ? 'Run again'
+            : ordinal && multigroup.order !== 'classic'
+              ? 'Compare configural, thresholds, loadings and intercepts'
+              : 'Compare configural, metric, scalar and strict'}
         </button>
         <button
           className="btn sm"
@@ -796,7 +823,11 @@ function LiveInvariance({ cb }: { cb: CbResult }) {
           inv={inv}
           title={`Measurement invariance across ${multigroup.column || 'the groups'}`}
           file="cb-invariance"
-          constraints="Each model adds equality constraints to the one before (loadings; intercepts or thresholds; residual variances); partial invariance as set under Groups applies throughout."
+          constraints={
+            inv.order === 'thresholds'
+              ? 'Ordinal indicators, thresholds first (Wu & Estabrook 2016; semTools measEq.syntax, as the guided invariance card): each model adds equality constraints to the one before (thresholds; loadings; intercepts; residual variances under theta).'
+              : 'Each model adds equality constraints to the one before (loadings; intercepts or thresholds; residual variances); partial invariance as set under Groups applies throughout.'
+          }
         />
       )}
       {score.length > 0 && <ScoreTests score={score} model={`${multigroup.invariance} model`} />}
