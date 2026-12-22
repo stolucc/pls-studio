@@ -22,7 +22,8 @@ import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
 import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
-import { growthR } from './longitudinal';
+import { growthR, riclpmR, type RiclpmInput, type RiclpmResult } from './longitudinal';
+import { longInvarianceR, type LongInvarianceInput } from './invariance';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -46,6 +47,7 @@ import {
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
 import { lmmR, type LmmInput } from './mixed';
+import { glmmR, type GlmmInput } from './glmm';
 import { predictR, type PredictResult, type PredictSettings } from './plsx';
 import { callJson, withR } from './runtime';
 import commonR from './R/common.R?raw';
@@ -1830,5 +1832,152 @@ describe('every card option reaches R', () => {
       const r = await run(cv);
       expect(q2(r), JSON.stringify(cv)).not.toEqual(q2(ea));
     }
+  }, 1_200_000);
+
+  it('GLMM: quadrature points, robust standard errors, a random zero-inflation part, binomial trials and wide data', async () => {
+    const zd = parseCsv(
+      readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'glmm', 'zinb.csv'), 'utf8'),
+    ).dataset;
+    const col = (n: string) => zd.cols[zd.names.indexOf(n)];
+    const base: GlmmInput = {
+      layout: 'long',
+      outcome: 'nb',
+      cluster: 'id',
+      occasions: [],
+      times: [],
+      predictors: ['female', 'time'],
+      categorical: [],
+      slopes: [],
+      family: 'negbin',
+      ziPredictors: [],
+      ziRandom: false,
+      quadrature: 11,
+      robust: false,
+    };
+    const fit = (i: Partial<GlmmInput>, d: Dataset = zd) =>
+      labelled(i, glmmR(d, { ...base, ...i }));
+    const b = await fit({});
+    // quadrature points
+    const q = await fit({ quadrature: 3 });
+    expect(q.logLik).not.toBeCloseTo(b.logLik, 6);
+    // robust standard errors: the same estimates, other standard errors
+    const rob = await fit({ robust: true });
+    expect(rob.fixed.map((f) => f.est.toFixed(6))).toEqual(b.fixed.map((f) => f.est.toFixed(6)));
+    expect(rob.fixed.map((f) => f.se)).not.toEqual(b.fixed.map((f) => f.se));
+    // zero inflation, with and without a random intercept in its part
+    const zi = await fit({ family: 'zinb', outcome: 'y', ziPredictors: ['female'] });
+    const ziR = await fit({
+      family: 'zinb',
+      outcome: 'y',
+      ziPredictors: ['female'],
+      ziRandom: true,
+    });
+    expect(ziR.random.length).toBeGreaterThan(zi.random.length);
+    expect(ziR.logLik).not.toBeCloseTo(zi.logLik, 6);
+    // binomial with trials: successes out of n
+    const nb = col('nb');
+    const withTrials: Dataset = {
+      names: [...zd.names, 'n5', 'n9'],
+      cols: [...zd.cols, nb.map((v) => v + 5), nb.map((v) => v + 9)],
+    };
+    const t5 = await fit({ family: 'binomial', trials: 'n5' }, withTrials);
+    const t9 = await fit({ family: 'binomial', trials: 'n9' }, withTrials);
+    expect(t5.fixed[0].est).not.toBeCloseTo(t9.fixed[0].est, 3);
+    // wide data: each person's 8 occasions as columns, at times 0–7, equal the long data with those times
+    const ids = col('id');
+    const occ = Array.from(ids, (_, r) => r - ids.indexOf(ids[r]));
+    const long: Dataset = {
+      names: [...zd.names, 'occ'],
+      cols: [...zd.cols, Float64Array.from(occ)],
+    };
+    const people = [...new Set(ids)];
+    const k = 8;
+    expect(occ.every((o) => o < k)).toBe(true);
+    const wide: Dataset = {
+      names: ['female', ...Array.from({ length: k }, (_, j) => `nb${j}`)],
+      cols: [
+        Float64Array.from(people, (p) => col('female')[ids.indexOf(p)]),
+        ...Array.from({ length: k }, (_, j) =>
+          Float64Array.from(people, (p) => nb[ids.indexOf(p) + j]),
+        ),
+      ],
+    };
+    const lf = await fit({ predictors: ['female', 'occ'] }, long);
+    const wf = await fit(
+      {
+        layout: 'wide',
+        outcome: '',
+        cluster: '',
+        occasions: wide.names.slice(1),
+        times: Array.from({ length: k }, (_, j) => j),
+        predictors: ['female'],
+      },
+      wide,
+    );
+    expect(wf.logLik).toBeCloseTo(lf.logLik, 6);
+    expect(wf.n).toBe(lf.n);
+  }, 1_200_000);
+
+  it('RI-CLPM and longitudinal invariance: between part, estimator, missing values, information and the lagged residual covariances', async () => {
+    const panel = parseCsv(
+      readFileSync(
+        join(__dirname, '..', 'engine', '__fixtures__', 'longitudinal', 'panel.csv'),
+        'utf8',
+      ),
+    ).dataset;
+    const x = ['x1', 'x2', 'x3', 'x4'];
+    const y = ['y1', 'y2', 'y3', 'y4'];
+    const ri = (i: Partial<RiclpmInput>, d: Dataset = panel) =>
+      labelled(i, riclpmR(d, { x, y, equal: false, estimator: 'ML', missing: 'casewise', ...i }));
+    const b = await ri({});
+    const growth = await ri({ between: 'growth' });
+    expect(growth.between).toBe('growth');
+    expect(growth.fit.df).not.toBe(b.fit.df);
+    const mlr = await ri({ estimator: 'MLR' });
+    const se = (r: RiclpmResult) => JSON.stringify(r.estimates.map((e) => e.se));
+    expect(se(mlr)).not.toBe(se(b));
+    const obs = await ri({ information: 'observed' });
+    const exp = await ri({ information: 'expected' });
+    expect(se(obs)).not.toBe(se(exp));
+    // missing values: FIML keeps the cases casewise deletion drops
+    const holed: Dataset = {
+      ...panel,
+      cols: panel.cols.map((c, j) => (j === 2 ? c.map((v, i) => (i % 9 === 0 ? NaN : v)) : c)),
+    };
+    const cw = await ri({}, holed);
+    const fiml = await ri({ missing: 'fiml' }, holed);
+    expect(fiml.n).toBeGreaterThan(cw.n);
+    // longitudinal invariance over three occasions: residual covariances of each item between adjacent occasions
+    // only, or between all of them
+    const z = normal(uniform(41));
+    const n = 300;
+    const f1 = Array.from({ length: n }, () => z());
+    const f2 = f1.map((v) => 0.7 * v + 0.7 * z());
+    const f3 = f2.map((v) => 0.7 * v + 0.7 * z());
+    const u = Array.from({ length: 3 }, () => Array.from({ length: n }, () => z()));
+    const waves: Dataset = { names: [], cols: [] };
+    [f1, f2, f3].forEach((f, t) =>
+      [0.8, 0.7, 0.6].forEach((l, j) => {
+        waves.names.push(`i${j + 1}t${t + 1}`);
+        waves.cols.push(Float64Array.from(f, (v, i) => l * v + 0.4 * u[j][i] + 0.5 * z()));
+      }),
+    );
+    const occasions = [1, 2, 3].map((t) => [1, 2, 3].map((j) => `i${j}t${t}`));
+    const li = (lag: LongInvarianceInput['lag']) =>
+      labelled(
+        lag,
+        longInvarianceR(waves, {
+          factor: 'F',
+          occasions,
+          lag,
+          estimator: 'ML',
+          missing: 'casewise',
+        }),
+      );
+    const all = await li('all');
+    const adj = await li('adjacent');
+    // 3 items × 1 pair of non-adjacent occasions (1–3): 3 more degrees of freedom with adjacent only
+    expect(adj.levels[0].df - all.levels[0].df).toBe(3);
+    expect(all.lag).toBe('all');
   }, 1_200_000);
 });
