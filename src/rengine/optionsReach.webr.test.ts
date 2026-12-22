@@ -40,6 +40,7 @@ import {
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
+import { META_METHODS, metaR, type MetaInput } from './meta';
 import type { EmmOptions } from './emm';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -1218,5 +1219,103 @@ describe('every card option reaches R', () => {
         res(await labelled(over, rmAnovaR(d, { ...mixed, ...over }))),
         JSON.stringify(over),
       ).not.toBe(eb);
+  }, 900_000);
+
+  it('meta-analysis: estimator, Knapp–Hartung, measure, moderators, three levels, bias, influence, level and given effect sizes', async () => {
+    // metafor's dat.bcg (Colditz et al. 1994): BCG vaccine trials, counts by arm and absolute latitude
+    const bcg = [
+      [4, 119, 11, 128, 44],
+      [6, 300, 29, 274, 55],
+      [3, 228, 11, 209, 42],
+      [62, 13536, 248, 12619, 52],
+      [33, 5036, 47, 5761, 13],
+      [180, 1361, 372, 1079, 44],
+      [8, 2537, 10, 619, 19],
+      [505, 87886, 499, 87892, 13],
+      [29, 7470, 45, 7232, 27],
+      [17, 1699, 65, 1600, 42],
+      [186, 50448, 141, 27197, 18],
+      [5, 2493, 3, 2338, 33],
+      [27, 16886, 29, 17825, 33],
+    ];
+    const col = (k: number) => Float64Array.from(bcg, (r) => r[k]);
+    const d: Dataset = {
+      names: ['tpos', 'tneg', 'cpos', 'cneg', 'ablat', 'zone', 'site'],
+      cols: [
+        col(0),
+        col(1),
+        col(2),
+        col(3),
+        col(4),
+        Float64Array.from(bcg, (r) => (r[4] > 35 ? 2 : 1)),
+        Float64Array.from(bcg, (_, i) => Math.floor(i / 3) + 1),
+      ],
+    };
+    const base: MetaInput = {
+      measure: 'OR',
+      columns: { ai: 'tpos', bi: 'tneg', ci: 'cpos', di: 'cneg' },
+      varType: 'vi',
+      method: 'REML',
+      knha: false,
+      transf: 'none',
+      moderators: [],
+      categorical: [],
+      cluster: '',
+      label: '',
+      bias: false,
+      influence: false,
+      confidence: 0.95,
+    };
+    const res = (r: object) => computed(r, ['method', 'knha', 'confidence', 'measure']);
+    const b = res(await metaR(d, base));
+    const flips: Partial<MetaInput>[] = [
+      ...META_METHODS.map(([m]) => ({ method: m })).filter((o) => o.method !== 'REML'),
+      { knha: true },
+      { confidence: 0.9 },
+      { measure: 'RR' },
+      { measure: 'RD' },
+      { moderators: ['ablat'] },
+      { moderators: ['zone'], categorical: ['zone'] },
+      { cluster: 'site' },
+      { bias: true },
+      { influence: true },
+    ];
+    for (const over of flips)
+      expect(
+        res(await labelled(over, metaR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    expect(
+      res(await metaR(d, { ...base, moderators: ['zone'], categorical: ['zone'] })),
+      'zone as a factor and as a number',
+    ).not.toBe(res(await metaR(d, { ...base, moderators: ['zone'] })));
+    // effect sizes given: variances or standard errors, and the back-transformation
+    const lo = bcg.map(([a, bb, c, dd]) => Math.log((a * dd) / (bb * c)));
+    const v = bcg.map(([a, bb, c, dd]) => 1 / a + 1 / bb + 1 / c + 1 / dd);
+    const g: Dataset = { names: ['yi', 'v'], cols: [Float64Array.from(lo), Float64Array.from(v)] };
+    const gen: MetaInput = { ...base, measure: 'GEN', columns: { yi: 'yi', vi: 'v' } };
+    const gb = res(await metaR(g, gen));
+    // (standard errors: the column under its own role, as the card's picker for it)
+    const se: Dataset = { names: ['yi', 's'], cols: [g.cols[0], Float64Array.from(v, Math.sqrt)] };
+    const bySe = await metaR(se, { ...gen, varType: 'sei', columns: { yi: 'yi', sei: 's' } });
+    const byV = await metaR(g, gen);
+    expect(bySe.pooled!.est, 'standard errors = variances: estimate').toBeCloseTo(
+      byV.pooled!.est,
+      10,
+    );
+    expect(bySe.pooled!.se!, 'standard errors = variances: its SE').toBeCloseTo(
+      byV.pooled!.se!,
+      10,
+    );
+    expect(
+      res(await metaR(g, { ...gen, varType: 'sei', columns: { yi: 'yi', sei: 'v' } })),
+      'variances read as standard errors',
+    ).not.toBe(gb);
+    expect(res(await metaR(g, { ...gen, transf: 'exp' })), 'back-transformation').not.toBe(gb);
+    // given as log odds ratios with their variances, the same as computed from the counts
+    expect((await metaR(g, gen)).pooled?.est ?? null, 'given = computed').toBeCloseTo(
+      (await metaR(d, base)).pooled?.est ?? NaN,
+      10,
+    );
   }, 900_000);
 });
