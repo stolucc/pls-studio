@@ -2525,3 +2525,102 @@ it('Zeileis, Kleiber & Jackman (2008): Poisson, quasi-Poisson, negative binomial
   }
   expect(hurdle.fit.zeros).toBe(683);
 }, 600_000);
+
+// Gui, Meierer, Schilter & Algesheimer (2023), "REndo: internal instrumental variables to address endogeneity in
+// R", J. Statistical Software 107(3), section 4.2, case 1: copulaCorrection(y ~ X1 + X2 + P | continuous(P),
+// data = dataCopCont, num.boots = 50) after set.seed(1002), with REndo 2.4.9 (P* pulled to 1 - 1e-7). REndo
+// maximises the copula likelihood by Nelder-Mead, which stops up to 3e-4 short of the maximum the card's BFGS
+// reaches; its bootstrap re-fits stop short too, so the standard errors and intervals agree to about 6e-4 and 2.5e-3
+// (the same 50 resamples: REndo draws them as the card does). REndo prints the minimised value (the negative
+// log-likelihood) as the log-likelihood, and its AIC and BIC from it.
+it('Gui et al. (2023): the copula likelihood of REndo’s dataCopCont, with REndo 2.4.9’s P*', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataCopCont.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const input: EndoInput = {
+    ...endoBase,
+    method: 'copula',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    copulaFit: 'ml',
+    copulaPstar: 'legacy',
+    boot: { samples: 50, seed: 1002, confidence: 0.95 },
+  };
+  const r = await endoR(d, input);
+  expect(r.n).toBe(2500);
+  const printed: [string, number, number, number, number][] = [
+    ['(Intercept)', 2.036, 0.0384, 1.9571, 2.1065],
+    ['X1', 1.492, 0.0081, 1.479, 1.5068],
+    ['X2', -3.0024, 0.0099, -3.0209, -2.9832],
+    ['P', -1.0122, 0.0237, -1.0669, -0.9671],
+  ];
+  for (const [term, est, se, lo, hi] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 4e-4);
+    near(`${term} bootstrap SE`, c!.se!, se, 6e-4);
+    near(`${term} CI low`, c!.ciLow!, lo, 2.5e-3);
+    near(`${term} CI high`, c!.ciHigh!, hi, 2.5e-3);
+  }
+  const ml = r.copulaMl!;
+  expect(ml.converged).toBe(true);
+  near('rho', ml.rho, 0.3522, 4e-4);
+  near('sigma', ml.sigma, 0.9855, 4e-4);
+  // REndo's "log-likelihood" 3345.747, AIC -6679.495, BIC -6644.551: the minimised negative log-likelihood
+  near('log-likelihood', ml.logLik, -3345.747, 2e-3);
+  near('AIC', -ml.aic + 4 * 6, -6679.495, 4e-3);
+  near('BIC', -ml.bic + 2 * 6 * Math.log(2500), -6644.551, 4e-3);
+  // With REndo 2.4.10's P* (n / (n + 1)) the largest value's P* drops from 5.2 to 3.35 and the estimate of P moves
+  const qkx = await endoR(d, { ...input, copulaPstar: undefined });
+  const p = (x: typeof r) => x.coefficients.find((c) => c.term === 'P')!.est;
+  expect(Math.abs(p(qkx) - p(r))).toBeGreaterThan(0.01);
+  near('P under n / (n + 1)', p(qkx), -0.9992, 2e-4);
+}, 900_000);
+
+// Gui et al. (2023), section 5.3: higherMomentsIV(y ~ X1 + X2 + P | P | IIV(iiv = yp), data = dataHigherMoments):
+// 2SLS with the internal instrument (y - mean y)(P - mean P), and ivreg's diagnostics, as printed.
+it('Gui et al. (2023): higher-moment instruments (yp) on REndo’s dataHigherMoments', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataHigherMoments.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'hm',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    hetRegressors: ['X1', 'X2'],
+    hmTypes: ['yp'],
+  });
+  const printed: [string, number, number, number][] = [
+    ['(Intercept)', 1.6194, 0.7094, 2.283],
+    ['X1', 1.5861, 0.3609, 4.395],
+    ['X2', 3.0618, 0.0783, 39.118],
+    ['P', -1.0138, 0.0819, -12.383],
+  ];
+  for (const [term, est, se, t] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 5e-5);
+    near(`${term} SE`, c!.se!, se, 5e-5);
+    near(`${term} t`, c!.stat!, t, 5e-4);
+  }
+  const diag = (k: string) => r.diagnostics.find((x) => x.test.startsWith(k))!;
+  near('weak instruments F', diag('Weak').stat, 13.838, 5e-4);
+  expect([diag('Weak').df1, diag('Weak').df2]).toEqual([1, 2496]);
+  near('weak instruments p', diag('Weak').p, 0.000204, 5e-7);
+  near('Wu-Hausman', diag('Wu').stat, 5.271, 5e-4);
+  near('Wu-Hausman p', diag('Wu').p, 0.021763, 5e-7);
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.854, 5e-4);
+}, 600_000);

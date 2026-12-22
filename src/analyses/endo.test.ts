@@ -126,6 +126,30 @@ describe('endogeneity card', () => {
     expect(heckman.heckmanMethod).toBe('2step');
   });
 
+  it('the copula’s estimator and P* rule: parsed, blocked with several regressors, sent only for the copula', () => {
+    const p = t.parseOptions({ method: 'copula', copulaFit: 'ml', copulaPstar: 'legacy' })!;
+    expect(p.copulaFit).toBe('ml');
+    expect(p.copulaPstar).toBe('legacy');
+    const q = t.parseOptions({ method: 'copula', copulaFit: 'fast', copulaPstar: 'old' })!;
+    expect(q.copulaFit).toBeUndefined();
+    expect(q.copulaPstar).toBeUndefined();
+    const ml = { ...o, copulaFit: 'ml' as const };
+    expect(t.blocked(ml, ctx())).toBeNull();
+    expect(t.blocked({ ...ml, endogenous: ['P', 'X1'], exogenous: ['X2'] }, ctx())).toContain(
+      'one continuous endogenous regressor',
+    );
+    expect(toInput({ ...ml, copulaPstar: 'legacy' }, ctx())).toMatchObject({
+      copulaFit: 'ml',
+      copulaPstar: 'legacy',
+    });
+    const iv = toInput({ ...ml, copulaPstar: 'legacy', method: 'iv', instruments: ['Z'] }, ctx());
+    expect(iv.copulaFit).toBeUndefined();
+    expect(iv.copulaPstar).toBeUndefined();
+    const fp = (x: typeof o) => t.fingerprint(x, ctx());
+    expect(fp(ml)).not.toBe(fp(o));
+    expect(fp({ ...o, copulaPstar: 'legacy' })).not.toBe(fp(o));
+  });
+
   it('names what each method computes: LIV’s t(n − 1) p-values, the copula’s control function', () => {
     const coef = { term: 'P', est: 1, se: 0.5, stat: 2, p: 0.05, ciLow: 0, ciHigh: 2 };
     const res = (method: EndoResult['method']) => ({

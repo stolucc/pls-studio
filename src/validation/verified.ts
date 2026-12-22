@@ -1739,6 +1739,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'endo:copula': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1, dataCopCont: the copula likelihood with REndo 2.4.9’s P* (estimates within 4e-4: REndo’s Nelder–Mead stops short of the maximum; bootstrap SEs and intervals of the same 50 resamples within 6e-4 and 2.5e-3) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:copula:ml': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1: coefficients, rho .3522, sigma .9855, the log-likelihood (REndo prints its negative, and AIC and BIC from that) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:copula:legacy': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1, computed with REndo 2.4.9: P* at 1 − 1e-7; REndo 2.4.10’s n / (n + 1) moves P from −1.012 to −0.999 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:hm': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.3, dataHigherMoments, IIV(iiv = yp): coefficients, SEs, t, the weak-instrument and Wu–Hausman tests, the OLS estimate (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'endo:heckman': {
     verified: [
       {

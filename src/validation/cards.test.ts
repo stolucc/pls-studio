@@ -103,7 +103,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   meta: META_MODES,
   roc: ROC_MODES,
   bsem: BSEM_ENGINES,
-  endo: ENDO_METHODS,
+  endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],
   glmm: GLMM_FAMILIES,
   hypotheses: HYP_MODES,
   apim: APIM_MODES,

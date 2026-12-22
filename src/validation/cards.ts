@@ -1418,12 +1418,26 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::2SLS reproduces Wooldridge',
     ],
   },
-  'endo:copula': { title: 'Gaussian copula', features: ['rengine/endo::Gaussian copula'] },
+  'endo:copula': {
+    title: 'Gaussian copula',
+    features: ['rengine/endo::Gaussian copula', 'rengine/textbook::Gui et al. (2023)'],
+  },
+  'endo:copula:ml': {
+    title: 'Gaussian copula by maximum likelihood (one continuous regressor)',
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
+  'endo:copula:legacy': {
+    title: 'P* as REndo up to 2.4.9 (1 − 1e-7 at the extremes)',
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:het': {
     title: 'Heteroskedasticity-based instruments (Lewbel)',
     features: ['rengine/endo::heteroskedasticity'],
   },
-  'endo:hm': { title: 'Higher-moment instruments', features: ['rengine/endo::higher-moment'] },
+  'endo:hm': {
+    title: 'Higher-moment instruments',
+    features: ['rengine/endo::higher-moment', 'rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:liv': {
     title: 'Latent instrumental variables',
     features: ['rengine/endo::latent instrumental'],

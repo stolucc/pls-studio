@@ -5,6 +5,7 @@
 import type { EndoCoef, EndoInput, EndoMethod, EndoResult, HmType } from '../rengine/endo';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { c, pCell, Table, type Row } from '../components/results/Table';
+import { fmt } from '../format';
 import { ColumnSelect, isObj, name, names, oneOf, sourceData, sourceFingerprint } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
@@ -74,6 +75,8 @@ function equationTitle(eq: string) {
 function coefficientsNote(r: EndoResult) {
   if (r.method === 'liv')
     return `Maximum likelihood (Nelder–Mead, optimx); standard errors from the numerical Hessian (delta method for theta5), as REndo::latentIV. The statistic is estimate / standard error; its p-value is from the t distribution with n − 1 = ${r.n - 1} df, as REndo computes it (REndo calls it a z-score), the interval from the normal distribution. The P coefficient is corrected for endogeneity; theta7 ≠ 0 indicates it.`;
+  if (r.method === 'copula' && r.copulaFit === 'ml')
+    return `Gaussian copula maximum likelihood (Park & Gupta 2012), as REndo::copulaCorrection fits a single continuous regressor; P* ${r.copulaPstar === 'legacy' ? 'as REndo up to 2.4.9 (1 − 10⁻⁷ at the largest value)' : 'as REndo 2.4.10 and later (n / (n + 1) at the largest value)'}. Standard errors and percentile intervals from ${r.boot?.samples} bootstrap samples, P* recomputed in each. The copula correlation ρ (below) tests whether the regressor is endogenous; the coefficients are corrected for it.`;
   if (r.method === 'copula')
     return `The control-function (augmented OLS) estimator of Park & Gupta (2012): P* = Φ⁻¹(empirical CDF of P) added as a regressor, as REndo::copulaCorrection estimates two or more continuous regressors (with a single continuous regressor REndo maximises the copula likelihood instead; both are consistent). Standard errors and percentile intervals from ${r.boot?.samples} bootstrap samples, P* recomputed in each. P* terms: their significance tests whether the regressor is endogenous; the other coefficients are corrected for it.`;
   return `${r.n} observations.`;
@@ -156,6 +159,30 @@ function EndoView({ r, input }: { r: EndoResult; input: EndoInput }) {
               note="Weak instruments: a small p (large F) means the instruments predict the endogenous regressor well. Wu–Hausman: a small p means the regressor is endogenous (2SLS and OLS differ). Sargan: a small p means not all instruments are valid (needs more instruments than endogenous regressors)."
             />
           )}
+          {r.copulaMl && (
+            <Table
+              title="Copula likelihood"
+              file="copula-likelihood"
+              columns={['Parameter', 'Estimate', 'SE', 'CI low', 'CI high']}
+              rows={[
+                [
+                  c('ρ (copula correlation of P and the error)'),
+                  c(r.copulaMl.rho, undefined, 4),
+                  c(r.copulaMl.rhoSe, undefined, 4),
+                  c(r.copulaMl.rhoCi[0], undefined, 4),
+                  c(r.copulaMl.rhoCi[1], undefined, 4),
+                ],
+                [
+                  c('σ (the error’s standard deviation)'),
+                  c(r.copulaMl.sigma, undefined, 4),
+                  c(r.copulaMl.sigmaSe, undefined, 4),
+                  c(r.copulaMl.sigmaCi[0], undefined, 4),
+                  c(r.copulaMl.sigmaCi[1], undefined, 4),
+                ],
+              ]}
+              note={`Log-likelihood ${fmt(r.copulaMl.logLik, 3)}, AIC ${fmt(r.copulaMl.aic, 3)}, BIC ${fmt(r.copulaMl.bic, 3)}. REndo prints the negative of this log-likelihood (the minimised value) as the log-likelihood, and its AIC and BIC from that. An interval for ρ that excludes 0 indicates endogeneity.`}
+            />
+          )}
           {r.normality.length > 0 && (
             <Table
               title="Is the endogenous regressor non-normal? (Shapiro–Wilk)"
@@ -206,6 +233,8 @@ export function toInput(o: EndoOptions, ctx: Pick<AnalysisCtx, 'settings'>): End
     hmTypes: o.method === 'hm' ? o.hmTypes : [],
     selection: heckman ? o.selection : { outcome: '', regressors: [] },
     heckmanMethod: heckman ? o.heckmanMethod : 'ml',
+    copulaFit: o.method === 'copula' && o.copulaFit === 'ml' ? 'ml' : undefined,
+    copulaPstar: o.method === 'copula' && o.copulaPstar === 'legacy' ? 'legacy' : undefined,
     boot: {
       samples: Math.max(10, Math.floor(ctx.settings.bootSamples)),
       seed: ctx.settings.seed,
@@ -395,9 +424,58 @@ function EndoOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<EndoOp
             </div>
           )}
           {o.method === 'copula' && (
-            <div className="hint">
-              {boot.samples} bootstrap samples, seed {boot.seed} (from the Model settings).
-            </div>
+            <>
+              <div className="field">
+                <label>Estimator</label>
+                <div className="segmented">
+                  <button
+                    className={(o.copulaFit ?? 'ols') === 'ols' ? 'on' : ''}
+                    onClick={() => set({ ...o, copulaFit: undefined })}
+                  >
+                    Augmented OLS
+                  </button>
+                  <button
+                    className={o.copulaFit === 'ml' ? 'on' : ''}
+                    onClick={() => set({ ...o, copulaFit: 'ml' })}
+                  >
+                    Copula likelihood
+                  </button>
+                </div>
+                <div className="hint">
+                  Augmented OLS adds P* as a regressor (REndo with several continuous regressors).
+                  The copula likelihood (Park &amp; Gupta 2012) is what REndo::copulaCorrection fits
+                  for a single continuous regressor; it also estimates the copula correlation ρ.
+                  With normal errors the likelihood factorises into the augmented regression, so the
+                  coefficients agree up to REndo’s bounds on the errors’ CDF.
+                </div>
+              </div>
+              <div className="field">
+                <label>P* at the smallest and largest values</label>
+                <div className="segmented">
+                  <button
+                    className={(o.copulaPstar ?? 'qkx') === 'qkx' ? 'on' : ''}
+                    onClick={() => set({ ...o, copulaPstar: undefined })}
+                  >
+                    REndo 2.4.10 and later (n / (n + 1))
+                  </button>
+                  <button
+                    className={o.copulaPstar === 'legacy' ? 'on' : ''}
+                    onClick={() => set({ ...o, copulaPstar: 'legacy' })}
+                  >
+                    REndo up to 2.4.9 (10⁻⁷)
+                  </button>
+                </div>
+                <div className="hint">
+                  The empirical CDF is 1 at the largest value, so P* = Φ⁻¹(1) is infinite and must
+                  be pulled in. REndo since 2.4.10 uses n / (n + 1), after Qian, Koschmann &amp; Xie
+                  (2024); earlier versions, and the published REndo examples, 1 − 10⁻⁷ (P* ≈ 5.2).
+                  The choice can move the estimates noticeably.
+                </div>
+              </div>
+              <div className="hint">
+                {boot.samples} bootstrap samples, seed {boot.seed} (from the Model settings).
+              </div>
+            </>
           )}
         </>
       )}
@@ -446,6 +524,8 @@ export const endoAnalysis: AnalysisType<EndoOptions, EndoCardResult> = {
       ],
       selection: { outcome: name(sel.outcome), regressors: names(sel.regressors) },
       heckmanMethod: oneOf(raw.heckmanMethod, ['ml', '2step'] as const, 'ml'),
+      ...(raw.copulaFit === 'ml' ? { copulaFit: 'ml' as const } : {}),
+      ...(raw.copulaPstar === 'legacy' ? { copulaPstar: 'legacy' as const } : {}),
     };
   },
   Options: EndoOptionsForm,
@@ -466,6 +546,8 @@ export const endoAnalysis: AnalysisType<EndoOptions, EndoCardResult> = {
       if (o.method === 'iv' && o.instruments.length < o.endogenous.length)
         return 'Instrumental variables need at least as many instruments as endogenous regressors.';
       if (o.method === 'hm' && !o.hmTypes.length) return 'Choose at least one internal instrument.';
+      if (o.method === 'copula' && o.copulaFit === 'ml' && o.endogenous.length !== 1)
+        return 'The copula likelihood handles one continuous endogenous regressor; with several, choose augmented OLS.';
       if (
         (o.method === 'het' || o.method === 'hm' || o.method === 'liv') &&
         o.endogenous.length !== 1
