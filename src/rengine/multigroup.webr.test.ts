@@ -105,6 +105,51 @@ describe('multiple groups (lavaan)', () => {
     expect(r.levels[2].cfiChange!).toBeCloseTo(ref.levels.scalar.cfi - ref.levels.metric.cfi, 6);
   }, 600_000);
 
+  it('ordinal indicators: strict invariance needs the theta parameterisation (under delta lavaan would hold nothing)', async () => {
+    // x1–x6 cut at their quartiles into 4 ordered categories
+    const items = ['x1', 'x2', 'x3', 'x4', 'x5', 'x6'];
+    const cut = (c: Float64Array) => {
+      const q = [...c].sort((a, b) => a - b);
+      const at = (p: number) => q[Math.floor(p * (q.length - 1))];
+      const k = [at(0.25), at(0.5), at(0.75)];
+      return Float64Array.from(c, (v) => 1 + k.filter((t) => v > t).length);
+    };
+    const ord = {
+      ...data,
+      cols: data.cols.map((c, j) => (items.includes(data.names[j]) ? cut(c) : c)),
+    };
+    const two: ModelSpec = {
+      constructs: [f('visual', items.slice(0, 3)), f('textual', items.slice(3))],
+      paths: [],
+      ordered: items,
+      multigroup: { column: 'school', invariance: 'configural', free: [] },
+    };
+    // delta: the comparison stops at scalar and says why; the strict model itself is refused
+    const delta = await invarianceR(ord, two, 'casewise', 'WLSMV');
+    expect(delta.levels.map((l) => l.level)).toEqual(['configural', 'metric', 'scalar']);
+    expect(delta.warnings.join(' ')).toMatch(/No strict level.*theta/);
+    const strict = { ...two, multigroup: { ...two.multigroup!, invariance: 'strict' as const } };
+    await expect(estimateCbLavaan(ord, strict, 'casewise', 'WLSMV')).rejects.toThrow(
+      /only with the theta parameterisation/,
+    );
+    // theta: four levels, the strict one holding the six residual variances equal
+    const theta = await invarianceR(
+      ord,
+      { ...two, parameterization: 'theta' },
+      'casewise',
+      'WLSMV',
+    );
+    expect(theta.levels.map((l) => l.level)).toEqual(['configural', 'metric', 'scalar', 'strict']);
+    expect(theta.levels[3].dfDiff).toBe(6);
+    const fit = await estimateCbLavaan(
+      ord,
+      { ...strict, parameterization: 'theta' },
+      'casewise',
+      'WLSMV',
+    );
+    expect(fit.fit.df).toBe(theta.levels[3].df);
+  }, 900_000);
+
   it('levels that did not converge: says so instead of failing inside lavTestLRT', async () => {
     // Every 10th case (15 and 16 per school): no level converges; lavTestLRT stopped with "missing value where
     // TRUE/FALSE needed".

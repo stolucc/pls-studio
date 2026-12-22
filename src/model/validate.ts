@@ -1664,7 +1664,7 @@ const unidentifiedMeanText = (construct: string, group: string): string =>
 
 function checkMultigroup(v: Ctx): Issue[] {
   const { issues, err, warn } = sink();
-  const { model, data, method, engine, assignedSet, other } = v;
+  const { model, data, method, engine, assignedSet, other, ordered } = v;
   const mg = model.multigroup;
   // (every list of values per group: of variances, intercepts, thresholds, covariances and loadings)
   const groupLists = [
@@ -1711,6 +1711,11 @@ function checkMultigroup(v: Ctx): Issue[] {
         );
       if (mg.meanStructure === false && (mg.invariance === 'scalar' || mg.invariance === 'strict'))
         err('Scalar and strict invariance hold intercepts equal: they need the mean structure.');
+      // (an ordinal indicator has a residual variance only under the theta parameterisation)
+      if (mg.invariance === 'strict' && ordered.length && model.parameterization !== 'theta')
+        err(
+          'Equal residual variances of ordinal indicators can be tested only with the theta parameterisation: choose it under Ordinal indicators, or stay with scalar invariance.',
+        );
       if (data?.moments && !data.moments.groups)
         err(
           'Multiple-group analysis needs raw data with a grouping column, or a dataset of one covariance matrix per group.',

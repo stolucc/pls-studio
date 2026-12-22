@@ -1101,7 +1101,7 @@
     "src/rengine/R/longitudinal.R": "4b897882422c36063a2cd2600aabfed3",
     "src/rengine/R/regression.R": "af6390ab7ac776da99ebe58554a420c7",
     "src/rengine/R/tests.R": "f309d18ac7b2f6e9f5e68ba855a37318",
-    "src/rengine/R/lavaan.R": "ec44824341df6a3bc169db0b47f98701",
+    "src/rengine/R/lavaan.R": "a254052553f96f94cb07191fb70f66da",
     "src/rengine/R/bayes.R": "9a4368637a42b771faee832a4cd2358a"
   },
   "versions": {

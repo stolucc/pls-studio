@@ -22,7 +22,8 @@ import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
 import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
-import { growthR } from './longitudinal';
+import { growthR, riclpmR, type RiclpmInput, type RiclpmResult } from './longitudinal';
+import { longInvarianceR, type LongInvarianceInput } from './invariance';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -42,13 +43,32 @@ import {
   rmAnovaR,
   type RmAnovaInput,
   type TTestInput,
+  banovaR,
+  bbinomialR,
+  type BAnovaResult,
+  type BBinomialInput,
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
 import { lmmR, type LmmInput } from './mixed';
+import { glmmR, type GlmmInput } from './glmm';
+import { predictR, type PredictResult, type PredictSettings } from './plsx';
+import { callJson, withR } from './runtime';
+import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
 import { META_METHODS, metaR, type MetaInput } from './meta';
+import {
+  irtR,
+  irtScriptR,
+  lcaR,
+  lcaScriptR,
+  type IrtFit,
+  type IrtModel,
+  type IrtResult,
+  type LcaAux,
+  type LcaResult,
+} from './items';
 import type { EmmOptions } from './emm';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -1598,5 +1618,427 @@ describe('every card option reaches R', () => {
         zeroPart: 'same',
       }),
     );
+  }, 900_000);
+
+  it('latent classes: class range, starts, seed, profile structure, growth times, classes of clusters and the three-step options', async () => {
+    const dir = join(__dirname, '..', 'engine', '__fixtures__', 'lcaaux');
+    const full = parseCsv(readFileSync(join(dir, 'election.csv'), 'utf8')).dataset;
+    // (the first 600 voters, in 30 made-up clusters of 20 for the multilevel model)
+    const n = 600;
+    const el: Dataset = {
+      names: [...full.names, 'cl'],
+      cols: [
+        ...full.cols.map((c) => Float64Array.from(c.slice(0, n))),
+        Float64Array.from({ length: n }, (_, i) => Math.floor(i / 20) + 1),
+      ],
+    };
+    const items = ['MORALG', 'CARESG', 'KNOWG', 'LEADG'];
+    const llik = (r: LcaResult) => r.models.map((m) => m.llik);
+    const base = await lcaR(el, items, [2], 5, 1);
+    // class range: one model per number of classes
+    const range = await lcaR(el, items, [1, 2, 3], 5, 1);
+    expect(range.models.map((m) => m.k)).toEqual([1, 2, 3]);
+    // starts and seed reach the script poLCA runs
+    const sc = await lcaScriptR(el, items, [2], 7, 1234);
+    expect(sc).toContain('set.seed(1234)');
+    expect(sc).toContain('nrep = 7');
+    // profiles: each covariance structure is its own model
+    const prof = ['EDUC', 'AGE'];
+    const structures = ['EEI', 'VVI', 'EEE', 'VVV'] as const;
+    const fits = await Promise.all(
+      structures.map((s) => labelled(s, lcaR(el, prof, [2], 5, 1, { model: 'lpa', structure: s }))),
+    );
+    const npar = fits.map((f) => f.models[0].npar);
+    expect(new Set(npar).size, `free parameters of ${structures.join(', ')}: ${npar}`).toBe(4);
+    expect(new Set(fits.map((f) => f.models[0].llik.toFixed(6))).size).toBe(4);
+    // growth classes: the occasions' times enter the model
+    const g1 = await lcaR(el, items, [2], 5, 1, { model: 'lcga', times: [0, 1, 2, 3] });
+    const g2 = await lcaR(el, items, [2], 5, 1, { model: 'lcga', times: [0, 1, 2, 5] });
+    expect(llik(g1)).not.toEqual(llik(g2));
+    // classes of clusters: the cluster column and their number
+    const m2 = await lcaR(el, items, [2], 3, 1, {
+      model: 'mlca',
+      cluster: 'cl',
+      clusterClasses: 2,
+    });
+    const m3 = await lcaR(el, items, [2], 3, 1, {
+      model: 'mlca',
+      cluster: 'cl',
+      clusterClasses: 3,
+    });
+    expect(m2.models[0].clusters!.shares).toHaveLength(2);
+    expect(m3.models[0].clusters!.shares).toHaveLength(3);
+    expect(m2.models[0].npar).toBeLessThan(m3.models[0].npar);
+    expect(llik(m2)).not.toEqual(llik(base));
+    // three-step: method, number of classes, reference class
+    const aux = (a: Partial<LcaAux>) =>
+      lcaR(el, items, [2, 3], 5, 1, {
+        aux: { distal: ['AGE'], covariates: ['PARTY'], method: 'ml', classes: 3, ...a },
+      }).then((r) => r.aux!);
+    const ml = await aux({});
+    const bch = await aux({ method: 'bch' });
+    expect(bch.method).toBe('bch');
+    expect(JSON.stringify(bch.covariates!.coefs)).not.toBe(JSON.stringify(ml.covariates!.coefs));
+    const two = await aux({ classes: 2 });
+    expect(two.k).toBe(2);
+    expect(two.distal![0].means).toHaveLength(2);
+    const ref2 = await aux({ reference: 2 });
+    expect(ref2.covariates!.reference).toBe(2);
+    expect(ref2.covariates!.coefs.map((k) => k.class)).toEqual([1, 3]);
+  }, 1_200_000);
+
+  it('IRT: each model, quadrature, robust standard errors, priors, guessing items, frequency weights and the mixture’s classes', async () => {
+    const load = async (pkg: 'ltm', name: string) => {
+      const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+        'ps_dataset',
+        { package: pkg, name, na: [] },
+        pkg,
+      );
+      return {
+        names: raw.names,
+        cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+      } as Dataset;
+    };
+    const lsat = await load('ltm', 'LSAT');
+    const items = lsat.names;
+    const fit = (model: IrtModel, f: IrtFit = {}) =>
+      labelled({ model, ...f }, irtR(lsat, items, model, f));
+    // the dichotomous models: each its own number of parameters
+    const models: IrtModel[] = ['rasch', 'twopl', 'threepl', 'fourpl'];
+    const byModel = await Promise.all(models.map((m) => fit(m)));
+    const ll = byModel.map((r) => r.logLik.toFixed(6));
+    expect(new Set(ll).size, `log-likelihoods of ${models.join(', ')}: ${ll}`).toBe(4);
+    // the polytomous models on ltm's Science items
+    const sci = await load('ltm', 'Science');
+    const four = sci.names.slice(0, 4);
+    const grm = await irtR(sci, four, 'grm');
+    const gpcm = await irtR(sci, four, 'gpcm');
+    expect(grm.logLik).not.toBeCloseTo(gpcm.logLik, 4);
+    // quadrature points: ltm and mirt
+    const q = await fit('twopl', { quadrature: 7 });
+    expect(q.logLik).not.toBeCloseTo(byModel[1].logLik, 6);
+    expect(q.quadrature).toBe(7);
+    const q3 = await fit('threepl', { quadrature: 7 });
+    expect(q3.logLik).not.toBeCloseTo(byModel[2].logLik, 6);
+    // robust (sandwich) standard errors
+    const se = (r: IrtResult) => JSON.stringify(r.coefficients!.map((c) => c.se));
+    const rob = await fit('twopl', { robust: true });
+    expect(rob.robust).toBe(true);
+    expect(se(rob)).not.toBe(se(byModel[1]));
+    const rob3 = await fit('threepl', { robust: true });
+    expect(se(rob3)).not.toBe(se(byModel[2]));
+    // priors on the guessing and slipping parameters
+    const pg = await fit('threepl', { priorG: [-1.1, 2] });
+    expect(pg.logPrior).toBeDefined();
+    expect(pg.logLik).not.toBeCloseTo(byModel[2].logLik, 6);
+    const pu = await fit('fourpl', { priorU: [1.1, 2] });
+    expect(pu.logLik).not.toBeCloseTo(byModel[3].logLik, 6);
+    // guessing on chosen items only
+    const some = await fit('threepl', { guessItems: items.slice(0, 2) });
+    expect(some.npar).toBe(byModel[2].npar! - (items.length - 2));
+    // a frequency column: the response patterns with their counts give the full data's estimates
+    const key = (i: number) => items.map((_, j) => lsat.cols[j][i]).join();
+    const counts = new Map<string, number>();
+    for (let i = 0; i < lsat.cols[0].length; i++) counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
+    const pats = [...counts.keys()].map((k) => k.split(',').map(Number));
+    const collapsed: Dataset = {
+      names: [...items, 'n'],
+      cols: [
+        ...items.map((_, j) => Float64Array.from(pats, (p) => p[j])),
+        Float64Array.from(counts.values()),
+      ],
+    };
+    const weighted = await labelled('freq', irtR(collapsed, items, 'threepl', { freq: 'n' }));
+    expect(weighted.logLik).toBeCloseTo(byModel[2].logLik, 3);
+    const unweighted = await irtR(collapsed, items, 'threepl');
+    expect(unweighted.logLik).not.toBeCloseTo(weighted.logLik, 1);
+    // the mixture: number of classes, and the starts and seed in its script
+    const m2 = await fit('mixture', { classes: 2, nrep: 3, seed: 1 });
+    // (3 classes of a 2PL on 5 items: 32 parameters, but 32 response patterns give 31 degrees of freedom)
+    await expect(irtR(lsat, items, 'mixture', { classes: 3, nrep: 2, seed: 1 })).rejects.toThrow(
+      /No start of the mixture model converged\. Too few degrees of freedom/,
+    );
+    expect(m2.classes).toHaveLength(2);
+    const sc = await irtScriptR(lsat, items, 'mixture', { classes: 2, nrep: 4, seed: 4321 });
+    expect(sc).toContain('set.seed(4321)');
+    expect(sc).toContain('mirt_mixture(items, 2, 4,');
+  }, 1_200_000);
+
+  it('PLSpredict in seminr: technique (EA, DA), folds, repetitions and seed, equal to seminr’s predict_pls run directly', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const mobi: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const opts = { ...DEFAULT_OPTIONS };
+    const run = (cv: Partial<PredictSettings>) =>
+      labelled(
+        cv,
+        predictR(mobi, flat, opts, {
+          folds: 5,
+          repetitions: 1,
+          seed: 7,
+          engine: 'seminr',
+          technique: 'EA',
+          ...cv,
+        }),
+      );
+    const q2 = (r: PredictResult) => r.indicators.map((i) => i.q2);
+    const ea = await run({});
+    expect(ea.predictEngine).toBe('seminr');
+    // seminr itself, with the demo's model and the same seed
+    const own = (await withR(['jsonlite', 'seminr'], { common: commonR }, (webR) =>
+      callJson(
+        webR,
+        `local({ suppressPackageStartupMessages(library(seminr))
+        mm <- constructs(composite("Image", multi_items("IMAG", 1:5)), composite("Expectation", multi_items("CUEX", 1:3)),
+          composite("Quality", multi_items("PERQ", 1:7)), composite("Value", multi_items("PERV", 1:2)),
+          composite("Satisfaction", multi_items("CUSA", 1:3)), composite("Complaints", single_item("CUSCO")),
+          composite("Loyalty", multi_items("CUSL", 1:3)))
+        sm <- relationships(paths(from = "Image", to = c("Expectation", "Satisfaction", "Loyalty")),
+          paths(from = "Expectation", to = c("Quality", "Value", "Satisfaction")),
+          paths(from = "Quality", to = c("Value", "Satisfaction")), paths(from = "Value", to = "Satisfaction"),
+          paths(from = "Satisfaction", to = c("Complaints", "Loyalty")), paths(from = "Complaints", to = "Loyalty"))
+        fit <- estimate_pls(mobi, mm, sm)
+        q <- function(tech, reps = 1) { set.seed(7); p <- predict_pls(fit, technique = tech, noFolds = 5, reps = reps)
+          s <- summary(p); it <- colnames(s$PLS_out_of_sample)
+          act <- as.matrix(p$items$item_actuals[, it]); res <- as.matrix(p$items$PLS_out_of_sample_residuals[, it])
+          list(items = it, q2 = unname(1 - colSums(res^2) / colSums(sweep(act, 2, colMeans(act))^2))) }
+        a <- q(predict_EA); d <- q(predict_DA)
+        # (seminr 2.5.0, the browser's, repeats the first repetition: its own reps are no reference)
+        r2 <- if (packageVersion("seminr") >= "2.6.0") q(predict_EA, 2)$q2
+        ps_json(list(items = a$items, EA = a$q2, DA = d$q2, reps2 = r2)) })`,
+        null,
+      ),
+    )) as { EA: number[]; DA: number[]; items: string[]; reps2: number[] | null };
+    const da = await run({ technique: 'DA' });
+    expect(da.technique).toBe('DA');
+    expect(q2(da)).not.toEqual(q2(ea));
+    {
+      expect(ea.indicators.map((i) => i.indicator)).toEqual(own.items);
+      q2(ea).forEach((v, k) => expect(v, `EA Q² of ${own.items[k]}`).toBeCloseTo(own.EA[k], 6));
+      q2(da).forEach((v, k) => expect(v, `DA Q² of ${own.items[k]}`).toBeCloseTo(own.DA[k], 6));
+    }
+    // repetitions: averaged over differently ordered folds (seminr 2.6.0's predict_pls where it is available)
+    const twice = await run({ repetitions: 2 });
+    expect(q2(twice), 'two repetitions').not.toEqual(q2(ea));
+    if (own.reps2)
+      q2(twice).forEach((v, k) =>
+        expect(v, `Q² of ${own.items[k]}, 2 repetitions`).toBeCloseTo(own.reps2![k], 10),
+      );
+    // folds and seed reach predict_pls
+    for (const cv of [{ folds: 10 }, { seed: 8 }]) {
+      const r = await run(cv);
+      expect(q2(r), JSON.stringify(cv)).not.toEqual(q2(ea));
+    }
+  }, 1_200_000);
+
+  it('GLMM: quadrature points, robust standard errors, a random zero-inflation part, binomial trials and wide data', async () => {
+    const zd = parseCsv(
+      readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'glmm', 'zinb.csv'), 'utf8'),
+    ).dataset;
+    const col = (n: string) => zd.cols[zd.names.indexOf(n)];
+    const base: GlmmInput = {
+      layout: 'long',
+      outcome: 'nb',
+      cluster: 'id',
+      occasions: [],
+      times: [],
+      predictors: ['female', 'time'],
+      categorical: [],
+      slopes: [],
+      family: 'negbin',
+      ziPredictors: [],
+      ziRandom: false,
+      quadrature: 11,
+      robust: false,
+    };
+    const fit = (i: Partial<GlmmInput>, d: Dataset = zd) =>
+      labelled(i, glmmR(d, { ...base, ...i }));
+    const b = await fit({});
+    // quadrature points
+    const q = await fit({ quadrature: 3 });
+    expect(q.logLik).not.toBeCloseTo(b.logLik, 6);
+    // robust standard errors: the same estimates, other standard errors
+    const rob = await fit({ robust: true });
+    expect(rob.fixed.map((f) => f.est.toFixed(6))).toEqual(b.fixed.map((f) => f.est.toFixed(6)));
+    expect(rob.fixed.map((f) => f.se)).not.toEqual(b.fixed.map((f) => f.se));
+    // zero inflation, with and without a random intercept in its part
+    const zi = await fit({ family: 'zinb', outcome: 'y', ziPredictors: ['female'] });
+    const ziR = await fit({
+      family: 'zinb',
+      outcome: 'y',
+      ziPredictors: ['female'],
+      ziRandom: true,
+    });
+    expect(ziR.random.length).toBeGreaterThan(zi.random.length);
+    expect(ziR.logLik).not.toBeCloseTo(zi.logLik, 6);
+    // binomial with trials: successes out of n
+    const nb = col('nb');
+    const withTrials: Dataset = {
+      names: [...zd.names, 'n5', 'n9'],
+      cols: [...zd.cols, nb.map((v) => v + 5), nb.map((v) => v + 9)],
+    };
+    const t5 = await fit({ family: 'binomial', trials: 'n5' }, withTrials);
+    const t9 = await fit({ family: 'binomial', trials: 'n9' }, withTrials);
+    expect(t5.fixed[0].est).not.toBeCloseTo(t9.fixed[0].est, 3);
+    // wide data: each person's 8 occasions as columns, at times 0–7, equal the long data with those times
+    const ids = col('id');
+    const occ = Array.from(ids, (_, r) => r - ids.indexOf(ids[r]));
+    const long: Dataset = {
+      names: [...zd.names, 'occ'],
+      cols: [...zd.cols, Float64Array.from(occ)],
+    };
+    const people = [...new Set(ids)];
+    const k = 8;
+    expect(occ.every((o) => o < k)).toBe(true);
+    const wide: Dataset = {
+      names: ['female', ...Array.from({ length: k }, (_, j) => `nb${j}`)],
+      cols: [
+        Float64Array.from(people, (p) => col('female')[ids.indexOf(p)]),
+        ...Array.from({ length: k }, (_, j) =>
+          Float64Array.from(people, (p) => nb[ids.indexOf(p) + j]),
+        ),
+      ],
+    };
+    const lf = await fit({ predictors: ['female', 'occ'] }, long);
+    const wf = await fit(
+      {
+        layout: 'wide',
+        outcome: '',
+        cluster: '',
+        occasions: wide.names.slice(1),
+        times: Array.from({ length: k }, (_, j) => j),
+        predictors: ['female'],
+      },
+      wide,
+    );
+    expect(wf.logLik).toBeCloseTo(lf.logLik, 6);
+    expect(wf.n).toBe(lf.n);
+  }, 1_200_000);
+
+  it('RI-CLPM and longitudinal invariance: between part, estimator, missing values, information and the lagged residual covariances', async () => {
+    const panel = parseCsv(
+      readFileSync(
+        join(__dirname, '..', 'engine', '__fixtures__', 'longitudinal', 'panel.csv'),
+        'utf8',
+      ),
+    ).dataset;
+    const x = ['x1', 'x2', 'x3', 'x4'];
+    const y = ['y1', 'y2', 'y3', 'y4'];
+    const ri = (i: Partial<RiclpmInput>, d: Dataset = panel) =>
+      labelled(i, riclpmR(d, { x, y, equal: false, estimator: 'ML', missing: 'casewise', ...i }));
+    const b = await ri({});
+    const growth = await ri({ between: 'growth' });
+    expect(growth.between).toBe('growth');
+    expect(growth.fit.df).not.toBe(b.fit.df);
+    const mlr = await ri({ estimator: 'MLR' });
+    const se = (r: RiclpmResult) => JSON.stringify(r.estimates.map((e) => e.se));
+    expect(se(mlr)).not.toBe(se(b));
+    const obs = await ri({ information: 'observed' });
+    const exp = await ri({ information: 'expected' });
+    expect(se(obs)).not.toBe(se(exp));
+    // missing values: FIML keeps the cases casewise deletion drops
+    const holed: Dataset = {
+      ...panel,
+      cols: panel.cols.map((c, j) => (j === 2 ? c.map((v, i) => (i % 9 === 0 ? NaN : v)) : c)),
+    };
+    const cw = await ri({}, holed);
+    const fiml = await ri({ missing: 'fiml' }, holed);
+    expect(fiml.n).toBeGreaterThan(cw.n);
+    // longitudinal invariance over three occasions: residual covariances of each item between adjacent occasions
+    // only, or between all of them
+    const z = normal(uniform(41));
+    const n = 300;
+    const f1 = Array.from({ length: n }, () => z());
+    const f2 = f1.map((v) => 0.7 * v + 0.7 * z());
+    const f3 = f2.map((v) => 0.7 * v + 0.7 * z());
+    const u = Array.from({ length: 3 }, () => Array.from({ length: n }, () => z()));
+    const waves: Dataset = { names: [], cols: [] };
+    [f1, f2, f3].forEach((f, t) =>
+      [0.8, 0.7, 0.6].forEach((l, j) => {
+        waves.names.push(`i${j + 1}t${t + 1}`);
+        waves.cols.push(Float64Array.from(f, (v, i) => l * v + 0.4 * u[j][i] + 0.5 * z()));
+      }),
+    );
+    const occasions = [1, 2, 3].map((t) => [1, 2, 3].map((j) => `i${j}t${t}`));
+    const li = (lag: LongInvarianceInput['lag']) =>
+      labelled(
+        lag,
+        longInvarianceR(waves, {
+          factor: 'F',
+          occasions,
+          lag,
+          estimator: 'ML',
+          missing: 'casewise',
+        }),
+      );
+    const all = await li('all');
+    const adj = await li('adjacent');
+    // 3 items × 1 pair of non-adjacent occasions (1–3): 3 more degrees of freedom with adjacent only
+    expect(adj.levels[0].df - all.levels[0].df).toBe(3);
+    expect(all.lag).toBe('all');
+  }, 1_200_000);
+
+  it('Bayesian binomial and ANCOVA: the logistic prior’s scale, its draws, and the factor × covariate interactions', async () => {
+    const u = uniform(77);
+    const n = 80;
+    const yes = Float64Array.from({ length: n }, () => (u() < 0.38 ? 1 : 0));
+    const bin = (i: Partial<BBinomialInput>) =>
+      labelled(
+        i,
+        bbinomialR(
+          { names: ['yes'], cols: [yes] },
+          {
+            variable: 'yes',
+            testValue: 0.5,
+            alternative: 'two.sided',
+            priorA: 1,
+            priorB: 1,
+            confidence: 0.95,
+            prior: 'logistic',
+            priorScale: 0.5,
+            seed: 1,
+            iterations: 4000,
+            ...i,
+          },
+        ),
+      );
+    const r05 = await bin({});
+    const r1 = await bin({ priorScale: 1 });
+    expect(r1.priorScale).toBe(1);
+    expect(r1.rows[0].bf10).not.toBeCloseTo(r05.rows[0].bf10, 6);
+    const other = await bin({ seed: 2 });
+    expect(other.rows[0].median).not.toBe(r05.rows[0].median);
+    const beta = await bin({ prior: 'beta' });
+    expect(beta.rows[0].bf10).not.toBeCloseTo(r05.rows[0].bf10, 6);
+    // ANCOVA: the covariate's slope differing by group enters the models when asked
+    const d = groupsData();
+    const anc = (covariateInteractions: boolean) =>
+      banovaR(d, {
+        dependent: 'x3',
+        factors: ['g'],
+        covariates: ['x1'],
+        interactions: true,
+        priorFixed: 0.5,
+        priorCovariates: Math.SQRT2 / 4,
+        seed: 1,
+        iterations: 2000,
+        ...(covariateInteractions ? { covariateInteractions } : {}),
+      });
+    const without = await anc(false);
+    const withI = await anc(true);
+    expect(withI.covariateInteractions).toBe(true);
+    const names = (r: BAnovaResult) => r.models.map((m) => m.model);
+    expect(names(without).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m))).toBe(false);
+    expect(
+      names(withI).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m)),
+      names(withI).join(' | '),
+    ).toBe(true);
   }, 900_000);
 });

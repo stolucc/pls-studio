@@ -616,3 +616,35 @@ describe('principal component weights', () => {
     expect(gsca.join(' ')).not.toMatch(/principal component weights/);
   });
 });
+
+describe('strict invariance with ordinal indicators', () => {
+  it('needs the theta parameterisation (under delta lavaan would hold nothing)', () => {
+    const names = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'g'];
+    const data = cols(names, 120, (k, i) => (k === 6 ? 1 + (i % 2) : ((i * (k + 3)) % 4) + 1));
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      method: 'cbsem',
+      engine: 'r',
+      estimator: 'WLSMV',
+    } as Settings;
+    const model = {
+      constructs: [C('A', 'F1', ['a1', 'a2', 'a3']), C('B', 'F2', ['b1', 'b2', 'b3'])],
+      paths: [],
+      moderations: [],
+      constant: { x: 0, y: 0 },
+      ordered: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'],
+      multigroup: { column: 'g', invariance: 'strict', free: [] },
+    } as unknown as ModelState;
+    const msg = /Equal residual variances of ordinal indicators/;
+    const errors = (m: ModelState) =>
+      validateModel(m, data, settings)
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+        .join('\n');
+    expect(errors(model)).toMatch(msg);
+    expect(errors({ ...model, parameterization: 'theta' } as ModelState)).not.toMatch(msg);
+    const scalar = { ...model, multigroup: { ...model.multigroup!, invariance: 'scalar' } };
+    expect(errors(scalar as ModelState)).not.toMatch(msg);
+    expect(errors({ ...model, ordered: [] } as ModelState)).not.toMatch(msg);
+  });
+});
