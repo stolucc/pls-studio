@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { categoriesOf } from '../io';
 import { rCall } from './bridge';
 import { matchR, matchScriptR, type MatchInput } from './match';
+import { callJson, withR } from './runtime';
+import commonR from './R/common.R?raw';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -108,6 +110,47 @@ describe('MatchIt on lalonde', () => {
     900_000,
   );
 
+  // Optimal pair matching, coarsened exact matching and the ATC: against MatchIt run directly in the same R session.
+  it.each([
+    ['optimal', 'ATT', 'method = "optimal", distance = "glm", estimand = "ATT"', true],
+    ['nearest', 'ATC', 'method = "nearest", distance = "glm", estimand = "ATC"', true],
+    ['cem', 'ATT', 'method = "cem", estimand = "ATT"', false],
+    ['cem', 'ATE', 'method = "cem", estimand = "ATE"', false],
+    ['full', 'ATC', 'method = "full", distance = "glm", estimand = "ATC"', true],
+  ] as const)(
+    '%s matching (%s): sample sizes and the effect equal MatchIt run directly',
+    async (method, estimand, args, paired) => {
+      const data = await load();
+      const r = await matchR(data, { ...base, method, estimand });
+      const direct = (await withR(
+        ['jsonlite', 'MatchIt', 'optmatch', 'sandwich', 'lmtest'],
+        { common: commonR },
+        (webR) =>
+          callJson(
+            webR,
+            `
+            suppressPackageStartupMessages({ library(MatchIt); library(sandwich); library(lmtest) })
+            data("lalonde", package = "MatchIt")
+            set.seed(1)
+            m <- matchit(treat ~ age + educ + race + married + nodegree + re74 + re75, data = lalonde, ${args})
+            md <- match.data(m)
+            fit <- lm(re78 ~ treat, data = md, weights = weights)
+            vc <- ${paired ? 'vcovCL(fit, cluster = ~subclass)' : 'vcovHC(fit, type = "HC3")'}
+            ct <- coeftest(fit, vcov. = vc)
+            nn <- summary(m)$nn
+            ps_json(list(est = ct["treat", 1], se = ct["treat", 2], matched = I(unname(nn["Matched", ]))))
+          `,
+            null,
+          ),
+      )) as { est: number; se: number; matched: number[] };
+      const matched = r.counts.find((x) => x.row === 'Matched')!;
+      expect([matched.control, matched.treated]).toEqual(direct.matched);
+      expect(r.effect!.est).toBeCloseTo(direct.est, 6);
+      expect(r.effect!.se / direct.se).toBeCloseTo(1, 8);
+      expect(r.standardErrors).toBe(paired ? 'cluster' : 'HC3');
+    },
+    900_000,
+  );
   it('cases without an outcome are left out before matching, and n counts the cases in the outcome model', async () => {
     const data = await load();
     const y = data.names.indexOf('re78');
