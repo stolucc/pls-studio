@@ -541,8 +541,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'lavaan',
       'pscl',
       'dynamic',
+      'metafor',
+      'metadat',
     ],
     sources: [
+      {
+        label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, the Bornmann et al. (2007) three-level example',
+      },
       {
         label:
           'McNeish & Wolf (2023), Psychological Methods 28(1), dynamic fit index worked example (Tables 3–5)',

@@ -1743,6 +1743,26 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'The χ² difference test with its asymptotic p, or its Bollen–Stine bootstrap p.',
   },
+  'meta:threelevel': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 6, Bornmann et al. (2007) data, ML: the intercept −0.10078, τ²(2) 0.00380 and τ²(3) 0.01414, Q 221.3 on 65 df, I²(2) 15.68% and I²(3) 58.39%, −2LL 25.8, and with the fellowship moderator −0.00661, −0.19559, τ² 0.00353 and 0.00291, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'REML or ML; standard errors with the variance components taken as known (metafor) or from the full observed information (metaSEM).',
+  },
+  'meta:threelevel:fullse': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 6: metaSEM’s standard errors, intercept 0.04013, τ²(2) 0.00272, τ²(3) 0.00914, and with the moderator 0.03711 and 0.05416, with their Wald intervals, as printed; metafor’s, which take the variance components as known, differ (0.03442 and 0.05194) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc:correct': {
     verified: [
       {

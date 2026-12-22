@@ -39,6 +39,7 @@ const BASE: MetaInput = {
   moderators: [],
   categorical: [],
   cluster: '',
+  seType: 'conditional',
   label: '',
   bias: false,
   influence: false,

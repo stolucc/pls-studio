@@ -100,6 +100,17 @@ ps_meta <- function(req_json, export = FALSE) {
       stop("A three-level model is estimated by REML or ML.")
     }
   }
+  se_type <- req$seType %||% "conditional"
+  if (!(is.character(se_type) && length(se_type) == 1 && se_type %in% c("conditional", "full"))) {
+    stop("Invalid standard-error type in the request.")
+  }
+  full_se <- three_level && se_type == "full"
+  if (full_se && method != "ML") {
+    stop("Standard errors from the full observed information are those of metaSEM's ML three-level model: choose ML.")
+  }
+  if (full_se && knha) {
+    stop("Standard errors from the full observed information come with z tests: turn the Knapp-Hartung adjustment off.")
+  }
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
   }
@@ -172,10 +183,54 @@ ps_meta <- function(req_json, export = FALSE) {
       "# The meta-analytic model"
     },
     fit_line,
+    if (full_se) {
+      c(
+        "# Standard errors from the observed information of all parameters (the coefficients and both variance",
+        "# components), as metaSEM's three-level model gives them (Cheung 2015, ch. 6). metafor's own treat the",
+        "# variance components as known.",
+        "full_information_se <- function(res, cluster, q) {  # q: the normal quantile of the confidence level",
+        "  X <- stats::model.matrix(res); y <- as.numeric(res$yi); v <- as.numeric(res$vi); p <- ncol(X)",
+        "  if (any(res$sigma2 < 1e-8)) stop(\"A variance component is estimated at 0: its information is not defined, so these standard errors are not either.\")",
+        "  same <- outer(cluster, cluster, \"==\") * 1",
+        "  nll <- function(th) {",
+        "    V <- diag(v + th[p + 2], length(v)) + th[p + 1] * same  # sigma2[1]: between clusters, sigma2[2]: within",
+        "    r <- y - X %*% th[seq_len(p)]",
+        "    0.5 * (as.numeric(determinant(V)$modulus) + sum(r * solve(V, r)) + length(y) * log(2 * pi))",
+        "  }",
+        "  # (steps of 1e-5: the variance components are small, and optimHess's default 1e-3 is too coarse for them)",
+        "  th <- c(as.numeric(stats::coef(res)), res$sigma2)",
+        "  H <- stats::optimHess(th, nll, control = list(ndeps = rep(1e-5, length(th))))",
+        "  se <- sqrt(diag(solve(H)))",
+        "  b <- as.numeric(stats::coef(res)); s <- se[seq_len(p)]; z <- b / s",
+        "  list(",
+        "    coefs = data.frame(estimate = b, se = s, zval = z, pval = 2 * stats::pnorm(-abs(z)), ci.lb = b - q * s, ci.ub = b + q * s,",
+        "      row.names = rownames(stats::coef(summary(res)))),",
+        "    sigma2_se = se[p + 1:2]",
+        "  )",
+        "}",
+        sprintf("q <- stats::qnorm(1 - (1 - %s) / 2)", format(conf, digits = 17)),
+        sprintf("full <- full_information_se(res, as.integer(factor(dat[[%s]])), q)", ps_q(v[[cluster]]))
+      )
+    },
     if (!length(moderators)) {
       c(
         "pooled <- stats::predict(res)  # the pooled estimate with its confidence and prediction intervals",
-        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf)
+        if (full_se) {
+          c(
+            "# ... with the full-information standard error",
+            "pooled$se <- full$coefs$se[1]",
+            "pooled$ci.lb <- pooled$pred - q * pooled$se; pooled$ci.ub <- pooled$pred + q * pooled$se",
+            "pooled$pi.lb <- pooled$pred - q * sqrt(pooled$se^2 + sum(res$sigma2))",
+            "pooled$pi.ub <- pooled$pred + q * sqrt(pooled$se^2 + sum(res$sigma2))"
+          )
+        },
+        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf),
+        if (nzchar(tf) && full_se) {
+          sprintf(
+            "for (k in c(\"ci.lb\", \"ci.ub\", \"pi.lb\", \"pi.ub\")) pooled_back[[k]] <- (%s)(pooled[[k]])",
+            tf
+          )
+        }
       )
     },
     if (!three_level && method != "FE") {
@@ -266,6 +321,7 @@ ps_meta <- function(req_json, export = FALSE) {
     typical <- (res$k - res$p) / sum(diag(P))
     list(
       sigma2 = res$sigma2,
+      sigma2se = if (full_se) env$full$sigma2_se else NULL,
       I2 = 100 * res$sigma2 / (sum(res$sigma2) + typical),
       levels = I(c(cluster, "effect size")),
       clusters = res$s.nlevels[1]
@@ -296,7 +352,8 @@ ps_meta <- function(req_json, export = FALSE) {
     threeLevel = three_level,
     k = res$k,
     studies = studies,
-    coefs = ps_meta_coefs(stats::coef(summary(res)), fr$back),
+    coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
+    seType = if (three_level) se_type else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

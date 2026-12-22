@@ -866,7 +866,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:threelevel': {
     title: 'Three-level model (rma.mv)',
-    features: ['rengine/meta::three-level model'],
+    features: ['rengine/meta::three-level model', 'rengine/textbook::Cheung (2015)'],
+  },
+  'meta:threelevel:fullse': {
+    title: 'Three-level standard errors from the full observed information (metaSEM)',
+    features: ['rengine/textbook::Cheung (2015)'],
   },
   'meta:bias': {
     title: 'Publication bias: Egger, rank correlation, trim-and-fill, PET-PEESE',

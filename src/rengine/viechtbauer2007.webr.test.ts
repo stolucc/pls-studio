@@ -60,6 +60,7 @@ const BASE: MetaInput = {
   moderators: ['dosage', 'baseline', 'product'],
   categorical: [],
   cluster: '',
+  seType: 'conditional',
   label: '',
   bias: false,
   influence: false,

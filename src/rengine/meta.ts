@@ -69,6 +69,7 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
   return 'none';
 }
 
+export type MetaSeType = 'conditional' | 'full';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */
@@ -83,6 +84,11 @@ export interface MetaInput {
   categorical: string[];
   /** A three-level model: the column of the clusters the effect sizes are nested in. */
   cluster: string;
+  /**
+   * Three-level standard errors: metafor's, the variance components taken as known ('conditional'), or from
+   * the observed information of all parameters, as metaSEM gives them (Cheung 2015; 'full', ML only).
+   */
+  seType: MetaSeType;
   /** The column of study labels (text columns show their text). */
   label: string;
   bias: boolean;
@@ -137,6 +143,7 @@ export interface MetaResult {
   method: MetaMethod;
   knha: boolean;
   threeLevel: boolean;
+  seType?: MetaSeType;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -156,6 +163,8 @@ export interface MetaResult {
     R2?: number | null;
     ci?: { tau2: Bounds | null; tau: Bounds | null; I2: Bounds | null; H2: Bounds | null };
     sigma2?: number[];
+    /** Their standard errors (full observed information only). */
+    sigma2se?: number[];
     levels?: string[];
     clusters?: number;
   };
@@ -249,7 +258,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     transf: measureTransf(i.measure, i.transf),
     moderators: i.moderators,
     categorical: i.categorical.filter((m) => i.moderators.includes(m)),
-    ...(i.cluster ? { cluster: i.cluster } : {}),
+    ...(i.cluster ? { cluster: i.cluster, seType: i.seType } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
     influence: i.influence,
@@ -280,6 +289,9 @@ export async function metaR(data: Dataset, input: MetaInput): Promise<MetaResult
       ...(raw.heterogeneity.sigma2 !== undefined
         ? {
             sigma2: rList(raw.heterogeneity.sigma2),
+            ...(raw.heterogeneity.sigma2se !== undefined
+              ? { sigma2se: rList(raw.heterogeneity.sigma2se) }
+              : {}),
             I2: rList(raw.heterogeneity.I2),
             levels: rList(raw.heterogeneity.levels),
           }

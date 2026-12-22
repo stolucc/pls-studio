@@ -53,6 +53,8 @@ describe('the Meta-analysis card', () => {
       method: 'PM',
       transf: 'ztor',
     });
+    expect(meta.parseOptions({ seType: 'full' })).toMatchObject({ seType: 'full' });
+    expect(meta.parseOptions({ seType: 'robust' })).toMatchObject({ seType: 'conditional' });
     expect(meta.parseOptions(null)).toBeNull();
   });
 
@@ -67,6 +69,12 @@ describe('the Meta-analysis card', () => {
     expect(meta.blocked({ ...rr, moderators: ['tpos'] }, ctx)).toContain('Moderators must be');
     expect(meta.blocked({ ...rr, cluster: 'study', method: 'DL' }, ctx)).toContain('REML or ML');
     expect(meta.blocked({ ...rr, cluster: 'study' }, ctx)).toBeNull();
+    // metaSEM's three-level standard errors (Cheung 2015): ML and z tests only
+    const full = { ...rr, cluster: 'study', seType: 'full' as const };
+    expect(meta.blocked(full, ctx)).toContain('choose ML');
+    expect(meta.blocked({ ...full, method: 'ML' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...full, method: 'ML', knha: true }, ctx)).toContain('Knapp–Hartung');
+    expect(meta.blocked({ ...rr, seType: 'full', method: 'REML' }, ctx)).toBeNull();
     expect(meta.blocked({ ...rr, label: 'nope' }, ctx)).toBe('Not in the data: nope.');
     expect(meta.blocked(rr, { ...ctx, data: null })).toContain('needs raw data');
   });
@@ -90,6 +98,9 @@ describe('the Meta-analysis card', () => {
     expect(req.labels).toEqual(['Aronson', 'Ferguson', 'Rosenthal']);
     expect(req.data.names).toEqual(['tpos', 'tneg', 'cpos', 'cneg', 'ablat']);
     expect(req).not.toHaveProperty('cluster');
+    expect(req).not.toHaveProperty('seType');
+    const three = metaRequest(data, metaInput({ ...rr, cluster: 'study', seType: 'full' }, ctx));
+    expect(three).toMatchObject({ cluster: 'study', seType: 'full' });
     // (given effect sizes: the second column is the variance or the SE, and the scale is the user's)
     const gen = metaRequest(
       data,

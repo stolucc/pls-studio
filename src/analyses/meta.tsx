@@ -5,6 +5,7 @@
 import { OrderedPicker } from '../components/OrderedPicker';
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import { fmt, fmtP, pIs } from '../format';
+import { qnorm } from '../engine/stats';
 import {
   META_MEASURES,
   META_METHODS,
@@ -13,6 +14,7 @@ import {
   metaColumns,
   metaRoles,
   type MetaInput,
+  type MetaSeType,
   type MetaMeasure,
   type MetaMethod,
   type MetaResult,
@@ -46,6 +48,8 @@ export interface MetaOptions {
   moderators: string[];
   categorical: string[];
   cluster: string;
+  /** Three-level standard errors: metafor's (variances as known) or metaSEM's (full observed information). */
+  seType: MetaSeType;
   label: string;
   bias: boolean;
   influence: boolean;
@@ -66,6 +70,7 @@ export const META_MODES = [
   'moderators',
   'categorical',
   'threelevel',
+  'threelevel:fullse',
   'bias',
   'influence',
 ] as const;
@@ -186,6 +191,20 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           onChange={(cluster) => set({ ...o, cluster })}
         />
       </div>
+      {!twoLevel && (
+        <div className="field">
+          <label htmlFor="meta-se">Standard errors (three-level)</label>
+          <select
+            id="meta-se"
+            value={o.seType}
+            disabled={disabled}
+            onChange={(e) => set({ ...o, seType: e.target.value as MetaSeType })}
+          >
+            <option value="conditional">Variance components taken as known (metafor)</option>
+            <option value="full">Full observed information (metaSEM; Cheung 2015, ML)</option>
+          </select>
+        </div>
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -257,10 +276,14 @@ function modelText(r: MetaResult): string {
     r.method === 'FE' ? 'equal-effects model' : `random-effects model (τ² by ${method})`;
   const what = r.threeLevel ? `three-level ${model}` : model;
   const test = r.knha ? '; Knapp–Hartung t and F tests' : '';
-  return `${r.k} effect sizes, ${what}${test} (${r.engine.package} ${r.engine.version}).`;
+  const se =
+    r.threeLevel && r.seType === 'full'
+      ? '; standard errors from the observed information of all parameters, as metaSEM (Cheung 2015)'
+      : '';
+  return `${r.k} effect sizes, ${what}${test}${se} (${r.engine.package} ${r.engine.version}).`;
 }
 
-function heterogeneityRows(r: MetaResult): Row[] {
+function heterogeneityRows(r: Result): Row[] {
   const h = r.heterogeneity;
   const qRow: Row = [c('Q (residual heterogeneity)'), c(r.Q), c(`df = ${r.Qdf}`), pCell(r.Qp)];
   if (r.threeLevel) {
@@ -268,7 +291,18 @@ function heterogeneityRows(r: MetaResult): Row[] {
     const sigma2 = h.sigma2 ?? [];
     const i2 = Array.isArray(h.I2) ? h.I2 : [];
     return [
-      ...sigma2.map((s, i): Row => [c(`σ² ${levels[i] ?? i + 1}`), c(s), c(''), c('')]),
+      ...sigma2.map((s, i): Row => {
+        const se = h.sigma2se?.[i];
+        const z = qnorm(1 - (1 - r.input.confidence) / 2);
+        return [
+          c(`σ² ${levels[i] ?? i + 1}`),
+          c(s),
+          se === undefined
+            ? c('')
+            : c(`[${fmt(s - z * se)}, ${fmt(s + z * se)}] (Wald, SE ${fmt(se)})`),
+          c(''),
+        ];
+      }),
       ...i2.map(
         (v, i): Row => [c(`I² ${levels[i] ?? i + 1} (%)`), c(v, undefined, 1), c(''), c('')],
       ),
@@ -513,6 +547,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     moderators: [],
     categorical: [],
     cluster: '',
+    seType: 'conditional',
     label: '',
     bias: true,
     influence: false,
@@ -537,6 +572,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       moderators,
       categorical: names(raw.categorical).filter((m) => moderators.includes(m)),
       cluster: name(raw.cluster),
+      seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
       label: name(raw.label),
       bias: flag(raw.bias),
       influence: flag(raw.influence),
@@ -561,6 +597,12 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     }
     if (o.cluster && o.method !== 'REML' && o.method !== 'ML') {
       return 'A three-level model is estimated by REML or ML: choose one of them.';
+    }
+    if (o.cluster && o.seType === 'full' && o.method !== 'ML') {
+      return 'Standard errors from the full observed information are those of metaSEM’s ML three-level model: choose ML.';
+    }
+    if (o.cluster && o.seType === 'full' && o.knha) {
+      return 'Standard errors from the full observed information come with z tests: turn the Knapp–Hartung adjustment off.';
     }
     return missingColumns(ctx, metaColumns(metaInput(o, ctx)), 'Meta-analysis');
   },
