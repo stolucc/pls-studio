@@ -34,10 +34,13 @@ import {
   type AnovaInput,
   type CorrelationInput,
   type ReliabilityInput,
+  rmAnovaR,
+  type RmAnovaInput,
   type TTestInput,
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
+import type { EmmOptions } from './emm';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -1143,4 +1146,77 @@ describe('every card option reaches R', () => {
     ])
       expect(numbers(await ofit(over)), JSON.stringify(over)).not.toBe(ob);
   }, 1_800_000);
+
+  it('repeated-measures ANOVA: comparisons, Page’s test, marginal means and their options', async () => {
+    const z = normal(uniform(31));
+    const n = 48;
+    const t: number[][] = [[], [], []];
+    const g: number[] = [],
+      h: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const person = z();
+      g.push((i % 2) + 1);
+      h.push((Math.floor(i / 2) % 2) + 1);
+      t[0].push(person + z() * 0.8);
+      t[1].push(person + 0.3 + (i % 2) * 0.4 + z() * 1.2);
+      t[2].push(person + 0.7 + z());
+    }
+    const d: Dataset = {
+      names: ['t1', 't2', 't3', 'g', 'h'],
+      cols: [...t, g, h].map((c) => Float64Array.from(c)),
+    };
+    const one: RmAnovaInput = { levels: ['t1', 't2', 't3'], factorName: 'time', between: '' };
+    // (page is the option's name and also the result's key: the result's is kept)
+    const res = (r: object) => computed(r, ['adjust', 'confidence']);
+    const b = res(await rmAnovaR(d, one));
+    for (const over of [
+      { adjust: 'bonferroni' as const },
+      { adjust: 'BH' as const },
+      { page: 'increasing' as const },
+    ])
+      expect(
+        res(await labelled(over, rmAnovaR(d, { ...one, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    expect(res(await rmAnovaR(d, { ...one, page: 'decreasing' })), 'Page decreasing').not.toBe(
+      res(await rmAnovaR(d, { ...one, page: 'increasing' })),
+    );
+    // marginal means: level, adjustment, simple effects and contrasts
+    const emm: EmmOptions = {
+      terms: [['time'], ['g', 'time']],
+      posthoc: [['time']],
+      adjust: ['tukey'],
+      gamesHowell: false,
+      simple: null,
+      contrasts: [],
+      plot: null,
+      df: 'kenward-roger',
+    };
+    const mixed: RmAnovaInput = { ...one, between: 'g', emm };
+    const eb = res(await rmAnovaR(d, mixed));
+    for (const over of [
+      { confidence: 0.9 },
+      { emm: { ...emm, adjust: ['bonferroni' as const] } },
+      { emm: { ...emm, adjust: ['none' as const] } },
+      { emm: { ...emm, simple: { factor: 'time', by: 'g' } } },
+      {
+        emm: {
+          ...emm,
+          contrasts: [
+            {
+              factor: 'time',
+              type: 'polynomial' as const,
+              reference: 'first' as const,
+              weights: [],
+            },
+          ],
+        },
+      },
+      { moreBetween: ['h'] },
+    ])
+      expect(
+        res(await labelled(over, rmAnovaR(d, { ...mixed, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(eb);
+  }, 900_000);
 });
