@@ -1715,6 +1715,15 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
   },
+  'dynamicfit:cfaHB': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2023), Psychological Methods 28(1), worked example (three factors, 15 items, N = 500, Tables 3–5): on data whose covariance equals the Table 3 standardized model exactly, the card gives the cross-loading magnitude .445, Level-1 SRMR .035 and RMSEA .023 as printed and CFI .985 (printed .987, within the 500-replication Monte Carlo error), and the paper’s verdict that only SRMR keeps both error rates at 5% (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc:correct': {
     verified: [
       {

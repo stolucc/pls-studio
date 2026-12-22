@@ -4,7 +4,10 @@
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { DataInfo } from '../model/project';
-import type { Dataset } from '../engine/types';
+import type { Dataset, ModelSpec } from '../engine/types';
+import { cholesky, invert, matMul, transpose } from '../engine/linalg';
+import { mulberry32 } from '../engine/stats';
+import { dfiR } from './dfi';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { exampleTestData, remoteTestData } from '../examples/testData';
@@ -1181,3 +1184,99 @@ it('ordinal probit reproduces SAS PROC PROBIT Example 74.2 (parallel lines)', as
   near('Intercept2', r.thresholds[1].est - r.thresholds[0].est, 0.4678, 5e-5);
   near('log likelihood', r.fit.logLik, -346.306141, 5e-7);
 }, 600_000);
+
+const factor = (name: string, inds: string[]) => ({
+  name,
+  type: 'factor' as const,
+  mode: 'A' as const,
+  indicators: inds,
+});
+
+// McNeish & Wolf (2023), Psychological Methods, "Dynamic fit index cutoffs for confirmatory factor
+// analysis models", worked example: three factors, 15 items, N = 500, items 4 and 9 cross-loading.
+// The paper's data are not published, but the DFI procedure uses only the empirical model's
+// standardized estimates (Table 3). Data whose covariance matrix equals that model's exactly give
+// back those estimates, so dynamic::cfaHB on them repeats the paper's simulation.
+// Printed: cross-loading magnitude .445 (Item 2's loading, below 95% of its maximum .670);
+// Step 4 cutoffs (Table 4) SRMR .035, RMSEA .023, CFI .987; SRMR separates the correct and
+// misspecified models at 5%, RMSEA and CFI do not (Table 5).
+const standardNormals = (n: number, p: number, seed: number): number[][] => {
+  const u = mulberry32(seed);
+  const z: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const row: number[] = [];
+    for (let j = 0; j < p; j++) {
+      const r = Math.sqrt(-2 * Math.log(1 - u()));
+      row.push(r * Math.cos(2 * Math.PI * u()));
+    }
+    z.push(row);
+  }
+  return z;
+};
+
+/** n rows whose sample covariance matrix is exactly S (as MASS::mvrnorm(empirical = TRUE)). */
+const exactData = (S: number[][], n: number, seed: number): number[][] => {
+  const p = S.length;
+  const z = standardNormals(n, p, seed);
+  const means = Array.from({ length: p }, (_, j) => z.reduce((a, r) => a + r[j], 0) / n);
+  const zc = z.map((r) => r.map((v, j) => v - means[j]));
+  const C = Array.from({ length: p }, (_, a) =>
+    Array.from({ length: p }, (_, b) => zc.reduce((s, r) => s + r[a] * r[b], 0) / (n - 1)),
+  );
+  const lc = cholesky(C);
+  const ls = cholesky(S);
+  if (!lc || !ls) throw new Error('covariance matrix not positive definite');
+  // Whiten with the sample's own Cholesky factor, then colour with the target's.
+  const whiten = transpose(invert(lc));
+  const colour = transpose(ls);
+  return matMul(matMul(zc, whiten), colour);
+};
+
+it('McNeish & Wolf (2023): the card repeats the paper’s dynamic fit cutoffs for its three-factor example', async () => {
+  const loadings: number[][] = Array.from({ length: 15 }, () => [0, 0, 0]);
+  [0.705, 0.445, 0.515, 0.373, 0.497].forEach((v, i) => (loadings[i][0] = v));
+  [3, 5, 6, 7, 8, 9].forEach(
+    (item, k) => (loadings[item][1] = [0.489, 0.595, 0.507, 0.559, 0.532, 0.638][k]),
+  );
+  [8, 10, 11, 12, 13, 14].forEach(
+    (item, k) => (loadings[item][2] = [0.386, 0.546, 0.542, 0.479, 0.57, 0.628][k]),
+  );
+  const phi = [
+    [1, 0.485, 0.657],
+    [0.485, 1, 0.196],
+    [0.657, 0.196, 1],
+  ];
+  const implied = matMul(matMul(loadings, phi), transpose(loadings));
+  const S = implied.map((r, i) => r.map((v, j) => (i === j ? 1 : v)));
+  const rows = exactData(S, 500, 20231);
+  const names = Array.from({ length: 15 }, (_, j) => `x${j + 1}`);
+  const data: Dataset = {
+    names,
+    cols: names.map((_, j) => Float64Array.from(rows, (r) => r[j])),
+  };
+  const items = (...k: number[]) => k.map((i) => `x${i}`);
+  const mwSpec: ModelSpec = {
+    constructs: [
+      factor('F1', items(1, 2, 3, 4, 5)),
+      factor('F2', items(4, 6, 7, 8, 9, 10)),
+      factor('F3', items(9, 11, 12, 13, 14, 15)),
+    ],
+    paths: [],
+  };
+  const r = await dfiR(
+    { data, spec: mwSpec, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+    { fn: 'cfaHB', reps: 500, estimator: '', scale: 'normal', mad: [] },
+  );
+  const t = r.cutoffs!;
+  const cell = (row: string, col: string) => t.cells[t.rows.indexOf(row)][t.columns.indexOf(col)];
+  // The misspecification dynamic adds: deterministic, from the paper's Equation 1 rule.
+  expect(cell('Level-1', 'Magnitude')).toBe('0.445');
+  // Step 4 cutoffs (Table 4), within Monte Carlo error of 500 replications.
+  expect(Math.abs(Number(cell('Level-1', 'SRMR')) - 0.035)).toBeLessThanOrEqual(0.001);
+  expect(Math.abs(Number(cell('Level-1', 'RMSEA')) - 0.023)).toBeLessThanOrEqual(0.001);
+  expect(Math.abs(Number(cell('Level-1', 'CFI')) - 0.987)).toBeLessThanOrEqual(0.003);
+  // Table 5's conclusion: SRMR keeps both error rates at 5%, RMSEA and CFI do not.
+  expect(cell('Sensitivity', 'SRMR')).toBe('95%');
+  expect(Number(cell('Sensitivity', 'RMSEA').replace('%', ''))).toBeLessThan(95);
+  expect(Number(cell('Sensitivity', 'CFI').replace('%', ''))).toBeLessThan(95);
+}, 1_800_000);

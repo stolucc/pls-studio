@@ -1129,7 +1129,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
   dynamicfit: {},
   'dynamicfit:cfaOne': { title: 'cfaOne', examples: ['dynamic-hs-cfaone'] },
-  'dynamicfit:cfaHB': { title: 'cfaHB', examples: ['dynamic-hs-cfahb'] },
+  'dynamicfit:cfaHB': {
+    title: 'cfaHB',
+    examples: ['dynamic-hs-cfahb'],
+    features: ['rengine/textbook::McNeish & Wolf (2023)'],
+  },
   'dynamicfit:catOne': { title: 'catOne', examples: ['dynamic-example-catone'] },
   'dynamicfit:catHB': { title: 'catHB', examples: ['dynamic-example-cathb'] },
   'dynamicfit:likertOne': { title: 'likertOne', examples: ['dynamic-example-likertone'] },

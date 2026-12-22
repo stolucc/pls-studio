@@ -540,8 +540,13 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'MIIVsem',
       'lavaan',
       'pscl',
+      'dynamic',
     ],
     sources: [
+      {
+        label:
+          'McNeish & Wolf (2023), Psychological Methods 28(1), dynamic fit index worked example (Tables 3–5)',
+      },
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
         label:
