@@ -376,6 +376,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'CB-SEM',
     ['metaSEM'],
     script('metasem.R', 'desktop metaSEM'),
+    {
+      label:
+        'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5, Digman (1997) by TSSEM',
+    },
   ),
   'rengine/semtree': native(
     'SEM trees and forests',

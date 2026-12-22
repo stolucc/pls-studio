@@ -50,7 +50,7 @@ const ctx = (over: Partial<AnalysisCtx> = {}): AnalysisCtx => ({
   model,
   ...over,
 });
-const opts = { n: 'N', method: 'REM' as const, reType: 'Diag' as const };
+const opts = { n: 'N', method: 'REM' as const, reType: 'Diag' as const, acov: 'weighted' as const };
 
 describe('meta-analytic SEM data', () => {
   it('finds each pair’s column in either order, and says which are missing or ambiguous', () => {
@@ -104,6 +104,7 @@ describe('meta-analytic SEM data', () => {
     expect(r.meta).toEqual({
       method: 'REM',
       reType: 'Diag',
+      acov: 'weighted',
       studies: [
         { n: 100, r: [0.3, 0.2, 0.5] },
         { n: 200, r: [0.4, 0.1, null] },
@@ -150,7 +151,24 @@ describe('meta-analytic SEM card', () => {
       n: 'N',
       method: 'REM',
       reType: 'Symm',
+      acov: 'weighted',
     });
+    // The sampling covariances: metaSEM's three choices; anything else falls back to its current default.
+    expect(
+      t.parseOptions({ n: 'N', method: 'REM', reType: 'Diag', acov: 'individual' }),
+    ).toMatchObject({
+      acov: 'individual',
+    });
+    expect(t.parseOptions({ n: 'N', method: 'REM', reType: 'Diag', acov: 'pooled' })).toMatchObject(
+      {
+        acov: 'weighted',
+      },
+    );
+    expect(metaSemRequest(data, toSpec(model), { ...opts, acov: 'unweighted' }).meta.acov).toBe(
+      'unweighted',
+    );
+    expect(t.summary!({ ...opts, acov: 'individual' })).toMatch(/Diag, acov individual/);
+    expect(t.summary!(opts)).not.toMatch(/acov/);
     expect(t.fingerprint(opts, ctx())).toBeTruthy();
     expect(
       t.fingerprint(

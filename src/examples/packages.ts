@@ -3954,7 +3954,7 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     data: { package: 'metaSEM', name: 'Digman97', file: 'examples/metasem/digman97.csv' },
     constructs: [f('Alpha', ['A', 'C', 'ES']), f('Beta', ['E', 'I'])],
     paths: [],
-    panel: { kind: 'metasem', n: 'N', method: 'REM', reType: 'Diag' },
+    panel: { kind: 'metasem', n: 'N', method: 'REM', reType: 'Diag', acov: 'weighted' },
     settings: CB('ML'),
   },
   {

@@ -75,6 +75,13 @@ ps_metasem <- function(req_json, export = FALSE) {
   if (!(is.character(re_type) && length(re_type) == 1 && re_type %in% c("Diag", "Symm", "Zero"))) {
     stop("Invalid random-effects structure in the request.")
   }
+  # The sampling covariances of the correlations in the random-effects stage 1 (tssem1 acov): "weighted" (from the
+  # pooled correlations, metaSEM's default since 1.2), "individual" (each study's own correlations: metaSEM's earlier
+  # default, as in Cheung 2015) or "unweighted" (from the unweighted mean correlations).
+  acov <- meta[["acov", exact = TRUE]] %||% "weighted"
+  if (!(is.character(acov) && length(acov) == 1 && acov %in% c("weighted", "individual", "unweighted"))) {
+    stop("Invalid sampling covariances (acov) in the request.")
+  }
   # The canvas model's lavaan syntax, as the Model tab writes it (factors identified by unit variances, as TSSEM on
   # correlations does: lavaan2RAM's std.lv); built against a placeholder correlation matrix of its observed variables.
   n0 <- ps_names(req$model$constructs)
@@ -127,7 +134,7 @@ ps_metasem <- function(req_json, export = FALSE) {
     sprintf(
       "stage1 <- tssem1(R, n, method = \"%s\"%s)",
       method,
-      if (method == "REM") sprintf(", RE.type = \"%s\"", re_type) else ""
+      if (method == "REM") sprintf(", RE.type = \"%s\", acov = \"%s\"", re_type, acov) else ""
     ),
     "s1 <- summary(stage1)",
     if (method == "FEM") "pooled <- coef(stage1)" else c("pooled <- vec2symMat(coef(stage1, select = \"fixed\"), diag = FALSE)", "dimnames(pooled) <- list(colnames(R[[1]]), colnames(R[[1]]))"),
@@ -174,6 +181,7 @@ ps_metasem <- function(req_json, export = FALSE) {
   stage1 <- list(
     method = method,
     reType = if (method == "REM") re_type else NULL,
+    acov = if (method == "REM") acov else NULL,
     studies = length(studies$n),
     totalN = sum(studies$n),
     pooled = pooled,

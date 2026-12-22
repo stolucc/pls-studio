@@ -1169,8 +1169,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'semPower’s help-page examples and semPower.powerLav run natively; the RMSEA equivalence test against dynamic::equivTest (scripts/validation/sempower.R); power for the tests of close and not-close fit against semTools::findRMSEApower, and n_max against Hancock & Feng’s (2026) Table 2 (scripts/validation/rmseaFitNmax.R).',
   },
   metasem: {},
-  'metasem:REM': { title: 'Random-effects TSSEM', features: ['rengine/metasem::random effects'] },
-  'metasem:FEM': { title: 'Fixed-effects TSSEM', features: ['rengine/metasem::fixed effects'] },
+  'metasem:REM': {
+    title: 'Random-effects TSSEM',
+    features: ['rengine/metasem::random effects'],
+    note: 'Cheung (2015) ran metaSEM before 1.2, whose random-effects stage 1 took each study’s sampling covariances from its own correlations; the card’s “Sampling covariances” option offers that (acov = "individual") next to metaSEM’s current default (“weighted”), which does not give the printed numbers (Q 1220 for 2381).',
+  },
+  'metasem:FEM': {
+    title: 'Fixed-effects TSSEM',
+    features: ['rengine/metasem::fixed effects'],
+    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is between metaSEM versions.',
+  },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
   bsem: {},
   'bsem:blavaan': {

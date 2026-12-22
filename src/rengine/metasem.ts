@@ -10,7 +10,12 @@ export interface MetaSemOptions {
   n: string;
   method: 'FEM' | 'REM';
   reType: 'Diag' | 'Symm' | 'Zero';
+  /** The random-effects stage 1's sampling covariances of the correlations (metaSEM::tssem1 acov). */
+  acov: MetaSemAcov;
 }
+/** "weighted": metaSEM's default since 1.2; "individual": its earlier default (Cheung 2015); "unweighted". */
+export type MetaSemAcov = 'weighted' | 'individual' | 'unweighted';
+export const METASEM_ACOV = ['weighted', 'individual', 'unweighted'] as const;
 export interface MetaPooled {
   a: string;
   b: string;
@@ -37,6 +42,7 @@ export interface MetaSemResult {
   stage1: {
     method: 'FEM' | 'REM';
     reType?: string;
+    acov?: string;
     studies: number;
     totalN: number;
     pooled: MetaPooled[];
@@ -141,7 +147,7 @@ export function metaSemRequest(data: Dataset, spec: ModelSpec, o: MetaSemOptions
     if (!Number.isFinite(n)) throw new Error(`Row ${row + 1} has no N.`);
     return { n, r: cols.map((c) => (Number.isFinite(c[row]) ? c[row] : null)) };
   });
-  return { model: spec, meta: { method: o.method, reType: o.reType, studies } };
+  return { model: spec, meta: { method: o.method, reType: o.reType, acov: o.acov, studies } };
 }
 
 /** The reply as the card reads it (R's single values and empty lists normalised). */

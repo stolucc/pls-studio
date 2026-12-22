@@ -11,6 +11,7 @@ import {
   metaColumns,
   metaDataProblem,
   metaVariables,
+  METASEM_ACOV,
   type MetaParam,
   type MetaSemOptions,
   type MetaSemResult,
@@ -104,6 +105,25 @@ function MetaForm({ options: o, set, ctx, disabled }: OptionsProps<MetaSemOption
           hint="The variance of the true correlations across studies (τ²): one per correlation, as metaSEM’s default; with their covariances (many parameters); or none (fixed effects estimated as random)."
         />
       )}
+      {o.method === 'REM' && (
+        <Choice
+          label="Sampling covariances"
+          value={o.acov}
+          options={[
+            ['weighted', 'From the pooled correlations'],
+            ['individual', 'From each study’s correlations'],
+            ['unweighted', 'From the unweighted means'],
+          ]}
+          onChange={(acov) => set({ ...o, acov })}
+          hint={
+            o.acov === 'individual'
+              ? 'Each study’s sampling covariances from its own correlations (tssem1, acov = "individual"): metaSEM’s default before version 1.2, as in Cheung (2015).'
+              : o.acov === 'unweighted'
+                ? 'The sampling covariances from the unweighted mean correlations (tssem1, acov = "unweighted").'
+                : 'The sampling covariances from the sample-size weighted mean correlations (tssem1, acov = "weighted"): metaSEM’s default since version 1.2.'
+          }
+        />
+      )}
     </fieldset>
   );
 }
@@ -146,8 +166,10 @@ function MetaView({ r }: { r: MetaSemResult }) {
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
         {s1.studies} studies, N = {s1.totalN.toLocaleString('en')} in all; stage 1 by{' '}
-        {rem ? `random effects (heterogeneity: ${heterogeneityName(s1.reType)})` : 'fixed effects'};
-        metaSEM {r.engine.version}
+        {rem
+          ? `random effects (heterogeneity: ${heterogeneityName(s1.reType)}${s1.acov && s1.acov !== 'weighted' ? `; sampling covariances: ${s1.acov}` : ''})`
+          : 'fixed effects'}
+        ; metaSEM {r.engine.version}
         {r.engine.openmx ? `, OpenMx ${r.engine.openmx}` : ''}
         {r.engine.desktop ? ` in desktop ${r.engine.desktop}` : ''}.
         {status > 1 ? ` OpenMx status ${status}: the optimisation may not have converged.` : ''}
@@ -198,6 +220,7 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
     n: (ctx.data?.names ?? []).find((x) => /^n$/i.test(x)) ?? '',
     method: 'REM',
     reType: 'Diag',
+    acov: 'weighted',
   }),
   parseOptions: (raw) =>
     isObj(raw)
@@ -205,6 +228,7 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
           n: name(raw.n),
           method: oneOf(raw.method, METASEM_METHODS, 'REM'),
           reType: oneOf(raw.reType, ['Diag', 'Symm', 'Zero'] as const, 'Diag'),
+          acov: oneOf(raw.acov, METASEM_ACOV, 'weighted'),
         }
       : null,
   Options: MetaForm,
@@ -241,5 +265,5 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
   run: async (o, ctx) => (await engine()).metaSemR(ctx.data!, toSpec(ctx.model!), o),
   script: async (o, ctx) => (await engine()).metaSemScriptR(ctx.data!, toSpec(ctx.model!), o),
   summary: (o) =>
-    `${o.method === 'REM' ? `random effects (${o.reType})` : 'fixed effects'} · N in ${o.n || '?'}`,
+    `${o.method === 'REM' ? `random effects (${o.reType}${o.acov === 'weighted' ? '' : `, acov ${o.acov}`})` : 'fixed effects'} · N in ${o.n || '?'}`,
 };
