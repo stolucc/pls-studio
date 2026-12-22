@@ -49,6 +49,17 @@ import { lmmR, type LmmInput } from './mixed';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
 import { META_METHODS, metaR, type MetaInput } from './meta';
+import {
+  irtR,
+  irtScriptR,
+  lcaR,
+  lcaScriptR,
+  type IrtFit,
+  type IrtModel,
+  type IrtResult,
+  type LcaAux,
+  type LcaResult,
+} from './items';
 import type { EmmOptions } from './emm';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -1599,4 +1610,148 @@ describe('every card option reaches R', () => {
       }),
     );
   }, 900_000);
+
+  it('latent classes: class range, starts, seed, profile structure, growth times, classes of clusters and the three-step options', async () => {
+    const dir = join(__dirname, '..', 'engine', '__fixtures__', 'lcaaux');
+    const full = parseCsv(readFileSync(join(dir, 'election.csv'), 'utf8')).dataset;
+    // (the first 600 voters, in 30 made-up clusters of 20 for the multilevel model)
+    const n = 600;
+    const el: Dataset = {
+      names: [...full.names, 'cl'],
+      cols: [
+        ...full.cols.map((c) => Float64Array.from(c.slice(0, n))),
+        Float64Array.from({ length: n }, (_, i) => Math.floor(i / 20) + 1),
+      ],
+    };
+    const items = ['MORALG', 'CARESG', 'KNOWG', 'LEADG'];
+    const llik = (r: LcaResult) => r.models.map((m) => m.llik);
+    const base = await lcaR(el, items, [2], 5, 1);
+    // class range: one model per number of classes
+    const range = await lcaR(el, items, [1, 2, 3], 5, 1);
+    expect(range.models.map((m) => m.k)).toEqual([1, 2, 3]);
+    // starts and seed reach the script poLCA runs
+    const sc = await lcaScriptR(el, items, [2], 7, 1234);
+    expect(sc).toContain('set.seed(1234)');
+    expect(sc).toContain('nrep = 7');
+    // profiles: each covariance structure is its own model
+    const prof = ['EDUC', 'AGE'];
+    const structures = ['EEI', 'VVI', 'EEE', 'VVV'] as const;
+    const fits = await Promise.all(
+      structures.map((s) => labelled(s, lcaR(el, prof, [2], 5, 1, { model: 'lpa', structure: s }))),
+    );
+    const npar = fits.map((f) => f.models[0].npar);
+    expect(new Set(npar).size, `free parameters of ${structures.join(', ')}: ${npar}`).toBe(4);
+    expect(new Set(fits.map((f) => f.models[0].llik.toFixed(6))).size).toBe(4);
+    // growth classes: the occasions' times enter the model
+    const g1 = await lcaR(el, items, [2], 5, 1, { model: 'lcga', times: [0, 1, 2, 3] });
+    const g2 = await lcaR(el, items, [2], 5, 1, { model: 'lcga', times: [0, 1, 2, 5] });
+    expect(llik(g1)).not.toEqual(llik(g2));
+    // classes of clusters: the cluster column and their number
+    const m2 = await lcaR(el, items, [2], 3, 1, {
+      model: 'mlca',
+      cluster: 'cl',
+      clusterClasses: 2,
+    });
+    const m3 = await lcaR(el, items, [2], 3, 1, {
+      model: 'mlca',
+      cluster: 'cl',
+      clusterClasses: 3,
+    });
+    expect(m2.models[0].clusters!.shares).toHaveLength(2);
+    expect(m3.models[0].clusters!.shares).toHaveLength(3);
+    expect(m2.models[0].npar).toBeLessThan(m3.models[0].npar);
+    expect(llik(m2)).not.toEqual(llik(base));
+    // three-step: method, number of classes, reference class
+    const aux = (a: Partial<LcaAux>) =>
+      lcaR(el, items, [2, 3], 5, 1, {
+        aux: { distal: ['AGE'], covariates: ['PARTY'], method: 'ml', classes: 3, ...a },
+      }).then((r) => r.aux!);
+    const ml = await aux({});
+    const bch = await aux({ method: 'bch' });
+    expect(bch.method).toBe('bch');
+    expect(JSON.stringify(bch.covariates!.coefs)).not.toBe(JSON.stringify(ml.covariates!.coefs));
+    const two = await aux({ classes: 2 });
+    expect(two.k).toBe(2);
+    expect(two.distal![0].means).toHaveLength(2);
+    const ref2 = await aux({ reference: 2 });
+    expect(ref2.covariates!.reference).toBe(2);
+    expect(ref2.covariates!.coefs.map((k) => k.class)).toEqual([1, 3]);
+  }, 1_200_000);
+
+  it('IRT: each model, quadrature, robust standard errors, priors, guessing items, frequency weights and the mixture’s classes', async () => {
+    const load = async (pkg: 'ltm', name: string) => {
+      const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+        'ps_dataset',
+        { package: pkg, name, na: [] },
+        pkg,
+      );
+      return {
+        names: raw.names,
+        cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+      } as Dataset;
+    };
+    const lsat = await load('ltm', 'LSAT');
+    const items = lsat.names;
+    const fit = (model: IrtModel, f: IrtFit = {}) =>
+      labelled({ model, ...f }, irtR(lsat, items, model, f));
+    // the dichotomous models: each its own number of parameters
+    const models: IrtModel[] = ['rasch', 'twopl', 'threepl', 'fourpl'];
+    const byModel = await Promise.all(models.map((m) => fit(m)));
+    const ll = byModel.map((r) => r.logLik.toFixed(6));
+    expect(new Set(ll).size, `log-likelihoods of ${models.join(', ')}: ${ll}`).toBe(4);
+    // the polytomous models on ltm's Science items
+    const sci = await load('ltm', 'Science');
+    const four = sci.names.slice(0, 4);
+    const grm = await irtR(sci, four, 'grm');
+    const gpcm = await irtR(sci, four, 'gpcm');
+    expect(grm.logLik).not.toBeCloseTo(gpcm.logLik, 4);
+    // quadrature points: ltm and mirt
+    const q = await fit('twopl', { quadrature: 7 });
+    expect(q.logLik).not.toBeCloseTo(byModel[1].logLik, 6);
+    expect(q.quadrature).toBe(7);
+    const q3 = await fit('threepl', { quadrature: 7 });
+    expect(q3.logLik).not.toBeCloseTo(byModel[2].logLik, 6);
+    // robust (sandwich) standard errors
+    const se = (r: IrtResult) => JSON.stringify(r.coefficients!.map((c) => c.se));
+    const rob = await fit('twopl', { robust: true });
+    expect(rob.robust).toBe(true);
+    expect(se(rob)).not.toBe(se(byModel[1]));
+    const rob3 = await fit('threepl', { robust: true });
+    expect(se(rob3)).not.toBe(se(byModel[2]));
+    // priors on the guessing and slipping parameters
+    const pg = await fit('threepl', { priorG: [-1.1, 2] });
+    expect(pg.logPrior).toBeDefined();
+    expect(pg.logLik).not.toBeCloseTo(byModel[2].logLik, 6);
+    const pu = await fit('fourpl', { priorU: [1.1, 2] });
+    expect(pu.logLik).not.toBeCloseTo(byModel[3].logLik, 6);
+    // guessing on chosen items only
+    const some = await fit('threepl', { guessItems: items.slice(0, 2) });
+    expect(some.npar).toBe(byModel[2].npar! - (items.length - 2));
+    // a frequency column: the response patterns with their counts give the full data's estimates
+    const key = (i: number) => items.map((_, j) => lsat.cols[j][i]).join();
+    const counts = new Map<string, number>();
+    for (let i = 0; i < lsat.cols[0].length; i++) counts.set(key(i), (counts.get(key(i)) ?? 0) + 1);
+    const pats = [...counts.keys()].map((k) => k.split(',').map(Number));
+    const collapsed: Dataset = {
+      names: [...items, 'n'],
+      cols: [
+        ...items.map((_, j) => Float64Array.from(pats, (p) => p[j])),
+        Float64Array.from(counts.values()),
+      ],
+    };
+    const weighted = await labelled('freq', irtR(collapsed, items, 'threepl', { freq: 'n' }));
+    expect(weighted.logLik).toBeCloseTo(byModel[2].logLik, 3);
+    const unweighted = await irtR(collapsed, items, 'threepl');
+    expect(unweighted.logLik).not.toBeCloseTo(weighted.logLik, 1);
+    // the mixture: number of classes, and the starts and seed in its script
+    const m2 = await fit('mixture', { classes: 2, nrep: 3, seed: 1 });
+    // (3 classes of a 2PL on 5 items: 32 parameters, but 32 response patterns give 31 degrees of freedom)
+    await expect(irtR(lsat, items, 'mixture', { classes: 3, nrep: 2, seed: 1 })).rejects.toThrow(
+      /No start of the mixture model converged\. Too few degrees of freedom/,
+    );
+    expect(m2.classes).toHaveLength(2);
+    const sc = await irtScriptR(lsat, items, 'mixture', { classes: 2, nrep: 4, seed: 4321 });
+    expect(sc).toContain('set.seed(4321)');
+    expect(sc).toContain('mirt_mixture(items, 2, 4,');
+  }, 1_200_000);
 });
