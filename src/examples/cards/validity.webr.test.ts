@@ -26,6 +26,8 @@ import type { Dataset } from '../../engine/types';
 import { categoriesOf } from '../../io';
 import { DEFAULT_SETTINGS, toSpec } from '../../model/project';
 import { rCall, type RPackage } from '../../rengine/bridge';
+import { callJson, withR } from '../../rengine/runtime';
+import commonR from '../../rengine/R/common.R?raw';
 import { estimatePlsR } from '../../rengine/pls';
 import type {
   CmbResult,
@@ -147,6 +149,24 @@ it('seminr-corprep-cmb: full-collinearity VIFs of seminr’s construct scores, a
   near('largest eigenvalue', harman.eigenvalues![0], 12.62626097, 1e-6);
   same('eigenvalues above 1', harman.kaiser!, 4);
   expect(harman.loadings).toHaveLength(31);
+  // One common factor (minimum residual) instead of a principal component: against psych::fa run directly.
+  const fa = await runPanel<CmbResult>(e.id, ctx, { ...harmanPanel, extraction: 'fa' } as never);
+  expect(fa.extraction).toBe('fa');
+  const cols = fa.vars.map((v) => JSON.stringify(v)).join(', ');
+  const direct = (await withR(['jsonlite', 'seminr', 'psych'], { common: commonR }, (webR) =>
+    callJson(
+      webR,
+      `data(corp_rep_data, package = "seminr"); X <- corp_rep_data[, c(${cols})]; X[X == -99] <- NA; X <- X[complete.cases(X), ]  # (-99: missing)
+       h <- suppressWarnings(psych::fa(X, nfactors = 1, fm = "minres", rotate = "none"))
+       ps_json(list(n = nrow(X), share = h$Vaccounted["Proportion Var", 1], ss = h$Vaccounted["SS loadings", 1]))`,
+      null,
+    ),
+  )) as { n: number; share: number; ss: number };
+  same('fa: complete cases', fa.n, direct.n);
+  near('fa: share of variance of the single factor', fa.share!, direct.share, 1e-7);
+  near('fa: sum of squared loadings', fa.ssLoadings!, direct.ss, 1e-6);
+  // (a common factor leaves the unique variance out: a smaller share than the component's)
+  expect(fa.share!).toBeLessThan(harman.share!);
 }, 900_000);
 
 it('polit-cvi: Polit & Beck’s (2006) Table 1 and the modified kappa of Polit, Beck & Owen (2007)', async () => {
