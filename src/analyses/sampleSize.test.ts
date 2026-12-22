@@ -53,5 +53,15 @@ describe('minimum sample size (Kock & Hadaya 2018)', () => {
     expect(
       (await t.run({ ...o, source: 'manual', beta: 0.197 }, { ...ctx, pls: null }, () => {})).nMin,
     ).toBe(160);
+    // Two tails: z = qnorm(.975) + qnorm(.80) = 2.8016, (2.8016 / 0.2)^2 = 196.2 -> 197; alpha and power reach it too.
+    const manual = { ...o, source: 'manual' as const, beta: 0.2 };
+    const run = async (more: Partial<typeof o>) =>
+      (await t.run({ ...manual, ...more }, { ...ctx, pls: null }, () => {})).nMin;
+    expect(await run({ tails: 'two' })).toBe(197);
+    expect(await run({ tails: 'one' })).toBe(155);
+    expect(await run({ alpha: 0.01 })).toBe(minSampleSize(0.2, 0.01, 0.8));
+    expect(await run({ power: 0.9 })).toBe(minSampleSize(0.2, 0.05, 0.9));
+    expect(await run({ alpha: 0.01 })).toBeGreaterThan(155);
+    expect(await run({ power: 0.9 })).toBeGreaterThan(155);
   });
 });
