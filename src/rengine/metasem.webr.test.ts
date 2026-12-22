@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import { toSpec, type ModelState } from '../model/project';
 import { metaSemR, metaSemScriptR, type MetaSemResult } from './metasem';
+import { execFileSync } from 'node:child_process';
+import { helperLibrary } from './nativeR';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -96,6 +98,35 @@ describe('meta-analytic SEM (metaSEM, desktop R)', () => {
       'RAM <- lavaan2RAM(model, obs.variables = c("A", "C", "ES", "E", "I"))',
     );
   }, 600_000);
+
+  it('random effects without heterogeneity variances (RE.type Zero) equal tssem1 run directly; Symm reaches the script', async () => {
+    const r = await metaSemR(data, toSpec(model), { n: 'N', method: 'REM', reType: 'Zero' });
+    expect(r.stage1.reType).toBe('Zero');
+    // (metaSEM runs in desktop R only: tssem1 run directly by Rscript with the helper's library)
+    const out = execFileSync(
+      'Rscript',
+      [
+        '--vanilla',
+        '-e',
+        'suppressPackageStartupMessages(library(metaSEM)); data(Digman97); s1 <- tssem1(Digman97$data, Digman97$n, method = "REM", RE.type = "Zero"); cat(jsonlite::toJSON(list(pooled = unname(coef(s1, select = "fixed"))), digits = NA))',
+      ],
+      { env: { ...process.env, R_LIBS: helperLibrary() }, encoding: 'utf8' },
+    );
+    const direct = JSON.parse(out) as { pooled: number[] };
+    r.stage1.pooled.forEach((p, k) =>
+      expect(p.r, `${p.a}–${p.b}`).toBeCloseTo(direct.pooled[k], 6),
+    );
+    // (the random-effects type changes the pooled correlations)
+    const diag = await metaSemR(data, toSpec(model), { n: 'N', method: 'REM', reType: 'Diag' });
+    const gap = Math.max(...r.stage1.pooled.map((p, k) => Math.abs(p.r - diag.stage1.pooled[k].r)));
+    expect(gap).toBeGreaterThan(0.001);
+    const script = await metaSemScriptR(data, toSpec(model), {
+      n: 'N',
+      method: 'REM',
+      reType: 'Symm',
+    });
+    expect(script).toContain('stage1 <- tssem1(R, n, method = "REM", RE.type = "Symm")');
+  }, 900_000);
 
   it('fixed effects: the homogeneity test and the stage-2 fit', async () => {
     const r = await metaSemR(data, toSpec(model), { n: 'N', method: 'FEM', reType: 'Diag' });
