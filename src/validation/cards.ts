@@ -1872,7 +1872,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['engine/fit::testOMF'],
     note: 'Observed discrepancies exactly, bootstrap quantiles within Monte Carlo error of cSEM::testOMF (scripts/validation/fit_test.R); inadmissible PLSc draws dropped per model as testOMF does (kept on request; before 2026-12-22 always kept). Not yet independently verified: see model:pls:fittest on ADANCO.',
   },
-  'builtin:copula': { title: 'Gaussian copula terms', features: ['engine/copula'] },
+  'builtin:copula': {
+    title: 'Gaussian copula terms',
+    features: ['engine/copula'],
+    note: 'Hult et al. (2018), Journal of International Marketing 26(3), Table 2, on the corporate reputation data (N = 336): the original model reproduces exactly (.016, .331, .509). The copula models depend on how P* treats the empirical CDF value of 1. The app follows REndo 2.5.0 (n / (n + 1)), which is far from the paper (CUSA model .789 against .582). Capping at 1 − 1e-7, as older REndo did, reproduces models 1, 2 and 4 within .003, but no cap reproduces the four models with cCUSA (always .06–.07 away; CUSA is a single 7-point item with 19% of cases tied at its maximum). The authors’ R code (pls-sem.com, footnote 4) could not be reached on 2026-12-22. Not reproduced.',
+  },
   'builtin:wpls': {
     title: 'Weighted PLS',
     features: ['engine/wpls'],
