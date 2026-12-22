@@ -235,4 +235,19 @@ describe('the network plot', () => {
     expect(html).toContain('about .20 small, .35 moderate, .50 large');
     expect(html).not.toContain('.15 small');
   });
+  it('says when Louvain bootstrap results can differ between the engines', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const html = (algorithm: 'walktrap' | 'louvain', stability: number) =>
+      renderToStaticMarkup(
+        <ega.Options
+          options={{ ...ega.defaults(ctx()), algorithm, stability }}
+          set={() => {}}
+          ctx={ctx()}
+          disabled={false}
+        />,
+      );
+    expect(html('louvain', 100)).toContain('their igraph versions');
+    expect(html('louvain', 0)).not.toContain('their igraph versions');
+    expect(html('walktrap', 100)).not.toContain('their igraph versions');
+  });
 });
