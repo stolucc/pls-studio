@@ -547,6 +547,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, Comparing Receiver Operating Characteristic Curves (printed output)',
       },
+      {
+        label:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5: Wooldridge’s Example 17.5',
+      },
       { label: 'Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C' },
       {
         label:

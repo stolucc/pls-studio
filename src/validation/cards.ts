@@ -1292,7 +1292,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'endo:heckman': {
     title: 'Heckman selection',
     examples: ['sampleselection-mroz'],
-    features: ['rengine/endo::Heckman'],
+    features: ['rengine/endo::Heckman', 'rengine/textbook::Example 17.5'],
   },
   lmm: {
     examples: [

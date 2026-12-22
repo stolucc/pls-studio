@@ -838,3 +838,76 @@ it('paired DeLong comparisons reproduce SAS PROC LOGISTIC’s ROC contrasts (DeL
   const kg = await rocR(ovarian, { ...input, predictor: 'kg', compare: 'none', predictor2: '' });
   near('K-G SE', kg.aucSe, 0.1028, 0.00005);
 }, 900_000);
+
+// Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5 (Wooldridge's Example 17.5, the wage offer
+// equation of married women, MROZ): the two-step heckit, a probit for working (inlf) and log(wage) for the 428 who
+// work, as printed (2-step Heckman / heckit estimation, 753 observations). Mroz87 (sampleSelection) holds the same
+// women; log(wage) is missing for those who do not work.
+it('the two-step Heckman model reproduces Wooldridge’s Example 17.5 as Heiss prints it', async () => {
+  const raw = await pkgData('sampleSelection', 'Mroz87');
+  const col = (n: string) => raw.cols[raw.names.indexOf(n)];
+  const exper = col('exper');
+  const d: Dataset = {
+    names: ['inlf', 'lwage', 'educ', 'exper', 'expersq', 'nwifeinc', 'age', 'kidslt6', 'kidsge6'],
+    cols: [
+      col('lfp'),
+      Float64Array.from(col('wage'), (w) => (w > 0 ? Math.log(w) : NaN)),
+      col('educ'),
+      exper,
+      Float64Array.from(exper, (x) => x * x),
+      col('nwifeinc'),
+      col('age'),
+      col('kids5'),
+      col('kids618'),
+    ],
+  };
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'heckman',
+    outcome: 'lwage',
+    exogenous: ['educ', 'exper', 'expersq'],
+    endogenous: [],
+    instruments: [],
+    selection: {
+      outcome: 'inlf',
+      regressors: ['educ', 'exper', 'expersq', 'nwifeinc', 'age', 'kidslt6', 'kidsge6'],
+    },
+    heckmanMethod: '2step',
+  });
+  expect(r.n).toBe(753);
+  const row = (eq: string, t: string) =>
+    r.coefficients.find(
+      (c) => c.equation === eq && (c.term === t || (t === 'Intercept' && /Intercept/.test(c.term))),
+    )!;
+  const printed: [string, string, number, number][] = [
+    ['selection', 'Intercept', 0.270077, 0.508593],
+    ['selection', 'educ', 0.130905, 0.025254],
+    ['selection', 'exper', 0.123348, 0.018716],
+    ['selection', 'expersq', -0.001887, 0.0006],
+    ['selection', 'nwifeinc', -0.012024, 0.00484],
+    ['selection', 'age', -0.052853, 0.008477],
+    ['selection', 'kidslt6', -0.868328, 0.118522],
+    ['selection', 'kidsge6', 0.036005, 0.043477],
+    ['outcome', 'Intercept', -0.5781032, 0.3050062],
+    ['outcome', 'educ', 0.1090655, 0.015523],
+    ['outcome', 'exper', 0.0438873, 0.0162611],
+    ['outcome', 'expersq', -0.0008591, 0.0004389],
+  ];
+  for (const [eq, t, est, se] of printed) {
+    const c = row(eq, t);
+    expect(
+      c,
+      `${eq} ${t} (have ${r.coefficients.map((x) => `${x.equation}:${x.term}`).join(', ')})`,
+    ).toBeTruthy();
+    // (R's coefficient table rounds to its own digits: −.8683285 prints as −.868328)
+    near(`${eq} ${t}`, c.est, est, 1e-6);
+    near(`${eq} ${t} SE`, c.se!, se, 1e-6);
+  }
+  // Error terms: invMillsRatio .03226 (.13362), sigma .66363, rho .04861
+  const err = (t: string) =>
+    r.coefficients.find((c) => c.equation === 'error terms' && c.term === t)!;
+  near('inverse Mills ratio', err('invMillsRatio').est, 0.03226, 5e-6);
+  near('inverse Mills ratio SE', err('invMillsRatio').se!, 0.13362, 5e-6);
+  near('sigma', err('sigma').est, 0.66363, 5e-6);
+  near('rho', err('rho').est, 0.04861, 5e-6);
+}, 900_000);

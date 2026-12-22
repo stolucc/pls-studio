@@ -1619,6 +1619,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'endo:heckman': {
+    verified: [
+      {
+        citation:
+          'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., section 17.5 (Wooldridge’s Example 17.5, MROZ, on sampleSelection’s Mroz87): the two-step heckit, every printed estimate and SE of the probit selection equation and the log(wage) equation (educ .1090655, .0155230), the inverse Mills ratio .03226 (.13362), σ .66363 and ρ .04861 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Two-step (heckit, as Wooldridge) or maximum likelihood (the default). Only the two-step estimates are checked against a printed source here.',
+  },
   'reliability:kappa': {
     verified: [
       {
