@@ -62,6 +62,7 @@ const BASE: MetaInput = {
   categorical: [],
   cluster: '',
   seType: 'conditional',
+  heterogeneityCi: 'QP',
   label: '',
   bias: false,
   eggerModel: 'rma',

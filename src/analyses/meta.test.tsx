@@ -55,6 +55,8 @@ describe('the Meta-analysis card', () => {
     });
     expect(meta.parseOptions({ seType: 'full' })).toMatchObject({ seType: 'full' });
     expect(meta.parseOptions({ seType: 'robust' })).toMatchObject({ seType: 'conditional' });
+    expect(meta.parseOptions({ heterogeneityCi: 'PL' })).toMatchObject({ heterogeneityCi: 'PL' });
+    expect(meta.parseOptions({ heterogeneityCi: 'GENQ' })).toMatchObject({ heterogeneityCi: 'QP' });
     expect(meta.parseOptions({ eggerModel: 'lm', trimfillEstimator: 'Q0' })).toMatchObject({
       eggerModel: 'lm',
       trimfillEstimator: 'Q0',
@@ -82,7 +84,15 @@ describe('the Meta-analysis card', () => {
     expect(meta.blocked(full, ctx)).toContain('choose ML');
     expect(meta.blocked({ ...full, method: 'ML' }, ctx)).toBeNull();
     expect(meta.blocked({ ...full, method: 'ML', knha: true }, ctx)).toContain('Knapp–Hartung');
-    expect(meta.blocked({ ...rr, seType: 'full', method: 'REML' }, ctx)).toBeNull();
+    // ... and of a two-level model, as metaSEM's meta() gives them
+    expect(meta.blocked({ ...rr, seType: 'full', method: 'REML' }, ctx)).toContain('choose ML');
+    expect(meta.blocked({ ...rr, seType: 'full', method: 'ML' }, ctx)).toBeNull();
+    // profile-likelihood intervals of the heterogeneity need a likelihood
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL', method: 'DL' }, ctx)).toContain(
+      'ML or REML',
+    );
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL' }, ctx)).toBeNull();
+    expect(meta.blocked({ ...rr, heterogeneityCi: 'PL', method: 'FE' }, ctx)).toBeNull();
     expect(meta.blocked({ ...rr, label: 'nope' }, ctx)).toBe('Not in the data: nope.');
     expect(meta.blocked(rr, { ...ctx, data: null })).toContain('needs raw data');
   });
@@ -116,6 +126,22 @@ describe('the Meta-analysis card', () => {
     });
     expect(metaRequest(data, metaInput({ ...rr, bias: false }, ctx))).not.toHaveProperty(
       'eggerModel',
+    );
+    // the standard errors' kind travels for a two-level model when it is metaSEM's; the intervals' kind with τ²
+    expect(
+      metaRequest(data, metaInput({ ...rr, method: 'ML', seType: 'full' }, ctx)),
+    ).toMatchObject({
+      seType: 'full',
+      heterogeneityCi: 'QP',
+    });
+    expect(
+      metaRequest(data, metaInput({ ...rr, heterogeneityCi: 'PL' }, ctx)).heterogeneityCi,
+    ).toBe('PL');
+    expect(metaRequest(data, metaInput({ ...rr, method: 'FE' }, ctx))).not.toHaveProperty(
+      'heterogeneityCi',
+    );
+    expect(metaRequest(data, metaInput({ ...rr, cluster: 'study' }, ctx))).not.toHaveProperty(
+      'heterogeneityCi',
     );
     const three = metaRequest(data, metaInput({ ...rr, cluster: 'study', seType: 'full' }, ctx));
     expect(three).toMatchObject({ cluster: 'study', seType: 'full' });

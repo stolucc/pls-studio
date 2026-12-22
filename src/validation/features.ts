@@ -376,11 +376,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'CB-SEM',
     ['metaSEM'],
     script('metasem.R', 'desktop metaSEM'),
-    {
-      label:
-        'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5, Digman (1997) by TSSEM',
-    },
   ),
+  'rengine/cheung': {
+    title: 'Cheung (2015): printed metaSEM results',
+    method: 'Basic statistics',
+    level: 'published',
+    // (the Meta-analysis card's metafor runs in both engines; metaSEM's data and TSSEM need desktop R)
+    packages: ['metaSEM'],
+    sources: [
+      {
+        label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5, Digman (1997) by TSSEM',
+      },
+      {
+        label:
+          'Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, ch. 4.7, Jaramillo05',
+      },
+    ],
+  },
   'rengine/semtree': native(
     'SEM trees and forests',
     'CB-SEM',

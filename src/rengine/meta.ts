@@ -70,6 +70,8 @@ export function measureTransf(measure: MetaMeasure, given: MetaTransf): MetaTran
 }
 
 export type MetaSeType = 'conditional' | 'full';
+/** The intervals of τ², τ, I² and H²: Q-profile (metafor's default) or profile likelihood (metaSEM; Cheung 2015). */
+export type MetaHeterogeneityCi = 'QP' | 'PL';
 export interface MetaInput {
   measure: MetaMeasure;
   /** role → data column (escalc's argument names). */
@@ -85,10 +87,12 @@ export interface MetaInput {
   /** A three-level model: the column of the clusters the effect sizes are nested in. */
   cluster: string;
   /**
-   * Three-level standard errors: metafor's, the variance components taken as known ('conditional'), or from
+   * Standard errors: metafor's, the variance components taken as known ('conditional'), or from
    * the observed information of all parameters, as metaSEM gives them (Cheung 2015; 'full', ML only).
    */
   seType: MetaSeType;
+  /** A two-level random-effects model: how the heterogeneity intervals are computed. */
+  heterogeneityCi: MetaHeterogeneityCi;
   /** The column of study labels (text columns show their text). */
   label: string;
   bias: boolean;
@@ -150,6 +154,7 @@ export interface MetaResult {
   knha: boolean;
   threeLevel: boolean;
   seType?: MetaSeType;
+  heterogeneityCi?: MetaHeterogeneityCi;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -267,7 +272,9 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     transf: measureTransf(i.measure, i.transf),
     moderators: i.moderators,
     categorical: i.categorical.filter((m) => i.moderators.includes(m)),
-    ...(i.cluster ? { cluster: i.cluster, seType: i.seType } : {}),
+    ...(i.cluster ? { cluster: i.cluster } : {}),
+    ...(i.cluster || i.seType === 'full' ? { seType: i.seType } : {}),
+    ...(!i.cluster && i.method !== 'FE' ? { heterogeneityCi: i.heterogeneityCi } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
     ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),

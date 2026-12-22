@@ -1299,6 +1299,7 @@ describe('every card option reaches R', () => {
       categorical: [],
       cluster: '',
       seType: 'conditional',
+      heterogeneityCi: 'QP',
       label: '',
       bias: false,
       eggerModel: 'rma',
@@ -1329,6 +1330,34 @@ describe('every card option reaches R', () => {
       res(await metaR(d, { ...base, moderators: ['zone'], categorical: ['zone'] })),
       'zone as a factor and as a number',
     ).not.toBe(res(await metaR(d, { ...base, moderators: ['zone'] })));
+    // the bias options change the numbers they name (not only their echo in the result)
+    const bias0 = await metaR(d, { ...base, bias: true });
+    const eggerLm = await metaR(d, { ...base, bias: true, eggerModel: 'lm' });
+    expect(eggerLm.bias!.egger.p, 'Egger as weighted regression').not.toBeCloseTo(
+      bias0.bias!.egger.p,
+      6,
+    );
+    const r0 = await metaR(d, { ...base, bias: true, trimfillEstimator: 'R0' });
+    const q0 = await metaR(d, { ...base, bias: true, trimfillEstimator: 'Q0' });
+    expect(
+      [r0, q0].map((x) => x.bias!.trimfill.k0Se),
+      'trim-and-fill estimators R0 and Q0',
+    ).not.toContain(bias0.bias!.trimfill.k0Se);
+    // metaSEM's standard errors of a two-level ML model; profile-likelihood intervals of the heterogeneity
+    const ml = await metaR(d, { ...base, method: 'ML' });
+    const mlFull = await metaR(d, { ...base, method: 'ML', seType: 'full' });
+    expect(mlFull.coefs[0].se, 'full-information SE').not.toBeCloseTo(ml.coefs[0].se, 6);
+    expect(mlFull.heterogeneity.tau2se, 'full-information τ² SE').not.toBeCloseTo(
+      ml.heterogeneity.tau2se!,
+      6,
+    );
+    expect(mlFull.coefs[0].est, 'the same estimate').toBeCloseTo(ml.coefs[0].est, 10);
+    const pl = await metaR(d, { ...base, heterogeneityCi: 'PL' });
+    const qp = await metaR(d, base);
+    expect(pl.heterogeneity.ci!.tau2!.ciHigh, 'profile-likelihood τ² interval').not.toBeCloseTo(
+      qp.heterogeneity.ci!.tau2!.ciHigh,
+      6,
+    );
     // effect sizes given: variances or standard errors, and the back-transformation
     const lo = bcg.map(([a, bb, c, dd]) => Math.log((a * dd) / (bb * c)));
     const v = bcg.map(([a, bb, c, dd]) => 1 / a + 1 / bb + 1 / c + 1 / dd);
@@ -1593,6 +1622,7 @@ describe('every card option reaches R', () => {
       categorical: [],
       cluster: '',
       seType: 'conditional',
+      heterogeneityCi: 'QP',
       label: '',
       bias: false,
       eggerModel: 'rma',

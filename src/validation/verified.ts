@@ -1754,6 +1754,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'REML or ML; standard errors with the variance components taken as known (metafor) or from the full observed information (metaSEM).',
   },
+  'meta:fullse': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 5 (BCG log odds ratios): −0.74197 (SE 0.17863), τ² 0.30246 (SE 0.15663), Q 163.2; ch. 4.7 (Jaramillo05): 0.18662 (SE 0.01933), τ² 0.01703 (SE 0.00414), and with the centred individualism index 0.185963 (0.019030), −0.001321 (0.000977), τ² 0.016341 (0.004020), as metaSEM’s meta() prints them; metafor’s own SEs differ (0.17795, 0.15486) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:hetci:PL': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), ch. 4.7 (Jaramillo05): likelihood-based 95% intervals τ² (0.0106, 0.0276) and I² (0.732, 0.877), as printed; the Q-profile ones differ (added 2026-12-22)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
   'meta:knha': {
     verified: [
       {
@@ -1795,7 +1813,7 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Cheung (2015), section 7.5, Digman97 by random-effects TSSEM with acov = "individual": pooled correlations and τ² to the printed three digits, stage-2 loadings within 2e-4 and SEs within 1e-4, CFI .9911, RMSEA .0158, SRMR .0463 as printed, χ² 8.507 for 8.512, Q 2390 for 2381 (metaSEM 1.5 vs the book’s version) (added 2026-12-22)',
-        test: 'src/rengine/metasem.webr.test.ts',
+        test: 'src/rengine/cheung.webr.test.ts',
       },
     ],
   },

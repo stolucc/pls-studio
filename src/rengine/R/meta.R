@@ -104,9 +104,20 @@ ps_meta <- function(req_json, export = FALSE) {
   if (!(is.character(se_type) && length(se_type) == 1 && se_type %in% c("conditional", "full"))) {
     stop("Invalid standard-error type in the request.")
   }
-  full_se <- three_level && se_type == "full"
+  # Standard errors from the observed information of all parameters, variance components included, as metaSEM's
+  # meta() and meta3L() give them (Cheung 2015); metafor's own take the variance components as known.
+  full_se <- se_type == "full"
   if (full_se && method != "ML") {
-    stop("Standard errors from the full observed information are those of metaSEM's ML three-level model: choose ML.")
+    stop("Standard errors from the full observed information are those of metaSEM's ML models: choose ML.")
+  }
+  # The intervals of tau², tau, I² and H² of a two-level model: Q-profile (metafor's default) or profile likelihood
+  # (metaSEM's likelihood-based intervals, Cheung 2015).
+  het_ci <- req$heterogeneityCi %||% "QP"
+  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL"))) {
+    stop("Invalid heterogeneity interval type in the request.")
+  }
+  if (het_ci == "PL" && !(method %in% c("ML", "REML"))) {
+    stop("Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.")
   }
   if (full_se && knha) {
     stop("Standard errors from the full observed information come with z tests: turn the Knapp-Hartung adjustment off.")
@@ -194,7 +205,34 @@ ps_meta <- function(req_json, export = FALSE) {
       "# The meta-analytic model"
     },
     fit_line,
-    if (full_se) {
+    if (full_se && !three_level) {
+      c(
+        "# Standard errors from the observed information of all the parameters (the coefficients and tau²), as",
+        "# metaSEM's meta() gives them (Cheung 2015, ch. 4). metafor's own treat tau² as known.",
+        "full_information_se <- function(res, q) {  # q: the normal quantile of the confidence level",
+        "  X <- stats::model.matrix(res); y <- as.numeric(res$yi); v <- as.numeric(res$vi); p <- ncol(X)",
+        "  if (res$tau2 < 1e-8) stop(\"tau² is estimated at 0: its information is not defined, so these standard errors are not either.\")",
+        "  nll <- function(th) {",
+        "    w <- v + th[p + 1]",
+        "    r <- y - X %*% th[seq_len(p)]",
+        "    0.5 * (sum(log(w)) + sum(r^2 / w) + length(y) * log(2 * pi))",
+        "  }",
+        "  # (steps of 1e-5: tau² can be small, and optimHess's default 1e-3 is too coarse for it)",
+        "  th <- c(as.numeric(stats::coef(res)), res$tau2)",
+        "  H <- stats::optimHess(th, nll, control = list(ndeps = rep(1e-5, length(th))))",
+        "  se <- sqrt(diag(solve(H)))",
+        "  b <- as.numeric(stats::coef(res)); s <- se[seq_len(p)]; z <- b / s",
+        "  list(",
+        "    coefs = data.frame(estimate = b, se = s, zval = z, pval = 2 * stats::pnorm(-abs(z)), ci.lb = b - q * s, ci.ub = b + q * s,",
+        "      row.names = rownames(stats::coef(summary(res)))),",
+        "    tau2_se = se[p + 1]",
+        "  )",
+        "}",
+        sprintf("q <- stats::qnorm(1 - (1 - %s) / 2)", format(conf, digits = 17)),
+        "full <- full_information_se(res, q)"
+      )
+    },
+    if (full_se && three_level) {
       c(
         "# Standard errors from the observed information of all parameters (the coefficients and both variance",
         "# components), as metaSEM's three-level model gives them (Cheung 2015, ch. 6). metafor's own treat the",
@@ -231,8 +269,8 @@ ps_meta <- function(req_json, export = FALSE) {
             "# ... with the full-information standard error",
             "pooled$se <- full$coefs$se[1]",
             "pooled$ci.lb <- pooled$pred - q * pooled$se; pooled$ci.ub <- pooled$pred + q * pooled$se",
-            "pooled$pi.lb <- pooled$pred - q * sqrt(pooled$se^2 + sum(res$sigma2))",
-            "pooled$pi.ub <- pooled$pred + q * sqrt(pooled$se^2 + sum(res$sigma2))"
+            sprintf("pooled$pi.lb <- pooled$pred - q * sqrt(pooled$se^2 + %s)", if (three_level) "sum(res$sigma2)" else "res$tau2"),
+            sprintf("pooled$pi.ub <- pooled$pred + q * sqrt(pooled$se^2 + %s)", if (three_level) "sum(res$sigma2)" else "res$tau2")
           )
         },
         if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf),
@@ -245,7 +283,11 @@ ps_meta <- function(req_json, export = FALSE) {
       )
     },
     if (!three_level && method != "FE") {
-      "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
+      if (het_ci == "PL") {
+        "heterogeneity <- confint(res, type = \"PL\")  # confidence intervals of tau², tau, I² and H² (profile likelihood)"
+      } else {
+        "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
+      }
     }
   )
   bias_lines <- if (bias) {
@@ -355,7 +397,7 @@ ps_meta <- function(req_json, export = FALSE) {
     }
     list(
       tau2 = res$tau2,
-      tau2se = res$se.tau2,
+      tau2se = if (full_se) env$full$tau2_se else res$se.tau2,
       I2 = res$I2,
       H2 = res$H2,
       R2 = res$R2,
@@ -372,7 +414,8 @@ ps_meta <- function(req_json, export = FALSE) {
     k = res$k,
     studies = studies,
     coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
-    seType = if (three_level) se_type else NULL,
+    seType = if (three_level || full_se) se_type else NULL,
+    heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

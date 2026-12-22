@@ -14,6 +14,7 @@ import {
   metaColumns,
   metaRoles,
   type MetaEggerModel,
+  type MetaHeterogeneityCi,
   type MetaInput,
   type MetaSeType,
   type MetaTrimfillEstimator,
@@ -52,6 +53,8 @@ export interface MetaOptions {
   cluster: string;
   /** Three-level standard errors: metafor's (variances as known) or metaSEM's (full observed information). */
   seType: MetaSeType;
+  /** A two-level random-effects model's τ², τ, I² and H² intervals: Q-profile or profile likelihood. */
+  heterogeneityCi: MetaHeterogeneityCi;
   label: string;
   bias: boolean;
   /** Egger's test: metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
@@ -77,6 +80,8 @@ export const META_MODES = [
   'categorical',
   'threelevel',
   'threelevel:fullse',
+  'fullse',
+  'hetci:PL',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -200,9 +205,9 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           onChange={(cluster) => set({ ...o, cluster })}
         />
       </div>
-      {!twoLevel && (
+      {(!twoLevel || o.method === 'ML' || o.seType === 'full') && (
         <div className="field">
-          <label htmlFor="meta-se">Standard errors (three-level)</label>
+          <label htmlFor="meta-se">Standard errors</label>
           <select
             id="meta-se"
             value={o.seType}
@@ -211,6 +216,20 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           >
             <option value="conditional">Variance components taken as known (metafor)</option>
             <option value="full">Full observed information (metaSEM; Cheung 2015, ML)</option>
+          </select>
+        </div>
+      )}
+      {twoLevel && o.method !== 'FE' && (
+        <div className="field">
+          <label htmlFor="meta-hetci">Heterogeneity intervals</label>
+          <select
+            id="meta-hetci"
+            value={o.heterogeneityCi}
+            disabled={disabled}
+            onChange={(e) => set({ ...o, heterogeneityCi: e.target.value as MetaHeterogeneityCi })}
+          >
+            <option value="QP">Q-profile (metafor)</option>
+            <option value="PL">Profile likelihood (metaSEM; Cheung 2015, ML or REML)</option>
           </select>
         </div>
       )}
@@ -315,7 +334,7 @@ function modelText(r: MetaResult): string {
   const what = r.threeLevel ? `three-level ${model}` : model;
   const test = r.knha ? '; Knapp–Hartung t and F tests' : '';
   const se =
-    r.threeLevel && r.seType === 'full'
+    r.seType === 'full'
       ? '; standard errors from the observed information of all parameters, as metaSEM (Cheung 2015)'
       : '';
   return `${r.k} effect sizes, ${what}${test}${se} (${r.engine.package} ${r.engine.version}).`;
@@ -541,7 +560,7 @@ function MetaView({ r }: { r: Result }) {
         note={
           r.threeLevel
             ? 'Variance components of the three-level model and the share of the total variance at each level (multilevel I², Cheung 2014).'
-            : 'τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by the Q-profile method (confint).'
+            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
         }
       />
       {!moderated && <FunnelPlot r={r} pct={pct} />}
@@ -594,6 +613,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     categorical: [],
     cluster: '',
     seType: 'conditional',
+    heterogeneityCi: 'QP',
     label: '',
     bias: true,
     eggerModel: 'rma',
@@ -621,6 +641,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       categorical: names(raw.categorical).filter((m) => moderators.includes(m)),
       cluster: name(raw.cluster),
       seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
+      heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL'] as const, 'QP'),
       label: name(raw.label),
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
@@ -648,10 +669,19 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     if (o.cluster && o.method !== 'REML' && o.method !== 'ML') {
       return 'A three-level model is estimated by REML or ML: choose one of them.';
     }
-    if (o.cluster && o.seType === 'full' && o.method !== 'ML') {
-      return 'Standard errors from the full observed information are those of metaSEM’s ML three-level model: choose ML.';
+    if (o.seType === 'full' && o.method !== 'ML') {
+      return 'Standard errors from the full observed information are those of metaSEM’s ML models: choose ML.';
     }
-    if (o.cluster && o.seType === 'full' && o.knha) {
+    if (
+      !o.cluster &&
+      o.method !== 'FE' &&
+      o.heterogeneityCi === 'PL' &&
+      o.method !== 'ML' &&
+      o.method !== 'REML'
+    ) {
+      return 'Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.';
+    }
+    if (o.seType === 'full' && o.knha) {
       return 'Standard errors from the full observed information come with z tests: turn the Knapp–Hartung adjustment off.';
     }
     return missingColumns(ctx, metaColumns(metaInput(o, ctx)), 'Meta-analysis');

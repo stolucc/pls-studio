@@ -1332,6 +1332,7 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
     categorical: [],
     cluster: 'Cluster',
     seType: 'full',
+    heterogeneityCi: 'QP',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1368,6 +1369,58 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
   expect(c1.coefs[1].est).toBeCloseTo(m1.coefs[1].est, 6);
   expect(Math.abs(c1.coefs[1].se - m1.coefs[1].se)).toBeGreaterThan(0.001);
   // REML has no metaSEM counterpart for the coefficients: refused in words.
+  await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
+}, 900_000);
+
+// Cheung (2015), ch. 5.7 (BCG, metaSEM's meta() of the log odds ratios): ML with standard errors from the full observed
+// information, as metaSEM gives them: −0.74197 (SE 0.17863), τ² 0.30246 (SE 0.15663), Q = 163.2 on 12 df. metafor's
+// own standard errors (τ² taken as known) are 0.17795 and 0.15486. The trials from metadat's dat.bcg.
+it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard errors', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.bcg', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = {
+    names: ['tpos', 'tneg', 'cpos', 'cneg'],
+    cols: ['tpos', 'tneg', 'cpos', 'cneg'].map(num),
+  };
+  const base: MetaInput = {
+    measure: 'OR',
+    columns: { ai: 'tpos', bi: 'tneg', ci: 'cpos', di: 'cneg' },
+    varType: 'vi',
+    method: 'ML',
+    knha: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'full',
+    heterogeneityCi: 'QP',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const r = await metaR(d, base);
+  near('Cheung BCG estimate', r.coefs[0].est, -0.74197, 5e-6);
+  near('Cheung BCG SE (metaSEM)', r.coefs[0].se, 0.17863, 5e-6);
+  near('Cheung BCG CI low', r.coefs[0].ciLow, -1.09208, 5e-6);
+  near('Cheung BCG CI high', r.coefs[0].ciHigh, -0.39185, 5e-6);
+  near('Cheung BCG pooled SE', r.pooled!.se!, 0.17863, 5e-6);
+  near('Cheung BCG τ²', r.heterogeneity.tau2!, 0.30246, 5e-6);
+  near('Cheung BCG τ² SE (metaSEM)', r.heterogeneity.tau2se!, 0.15663, 5e-6);
+  near('Cheung BCG Q', r.Q!, 163.2, 0.05);
+  expect(r.Qdf).toBe(12);
+  const metafor = await metaR(d, { ...base, seType: 'conditional' });
+  near('BCG SE, τ² as known (metafor)', metafor.coefs[0].se, 0.17795, 5e-6);
+  near('BCG τ² SE (metafor)', metafor.heterogeneity.tau2se!, 0.15486, 5e-6);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('full <- full_information_se(res, q)');
+  // REML has no metaSEM counterpart for these standard errors: refused in words
   await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
 }, 900_000);
 
@@ -1415,6 +1468,7 @@ it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted 
     categorical: [],
     cluster: '',
     seType: 'conditional',
+    heterogeneityCi: 'QP',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1465,6 +1519,7 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
     categorical: [],
     cluster: '',
     seType: 'conditional',
+    heterogeneityCi: 'QP',
     label: '',
     bias: true,
     eggerModel: 'lm',

@@ -882,6 +882,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::Duval & Tweedie (2000)',
     ],
   },
+  'meta:fullse': {
+    title: 'Two-level ML with standard errors from the full observed information (metaSEM)',
+    features: [
+      'rengine/textbook::Cheung (2015): the BCG log odds ratios',
+      'rengine/cheung::Cheung (2015): the Meta-analysis card',
+    ],
+  },
+  'meta:hetci:PL': {
+    title: 'Profile-likelihood intervals of τ² and I²',
+    features: ['rengine/cheung::Cheung (2015): the Meta-analysis card'],
+  },
   'meta:bias:egger:lm': {
     title: 'Egger’s test as Egger et al. (1997) ran it (weighted regression)',
     features: ['rengine/textbook::Duval & Tweedie (2000)'],
@@ -1190,12 +1201,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   metasem: {},
   'metasem:REM': {
     title: 'Random-effects TSSEM',
-    features: ['rengine/metasem::random effects'],
+    features: ['rengine/metasem::random effects', 'rengine/cheung::Cheung (2015): Digman97'],
     note: 'Cheung (2015) ran metaSEM before 1.2, whose random-effects stage 1 took each study’s sampling covariances from its own correlations; the card’s “Sampling covariances” option offers that (acov = "individual") next to metaSEM’s current default (“weighted”), which does not give the printed numbers (Q 1220 for 2381).',
   },
   'metasem:FEM': {
     title: 'Fixed-effects TSSEM',
-    features: ['rengine/metasem::fixed effects'],
+    features: ['rengine/metasem::fixed effects', 'rengine/cheung::Cheung (2015): Digman97'],
     note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is between metaSEM versions.',
   },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
