@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, it } from 'vitest';
 import { findEstimate } from '../../analyses/twin';
-import { panelPreset, type ExamplePanel } from '../packages';
+import { examplePanels, panelPreset, type ExamplePanel } from '../packages';
 import type { TwinComponent, TwinResult } from '../../rengine/twin';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near, same } from '../../validation/record';
@@ -125,8 +125,12 @@ function againstOpenMx(r: TwinResult, ref: RefModel) {
 
 async function cards() {
   const opened = await open('openmx-twindata-ace', 'Twin models (ACE, ADE)', ['stats']);
-  const runPanel = async (p: ExamplePanel) => {
-    const options = opened.t.parseOptions({ ...opened.t.defaults(opened.ctx), ...panelPreset(p) })!;
+  const runPanel = async (p: ExamplePanel, more: Record<string, unknown> = {}) => {
+    const options = opened.t.parseOptions({
+      ...opened.t.defaults(opened.ctx),
+      ...panelPreset(p),
+      ...more,
+    })!;
     return (await opened.t.run(options as never, opened.ctx, () => {})) as TwinResult;
   };
   return { opened, runPanel };
@@ -189,3 +193,21 @@ it('openmx-twindata-ace: the ADE model of BMI with age on the means, as OpenMx g
   const r = await runPanel(opened.ex.morePanels![1]);
   againstOpenMx(r, REF.ade);
 }, 600_000);
+
+it('openmx-twindata-ace: the interval level and the intervals switch reach the profile intervals', async () => {
+  const { opened, runPanel } = await cards();
+  const [panel] = examplePanels(opened.ex);
+  const at95 = await runPanel(panel, { level: 0.95 });
+  const at90 = await runPanel(panel, { level: 0.9 });
+  const none = await runPanel(panel, { intervals: false });
+  const a = (r: TwinResult) => findEstimate(r, 'proportion', 'A', r.traits[0])!;
+  same('A of BMI: the same estimate at both levels', a(at90).est!, a(at95).est!);
+  same('90% lower limit above the 95% one', String(a(at90).lower! > a(at95).lower!), 'true');
+  same('90% upper limit below the 95% one', String(a(at90).upper! < a(at95).upper!), 'true');
+  same(
+    'no intervals when switched off',
+    String(a(none).lower === null && a(none).upper === null),
+    'true',
+  );
+  same('estimate without intervals', a(none).est!, a(at95).est!);
+}, 900_000);
