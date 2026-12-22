@@ -1528,6 +1528,43 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:ci:delong': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1982), Radiology 143: 29–36, Table I (109 CT images rated 1–5), as Stata’s roctab manual prints it for hanley.dta: ROC area .8932, DeLong’s standard error .0307 and 95% interval .83295–.95339 (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:ci:hanley': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1982), the worked example of Table I: standard error .032; Stata’s roctab, option hanley: .0320. Q1 and Q2 are counted from the data as in the paper’s Table II (tied ratings as there), giving .031990; the paper’s approximations Q1 = A/(2 − A), Q2 = 2A²/(1 + A) give .0325 and are not used (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
+  },
+  'roc:cutpoint:youden': {
+    verified: [
+      {
+        citation:
+          'Stata’s roctab detail table for Hanley & McNeil’s Table I: every cut-point’s sensitivity and specificity; Youden’s J is largest at rating ≥ 4 (86.27%, 77.59%) (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:cutpoint:closest.topleft': {
+    verified: [
+      {
+        citation:
+          'Stata’s roctab detail table for Hanley & McNeil’s Table I: the point closest to the top-left corner is rating ≥ 4 (86.27%, 77.59%), from the printed sensitivities and specificities (added 2026-12-21)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'reliability:blandaltman': {
     verified: [
       {

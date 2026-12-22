@@ -529,7 +529,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     title: 'Printed textbook and documented worked examples',
     method: 'Basic statistics',
     level: 'published',
-    packages: ['stats', 'psych', 'irr', 'ivreg'],
+    packages: ['stats', 'psych', 'irr', 'ivreg', 'pROC'],
     sources: [
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
@@ -542,6 +542,11 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
           'Heiss (2020), Using R for Introductory Econometrics, 2nd ed., ch. 15: Wooldridge’s Examples 15.1, 15.5 and 15.8',
       },
       { label: 'Tabachnick & Fidell (2013), Using Multivariate Statistics, 6th ed., Table 4.8' },
+      {
+        label:
+          'Hanley & McNeil (1982), Radiology 143: 29–36, Table I and the worked standard error',
+      },
+      { label: 'Stata Base Reference Manual, roctab, Examples 1–3 (hanley.dta)' },
     ],
   },
   'rengine/barcomb': {

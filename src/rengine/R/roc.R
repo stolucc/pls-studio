@@ -44,7 +44,7 @@ ps_roc <- function(req_json, export = FALSE) {
   direction <- req$direction %||% "auto"
   if (!direction %in% c("auto", "<", ">")) stop("Invalid direction in the request.")
   ci_method <- req$ciMethod %||% "delong"
-  if (!ci_method %in% c("delong", "bootstrap")) stop("Invalid interval method in the request.")
+  if (!ci_method %in% c("delong", "bootstrap", "hanley")) stop("Invalid interval method in the request.")
   boot_n <- as.integer(ps_number(req$bootN %||% 2000, "number of bootstrap samples"))
   if (boot_n < 100 || boot_n > 1e5) stop("Invalid number of bootstrap samples in the request.")
   seed <- as.integer(ps_number(req$seed %||% 1, "seed"))
@@ -94,6 +94,28 @@ ps_roc <- function(req_json, export = FALSE) {
   same_dir <- "curve$direction"
   ci_line <- if (ci_method == "delong") {
     sprintf("auc_ci <- ci.auc(curve, conf.level = %s, method = \"delong\")", ps_num(conf))
+  } else if (ci_method == "hanley") {
+    c(
+      "# Hanley & McNeil (1982): the AUC's standard error, with Q1 and Q2 counted from the data as in their",
+      "# Table II (tied pairs counted as there), and the asymptotic normal interval",
+      "A <- as.numeric(curve$auc)",
+      "n_cases <- length(curve$cases)",
+      "n_controls <- length(curve$controls)",
+      "# Scores turned so that cases score higher than controls",
+      "turn <- if (curve$direction == \">\") -1 else 1",
+      "case_scores <- turn * curve$cases",
+      "control_scores <- turn * curve$controls",
+      "# Q1: the chance that two random cases both score above one random control",
+      "cases_above <- vapply(control_scores, function(s) sum(case_scores > s), numeric(1))",
+      "cases_tied <- vapply(control_scores, function(s) sum(case_scores == s), numeric(1))",
+      "Q1 <- sum(cases_above^2 + cases_above * cases_tied + cases_tied^2 / 3) / (n_cases^2 * n_controls)",
+      "# Q2: the chance that one random case scores above two random controls",
+      "controls_below <- vapply(case_scores, function(s) sum(control_scores < s), numeric(1))",
+      "controls_tied <- vapply(case_scores, function(s) sum(control_scores == s), numeric(1))",
+      "Q2 <- sum(controls_below^2 + controls_below * controls_tied + controls_tied^2 / 3) / (n_controls^2 * n_cases)",
+      "hanley_se <- sqrt((A * (1 - A) + (n_cases - 1) * (Q1 - A^2) + (n_controls - 1) * (Q2 - A^2)) / (n_cases * n_controls))",
+      sprintf("auc_ci <- A + c(-1, 0, 1) * qnorm(1 - (1 - %s) / 2) * hanley_se", ps_num(conf))
+    )
   } else {
     c(
       sprintf("set.seed(%d)", seed),
@@ -172,7 +194,11 @@ ps_roc <- function(req_json, export = FALSE) {
     "# The ROC curve",
     sprintf("curve <- %s", roc_call("", x, encodeString(if (source == "logistic") "<" else direction, quote = '"'))),
     ci_line,
-    "auc_se <- sqrt(pROC::var(curve))  # DeLong's standard error of the AUC",
+    if (ci_method == "hanley") {
+      "auc_se <- hanley_se"
+    } else {
+      "auc_se <- sqrt(pROC::var(curve))  # DeLong's standard error of the AUC"
+    },
     sprintf(
       "best <- coords(curve, \"best\", best.method = \"%s\", ret = c(\"threshold\", \"sensitivity\", \"specificity\", \"ppv\", \"npv\", \"accuracy\"), transpose = FALSE)",
       best_method

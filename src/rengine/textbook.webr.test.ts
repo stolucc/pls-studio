@@ -13,6 +13,7 @@ import { rCall } from './bridge';
 import { endoR, type EndoInput } from './endo';
 import { regressionR, regressionScriptR, type RegressionInput } from './regression';
 import { screenR } from './screen';
+import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -327,4 +328,86 @@ it('the Screening card’s Mahalanobis distances reproduce Tabachnick & Fidell, 
     .slice(0, 2)
     .map((x) => subno[x.row - 1]);
   expect(top2).toEqual([137, 262]);
+}, 600_000);
+
+// Hanley & McNeil (1982), Radiology 143: 29–36, Table I: 109 CT images rated 1 (definitely normal) to 5 (definitely
+// abnormal), 58 normal (33, 6, 6, 11, 2) and 51 abnormal (3, 2, 2, 11, 33); W = .893. Stata's roctab manual runs the
+// same data (hanley.dta): ROC area .8932, DeLong et al. (1988) standard error .0307, asymptotic normal 95% interval
+// .83295 to .95339, Hanley & McNeil's standard error .0320 (option hanley), and the sensitivity and specificity at each cut-point (rating ≥ 2: 94.12%, 56.90%; ≥ 4: 86.27%,
+// 77.59%; ≥ 5: 64.71%, 96.55%).
+it('ROC area, DeLong interval and cut-points reproduce Hanley & McNeil’s CT ratings as Stata’s roctab prints them', async () => {
+  const normal = [33, 6, 6, 11, 2];
+  const abnormal = [3, 2, 2, 11, 33];
+  const disease: number[] = [];
+  const rating: number[] = [];
+  const add = (counts: number[], d: number) =>
+    counts.forEach((k, i) => {
+      for (let j = 0; j < k; j++) {
+        disease.push(d);
+        rating.push(i + 1);
+      }
+    });
+  add(normal, 0);
+  add(abnormal, 1);
+  const input: RocInput = {
+    response: 'disease',
+    positive: 1,
+    source: 'column',
+    predictor: 'rating',
+    predictors: [],
+    direction: '<',
+    ciMethod: 'delong',
+    bootN: 2000,
+    cutpoint: 'youden',
+    compare: 'none',
+    predictor2: '',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  const r = await rocR(
+    data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }),
+    input,
+  );
+  expect([r.n, r.cases, r.controls]).toEqual([109, 51, 58]);
+  near('ROC area', r.auc, 0.8932, 0.00005);
+  near('DeLong SE', r.aucSe, 0.0307, 0.00005);
+  near('95% CI low', r.aucCi.low, 0.83295, 0.000005);
+  near('95% CI high', r.aucCi.high, 0.95339, 0.000005);
+  // Stata's detail table: each cut-point "rating ≥ k" is a point of the curve.
+  const STATA: [number, number][] = [
+    [0.9412, 0.569],
+    [0.902, 0.6724],
+    [0.8627, 0.7759],
+    [0.6471, 0.9655],
+  ];
+  for (const [sens, spec] of STATA) {
+    const i = r.curve.tpr.findIndex(
+      (t, k) => Math.abs(t - sens) < 0.00005 && Math.abs(1 - r.curve.fpr[k] - spec) < 0.00005,
+    );
+    expect(i, `curve point ${sens}, ${spec}`).toBeGreaterThanOrEqual(0);
+  }
+  // Stata's hanley option: Hanley & McNeil's own standard error, .0320 (the paper's worked example: .032;
+  // Q1 and Q2 counted from Table I as in their Table II give .031990).
+  const hm = await rocR(
+    data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }),
+    { ...input, ciMethod: 'hanley' },
+  );
+  near('Hanley & McNeil SE', hm.aucSe, 0.032, 0.00005);
+  near('Hanley & McNeil CI low', hm.aucCi.low, hm.auc - 1.959964 * hm.aucSe, 1e-6);
+  // Youden's J is largest at rating ≥ 4 (.8627 + .7759 − 1), as it is for the point closest to the top left.
+  for (const cutpoint of ['youden', 'closest.topleft'] as const) {
+    const b = (
+      await rocR(data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }), {
+        ...input,
+        cutpoint,
+      })
+    ).best;
+    expect(b).toHaveLength(1);
+    near(`${cutpoint} sensitivity`, b[0].sensitivity, 0.8627, 0.00005);
+    near(`${cutpoint} specificity`, b[0].specificity, 0.7759, 0.00005);
+    expect(b[0].threshold).toBeGreaterThan(3);
+    expect(b[0].threshold).toBeLessThan(4);
+  }
 }, 600_000);

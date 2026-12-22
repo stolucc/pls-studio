@@ -848,7 +848,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   roc: ex('proc-asah'),
   'roc:ci:delong': {
     title: 'AUC with DeLong’s interval',
-    features: ['rengine/roc::ROC curve of s100b'],
+    features: [
+      'rengine/roc::ROC curve of s100b',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
+  },
+  'roc:ci:hanley': {
+    title: 'AUC with Hanley & McNeil’s standard error',
+    features: ['rengine/textbook::ROC area, DeLong interval and cut-points'],
   },
   'roc:ci:bootstrap': {
     title: 'AUC with a bootstrap interval',
@@ -868,11 +875,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:cutpoint:youden': {
     title: 'Best cut-point by Youden’s J',
-    features: ['rengine/roc::Youden cut-point'],
+    features: [
+      'rengine/roc::Youden cut-point',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
   },
   'roc:cutpoint:closest.topleft': {
     title: 'Best cut-point closest to the top-left corner',
-    features: ['rengine/roc::closest to the top-left'],
+    features: [
+      'rengine/roc::closest to the top-left',
+      'rengine/textbook::ROC area, DeLong interval and cut-points',
+    ],
   },
   'roc:compare:paired': {
     title: 'DeLong’s paired test of two predictors',

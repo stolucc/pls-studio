@@ -63,6 +63,8 @@ describe('the ROC card', () => {
       positive: 2,
       ciMethod: 'bootstrap',
     });
+    expect(roc.parseOptions({ ciMethod: 'hanley' })).toMatchObject({ ciMethod: 'hanley' });
+    expect(roc.parseOptions({ ciMethod: 'bamber' })).toMatchObject({ ciMethod: 'delong' });
     expect(roc.parseOptions(7)).toBeNull();
   });
 
@@ -91,6 +93,7 @@ describe('the ROC card', () => {
     const fp = roc.fingerprint(base, ctx);
     expect(roc.fingerprint({ ...base, predictor: 'wfns' }, ctx)).not.toBe(fp);
     expect(roc.fingerprint({ ...base, ciMethod: 'bootstrap' }, ctx)).not.toBe(fp);
+    expect(roc.fingerprint({ ...base, ciMethod: 'hanley' }, ctx)).not.toBe(fp);
     const seeded = { ...ctx, settings: { ...DEFAULT_SETTINGS, seed: 99 } };
     expect(roc.fingerprint(base, seeded)).not.toBe(fp);
     expect(roc.summary({ ...base, compare: 'paired', predictor2: 'wfns', pauc: true })).toBe(
