@@ -14,6 +14,7 @@ import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { DATA_CACHE, exampleTestData, remoteTestData } from '../examples/testData';
 import { psemR, type PsemInput, type PsemStructure } from './psem';
+import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
 import { estimateCbLavaan } from './lavaan';
@@ -1697,3 +1698,78 @@ it.skipIf(!existsSync(KELP_FILE))(
   },
   600_000,
 );
+
+// Kenny, Kashy & Cook (2006), Dyadic Data Analysis, ch. 7: the fictitious roommates of Table 7.1 (20 dyads,
+// housework H and satisfaction S of each roommate), the APIM of indistinguishable dyads.
+// Multilevel (pp. 159–162): SPSS's MIXED with COVTYPE(CS), Table 7.3: intercept 4.7909782 (SE .6386893, df 18),
+// actor −.5908267 and partner .8877726 (SE .2493903, df 36.998, t −2.369 and 3.560, CI −1.0961402 to −.0855131 and
+// .3824590 to 1.3930861), CS covariance .9476986, residual 1.6529797; SAS's −2 RLL 148.4 (Table 7.2); pseudo R² .196
+// and the partial intraclass correlation .36 (p. 160).
+// SEM (pp. 168–169): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
+// and partner effects equal too. Both are lavaan's ML χ² times (N − 1) / N (the book's program: the χ² on N − 1);
+// the book's difference χ²′(1) = 12.06 does not follow from its own 22.97 − 10.83 = 12.14.
+const ROOMMATES = {
+  H1: [
+    1.2, 4.3, 0.4, 0.3, 3.2, 1.1, 2.0, 0.4, 0.3, 3.2, 0.8, 2.3, 1.0, 2.5, 2.0, 1.8, 4.3, 1.0, 2.5,
+    1.0,
+  ],
+  H2: [
+    0.6, 2.3, 0.6, 0.5, 1.0, 0.8, 1.5, 1.6, 0.5, 2.0, 2.1, 2.5, 2.0, 1.5, 0.5, 2.6, 2.0, 2.0, 2.5,
+    0.5,
+  ],
+  S1: [6, 5, 3, 6, 2, 3, 5, 7, 3, 5, 8, 5, 4, 6, 5, 7, 2, 4, 6, 3],
+  S2: [7, 9, 4, 8, 6, 8, 7, 4, 3, 8, 5, 7, 6, 7, 6, 4, 4, 4, 5, 4],
+};
+const roommates = (): Dataset => ({
+  names: Object.keys(ROOMMATES),
+  cols: Object.values(ROOMMATES).map((v) => Float64Array.from(v)),
+});
+const ROOMMATE_INPUT: ApimInput = {
+  x1: ['H1'],
+  x2: ['H2'],
+  y1: ['S1'],
+  y2: ['S2'],
+  dyads: 'indistinguishable',
+  estimator: 'ML',
+  missing: 'casewise',
+};
+
+it('Kenny, Kashy & Cook (2006): the roommates’ APIM as a multilevel model equals SPSS’s Table 7.3', async () => {
+  const r = await apimR(roommates(), { ...ROOMMATE_INPUT, estimation: 'mlm' });
+  const m = r.mlm!;
+  expect(r.n).toBe(20);
+  near('intercept', m.intercept.est!, 4.7909782, 1e-6);
+  near('intercept SE', m.intercept.se!, 0.6386893, 1e-6);
+  near('intercept df', m.intercept.df!, 18, 1e-3);
+  const [a, p] = m.effects;
+  near('actor', a.est!, -0.5908267, 1e-6);
+  near('partner', p.est!, 0.8877726, 1e-6);
+  near('actor SE', a.se!, 0.2493903, 1e-6);
+  near('partner SE', p.se!, 0.2493903, 1e-6);
+  near('Satterthwaite df', a.df!, 36.998, 5e-4);
+  near('partner df', p.df!, 36.998, 5e-4);
+  near('actor t', a.t!, -2.369, 5e-4);
+  near('partner t', p.t!, 3.56, 5e-4);
+  near('actor CI low', a.low!, -1.0961402, 1e-6);
+  near('actor CI high', a.high!, -0.0855131, 1e-6);
+  near('partner CI low', p.low!, 0.382459, 1e-6);
+  near('partner CI high', p.high!, 1.3930861, 1e-6);
+  near('CS covariance', m.cs!, 0.9476986, 1e-6);
+  near('residual', m.residual!, 1.6529797, 1e-6);
+  near('-2 RLL', m.remlDeviance!, 148.4, 0.05);
+  // (the book's .196 is 1 − (0.948 + 1.653) / (.262 + 2.975) from rounded components; unrounded .19654)
+  near('pseudo R²', m.pseudoR2!, 0.196, 1e-3);
+  near('partial ICC', m.icc!, 0.36, 5e-3);
+}, 600_000);
+
+it('Kenny, Kashy & Cook (2006): the roommates’ SEM χ² values, and the test of equal actor and partner effects', async () => {
+  const r = await apimR(roommates(), ROOMMATE_INPUT);
+  const N = 20;
+  const book = (x: number) => (x * (N - 1)) / N;
+  expect(r.indistFit.df).toBe(6);
+  near('χ²(6) on N − 1', book(r.indistFit.chisq!), 10.83, 0.005);
+  expect(r.equalTest.dfDiff).toBe(1);
+  near('χ²(7) on N − 1', book(r.indistFit.chisq! + r.equalTest.chisqDiff!), 22.97, 0.005);
+  near('actor (ML)', r.effects[0].est!, -0.591, 5e-4);
+  near('partner (ML)', r.effects[1].est!, 0.888, 5e-4);
+}, 600_000);

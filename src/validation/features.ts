@@ -268,12 +268,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     script('hypotheses.R', 'direct restriktor::goric, semTools::goricaSEM and bain::bain calls'),
   ),
   'rengine/apim': native(
-    'Dyadic APIM: distinguishable and indistinguishable dyads, k, test of distinguishability',
+    'Dyadic APIM: distinguishable and indistinguishable dyads, k, tests of distinguishability and equal effects, multilevel',
     'CB-SEM',
-    ['lavaan'],
+    ['lavaan', 'nlme'],
     script(
       'apim.R',
-      'dySEM 1.4.1 scriptAPIM syntax and hand-written lavaan syntax (Kenny, Kashy & Cook 2006)',
+      'dySEM 1.4.1 scriptAPIM syntax and hand-written lavaan syntax (Kenny, Kashy & Cook 2006); gls and lmerTest for the multilevel model',
     ),
   ),
   'rengine/inequality': native(
@@ -564,6 +564,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'nlme',
     ],
     sources: [
+      {
+        label:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, ch. 7: the roommates of Table 7.1 (Tables 7.2–7.3; pp. 168–169)',
+      },
       {
         label:
           'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, the kelp-forest piecewise SEM with random intercepts (nlme), Supporting Information Appendix S2',

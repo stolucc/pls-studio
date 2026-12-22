@@ -28,6 +28,7 @@ const O: ApimOptions = {
   y1: ['y1'],
   y2: ['y2'],
   dyads: 'distinguishable',
+  estimation: 'sem',
   bootstrap: false,
 };
 
@@ -56,7 +57,17 @@ describe('the APIM card', () => {
         dyads: 'twins',
         bootstrap: 1,
       }),
-    ).toEqual({ x1: ['a'], x2: [], y1: [], y2: ['d'], dyads: 'distinguishable', bootstrap: false });
+    ).toEqual({
+      x1: ['a'],
+      x2: [],
+      y1: [],
+      y2: ['d'],
+      dyads: 'distinguishable',
+      estimation: 'sem',
+      bootstrap: false,
+    });
+    expect(ap.parseOptions({ estimation: 'mlm' })!.estimation).toBe('mlm');
+    expect(ap.parseOptions({ estimation: 'gee' })!.estimation).toBe('sem');
     expect(ap.parseOptions({ dyads: 'indistinguishable', bootstrap: true })).toMatchObject({
       dyads: 'indistinguishable',
       bootstrap: true,
@@ -107,10 +118,90 @@ describe('the APIM card', () => {
     expect(ap.summary({ ...O, bootstrap: true })).toBe('distinguishable dyads, bootstrap');
   });
 
+  it('runs the multilevel estimation for indistinguishable dyads with observed X and Y only', () => {
+    const m = { ...O, dyads: 'indistinguishable' as const, estimation: 'mlm' as const };
+    expect(ap.blocked(m, ctx())).toBeNull();
+    expect(apimInput(m, ctx()).estimation).toBe('mlm');
+    expect(apimInput({ ...O, dyads: 'indistinguishable' }, ctx()).estimation).toBeUndefined();
+    expect(ap.blocked({ ...m, dyads: 'distinguishable' }, ctx())).toMatch(
+      /for indistinguishable dyads/,
+    );
+    expect(
+      ap.blocked({ ...m, x1: ['x1', 'y1'], x2: ['x2', 'y2'], y1: ['a'], y2: ['b'] }, ctx()),
+    ).toMatch(/observed X and Y/);
+    expect(ap.blocked(m, ctx({ settings: { ...DEFAULT_SETTINGS, missing: 'fiml' } }))).toMatch(
+      /complete dyads/,
+    );
+    expect(ap.blocked({ ...m, bootstrap: true }, ctx())).toMatch(/option of the SEM APIM/);
+    expect(ap.fingerprint(m, ctx())).not.toBe(ap.fingerprint({ ...m, estimation: 'sem' }, ctx()));
+    expect(ap.summary(m)).toBe('indistinguishable dyads, multilevel');
+  });
+
+  it('shows the multilevel effects with Satterthwaite’s degrees of freedom and the covariance parameters', () => {
+    const fx = (label: string, v: number) => ({
+      label,
+      est: v,
+      se: 0.25,
+      df: 36.998,
+      t: v / 0.25,
+      p: 0.02,
+      low: v - 0.5,
+      high: v + 0.5,
+    });
+    const nofit = { chisq: null, df: null, pvalue: null, cfi: null, rmsea: null, srmr: null };
+    const r: ApimResult = {
+      n: 20,
+      dyads: 'indistinguishable',
+      estimation: 'mlm',
+      mlm: {
+        intercept: fx('intercept', 4.79),
+        effects: [fx('a', -0.59), fx('p', 0.89)],
+        k: { est: -1.5, se: 0.75, low: -2.97, high: -0.03 },
+        cs: 0.9477,
+        residual: 1.653,
+        icc: 0.364,
+        pseudoR2: 0.197,
+        remlDeviance: 148.36,
+      },
+      latent: { x: false, y: false },
+      effects: [],
+      k: [],
+      xCor: { est: null, se: null, p: null, std: null },
+      yCor: { est: null, se: null, p: null, std: null },
+      fit: nofit,
+      distFit: nofit,
+      indistFit: nofit,
+      test: { chisqDiff: null, dfDiff: null, p: null, scaled: false },
+      equalTest: { chisqDiff: null, dfDiff: null, p: null, scaled: false },
+      level: 0.95,
+      boot: 0,
+      warnings: [],
+      engine: { package: 'nlme', version: '3.1-168' },
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => root.render(<ap.View result={r} options={O} current />));
+    const t = host.textContent!;
+    for (const s of [
+      'Actor and partner effects (indistinguishable dyads, multilevel)',
+      'Satterthwaite',
+      '37.00',
+      'Compound symmetry covariance (CS)',
+      'Partial intraclass correlation',
+      '40 persons',
+    ])
+      expect(t, s).toContain(s);
+    expect(t).not.toContain('Test of distinguishability');
+    act(() => root.unmount());
+    host.remove();
+  });
+
   it('shows the effects, k with its patterns, nonindependence and the test of distinguishability', () => {
     const r: ApimResult = {
       n: 100,
       dyads: 'indistinguishable',
+      estimation: 'sem',
       latent: { x: false, y: true },
       effects: [est('a', 0.5), est('p', 0.4)],
       k: [{ ...est('k', 0.8), bootLow: 0.3, bootHigh: 1.2 }],
@@ -120,6 +211,7 @@ describe('the APIM card', () => {
       distFit: { ...fit, chisq: 0, df: 0 },
       indistFit: fit,
       test: { chisqDiff: 10, dfDiff: 6, p: 0.12, scaled: false },
+      equalTest: { chisqDiff: 12.78, dfDiff: 1, p: 0.0004, scaled: false },
       level: 0.95,
       boot: 1000,
       warnings: [],
@@ -138,6 +230,9 @@ describe('the APIM card', () => {
       'Y1 ↔ Y2 (residuals)',
       'Test of distinguishability',
       'Not significant',
+      'Are the actor and partner effects equal?',
+      'a = p',
+      '12.78',
     ])
       expect(t, s).toContain(s);
     expect(t).not.toContain('actor-only (k = 0)');

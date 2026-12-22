@@ -1,11 +1,20 @@
 // The dyadic actor-partner interdependence model (APIM; Kenny, Kashy & Cook 2006) as an analysis card:
 // each member's X and Y from the data (one column, or the items of a latent variable), distinguishable
 // or indistinguishable dyads, actor and partner effects, k = partner / actor with its intervals, and the
-// omnibus test of distinguishability (lavaan). "Draw on canvas" puts the same model on the Model tab.
+// omnibus test of distinguishability (lavaan); for indistinguishable dyads also the multilevel model of the
+// pairwise data (nlme: compound symmetry, REML, Satterthwaite's degrees of freedom). "Draw on canvas" puts the same model on the Model tab.
 
 import { fmt } from '../format';
 import { apimModel, apimRolesError } from '../model/apim';
-import type { ApimEstimate, ApimInput, ApimResult, Dyads } from '../rengine/apim';
+import type {
+  ApimEstimate,
+  ApimEstimation,
+  ApimInput,
+  ApimMlm,
+  ApimMlmEstimate,
+  ApimResult,
+  Dyads,
+} from '../rengine/apim';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { confirmDialog } from '../components/Overlays';
 import { c, pCell, Table, type Row } from '../components/results/Table';
@@ -29,18 +38,38 @@ export interface ApimOptions {
   y1: string[];
   y2: string[];
   dyads: Dyads;
+  /** SEM (lavaan) or, for indistinguishable dyads with observed X and Y, the multilevel model. */
+  estimation: ApimEstimation;
   /** Percentile bootstrap intervals (samples and seed from the Model settings). */
   bootstrap: boolean;
 }
 
 /** The statistically distinct modes (validation/cards.ts). */
-export const APIM_MODES: readonly Dyads[] = ['distinguishable', 'indistinguishable'];
+export const APIM_MODES = ['distinguishable', 'indistinguishable', 'mlm'] as const;
+const DYAD_IDS: readonly Dyads[] = ['distinguishable', 'indistinguishable'];
+const ESTIMATION = [
+  ['sem', 'SEM (lavaan)'],
+  ['mlm', 'Multilevel (compound symmetry, REML)'],
+] as const;
 const DYADS = [
   ['distinguishable', 'Distinguishable'],
   ['indistinguishable', 'Indistinguishable'],
 ] as const;
 
 const columnsOf = (o: ApimOptions) => [...o.x1, ...o.x2, ...o.y1, ...o.y2];
+
+/** Why the multilevel estimation cannot run with these options, or null. */
+function mlmError(o: ApimOptions, ctx: Pick<AnalysisCtx, 'settings'>): string | null {
+  if (o.estimation !== 'mlm') return null;
+  if (o.dyads !== 'indistinguishable')
+    return 'The multilevel APIM is for indistinguishable dyads: choose SEM for distinguishable dyads.';
+  if ([o.x1, o.x2, o.y1, o.y2].some((v) => v.length > 1))
+    return 'The multilevel APIM takes observed X and Y (one column each): choose SEM for latent variables.';
+  if (ctx.settings.missing === 'fiml')
+    return 'The multilevel APIM uses the complete dyads: choose casewise deletion in the Model settings, or SEM for FIML.';
+  if (o.bootstrap) return 'Bootstrap intervals are an option of the SEM APIM.';
+  return null;
+}
 
 /** The request: the estimator and missing values from the Model settings (FIML, else casewise). */
 export function apimInput(o: ApimOptions, ctx: Pick<AnalysisCtx, 'settings'>): ApimInput {
@@ -54,6 +83,7 @@ export function apimInput(o: ApimOptions, ctx: Pick<AnalysisCtx, 'settings'>): A
     estimator: s.estimator === 'MLR' ? 'MLR' : 'ML',
     missing: s.missing === 'fiml' ? 'fiml' : 'casewise',
   };
+  if (o.estimation === 'mlm') input.estimation = 'mlm';
   if (o.bootstrap) {
     const samples = Math.max(50, Math.min(100000, Math.floor(s.bootSamples)));
     input.boot = { samples, seed: s.seed, level: s.confidence };
@@ -98,7 +128,57 @@ function fitText(f: ApimResult['fit'], scaled: boolean) {
   return parts.join(', ');
 }
 
+function MlmView({ r, m }: { r: ApimResult; m: ApimMlm }) {
+  const pct = Math.round(r.level * 100);
+  const ci = (lo: number | null, hi: number | null) =>
+    c(lo === null || hi === null ? null : `[${fmt(lo, 3)}, ${fmt(hi, 3)}]`);
+  const row = (e: ApimMlmEstimate, name: string): Row => [
+    c(name),
+    c(e.est),
+    c(e.se),
+    c(e.df, '', 2),
+    c(e.t, undefined, 2),
+    pCell(e.p),
+    ci(e.low, e.high),
+  ];
+  return (
+    <div className="tables">
+      <Table
+        title="Actor and partner effects (indistinguishable dyads, multilevel)"
+        file="apim-mlm-effects"
+        columns={['Effect', 'Estimate', 'Std. error', 'df', 't', 'p', `${pct}% CI`]}
+        rows={[
+          row(m.intercept, 'Intercept'),
+          ...m.effects.map((e) => row(e, EFFECT_NAMES[e.label] ?? e.label)),
+        ]}
+        note={`N = ${r.n} dyads, ${2 * r.n} persons (the pairwise data: each person’s own X as the actor and the other member’s X as the partner predictor). The members’ errors correlate by compound symmetry, by REML (nlme’s gls); the t tests use Satterthwaite’s degrees of freedom, as SAS’s PROC MIXED (DDFM=SATTERTH) and SPSS’s MIXED (Kenny et al. 2006, pp. 158–162).`}
+      />
+      <Table
+        title="k: partner relative to actor effect"
+        file="apim-mlm-k"
+        columns={['Ratio', 'k', 'Std. error', `${pct}% CI (delta)`]}
+        rows={[[c('k = p / a'), c(m.k.est), c(m.k.se), ci(m.k.low, m.k.high)]]}
+        note="Kenny & Ledermann (2010): k = 1 a couple pattern, k = 0 actor-only, k = −1 a contrast pattern. The delta-method interval assumes k is normally distributed, which a ratio rarely is: the SEM estimation offers a percentile bootstrap."
+      />
+      <Table
+        title="Covariance parameters"
+        file="apim-mlm-covariance"
+        columns={['Parameter', 'Estimate']}
+        rows={[
+          [c('Compound symmetry covariance (CS)'), c(m.cs)],
+          [c('Residual variance'), c(m.residual)],
+          [c('Partial intraclass correlation CS / (CS + residual)'), c(m.icc)],
+          [c('Pseudo R² 1 − (CS + residual) / (CS′ + residual′)'), c(m.pseudoR2)],
+          [c('−2 REML log-likelihood'), c(m.remlDeviance, undefined, 2)],
+        ]}
+        note={`The partial intraclass correlation is the nonindependence of the members’ outcomes after the predictors (it can be negative). Pseudo R²: against the model without the predictors (′); negative values are reported as such, read as 0. nlme ${r.engine.version}.`}
+      />
+    </div>
+  );
+}
+
 function ApimView({ r }: { r: ApimResult }) {
+  if (r.mlm) return <MlmView r={r} m={r.mlm} />;
   const pct = Math.round(r.level * 100);
   const boot = r.boot > 0;
   const estCols = [
@@ -158,6 +238,25 @@ function ApimView({ r }: { r: ApimResult }) {
         ]}
         rows={r.k.map(kRow)}
         note={`Kenny & Ledermann (2010): k = 1 is a couple pattern (the sum of the two X matters), k = 0 actor-only, k = −1 a contrast pattern (the difference matters). The delta-method interval assumes k is normally distributed, which a ratio rarely is${boot ? `; the percentile bootstrap interval (${r.boot} samples) does not, and is the one read for the patterns` : '; tick the bootstrap for a percentile interval'}.`}
+      />
+      <Table
+        title="Are the actor and partner effects equal?"
+        file="apim-equal-effects"
+        columns={[
+          'Test',
+          r.equalTest.scaled ? 'χ² difference (scaled)' : 'χ² difference',
+          'df',
+          'p',
+        ]}
+        rows={[
+          [
+            c(r.dyads === 'indistinguishable' ? 'a = p' : 'a1 = p1 and a2 = p2'),
+            c(r.equalTest.chisqDiff, undefined, 2),
+            c(r.equalTest.dfDiff, undefined, 0),
+            pCell(r.equalTest.p),
+          ],
+        ]}
+        note={`The LR test of the model with the actor and partner effects held equal (k = 1, a couple pattern) against the model reported (Kenny et al. 2006, p. 169)${r.equalTest.scaled ? '; MLR: the Satorra–Bentler (2001) scaled difference' : ''}.`}
       />
       <Table
         title="Nonindependence"
@@ -295,6 +394,19 @@ function ApimOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<ApimOp
         onChange={(dyads) => set({ ...o, dyads })}
         hint="Distinguishable: the members differ by a role (gender, parent and child). Indistinguishable: they do not (same-sex couples, twins, roommates); the test of distinguishability shows which the data support."
       />
+      {o.dyads === 'indistinguishable' && (
+        <Choice
+          label="Estimation"
+          value={o.estimation}
+          options={ESTIMATION}
+          onChange={(estimation) => set({ ...o, estimation })}
+          hint={
+            o.estimation === 'mlm'
+              ? 'The multilevel model Kenny et al. (2006) recommend for indistinguishable dyads: observed X and Y, the complete dyads; t tests on Satterthwaite’s degrees of freedom.'
+              : 'SEM with the members’ parameters held equal (Olsen & Kenny 2006): latent variables, FIML and bootstrap intervals.'
+          }
+        />
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -319,7 +431,15 @@ export const apimAnalysis: AnalysisType<ApimOptions, ApimResult> = {
   title: 'Dyadic APIM',
   sub: 'actor–partner interdependence model: actor and partner effects, k and the test of distinguishability (lavaan)',
   group: 'CB-SEM model',
-  defaults: () => ({ x1: [], x2: [], y1: [], y2: [], dyads: 'distinguishable', bootstrap: false }),
+  defaults: () => ({
+    x1: [],
+    x2: [],
+    y1: [],
+    y2: [],
+    dyads: 'distinguishable',
+    estimation: 'sem',
+    bootstrap: false,
+  }),
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
     return {
@@ -327,19 +447,22 @@ export const apimAnalysis: AnalysisType<ApimOptions, ApimResult> = {
       x2: names(raw.x2, 20),
       y1: names(raw.y1, 20),
       y2: names(raw.y2, 20),
-      dyads: oneOf(raw.dyads, APIM_MODES, 'distinguishable'),
+      dyads: oneOf(raw.dyads, DYAD_IDS, 'distinguishable'),
+      estimation: oneOf(raw.estimation, ['sem', 'mlm'] as const, 'sem'),
       bootstrap: flag(raw.bootstrap),
     };
   },
   Options: ApimOptionsForm,
   View: ({ result }) => <ApimView r={result} />,
-  blocked: (o, ctx) => apimRolesError(o) ?? missingColumns(ctx, columnsOf(o), 'The APIM'),
+  blocked: (o, ctx) =>
+    apimRolesError(o) ?? mlmError(o, ctx) ?? missingColumns(ctx, columnsOf(o), 'The APIM'),
   fingerprint: (o, ctx) => {
     const i = apimInput(o, ctx);
     // (the roles too: the four lists can split the same columns differently, e.g. a latent X and an observed Y)
     return columnsFingerprint(ctx, columnsOf(o), [
       JSON.stringify([o.x1, o.x2, o.y1, o.y2]),
       o.dyads,
+      i.estimation ?? 'sem',
       i.estimator,
       i.missing,
       JSON.stringify(i.boot ?? null),
@@ -348,5 +471,6 @@ export const apimAnalysis: AnalysisType<ApimOptions, ApimResult> = {
   run: async (o, ctx) => (await import('../rengine/apim')).apimR(rawData(ctx)!, apimInput(o, ctx)),
   script: async (o, ctx) =>
     (await import('../rengine/apim')).apimScriptR(rawData(ctx)!, apimInput(o, ctx)),
-  summary: (o) => `${o.dyads} dyads${o.bootstrap ? ', bootstrap' : ''}`,
+  summary: (o) =>
+    `${o.dyads} dyads${o.estimation === 'mlm' ? ', multilevel' : ''}${o.bootstrap ? ', bootstrap' : ''}`,
 };

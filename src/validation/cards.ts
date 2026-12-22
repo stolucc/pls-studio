@@ -1179,6 +1179,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Indistinguishable dyads',
     features: ['rengine/apim::indistinguishable'],
   },
+  'apim:mlm': {
+    title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
+    features: ['rengine/apim::multilevel'],
+  },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
   dynamicfit: {},

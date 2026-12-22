@@ -13,6 +13,9 @@ suppressPackageStartupMessages({
   library(jsonlite)
   library(lavaan)
   library(dySEM)
+  library(nlme)
+  library(lme4)
+  library(lmerTest)
 })
 write.csv(commitmentM, "public/examples/dyadic/commitmentM.csv", row.names = FALSE, na = "")
 dvn <- scrapeVarCross(
@@ -80,6 +83,25 @@ glrt <- lavTestLRT(g_ind, g_dis)
 set.seed(1234)
 g_boot <- sem(o_ind, data = d, meanstructure = TRUE, fixed.x = FALSE, se = "bootstrap", bootstrap = 1000L)
 bci <- parameterEstimates(g_boot, boot.ci.type = "perc", level = 0.95)
+# The test of equal actor and partner effects (k = 1): the indistinguishable model with a = p, by its LR test
+g_eq <- sem(paste(o_ind, "p == a", sep = "\n"), data = d, meanstructure = TRUE, fixed.x = FALSE)
+eqlrt <- lavTestLRT(g_eq, g_ind)
+# The multilevel APIM of the pairwise data (Kenny et al. 2006, pp. 158-162), complete dyads: compound symmetry by
+# REML (gls), and, as the covariance is positive here, the same model as a random intercept per dyad with lmerTest's
+# Satterthwaite degrees of freedom
+dc <- d[complete.cases(d), ]
+nd <- nrow(dc)
+pairs <- data.frame(dyad = rep(seq_len(nd), 2), member = rep(1:2, each = nd),
+  y = c(dc$com_f, dc$com_m), actor = c(dc$sat_f, dc$sat_m), partner = c(dc$sat_m, dc$sat_f))
+pairs <- pairs[order(pairs$dyad, pairs$member), ]
+gcs <- gls(y ~ actor + partner, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = "REML")
+gcs0 <- gls(y ~ 1, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = "REML")
+cs_of <- function(m) { v <- m$sigma^2; cv <- coef(m$modelStruct$corStruct, unconstrained = FALSE)[[1]] * v; c(cs = cv, residual = v - cv) }
+stopifnot(cs_of(gcs)[["cs"]] > 0)
+pairs$dyad <- factor(pairs$dyad)
+lm4 <- lmer(y ~ actor + partner + (1 | dyad), data = pairs, control = lmerControl(optimizer = "bobyqa"))
+lt <- coef(summary(lm4))
+vc4 <- as.data.frame(VarCorr(lm4))$vcov
 # (FIML on the latent model: the 16 couples with missing items kept)
 f_dis_fiml <- cfa(s_dis, data = commitmentM, missing = "ml")
 write(toJSON(
@@ -98,7 +120,17 @@ write(toJSON(
       boot = setNames(lapply(c("a", "p", "k"), function(l) {
         i <- which(bci$label == l)[1]
         list(low = bci$ci.lower[i], high = bci$ci.upper[i])
-      }), c("a", "p", "k"))
+      }), c("a", "p", "k")),
+      equal = list(chisqDiff = eqlrt[["Chisq diff"]][2], dfDiff = eqlrt[["Df diff"]][2], p = eqlrt[["Pr(>Chisq)"]][2])
+    ),
+    multilevel = list(
+      n = nd,
+      est = unname(lt[, "Estimate"]), se = unname(lt[, "Std. Error"]), df = unname(lt[, "df"]),
+      t = unname(lt[, "t value"]), p = unname(lt[, "Pr(>|t|)"]),
+      cs = vc4[1], residual = vc4[2],
+      glsCs = cs_of(gcs)[["cs"]], glsResidual = cs_of(gcs)[["residual"]],
+      pseudoR2 = 1 - sum(cs_of(gcs)) / sum(cs_of(gcs0)),
+      remlDeviance = -2 * as.numeric(logLik(gcs))
     )
   ),
   auto_unbox = TRUE, digits = NA, pretty = TRUE
