@@ -1189,7 +1189,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'apim:indistinguishable': {
     title: 'Indistinguishable dyads',
-    features: ['rengine/apim::indistinguishable'],
+    features: [
+      'rengine/apim::indistinguishable',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): the roommates’ SEM',
+    ],
   },
   'apim:mlm': {
     title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
@@ -1701,6 +1704,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick', 'examples/raykov2006'],
+  },
+  'model:cbsem:amosCmin': {
+    title:
+      'CB-SEM, Amos’s CMIN (χ² on N − G) and the indices from it (lavaan and the built-in engine)',
+    features: ['rengine/textbook::Kenny, Kashy & Cook (2006): Amos'],
   },
   'model:cbsem:rmr': {
     title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',

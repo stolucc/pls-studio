@@ -820,6 +820,21 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1177/0049124189017003004',
       }),
   },
+  arbuckle2024amos: {
+    cite: 'Arbuckle, 2024',
+    entry: () =>
+      art(
+        {
+          author: 'Arbuckle, James L.',
+          title: '{IBM SPSS Amos} 30 User’s Guide',
+          organization: 'IBM Corporation',
+          address: 'Armonk, NY',
+          year: '2024',
+          url: 'https://www.ibm.com/docs/SSLVMB_30.0.0/pdf/IBM_SPSS_Amos_User_Guide.pdf',
+        },
+        'manual',
+      ),
+  },
   raykov2006first: {
     cite: 'Raykov & Marcoulides, 2006',
     entry: () =>

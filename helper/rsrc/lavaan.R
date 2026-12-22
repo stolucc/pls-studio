@@ -1602,7 +1602,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   if (matrix_groups && is.null(inputs$M) && (mg$invariance %||% "configural") %in% c("scalar", "strict")) {
     stop("Scalar and strict invariance hold intercepts equal: they need the variables' means, and these matrices carry none.")
   }
-  # The sample-size convention: the Wishart likelihood (N - 1, the matrix as given; LISREL, EQS, Amos, the sem package),
+  # The sample-size convention: the Wishart likelihood (N - 1, the matrix as given; LISREL, EQS, the sem package),
   # or a covariance matrix fitted as given with N (sample.cov.rescale = FALSE, as Kline's scripts).
   if (!is.null(req$model$likelihood)) {
     if (!identical(req$model$likelihood, "wishart")) stop("Invalid likelihood in the request.")
@@ -2214,8 +2214,12 @@ ps_cb <- function(req_json, export = FALSE) {
       # Mplus 5's WLSMV statistic: the fit measures from the mean- and variance-adjusted test (summary prints both)
       if (ps_wlsmv_old_test(req)) "fitMeasures(fit, fm.args = list(scaled.test = \"mean.var.adjusted\"))",
       # LISREL 8's normal-theory WLS chi-square (C2), from which the app derives RMSEA, NCP, AIC, CAIC and ECVI as LISREL 8
-      if (isTRUE(req$model$lisrelC2)) "lavTest(fit, test = \"browne.residual.nt.model\")  # LISREL 8's C2")
-    ))
+      if (isTRUE(req$model$lisrelC2)) "lavTest(fit, test = \"browne.residual.nt.model\")  # LISREL 8's C2",
+      # Amos's minimum discrepancy: the same ML fit, the chi-square on N - G (IBM SPSS Amos User Guide, Appendix B)
+      if (isTRUE(req$model$amosCmin)) {
+        "fitMeasures(fit, \"chisq\") * (sum(lavInspect(fit, \"nobs\")) - lavInspect(fit, \"ngroups\")) / sum(lavInspect(fit, \"nobs\"))  # Amos's CMIN"
+      }
+    )))
   }
   env <- ps_run(body, b$inputs)
   fit <- env$fit
@@ -2754,6 +2758,7 @@ ps_cb <- function(req_json, export = FALSE) {
       }),
       warnings = env$.warnings, droppedRows = n_in - sum(lavaan::lavInspect(fit, "nobs")),
       c2 = if (isTRUE(req$model$lisrelC2)) ps_cb_c2(fit),
+      amos = if (isTRUE(req$model$amosCmin)) ps_cb_amos(fit),
       gfi = ps_try(ps_cb_gfi(fit, if (!is.null(g)) group_of(g)), "Jöreskog and Sörbom's GFI and AGFI"),
       engine = ps_engine("lavaan")
     )
@@ -2863,6 +2868,24 @@ ps_cb_c2 <- function(fit) {
   n <- if (identical(fit@Options$likelihood, "wishart")) nobs - 1 else nobs
   R <- (S - Sigma) %*% solve(Sigma)
   list(stat = n / 2 * sum(diag(R %*% R)), n = n)
+}
+
+#' Amos's minimum discrepancy (IBM SPSS Amos User Guide, Example 16 and Appendix B): Amos fits the maximum-likelihood
+#' covariance matrix, as lavaan's normal likelihood, and reports C = (N - G) F where lavaan's chi-square is N F. The
+#' cases and groups; the indices are derived in TypeScript (amosCminIndices), as for the built-in engine.
+ps_cb_amos <- function(fit) {
+  opt <- lavaan::lavInspect(fit, "options")
+  scaled <- c("satorra.bentler", "yuan.bentler", "yuan.bentler.mplus", "mean.var.adjusted", "scaled.shifted", "bollen.stine")
+  if (!identical(opt$estimator, "ML") || !("standard" %in% opt$test) || any(opt$test %in% scaled)) {
+    stop("Amos's minimum discrepancy (CMIN) is reported with ML and its standard test.")
+  }
+  if (identical(opt$likelihood, "wishart")) {
+    stop("Amos's CMIN is for the maximum-likelihood fit with N: choose \"N (lavaan, Mplus)\" under Sample size in chi-square.")
+  }
+  if (!(opt$missing %in% c("listwise", "default")) || lavaan::lavInspect(fit, "nlevels") > 1L) {
+    stop("Amos's CMIN is reported for complete data (no FIML) and one level.")
+  }
+  list(cases = sum(unlist(lavaan::lavInspect(fit, "nobs"))), groups = lavaan::lavInspect(fit, "ngroups"))
 }
 
 #' Jöreskog and Sörbom's goodness-of-fit index as LISREL computes it for each group (Bollen 1989, pp. 276-277;

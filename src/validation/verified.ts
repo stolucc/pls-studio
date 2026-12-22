@@ -1715,6 +1715,28 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
   },
+  'apim:indistinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, pp. 168–169 and Figure 7.2 (SEM with the members’ parameters equal, fitted in Amos) for the roommates of Table 7.1: actor −.59, partner .89, X covariance .42, residual covariance .81 (ML with N); χ²(6) = 10.83 and, with actor = partner, χ²(7) = 22.97, which are Amos’s (N − 1)·F (the card’s χ² is N·F: 11.40) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The χ² on N (lavaan) here; Amos’s on N − 1 from the CB-SEM card’s “Also Amos’s CMIN”.',
+  },
+  'model:cbsem:amosCmin': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 169 (Amos): the roommates’ indistinguishable-dyad SEM written as lavaan syntax, CMIN(6) = 10.83 and CMIN(7) = 22.97 with actor = partner, at the ML estimates of Figure 7.2; the definition C = (N − G)·F, NCP, F0, RMSEA, CFI, TLI and AIC from the IBM SPSS Amos 30 User’s Guide, Appendices B–C (option added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s χ² on N (default), the Wishart likelihood (the unbiased matrix and N − 1: LISREL, EQS), or Amos’s CMIN beside lavaan’s.',
+  },
   'apim:mlm': {
     verified: [
       {

@@ -18,7 +18,8 @@ import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
 import { estimateCbLavaan } from './lavaan';
-import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { DEFAULT_SETTINGS, makeCovariancesExplicit, toSpec } from '../model/project';
+import { parseLavaanSyntax } from '../model/syntax';
 import { estimateMiiv } from '../engine/miiv';
 import { miivR } from './analyses';
 import { near } from '../validation/record';
@@ -1710,7 +1711,7 @@ it.skipIf(!existsSync(KELP_FILE))(
 // actor −.5908267 and partner .8877726 (SE .2493903, df 36.998, t −2.369 and 3.560, CI −1.0961402 to −.0855131 and
 // .3824590 to 1.3930861), CS covariance .9476986, residual 1.6529797; SAS's −2 RLL 148.4 (Table 7.2); pseudo R² .196
 // and the partial intraclass correlation .36 (p. 160).
-// SEM (pp. 168–169): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
+// SEM (pp. 168–169, Figure 7.2: actor −.59, partner .89, X covariance .42, residual covariance .81): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
 // and partner effects equal too. Both are lavaan's ML χ² times (N − 1) / N (the book's program: the χ² on N − 1);
 // the book's difference χ²′(1) = 12.06 does not follow from its own 22.97 − 10.83 = 12.14.
 const ROOMMATES = {
@@ -1777,6 +1778,53 @@ it('Kenny, Kashy & Cook (2006): the roommates’ SEM χ² values, and the test o
   near('χ²(7) on N − 1', book(r.indistFit.chisq! + r.equalTest.chisqDiff!), 22.97, 0.005);
   near('actor (ML)', r.effects[0].est!, -0.591, 5e-4);
   near('partner (ML)', r.effects[1].est!, 0.888, 5e-4);
+  // Figure 7.2 (2 decimals): the X covariance .42 and the residual covariance .81
+  near('X covariance (Fig. 7.2)', r.xCor.est!, 0.42, 0.005);
+  near('residual covariance (Fig. 7.2)', r.yCor.est!, 0.81, 0.005);
+}, 600_000);
+
+// The same model in the CB-SEM card (lavaan syntax), with Amos's minimum discrepancy (IBM SPSS Amos User Guide,
+// Appendix B: C = (N − G)·F at the ML fit): CMIN(6) = 10.83 and, with the actor and partner effects equal, 22.97,
+// at the ML estimates of Figure 7.2 (Kenny et al. fitted the SEM in Amos).
+it('Kenny, Kashy & Cook (2006): Amos’s CMIN of the roommates’ SEM from the CB-SEM card', async () => {
+  const lines = [
+    'S1 ~ int*1 + a*H1 + p*H2',
+    'S2 ~ int*1 + a*H2 + p*H1',
+    'H1 ~ mx*1',
+    'H2 ~ mx*1',
+    'H1 ~~ vx*H1',
+    'H2 ~~ vx*H2',
+    'H1 ~~ H2',
+    'S1 ~~ ve*S1',
+    'S2 ~~ ve*S2',
+    'S1 ~~ S2',
+  ];
+  const specOf = (syntax: string): ModelSpec => ({
+    ...toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model)),
+    amosCmin: true,
+  });
+  const base = await estimateCbLavaan(roommates(), specOf(lines.join('\n')), 'casewise', 'ML');
+  expect(base.fit.df).toBe(6);
+  near('CMIN(6)', base.fit.amos!.chisq, 10.83, 0.005);
+  near('CMIN = N·F × 19/20', base.fit.amos!.chisq, (base.fit.chisq! * 19) / 20, 1e-9);
+  const actor = base.estimates.find((e) => e.op === '~' && e.lhs === 'S1' && e.rhs === 'H1')!;
+  near('actor (Fig. 7.2)', actor.est, -0.59, 0.005);
+  const equal = await estimateCbLavaan(
+    roommates(),
+    specOf(lines.map((l) => l.replace('p*', 'a*')).join('\n')),
+    'casewise',
+    'ML',
+  );
+  expect(equal.fit.df).toBe(7);
+  near('CMIN(7), a = p', equal.fit.amos!.chisq, 22.97, 0.005);
+  await expect(
+    estimateCbLavaan(
+      roommates(),
+      { ...specOf(lines.join('\n')), likelihood: 'wishart' },
+      'casewise',
+      'ML',
+    ),
+  ).rejects.toThrow(/maximum-likelihood fit with N/);
 }, 600_000);
 
 // Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.

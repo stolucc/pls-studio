@@ -553,6 +553,7 @@ export function EstimatorOptions() {
   const setBaseline = useStore((s) => s.setBaseline);
   const setConvention = useStore((s) => s.setConvention);
   const setLisrelC2 = useStore((s) => s.setLisrelC2);
+  const setAmosCmin = useStore((s) => s.setAmosCmin);
   const setUlsWeights = useStore((s) => s.setUlsWeights);
   const readOnlyChecks = useStore((s) => s.cloud?.role === 'viewer');
   let sampleSizeConvention: 'lavaan' | 'wishart' | 'asGiven' = 'lavaan';
@@ -714,7 +715,7 @@ export function EstimatorOptions() {
             >
               <option value="lavaan">N (lavaan, Mplus)</option>
               <option value="wishart">
-                N − 1, Wishart likelihood (LISREL, EQS, Amos, the sem package)
+                N − 1, Wishart likelihood (LISREL, EQS, the sem package)
               </option>
               {data?.moments && (
                 <option value="asGiven">
@@ -725,8 +726,10 @@ export function EstimatorOptions() {
             <div className="hint">
               Programs differ in whether χ² uses N or N − 1 and whether a covariance matrix is
               rescaled to its maximum-likelihood version; choose the convention of the program whose
-              results you reproduce. Estimates of coefficients and loadings are the same; χ² and
-              variances differ by a factor near N / (N − 1).
+              results you reproduce. The Wishart likelihood fits the unbiased matrix: variances
+              differ by a factor near N / (N − 1), and with means or equality constraints the
+              coefficients can differ slightly too. Amos fits the maximum-likelihood matrix (as N
+              here) and takes χ² on N − G: tick “Also Amos’s CMIN” below.
             </div>
           </div>
         )}
@@ -767,6 +770,28 @@ export function EstimatorOptions() {
               RMSEA with its interval and test of close fit, NCP, AIC, CAIC and ECVI. Tick to add
               those, as LISREL 8 prints them (Tabachnick &amp; Fidell 2013, Table 14.13: C2 =
               71.045, RMSEA .0612 beside the minimum fit χ² of 70.236). Single group, no means.
+            </span>
+          </span>
+        </label>
+      )}
+      {((settings.estimator === 'ML' && model.likelihood !== 'wishart') || model.amosCmin) && (
+        <label className="check" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={!!model.amosCmin}
+            disabled={readOnlyChecks}
+            onChange={(e) => setAmosCmin(e.target.checked)}
+          />
+          <span>
+            Also Amos’s CMIN, the χ² on N − G
+            <br />
+            <span className="hint">
+              Amos fits the maximum-likelihood covariance matrix, so its estimates are these, but
+              its minimum discrepancy is C = (N − G)·F where the χ² above is N·F (IBM SPSS Amos User
+              Guide, Appendix B). Tick to add CMIN with CMIN/DF, NCP, F0, RMSEA with its interval,
+              PCLOSE, CFI, TLI and AIC from it, as Amos prints them (Kenny, Kashy &amp; Cook 2006:
+              χ²(6) = 10.83 where N·F = 11.40). Standard errors stay those of ML with N. Complete
+              data (no FIML), one level.
             </span>
           </span>
         </label>

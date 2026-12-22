@@ -574,6 +574,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
       {
         label:
+          'IBM SPSS Amos 30 User’s Guide (Arbuckle 2024), Appendices B–C: CMIN = (N − G)·F and its indices',
+      },
+      {
+        label:
           'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
       },
       {

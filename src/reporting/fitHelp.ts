@@ -31,6 +31,7 @@ export type FitHelpId =
   | 'rls'
   | 'eqsIc'
   | 'lisrelC2'
+  | 'amosCmin'
   | 'gfi'
   | 'agfi'
   | 'hoelter'
@@ -290,6 +291,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `Compare only models fitted to the same variables and cases. ${GUIDANCE}`,
     sources: ['raykov2006first'],
   },
+  amosCmin: {
+    title: 'Amos’s minimum discrepancy (CMIN) and the indices from it',
+    measures:
+      'Amos fits the maximum-likelihood covariance matrix, as here, and reports C = (N − G)·F, where the χ² above is N·F. From C, with n = N − G, d degrees of freedom and q free parameters: CMIN/DF, NCP = max(C − d, 0) and its 90% interval, F0 = NCP / n, RMSEA = √(F0 / d) with its interval and PCLOSE (the test of RMSEA ≤ .05), CFI = 1 − NCP / NCP_b and TLI from the baseline model’s C_b, and AIC = C + 2q (Arbuckle 2024, Appendices B–C).',
+    read: 'As the χ², RMSEA, CFI and TLI above; the values differ from them by the factor (N − G) / N, which matters only in small samples.',
+    cutoff: 'As above.',
+    caveat: `Shown to compare with Amos output. The estimates and standard errors are those of ML with N. ${GUIDANCE}`,
+    sources: ['arbuckle2024amos'],
+  },
   lisrelC2: {
     title: 'LISREL 8’s fit statistics from C2',
     measures:
@@ -437,6 +447,16 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'p (RLS χ²)': 'rls',
   'AIC / CAIC (EQS, model)': 'eqsIc',
   'AIC / CAIC (EQS, independence model)': 'eqsIc',
+  'CMIN (Amos: χ² on N − G)': 'amosCmin',
+  'p (CMIN)': 'amosCmin',
+  'CMIN / DF': 'amosCmin',
+  'NCP (Amos)': 'amosCmin',
+  'F0 (Amos)': 'amosCmin',
+  'RMSEA (Amos)': 'amosCmin',
+  'RMSEA 90% CI (Amos)': 'amosCmin',
+  'PCLOSE (Amos)': 'amosCmin',
+  'CFI / TLI (Amos)': 'amosCmin',
+  'AIC (Amos)': 'amosCmin',
   'χ² (normal-theory WLS, C2; LISREL 8)': 'lisrelC2',
   'p (C2)': 'lisrelC2',
   'RMSEA from C2': 'lisrelC2',
