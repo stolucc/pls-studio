@@ -924,14 +924,21 @@ it('bootstrap tests (Rönkkö, McIntosh & Antonakis 2015): R and the built-in en
   );
   expect(ri.tests!.bca).toBeUndefined();
 
-  // (construct level: cSEM's construct_reestimate; every replication runs)
+  // (construct level: cSEM's construct_reestimate drops no replication of its own: the only failures are those of the
+  // estimate without any correction on the same data, a PLS estimate that does not converge)
   const construct: McDesign = {
     ...individual,
     replications: 10,
     inference: { signChange: 'construct', interval: 'percentile' },
   };
+  const plain: McDesign = {
+    ...construct,
+    inference: { signChange: 'none', interval: 'percentile' },
+  };
   const rc = summariseMc(construct, [await runMcChunkR(construct, 100, 0, 10)])[0];
-  expect(rc.failed).toBe(0);
+  const rp = summariseMc(plain, [await runMcChunkR(plain, 100, 0, 10)])[0];
+  expect(rc.failed).toBe(rp.failed);
+  expect(rc.failed).toBeLessThanOrEqual(1);
   expect(rc.tests!.t).toBeGreaterThanOrEqual(0);
 }, 1_800_000); // (in the browser's R: four bootstrapped designs, about 15 minutes)
 
