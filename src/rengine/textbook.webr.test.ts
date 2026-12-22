@@ -556,6 +556,68 @@ it('ROC area, DeLong interval and cut-points reproduce Hanley & McNeil’s CT ra
   }
 }, 600_000);
 
+// McClish (1989), Medical Decision Making 9: 190–195, p. 191: a partial area A between false-positive rates e1 and e2 is
+// standardized as ½ (1 + (A − min) / (max − min)), with max = e2 − e1 (the area of a perfect test there) and min =
+// (e2² − e1²) / 2 (the area under the diagonal). Her example: A = 0.18 between false-positive rates 0.7 and 0.9 (max 0.2,
+// min 0.16) becomes 0.75, the same area between 0.3 and 0.5 (max 0.2, min 0.08) 0.92. The card's corrected partial AUC
+// must be her transformation of its uncorrected one, over both of her ranges, on Hanley & McNeil's CT ratings.
+it('the corrected partial AUC is McClish’s standardization of the partial area', async () => {
+  const mcclish = (A: number, e1: number, e2: number) => {
+    const max = e2 - e1;
+    const min = (e2 * e2 - e1 * e1) / 2;
+    return 0.5 * (1 + (A - min) / (max - min));
+  };
+  near('McClish’s example, false-positive rates 0.7–0.9', mcclish(0.18, 0.7, 0.9), 0.75, 0.005);
+  near('McClish’s example, false-positive rates 0.3–0.5', mcclish(0.18, 0.3, 0.5), 0.92, 0.005);
+  const normal = [33, 6, 6, 11, 2];
+  const abnormal = [3, 2, 2, 11, 33];
+  const disease: number[] = [];
+  const rating: number[] = [];
+  const add = (counts: number[], d: number) =>
+    counts.forEach((k, i) => {
+      for (let j = 0; j < k; j++) {
+        disease.push(d);
+        rating.push(i + 1);
+      }
+    });
+  add(normal, 0);
+  add(abnormal, 1);
+  const ct = data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} });
+  const input: RocInput = {
+    response: 'disease',
+    positive: 1,
+    source: 'column',
+    predictor: 'rating',
+    predictors: [],
+    direction: '<',
+    ciMethod: 'delong',
+    bootN: 2000,
+    cutpoint: 'youden',
+    compare: 'none',
+    compareMethod: 'delong',
+    predictor2: '',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  // (false-positive rates e1–e2 are specificities 1 − e2 to 1 − e1)
+  for (const [e1, e2] of [
+    [0.7, 0.9],
+    [0.3, 0.5],
+  ]) {
+    const pauc = { focus: 'specificity' as const, from: 1 - e2, to: 1 - e1 };
+    const raw = await rocR(ct, { ...input, pauc: { ...pauc, correct: false } });
+    const std = await rocR(ct, { ...input, pauc: { ...pauc, correct: true } });
+    near(
+      `corrected partial AUC, false-positive rates ${e1}–${e2}`,
+      std.partial!.value,
+      mcclish(raw.partial!.value, e1, e2),
+      1e-10,
+    );
+  }
+}, 600_000);
+
 // Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C, Figures C.1 and C.6 (SPSS): 801 NELS students,
 // the partial correlation of Optimism and Locus of Control controlling for Parent Involvement, SES and Grades, .284;
 // and the semipartial correlation, the controls removed from Optimism only, .271. The data come from Keith's site.

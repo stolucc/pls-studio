@@ -1715,6 +1715,16 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
   },
+  'roc:pauc:correct': {
+    verified: [
+      {
+        citation:
+          'McClish (1989), Medical Decision Making 9, p. 191: the standardization ½ (1 + (A − min) / (max − min)), her worked example (A = 0.18 between false-positive rates 0.7 and 0.9 gives 0.75, between 0.3 and 0.5 gives 0.92), and the card’s corrected partial AUC equal to it over both ranges on Hanley & McNeil’s CT ratings, to 1e-10 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives: 'Uncorrected partial area, or McClish’s standardized one.',
+  },
   'roc:cutpoint:youden': {
     verified: [
       {

@@ -959,9 +959,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:pauc:correct': {
     title: 'Partial AUC with McClish’s correction and bootstrap interval',
-    features: ['rengine/roc::McClish-corrected'],
+    features: ['rengine/roc::McClish-corrected', 'rengine/textbook::McClish’s standardization'],
     note:
-      'Not yet independently verified. Robin et al. (2011) print WFNS’s corrected partial AUC (specificity 90–100%) as 63.7%: ' +
+      'Robin et al. (2011) print WFNS’s corrected partial AUC (specificity 90–100%) as 63.7%: ' +
       'McClish’s formula on their own uncorrected 3.1% gives exactly that, 0.5 (1 + (0.031 − 0.005) / (0.1 − 0.005)), and ' +
       'the card gives 65.0% from pROC 1.19.1’s 3.34% (see roc:pauc). Their bootstrap tests (p = 0.8 and 0.005) and ' +
       'Venkatraman’s test (p = 0.004) are not among the card’s comparisons (DeLong only).',
