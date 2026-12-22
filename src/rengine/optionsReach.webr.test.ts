@@ -13,6 +13,8 @@ import {
   type LoglinearInput,
 } from './multivariate';
 import { arimaR, type ArimaInput } from './timeseries';
+import { regressionR, type RegressionInput } from './regression';
+import { rocR, type RocInput } from './roc';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -194,4 +196,234 @@ describe('every card option reaches R', () => {
       'backtransform',
     ).not.toBe(median);
   }, 600_000);
+
+  // One data set for every family: predictors x1, x2 and a three-level cat, 24 clusters, weights, and an outcome per
+  // family (continuous, binary, successes of trials, counts with extra zeros, ordinal, positive, censored at 0,
+  // survival times with ties and status, three categories).
+  function regressionData(): Dataset {
+    const u = uniform(5),
+      z = normal(uniform(6));
+    const n = 240;
+    const cols: Record<string, number[]> = {};
+    const put = (k: string, v: number) => (cols[k] ??= []).push(v);
+    for (let i = 0; i < n; i++) {
+      const x1 = z(),
+        x2 = z(),
+        cat = 1 + (i % 3),
+        clu = 1 + (i % 24);
+      const eta = 0.5 * x1 - 0.4 * x2 + 0.3 * (cat - 2) + 0.4 * Math.sin(clu);
+      put('x1', x1);
+      put('x2', x2);
+      put('cat', cat);
+      put('clu', clu);
+      put('w', 0.5 + u());
+      put('y', eta + (1 + 0.5 * Math.abs(x1)) * z());
+      put('yb', u() < 1 / (1 + Math.exp(-eta)) ? 1 : 0);
+      put('ntr', 10);
+      put('ysucc', Math.round(10 / (1 + Math.exp(-eta)) + (u() - 0.5)));
+      put('ycount', u() < 0.3 ? 0 : Math.floor(Math.exp(0.5 + 0.4 * eta) * (0.5 + u())));
+      put('yo', Math.max(1, Math.min(4, Math.round(2.5 + eta + z()))));
+      put('yg', Math.exp(1 + 0.3 * eta) * (0.2 - Math.log(u() + 1e-9)));
+      put('ycen', Math.max(0, eta + z()));
+      put('time', Math.ceil(10 * Math.exp(-0.5 * eta) * -Math.log(u() + 1e-9)));
+      put('status', u() < 0.75 ? 1 : 0);
+      put('ym', 1 + (Math.floor(u() * 2.999 + (eta > 0 ? 0.4 : 0)) % 3));
+    }
+    const names = Object.keys(cols);
+    return { names, cols: names.map((k) => Float64Array.from(cols[k])) };
+  }
+  const reg = (over: Partial<RegressionInput>): RegressionInput => ({
+    outcome: 'y',
+    predictors: ['x1', 'x2', 'cat'],
+    categorical: ['cat'],
+    interactions: [],
+    family: 'gaussian',
+    link: 'identity',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+    ...over,
+  });
+  const regEchoed = [
+    'family',
+    'link',
+    'dispersion',
+    'se',
+    'censoring',
+    'inflated',
+    'reference',
+    'ties',
+    'zeroModel',
+    'zeroPart',
+    'confidence',
+    'seVcov',
+    'seName',
+  ];
+  /** Each flip against its base, by family. */
+  const REG_FLIPS: [string, Partial<RegressionInput>, Partial<RegressionInput>[]][] = [
+    [
+      'gaussian',
+      {},
+      [
+        { se: 'HC0' },
+        { se: 'HC3' },
+        { se: 'cluster', cluster: 'clu' },
+        { confidence: 0.9 },
+        { weights: 'w' },
+        { categorical: [] },
+        { interactions: [['x1', 'x2']] },
+        { blocks: [['clu']] },
+        { caseDiagnostics: true },
+        { commonality: true },
+        { collinearity: true },
+        { randomSlope: 'x1' },
+      ],
+    ],
+    [
+      'binomial',
+      { outcome: 'yb', family: 'binomial', link: 'logit' },
+      [{ link: 'probit' }, { link: 'cloglog' }],
+    ],
+    [
+      'binomial trials',
+      { outcome: 'ysucc', family: 'binomial', link: 'logit', trials: 'ntr' },
+      [{ link: 'probit' }],
+    ],
+    [
+      'poisson',
+      { outcome: 'ycount', family: 'poisson', link: 'log' },
+      [
+        { inflated: true },
+        { zeroModel: 'zeroinfl', zeroPart: 'same' },
+        { zeroModel: 'hurdle', zeroPart: 'same' },
+      ],
+    ],
+    [
+      'zero part',
+      {
+        outcome: 'ycount',
+        family: 'poisson',
+        link: 'log',
+        zeroModel: 'zeroinfl',
+        zeroPart: 'same',
+      },
+      [{ zeroPart: 'intercept' }, { zeroPart: 'chosen', zeroPredictors: ['x1'] }],
+    ],
+    ['negbin', { outcome: 'ycount', family: 'negbin', link: 'log' }, [{ se: 'HC0' }]],
+    [
+      'gamma',
+      { outcome: 'yg', family: 'gamma', link: 'inverse' },
+      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],
+    ],
+    [
+      'ordinal',
+      { outcome: 'yo', family: 'ordinal', link: 'logistic', categorical: ['cat'] },
+      [{ link: 'probit' }, { link: 'cloglog' }, { se: 'expected' }],
+    ],
+    [
+      'multinomial',
+      { outcome: 'ym', family: 'multinomial', link: 'logit' },
+      [{ reference: 'last' }],
+    ],
+    [
+      'censored',
+      { outcome: 'ycen', family: 'censored', link: 'identity' },
+      [{ censoring: 'above' }, { inflated: true }],
+    ],
+    [
+      'survival',
+      { outcome: 'time', family: 'survival', link: 'identity', status: 'status' },
+      [{ ties: 'breslow' }, { ties: 'exact' }, { statusCensored: true }, { cuts: [5, 15] }],
+    ],
+  ];
+  it.each(REG_FLIPS)(
+    'regression, %s: each option changes the result',
+    async (_name, baseOver, flips) => {
+      const d = regressionData();
+      const base = reg(baseOver);
+      const b = computed(await regressionR(d, base), regEchoed);
+      for (const over of flips) {
+        const r = await regressionR(d, { ...base, ...over });
+        expect(computed(r, regEchoed), JSON.stringify(over)).not.toBe(b);
+      }
+    },
+    900_000,
+  );
+
+  it('regression, binomial: counts without their trials are refused with a plain message', async () => {
+    const d = regressionData();
+    await expect(
+      regressionR(d, reg({ outcome: 'ysucc', family: 'binomial', link: 'logit' })),
+    ).rejects.toThrow(
+      'A logistic model needs a 0/1 outcome: "ysucc" runs from 1 to 9. For counts of successes, choose the column with the number of trials.',
+    );
+  }, 300_000);
+
+  it('ROC: direction, positive value, interval, cut-point, comparisons and partial AUC', async () => {
+    const d = regressionData();
+    const base: RocInput = {
+      response: 'yb',
+      positive: 1,
+      source: 'column',
+      predictor: 'x1',
+      predictors: ['x1', 'x2'],
+      direction: 'auto',
+      ciMethod: 'delong',
+      bootN: 200,
+      cutpoint: 'youden',
+      compare: 'none',
+      predictor2: '',
+      group: '',
+      pauc: null,
+      seed: 1,
+      confidence: 0.95,
+    };
+    const echoed = [
+      'direction',
+      'ciMethod',
+      'cutpoint',
+      'compare',
+      'confidence',
+      'positive',
+      'source',
+    ];
+    const b = computed(await rocR(d, base), echoed);
+    const flips: Partial<RocInput>[] = [
+      { positive: 0 },
+      { direction: '>' },
+      { ciMethod: 'hanley' },
+      { ciMethod: 'bootstrap' },
+      { cutpoint: 'closest.topleft' },
+      { compare: 'paired', predictor2: 'x2' },
+      { compare: 'groups', group: 'status' },
+      { source: 'logistic', predictors: ['x1', 'x2'] },
+      { pauc: { focus: 'specificity', from: 0.8, to: 1, correct: false } },
+      { confidence: 0.9 },
+    ];
+    for (const over of flips)
+      expect(computed(await rocR(d, { ...base, ...over }), echoed), JSON.stringify(over)).not.toBe(
+        b,
+      );
+    const partial = {
+      ...base,
+      pauc: { focus: 'specificity' as const, from: 0.8, to: 1, correct: false },
+    };
+    const p = computed(await rocR(d, partial), echoed);
+    for (const over of [
+      { pauc: { ...partial.pauc, correct: true } },
+      { pauc: { ...partial.pauc, focus: 'sensitivity' as const } },
+      { pauc: { ...partial.pauc, from: 0.9 } },
+    ])
+      expect(
+        computed(await rocR(d, { ...partial, ...over }), echoed),
+        JSON.stringify(over),
+      ).not.toBe(p);
+    // the bootstrap's own settings
+    const boot = { ...base, ciMethod: 'bootstrap' as const };
+    const bb = computed(await rocR(d, boot), echoed);
+    expect(computed(await rocR(d, { ...boot, seed: 2 }), echoed), 'seed').not.toBe(bb);
+    expect(computed(await rocR(d, { ...boot, bootN: 300 }), echoed), 'bootN').not.toBe(bb);
+  }, 900_000);
 });

@@ -181,6 +181,17 @@ ps_regression <- function(req_json, export = FALSE) {
       sprintf("data$%s <- ps_labelled(data$%s, %s)", v[[y]], v[[y]], ps_q(unlist(levels_of[[y]])))
     )
   }
+  # A numeric outcome of a logistic model without trials: 0/1 (or proportions, with weights as their denominators).
+  if (family == "binomial" && !nzchar(trials) && is.null(levels_of[[y]])) {
+    yv <- fr$data[[v[[y]]]]
+    yv <- yv[!is.na(yv)]
+    if (length(yv) && (min(yv) < 0 || max(yv) > 1)) {
+      stop(sprintf(
+        "A logistic model needs a 0/1 outcome: \"%s\" runs from %s to %s. For counts of successes, choose the column with the number of trials.",
+        y, format(min(yv)), format(max(yv))
+      ))
+    }
+  }
   if (family == "ordinal" && !is.null(levels_of[[y]])) {
     fac_lines <- c(fac_lines, sprintf("data$%s <- factor(data$%s, ordered = TRUE)", v[[y]], v[[y]]))
   }
