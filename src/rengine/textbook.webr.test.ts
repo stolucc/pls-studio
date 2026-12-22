@@ -28,7 +28,7 @@ import { regressionR, regressionScriptR, type RegressionInput } from './regressi
 import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
-import { reliabilityR } from './tests';
+import { anovaR, reliabilityR, ttestR, type TTestInput } from './tests';
 import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
 import { DEFAULT_EFA } from '../model/efa';
@@ -1772,4 +1772,115 @@ it('Kenny, Kashy & Cook (2006): the roommates’ SEM χ² values, and the test o
   near('χ²(7) on N − 1', book(r.indistFit.chisq! + r.equalTest.chisqDiff!), 22.97, 0.005);
   near('actor (ML)', r.effects[0].est!, -0.591, 5e-4);
   near('partner (ML)', r.effects[1].est!, 0.888, 5e-4);
+}, 600_000);
+
+// Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.
+// p. 113: the LSAT scores of 15 law schools (Table 4.3): 20% trimmed mean 596.2, standard error 14.92, 15 − 6 − 1 = 8
+// degrees of freedom, 0.95 confidence interval (561.8, 630.6).
+// p. 160: the ozone experiment (Table 5.3: 23 control rats, 22 in ozone), Yuen's test with 20% trimming Ty = 3.4,
+// p = .0037, interval (5.3, 22.85); with no trimming (Welch) Ty = 2.46, p = .019, interval (1.96, 20.8).
+const WILCOX_T: Omit<TTestInput, 'type' | 'vars'> = {
+  pairs: [],
+  group: '',
+  testValue: 0,
+  student: true,
+  welch: false,
+  rank: false,
+  alternative: 'two.sided',
+  confidence: 0.95,
+  resampling: { trimmed: true, trim: 0.2, bootstrap: false, permutation: false, resamples: 1000 },
+  seed: 1234,
+};
+
+it('Wilcox (2012): the 20% trimmed mean of the LSAT scores, its standard error and interval', async () => {
+  const lsat = [545, 555, 558, 572, 575, 576, 578, 580, 594, 605, 635, 651, 653, 661, 666];
+  const r = await ttestR(
+    { names: ['lsat'], cols: [Float64Array.from(lsat)] },
+    { ...WILCOX_T, type: 'one', vars: ['lsat'] },
+  );
+  const t = r.rows[0].resampling!.trimmed!;
+  near('trimmed mean', t.estimate!, 596.2, 0.05);
+  near('standard error', t.se!, 14.92, 0.005);
+  expect(t.df).toBe(8);
+  near('CI low', t.ciLow!, 561.8, 0.05);
+  near('CI high', t.ciHigh!, 630.6, 0.05);
+}, 600_000);
+
+it('Wilcox (2012): Yuen’s test of the ozone experiment, 20% trimming and none (Welch)', async () => {
+  const control = [
+    41.0, 38.4, 24.4, 25.9, 21.9, 18.3, 13.1, 27.3, 28.5, -16.9, 26.0, 17.4, 21.8, 15.4, 27.4, 19.2,
+    22.4, 17.7, 26.0, 29.4, 21.4, 26.6, 22.7,
+  ];
+  const ozone = [
+    10.1, 6.1, 20.4, 7.3, 14.3, 15.5, -9.9, 6.8, 28.2, 17.9, -9.0, -12.9, 14.0, 6.6, 12.1, 15.7,
+    39.9, -15.9, 54.6, -14.7, 44.1, -9.0,
+  ];
+  const d: Dataset = {
+    names: ['gain', 'group'],
+    cols: [
+      Float64Array.from([...control, ...ozone]),
+      Float64Array.from([...control.map(() => 1), ...ozone.map(() => 2)]),
+    ],
+    categories: { group: ['control', 'ozone'] },
+  };
+  const run = async (trim: number) =>
+    (
+      await ttestR(d, {
+        ...WILCOX_T,
+        type: 'independent',
+        vars: ['gain'],
+        group: 'group',
+        resampling: { ...WILCOX_T.resampling!, trim },
+      })
+    ).rows[0].resampling!.trimmed!;
+  const y = await run(0.2);
+  near('Yuen Ty', Math.abs(y.t!), 3.4, 0.05);
+  near('Yuen p', y.p!, 0.0037, 5e-5);
+  near('Yuen CI, lower', Math.min(Math.abs(y.ciLow!), Math.abs(y.ciHigh!)), 5.3, 0.05);
+  near('Yuen CI, upper', Math.max(Math.abs(y.ciLow!), Math.abs(y.ciHigh!)), 22.85, 0.005);
+  const w = await run(0);
+  near('Welch Ty', Math.abs(w.t!), 2.46, 0.005);
+  near('Welch p', w.p!, 0.019, 5e-4);
+  near('Welch CI, lower', Math.min(Math.abs(w.ciLow!), Math.abs(w.ciHigh!)), 1.96, 0.005);
+  near('Welch CI, upper', Math.max(Math.abs(w.ciLow!), Math.abs(w.ciHigh!)), 20.8, 0.05);
+}, 600_000);
+
+// Wilcox (2012), pp. 296–297: three groups 1–10, 2–11 and 5–14; t1way with no trimming gives Ft = 4.558442 on 2 and
+// 18 degrees of freedom, p = .02502042; with the third group's largest value raised to 40 the p-value rises to .17
+// (printed truncated: .177).
+it('Wilcox (2012): the heteroscedastic one-way ANOVA of means (t1way, tr = 0) and its outlier example', async () => {
+  const g1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const g2 = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const g3 = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+  const run = async (third: number[]) => {
+    const d: Dataset = {
+      names: ['y', 'g'],
+      cols: [
+        Float64Array.from([...g1, ...g2, ...third]),
+        Float64Array.from([...g1.map(() => 1), ...g2.map(() => 2), ...third.map(() => 3)]),
+      ],
+      categories: { g: ['1', '2', '3'] },
+    };
+    const r = await anovaR(d, {
+      dependent: 'y',
+      factors: ['g'],
+      covariates: [],
+      ssType: 'III',
+      interactions: true,
+      confidence: 0.95,
+      seed: 1234,
+      resampling: { trimmed: true, trim: 0, bootstrap: false, permutation: false, resamples: 1000 },
+    });
+    return (r.resampling as { robust: { stat: number; df1: number; df2: number; p: number }[] })
+      .robust[0];
+  };
+  const t = await run(g3);
+  near('Ft', t.stat, 4.558442, 1e-6);
+  expect(t.df1).toBe(2);
+  near('df2', t.df2, 18, 0.5);
+  near('p', t.p, 0.02502042, 1e-7);
+  const outlier = await run([...g3.slice(0, 9), 40]);
+  // (the book's .17 is truncated: Welch's F 1.9277 on 2 and 16.438 df, p = .176981, as R's oneway.test gives)
+  near('p with the outlier', outlier.p, 0.17, 0.01);
+  near('p with the outlier (Welch, oneway.test)', outlier.p, 0.176981, 1e-6);
 }, 600_000);

@@ -562,8 +562,13 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'metadat',
       'piecewiseSEM',
       'nlme',
+      'WRS2',
     ],
     sources: [
+      {
+        label:
+          'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
+      },
       {
         label:
           'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, ch. 7: the roommates of Table 7.1 (Tables 7.2–7.3; pp. 168–169)',

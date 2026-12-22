@@ -1723,7 +1723,26 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
-    alternatives: 'SEM with the members’ parameters held equal (Olsen & Kenny 2006; the default) or the multilevel model of the pairwise data.',
+    alternatives:
+      'SEM with the members’ parameters held equal (Olsen & Kenny 2006; the default) or the multilevel model of the pairwise data.',
+  },
+  'ttest:trimmed': {
+    verified: [
+      {
+        citation:
+          'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT scores of Table 4.3, 20% trimmed mean 596.2, SE 14.92, 8 df, 0.95 CI (561.8, 630.6) (p. 113); the ozone experiment of Table 5.3, Yuen’s test with 20% trimming Ty = 3.4, p = .0037, CI (5.3, 22.85), and with none (Welch) Ty = 2.46, p = .019, CI (1.96, 20.8) (p. 160) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'anova:trimmed': {
+    verified: [
+      {
+        citation:
+          'Wilcox (2012), pp. 296–297: three groups 1–10, 2–11, 5–14, t1way with no trimming Ft = 4.558442 on 2 and 18 df, p = .02502042; with the largest value raised to 40, p = .17 (printed truncated; R’s oneway.test and the card: .176981) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
   },
   'roc:ci:hanley': {
     verified: [
