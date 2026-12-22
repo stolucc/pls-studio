@@ -83,7 +83,9 @@ def test_every_draw_and_failure_matches(name):
     failed_want = np.isnan(want).all(axis=1)
     assert (failed_got == failed_want).all()
     both = ~failed_got
-    assert np.max(np.abs(got[both] - want[both])) < 1e-7
+    # Scaled by the draw's size: kept inadmissible PLSc draws can be near-singular (paths in the thousands), where
+    # double-precision rounding alone moves the 11th significant digit.
+    assert np.max(np.abs(got[both] - want[both]) / np.maximum(1, np.abs(want[both]))) < 1e-7
 
 
 def test_jackknife_matches():
@@ -221,3 +223,12 @@ def test_worker_reports_a_missing_device():
     w = Worker("cuda") if not torch.cuda.is_available() else Worker("nonsense")
     assert w.ready["ready"] is False and w.ready["message"]
     w.proc.wait(timeout=30)
+
+
+def test_plsc_admissibility_is_csems():
+    # cSEM's verify() checks 2-5, as pls.ts plscProblems: on mobi with PLSc the construct correlation matrix is not
+    # positive semi-definite in most draws (cSEM: 452 of 500 dropped), so almost every draw fails, as in the engine.
+    ref = load("plsc_path")
+    out = range_of(ref)
+    failed = np.isnan(np.array(out["draws"], dtype=np.float64).T).all(axis=1)
+    assert failed.sum() == ref["boot"]["failed"] and failed.mean() > 0.8

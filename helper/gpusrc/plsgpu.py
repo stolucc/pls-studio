@@ -20,15 +20,23 @@ U32 = np.uint32
 # ---------- PRNG (bootstrap.ts sampleSeed / sampleIndices, stats.ts mulberry32) ----------
 
 
-def sample_seed(seed: int, b: np.ndarray) -> np.ndarray:
-    """sampleSeed(seed, b) for a vector of sample numbers b."""
-    b = b.astype(U32)
-    h = np.full(b.shape, (seed ^ 0x9E3779B9) & 0xFFFFFFFF, dtype=U32)
-    h = (h ^ (b + U32(0x7F4A7C15))) * U32(0x85EBCA6B)
-    h ^= h >> U32(13)
-    h = h * U32(0xC2B2AE35)
+def mix32(h: np.ndarray) -> np.ndarray:
+    """bootstrap.ts mix32: a 32-bit integer hash (xor-shift-multiply finaliser), elementwise."""
+    h = h.astype(U32)
+    h ^= h >> U32(16)
+    h = h * U32(0x7FEB352D)
+    h ^= h >> U32(15)
+    h = h * U32(0x846CA68B)
     h ^= h >> U32(16)
     return h
+
+
+def sample_seed(seed: int, b: np.ndarray) -> np.ndarray:
+    """sampleSeed(seed, b) for a vector of sample numbers b: the seed and the sample number hashed
+    separately, then together, so nearby seeds give unrelated resamples."""
+    b = b.astype(U32)
+    s = mix32(np.full(b.shape, (seed ^ 0x9E3779B9) & 0xFFFFFFFF, dtype=U32))
+    return mix32(s ^ mix32(b + U32(0x7F4A7C15)))
 
 
 def mulberry32_matrix(seeds: np.ndarray, count: int) -> np.ndarray:
@@ -362,8 +370,57 @@ def structural(X: torch.Tensor, m: Model, core: Core, consistent: bool, abs_rho_
     )
 
 
-def plsc_inadmissible(m: Model, st: Structural) -> tuple[torch.Tensor, torch.Tensor]:
-    """(undefined, problems) per batch, as plscProblems: a non-positive ρA; ρA above 1 or a disattenuated correlation beyond ±1."""
+PSD_TOLERANCE = 1e-8  # pls.ts PSD_TOLERANCE (cSEM's verify)
+LOADING_ROUNDING = 1e-12  # pls.ts LOADING_ROUNDING: a single item's loading of 1 + 2^-52 is not beyond 1
+
+
+def _not_psd(M: torch.Tensor) -> torch.Tensor:
+    """Per batch: the smallest eigenvalue below -PSD_TOLERANCE, or not finite (pls.ts notPSD)."""
+    finite = torch.isfinite(M).all(dim=(1, 2))
+    bad = ~finite
+    if finite.any():
+        ev = torch.linalg.eigvalsh(M[finite])[:, 0]
+        bad[finite] = ~(ev >= -PSD_TOLERANCE)
+    return bad
+
+
+def implied_construct_cor(m: Model, st: Structural) -> torch.Tensor:
+    """pls.ts impliedConstructCor: V = (I - B)^-1 Psi (I - B)^-T with unit diagonal, per batch."""
+    Bn, J, _ = st.C.shape
+    dev, dt = st.C.device, st.C.dtype
+    eye = torch.eye(J, device=dev, dtype=dt)
+    Bto = st.path_coef.transpose(1, 2)  # B[to][from]
+    exo = torch.tensor([len(P) == 0 for P in m.preds], device=dev)
+    both_exo = (exo.unsqueeze(1) & exo.unsqueeze(0)).to(dt)
+    resid = torch.where(exo.unsqueeze(0), torch.zeros_like(st.r_squared), 1 - torch.nan_to_num(st.r_squared))
+    Psi = st.C * both_exo + torch.diag_embed(resid) * (1 - both_exo)
+    A = torch.linalg.inv(eye - Bto)
+    V = A @ Psi @ A.transpose(1, 2)
+    return V * (1 - eye) + eye
+
+
+def implied_indicator_cor(m: Model, st: Structural, R: torch.Tensor) -> torch.Tensor:
+    """pls.ts impliedIndicatorCor: l_i Phi[c_i, c_j] l_j, within a composite's block the observed correlation."""
+    p = R.shape[1]
+    dev, dt = R.device, R.dtype
+    own = torch.tensor(m.indicator_construct, device=dev)
+    Phi = implied_construct_cor(m, st)[:, own][:, :, own]  # (B, p, p)
+    L = st.loadings
+    Sig = L.unsqueeze(2) * Phi * L.unsqueeze(1)
+    composite = torch.tensor([m.types[c] == "composite" for c in m.indicator_construct], device=dev)
+    same = (own.unsqueeze(1) == own.unsqueeze(0)) & composite.unsqueeze(1)
+    Sig = torch.where(same.unsqueeze(0), R, Sig)
+    eye = torch.eye(p, device=dev, dtype=dt)
+    return Sig * (1 - eye) + eye
+
+
+def plsc_inadmissible(
+    m: Model, st: Structural, R: torch.Tensor | None = None
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """(undefined, problems) per batch, as pls.ts plscProblems (cSEM's verify checks 2-5): undefined, a
+    non-positive rhoA; problems, also a rhoA above 1, a loading beyond +-1, the construct correlation matrix or
+    the model-implied indicator correlation matrix (R: the indicators' correlations) not positive semi-definite.
+    The GPU port takes linear models only, so check 5 applies whenever R is given."""
     cf = [j for j in range(m.J) if m.is_common_factor(j)]
     B = st.C.shape[0]
     dev = st.C.device
@@ -372,11 +429,15 @@ def plsc_inadmissible(m: Model, st: Structural) -> tuple[torch.Tensor, torch.Ten
     if cf:
         r = st.rho_a[:, cf]
         undefined = ~(r > 0).all(dim=1)
-        problems = (r > 1 + 1e-10).any(dim=1)
-    J = m.J
-    off = ~torch.eye(J, dtype=torch.bool, device=dev)
-    beyond = ((st.C.abs() > 1 + 1e-10) & off).any(dim=(1, 2))
-    problems = problems | (beyond & ~undefined)
+        problems = (r > 1).any(dim=1)
+    problems = problems | (st.loadings.abs() > 1 + LOADING_ROUNDING).any(dim=1)
+    ok = ~undefined
+    if ok.any():
+        sub = Structural(**{k: getattr(st, k)[ok] for k in st.__dataclass_fields__})
+        bad = _not_psd(sub.C)
+        if R is not None:
+            bad = bad | _not_psd(implied_indicator_cor(m, sub, R[ok]))
+        problems[ok] = problems[ok] | bad
     return undefined, undefined | problems
 
 
@@ -471,7 +532,8 @@ def estimate_batch(X: torch.Tensor, m: Model, o: Options, keep_inadmissible: boo
     st = structural(Xs, m, core, o.consistent, o.abs_rho_a)
     failed = bad | core.failed | ~core.converged
     if o.consistent:
-        undefined, problems = plsc_inadmissible(m, st)
+        R = Xs.transpose(1, 2) @ Xs / (Xs.shape[1] - 1)
+        undefined, problems = plsc_inadmissible(m, st, R)
         failed = failed | undefined if keep_inadmissible else failed | problems
     return st, core, failed
 
