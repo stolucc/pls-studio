@@ -299,24 +299,25 @@ webrOnlyIt(
     same('folds', r.folds, 10);
     same('repetitions', r.repetitions, 10);
     expect(r.predictEngine).toBe('seminr');
-    // seminr 2.5.0 (webR's version) in desktop R 4.6.2: set.seed(123); summary(predict_pls(model, technique = predict_EA, noFolds = 10,
-    // reps = 10)), the model of seminr-corprep (mean_replacement, missing_value = "-99"): PLS RMSE, MAE, LM RMSE, MAE. (seminr 2.6.0
-    // changed the LM benchmark: comp_1 LM RMSE 1.067, as the description states.)
+    // seminr 2.6.0 in desktop R 4.6.2: set.seed(123); summary(predict_pls(model, technique = predict_EA, noFolds = 10,
+    // reps = 10)), the model of seminr-corprep (mean_replacement, missing_value = "-99"): PLS RMSE, MAE, LM RMSE, MAE.
+    // seminr 2.5.0 (webR's version) reused the first random order in every repetition; the app runs one predict_pls per
+    // repetition and averages, which in seminr 2.5.0 gives these same values (checked in desktop R, scratch library).
     const SEMINR_EA: Record<string, [number, number, number, number]> = {
-      comp_1: [1.04589478, 0.80022668, 1.08067928, 0.82242669],
-      comp_2: [1.09903258, 0.88179135, 1.10662327, 0.87438965],
-      comp_3: [1.137117, 0.89758329, 1.14194884, 0.87177759],
-      like_1: [1.13006096, 0.85739296, 1.15071002, 0.87833415],
-      like_2: [1.48569928, 1.14971342, 1.55932197, 1.19345388],
-      like_3: [1.51117598, 1.173593, 1.58031245, 1.23688521],
-      cusa: [1.02138417, 0.7892447, 1.020902, 0.79937557],
-      cusl_1: [1.30653811, 0.99350917, 1.31230995, 0.96828109],
-      cusl_2: [1.52735431, 1.17764423, 1.55408102, 1.17686003],
-      cusl_3: [1.53260191, 1.15599644, 1.5761964, 1.1913734],
+      comp_1: [1.04497889, 0.79988976, 1.0673498, 0.81202565],
+      comp_2: [1.0987029, 0.88121739, 1.10760475, 0.87136862],
+      comp_3: [1.13465917, 0.89735069, 1.12891531, 0.86552224],
+      like_1: [1.12783871, 0.85715169, 1.15317578, 0.8793535],
+      like_2: [1.48196785, 1.14828948, 1.54533638, 1.18106529],
+      like_3: [1.51121326, 1.17198234, 1.58177611, 1.23704495],
+      cusa: [1.02085675, 0.79016965, 1.01435398, 0.79292154],
+      cusl_1: [1.30085536, 0.98982552, 1.30239674, 0.95731978],
+      cusl_2: [1.52278805, 1.17441129, 1.53450517, 1.16065984],
+      cusl_3: [1.53151781, 1.15617553, 1.56707285, 1.1774458],
     };
     against({
       label:
-        'seminr 2.5.0, summary(predict_pls(technique = predict_EA, noFolds = 10, reps = 10)) after set.seed(123), run in desktop R 4.6.2',
+        'seminr 2.6.0, summary(predict_pls(technique = predict_EA, noFolds = 10, reps = 10)) after set.seed(123), run in desktop R 4.6.2',
       level: 'native',
       url: 'https://rdrr.io/cran/seminr/man/predict_pls.html',
     });
