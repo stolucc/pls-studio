@@ -1524,4 +1524,79 @@ describe('every card option reaches R', () => {
         mb,
       );
   }, 900_000);
+
+  it('a cSEM model first does not break the calculations after it (cSEM’s predict masks the generic)', async () => {
+    // (one R session serves every calculation: what cSEM attaches stays attached)
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const mobi: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    await estimatePlsR(mobi, flat, { ...DEFAULT_OPTIONS }, 'cSEM');
+    // meta-analysis: predict(res) for the pooled estimate
+    const bcg = [
+      [4, 119, 11, 128],
+      [6, 300, 29, 274],
+      [3, 228, 11, 209],
+      [62, 13536, 248, 12619],
+      [33, 5036, 47, 5761],
+    ];
+    const md: Dataset = {
+      names: ['a', 'b', 'c', 'd'],
+      cols: [0, 1, 2, 3].map((k) => Float64Array.from(bcg, (r) => r[k])),
+    };
+    const meta = await metaR(md, {
+      measure: 'OR',
+      columns: { ai: 'a', bi: 'b', ci: 'c', di: 'd' },
+      varType: 'vi',
+      method: 'REML',
+      knha: false,
+      transf: 'none',
+      moderators: [],
+      categorical: [],
+      cluster: '',
+      label: '',
+      bias: false,
+      influence: false,
+      confidence: 0.95,
+    });
+    expect(Number.isFinite(meta.pooled!.est), 'meta-analysis after cSEM').toBe(true);
+    // ARIMA forecasts: predict(fit, n.ahead)
+    const z = normal(uniform(61));
+    let e = 0;
+    const y = Float64Array.from({ length: 60 }, () => (e = 0.6 * e + z()) + 10);
+    const ar = await arimaR({ names: ['y'], cols: [y] }, {
+      series: 'y',
+      transform: 'none',
+      order: [1, 0, 0],
+      seasonal: [0, 0, 0],
+      period: 4,
+      mean: true,
+      method: 'CSS-ML',
+      interventions: [],
+      h: 4,
+      level: 0.95,
+      backtransform: 'median',
+      lags: 10,
+    } as ArimaInput);
+    expect(JSON.stringify(ar), 'ARIMA forecasts after cSEM').toContain('forecast');
+    // regression: the ordinal model's probability curves and the zero-inflated model's expected zeros
+    const d = regressionData();
+    await regressionR(d, reg({ outcome: 'yo', family: 'ordinal', link: 'logistic' }));
+    await regressionR(
+      d,
+      reg({
+        outcome: 'ycount',
+        family: 'poisson',
+        link: 'log',
+        zeroModel: 'zeroinfl',
+        zeroPart: 'same',
+      }),
+    );
+  }, 900_000);
 });

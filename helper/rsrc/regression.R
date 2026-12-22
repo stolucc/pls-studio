@@ -368,7 +368,7 @@ ps_regression <- function(req_json, export = FALSE) {
       "}",
       "vz <- vuong_z(fit, std)",
       "# Zeros: observed, and expected under this model and under the standard one (the sums of the predicted P(y = 0)).",
-      "zeros <- c(observed = sum(fit$y == 0), model = sum(predict(fit, type = \"prob\")[, 1]), standard = sum(predprob(std)[, 1]))"
+      "zeros <- c(observed = sum(fit$y == 0), model = sum(stats::predict(fit, type = \"prob\")[, 1]), standard = sum(predprob(std)[, 1]))"
     )
   } else {
     switch(family,
@@ -890,14 +890,14 @@ ps_regression <- function(req_json, export = FALSE) {
     pred <- ps_try(
       {
         if (family == "multinomial") {
-          p <- predict(fit, nd, type = "probs")
+          p <- stats::predict(fit, nd, type = "probs")
           if (!is.matrix(p)) p <- cbind(1 - p, p, deparse.level = 0)
           list(levels = fit$lev, probs = lapply(seq_len(ncol(p)), function(j) unname(p[, j])))
         } else if (family == "ordinal") {
-          p <- predict(fit, nd, type = "probs")
+          p <- stats::predict(fit, nd, type = "probs")
           list(levels = levels(d[[v[[y]]]]), probs = lapply(seq_len(ncol(p)), function(j) unname(p[, j])))
         } else {
-          list(y = unname(predict(fit, nd, type = "response")))
+          list(y = unname(stats::predict(fit, nd, type = "response")))
         }
       },
       sprintf("The fitted curve over %s", xn)

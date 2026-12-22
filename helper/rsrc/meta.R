@@ -174,8 +174,8 @@ ps_meta <- function(req_json, export = FALSE) {
     fit_line,
     if (!length(moderators)) {
       c(
-        "pooled <- predict(res)  # the pooled estimate with its confidence and prediction intervals",
-        if (nzchar(tf)) sprintf("pooled_back <- predict(res, transf = %s)  # on the original scale", tf)
+        "pooled <- stats::predict(res)  # the pooled estimate with its confidence and prediction intervals",
+        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf)
       )
     },
     if (!three_level && method != "FE") {

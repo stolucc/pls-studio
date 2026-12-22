@@ -42,7 +42,7 @@ PS_ARIMA_LINES <- c(
   "  ra <- acf(res, lag.max = lags, plot = FALSE)$acf[-1]",
   "  forecasts <- NULL",
   "  if (h > 0) {",
-  "    fc <- predict(fit, n.ahead = h)",
+  "    fc <- stats::predict(fit, n.ahead = h)",
   "    q <- qnorm(1 - (1 - level / 100) / 2)",
   "    lo <- fc$pred - q * fc$se",
   "    hi <- fc$pred + q * fc$se",
