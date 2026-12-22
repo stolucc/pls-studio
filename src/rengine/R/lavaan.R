@@ -1594,10 +1594,11 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     if (!matrix_input) stop("sample.cov.rescale applies to covariance-matrix input.")
     extra <- paste0(extra, ", sample.cov.rescale = FALSE")
   }
-  # Standard errors from the observed information (the Hessian; Mplus's default for ML) instead of lavaan's expected information.
+  # Standard errors from the observed information (the Hessian; Mplus's default for ML) or the expected, as chosen;
+  # absent: lavaan's default (the expected, the observed with missing = "ml").
   if (!is.null(req$model$information)) {
-    if (!identical(req$model$information, "observed")) stop("Invalid information in the request.")
-    extra <- paste0(extra, ", information = \"observed\"")
+    if (!req$model$information %in% c("observed", "expected")) stop("Invalid information in the request.")
+    extra <- paste0(extra, sprintf(", information = \"%s\"", req$model$information))
   }
   # WLSMV standard errors as Mplus computes them (the default; wlsmvSe = "lavaan" keeps lavaan 0.7's), and the
   # test statistic as Mplus (mimic = "Mplus"): ps_wlsmv_se.

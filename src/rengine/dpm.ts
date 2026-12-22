@@ -22,7 +22,7 @@ export interface DpmInput {
   equalErrors: boolean;
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
-  information?: 'observed';
+  information?: 'observed' | 'expected';
 }
 
 export interface DpmCoefficient {

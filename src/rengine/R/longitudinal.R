@@ -20,14 +20,15 @@ ps_long_options <- function(req, what = "Longitudinal models") {
   if (!est %in% c("ML", "MLR")) stop(sprintf("%s use the ML or MLR estimator.", what))
   # (fiml: lavaan handles the missing values (FIML, pairwise, two-stage), so no rows are dropped beforehand)
   info <- req$information
-  if (!is.null(info) && !(identical(info, "observed") && est == "ML")) {
-    stop("Invalid information in the request: observed information is an option for ML.")
+  if (!is.null(info) && !(info %in% c("observed", "expected") && est == "ML")) {
+    stop("Invalid information in the request: the observed or expected information is an option for ML.")
   }
-  # (`extra`: the further lavaan arguments of the call: standard errors from the observed information, as Mplus)
+  # (`extra`: the further lavaan arguments of the call: standard errors from the information chosen (observed: as
+  # Mplus); absent: lavaan's default, the observed with FIML)
   list(
     est = est,
     fiml = !is.null(PS_LAVAAN_MISSING[[req$missing %||% ""]]),
-    extra = if (!is.null(info)) ", information = \"observed\"" else ""
+    extra = if (!is.null(info)) sprintf(", information = \"%s\"", info) else ""
   )
 }
 

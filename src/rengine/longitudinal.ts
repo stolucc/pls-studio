@@ -34,7 +34,7 @@ export interface GrowthInput {
   distal?: string[];
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
-  information?: 'observed';
+  information?: 'observed' | 'expected';
   syntax?: string;
   group?: string;
 }
@@ -66,7 +66,7 @@ export interface RiclpmInput {
   between?: PanelBetween;
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
-  information?: 'observed';
+  information?: 'observed' | 'expected';
 }
 export interface RiclpmResult {
   n: number;
@@ -183,7 +183,7 @@ export interface LcsInput {
   coupling: LcsCoupling;
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
-  information?: 'observed';
+  information?: 'observed' | 'expected';
 }
 /** A labelled parameter (lcsm's labels: gamma_lx1, sigma2_lx1, alpha_g2, beta_x, phi_x, delta_lag_xy, …). */
 export interface LcsEstimate {

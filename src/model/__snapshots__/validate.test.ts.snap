@@ -118,7 +118,7 @@ exports[`validateModel: the full issue list is pinned > kitchen-sink model, cova
   "error: Mean replacement would put non-category values into ordinal indicators; choose casewise deletion.",
   "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
   "error: Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).",
-  "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+  "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   "error: Ordinal indicators and FIML need raw data, not a covariance matrix.",
   "error: With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators): lavaan weights these estimators only.",
   "error: Sampling weights cannot be combined with a two-level model here.",
@@ -829,7 +829,7 @@ exports[`validateModel: the full issue list is pinned > kitchen-sink model, no d
   "error: Mean replacement would put non-category values into ordinal indicators; choose casewise deletion.",
   "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
   "error: Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).",
-  "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+  "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   "error: With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators): lavaan weights these estimators only.",
   "error: Sampling weights cannot be combined with a two-level model here.",
   "error: Cluster-robust standard errors are not available with MIIV-2SLS; choose ML or MLR.",
@@ -1497,7 +1497,7 @@ exports[`validateModel: the full issue list is pinned > kitchen-sink model, raw 
   "error: The Wishart likelihood and an unrescaled covariance matrix apply to the maximum-likelihood estimators.",
   "error: Choose one convention: the Wishart likelihood already fits the matrix as given (N − 1).",
   "error: Fitting the covariance matrix as given applies to covariance-matrix input.",
-  "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+  "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   "warning: txt is a text column, used through its codes 1, 2, … in alphabetical order (x, y, z, …). Recode it as numbers if the categories have another order.",
   "error: With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators): lavaan weights these estimators only.",
   "error: Sampling weights cannot be combined with a two-level model here.",
@@ -2480,7 +2480,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "byrne-ch3-asc (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "byrne-ch3-asc (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -5140,7 +5140,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex3.11 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "mplus-ex3.11 (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -5469,7 +5469,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex4.1part2 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
   "mplus-ex4.1part2 (cbsem builtin wlsmv fiml)": [
@@ -5539,7 +5539,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.1 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "mplus-ex5.1 (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -5673,7 +5673,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.11 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "mplus-ex5.11 (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -5723,7 +5723,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.12 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.12 (cbsem builtin wlsmv fiml)": [
@@ -5889,7 +5889,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.15 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
   ],
   "mplus-ex5.15 (cbsem builtin wlsmv fiml)": [
@@ -6087,7 +6087,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.18 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
     "error: Fixed parameter values are not available with MIIV-2SLS; choose a maximum-likelihood estimator or free them.",
@@ -6377,7 +6377,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.20 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.20 (cbsem builtin wlsmv fiml)": [
@@ -6441,7 +6441,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.21 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
   ],
@@ -6591,7 +6591,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.24 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.24 (cbsem builtin wlsmv fiml)": [
@@ -6660,7 +6660,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.25 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.25 (cbsem builtin wlsmv fiml)": [
@@ -6714,7 +6714,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.26 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.26 (cbsem builtin wlsmv fiml)": [
@@ -6788,7 +6788,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.27 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
@@ -6857,7 +6857,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.27b (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
@@ -6926,7 +6926,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.27c (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
@@ -6995,7 +6995,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.27d (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
@@ -7064,7 +7064,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.27e (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
@@ -7133,7 +7133,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.28 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
   ],
@@ -7201,7 +7201,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.29 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
   ],
   "mplus-ex5.29 (cbsem builtin wlsmv fiml)": [
@@ -7342,7 +7342,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.30 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: ESEM blocks are not available with MIIV-2SLS.",
     "warning: MIIV-2SLS does not use the fixed zero between fg and f1; it estimates their covariance.",
     "warning: MIIV-2SLS does not use the fixed zero between fg and f2; it estimates their covariance.",
@@ -7446,7 +7446,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.6 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "mplus-ex5.6 (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -7503,7 +7503,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.8 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
   ],
   "mplus-ex5.8 (cbsem builtin wlsmv fiml)": [
     "error: Means and intercepts are estimated by lavaan: choose “R packages” under Calculated by.",
@@ -7557,7 +7557,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
   ],
   "mplus-ex5.9 (cbsem 2sls)": [
     "error: Means and intercepts are not available with MIIV-2SLS; choose a maximum-likelihood estimator.",
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Parameter labels, defined parameters and Wald tests are not available with MIIV-2SLS.",
     "error: Fixed parameter values are not available with MIIV-2SLS; choose a maximum-likelihood estimator or free them.",
   ],
@@ -7930,7 +7930,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
     "warning: The model has 1 correlation (double-headed arrows); regression ignores them. They are estimated in CB-SEM.",
   ],
   "mplus-ex9.11 (cbsem 2sls)": [
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Two-level models use the ML or MLR estimator.",
     "warning: Only 12 clusters: between-level estimates and standard errors are unreliable with fewer than about 30–50 clusters (Maas & Hox, 2005).",
     "error: Multiple-group analysis is not available with MIIV-2SLS.",
@@ -8012,7 +8012,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
     "warning: The model has 1 correlation (double-headed arrows); regression ignores them. They are estimated in CB-SEM.",
   ],
   "mplus-ex9.12 (cbsem 2sls)": [
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Two-level models use the ML or MLR estimator.",
     "error: “w” in the between-level model is neither a column of the dataset nor a between-level factor.",
     "warning: Only 12 clusters: between-level estimates and standard errors are unreliable with fewer than about 30–50 clusters (Maas & Hox, 2005).",
@@ -8114,7 +8114,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
     "warning: The model has 1 correlation (double-headed arrows); regression ignores them. They are estimated in CB-SEM.",
   ],
   "mplus-ex9.1a (cbsem 2sls)": [
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Two-level models use the ML or MLR estimator.",
     "error: “w” in the between-level model is neither a column of the dataset nor a between-level factor.",
     "error: “xm” in the between-level model is neither a column of the dataset nor a between-level factor.",
@@ -8191,7 +8191,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
     "error: Covariate "xc" enters every equation by itself; remove its paths and moderations. [#1]",
   ],
   "mplus-ex9.1b (cbsem 2sls)": [
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Two-level models use the ML or MLR estimator.",
     "error: “w” in the between-level model is neither a column of the dataset nor a between-level factor.",
     "warning: Only 12 clusters: between-level estimates and standard errors are unreliable with fewer than about 30–50 clusters (Maas & Hox, 2005).",
@@ -8267,7 +8267,7 @@ exports[`validateModel: the full issue list is pinned > package examples under t
     "error: Covariate "xc" enters every equation by itself; remove its paths and moderations. [#1]",
   ],
   "mplus-ex9.6 (cbsem 2sls)": [
-    "error: MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.",
+    "error: MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.",
     "error: Two-level models use the ML or MLR estimator.",
     "error: “w” in the between-level model is neither a column of the dataset nor a between-level factor.",
     "warning: Only 12 clusters: between-level estimates and standard errors are unreliable with fewer than about 30–50 clusters (Maas & Hox, 2005).",

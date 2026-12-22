@@ -280,6 +280,24 @@ describe('Mplus input out', () => {
     names: ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'ageyr', 'my var'],
     cols: Array.from({ length: 8 }, (_, k) => Float64Array.from([k, k === 2 ? NaN : k + 1])),
   };
+  it('writes the standard errors’ information under ML: the choice, or lavaan’s default where Mplus’s differs', () => {
+    const ml = (missing: 'casewise' | 'fiml', information?: 'observed' | 'expected') =>
+      toMplus(
+        information ? { ...model, information } : model,
+        { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ML', missing },
+        data,
+        { fileName: 'd.csv', rows: 2, missingCells: 1, excluded: [] },
+        'p',
+      ).inp;
+    // lavaan's default: the expected (Mplus's ML default is the observed), the observed under FIML (as Mplus)
+    expect(ml('casewise')).toContain(
+      'ANALYSIS: ESTIMATOR = ML; LISTWISE = ON; INFORMATION = EXPECTED;',
+    );
+    expect(ml('fiml')).not.toContain('INFORMATION');
+    expect(ml('fiml', 'expected')).toContain('INFORMATION = EXPECTED;');
+    expect(ml('casewise', 'observed')).toContain('INFORMATION = OBSERVED;');
+  });
+
   it('writes TITLE, DATA, VARIABLE, ANALYSIS, MODEL and MODEL CONSTRAINT, and the data with -999 for missing', () => {
     const { inp, dat, warnings } = toMplus(
       model,

@@ -93,7 +93,8 @@ function DpmForm({ options: o, set, ctx, disabled }: OptionsProps<DpmOptions>) {
         estimated within units, controlling for everything about them that does not change. lavaan{' '}
         {l.estimator}
         {MISSING_NOTE[l.missing] ?? ''}
-        {l.information ? ', observed-information standard errors' : ''} (from the Model settings).
+        {l.information ? `, ${l.information}-information standard errors` : ''} (from the Model
+        settings).
       </div>
     </fieldset>
   );

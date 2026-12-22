@@ -877,9 +877,9 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
   }
   if (model.sampleCovRescale === false && data && !data.moments)
     err('Fitting the covariance matrix as given applies to covariance-matrix input.');
-  if (model.information === 'observed' && method.estimator === '2SLS')
+  if (model.information && method.estimator === '2SLS')
     err(
-      'MIIV-2SLS has its own standard errors: the observed-information option is for the maximum-likelihood estimators.',
+      'MIIV-2SLS has its own standard errors: the information options are for the maximum-likelihood estimators.',
     );
   if (
     missingChoice === 'fiml' &&

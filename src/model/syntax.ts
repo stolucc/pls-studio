@@ -974,6 +974,12 @@ export function toMplus(
   if (settings.missing === 'casewise') analysis += ' LISTWISE = ON;';
   if (model.parameterization === 'theta' && ordered.length)
     analysis += ' PARAMETERIZATION = THETA;';
+  // The standard errors' information under ML: the choice, or lavaan's default where it differs from Mplus's
+  // (lavaan: the expected, but the observed with FIML; Mplus: the observed).
+  if (settings.estimator === 'ML' && !ordered.length) {
+    const information = model.information ?? (settings.missing === 'fiml' ? undefined : 'expected');
+    if (information) analysis += ` INFORMATION = ${information.toUpperCase()};`;
+  }
   const inp: string[] = [
     `TITLE: ${project}`,
     `DATA: FILE = "${file}";${info?.kind === 'matrix' ? ' TYPE = COVARIANCE;' : ''}${info?.kind === 'matrix' ? ` NOBSERVATIONS = ${info.rows};` : ''}`,

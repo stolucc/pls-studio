@@ -185,8 +185,8 @@ function LcsOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LcsOpti
         One observed score per occasion and equally spaced occasions (each change is one interval).
         lavaan {l.estimator}
         {MISSING_NOTE[l.missing] ?? ''}
-        {l.information ? ', observed-information standard errors' : ''} (from the Model settings);
-        lcsm fits with MLR and FIML.
+        {l.information ? `, ${l.information}-information standard errors` : ''} (from the Model
+        settings); lcsm fits with MLR and FIML.
       </div>
     </fieldset>
   );

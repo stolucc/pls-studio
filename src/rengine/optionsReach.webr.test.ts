@@ -16,6 +16,10 @@ import { arimaR, type ArimaInput } from './timeseries';
 import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
+import { estimateCbLavaan } from './lavaan';
+import { growthR } from './longitudinal';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { DEM_NAMES, makeDemocracyCfaExample } from '../examples/bollen1989';
 import {
   anovaR,
   correlationR,
@@ -722,5 +726,49 @@ describe('every card option reaches R', () => {
         computed(await labelled(over, correlationR(dm, { ...sp, ...over })), echoed),
         JSON.stringify(over),
       ).not.toBe(spb);
+  }, 900_000);
+
+  it('CB-SEM and growth: the standard errors’ information as chosen, lavaan’s default labelled as it is', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+      'lavaan',
+    );
+    const cols = raw.cols.map((c) =>
+      Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN)),
+    );
+    const d: Dataset = {
+      names: raw.names.map((n) => (/^y[1-8]$/.test(n) ? DEM_NAMES[Number(n.slice(1)) - 1] : n)),
+      cols,
+    };
+    const spec = toSpec(makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model);
+    const ses = async (missing: 'fiml' | 'casewise', information?: 'observed' | 'expected') =>
+      JSON.stringify(
+        (
+          await estimateCbLavaan(d, information ? { ...spec, information } : spec, missing, 'ML')
+        ).estimates.map((e) => e.se),
+      );
+    // FIML (missing = "ml"; here with complete data): lavaan's default is the observed information
+    const fimlDefault = await ses('fiml');
+    expect(await ses('fiml', 'observed'), 'FIML: observed = default').toBe(fimlDefault);
+    expect(await ses('fiml', 'expected'), 'FIML: expected').not.toBe(fimlDefault);
+    // listwise: the expected
+    const lwDefault = await ses('casewise');
+    expect(await ses('casewise', 'expected'), 'listwise: expected = default').toBe(lwDefault);
+    expect(await ses('casewise', 'observed'), 'listwise: observed').not.toBe(lwDefault);
+    // the growth card takes the Model settings' choice, both values
+    const g = (information?: 'observed' | 'expected') =>
+      growthR(d, {
+        measures: DEM_NAMES.slice(0, 4),
+        times: [0, 1, 2, 3],
+        shape: 'linear',
+        covariates: [],
+        estimator: 'ML',
+        missing: 'fiml',
+        ...(information ? { information } : {}),
+      }).then((r) => JSON.stringify(r.estimates));
+    const gDefault = await g();
+    expect(await g('observed'), 'growth: observed = default under FIML').toBe(gDefault);
+    expect(await g('expected'), 'growth: expected').not.toBe(gDefault);
   }, 900_000);
 });

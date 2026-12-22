@@ -215,8 +215,12 @@ export interface ModelSpec {
   inequalities?: string[];
   /** CB-SEM (lavaan): keep variances non-negative (bounds = "pos.var"). */
   positiveVariances?: boolean;
-  /** CB-SEM (lavaan): standard errors from the observed (Hessian) instead of the expected information (Mplus's default for ML). */
-  information?: 'observed';
+  /**
+   * CB-SEM (lavaan): standard errors from the observed information (the Hessian; Mplus's default for ML) or the
+   * expected; absent: lavaan's default, the expected, but the observed when missing values are fitted by
+   * full-information ML (missing = "ml"; also with complete data).
+   */
+  information?: 'observed' | 'expected';
   /** CB-SEM (lavaan): start = "simple" (ModelState.startValues). */
   startValues?: 'simple';
   /** CB-SEM (lavaan): optim.method = "BFGS" (ModelState.optimizer). */
