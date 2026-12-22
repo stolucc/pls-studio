@@ -1561,6 +1561,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
   },
+  'model:cbsem:estimator:WLS': {
+    verified: [
+      {
+        citation:
+          'Bollen (1989), Structural Equations with Latent Variables, Table 9.4 (WLS in its ADF form, LISREL VI; the eight democracy indicators of 1960 and 1965 on lavaan’s PoliticalDemocracy, loadings equal over the years, correlated errors): χ² 25.53 on 16 df, the three loadings (1.11, 1.05, 1.16) and eight error variances with their SEs to the printed two decimals; one SE differs in the third decimal (VAR(ε5) .564 against .57) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The weight matrix from fourth-order moments with divisor N (lavaan’s default, which reproduces Bollen’s χ²); Browne’s (1984) unbiased estimator gives 25.36 here and is not offered.',
+  },
   'reliability:kappa': {
     verified: [
       {
@@ -2048,6 +2059,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Bollen (1989), Structural Equations with Latent Variables, Table 4.3 (union sentiment, LISREL VI on the printed matrix): every GLS estimate to the printed three decimals (φ11 1.014, ψ33 19.343), χ² 1.25 on 3 df; Table 8.3 (the democracy panel, on lavaan’s PoliticalDemocracy): γ11 1.81 (.45), γ21 .72, β21 .80, λ6 2.24, λ7 1.89, χ² 38.6 on 38 df, in lavaan and the built-in engine',
         test: 'src/examples/bollenFit.webr.test.ts',
+      },
+      {
+        citation:
+          'Bollen (1989), Table 9.4 (the eight democracy indicators of 1960 and 1965 on lavaan’s PoliticalDemocracy, loadings equal over the years, correlated errors): χ² 14.31 on 16 df, the three loadings and eight error variances with their SEs to the printed two decimals (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
     alternatives:

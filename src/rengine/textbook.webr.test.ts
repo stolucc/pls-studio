@@ -9,7 +9,8 @@ import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { exampleTestData, remoteTestData } from '../examples/testData';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
-import { makeAirQualityExample } from '../examples/bollen1989';
+import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
+import { estimateCbLavaan } from './lavaan';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { estimateMiiv } from '../engine/miiv';
 import { miivR } from './analyses';
@@ -586,5 +587,80 @@ it('MIIV-2SLS loadings reproduce Bollen’s instrumental-variable example (air q
   for (const [v, b] of Object.entries(book)) {
     near(`${v} (R)`, loading(r.estimates, v), b, 0.0015);
     near(`${v} (built-in)`, loading(own.estimates, v), b, 0.0015);
+  }
+}, 900_000);
+
+// Bollen (1989), Structural Equations with Latent Variables, Table 9.4: the eight democracy indicators of 1960 and 1965
+// (75 countries, lavaan's PoliticalDemocracy, his data), loadings equal over the years, each indicator's errors
+// covarying over time and the two from one source in a year; GLS (χ² 14.31) against WLS in its ADF form (χ² 25.53),
+// both on 16 df. Estimates and standard errors printed to two decimals; LISREL VI.
+it('ADF (WLS) and GLS reproduce Bollen’s Table 9.4', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'lavaan', name: 'PoliticalDemocracy', na: [] },
+    'lavaan',
+  );
+  // y1–y8 are the eight indicators in the book's order
+  const data: Dataset = {
+    names: raw.names.map((n) => (/^y[1-8]$/.test(n) ? DEM_NAMES[Number(n.slice(1)) - 1] : n)),
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+  const spec = toSpec(makeDemocracyCfaExample(DEFAULT_SETTINGS, 'correlated').model);
+  const book = {
+    GLS: {
+      chisq: 14.31,
+      loadings: [
+        [1.12, 0.14],
+        [1.22, 0.13],
+        [1.21, 0.13],
+      ],
+      errors: [
+        [1.64, 0.42],
+        [7.1, 1.38],
+        [3.8, 0.95],
+        [3.13, 0.73],
+        [2.47, 0.53],
+        [3.91, 0.88],
+        [3.15, 0.69],
+        [3.01, 0.71],
+      ],
+    },
+    WLS: {
+      chisq: 25.53,
+      loadings: [
+        [1.11, 0.11],
+        [1.05, 0.09],
+        [1.16, 0.09],
+      ],
+      errors: [
+        [1.3, 0.34],
+        [7.12, 1.11],
+        [3.53, 0.78],
+        [2.72, 0.63],
+        [2.29, 0.57],
+        [3.77, 0.68],
+        [2.6, 0.44],
+        [3.45, 0.73],
+      ],
+    },
+  } as const;
+  for (const est of ['GLS', 'WLS'] as const) {
+    const r = await estimateCbLavaan(data, spec, 'casewise', est, 'product');
+    const b = book[est];
+    near(`${est} χ²`, r.fit.chisq, b.chisq, 0.005);
+    expect(r.fit.df).toBe(16);
+    const loadings = DEM_NAMES.slice(1, 4).map(
+      (v) => r.estimates.find((e) => e.op === '=~' && e.rhs === v)!,
+    );
+    // (two printed decimals, and a LISREL VI that differs from lavaan in the third: GLS VAR(ε3) 3.794, WLS SE .564)
+    loadings.forEach((e, i) => {
+      near(`${est} loading ${i + 2}`, e.est, b.loadings[i][0], 0.0075);
+      near(`${est} loading ${i + 2} SE`, e.se!, b.loadings[i][1], 0.0075);
+    });
+    DEM_NAMES.forEach((v, i) => {
+      const e = r.estimates.find((x) => x.op === '~~' && x.lhs === v && x.rhs === v)!;
+      near(`${est} VAR(ε${i + 1})`, e.est, b.errors[i][0], 0.0075);
+      near(`${est} VAR(ε${i + 1}) SE`, e.se!, b.errors[i][1], 0.0075);
+    });
   }
 }, 900_000);

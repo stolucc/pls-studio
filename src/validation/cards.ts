@@ -1564,7 +1564,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:estimator:GLS': {
     title: 'CB-SEM, GLS',
     examples: ['bollen-union-estimators', 'bollen-democracy-panel'],
-    features: ['rengine/lavaan'],
+    features: ['rengine/lavaan', 'rengine/textbook::ADF (WLS) and GLS reproduce Bollen'],
   },
   'model:cbsem:estimator:ULS': {
     title: 'CB-SEM, ULS',
@@ -1609,7 +1609,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bollen-democracy-panel', 'bollen-cause-mimic', 'bollen-sympathy-anger'],
     features: ['rengine/lavaan'],
   },
-  'model:cbsem:estimator:WLS': { title: 'CB-SEM, WLS (ADF)', features: ['rengine/adf'] },
+  'model:cbsem:estimator:WLS': {
+    title: 'CB-SEM, WLS (ADF)',
+    features: ['rengine/adf', 'rengine/textbook::ADF (WLS) and GLS reproduce Bollen'],
+  },
   'model:cbsem:estimator:WLSMV': {
     title: 'CB-SEM, WLSMV (ordinal indicators)',
     examples: ['mplus-ex3.4', 'mplus-ex5.2', 'mplus-ex5.3', 'mplus-ex5.16'],
