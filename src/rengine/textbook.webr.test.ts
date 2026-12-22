@@ -1065,3 +1065,55 @@ it('zero-inflated Poisson and negative binomial reproduce SAS PROC COUNTREG’s 
   expect(Math.round(zinb.fit.bic)).toBe(3189);
   near('α = 1/θ', 1 / zinb.fit.theta!, 0.376681, 2e-6);
 }, 900_000);
+
+// SAS/STAT 9.3 User’s Guide, PROC PROBIT, Example 74.2 (“Multilevel Response”): insects’ symptoms (none, mild,
+// severe) under two preparations at four doses, as frequencies; the parallel-lines (ordinal probit) model. SAS models
+// P(y ≤ k) = Φ(intercept_k + xβ) with Intercept2 the gap between the two intercepts; polr’s Φ(ζk − η) turns the
+// slopes’ signs. Prep is coded test = 0 (SAS’s reference). The cell with no insects is left out, as SAS does (23 rows).
+it('ordinal probit reproduces SAS PROC PROBIT Example 74.2 (parallel lines)', async () => {
+  const counts: [number, number, number[]][] = [
+    [1, 10, [33, 7, 10]],
+    [1, 20, [17, 13, 17]],
+    [1, 30, [14, 3, 28]],
+    [1, 40, [9, 8, 32]],
+    [0, 10, [44, 6, 0]],
+    [0, 20, [32, 10, 12]],
+    [0, 30, [23, 7, 21]],
+    [0, 40, [16, 6, 19]],
+  ];
+  const rows: number[][] = [];
+  for (const [prep, dose, ns] of counts)
+    ns.forEach((n, y) => {
+      if (n) rows.push([y + 1, prep, Math.log10(dose), n]);
+    });
+  expect(rows).toHaveLength(23);
+  const multi: Dataset = {
+    names: ['symptoms', 'prep', 'ldose', 'n'],
+    cols: [0, 1, 2, 3].map((j) => Float64Array.from(rows.map((r) => r[j]))),
+  };
+  const r = await regressionR(multi, {
+    outcome: 'symptoms',
+    predictors: ['prep', 'ldose'],
+    categorical: ['prep'],
+    interactions: [],
+    family: 'ordinal',
+    link: 'probit',
+    trials: '',
+    weights: 'n',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  });
+  // Output 74.2.2: Prep stand −0.5675 (.1259), LDose −2.3721 (.2949); Intercept 3.4148 (.4126), Intercept2 .4678
+  const prep = r.coefficients.find((c) => c.term.startsWith('prep'))!;
+  const ldose = r.coefficients.find((c) => c.term === 'ldose')!;
+  near('Prep stand', -prep.est, -0.5675, 5e-5);
+  near('Prep stand SE', prep.se, 0.1259, 5e-5);
+  near('LDose', -ldose.est, -2.3721, 5e-5);
+  near('LDose SE', ldose.se, 0.2949, 5e-5);
+  expect(r.thresholds).toHaveLength(2);
+  near('Intercept', r.thresholds[0].est, 3.4148, 5e-5);
+  near('Intercept SE', r.thresholds[0].se, 0.4126, 5e-5);
+  near('Intercept2', r.thresholds[1].est - r.thresholds[0].est, 0.4678, 5e-5);
+  near('log likelihood', r.fit.logLik, -346.306141, 5e-7);
+}, 600_000);

@@ -1592,6 +1592,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
   },
+  'regression:ordinal:probit': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC PROBIT, Example 74.2 (multilevel response, parallel lines): both slopes and SEs, the first intercept and its SE, Intercept2 (the gap between the intercepts) to the printed digit; log likelihood −346.306141 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'regression:zeroinfl': {
     verified: [
       {

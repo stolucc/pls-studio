@@ -466,7 +466,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'regression:ordinal:probit': {
     title: 'Ordinal, probit link',
-    features: ['rengine/regression::ordinal'],
+    features: ['rengine/regression::ordinal', 'rengine/textbook::Example 74.2'],
     note: 'MASS::polr(method = "probit") on ?housing (scripts/validation/regression_links.R).',
   },
   'regression:ordinal:cloglog': {
