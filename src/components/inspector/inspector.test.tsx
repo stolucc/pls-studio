@@ -132,6 +132,15 @@ describe('Inspector markup', () => {
       Object.fromEntries(model.constructs.map((c) => [c.name, show(s, [c.id])])),
     ).toMatchSnapshot(),
   );
+  it('the f² definition is offered for the built-in PLS engine only', () => {
+    const own = show({ method: 'pls', engine: 'builtin' }, []);
+    expect(own).toContain('aria-label="f² definition"');
+    expect(own).toContain('Regression on the scores');
+    expect(show({ method: 'pls', engine: 'r' }, [])).not.toContain('f² definition');
+    expect(show({ method: 'pls', engine: 'builtin', plsApproach: 'GSCA' }, [])).not.toContain(
+      'f² definition',
+    );
+  });
   it('inadmissible PLSc draws kept: the note says a negative ρA is taken as |ρA|; dropped: no note', () => {
     const plsc = { method: 'pls' as const, consistent: true };
     expect(show({ ...plsc, bootInadmissible: 'keep' }, [])).toContain(

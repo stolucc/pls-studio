@@ -71,6 +71,7 @@ export const SETTING_ROLES = {
   probe: 'estimation',
   hc: 'estimation',
   counterfactual: 'estimation',
+  plsFSquare: 'estimation',
   miMethod: 'imputation',
   miAuxiliary: 'imputation',
   miNominal: 'imputation',
@@ -109,7 +110,11 @@ export function estimationSettings(s: Settings): Partial<Settings> {
   const keys: (keyof Settings)[] = [...ESTIMATION_KEYS];
   if (s.missing === 'mi') keys.push(...IMPUTATION_KEYS, 'seed');
   if (s.method === 'process') keys.push(...INFERENCE_KEYS);
-  const unique = [...new Set(keys)];
+  // (f²'s definition, added later: only when it is not the default, so runs logged before keep their ids, and
+  // only for the built-in PLS engine, the one it applies to)
+  const fSquareApplies =
+    s.plsFSquare !== 'reestimate' && s.engine === 'builtin' && s.method === 'pls';
+  const unique = [...new Set(keys)].filter((k) => k !== 'plsFSquare' || fSquareApplies);
   return Object.fromEntries(unique.map((k) => [k, s[k]])) as Partial<Settings>;
 }
 
@@ -155,6 +160,7 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   plsPackage: 'PLS package',
   plsApproach: 'weighting approach',
   hocApproach: 'second-order approach',
+  plsFSquare: 'f² definition',
   consistent: 'PLSc',
   scheme: 'weighting scheme',
   maxIter: 'max. iterations',

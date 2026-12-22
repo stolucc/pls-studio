@@ -1364,8 +1364,16 @@ export function estimatePls(
     const r2 = rSquared[j] as number;
     const vifs = vifDiag(P.map((a) => P.map((b) => C[a][b])));
     P.forEach((p, i) => {
-      fSquare[p][j] =
-        (r2 - (st.r2Excluding?.(p, j) ?? excludedRSquared(m, X, opts, C, p, j))) / (1 - r2);
+      const excluded =
+        st.r2Excluding?.(p, j) ??
+        (opts.fSquare === 'regression'
+          ? rSquaredOf(
+              C,
+              P.filter((q) => q !== p),
+              j,
+            ).r2
+          : excludedRSquared(m, X, opts, C, p, j));
+      fSquare[p][j] = (r2 - excluded) / (1 - r2);
       vifInner[p][j] = vifs[i];
     });
   }
@@ -1412,7 +1420,7 @@ export function estimatePls(
       normality: cramerVonMises(scores[m.constructs.indexOf(k.from)]),
     })),
     fSquare,
-    definitions: BUILTIN_PLS_DEFINITIONS,
+    definitions: { ...BUILTIN_PLS_DEFINITIONS, fSquare: opts.fSquare ?? 'reestimate' },
     vifInner,
     vifOuter,
     scores,

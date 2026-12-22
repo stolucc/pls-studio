@@ -1347,6 +1347,15 @@ describe('interaction terms (seminr’s method per moderation)', () => {
   });
 });
 
+describe('the f² definition setting', () => {
+  it('is parsed strictly and defaults to re-estimating', () => {
+    expect(parseSettings({ plsFSquare: 'regression' }).plsFSquare).toBe('regression');
+    expect(parseSettings({ plsFSquare: 'reestimate' }).plsFSquare).toBe('reestimate');
+    expect(parseSettings({ plsFSquare: 'cohen' }).plsFSquare).toBe('reestimate');
+    expect(parseSettings({}).plsFSquare).toBe('reestimate');
+  });
+});
+
 describe('the second-order approach setting', () => {
   it('is parsed strictly and defaults to two-stage', () => {
     expect(parseSettings({ hocApproach: 'embedded' }).hocApproach).toBe('embedded');

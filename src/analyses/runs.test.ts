@@ -18,6 +18,7 @@ import {
   settingChanges,
   type RunCard,
 } from './runHash';
+import { estimationSettings } from './runHash';
 import { currentRunHash, logCurrentRun, openRun, runCards, type RunOptions } from './runs';
 import { cardStatus, currentCtx, loadCards, useAnalyses } from './store';
 import type { AnalysisCard, Card } from './types';
@@ -598,5 +599,19 @@ describe('a moderation’s interaction method in the change log', () => {
     expect(runHash(v1.model, v1.settings, data)).not.toBe(runHash(v2.model, v2.settings, data));
     s().setModerationMethod(s().model.moderations[0].id, undefined);
     expect(s().model.moderations[0]).not.toHaveProperty('method');
+  });
+});
+
+describe('the f² definition in a run’s identity', () => {
+  const st = (s: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, method: 'pls', ...s });
+  it('counts only when it is not the default and the built-in engine estimates', () => {
+    expect(estimationSettings(st({ engine: 'builtin' }))).not.toHaveProperty('plsFSquare');
+    expect(estimationSettings(st({ engine: 'builtin', plsFSquare: 'regression' }))).toHaveProperty(
+      'plsFSquare',
+      'regression',
+    );
+    expect(estimationSettings(st({ engine: 'r', plsFSquare: 'regression' }))).not.toHaveProperty(
+      'plsFSquare',
+    );
   });
 });

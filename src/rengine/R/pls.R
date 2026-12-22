@@ -692,6 +692,18 @@ ps_pls_out <- function(req, b, env) {
     rhoC <- unname(rel[cv, "rhoC"])
     rhoA <- unname(rel[cv, "rhoA"])
     ave <- unname(rel[cv, "AVE"])
+    # seminr's construct scores are the PLS composites, so their correlations are
+    # attenuated. With PLSc the common factors' correlations are those divided by
+    # the square roots of their rho_A (Dijkstra & Henseler 2015), as seminr's own
+    # path coefficients use and cSEM reports (the bridge gave the attenuated ones).
+    if (isTRUE(b$o$consistent)) {
+      root_rho <- rep(1, length(all_l))
+      for (j in seq_along(cv)) {
+        if (b$type[j] == "factor" && !b$hoc[j] && length(n$inds[[j]]) > 1) root_rho[j] <- sqrt(rhoA[j])
+      }
+      ccor <- ccor / tcrossprod(root_rho)
+      diag(ccor) <- 1
+    }
     htmt <- function(type) {
       out <- matrix(NA_real_, K, K)
       if (type == "htmt" && is.matrix(s$validity$htmt)) {

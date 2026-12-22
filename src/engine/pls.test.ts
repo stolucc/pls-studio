@@ -387,3 +387,55 @@ describe('constructs the built-in PLS engine leaves to others', () => {
     );
   });
 });
+
+describe('f² definitions', () => {
+  // R² of y on the given predictors, from the construct correlations: r'R⁻¹r
+  function r2On(R: number[][], preds: number[], y: number): number {
+    const n = preds.length;
+    const A = preds.map((p) => [...preds.map((q) => R[p][q]), R[p][y]]);
+    for (let c = 0; c < n; c++) {
+      for (let r = c + 1; r < n; r++) {
+        const f = A[r][c] / A[c][c];
+        for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k];
+      }
+    }
+    const beta = new Array<number>(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) {
+      let s = A[r][n];
+      for (let k = r + 1; k < n; k++) s -= A[r][k] * beta[k];
+      beta[r] = s / A[r][r];
+    }
+    return preds.reduce((s, p, i) => s + beta[i] * R[p][y], 0);
+  }
+
+  it('by regression: (R² − R² without the path) / (1 − R²) on the full model’s scores (cSEM, ADANCO)', () => {
+    const res = estimatePls(data, mobiModel('A'), { ...DEFAULT_OPTIONS, fSquare: 'regression' });
+    expect(res.definitions?.fSquare).toBe('regression');
+    const C = res.constructs;
+    const y = C.indexOf('Satisfaction');
+    const preds = ['Image', 'Expectation', 'Quality', 'Value'].map((n) => C.indexOf(n));
+    const r2 = res.rSquared[y]!;
+    for (const p of preds) {
+      const without = r2On(
+        res.constructCor,
+        preds.filter((q) => q !== p),
+        y,
+      );
+      expect(res.fSquare[p][y], C[p]).toBeCloseTo((r2 - without) / (1 - r2), 10);
+    }
+  });
+
+  it('by default re-estimates the model without the path, which gives other values (seminr, Hair et al.)', () => {
+    const reg = estimatePls(data, mobiModel('A'), { ...DEFAULT_OPTIONS, fSquare: 'regression' });
+    const own = estimatePls(data, mobiModel('A'), DEFAULT_OPTIONS);
+    expect(own.definitions?.fSquare).toBe('reestimate');
+    const C = own.constructs;
+    const y = C.indexOf('Satisfaction');
+    const gaps = ['Image', 'Expectation', 'Quality', 'Value'].map((n) =>
+      Math.abs(own.fSquare[C.indexOf(n)][y]! - reg.fSquare[C.indexOf(n)][y]!),
+    );
+    expect(Math.max(...gaps)).toBeGreaterThan(1e-6);
+    // everything else is the same estimate
+    expect(own.pathCoef).toEqual(reg.pathCoef);
+  });
+});

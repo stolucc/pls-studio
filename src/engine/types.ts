@@ -359,6 +359,12 @@ export interface PlsOptions {
    * for a bootstrap that keeps inadmissible draws (bootInadmissible 'keep'), never for an estimate on its own.
    */
   absRhoA?: boolean;
+  /**
+   * Built-in engine, f²'s R² excluded: 'reestimate' (seminr, Hair et al.: the whole model re-estimated without the
+   * path; the default) or 'regression' (cSEM, ADANCO, Henseler 2021: the endogenous construct regressed on the
+   * other predictors with the full model's construct correlations).
+   */
+  fSquare?: PlsDefinitions['fSquare'];
 }
 
 export const DEFAULT_OPTIONS: PlsOptions = {

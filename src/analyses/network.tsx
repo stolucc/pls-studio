@@ -498,6 +498,12 @@ function EgaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<EgaOpti
           bootEGA: how often each number of dimensions, and each variable’s dimension, recurs (500
           or more for reporting); seed from the Model settings.
         </div>
+        {o.algorithm === 'louvain' && o.stability > 0 && (
+          <div className="hint">
+            With Louvain the same seed can give slightly different bootstrap frequencies in the
+            browser’s R and in desktop R: their igraph versions split some samples differently.
+          </div>
+        )}
       </div>
     </fieldset>
   );

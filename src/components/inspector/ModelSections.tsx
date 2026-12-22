@@ -870,6 +870,35 @@ export function PlsAlgorithm() {
         <NumField label="Max iterations" field="maxIter" min={10} max={10000} />
         <NumField label="Stop criterion 10^−x" field="stopExp" min={3} max={12} />
       </div>
+      {settings.engine === 'builtin' && settings.plsApproach !== 'GSCA' && (
+        <div className="field">
+          <label>Effect size f²: R² without the path</label>
+          <div className="segmented" role="radiogroup" aria-label="f² definition">
+            {(
+              [
+                ['reestimate', 'Re-estimate the model'],
+                ['regression', 'Regression on the scores'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={settings.plsFSquare === id}
+                className={settings.plsFSquare === id ? 'on' : ''}
+                onClick={() => setSettings({ plsFSquare: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="hint">
+            {settings.plsFSquare === 'regression'
+              ? 'The endogenous construct regressed on its other predictors with the full model’s construct correlations, as cSEM and ADANCO (Henseler 2021).'
+              : 'The whole model re-estimated without the path, as seminr (Hair et al.).'}{' '}
+            With the R engine, f² follows the package.
+          </div>
+        </div>
+      )}
     </div>
   );
 }

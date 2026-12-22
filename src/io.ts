@@ -303,6 +303,24 @@ export async function exportRScript(what: ScriptTarget = 'model') {
 }
 
 /**
+ * The built-in engine's f² definition is a setting; in R it follows the package (cSEM regresses on the
+ * full model's scores, seminr re-estimates the model without the path). When they differ the script
+ * says so, so its f² are not taken for the app's.
+ */
+function fSquareNote(st: { plsFSquare: 'reestimate' | 'regression'; plsPackage: string }): string {
+  const pkgRegression = st.plsPackage === 'cSEM';
+  if (pkgRegression === (st.plsFSquare === 'regression')) return '';
+  const app =
+    st.plsFSquare === 'regression'
+      ? 'by regression on the full model’s construct scores'
+      : 'by re-estimating the model without each path';
+  const pkg = pkgRegression
+    ? 'cSEM takes them by regression on the full model’s scores'
+    : 'seminr re-estimates the model without each path';
+  return `# Note: the app's built-in engine takes the effect sizes f² ${app};\n# ${pkg}, so the f² below can differ from the app's.\n\n`;
+}
+
+/**
  * The R script for the current model and settings, as text: exactly what the R
  * engine runs for that analysis, data embedded. Throws with a readable message.
  */
@@ -391,6 +409,7 @@ export async function buildRScript(
             },
           )
         : await plsScriptR(s.data, spec, options, st.plsPackage);
+    if (!cb && what === 'model' && st.engine === 'builtin') text = fSquareNote(st) + text;
     return { text, file: `${name}-${pkg}${suffix ? `-${suffix}` : ''}.R`, pkg };
   } catch (e) {
     throw new Error(rMessage(e), { cause: e });

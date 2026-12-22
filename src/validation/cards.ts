@@ -1389,7 +1389,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:plsc': {
     title: 'Consistent PLS (PLSc)',
-    features: ['rengine/pls::reproduces the reference', 'rengine/plsx::nonlinear PLSc'],
+    features: [
+      'rengine/pls::reproduces the reference',
+      'rengine/plsx::nonlinear PLSc',
+      'examples/henseler2021',
+    ],
   },
   'model:plsApproach:PLS-PM': {
     title: 'PLS path modelling (the default approach)',
@@ -1777,7 +1781,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Built-in PLS-SEM',
     features: ['engine/validation::pls_', 'engine/pls', 'rengine/published'],
   },
-  'builtin:plsc': { title: 'Built-in PLSc', features: ['engine/validation::plsc_', 'engine/plsc'] },
+  'builtin:plsc': {
+    title: 'Built-in PLSc',
+    features: ['engine/validation::plsc_', 'engine/plsc', 'examples/henseler2021'],
+  },
   'builtin:cbsem': {
     title: 'Built-in CB-SEM (ML, MLM, MLMV, MLR, GLS, ULS)',
     features: [
