@@ -59,3 +59,24 @@ describe('buildRScript uses the calculation’s options', () => {
     expect(seen.pls).toMatchObject({ mi: { m: 7, seed: 42 }, hocApproach: 'embedded' });
   });
 });
+
+describe('the f² note in a PLS script from the built-in engine', () => {
+  it('appears only when the package’s f² definition differs from the built-in engine’s', async () => {
+    const s = useStore.getState();
+    s.setSettings({
+      method: 'pls',
+      engine: 'builtin',
+      plsPackage: 'seminr',
+      plsFSquare: 'regression',
+    });
+    expect((await buildRScript('model')).text).toMatch(/^# Note: .*f² by regression/);
+    s.setSettings({ plsFSquare: 'reestimate' });
+    expect((await buildRScript('model')).text).not.toContain('f²');
+    s.setSettings({ plsPackage: 'cSEM' });
+    expect((await buildRScript('model')).text).toMatch(/cSEM takes them by regression/);
+    s.setSettings({ plsFSquare: 'regression' });
+    expect((await buildRScript('model')).text).not.toContain('f²');
+    s.setSettings({ engine: 'r', plsFSquare: 'reestimate' });
+    expect((await buildRScript('model')).text).not.toContain('f²');
+  });
+});

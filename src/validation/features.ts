@@ -1034,6 +1034,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'examples/henseler2021': {
+    title:
+      'Henseler (2021), ch. 7: Bergami & Bagozzi (2000) by consistent PLS as ADANCO 2.3.1 reports it (built-in, cSEM, seminr)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM', 'seminr'],
+    sources: [
+      {
+        label:
+          'Henseler, J. (2021). Composite-Based Structural Equation Modeling: Analyzing Latent and Emergent Variables. Guilford: ch. 7 tutorial, Figures 7.5, 7.7, 7.8 and 7.9 and pp. 165-168 (ADANCO 2.3.1, PLSc, factorial scheme)',
+      },
+    ],
+  },
   'rengine/finneyDistefano': {
     title:
       'Finney & DiStefano (2013), Hancock & Mueller ch. 11: skewness, kurtosis, Pearson and polychoric correlations of two Likert items',

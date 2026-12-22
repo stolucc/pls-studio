@@ -137,6 +137,12 @@ export interface Settings {
    * cSEM as its help page does, and for seminr as a composite of the repeated items).
    */
   hocApproach: HocApproach;
+  /**
+   * Built-in engine, PLS-SEM effect size f²: R² excluded by re-estimating the model without the path (seminr; Hair et
+   * al.) or by regressing on the other predictors with the full model's construct correlations (cSEM, ADANCO;
+   * Henseler 2021). The R engine follows its package (seminr re-estimates, cSEM regresses).
+   */
+  plsFSquare: 'reestimate' | 'regression';
   /** Look of the diagram and exported figures. */
   figure: FigureStyle;
   /** The exploratory factor analysis panel's design, kept with the project. */
@@ -785,6 +791,7 @@ export const DEFAULT_SETTINGS: Settings = {
   plsPackage: 'cSEM',
   plsApproach: 'PLS-PM',
   hocApproach: 'two_stage',
+  plsFSquare: 'reestimate',
   figure: DEFAULT_FIGURE_STYLE,
   charts: DEFAULT_CHART_STYLE,
   scheme: 'path',
@@ -2453,6 +2460,7 @@ export function parseSettings(raw: unknown): Settings {
     plsPackage: s.plsPackage === 'seminr' ? 'seminr' : 'cSEM',
     plsApproach: PLS_APPROACHES.find((x) => x === s.plsApproach) ?? 'PLS-PM',
     hocApproach: HOC_APPROACHES.find((x) => x === s.hocApproach) ?? 'two_stage',
+    plsFSquare: s.plsFSquare === 'regression' ? 'regression' : 'reestimate',
     figure: parseFigureStyle(s.figure),
     ...(parseEfaDesign(s.efa) ? { efa: parseEfaDesign(s.efa) } : {}),
     charts: parseChartStyle(s.charts),

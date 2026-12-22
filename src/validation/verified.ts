@@ -2451,4 +2451,27 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'A marker indicator (loading 1; the default), the factor’s variance at 1 (here), or effects coding (loadings averaging 1, lavaan only). χ² is the same under each; the unstandardised estimates and their Wald tests are not.',
   },
+  // ---- 2026-12-22: consistent PLS against ADANCO (Henseler 2021)
+  'model:plsc': {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 7, Figures 7.5 and 7.7 to 7.9 (ADANCO 2.3.1, PLSc, factorial scheme; Bergami & Bagozzi 2000, N = 305, cSEM’s copy of the data): every AVE, ρA, ρC and Cronbach’s α, R² and adjusted R², path, indirect and total effect, f², construct correlation and the largest HTMT, to the printed four decimals; with cSEM, and with seminr apart from f² (its re-estimate definition). Found that the seminr bridge reported the attenuated score correlations under PLSc (OrgIden–OrgPres .3604 against .4042): now divided by √(ρA·ρA), as seminr’s own paths use (added 2026-12-22)',
+        test: 'src/examples/henseler2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
+  },
+  'builtin:plsc': {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 7, Figures 7.5 and 7.7 to 7.9 (ADANCO 2.3.1, PLSc, factorial scheme; Bergami & Bagozzi 2000, N = 305, cSEM’s copy of the data): every AVE, ρA, ρC and Cronbach’s α, R² and adjusted R², path, indirect and total effect, f², construct correlation and the largest HTMT, to the printed four decimals; the built-in engine with f² by regression (added 2026-12-22)',
+        test: 'src/examples/henseler2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
+  },
 };
