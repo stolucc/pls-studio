@@ -219,6 +219,17 @@ describe('ranking the models', () => {
     r.forEach((x, i) => expect(x.weight).toBeCloseTo(w[i] / t, 12));
     expect(rankModels([], 'aic')).toEqual([]);
   });
+  it('ranks by AIC when AIC is chosen, even where AIC and BIC disagree', () => {
+    // BIC penalises the extra parameter more than AIC: the 10-parameter model wins on AIC, the 9-parameter on BIC.
+    const disagree = [
+      { ...M([true, true], 10, 105), aic: 90 },
+      { ...M([false, true], 9, 100), aic: 95 },
+    ];
+    expect(rankModels(disagree, 'bic').map((x) => x.index)).toEqual([1, 0]);
+    const byAic = rankModels(disagree, 'aic');
+    expect(byAic.map((x) => x.index)).toEqual([0, 1]);
+    expect(byAic.map((x) => x.delta)).toEqual([0, 5]);
+  });
   it('keeps the best model per number of parameters', () => {
     expect(bestByParameters(rankModels(models, 'bic')).map((x) => [x.model.npar, x.index])).toEqual(
       [
