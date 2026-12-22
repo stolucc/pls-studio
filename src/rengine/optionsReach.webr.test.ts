@@ -40,6 +40,8 @@ import {
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
+import { mtmmR, type MtmmInput } from './validity';
+import { mumlR, type MumlInput } from './muml';
 import { META_METHODS, metaR, type MetaInput } from './meta';
 import type { EmmOptions } from './emm';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
@@ -1316,6 +1318,76 @@ describe('every card option reaches R', () => {
     expect((await metaR(g, gen)).pooled?.est ?? null, 'given = computed').toBeCloseTo(
       (await metaR(d, base)).pooled?.est ?? NaN,
       10,
+    );
+  }, 900_000);
+
+  it('MTMM and MUML: reference method, method loadings, held residuals, fit convention and the between level', async () => {
+    // three traits by three methods, 300 cases (trait loadings .6, method loadings .4)
+    const z = normal(uniform(41));
+    const n = 300;
+    const names: string[] = [];
+    const cols: number[][] = [];
+    const T = Array.from({ length: n }, () => [z(), z(), z()]);
+    const M = Array.from({ length: n }, () => [z(), z(), z()]);
+    for (let t = 0; t < 3; t++)
+      for (let m = 0; m < 3; m++) {
+        names.push(`t${t + 1}m${m + 1}`);
+        cols.push(
+          T.map((tr, i) => 0.6 * (tr[t] + 0.3 * tr[(t + 1) % 3]) + 0.4 * M[i][m] + 0.6 * z()),
+        );
+      }
+    const d: Dataset = { names, cols: cols.map((c) => Float64Array.from(c)) };
+    const base: MtmmInput = {
+      traits: [0, 1, 2].map((t) => ({
+        name: `T${t + 1}`,
+        indicators: names.filter((x) => x.startsWith(`t${t + 1}`)),
+      })),
+      methods: [0, 1, 2].map((m) => ({
+        name: `M${m + 1}`,
+        indicators: names.filter((x) => x.endsWith(`m${m + 1}`)),
+      })),
+      reference: 'M1',
+      methodLoadings: 'free',
+    };
+    const res = (r: object) =>
+      computed(r, ['reference', 'methodLoadings', 'fitAs', 'zeroResiduals']);
+    const b = res(await mtmmR(d, base));
+    for (const over of [
+      { reference: 'M3' },
+      { methodLoadings: 'fixed' as const },
+      { zeroResiduals: ['t1m1'] },
+      { fitAs: 'mplus' as const },
+    ])
+      expect(
+        res(await labelled(over, mtmmR(d, { ...base, ...over }))),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // MUML: 60 clusters of 8, two factors within, the between level as factors or saturated
+    const zz = normal(uniform(43));
+    const rows = 480;
+    const cl = Float64Array.from({ length: rows }, (_, i) => Math.floor(i / 8) + 1);
+    const cb = Array.from({ length: 60 }, () => [zz(), zz()]);
+    const ind = ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'];
+    const fw = Array.from({ length: rows }, () => [zz(), zz()]);
+    const mcols = ind.map((_, k) =>
+      Float64Array.from({ length: rows }, (_, i) => {
+        const f = k < 3 ? 0 : 1;
+        return 0.7 * fw[i][f] + 0.5 * cb[cl[i] - 1][f] + 0.6 * zz();
+      }),
+    );
+    const md: Dataset = { names: [...ind, 'cl'], cols: [...mcols, cl] };
+    const mb: MumlInput = {
+      factors: [
+        { name: 'A', indicators: ['a1', 'a2', 'a3'] },
+        { name: 'B', indicators: ['b1', 'b2', 'b3'] },
+      ],
+      cluster: 'cl',
+      between: 'factors',
+      betweenOf: {},
+    };
+    const mres = (r: object) => computed(r, ['between']);
+    expect(mres(await mumlR(md, { ...mb, between: 'saturated' })), 'between saturated').not.toBe(
+      mres(await mumlR(md, mb)),
     );
   }, 900_000);
 });
