@@ -122,6 +122,75 @@ describe('power analysis (semPower)', () => {
     );
   }, 600_000);
 
+  it('each effect measure and the alpha/beta ratio reach semPower: one misfit stated five ways needs one N', async () => {
+    // One misfit on 50 df with 20 observed variables: RMSEA .06, so F0 = df * RMSEA^2 (Steiger's definition),
+    // Mc = exp(-F0 / 2) (McDonald), GFI = p / (p + 2 F0) and AGFI = 1 - p(p + 1) / (2 df) * (1 - GFI).
+    const df = 50;
+    const p = 20;
+    const f0 = df * 0.06 ** 2;
+    const gfi = p / (p + 2 * f0);
+    const stated = {
+      RMSEA: 0.06,
+      F0: f0,
+      Mc: Math.exp(-f0 / 2),
+      GFI: gfi,
+      AGFI: 1 - ((p * (p + 1)) / (2 * df)) * (1 - gfi),
+    } as const;
+    const ns: number[] = [];
+    for (const [measure, effect] of Object.entries(stated)) {
+      const r = await powerR(
+        {
+          analysis: 'apriori',
+          alpha: 0.05,
+          measure: measure as keyof typeof stated,
+          effect,
+          df,
+          p,
+          power: 0.8,
+        },
+        null,
+      );
+      expect(r.fmin, measure).toBeCloseTo(f0, 8);
+      ns.push(r.n!);
+      const script = await powerScriptR(
+        {
+          analysis: 'apriori',
+          alpha: 0.05,
+          measure: measure as keyof typeof stated,
+          effect,
+          df,
+          p,
+          power: 0.8,
+        },
+        null,
+      );
+      expect(script).toContain(`effect.measure = "${measure}"`);
+    }
+    expect(new Set(ns).size).toBe(1);
+    // The alpha/beta ratio: the compromise analysis returns the ratio it was asked for, and a larger ratio a larger alpha.
+    const ratios = [0.5, 1, 4];
+    const alphas: number[] = [];
+    for (const abratio of ratios) {
+      const c = await powerR(
+        {
+          analysis: 'compromise',
+          alpha: 0.05,
+          measure: 'RMSEA',
+          effect: 0.06,
+          df,
+          n: 150,
+          abratio,
+        },
+        null,
+      );
+      expect(c.abratio).toBeCloseTo(abratio, 6);
+      expect(c.alpha! / c.beta!).toBeCloseTo(abratio, 6);
+      alphas.push(c.alpha!);
+    }
+    expect(alphas[0]).toBeLessThan(alphas[1]);
+    expect(alphas[1]).toBeLessThan(alphas[2]);
+  }, 600_000);
+
   it('the power to detect a covariance of the canvas model equals semPower.powerLav', async () => {
     const param = { lhs: 'visual', op: '~~' as const, rhs: 'textual', value: 0 };
     const a = await powerR(
