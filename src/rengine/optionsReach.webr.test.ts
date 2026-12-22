@@ -19,8 +19,9 @@ import { efaR } from './efa';
 import { estimateCbLavaan } from './lavaan';
 import { growthR } from './longitudinal';
 import { estimatePlsR, type PlsResultR } from './pls';
+import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
-import { DEFAULT_OPTIONS, type PlsOptions } from '../engine/types';
+import { DEFAULT_OPTIONS, type BootstrapOptions, type PlsOptions } from '../engine/types';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { DEM_NAMES, makeDemocracyCfaExample } from '../examples/bollen1989';
 import {
@@ -984,4 +985,53 @@ describe('every card option reaches R', () => {
         ).not.toBe(hb);
     }
   }, 1_800_000);
+
+  it('PLS-SEM bootstrap: samples, seed, level, tails, interval and the estimation options, in both packages', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'seminr', name: 'mobi', na: [] },
+      'seminr',
+    );
+    const d: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const flat = toSpec(exampleModel(PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-mobi')!));
+    const stats = (r: { stats: unknown }) => JSON.stringify(r.stats);
+    const boot: BootstrapOptions = { samples: 40, seed: 3, confidence: 0.95 };
+    // (seminr bootstraps in worker processes, which R in the browser cannot start: desktop R only)
+    const pkgs = process.env.PS_NATIVE_R ? (['cSEM', 'seminr'] as const) : (['cSEM'] as const);
+    for (const pkg of pkgs) {
+      const run = (b: Partial<BootstrapOptions>, o: Partial<PlsOptions> = {}) =>
+        labelled(
+          { pkg, ...b, ...o },
+          bootstrapR(
+            d,
+            flat,
+            {
+              kind: 'plsBoot',
+              pkg,
+              options: { ...DEFAULT_OPTIONS, ...o },
+              boot: { ...boot, ...b },
+            },
+            () => 'x',
+          ),
+        );
+      const b0 = stats(await run({}));
+      expect(stats(await run({})), `${pkg}: same seed, same draws`).toBe(b0);
+      const flips: [Partial<BootstrapOptions>, Partial<PlsOptions>][] = [
+        [{ samples: 50 }, {}],
+        [{ seed: 4 }, {}],
+        [{ confidence: 0.9 }, {}],
+        [{ tails: 1 }, {}],
+        [{}, { scheme: 'factor' }],
+      ];
+      if (pkg === 'cSEM')
+        flips.push([{ interval: 'bca' }, {}], [{ interval: 'studentized', samples: 20 }, {}]);
+      else await expect(run({ interval: 'bca' })).rejects.toThrow(/BCa intervals need a jackknife/);
+      for (const [b, o] of flips)
+        expect(stats(await run(b, o)), JSON.stringify({ pkg, ...b, ...o })).not.toBe(b0);
+      // (inadmissible PLSc draws, kept or dropped: bca.webr.test.ts, on a model where many draws are inadmissible)
+    }
+  }, 2_400_000);
 });
