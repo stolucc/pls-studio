@@ -556,6 +556,7 @@ function fitUnavailableReason(pls: PlsResult): string {
 function Fit({ pls, test }: { pls: PlsResult; test: FitTestResult | null }) {
   const job = useStore((s) => s.job);
   const samples = useStore((s) => s.settings.bootSamples);
+  const keepInadmissible = useStore((s) => s.settings.bootInadmissible === 'keep');
   const rows = (which: 'saturated' | 'estimated'): Row[] => {
     const obs: Discrepancies = pls.fit[which];
     return (['srmr', 'dULS', 'dG'] as const).map((k) => [
@@ -604,6 +605,19 @@ function Fit({ pls, test }: { pls: PlsResult; test: FitTestResult | null }) {
         model-implied matrix). Composites leave within-block correlations unrestricted; common
         factors impose λλ′. {PLS_DEFINITION_NOTES.dG[definitionsOf(pls).dG]} SRMR below 0.08 is a
         common approximate-fit heuristic.
+        {test?.used && (
+          <>
+            {' '}
+            Bootstrap draws used: saturated {test.used.saturated}, estimated {test.used.estimated}{' '}
+            of {test.samples + test.failed}
+            {pls.consistent
+              ? keepInadmissible
+                ? ' (inadmissible PLSc draws kept)'
+                : ' (draws that did not converge or were inadmissible dropped, as cSEM does)'
+              : ' (draws that did not converge dropped)'}
+            .
+          </>
+        )}
       </div>
     </>
   );

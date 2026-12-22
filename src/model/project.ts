@@ -143,6 +143,11 @@ export interface Settings {
    * Henseler 2021). The R engine follows its package (seminr re-estimates, cSEM regresses).
    */
   plsFSquare: 'reestimate' | 'regression';
+  /**
+   * PLS-SEM overall fit, the logarithm of the geodesic discrepancy d_G: natural (Dijkstra & Henseler 2015's formula)
+   * or base 10 (ADANCO, as Henseler 2021 prints it, and cSEM), a value (ln 10)² ≈ 5.30 times smaller. Both engines.
+   */
+  plsDG: 'ln' | 'log10';
   /** Look of the diagram and exported figures. */
   figure: FigureStyle;
   /** The exploratory factor analysis panel's design, kept with the project. */
@@ -792,6 +797,7 @@ export const DEFAULT_SETTINGS: Settings = {
   plsApproach: 'PLS-PM',
   hocApproach: 'two_stage',
   plsFSquare: 'reestimate',
+  plsDG: 'ln',
   figure: DEFAULT_FIGURE_STYLE,
   charts: DEFAULT_CHART_STYLE,
   scheme: 'path',
@@ -2461,6 +2467,7 @@ export function parseSettings(raw: unknown): Settings {
     plsApproach: PLS_APPROACHES.find((x) => x === s.plsApproach) ?? 'PLS-PM',
     hocApproach: HOC_APPROACHES.find((x) => x === s.hocApproach) ?? 'two_stage',
     plsFSquare: s.plsFSquare === 'regression' ? 'regression' : 'reestimate',
+    plsDG: s.plsDG === 'log10' ? 'log10' : 'ln',
     figure: parseFigureStyle(s.figure),
     ...(parseEfaDesign(s.efa) ? { efa: parseEfaDesign(s.efa) } : {}),
     charts: parseChartStyle(s.charts),

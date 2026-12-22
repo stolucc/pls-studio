@@ -93,6 +93,22 @@ it(
         close(r.observed[w][d], e[w][d], 1e-6, `${w} ${d}`);
         expect(r.hi99[w][d]).toBeGreaterThanOrEqual(r.hi95[w][d]);
       }
+    // (d_G asked for in base 10, as ADANCO and cSEM: (ln 10)² times smaller, quantiles too)
+    const r10 = await fitTestR(
+      loadData(c),
+      toSpec(c),
+      { ...PLS, dG: 'log10' },
+      {
+        samples: 50,
+        seed: 1,
+        confidence: 0.95,
+      },
+    );
+    for (const w of ['estimated', 'saturated'] as const) {
+      close(r10.observed[w].dG, e[w].dG / Math.LN10 ** 2, 1e-6, `${w} dG, base 10`);
+      close(r10.hi95[w].dG, r.hi95[w].dG / Math.LN10 ** 2, 1e-9, `${w} HI95 dG, base 10`);
+      close(r10.observed[w].srmr, r.observed[w].srmr, 1e-12, `${w} SRMR unchanged`);
+    }
   },
   T,
 );
@@ -200,9 +216,30 @@ it(
     });
     expect(bootScript).toContain('.resample_method = "bootstrap", .R = R, .seed = seed');
     expect(bootScript).toContain('chunks <- data.frame(R = c(100), seed = c(1))');
+    const fitScript = await analysisScript(loadData(c), toSpec(c), {
+      kind: 'fitTest',
+      options: PLS,
+      boot,
+    });
+    expect(fitScript).toContain('testOMF(fit, .R = 100');
+    // (inadmissible PLSc draws dropped, cSEM's default, unless kept by the setting)
+    expect(fitScript).toContain('.handle_inadmissibles = "drop"');
     expect(
-      await analysisScript(loadData(c), toSpec(c), { kind: 'fitTest', options: PLS, boot }),
-    ).toContain('testOMF(fit, .R = 100');
+      await analysisScript(loadData(c), toSpec(c), {
+        kind: 'fitTest',
+        options: PLS,
+        boot: { ...boot, inadmissible: 'keep' },
+      }),
+    ).toContain('.handle_inadmissibles = "ignore"');
+    // (says the app's d_G is the natural-log one, unless base 10 was asked for)
+    expect(fitScript).toContain('(ln 10)^2 = 5.30 times larger');
+    expect(
+      await analysisScript(loadData(c), toSpec(c), {
+        kind: 'fitTest',
+        options: { ...PLS, dG: 'log10' },
+        boot,
+      }),
+    ).not.toContain('(ln 10)^2');
     expect(
       await analysisScript(loadData(c), toSpec(c), {
         kind: 'ipma',

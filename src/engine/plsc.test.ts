@@ -92,6 +92,21 @@ function compare(res: PlsResult, ref: Record<string, unknown>) {
 }
 
 describe('consistent PLS and composite models vs cSEM 0.7.1', () => {
+  it('d_G in base 10 (ADANCO, cSEM) on request: cSEM’s calculateDG exactly, nothing else changes', () => {
+    const ref = JSON.parse(readFileSync(fx('csem_plsc_mixed.json'), 'utf8'));
+    const spec = model({ ...all('factor'), Quality: 'composite' });
+    const o = { consistent: true, tolerance: 1e-12, maxIter: 1000 };
+    const ln = estimatePls(data, spec, o);
+    const b10 = estimatePls(data, spec, { ...o, dG: 'log10' });
+    const f = ref.fit as Record<string, number>;
+    expect(b10.fit.estimated.dG).toBeCloseTo(f.dG_log10, 6);
+    expect(b10.fit.saturated.dG).toBeCloseTo(f.dG_log10_sat, 6);
+    expect(b10.fit.estimated.srmr).toBe(ln.fit.estimated.srmr);
+    expect(b10.pathCoef).toEqual(ln.pathCoef);
+    expect(ln.definitions?.dG).toBe('ln');
+    expect(b10.definitions?.dG).toBe('log10');
+  });
+
   it('PLSc with common factors and a Mode B composite', () => {
     const ref = JSON.parse(readFileSync(fx('csem_plsc_mixed.json'), 'utf8'));
     const res = estimatePls(data, model({ ...all('factor'), Quality: 'composite' }), {

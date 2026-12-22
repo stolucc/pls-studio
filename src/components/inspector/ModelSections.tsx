@@ -899,6 +899,32 @@ export function PlsAlgorithm() {
           </div>
         </div>
       )}
+      <div className="field">
+        <label>Fit: logarithm of d_G</label>
+        <div className="segmented" role="radiogroup" aria-label="d_G logarithm">
+          {(
+            [
+              ['ln', 'Natural (ln)'],
+              ['log10', 'Base 10'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={settings.plsDG === id}
+              className={settings.plsDG === id ? 'on' : ''}
+              onClick={() => setSettings({ plsDG: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="hint">
+          {settings.plsDG === 'log10'
+            ? 'As ADANCO (Henseler 2021) and cSEM print it.'
+            : 'As Dijkstra & Henseler (2015) define it; ADANCO and cSEM use base 10, which gives a value (ln 10)² ≈ 5.30 times smaller.'}
+        </div>
+      </div>
     </div>
   );
 }

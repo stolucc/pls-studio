@@ -508,12 +508,14 @@ describe('the distribution of the estimates', () => {
   const rows = run(design, 2);
 
   it('is a histogram over one range per parameter, holding every estimate', () => {
-    const hs = rows.filter((r) => r.param.key === 'path:A:B').map((r) => r.hist!);
+    const ab = rows.filter((r) => r.param.key === 'path:A:B');
+    const hs = ab.map((r) => r.hist!);
     expect(hs).toHaveLength(4);
-    for (const h of hs) {
+    for (const [i, h] of hs.entries()) {
       expect(h.lo).toBe(hs[0].lo);
       expect(h.hi).toBe(hs[0].hi);
-      expect(h.counts.reduce((a, b) => a + b, 0) + h.below + h.above).toBe(300);
+      // (every replication that gave an estimate)
+      expect(h.counts.reduce((a, b) => a + b, 0) + h.below + h.above).toBe(300 - ab[i].failed);
       expect(h.lo).toBeLessThanOrEqual(0); // (the true value is inside)
       expect(h.hi).toBeGreaterThanOrEqual(0);
     }

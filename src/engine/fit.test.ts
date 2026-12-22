@@ -147,3 +147,47 @@ describe('bootstrapCb', () => {
     expect(again.stats.map((x) => x.sd)).toEqual(res.stats.map((x) => x.sd));
   });
 });
+
+describe('fitTestPls: inadmissible PLSc draws', () => {
+  const items = (p: string, k: number) => Array.from({ length: k }, (_, i) => `${p}${i + 1}`);
+  const f = (name: string, ind: string[]) => ({
+    name,
+    mode: 'A' as const,
+    type: 'factor' as const,
+    indicators: ind,
+  });
+  const spec: ModelSpec = {
+    constructs: [
+      f('Image', items('IMAG', 5)),
+      f('Expectation', items('CUEX', 3)),
+      f('Quality', items('PERQ', 7)),
+      f('Satisfaction', items('CUSA', 3)),
+      f('Loyalty', items('CUSL', 3)),
+    ],
+    paths: [
+      ['Image', 'Expectation'],
+      ['Expectation', 'Quality'],
+      ['Quality', 'Satisfaction'],
+      ['Image', 'Satisfaction'],
+      ['Satisfaction', 'Loyalty'],
+    ].map(([from, to]) => ({ from, to })),
+  };
+  // Before 2026-12-22 the fit test kept every inadmissible draw whatever the setting (cSEM's testOMF, and the
+  // app's parameter bootstrap, drop them), and dropped a draw for both models when one model failed.
+  it('drops them for each model separately, as cSEM’s testOMF, or keeps them on request', () => {
+    const drop = fitTestPls(data, spec, { consistent: true }, { samples: 200, seed: 5 });
+    const keep = fitTestPls(
+      data,
+      spec,
+      { consistent: true },
+      { samples: 200, seed: 5, keepInadmissible: true },
+    );
+    // (here 31 and 129 of 200 draws are admissible; kept, only draws that fail outright are lost)
+    expect(drop.used).toEqual({ saturated: 31, estimated: 129 });
+    expect(keep.used!.saturated).toBeGreaterThanOrEqual(198);
+    expect(keep.used!.estimated).toBeGreaterThanOrEqual(198);
+    expect(drop.samples).toBe(Math.min(drop.used!.saturated, drop.used!.estimated));
+    expect(drop.samples + drop.failed).toBe(200);
+    expect(drop.observed).toEqual(keep.observed);
+  });
+});

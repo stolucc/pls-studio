@@ -388,9 +388,10 @@ ps_pls_groups <- function(req_json, export = FALSE) {
   }
   mga <- lapply(approaches, function(a) {
     x <- env$mga[[a]]
-    # (d_G with the natural logarithm, as elsewhere in the app; the p-value does not depend on the base)
+    # (d_G with the natural logarithm or base 10, as asked; the p-value does not depend on the base)
     if (a == "Klesel") {
-      return(list(approach = a, overall = list(dG = list(statistic = log(10)^2 * x$Test_statistic[["dG"]], p = x$P_value[["dG"]]), dL = list(statistic = x$Test_statistic[["dL"]], p = x$P_value[["dL"]]))))
+      dg_scale <- if (identical(req$options$dG, "log10")) 1 else log(10)^2
+      return(list(approach = a, overall = list(dG = list(statistic = dg_scale * x$Test_statistic[["dG"]], p = x$P_value[["dG"]]), dL = list(statistic = x$Test_statistic[["dL"]], p = x$P_value[["dL"]]))))
     }
     # Sarstedt et al.: one test across all groups per parameter; the others per pair of groups.
     if (a == "Sarstedt") {
@@ -653,6 +654,8 @@ ps_cca <- function(req_json, export = FALSE) {
     "# Confirmatory composite analysis: all constructs are composites; the weights ignore the structural model (saturated).",
     fit_line,
     "# Overall model fit of the saturated composite model: bootstrap test (Beran & Srivastava 1985).",
+    if (identical(req$options$dG, "log10")) "# (d_G with log10, as cSEM and ADANCO print it.)" else
+      "# (testOMF prints d_G with log10, as ADANCO; the app shows it with the natural logarithm: (ln 10)^2 = 5.30 times larger.)",
     sprintf("set.seed(%d)", seed),
     sprintf("omf <- testOMF(fit, .R = %d, .seed = %d, .alpha = c(0.05, 0.01), .saturated = TRUE)", B, seed),
     "# The composites: weights and loadings with bootstrap percentile intervals, VIFs of the Mode B weights.",
@@ -708,9 +711,9 @@ ps_cca <- function(req_json, export = FALSE) {
   R <- env$cor_composites
   ps_json(list(
     samples = B, alpha = alpha, admissible = omf$Information$Number_admissibles,
-    # (d_G with the natural logarithm, as Dijkstra & Henseler 2015 and the app's Fit tab; cSEM prints it with log base 10)
+    # (d_G with the natural logarithm, as Dijkstra & Henseler 2015, or base 10, as ADANCO and cSEM print it: as asked)
     fit = lapply(names(omf$Test_statistic), function(k) {
-      s <- if (k == "dG") log(10)^2 else 1
+      s <- if (k == "dG" && !identical(req$options$dG, "log10")) log(10)^2 else 1
       list(
         measure = k,
         statistic = s * unname(omf$Test_statistic[k]),

@@ -155,6 +155,44 @@ function check(label: string, r: PlsResult, bookF2 = true) {
   near(`${label}: the largest HTMT`, Math.max(...all.map(Math.abs)), BOOK.htmtMax, TOL);
 }
 
+// Figure 6.4 (ADANCO 2.3.1, the same model and settings): goodness of fit, d_G with log base 10
+const FIT = {
+  saturated: { srmr: 0.0551, dULS: 0.7018, dG: 0.4701 },
+  estimated: { srmr: 0.059, dULS: 0.8048, dG: 0.4824 },
+};
+
+function checkFit(label: string, r: PlsResult) {
+  expect(r.definitions?.dG).toBe('log10');
+  for (const w of ['saturated', 'estimated'] as const)
+    for (const d of ['srmr', 'dULS', 'dG'] as const)
+      near(`${label}: ${w} ${d}`, r.fit[w][d], FIT[w][d], TOL);
+}
+
+describe('Henseler (2021), ch. 6: the model’s fit, as ADANCO 2.3.1 reports it (Figure 6.4)', () => {
+  it('the built-in engine, d_G in base 10', () => {
+    checkFit(
+      'built-in',
+      estimatePls(data, toSpec(model()), { scheme: 'factor', consistent: true, dG: 'log10' }),
+    );
+  });
+  it('the R engine (cSEM), d_G in base 10', async () => {
+    const r = await estimatePlsR(
+      data,
+      toSpec(model()),
+      {
+        scheme: 'factor',
+        consistent: true,
+        maxIter: 300,
+        tolerance: 1e-7,
+        missing: 'casewise',
+        dG: 'log10',
+      },
+      'cSEM',
+    );
+    checkFit('cSEM', r);
+  }, 600_000);
+});
+
 describe('Henseler (2021), ch. 7: Bergami & Bagozzi (2000) by PLSc, as ADANCO 2.3.1 reports it', () => {
   it('the built-in engine, f² by regression on the scores', () => {
     const r = estimatePls(data, toSpec(model()), {

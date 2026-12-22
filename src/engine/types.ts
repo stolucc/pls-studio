@@ -365,6 +365,11 @@ export interface PlsOptions {
    * other predictors with the full model's construct correlations).
    */
   fSquare?: PlsDefinitions['fSquare'];
+  /**
+   * The logarithm of d_G: 'ln' (Dijkstra & Henseler 2015's formula; the default) or 'log10' (ADANCO, as Henseler
+   * 2021 prints it, and cSEM's calculateDG), a value (ln 10)² ≈ 5.30 times smaller. Every other quantity is the same.
+   */
+  dG?: PlsDefinitions['dG'];
 }
 
 export const DEFAULT_OPTIONS: PlsOptions = {
@@ -402,9 +407,9 @@ export interface PlsDefinitions {
 export const BUILTIN_PLS_DEFINITIONS: PlsDefinitions = { dG: 'ln', fSquare: 'reestimate' };
 export const PLS_DEFINITION_NOTES = {
   dG: {
-    ln: 'd_G uses the natural logarithm (Dijkstra & Henseler 2015); cSEM uses log10, which gives a value (ln 10)² ≈ 5.30 times smaller.',
+    ln: 'd_G uses the natural logarithm (Dijkstra & Henseler 2015); ADANCO and cSEM use log10, which gives a value (ln 10)² ≈ 5.30 times smaller.',
     log10:
-      'd_G uses log10 (cSEM); with the natural logarithm (Dijkstra & Henseler 2015) it is (ln 10)² ≈ 5.30 times larger.',
+      'd_G uses log10, as ADANCO and cSEM; with the natural logarithm (Dijkstra & Henseler 2015) it is (ln 10)² ≈ 5.30 times larger.',
   },
   fSquare: {
     reestimate:

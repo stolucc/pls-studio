@@ -300,7 +300,7 @@ describe('definitions where seminr and cSEM differ', () => {
     expect(r.definitions).toEqual({ dG: 'ln', fSquare: 'reestimate' });
     expect(r.fit.estimated.dG).toBeCloseTo(ref.fit.dG_log10 * Math.LN10 ** 2, 6);
     expect(r.fit.saturated.dG).toBeCloseTo(ref.fit.dG_log10_sat * Math.LN10 ** 2, 6);
-    expect(PLS_DEFINITION_NOTES.dG[r.definitions!.dG]).toMatch(/cSEM uses log10/);
+    expect(PLS_DEFINITION_NOTES.dG[r.definitions!.dG]).toMatch(/ADANCO and cSEM use log10/);
     expect(PLS_DEFINITION_NOTES.fSquare[r.definitions!.fSquare]).toMatch(/seminr/);
   });
 });
@@ -422,9 +422,9 @@ describe('the PLS core: what the mutation hand-check showed untested', () => {
       hs,
       spec,
       { consistent: true },
-      { samples: 20, seed: 1, confidence: 0.95 },
+      { samples: 20, seed: 3, confidence: 0.95 },
     );
-    // (three draws fail for a real reason, x4's loading on textual beyond 1; x1's own 1 + 2⁻⁵² failed half of them)
+    // (the three failed draws fail for other reasons; x1's own loading of 1 + 2⁻⁵² used to fail about half of the draws)
     expect([b.samples, b.failed]).toEqual([17, 3]);
   });
 

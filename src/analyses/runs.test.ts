@@ -602,6 +602,16 @@ describe('a moderation’s interaction method in the change log', () => {
   });
 });
 
+describe('d_G’s logarithm in a run’s identity', () => {
+  const st = (s: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, method: 'pls', ...s });
+  it('counts only when it is not the default, for PLS with either engine', () => {
+    expect(estimationSettings(st({}))).not.toHaveProperty('plsDG');
+    expect(estimationSettings(st({ plsDG: 'log10' }))).toHaveProperty('plsDG', 'log10');
+    expect(estimationSettings(st({ engine: 'builtin', plsDG: 'log10' }))).toHaveProperty('plsDG');
+    expect(estimationSettings(st({ method: 'cbsem', plsDG: 'log10' }))).not.toHaveProperty('plsDG');
+  });
+});
+
 describe('the f² definition in a run’s identity', () => {
   const st = (s: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, method: 'pls', ...s });
   it('counts only when it is not the default and the built-in engine estimates', () => {

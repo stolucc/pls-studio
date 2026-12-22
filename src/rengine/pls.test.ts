@@ -52,7 +52,11 @@ describe('PLS request', () => {
       maxIter: 300,
       approach: 'PLS-PM',
       hocApproach: 'two_stage',
+      dG: 'ln',
     });
+    expect(plsRequest(loadData(c), toSpec(c), { ...opts, dG: 'log10' }, 'cSEM').options.dG).toBe(
+      'log10',
+    );
     expect(() =>
       plsRequest({ names: ['a'], cols: [], moments: { S: [[1]], n: 10 } }, toSpec(c), opts, 'cSEM'),
     ).toThrow(/raw data/);
