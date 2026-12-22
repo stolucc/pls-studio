@@ -561,6 +561,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1 (teacher expectancy): trim-and-fill',
       },
+      {
+        label:
+          'Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5 (BCG meta-regression)',
+      },
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
         label:

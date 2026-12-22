@@ -851,7 +851,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:knha': {
     title: 'Knapp–Hartung adjustment',
-    features: ['rengine/meta::with and without Knapp–Hartung'],
+    features: [
+      'rengine/meta::with and without Knapp–Hartung',
+      'rengine/textbook::Knapp & Hartung (2003)',
+    ],
   },
   'meta:moderators': {
     title: 'Meta-regression on continuous moderators',

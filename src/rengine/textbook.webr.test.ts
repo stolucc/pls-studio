@@ -1371,6 +1371,76 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
   await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
 }, 900_000);
 
+// Knapp & Hartung (2003), Statistics in Medicine 22, 2693–2710, section 5: the BCG trials (Table I; metadat's dat.bcg),
+// the log relative risk by their (19) and (20) (0.5 added to the cases and to the group sizes), regressed on the
+// latitude centred at its mean. With the method-of-moments (DerSimonian–Laird) τ² = 0.0622: y = −0.708 − 0.029 x,
+// t-scores −7.08 and −4.30 by the usual standard errors and −6.00 and −3.64 by theirs; with empirical Bayes
+// τ² = 0.1388, y = −0.720 − 0.028 x, the two tests the same (their section 3). (Their REML τ², 0.0614, is not
+// metafor's 0.0755 on the same data: not checked.)
+it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted tests', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.bcg', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => raw.cols[raw.names.indexOf(n)].map((v) => Number(v));
+  const [a, b, c, d0, lat] = ['tpos', 'tneg', 'cpos', 'cneg', 'ablat'].map(num);
+  const nv = a.map((x, i) => x + b[i]);
+  const nc = c.map((x, i) => x + d0[i]);
+  const y = a.map(
+    (x, i) => Math.log((x + 0.5) / (nv[i] + 0.5)) - Math.log((c[i] + 0.5) / (nc[i] + 0.5)),
+  );
+  const v = a.map(
+    (x, i) => 1 / (x + 0.5) - 1 / (nv[i] + 0.5) + 1 / (c[i] + 0.5) - 1 / (nc[i] + 0.5),
+  );
+  // their Table V, the 'usual' within-trial variances
+  const tableV = [
+    0.2939, 0.1811, 0.3638, 0.0199, 0.0505, 0.0069, 0.2109, 0.004, 0.0556, 0.0712, 0.0124, 0.4667,
+    0.0701,
+  ];
+  v.forEach((x, i) => near(`K&H variance, trial ${i + 1}`, x, tableV[i], 1e-4));
+  const mean = lat.reduce((s, x) => s + x, 0) / lat.length;
+  const data: Dataset = {
+    names: ['yi', 'vi', 'x'],
+    cols: [Float64Array.from(y), Float64Array.from(v), Float64Array.from(lat, (x) => x - mean)],
+  };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    transf: 'none',
+    moderators: ['x'],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const t = (r: { coefs: { stat: number }[] }) => r.coefs.map((k) => k.stat);
+  const mm = await metaR(data, base);
+  near('K&H MM τ²', mm.heterogeneity.tau2!, 0.0622, 5e-5);
+  near('K&H MM intercept', mm.coefs[0].est, -0.708, 5e-4);
+  near('K&H MM slope', mm.coefs[1].est, -0.029, 5e-4);
+  near('K&H MM usual t, intercept', t(mm)[0], -7.08, 0.005);
+  near('K&H MM usual t, slope', t(mm)[1], -4.3, 0.005);
+  const kh = await metaR(data, { ...base, knha: true });
+  near('K&H MM adjusted t, intercept', t(kh)[0], -6.0, 0.005);
+  near('K&H MM adjusted t, slope', t(kh)[1], -3.64, 0.005);
+  expect(kh.coefs[1].df).toBe(11);
+  const eb = await metaR(data, { ...base, method: 'EB' });
+  near('K&H EB τ²', eb.heterogeneity.tau2!, 0.1388, 5e-5);
+  near('K&H EB intercept', eb.coefs[0].est, -0.72, 5e-4);
+  near('K&H EB slope', eb.coefs[1].est, -0.028, 5e-4);
+  const ebKh = await metaR(data, { ...base, method: 'EB', knha: true });
+  t(ebKh).forEach((x, k) => near(`K&H EB tests the same, ${k}`, x, t(eb)[k], 1e-4));
+}, 900_000);
+
 // Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1: the 19 teacher-expectancy studies (Raudenbush 1984; metadat's
 // dat.raudenbush1985). DerSimonian–Laird random effects; the paper's estimators of the number of missing studies
 // (L0 = 3, R0 = 2 with standard errors 2.9 and 2.4, Q0 = 6) and the filled estimate; the Egger (p = .06) and Begg

@@ -1754,6 +1754,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'REML or ML; standard errors with the variance components taken as known (metafor) or from the full observed information (metaSEM).',
   },
+  'meta:knha': {
+    verified: [
+      {
+        citation:
+          'Knapp & Hartung (2003), Statistics in Medicine 22, section 5 (BCG trials, latitude centred, their within-trial variances): method-of-moments τ² 0.0622, y = −0.708 − 0.029x, usual t −7.08 and −4.30, adjusted t −6.00 and −3.64; empirical Bayes τ² 0.1388, −0.720 − 0.028x, both tests equal, as printed. Their REML τ² (0.0614) is not metafor’s (0.0755): not checked (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'meta:bias': {
     verified: [
       {
