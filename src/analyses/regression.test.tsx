@@ -12,6 +12,7 @@ import { useStore } from '../store';
 import {
   drawRegressionModel,
   FAMILIES,
+  LINKS,
   parseCuts,
   regressionAnalysis,
   regressionColumns,
@@ -146,6 +147,28 @@ describe('regression card', () => {
         ctx(),
       ),
     ).toBeNull();
+    // Gamma: links and the dispersion by maximum likelihood (SAS PROC GENMOD).
+    expect(LINKS.gamma.map(([id]) => id)).toEqual(['inverse', 'log', 'identity']);
+    expect(regressionAnalysis.parseOptions({ family: 'gamma', dispersion: 'ml' })?.dispersion).toBe(
+      'ml',
+    );
+    expect(regressionAnalysis.parseOptions({ family: 'gamma' })?.dispersion).toBeUndefined();
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'poisson', dispersion: 'ml' }),
+        ctx(),
+      ),
+    ).toMatch(/gamma models/);
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'gamma', link: 'log', dispersion: 'ml' }),
+        ctx(),
+      ),
+    ).toBeNull();
+    const gamma = o({ outcome: 'y', predictors: ['a'], family: 'gamma', link: 'log' });
+    expect(regressionAnalysis.fingerprint(gamma, ctx())).not.toBe(
+      regressionAnalysis.fingerprint({ ...gamma, dispersion: 'ml' }, ctx()),
+    );
     // Expected-information standard errors (SAS's cumulative models): ordinal models only.
     expect(regressionAnalysis.parseOptions({ family: 'ordinal', se: 'expected' })?.se).toBe(
       'expected',

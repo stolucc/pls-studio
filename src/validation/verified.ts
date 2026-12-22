@@ -1572,6 +1572,26 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The weight matrix from fourth-order moments with divisor N (lavaan’s default, which reproduces Bollen’s χ²); Browne’s (1984) unbiased estimator gives 25.36 here and is not offered.',
   },
+  'regression:gamma': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (201 machine-part lifetimes, two manufacturers, log link): with the dispersion by maximum likelihood, both estimates, SEs, Wald limits and p (.8985), the scale .8275 (.0714), log-likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453, deviance 287.0591 and the likelihood-ratio p (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
+  },
+  'regression:gamma:log': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (LINK=LOG): every printed estimate, SE and fit statistic, with the dispersion by maximum likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kappa': {
     verified: [
       {

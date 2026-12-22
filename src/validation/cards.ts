@@ -441,7 +441,24 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Negative binomial',
     examples: ['mass-quine', 'mplus-ex3.8part2'],
   },
-  'regression:gamma': { title: 'Gamma', examples: ['stats-clotting'] },
+  'regression:gamma': {
+    title: 'Gamma',
+    examples: ['stats-clotting'],
+    features: ['rengine/textbook::PROC GENMOD (life data)'],
+  },
+  'regression:gamma:log': {
+    title: 'Gamma, log link',
+    features: [
+      'rengine/regression::on ?glm’s clotting times',
+      'rengine/textbook::PROC GENMOD (life data)',
+    ],
+    note: 'glm(Gamma(link = "log")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
+  'regression:gamma:identity': {
+    title: 'Gamma, identity link',
+    features: ['rengine/regression::on ?glm’s clotting times'],
+    note: 'glm(Gamma(link = "identity")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
   'regression:ordinal': {
     title: 'Ordinal (proportional odds, logit)',
     examples: ['mass-housing'],

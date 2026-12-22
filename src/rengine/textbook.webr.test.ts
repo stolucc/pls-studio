@@ -664,3 +664,76 @@ it('ADF (WLS) and GLS reproduce Bollen’s Table 9.4', async () => {
     });
   }
 }, 900_000);
+
+// SAS/STAT 9.3 User's Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data”: the lifetimes of 201 machine
+// parts from two manufacturers, gamma with a log link. SAS estimates the scale (the gamma shape) by maximum
+// likelihood, which sets the standard errors and the log-likelihood; glm uses the Pearson dispersion.
+it('gamma with the dispersion by maximum likelihood reproduces SAS PROC GENMOD (life data)', async () => {
+  const a = [
+    620, 470, 260, 89, 388, 242, 103, 100, 39, 460, 284, 1285, 218, 393, 106, 158, 152, 477, 403,
+    103, 69, 158, 818, 947, 399, 1274, 32, 12, 134, 660, 548, 381, 203, 871, 193, 531, 317, 85,
+    1410, 250, 41, 1101, 32, 421, 32, 343, 376, 1512, 1792, 47, 95, 76, 515, 72, 1585, 253, 6, 860,
+    89, 1055, 537, 101, 385, 176, 11, 565, 164, 16, 1267, 352, 160, 195, 1279, 356, 751, 500, 803,
+    560, 151, 24, 689, 1119, 1733, 2194, 763, 555, 14, 45, 776, 1,
+  ];
+  const b = [
+    1747, 945, 12, 1453, 14, 150, 20, 41, 35, 69, 195, 89, 1090, 1868, 294, 96, 618, 44, 142, 892,
+    1307, 310, 230, 30, 403, 860, 23, 406, 1054, 1935, 561, 348, 130, 13, 230, 250, 317, 304, 79,
+    1793, 536, 12, 9, 256, 201, 733, 510, 660, 122, 27, 273, 1231, 182, 289, 667, 761, 1096, 43, 44,
+    87, 405, 998, 1409, 61, 278, 407, 113, 25, 940, 28, 848, 41, 646, 575, 219, 303, 304, 38, 195,
+    1061, 174, 377, 388, 10, 246, 323, 198, 234, 39, 308, 55, 729, 813, 1216, 1618, 539, 6, 1566,
+    459, 946, 764, 794, 35, 181, 147, 116, 141, 19, 380, 609, 546,
+  ];
+  expect(a.length + b.length).toBe(201);
+  const life: Dataset = {
+    names: ['lifetime', 'mfgA'],
+    cols: [
+      Float64Array.from([...a, ...b]),
+      Float64Array.from([...a.map(() => 1), ...b.map(() => 0)]),
+    ],
+  };
+  const input: RegressionInput = {
+    outcome: 'lifetime',
+    predictors: ['mfgA'],
+    categorical: [],
+    interactions: [],
+    family: 'gamma',
+    link: 'log',
+    dispersion: 'ml',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const r = await regressionR(life, input);
+  const coef = (t: string) => r.coefficients.find((c) => c.term === t)!;
+  // SAS: Intercept 6.1302 (.1043; Wald 5.9257 to 6.3347), mfg A .0199 (.1559; −.2857 to .3255), p .8985
+  near('intercept', coef('(Intercept)').est, 6.1302, 0.00005);
+  near('intercept SE', coef('(Intercept)').se, 0.1043, 0.00005);
+  near('intercept CI low', coef('(Intercept)').ciLow, 5.9257, 0.00005);
+  near('intercept CI high', coef('(Intercept)').ciHigh, 6.3347, 0.00005);
+  near('mfg A', coef('mfgA').est, 0.0199, 0.00005);
+  near('mfg A SE', coef('mfgA').se, 0.1559, 0.00005);
+  near('mfg A CI low', coef('mfgA').ciLow, -0.2857, 0.00005);
+  near('mfg A CI high', coef('mfgA').ciHigh, 0.3255, 0.00005);
+  near('mfg A p', coef('mfgA').p, 0.8985, 0.00005);
+  // Scale .8275 (.0714); log likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453; LR type 3 χ² .02, p .8985
+  near('shape', r.fit.gammaShape!, 0.8275, 0.00005);
+  near('shape SE', r.fit.gammaShapeSe!, 0.0714, 0.00005);
+  near('log-likelihood', r.fit.logLik, -1432.4177, 0.00005);
+  near('AIC', r.fit.aic, 2870.8353, 0.0001);
+  near('BIC', r.fit.bic, 2880.7453, 0.0001);
+  near('LR p', r.lrt!.p, 0.8985, 0.00005);
+  // Deviance 287.0591 on 199 df (unscaled; the same under either dispersion)
+  near('deviance', r.fit.deviance!, 287.0591, 0.00005);
+  // glm's Pearson dispersion gives other standard errors: mfg A .1463.
+  const pearson = await regressionR(life, { ...input, dispersion: undefined });
+  near(
+    'Pearson-dispersion SE',
+    pearson.coefficients.find((c) => c.term === 'mfgA')!.se,
+    0.1463,
+    0.00005,
+  );
+  expect(pearson.fit.gammaShape ?? null).toBeNull();
+}, 900_000);

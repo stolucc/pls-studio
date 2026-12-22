@@ -74,6 +74,7 @@ export interface RegressionOptions
     | 'statusCensored'
     | 'cuts'
     | 'ties'
+    | 'dispersion'
     | 'randomSlope'
     | 'zeroModel'
     | 'zeroPart'
@@ -108,7 +109,11 @@ export const FAMILIES: readonly (readonly [Family, string, string])[] = [
   ],
   ['poisson', 'Poisson', 'A count outcome; check the dispersion (glm, poisson).'],
   ['negbin', 'Negative binomial', 'An over-dispersed count outcome (MASS::glm.nb).'],
-  ['gamma', 'Gamma', 'A positive, right-skewed outcome; inverse link (glm, Gamma).'],
+  [
+    'gamma',
+    'Gamma',
+    'A positive, right-skewed outcome; inverse, log or identity link (glm, Gamma).',
+  ],
   ['ordinal', 'Ordinal (proportional odds)', 'An ordered categorical outcome (MASS::polr).'],
   [
     'multinomial',
@@ -187,7 +192,16 @@ export const LINKS: Record<string, readonly (readonly [string, string])[]> = {
     ['probit', 'Probit'],
     ['cloglog', 'Complementary log-log'],
   ],
+  gamma: [
+    ['inverse', 'Inverse'],
+    ['log', 'Log'],
+    ['identity', 'Identity'],
+  ],
 };
+
+/** The link shown for the card: a gamma card saved before its links were offered holds "logit", meaning the inverse. */
+const shownLink = (o: { family: string; link: string }) =>
+  o.family === 'gamma' && !['inverse', 'log', 'identity'].includes(o.link) ? 'inverse' : o.link;
 
 function RegressionOptionsForm({
   options: o,
@@ -226,7 +240,8 @@ function RegressionOptionsForm({
             set({
               ...o,
               family,
-              link: family === 'ordinal' ? 'logistic' : 'logit',
+              link: family === 'ordinal' ? 'logistic' : family === 'gamma' ? 'inverse' : 'logit',
+              dispersion: family === 'gamma' ? o.dispersion : undefined,
               trials: family === 'binomial' ? o.trials : '',
               ...(own ||
               (o.se === 'observed' && family !== 'binomial') ||
@@ -247,9 +262,21 @@ function RegressionOptionsForm({
       {links && (
         <Choice
           label="Link"
-          value={o.link}
+          value={shownLink(o)}
           onChange={(link) => set({ ...o, link })}
           options={links}
+        />
+      )}
+      {o.family === 'gamma' && (
+        <Choice
+          label="Dispersion"
+          value={o.dispersion ?? 'pearson'}
+          onChange={(dispersion) => set({ ...o, dispersion })}
+          options={[
+            ['pearson', 'Pearson (glm)'],
+            ['ml', 'Maximum likelihood (as SAS)'],
+          ]}
+          hint="glm estimates the dispersion from the Pearson residuals; SAS PROC GENMOD by maximum likelihood (the shape). The coefficients are the same; the standard errors and the log-likelihood differ."
         />
       )}
       <ColumnSelect
@@ -1012,6 +1039,14 @@ function RegressionView({
     ...(f.theta !== undefined && f.theta !== null
       ? ([['θ', fmt(f.theta, 2)]] as [string, string][])
       : []),
+    ...(typeof f.gammaShape === 'number'
+      ? ([
+          [
+            'Shape (ML; SAS’s scale)',
+            `${fmt(f.gammaShape, 4)}${typeof f.gammaShapeSe === 'number' ? ` (SE ${fmt(f.gammaShapeSe, 4)})` : ''}`,
+          ],
+        ] as [string, string][])
+      : []),
     ...(f.residualVariance !== undefined && f.residualVariance !== null
       ? ([
           ['Residual variance', `${fmt(f.residualVariance)} (SE ${fmt(f.residualVarianceSe!)})`],
@@ -1355,6 +1390,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
             ? { cuts: parseCuts(raw.cuts.filter((x) => typeof x === 'number').join(',')) }
             : {}),
           ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
+          ...(raw.dispersion === 'ml' ? { dispersion: 'ml' as const } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
             ? {
@@ -1390,6 +1426,8 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
     if (o.se === 'cluster' && !o.cluster) return 'Choose the cluster column.';
     if (o.se === 'observed' && o.family !== 'binomial')
       return 'Observed-information standard errors are offered for binomial models.';
+    if (o.dispersion === 'ml' && o.family !== 'gamma')
+      return 'The dispersion by maximum likelihood is offered for gamma models.';
     if (o.se === 'expected' && o.family !== 'ordinal')
       return 'Expected-information standard errors are offered for ordinal models.';
     if (o.se !== 'model' && o.se !== 'expected' && o.family === 'ordinal')
@@ -1460,6 +1498,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         ? [`ties:${o.ties}`]
         : []),
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
+      ...(o.family === 'gamma' && o.dispersion === 'ml' ? ['dispersion:ml'] : []),
       ...(isZeroModel(o)
         ? [`zero:${o.zeroModel}:${o.zeroPart ?? 'same'}:${zeroPreds(o).join(',')}`]
         : []),
