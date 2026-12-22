@@ -3,6 +3,7 @@
 // x2), and the random-intercept model's cluster bootstrap. The vignette prints no numbers (its chunks are not run in the
 // package), so the reference is plssem itself. plssem 0.2.0 is desktop-only: these run with PS_NATIVE_R (the helper's R).
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +17,7 @@ import {
   type PlssemResult,
 } from './plssem';
 import { near } from '../validation/record';
+import { helperLibrary } from './nativeR';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -196,6 +198,51 @@ describe('Multilevel PLS-SEM (plssem 0.2.0, desktop R)', () => {
     );
     expect(same).toContain('level: 2\n  fw_b =~ y1 + y2 + y3\n  fw_b ~ x1 + x2 + x3\n');
   }, 600_000);
+
+  it('consistent PLS and the centroid scheme reach plssem: equal to pls() run directly with them', async () => {
+    const code = [
+      'suppressPackageStartupMessages(library(plssem))',
+      `d <- read.csv("${join(ROOT, 'public', 'examples', 'plssem', 'randomSlopes.csv')}")`,
+      'm <- "level: 1\n fw =~ y1 + y2 + y3\n fw ~ x1 + x2 + x3\nlevel: 2\n fb =~ y1 + y2 + y3\n fb ~ w1 + w2"',
+      'set.seed(1)',
+      'f <- pls(m, data = d, cluster = "cluster", consistent = TRUE, inner.weights = "centroid", verbose = FALSE)',
+      'pe <- parameter_estimates(f)',
+      'cat(jsonlite::toJSON(data.frame(lhs = pe$lhs, op = pe$op, rhs = pe$rhs, level = pe$level, est = pe$est), digits = NA))',
+    ].join('\n');
+    const direct = JSON.parse(
+      execFileSync('Rscript', ['--vanilla', '-e', code], {
+        env: { ...process.env, R_LIBS: helperLibrary() },
+        encoding: 'utf8',
+        maxBuffer: 1 << 24,
+      }),
+    ) as { lhs: string; op: string; rhs: string; level: number; est: number }[];
+    const r = await plssemR(model, { ...base, consistent: true, scheme: 'centroid' });
+    expect(r.syntax.join('\n')).toBeTruthy();
+    const rows = r.levels.flatMap((l) => l.rows.map((q) => ({ ...q, level: l.level })));
+    const app = (n: string) => NAMES[n] ?? n;
+    for (const e of direct) {
+      const q =
+        rows.find(
+          (y) =>
+            y.level === e.level && y.op === e.op && y.lhs === app(e.lhs) && y.rhs === app(e.rhs),
+        ) ??
+        rows.find(
+          (y) =>
+            y.level === e.level && y.op === e.op && y.lhs === app(e.rhs) && y.rhs === app(e.lhs),
+        );
+      const what = `level ${e.level}: ${e.lhs} ${e.op} ${e.rhs}`;
+      expect(q, what).toBeTruthy();
+      near(what, q!.est, e.est, 1e-6);
+    }
+    // and differs from the defaults (path scheme, not consistent) beyond the tolerance
+    const def = await plssemR(model, base);
+    const d0 = def.levels.flatMap((l) => l.rows.map((q) => q.est));
+    const d1 = rows.map((q) => q.est);
+    expect(Math.max(...d0.map((v, i) => Math.abs(v - d1[i])))).toBeGreaterThan(0.01);
+    const script = await plssemScriptR(model, { ...base, consistent: true, scheme: 'centroid' });
+    expect(script).toContain('consistent = TRUE');
+    expect(script).toContain('inner.weights = "centroid"');
+  }, 1_200_000);
 
   it('refuses what plssem does not estimate', async () => {
     await expect(
