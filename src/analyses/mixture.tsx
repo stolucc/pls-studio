@@ -227,6 +227,11 @@ function MixtureView({ r }: { r: MixtureResult }) {
         {best < 2 && r.lls.length > 1 ? ': increase the starts to make sure it is the maximum' : ''}
         .
       </div>
+      {(r.notes ?? []).map((n) => (
+        <div className="hint" key={n}>
+          {n}
+        </div>
+      ))}
       {r.classes.map((cl) => (
         <Table
           key={cl.name}
@@ -319,8 +324,11 @@ export const mixtureAnalysis: AnalysisType<MixtureOptions, MixtureResult> = {
       return null;
     }
   },
-  run: async (o, ctx) =>
-    (await import('../rengine/mixture')).mixtureR(rawData(ctx)!, mixtureSpec(o, ctx).spec),
+  run: async (o, ctx) => {
+    const parsed = mixtureSpec(o, ctx);
+    const r = await (await import('../rengine/mixture')).mixtureR(rawData(ctx)!, parsed.spec);
+    return parsed.notes.length ? { ...r, notes: parsed.notes } : r;
+  },
   script: async (o, ctx) =>
     (await import('../rengine/mixture')).mixtureScriptR(rawData(ctx)!, mixtureSpec(o, ctx).spec),
   summary: (o) => {

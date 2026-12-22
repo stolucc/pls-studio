@@ -528,9 +528,17 @@ export function buildMixture(
         break;
       case 'NAMES':
       case 'PROCESSORS':
+        break;
       case 'STITERATIONS':
       case 'STSCALE':
+        notes.push(
+          `${key} = ${value} is not used: the card perturbs each parameter's start by a scale of its own, and STARTS sets how many starts there are and how many are continued.`,
+        );
+        break;
       case 'LRTSTARTS':
+        notes.push(
+          `LRTSTARTS = ${value} is not used: the card has no bootstrapped likelihood-ratio test (TECH14).`,
+        );
         break;
       default:
         fail(

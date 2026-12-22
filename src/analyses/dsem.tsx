@@ -34,7 +34,8 @@ export function dsemModel(o: DsemOptions, ctx: AnalysisCtx) {
   const data = rawData(ctx);
   if (!data) throw new DsemSyntaxError('Import raw data first.');
   const parsed = parseDsem(o.syntax, data);
-  return { ...parsed, data: parsed.define.length ? dsemData(data, parsed.define) : data };
+  const changed = parsed.define.length || parsed.missing.length;
+  return { ...parsed, data: changed ? dsemData(data, parsed.define, parsed.missing) : data };
 }
 
 /** The data columns the model reads (for the fingerprint). */
@@ -209,6 +210,11 @@ function DsemView({ r }: { r: DsemResult }) {
         {r.engine.version}
         {r.engine.desktop ? ` in desktop ${r.engine.desktop}` : ''}.
       </p>
+      {(r.notes ?? []).map((n) => (
+        <p className="hint" key={n}>
+          {n}
+        </p>
+      ))}
       <div className="stat-cards">
         <div className="stat-card">
           <div className="k">Converged</div>
@@ -338,13 +344,10 @@ export const dsemAnalysis: AnalysisType<DsemOptions, DsemResult> = {
   },
   run: async (o, ctx) => {
     const m = dsemModel(o, ctx);
-    return (await import('../rengine/dsem')).dsemR(
-      m.data,
-      m.spec,
-      o,
-      ctx.settings.seed,
-      ctx.settings.confidence,
-    );
+    const r = await (
+      await import('../rengine/dsem')
+    ).dsemR(m.data, m.spec, o, ctx.settings.seed, ctx.settings.confidence);
+    return m.notes.length ? { ...r, notes: m.notes } : r;
   },
   script: async (o, ctx) => {
     const m = dsemModel(o, ctx);

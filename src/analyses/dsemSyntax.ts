@@ -54,6 +54,8 @@ export interface DsemParse {
   spec: DsemSpec;
   define: { name: string; expr: string }[];
   iterations?: number;
+  /** MISSING: values that mark a missing entry, by column (applied before DEFINE). */
+  missing: { column: string; values: number[] }[];
   notes: string[];
 }
 
@@ -114,6 +116,7 @@ export function parseDsem(src: string, data: Dataset): DsemParse {
   let tinterval: { time: string; step: number } | undefined;
   let type = '';
   let iterations: number | undefined;
+  const missing: { column: string; values: number[] }[] = [];
   const define: { name: string; expr: string }[] = [];
   const stmts = statements(src);
   /** MODEL PRIORS: normal priors (mean, variance) by label. */
@@ -198,14 +201,41 @@ export function parseDsem(src: string, data: Dataset): DsemParse {
       case 'NAMES':
       case 'USEVARIABLES':
       case 'USEV':
-      case 'MISSING':
       case 'PROCESSORS':
+        break;
+      case 'MISSING':
+        // (Mplus: MISSING = ALL (-999) or y1-y3 (9) x (-1 99); the codes become missing values)
+        for (const m of val.matchAll(/([^()]+?)\(([^)]*)\)/g)) {
+          const codes = m[2]
+            .split(/[\s,]+/)
+            .filter(Boolean)
+            .map(num);
+          const names = /^\s*(ALL|\.)\s*$/i.test(m[1])
+            ? [...data.names]
+            : listCols(m[1]).map(
+                (x) => colOf(x) ?? fail(`MISSING: ${x} is not a column of the data.`),
+              );
+          for (const column of names) missing.push({ column, values: codes });
+        }
+        if (!missing.length) fail(`MISSING = ${val}: write e.g. MISSING = ALL (-999);`);
+        break;
       case 'ESTIMATOR':
+        if (!/^BAYES$/i.test(val.trim()))
+          fail(`ESTIMATOR = ${val}: the card estimates by Bayes (Stan's sampler).`);
+        break;
       case 'FBITERATIONS':
       case 'CHAINS':
       case 'BSEED':
       case 'THIN':
+        notes.push(
+          `${key} = ${val} is not used: the card's own chains, warm-up, draws and seed (above the syntax, and the seed on the Model tab) set the sampler.`,
+        );
+        break;
       case 'POINT':
+        if (!/^MEDIAN$/i.test(val.trim()))
+          notes.push(
+            `POINT = ${val} is not used: the card reports posterior medians, as Mplus does by default.`,
+          );
         break;
       case 'CATEGORICAL':
         for (const x of listCols(val)) categorical.add(x);
@@ -270,6 +300,9 @@ export function parseDsem(src: string, data: Dataset): DsemParse {
       case 'BITER': {
         const g = /(\d+)/.exec(val);
         if (g) iterations = Number(g[1]);
+        notes.push(
+          `${key} = ${val} is not used: the card's own chains, warm-up and draws set the sampler (Stan's sampler mixes far better per draw than Mplus's Gibbs sampler).`,
+        );
         break;
       }
       default:
@@ -1195,12 +1228,22 @@ export function parseDsem(src: string, data: Dataset): DsemParse {
     bblocks,
     report,
   };
-  return { spec, define, iterations, notes };
+  return { spec, define, iterations, missing, notes };
 }
 
 /** The data with DEFINE's columns computed (new columns appended, centred ones replaced). */
-export function dsemData(data: Dataset, define: DsemParse['define']): Dataset {
+export function dsemData(
+  data: Dataset,
+  define: DsemParse['define'],
+  missing: DsemParse['missing'] = [],
+): Dataset {
   let d = data;
+  // (MISSING first, as in Mplus: DEFINE sees the codes as missing)
+  for (const m of missing) {
+    const i = d.names.indexOf(m.column);
+    const col = Float64Array.from(d.cols[i], (v) => (m.values.includes(v) ? NaN : v));
+    d = { ...d, cols: d.cols.map((c, k) => (k === i ? col : c)) };
+  }
   for (const x of define) {
     const v = evaluate(parseFormula(x.expr), d);
     const i = d.names.findIndex((n) => lc(n) === lc(x.name));

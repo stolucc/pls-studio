@@ -2,10 +2,11 @@
 // specification R writes the Stan program from (Mplus's defaults). The examples' models are checked against Mplus's
 // parameter lists in examples/mplus/dsem.test.ts.
 
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { useCompute } from '../rengine/compute';
 import { DESKTOP_ONLY } from '../rengine/bridge';
-import { dsemRequest } from '../rengine/dsem';
+import { dsemRequest, type DsemResult } from '../rengine/dsem';
 import { dsemAnalysis } from './dsem';
 import { dsemColumns, DsemSyntaxError, parseDsem } from './dsemSyntax';
 import type { AnalysisCtx } from './types';
@@ -138,6 +139,53 @@ describe('the syntax, with Mplus’s defaults', () => {
     ).toThrow(/every pair/);
     expect(() => parseDsem('TYPE = MIXTURE;\nMODEL: y ON x;', data)).toThrow(/MIXTURE/);
   });
+  it('MISSING codes become missing values before DEFINE; ESTIMATOR other than BAYES is refused', async () => {
+    const { dsemModel } = await import('./dsem');
+    const coded = {
+      ...data,
+      cols: data.cols.map((c, k) =>
+        k === 0 ? Float64Array.from(c, (v, i) => (i < 3 ? -999 : v)) : c,
+      ),
+    };
+    const ctx2 = { ...ctx, data: coded } as AnalysisCtx;
+    const syntax = (missing: string) => `${missing}DEFINE: z = y + 1;\nMODEL: z ON x;`;
+    const plain = dsemModel({ syntax: syntax(''), chains: 2, warmup: 1000, draws: 1000 }, ctx2);
+    expect(plain.data.cols[0][0]).toBe(-999);
+    const m = dsemModel(
+      { syntax: syntax('MISSING = ALL (-999);\n'), chains: 2, warmup: 1000, draws: 1000 },
+      ctx2,
+    );
+    const y = m.data.cols[m.data.names.indexOf('y')];
+    const z = m.data.cols[m.data.names.indexOf('z')];
+    expect([y[0], y[1], y[2]].every(Number.isNaN)).toBe(true);
+    expect(y[3]).toBe(coded.cols[0][3]);
+    // (DEFINE saw the code as missing, not as -999)
+    expect(Number.isNaN(z[0])).toBe(true);
+    // a list of columns: only those
+    const listed = dsemModel(
+      { syntax: syntax('MISSING = x (-999);\n'), chains: 2, warmup: 1000, draws: 1000 },
+      ctx2,
+    );
+    expect(listed.data.cols[0][0]).toBe(-999);
+    expect(() => parseDsem('MISSING = q (9);\nMODEL: y ON x;', data)).toThrow(/q is not a column/);
+    expect(() => parseDsem('ESTIMATOR = ML;\nMODEL: y ON x;', data)).toThrow(
+      /ESTIMATOR = ML: the card estimates by Bayes/,
+    );
+    expect(() => parseDsem('ESTIMATOR = BAYES;\nMODEL: y ON x;', data)).not.toThrow();
+  });
+  it('sampler options of the syntax are noted as not used (the card sets the sampler)', () => {
+    expect(parseDsem('MODEL: y ON x;', data).notes).toEqual([]);
+    const notes = parseDsem(
+      'BITERATIONS = (2000);\nCHAINS = 4;\nTHIN = 5;\nBSEED = 12;\nFBITERATIONS = 500;\nPOINT = MEAN;\nMODEL: y ON x;',
+      data,
+    ).notes;
+    for (const k of ['BITERATIONS', 'CHAINS', 'THIN', 'BSEED', 'FBITERATIONS'])
+      expect(notes.some((x) => x.startsWith(`${k} = `) && x.includes('is not used'))).toBe(true);
+    expect(notes).toContain(
+      'POINT = MEAN is not used: the card reports posterior medians, as Mplus does by default.',
+    );
+    expect(parseDsem('POINT = MEDIAN;\nMODEL: y ON x;', data).notes).toEqual([]);
+  });
   it('the columns a syntax names (for listing an example’s columns): observed columns only, once, in the data’s spelling', () => {
     expect(dsemColumns(twoLevel).sort()).toEqual(['id', 'w', 'x', 'y']);
     // random loadings and the factor after | are not columns; a range of columns expands
@@ -163,5 +211,36 @@ describe('the syntax, with Mplus’s defaults', () => {
       'y2',
       'y3',
     ]);
+  });
+});
+
+describe('the view', () => {
+  it('shows what the syntax’s parse noted', () => {
+    const r = {
+      chains: 2,
+      warmup: 1000,
+      draws: 1000,
+      seed: 1,
+      confidence: 0.95,
+      n: 40,
+      clusters: [10],
+      series: 1,
+      parameters: [],
+      maxRhat: 1.01,
+      minNeff: 900,
+      converged: true,
+      divergent: 0,
+      npar: 3,
+      warnings: [],
+      engine: { package: 'rstan', version: '2.32' },
+    } as unknown as DsemResult;
+    const View = dsemAnalysis.View;
+    const opts = { syntax: '', chains: 2, warmup: 1000, draws: 1000 };
+    const html = (x: DsemResult) =>
+      renderToStaticMarkup(<View result={x} options={opts} current />);
+    expect(html(r)).not.toContain('is not used');
+    expect(html({ ...r, notes: ['CHAINS = 4 is not used: x.'] })).toContain(
+      'CHAINS = 4 is not used: x.',
+    );
   });
 });

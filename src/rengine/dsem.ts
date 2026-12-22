@@ -45,6 +45,8 @@ export interface DsemResult {
   divergent: number;
   npar: number;
   warnings: string[];
+  /** What the syntax's parse noted (options not used, covariates taken as observed); not from R. */
+  notes?: string[];
   engine: REngineInfo & { desktop?: string };
 }
 

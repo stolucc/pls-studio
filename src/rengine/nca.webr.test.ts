@@ -167,6 +167,31 @@ it('robustness with ties at the edges and corner points that change nothing, as 
   }
 }, 900_000);
 
+it('a condition or outcome with one value: refused with a plain message (no scope, so no effect size)', async () => {
+  // (the NCA package fails here with "replacement has 0 rows"; the app's own
+  // outlier check used to fail with "missing value where TRUE/FALSE needed")
+  const make = (x: number[], y: number[]) => ({
+    names: ['X', 'Y', 'Z'],
+    cols: [Float64Array.from(x), Float64Array.from(y), Float64Array.from([1, 3, 2, 5, 4, 6])],
+  });
+  const flatX = make([2, 2, 2, 2, 2, 2], [1, 2, 3, 4, 5, 6]);
+  for (const outliers of [false, true]) {
+    await expect(ncaR(flatX, ['X'], 'Y', 0, outliers)).rejects.toThrow(
+      /X takes a single value in the cases with both X and Y, so the scope has no area/,
+    );
+  }
+  const flatY = make([1, 2, 3, 4, 5, 6], [3, 3, 3, 3, 3, 3]);
+  await expect(ncaR(flatY, ['Z'], 'Y', 0, true)).rejects.toThrow(
+    /^Y takes a single value in the cases with both Z and Y/,
+  );
+  // (one value only among the complete pairs: the missing Y hides X's other value)
+  const hidden = make([2, 2, 2, 2, 2, 9], [1, 2, 3, 4, 5, NaN]);
+  await expect(ncaR(hidden, ['X'], 'Y', 0, false)).rejects.toThrow(/X takes a single value/);
+  // (a varying condition beside it still runs)
+  const [z] = (await ncaR(flatX, ['Z'], 'Y', 0, true)).conditions;
+  expect(Number.isFinite(z.ceFdh)).toBe(true);
+}, 300_000);
+
 it('runs as an analysis card: same result, saved with the project, stale when the data change', async () => {
   const { useStore } = await import('../store');
   const { addAnalysis, cardStatus, currentCtx, loadCards, runCard, unpackCard, useAnalyses } =

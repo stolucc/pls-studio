@@ -969,3 +969,26 @@ it.runIf(process.env.PS_NATIVE_R)(
   },
   900_000,
 );
+
+it('factor variances fixed at 1 (std.lv) instead of the first loading: the same estimates, other Wald intervals', async () => {
+  const cb: McDesign = {
+    ...design,
+    estimators: [{ id: 'CB-ML', method: 'cb', estimator: 'ML' }],
+    sampleSizes: [300],
+    replications: 12,
+  };
+  const marker = summariseMc(cb, [await runMcChunkR(cb, 300, 0, 12)]);
+  const sd1 = { ...cb, stdLv: true };
+  const std = summariseMc(sd1, [await runMcChunkR(sd1, 300, 0, 12)]);
+  const row = (rows: typeof marker, key: string) => rows.find((r) => r.param.key === key)!;
+  for (const key of ['path:Price fairness:Trust', 'path:Trust:Loyalty', 'fit:chisq']) {
+    // (the same samples and an equivalent model: the same standardised estimates and χ²)
+    expect(row(std, key).mean, key).toBeCloseTo(row(marker, key).mean, 5);
+    expect(row(std, key).sd, key).toBeCloseTo(row(marker, key).sd, 5);
+  }
+  // (Wald intervals are not invariant to the scaling: the paths' intervals differ, so the option reaches lavaan)
+  const key = 'path:Price fairness:Trust';
+  expect(Math.abs(row(std, key).width! - row(marker, key).width!)).toBeGreaterThan(0.01);
+  expect(await mcScriptR(sd1)).toContain('std_lv <- TRUE');
+  expect(await mcScriptR(cb)).toContain('std_lv <- FALSE');
+}, 900_000);
