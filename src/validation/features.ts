@@ -557,6 +557,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'McNeish & Wolf (2023), Psychological Methods 28(1), dynamic fit index worked example (Tables 3–5)',
       },
+      {
+        label:
+          'Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1 (teacher expectancy): trim-and-fill',
+      },
       { label: 'Bland & Altman (1986), Lancet i: 307–310, Table 1 and the text' },
       {
         label:

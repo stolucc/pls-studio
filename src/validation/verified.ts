@@ -1754,6 +1754,33 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'REML or ML; standard errors with the variance components taken as known (metafor) or from the full observed information (metaSEM).',
   },
+  'meta:bias': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Biometrics 56, Example 1 (teacher expectancy, DerSimonian–Laird): random-effects estimate 0.089 (−0.020, 0.199), L0 = 3 missing studies on the left (SE 2.9), filled estimate 0.027 (−0.100, 0.155), Begg’s p .07, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:bias:egger:lm': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Example 1: Egger et al.’s test p = .06, as quoted; metafor’s default form (the standard error as a moderator of the random-effects model) gives .013 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:bias:trimfill:R0': {
+    verified: [
+      {
+        citation:
+          'Duval & Tweedie (2000), Example 1: R0 = 2 missing studies, SE 2.4, as printed (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'metasem:REM': {
     verified: [
       {

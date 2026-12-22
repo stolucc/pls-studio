@@ -13,8 +13,10 @@ import {
   measureTransf,
   metaColumns,
   metaRoles,
+  type MetaEggerModel,
   type MetaInput,
   type MetaSeType,
+  type MetaTrimfillEstimator,
   type MetaMeasure,
   type MetaMethod,
   type MetaResult,
@@ -52,6 +54,10 @@ export interface MetaOptions {
   seType: MetaSeType;
   label: string;
   bias: boolean;
+  /** Egger's test: metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
+  eggerModel: MetaEggerModel;
+  /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
+  trimfillEstimator: MetaTrimfillEstimator;
   influence: boolean;
 }
 type Result = MetaResult & { input: MetaInput };
@@ -72,6 +78,9 @@ export const META_MODES = [
   'threelevel',
   'threelevel:fullse',
   'bias',
+  'bias:egger:lm',
+  'bias:trimfill:R0',
+  'bias:trimfill:Q0',
   'influence',
 ] as const;
 
@@ -239,6 +248,35 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
         Publication bias: Egger’s test, rank correlation, trim-and-fill, PET-PEESE
         {(o.moderators.length > 0 || !twoLevel) && ' (models without moderators, two levels)'}
       </label>
+      {o.bias && o.moderators.length === 0 && twoLevel && (
+        <>
+          <Choice
+            label="Egger’s test"
+            value={o.eggerModel}
+            options={[
+              ['rma', 'Meta-regression on the standard error'],
+              ['lm', 'Weighted regression (Egger et al. 1997)'],
+            ]}
+            onChange={(eggerModel) => set({ ...o, eggerModel })}
+            hint={
+              o.eggerModel === 'lm'
+                ? 'The test as Egger et al. (1997) ran it: weighted least squares of the effect sizes on their standard errors, the residual variance estimated (regtest, model = "lm"). Gives the p values most papers quote.'
+                : 'The standard error added as a moderator of the fitted model, its heterogeneity kept (regtest’s default, model = "rma"); Sterne & Egger (2005) describe both.'
+            }
+          />
+          <Choice
+            label="Trim-and-fill estimator"
+            value={o.trimfillEstimator}
+            options={[
+              ['L0', 'L0'],
+              ['R0', 'R0'],
+              ['Q0', 'Q0'],
+            ]}
+            onChange={(trimfillEstimator) => set({ ...o, trimfillEstimator })}
+            hint="Duval & Tweedie’s (2000) estimators of the number of missing studies: L0 (the default, from the rank sum), R0 (from the rightmost run of ranks), or Q0 (which they found to overestimate)."
+          />
+        </>
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -344,8 +382,12 @@ function BiasTables({ r }: { r: MetaResult }) {
       columns={['Test', 'Statistic', 'p', 'Limit / adjusted estimate', 'CI']}
       rows={[
         [
-          c('Egger’s regression test'),
-          c(`z = ${fmt(b.egger.stat)}`),
+          c(
+            b.egger.model === 'lm'
+              ? 'Egger’s regression test (weighted regression)'
+              : 'Egger’s regression test',
+          ),
+          c(`${statName(b.egger)} = ${fmt(b.egger.stat)}`),
           pCell(b.egger.p),
           c(b.egger.est),
           c(ci(b.egger.ciLow, b.egger.ciHigh)),
@@ -358,7 +400,9 @@ function BiasTables({ r }: { r: MetaResult }) {
           c(''),
         ],
         [
-          c(`Trim-and-fill (${tf.k0} added on the ${tf.side})`),
+          c(
+            `Trim-and-fill (${tf.estimator ?? 'L0'}: ${tf.k0} added on the ${tf.side}${tf.k0Se !== undefined ? `, SE ${fmt(tf.k0Se, 2)}` : ''})`,
+          ),
           c(''),
           pCell(tf.p),
           c(tf.est),
@@ -380,7 +424,9 @@ function BiasTables({ r }: { r: MetaResult }) {
         ],
       ]}
       note={
-        'Egger’s test (metafor’s regtest: the standard error as a moderator of the model) and the rank ' +
+        (b.egger.model === 'lm'
+          ? 'Egger’s test (as Egger et al. 1997 ran it: weighted least squares of the effects on their standard errors) and the rank '
+          : 'Egger’s test (metafor’s regtest: the standard error as a moderator of the model) and the rank ') +
         'correlation test small-study effects (funnel asymmetry); a small p suggests bias. Trim-and-fill ' +
         '(Duval & Tweedie) adds the studies the asymmetry suggests are missing and re-estimates. PET and ' +
         'PEESE (Stanley & Doucouliagos 2014; weighted least squares on the standard error or the variance) ' +
@@ -550,6 +596,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     seType: 'conditional',
     label: '',
     bias: true,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
     influence: false,
   }),
   parseOptions: (raw) => {
@@ -575,6 +623,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
       label: name(raw.label),
       bias: flag(raw.bias),
+      eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
+      trimfillEstimator: oneOf(raw.trimfillEstimator, ['L0', 'R0', 'Q0'] as const, 'L0'),
       influence: flag(raw.influence),
     };
   },

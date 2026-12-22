@@ -92,9 +92,15 @@ export interface MetaInput {
   /** The column of study labels (text columns show their text). */
   label: string;
   bias: boolean;
+  /** Egger's test as metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
+  eggerModel: MetaEggerModel;
+  /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
+  trimfillEstimator: MetaTrimfillEstimator;
   influence: boolean;
   confidence: number;
 }
+export type MetaEggerModel = 'rma' | 'lm';
+export type MetaTrimfillEstimator = 'L0' | 'R0' | 'Q0';
 
 export interface MetaCoef {
   term: string;
@@ -170,10 +176,13 @@ export interface MetaResult {
   };
   fit: { logLik: number; deviance: number; AIC: number; BIC: number; AICc: number };
   bias?: {
-    egger: MetaRegtest;
+    egger: MetaRegtest & { model?: MetaEggerModel };
     rank: { tau: number; p: number };
     trimfill: {
+      estimator?: MetaTrimfillEstimator;
       k0: number;
+      /** The standard error of k0 (Duval & Tweedie 2000, eq. 4 and 5). */
+      k0Se?: number;
       side: string;
       est: number;
       se: number;
@@ -261,6 +270,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     ...(i.cluster ? { cluster: i.cluster, seType: i.seType } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
+    ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),
     influence: i.influence,
     confidence: i.confidence,
     data: rColumns(data, used),

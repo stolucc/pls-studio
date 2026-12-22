@@ -117,6 +117,17 @@ ps_meta <- function(req_json, export = FALSE) {
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   level <- ps_num(100 * conf)
   bias <- isTRUE(req$bias) && !length(moderators) && !three_level
+  # Egger's test as metafor's default meta-regression on the standard error ("rma"), or as Egger et al. (1997) ran
+  # it, a weighted least squares regression ("lm"); trim-and-fill's estimator of the number of missing studies
+  # (Duval & Tweedie 2000: L0, R0 or Q0).
+  egger_model <- req$eggerModel %||% "rma"
+  if (!(is.character(egger_model) && length(egger_model) == 1 && egger_model %in% c("rma", "lm"))) {
+    stop("Invalid Egger test model in the request.")
+  }
+  tf_estimator <- req$trimfillEstimator %||% "L0"
+  if (!(is.character(tf_estimator) && length(tf_estimator) == 1 && tf_estimator %in% c("L0", "R0", "Q0"))) {
+    stop("Invalid trim-and-fill estimator in the request.")
+  }
   influence <- isTRUE(req$influence) && !three_level
 
   fr <- ps_long_frame(req, unique(c(role_cols, moderators, cluster)))
@@ -240,9 +251,17 @@ ps_meta <- function(req_json, export = FALSE) {
   bias_lines <- if (bias) {
     c(
       "# Publication bias",
-      "egger <- regtest(res)  # Egger's regression test (the standard error as moderator)",
+      if (egger_model == "rma") {
+        "egger <- regtest(res)  # Egger's regression test (the standard error as moderator)"
+      } else {
+        "egger <- regtest(res, model = \"lm\")  # Egger et al.'s (1997) test: weighted least squares on the standard error"
+      },
       "rank <- ranktest(res)  # Begg and Mazumdar's rank correlation test",
-      "filled <- trimfill(res)  # Duval and Tweedie's trim-and-fill",
+      if (tf_estimator == "L0") {
+        "filled <- trimfill(res)  # Duval and Tweedie's trim-and-fill"
+      } else {
+        sprintf("filled <- trimfill(res, estimator = \"%s\")  # Duval and Tweedie's trim-and-fill", tf_estimator)
+      },
       "pet <- regtest(res, model = \"lm\", predictor = \"sei\")  # PET (weighted least squares)",
       "peese <- regtest(res, model = \"lm\", predictor = \"vi\")  # PEESE (weighted least squares)"
     )
@@ -371,10 +390,12 @@ ps_meta <- function(req_json, export = FALSE) {
     tfl <- env$filled
     fill <- tfl$fill
     out$bias <- list(
-      egger = ps_meta_regtest(env$egger),
+      egger = c(ps_meta_regtest(env$egger), list(model = egger_model)),
       rank = list(tau = unname(env$rank$tau), p = unname(env$rank$pval)),
       trimfill = list(
+        estimator = tf_estimator,
         k0 = tfl$k0,
+        k0Se = tfl$se.k0,
         side = tfl$side,
         est = as.numeric(tfl$beta),
         se = tfl$se,

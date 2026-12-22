@@ -55,6 +55,14 @@ describe('the Meta-analysis card', () => {
     });
     expect(meta.parseOptions({ seType: 'full' })).toMatchObject({ seType: 'full' });
     expect(meta.parseOptions({ seType: 'robust' })).toMatchObject({ seType: 'conditional' });
+    expect(meta.parseOptions({ eggerModel: 'lm', trimfillEstimator: 'Q0' })).toMatchObject({
+      eggerModel: 'lm',
+      trimfillEstimator: 'Q0',
+    });
+    expect(meta.parseOptions({ eggerModel: 'glm', trimfillEstimator: 'X0' })).toMatchObject({
+      eggerModel: 'rma',
+      trimfillEstimator: 'L0',
+    });
     expect(meta.parseOptions(null)).toBeNull();
   });
 
@@ -99,6 +107,16 @@ describe('the Meta-analysis card', () => {
     expect(req.data.names).toEqual(['tpos', 'tneg', 'cpos', 'cneg', 'ablat']);
     expect(req).not.toHaveProperty('cluster');
     expect(req).not.toHaveProperty('seType');
+    // the bias options travel only with the bias tests
+    expect(
+      metaRequest(data, metaInput({ ...rr, eggerModel: 'lm', trimfillEstimator: 'R0' }, ctx)),
+    ).toMatchObject({
+      eggerModel: 'lm',
+      trimfillEstimator: 'R0',
+    });
+    expect(metaRequest(data, metaInput({ ...rr, bias: false }, ctx))).not.toHaveProperty(
+      'eggerModel',
+    );
     const three = metaRequest(data, metaInput({ ...rr, cluster: 'study', seType: 'full' }, ctx));
     expect(three).toMatchObject({ cluster: 'study', seType: 'full' });
     // (given effect sizes: the second column is the variance or the SE, and the scale is the user's)
@@ -215,7 +233,28 @@ describe('the Meta-analysis card', () => {
     expect(html).toContain('Aronson');
     expect(html).toContain('0.489');
     expect(html).toContain('a ratio (exp)');
-    expect(html).toContain('Trim-and-fill (1 added on the right)');
+    // (a result saved before the estimator was recorded is L0's, metafor's default)
+    expect(html).toContain('Trim-and-fill (L0: 1 added on the right)');
+    expect(html).toContain('the standard error as a moderator of the model');
+    // Egger et al.'s weighted regression and another trim-and-fill estimator are named in the table
+    const lm = renderToStaticMarkup(
+      <meta.View
+        result={{
+          ...r,
+          bias: {
+            ...r.bias!,
+            egger: { ...r.bias!.egger, df: 11, model: 'lm' },
+            trimfill: { ...r.bias!.trimfill, estimator: 'R0', k0Se: 2.449 },
+          },
+        }}
+        options={rr}
+        current
+      />,
+    );
+    expect(lm).toContain('Egger’s regression test (weighted regression)');
+    expect(lm).toContain('t(11) = -0.800');
+    expect(lm).toContain('Trim-and-fill (R0: 1 added on the right, SE 2.45)');
+    expect(lm).toContain('Egger et al. 1997');
     expect(html).toContain('PET is the corrected estimate');
     expect(html).toContain('Random-effects model');
   });

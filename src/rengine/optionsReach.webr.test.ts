@@ -1301,6 +1301,8 @@ describe('every card option reaches R', () => {
       seType: 'conditional',
       label: '',
       bias: false,
+      eggerModel: 'rma',
+      trimfillEstimator: 'L0',
       influence: false,
       confidence: 0.95,
     };
@@ -1593,6 +1595,8 @@ describe('every card option reaches R', () => {
       seType: 'conditional',
       label: '',
       bias: false,
+      eggerModel: 'rma',
+      trimfillEstimator: 'L0',
       influence: false,
       confidence: 0.95,
     });

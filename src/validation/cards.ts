@@ -874,7 +874,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:bias': {
     title: 'Publication bias: Egger, rank correlation, trim-and-fill, PET-PEESE',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: [
+      'rengine/meta::random-effects model of dat.bcg',
+      'rengine/textbook::Duval & Tweedie (2000)',
+    ],
+  },
+  'meta:bias:egger:lm': {
+    title: 'Egger’s test as Egger et al. (1997) ran it (weighted regression)',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+  },
+  'meta:bias:trimfill:R0': {
+    title: 'Trim-and-fill with the R0 estimator',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+  },
+  'meta:bias:trimfill:Q0': {
+    title: 'Trim-and-fill with the Q0 estimator',
+    features: ['rengine/textbook::Duval & Tweedie (2000)'],
+    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0.',
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',

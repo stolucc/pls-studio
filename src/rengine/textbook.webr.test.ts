@@ -25,7 +25,7 @@ import { pcorR } from './pcor';
 import { screenR } from './screen';
 import { rocR, type RocInput } from './roc';
 import { reliabilityR } from './tests';
-import { metaR, type MetaInput } from './meta';
+import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
 import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -1334,6 +1334,8 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
     seType: 'full',
     label: '',
     bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
     influence: false,
     confidence: 0.95,
   };
@@ -1367,4 +1369,68 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
   expect(Math.abs(c1.coefs[1].se - m1.coefs[1].se)).toBeGreaterThan(0.001);
   // REML has no metaSEM counterpart for the coefficients: refused in words.
   await expect(metaR(d, { ...base, method: 'REML' })).rejects.toThrow(/choose ML/);
+}, 900_000);
+
+// Duval & Tweedie (2000), Biometrics 56, 455–463, Example 1: the 19 teacher-expectancy studies (Raudenbush 1984; metadat's
+// dat.raudenbush1985). DerSimonian–Laird random effects; the paper's estimators of the number of missing studies
+// (L0 = 3, R0 = 2 with standard errors 2.9 and 2.4, Q0 = 6) and the filled estimate; the Egger (p = .06) and Begg
+// (p = .07) tests it quotes, Egger's as Egger et al. (1997) ran it, a weighted regression.
+it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the estimators and Egger’s form as options', async () => {
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'metadat', name: 'dat.raudenbush1985', na: [] },
+    'metadat',
+  );
+  const num = (n: string) => Float64Array.from(raw.cols[raw.names.indexOf(n)], (v) => Number(v));
+  const d: Dataset = { names: ['yi', 'vi'], cols: [num('yi'), num('vi')] };
+  expect(d.cols[0].length).toBe(19);
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    label: '',
+    bias: true,
+    eggerModel: 'lm',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const l0 = await metaR(d, base);
+  near('D&T random-effects estimate', l0.pooled!.est, 0.089, 5e-4);
+  near('D&T CI low', l0.pooled!.ciLow, -0.02, 5e-4);
+  near('D&T CI high', l0.pooled!.ciHigh, 0.199, 5e-4);
+  const tf = l0.bias!.trimfill;
+  expect(tf.estimator).toBe('L0');
+  expect(tf.k0).toBe(3);
+  expect(tf.side).toBe('left');
+  near('D&T L0 standard error', tf.k0Se!, 2.9, 0.05);
+  near('D&T filled estimate', tf.est, 0.027, 5e-4);
+  near('D&T filled CI low', tf.ciLow, -0.1, 5e-4);
+  near('D&T filled CI high', tf.ciHigh, 0.155, 5e-4);
+  expect(l0.bias!.egger.model).toBe('lm');
+  near('D&T Egger p (weighted regression)', l0.bias!.egger.p, 0.06, 0.005);
+  near('D&T Begg p', l0.bias!.rank.p, 0.07, 0.005);
+
+  const r0 = await metaR(d, { ...base, trimfillEstimator: 'R0' });
+  expect(r0.bias!.trimfill.estimator).toBe('R0');
+  expect(r0.bias!.trimfill.k0).toBe(2);
+  near('D&T R0 standard error', r0.bias!.trimfill.k0Se!, 2.4, 0.05);
+  const q0 = await metaR(d, { ...base, trimfillEstimator: 'Q0' });
+  expect(q0.bias!.trimfill.k0).toBe(6);
+
+  // metafor's default Egger test (the standard error as a moderator of the random-effects model) is a different
+  // test: p = .013 here, not the .06 the paper quotes
+  const rma = await metaR(d, { ...base, eggerModel: 'rma' });
+  expect(rma.bias!.egger.model).toBe('rma');
+  expect(rma.bias!.egger.p).toBeLessThan(0.03);
+  const script = await metaScriptR(d, { ...base, trimfillEstimator: 'R0' });
+  expect(script).toContain('egger <- regtest(res, model = "lm")');
+  expect(script).toContain('filled <- trimfill(res, estimator = "R0")');
 }, 900_000);
