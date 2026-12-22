@@ -16,6 +16,15 @@ import { arimaR, type ArimaInput } from './timeseries';
 import { regressionR, type RegressionInput } from './regression';
 import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
+import {
+  anovaR,
+  correlationR,
+  ttestR,
+  type AnovaInput,
+  type CorrelationInput,
+  type TTestInput,
+} from './tests';
+import { RESAMPLING_DEFAULTS } from './resampling';
 import { rCall } from './bridge';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -537,4 +546,181 @@ describe('every card option reaches R', () => {
         JSON.stringify(over),
       ).not.toBe(wb);
   }, 1_200_000);
+
+  const RES = { ...RESAMPLING_DEFAULTS, resamples: 199 };
+
+  it('t-tests: every option of the one-sample, paired and independent tests', async () => {
+    const d = regressionData();
+    const base: TTestInput = {
+      type: 'independent',
+      vars: ['y', 'x1'],
+      pairs: [],
+      group: 'status',
+      testValue: 0,
+      student: true,
+      welch: true,
+      rank: true,
+      alternative: 'two.sided',
+      confidence: 0.95,
+    };
+    const echoed = ['type', 'alternative', 'confidence', 'rankP', 'leveneCenter'];
+    const b = computed(await ttestR(d, base), echoed);
+    const flips: Partial<TTestInput>[] = [
+      { student: false },
+      { welch: false },
+      { rank: false },
+      { rankP: 'normal' },
+      { rankP: 'exact' },
+      { rankCi: true },
+      { leveneCenter: 'mean' },
+      { alternative: 'greater' },
+      { alternative: 'less' },
+      { confidence: 0.9 },
+      { effectSizes: true },
+      { tost: { low: -0.2, high: 0.2, units: 'smd' } },
+      { tost: { low: -0.2, high: 0.2, units: 'raw' } },
+      { resampling: { ...RES, trimmed: true } },
+      { resampling: { ...RES, bootstrap: true } },
+      { resampling: { ...RES, permutation: true } },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, ttestR(d, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const tr = { ...base, resampling: { ...RES, trimmed: true } };
+    expect(
+      computed(
+        await ttestR(d, { ...base, resampling: { ...RES, trimmed: true, trim: 0.1 } }),
+        echoed,
+      ),
+      'trim',
+    ).not.toBe(computed(await ttestR(d, tr), echoed));
+    const one = { ...base, type: 'one' as const, group: '' };
+    expect(computed(await ttestR(d, { ...one, testValue: 0.5 }), echoed), 'testValue').not.toBe(
+      computed(await ttestR(d, one), echoed),
+    );
+    const paired = {
+      ...base,
+      type: 'paired' as const,
+      group: '',
+      vars: [],
+      pairs: [['y', 'x1']] as [string, string][],
+    };
+    const pb = computed(await ttestR(d, paired), echoed);
+    for (const over of [
+      { rankP: 'normal' as const },
+      { alternative: 'less' as const },
+      { effectSizes: true },
+    ])
+      expect(
+        computed(await labelled(over, ttestR(d, { ...paired, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(pb);
+  }, 900_000);
+
+  it('ANOVA: sums of squares, covariates, interactions, adjustments and the tests offered', async () => {
+    const d = regressionData();
+    const base: AnovaInput = {
+      dependent: 'y',
+      factors: ['cat', 'status'],
+      covariates: [],
+      ssType: 'I',
+      interactions: true,
+      confidence: 0.95,
+    };
+    const echoed = ['ssType', 'confidence', 'adjust', 'leveneCenter'];
+    const b = computed(await anovaR(d, base), echoed);
+    const flips: Partial<AnovaInput>[] = [
+      { ssType: 'III' },
+      { interactions: false },
+      { covariates: ['x1'] },
+      { effectSizes: true },
+      { leveneCenter: 'mean' },
+      {
+        emm: {
+          terms: [['cat']],
+          posthoc: [['cat']],
+          adjust: ['tukey'],
+          gamesHowell: true,
+          simple: null,
+          contrasts: [],
+          plot: null,
+          df: 'kenward-roger',
+        } as never,
+      },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, anovaR(d, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // one factor: the rank tests and the robust and resampling options
+    const one = { ...base, factors: ['cat'], interactions: false };
+    const ob = computed(await anovaR(d, one), echoed);
+    for (const over of [
+      // (the level reaches Tukey's intervals, effect sizes and marginal means: Tukey's with one factor)
+      { confidence: 0.9 },
+      // (Dunn's comparisons, with one factor)
+      { adjust: 'bonferroni' },
+      { adjust: 'BH' },
+      { kruskalExact: true },
+      { jonckheere: 'decreasing' as const },
+      { resampling: { ...RES, trimmed: true } },
+      { resampling: { ...RES, permutation: true } },
+    ] as Partial<AnovaInput>[])
+      expect(
+        computed(await labelled(over, anovaR(d, { ...one, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(ob);
+    // the two directions of the ordered alternative
+    expect(
+      computed(await anovaR(d, { ...one, jonckheere: 'increasing' }), echoed),
+      'direction',
+    ).not.toBe(computed(await anovaR(d, { ...one, jonckheere: 'decreasing' }), echoed));
+    const perm = { ...one, resampling: { ...RES, permutation: true } };
+    expect(computed(await anovaR(d, { ...perm, seed: 2 }), echoed), 'seed').not.toBe(
+      computed(await anovaR(d, { ...perm, seed: 1 }), echoed),
+    );
+  }, 900_000);
+
+  it('correlation: method, alternative, deletion, interval and the tests offered', async () => {
+    const d = regressionData();
+    // a missing value, so that the deletion matters
+    const x2 = Float64Array.from(d.cols[d.names.indexOf('x2')]);
+    x2[3] = NaN;
+    const dm: Dataset = { ...d, cols: d.cols.map((c, j) => (d.names[j] === 'x2' ? x2 : c)) };
+    const base: CorrelationInput = {
+      vars: ['x1', 'x2', 'y', 'yo'],
+      method: 'pearson',
+      alternative: 'two.sided',
+      deletion: 'pairwise',
+      confidence: 0.95,
+    };
+    const echoed = ['method', 'alternative', 'deletion', 'confidence'];
+    const b = computed(await correlationR(dm, base), echoed);
+    const flips: Partial<CorrelationInput>[] = [
+      { method: 'spearman' },
+      { method: 'kendall' },
+      { method: 'polychoric', vars: ['yo', 'yb', 'status', 'cat'] },
+      { alternative: 'greater' },
+      { deletion: 'listwise' },
+      { confidence: 0.9 },
+      { tostBound: 0.1 },
+      { resampling: { ...RES, bootstrap: true } },
+      { resampling: { ...RES, permutation: true } },
+    ];
+    for (const over of flips)
+      expect(
+        computed(await labelled(over, correlationR(dm, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    const sp = { ...base, method: 'spearman' as const };
+    const spb = computed(await correlationR(dm, sp), echoed);
+    for (const over of [{ exact: true }, { spearmanZ: true }])
+      expect(
+        computed(await labelled(over, correlationR(dm, { ...sp, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(spb);
+  }, 900_000);
 });
