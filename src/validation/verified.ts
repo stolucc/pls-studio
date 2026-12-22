@@ -89,6 +89,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): summary(fm_pois): every coefficient and SE to six decimals, the sandwich (HC0) SEs to six decimals, log L, AIC, BIC (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Mplus User’s Guide, example 3.7 (printed output): coefficients, standard errors and log-likelihood (ML)',
         test: 'src/examples/mplus/ch3.webr.test.ts',
       },
@@ -96,6 +101,11 @@ export const VERIFIED: Record<string, Tick> = {
   },
   'regression:negbin': {
     verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): Table 2, fm_nbin: coefficients and SEs (three decimals), log L, AIC, BIC (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'Mplus User’s Guide, example 3.8 part 2 (printed output): coefficients, standard errors, dispersion and log-likelihood (ML)',
@@ -1661,8 +1671,31 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:hurdle': {
+    verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): summary(fm_hurdle0): both parts to six decimals, log(theta) .333255 (.042754), theta 1.3955; Table 2, fm_hurdle (chosen zero predictors): both parts, log L, AIC, BIC, expected zeros 683 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:quasi': {
+    verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): fm_qpois: the dispersion 6.706 and Table 2’s quasi-Poisson standard errors (three decimals); no likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'regression:zeroinfl': {
     verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): Table 2, fm_zinb (zero part on hosp, numchron, privins, school, gender): both parts (three decimals), 15 parameters, log L, AIC, BIC, expected zeros 709 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997, 915 biochemists): zero-inflated Poisson, every coefficient and SE of both parts to the printed digit (the last digit of a few rows: 1.5e-6), log likelihood, AIC, SBC; zero-inflated negative binomial: count part to 5e-6, α = 1/θ; its zero part within 6e-5, SAS stopping with a gradient of .004 (added 2026-12-22)',

@@ -78,6 +78,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...FAMILIES.map(([f]) => f),
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
+    'quasi',
     'bootstrap',
     'commonality',
     'collinearity',

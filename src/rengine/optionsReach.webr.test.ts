@@ -354,7 +354,7 @@ describe('every card option reaches R', () => {
     [
       'binomial trials',
       { outcome: 'ysucc', family: 'binomial', link: 'logit', trials: 'ntr' },
-      [{ link: 'probit' }],
+      [{ link: 'probit' }, { quasi: true }],
     ],
     [
       'poisson',
@@ -363,6 +363,7 @@ describe('every card option reaches R', () => {
         { inflated: true },
         { zeroModel: 'zeroinfl', zeroPart: 'same' },
         { zeroModel: 'hurdle', zeroPart: 'same' },
+        { quasi: true },
       ],
     ],
     [
@@ -423,6 +424,20 @@ describe('every card option reaches R', () => {
       regressionR(d, reg({ outcome: 'ysucc', family: 'binomial', link: 'logit' })),
     ).rejects.toThrow(
       'A logistic model needs a 0/1 outcome: "ysucc" runs from 1 to 9. For counts of successes, choose the column with the number of trials.',
+    );
+  }, 300_000);
+
+  it('regression, quasi-likelihood: refused with robust standard errors, dropped for other families', async () => {
+    const d = regressionData();
+    await expect(
+      regressionR(
+        d,
+        reg({ outcome: 'ycount', family: 'poisson', link: 'log', quasi: true, se: 'HC0' }),
+      ),
+    ).rejects.toThrow('Quasi-likelihood scales the model-based standard errors');
+    const nb = reg({ outcome: 'ycount', family: 'negbin', link: 'log' });
+    expect(computed(await regressionR(d, { ...nb, quasi: true }), regEchoed)).toBe(
+      computed(await regressionR(d, nb), regEchoed),
     );
   }, 300_000);
 

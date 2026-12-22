@@ -120,6 +120,19 @@ ps_regression <- function(req_json, export = FALSE) {
   if (nzchar(wcol) && (family == "survival" || inflated || nzchar(slope))) {
     stop("Weights are not available for survival, inflated and random-slope models.")
   }
+  # Quasi-likelihood (quasipoisson, quasibinomial; McCullagh & Nelder 1989, section 9.2): the coefficients of the
+  # Poisson or binomial model, standard errors scaled by the square root of the Pearson dispersion, t tests on the
+  # residual df. There is no likelihood, so no log-likelihood, AIC or likelihood-ratio test.
+  quasi <- isTRUE(req$quasi)
+  if (quasi && !family %in% c("poisson", "binomial")) {
+    stop("Quasi-likelihood is offered for Poisson and binomial models.")
+  }
+  if (quasi && (zmod || own)) {
+    stop("Quasi-likelihood applies to the plain Poisson or binomial model, not a zero, inflated or random-slope one.")
+  }
+  if (quasi && se != "model") {
+    stop("Quasi-likelihood scales the model-based standard errors: choose model-based standard errors.")
+  }
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   # (terms of equal length arrive from JSON as a matrix, one row per term; otherwise as a list)
   ints <- req$interactions
@@ -373,8 +386,14 @@ ps_regression <- function(req_json, export = FALSE) {
   } else {
     switch(family,
       gaussian = sprintf("fit <- lm(%s, data = data%s)", fml, w),
-      binomial = sprintf("fit <- glm(%s, family = binomial(link = \"%s\"), data = data%s)", fml, link, w),
-      poisson = sprintf("fit <- glm(%s, family = poisson, data = data%s)", fml, w),
+      binomial = sprintf(
+        "fit <- glm(%s, family = %s(link = \"%s\"), data = data%s)",
+        fml,
+        if (quasi) "quasibinomial" else "binomial",
+        link,
+        w
+      ),
+      poisson = sprintf("fit <- glm(%s, family = %s, data = data%s)", fml, if (quasi) "quasipoisson" else "poisson", w),
       gamma = sprintf("fit <- glm(%s, family = Gamma(link = \"%s\"), data = data%s)", fml, link, w),
       negbin = sprintf("fit <- glm.nb(%s, data = data%s)", fml, w),
       ordinal = sprintf("fit <- polr(%s, data = data%s, method = \"%s\", Hess = TRUE)", fml, w, link),
@@ -694,7 +713,7 @@ ps_regression <- function(req_json, export = FALSE) {
     ct <- if (se == "model" && dispersion != "ml") lmtest_free(fit) else env$ct
     # (the interval uses the quantile of the test's distribution: t on the residual df for lm, and for Gamma with its
     # own standard errors, as summary() tests them; coeftest tests a glm with sandwich standard errors by z)
-    tdist <- family == "gaussian" || (family == "gamma" && se == "model" && dispersion != "ml")
+    tdist <- family == "gaussian" || (family == "gamma" && se == "model" && dispersion != "ml") || quasi
     q <- if (tdist) qt(1 - (1 - conf) / 2, df.residual(fit)) else z
     for (i in seq_len(nrow(ct))) {
       coefs[[length(coefs) + 1]] <- list(
@@ -709,11 +728,11 @@ ps_regression <- function(req_json, export = FALSE) {
       )
     }
   }
-  ll <- if (dispersion == "ml") env$loglik_ml else as.numeric(logLik(fit))
+  ll <- if (dispersion == "ml") env$loglik_ml else if (quasi) NULL else as.numeric(logLik(fit))
   npar <- attr(logLik(fit), "df")
   n <- nrow(env$data)
   # The null model (intercept only) for the likelihood-ratio test and McFadden's pseudo R2.
-  null_ll <- if (zmod) {
+  null_ll <- if (zmod || quasi) {
     NULL
   } else {
     ps_try(
@@ -795,8 +814,8 @@ ps_regression <- function(req_json, export = FALSE) {
     n = n,
     logLik = ll,
     # (with the dispersion by maximum likelihood, from that log-likelihood; otherwise R's own)
-    aic = if (dispersion == "ml") -2 * ll + 2 * npar else AIC(fit),
-    bic = if (dispersion == "ml") -2 * ll + npar * log(nobs(fit)) else BIC(fit),
+    aic = if (dispersion == "ml") -2 * ll + 2 * npar else if (!quasi) AIC(fit),
+    bic = if (dispersion == "ml") -2 * ll + npar * log(nobs(fit)) else if (!quasi) BIC(fit),
     npar = npar,
     r2 = if (family == "gaussian") summary(fit)$r.squared else NULL,
     adjR2 = if (family == "gaussian") summary(fit)$adj.r.squared else NULL,
@@ -806,6 +825,8 @@ ps_regression <- function(req_json, export = FALSE) {
     dfResidual = if (inherits(fit, "glm") || inherits(fit, "lm")) df.residual(fit) else NULL,
     dispersion = if (family %in% c("poisson", "binomial") && !zmod) deviance(fit) / df.residual(fit) else NULL,
     theta = if (family == "negbin") unname(fit$theta[1]) else NULL,
+    # (quasi-likelihood: the Pearson dispersion that scales the standard errors, X^2 / residual df)
+    quasiDispersion = if (quasi) summary(fit)$dispersion,
     # (gamma with the dispersion by maximum likelihood: the shape, SAS's scale, and its standard error)
     gammaShape = if (dispersion == "ml") unname(env$shape$alpha) else NULL,
     gammaShapeSe = if (dispersion == "ml") unname(env$shape$SE) else NULL,

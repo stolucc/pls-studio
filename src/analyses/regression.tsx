@@ -75,6 +75,7 @@ export interface RegressionOptions
     | 'cuts'
     | 'ties'
     | 'dispersion'
+    | 'quasi'
     | 'randomSlope'
     | 'zeroModel'
     | 'zeroPart'
@@ -242,6 +243,7 @@ function RegressionOptionsForm({
               family,
               link: family === 'ordinal' ? 'logistic' : family === 'gamma' ? 'inverse' : 'logit',
               dispersion: family === 'gamma' ? o.dispersion : undefined,
+              quasi: family === 'poisson' || family === 'binomial' ? o.quasi : undefined,
               trials: family === 'binomial' ? o.trials : '',
               ...(own ||
               (o.se === 'observed' && family !== 'binomial') ||
@@ -266,6 +268,29 @@ function RegressionOptionsForm({
           onChange={(link) => set({ ...o, link })}
           options={links}
         />
+      )}
+      {(o.family === 'poisson' || o.family === 'binomial') && !isZeroModel(o) && !o.inflated && (
+        <div className="field">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!o.quasi}
+              onChange={(e) =>
+                set({
+                  ...o,
+                  quasi: e.target.checked || undefined,
+                  ...(e.target.checked && o.se !== 'model' ? { se: 'model', cluster: '' } : {}),
+                })
+              }
+            />{' '}
+            Quasi-likelihood ({o.family === 'poisson' ? 'quasipoisson' : 'quasibinomial'})
+          </label>
+          <div className="hint">
+            For over-dispersed data: the same coefficients, standard errors scaled by the square
+            root of the Pearson dispersion and t tests (McCullagh &amp; Nelder 1989). There is no
+            likelihood, so no AIC, BIC or likelihood-ratio test.
+          </div>
+        </div>
       )}
       {o.family === 'gamma' && (
         <Choice
@@ -1036,6 +1061,9 @@ function RegressionView({
     ...(f.dispersion !== undefined && f.dispersion !== null
       ? ([['Dispersion', fmt(f.dispersion, 2)]] as [string, string][])
       : []),
+    ...(typeof f.quasiDispersion === 'number'
+      ? ([['Quasi dispersion (Pearson)', fmt(f.quasiDispersion, 3)]] as [string, string][])
+      : []),
     ...(f.theta !== undefined && f.theta !== null
       ? ([['θ', fmt(f.theta, 2)]] as [string, string][])
       : []),
@@ -1105,6 +1133,8 @@ function RegressionView({
         {r.link && r.link !== 'logit' && r.link !== 'logistic' ? ` (${r.link} link)` : ''}:{' '}
         <code>{r.formula}</code>; {r.engine.package} {r.engine.version}.
         {r.se !== 'model' && ` ${robustSeName(r.se)} standard errors.`}
+        {typeof f.quasiDispersion === 'number' &&
+          ' Quasi-likelihood: standard errors scaled by the square root of the Pearson dispersion, t tests; no likelihood, so no AIC, BIC or likelihood-ratio test.'}
         {r.ties && ` Tied times: ${TIES_NAME[r.ties]}.`}
         {r.lrt && (
           <>
@@ -1117,6 +1147,7 @@ function RegressionView({
           f.dispersion !== null &&
           f.dispersion > 1.5 &&
           r.family === 'poisson' &&
+          typeof f.quasiDispersion !== 'number' &&
           ' Dispersion well above 1: consider the negative binomial.'}
       </p>
       {r.family === 'multinomial' && r.levels ? (
@@ -1345,6 +1376,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       const zeroKind = o.zeroModel === 'hurdle' ? 'Hurdle' : 'Zero-inflated';
       model = `${zeroKind} ${FAMILY_NAME[o.family].toLowerCase()}`;
     }
+    if ((o.family === 'poisson' || o.family === 'binomial') && o.quasi) {
+      model = `${FAMILY_NAME[o.family]} (quasi-likelihood)`;
+    }
     return `${model}${o.outcome ? `: ${o.outcome}` : ''}`;
   },
   defaults: () => ({
@@ -1391,6 +1425,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
             : {}),
           ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
           ...(raw.dispersion === 'ml' ? { dispersion: 'ml' as const } : {}),
+          ...(raw.quasi === true ? { quasi: true } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
             ? {
@@ -1428,6 +1463,12 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       return 'Observed-information standard errors are offered for binomial models.';
     if (o.dispersion === 'ml' && o.family !== 'gamma')
       return 'The dispersion by maximum likelihood is offered for gamma models.';
+    if (o.quasi && o.family !== 'poisson' && o.family !== 'binomial')
+      return 'Quasi-likelihood is offered for Poisson and binomial models.';
+    if (o.quasi && (isZeroModel(o) || o.inflated))
+      return 'Quasi-likelihood applies to the plain Poisson or binomial model, not a zero or inflated one.';
+    if (o.quasi && o.se !== 'model')
+      return 'Quasi-likelihood scales the model-based standard errors: choose model-based standard errors.';
     if (o.se === 'expected' && o.family !== 'ordinal')
       return 'Expected-information standard errors are offered for ordinal models.';
     if (o.se !== 'model' && o.se !== 'expected' && o.family === 'ordinal')
@@ -1499,6 +1540,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         : []),
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
       ...(o.family === 'gamma' && o.dispersion === 'ml' ? ['dispersion:ml'] : []),
+      ...((o.family === 'poisson' || o.family === 'binomial') && o.quasi ? ['quasi'] : []),
       ...(isZeroModel(o)
         ? [`zero:${o.zeroModel}:${o.zeroPart ?? 'same'}:${zeroPreds(o).join(',')}`]
         : []),

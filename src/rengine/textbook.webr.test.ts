@@ -2280,3 +2280,248 @@ it('Rizopoulos (2006): the graded response model of the Environment items, const
     near(`${p.item} discrimination (free)`, p.values.Dscrmn, disc[i], 5e-4),
   );
 }, 600_000);
+
+// Zeileis, Kleiber & Jackman (2008), "Regression models for count data in R", J. Statistical Software 27(8): the
+// NMES1988 physician office visits of 4406 people (Deb & Trivedi 1997; DebTrivedi.rda of the article, as CSV). The
+// Poisson model's output (model and sandwich standard errors), the quasi-Poisson dispersion, the negative-binomial
+// hurdle model's summary, and Table 2 (three decimals) for the quasi-Poisson, negative binomial, hurdle and ZINB fits.
+it('Zeileis, Kleiber & Jackman (2008): Poisson, quasi-Poisson, negative binomial, hurdle and zero-inflated models of the NMES data', async () => {
+  const data = parseCsv(
+    readFileSync(
+      join(__dirname, '..', 'engine', '__fixtures__', 'regression', 'nmes1988.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const base: RegressionInput = {
+    outcome: 'ofp',
+    predictors: ['hosp', 'health', 'numchron', 'gender', 'school', 'privins'],
+    categorical: ['health', 'gender', 'privins'],
+    interactions: [],
+    family: 'poisson',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const terms = [
+    '(Intercept)',
+    'hosp',
+    'healthpoor',
+    'healthexcellent',
+    'numchron',
+    'gendermale',
+    'school',
+    'privinsyes',
+  ];
+  const zeroTerms = ['(Intercept)', 'hosp', 'numchron', 'privinsyes', 'school', 'gendermale'];
+  const coef = (
+    r: Awaited<ReturnType<typeof regressionR>>,
+    term: string,
+    part: string | null = null,
+  ) => {
+    const c = r.coefficients.find((x) => (x.part ?? null) === part && x.term === term);
+    expect(c, `${part ?? 'count'} ${term}`).toBeTruthy();
+    return c!;
+  };
+  const check = (
+    label: string,
+    r: Awaited<ReturnType<typeof regressionR>>,
+    names: string[],
+    printed: [number, number][],
+    tol: number,
+    part: string | null = null,
+  ) =>
+    printed.forEach(([est, se], i) => {
+      const c = coef(r, names[i], part);
+      near(`${label} ${part ?? 'count'} ${names[i]}`, c.est, est, tol);
+      near(`${label} ${part ?? 'count'} ${names[i]} SE`, c.se!, se, tol);
+    });
+
+  // summary(fm_pois) and coeftest(fm_pois, vcov = sandwich): six decimals
+  const pois = await regressionR(data, base);
+  expect(pois.fit.n).toBe(4406);
+  const poisEst = [1.028874, 0.164797, 0.248307, -0.361993, 0.146639, -0.11232, 0.026143, 0.201687];
+  check(
+    'Poisson',
+    pois,
+    terms,
+    [0.023785, 0.005997, 0.017845, 0.030304, 0.00458, 0.012945, 0.001843, 0.01686].map(
+      (se, i) => [poisEst[i], se] as [number, number],
+    ),
+    5e-7,
+  );
+  near('Poisson log L', pois.fit.logLik, -17971.6, 0.05);
+  near('Poisson AIC', pois.fit.aic, 35959.2, 0.05);
+  near('Poisson BIC', pois.fit.bic, 36010.4, 0.05);
+  const sandwich = await regressionR(data, { ...base, se: 'HC0' });
+  check(
+    'Poisson sandwich',
+    sandwich,
+    terms,
+    [0.06453, 0.021945, 0.054022, 0.077449, 0.012908, 0.035343, 0.005084, 0.043128].map(
+      (se, i) => [poisEst[i], se] as [number, number],
+    ),
+    5e-7,
+  );
+
+  // fm_qpois: dispersion 6.706, Table 2's quasi column (the Poisson estimates, the standard errors scaled)
+  const quasi = await regressionR(data, { ...base, quasi: true });
+  near('quasi-Poisson dispersion', quasi.fit.quasiDispersion!, 6.706, 5e-4);
+  check(
+    'quasi-Poisson',
+    quasi,
+    terms,
+    [
+      [1.029, 0.062],
+      [0.165, 0.016],
+      [0.248, 0.046],
+      [-0.362, 0.078],
+      [0.147, 0.012],
+      [-0.112, 0.034],
+      [0.026, 0.005],
+      [0.202, 0.044],
+    ],
+    5e-4,
+  );
+  expect(Number.isNaN(quasi.fit.logLik) && Number.isNaN(quasi.fit.aic)).toBe(true);
+  expect(quasi.lrt).toBeNull();
+  // (t tests on the residual df, as summary() of a quasipoisson glm)
+  const qi = coef(quasi, 'hosp');
+  near('quasi-Poisson t', qi.stat!, qi.est / qi.se!, 1e-9);
+
+  // fm_nbin (Table 2)
+  const nb = await regressionR(data, { ...base, family: 'negbin' });
+  check(
+    'NB',
+    nb,
+    terms,
+    [
+      [0.929, 0.055],
+      [0.218, 0.02],
+      [0.305, 0.049],
+      [-0.342, 0.061],
+      [0.175, 0.012],
+      [-0.126, 0.031],
+      [0.027, 0.004],
+      [0.224, 0.039],
+    ],
+    5e-4,
+  );
+  near('NB log L', nb.fit.logLik, -12170.6, 0.05);
+  near('NB AIC', nb.fit.aic, 24359.1, 0.05);
+  near('NB BIC', nb.fit.bic, 24416.6, 0.05);
+
+  // summary(fm_hurdle0): every regressor in both parts, six decimals; Log(theta) .333255 (.042754), theta 1.3955
+  const hurdle0 = await regressionR(data, {
+    ...base,
+    family: 'negbin',
+    zeroModel: 'hurdle',
+    zeroPart: 'same',
+  });
+  check(
+    'hurdle0',
+    hurdle0,
+    terms,
+    [
+      [1.197699, 0.058973],
+      [0.211898, 0.021396],
+      [0.315958, 0.048056],
+      [-0.331861, 0.066093],
+      [0.126421, 0.012452],
+      [-0.068317, 0.032416],
+      [0.020693, 0.004535],
+      [0.100172, 0.042619],
+    ],
+    1e-6,
+  );
+  check(
+    'hurdle0',
+    hurdle0,
+    terms,
+    [
+      [0.043147, 0.139852],
+      [0.312449, 0.091437],
+      [-0.008716, 0.161024],
+      [-0.28957, 0.142682],
+      [0.535213, 0.045378],
+      [-0.415658, 0.087608],
+      [0.058541, 0.011989],
+      [0.74712, 0.10088],
+    ],
+    1e-6,
+    'zero',
+  );
+  near('hurdle0 theta', hurdle0.fit.theta!, 1.3955, 5e-5);
+  near('hurdle0 log(theta)', Math.log(hurdle0.fit.theta!), 0.333255, 1e-6);
+  near('hurdle0 SE log(theta)', hurdle0.fit.thetaSe! / hurdle0.fit.theta!, 0.042754, 1e-6);
+  near('hurdle0 log L', hurdle0.fit.logLik, -12090, 5);
+
+  // fm_hurdle and fm_zinb: the zero part on hosp, numchron, privins, school and gender (Table 2)
+  const chosen = {
+    family: 'negbin' as const,
+    zeroPart: 'chosen' as const,
+    zeroPredictors: ['hosp', 'numchron', 'privins', 'school', 'gender'],
+  };
+  const hurdle = await regressionR(data, { ...base, ...chosen, zeroModel: 'hurdle' });
+  const zinb = await regressionR(data, { ...base, ...chosen, zeroModel: 'zeroinfl' });
+  const table2: [string, typeof hurdle, [number, number][], [number, number][], number[]][] = [
+    [
+      'hurdle',
+      hurdle,
+      [
+        [1.198, 0.059],
+        [0.212, 0.021],
+        [0.316, 0.048],
+        [-0.332, 0.066],
+        [0.126, 0.012],
+        [-0.068, 0.032],
+        [0.021, 0.005],
+        [0.1, 0.043],
+      ],
+      [
+        [0.016, 0.138],
+        [0.318, 0.091],
+        [0.548, 0.044],
+        [0.746, 0.1],
+        [0.057, 0.012],
+        [-0.419, 0.088],
+      ],
+      [-12090.1, 24210.1, 24306.0, 683],
+    ],
+    [
+      'ZINB',
+      zinb,
+      [
+        [1.194, 0.057],
+        [0.201, 0.02],
+        [0.285, 0.045],
+        [-0.319, 0.06],
+        [0.129, 0.012],
+        [-0.08, 0.031],
+        [0.021, 0.004],
+        [0.126, 0.042],
+      ],
+      [
+        [-0.047, 0.269],
+        [-0.8, 0.421],
+        [-1.248, 0.178],
+        [-1.176, 0.22],
+        [-0.084, 0.026],
+        [0.648, 0.2],
+      ],
+      [-12090.7, 24211.4, 24307.3, 709],
+    ],
+  ];
+  for (const [label, r, count, zero, [ll, aic, bic, zeros]] of table2) {
+    check(label, r, terms, count, 5e-4);
+    check(label, r, zeroTerms, zero, 5e-4, 'zero');
+    expect(r.fit.npar, `${label} parameters`).toBe(15);
+    near(`${label} log L`, r.fit.logLik, ll, 0.05);
+    near(`${label} AIC`, r.fit.aic, aic, 0.05);
+    near(`${label} BIC`, r.fit.bic, bic, 0.05);
+    near(`${label} expected zeros`, r.fit.zerosPredicted!, zeros, 0.5);
+  }
+  expect(hurdle.fit.zeros).toBe(683);
+}, 600_000);

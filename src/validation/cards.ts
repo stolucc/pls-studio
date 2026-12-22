@@ -496,7 +496,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:hurdle': {
     title: 'Hurdle Poisson / negative binomial (pscl)',
     examples: ['pscl-hurdle'],
-    features: ['rengine/regression::pscl'],
+    features: ['rengine/regression::pscl', 'rengine/textbook::Zeileis'],
+  },
+  'regression:quasi': {
+    title: 'Quasi-likelihood (quasipoisson, quasibinomial)',
+    features: ['rengine/textbook::Zeileis'],
   },
   dominance: {
     examples: ['swiss-dominance'],
