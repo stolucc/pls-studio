@@ -543,6 +543,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'SAS/STAT 9.3 User’s Guide, PROC GENMOD, Gamma Distribution Applied to Life Data (printed output)',
       },
+      {
+        label:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, Comparing Receiver Operating Characteristic Curves (printed output)',
+      },
       { label: 'Keith (2019), Multiple Regression and Beyond, 3rd ed., Appendix C' },
       {
         label:

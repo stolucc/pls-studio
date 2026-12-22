@@ -1592,6 +1592,33 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:compare:paired': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): the ROCCONTRAST against the K-G score, albumin − K-G .0108 (Wald −.1761 to .1976, χ² .0127, p .9102) and total protein − K-G −.0780 (−.2830 to .1271, χ² .5554, p .4561), with each area and its DeLong SE (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:direction': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): low albumin, total protein and K-G values marking the event: the areas .7366, .6478, .7258 and their SEs (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'roc:positive': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): the outcome value 0 chosen as the event (SAS’s EVENT = 0): the areas .7366, .6478, .7258 and their SEs (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'reliability:kappa': {
     verified: [
       {

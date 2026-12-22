@@ -737,3 +737,104 @@ it('gamma with the dispersion by maximum likelihood reproduces SAS PROC GENMOD (
   );
   expect(pearson.fit.gammaShape ?? null).toBeNull();
 }, 900_000);
+
+// SAS/STAT 13.2 User's Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong &
+// Clarke-Pearson 1988: 43 ovarian cancer patients; albumin, total protein and the K-G score, 10 − the recorded score;
+// the event is popind = 0, low values marking it). SAS's ROC areas with their DeLong standard errors, and its
+// ROCCONTRAST against the K-G score: each difference with its Wald interval, χ² and p.
+it('paired DeLong comparisons reproduce SAS PROC LOGISTIC’s ROC contrasts (DeLong et al. 1988)', async () => {
+  const v = [
+    [3.0, 5.8, 10, 0],
+    [3.2, 6.3, 5, 1],
+    [3.9, 6.8, 3, 1],
+    [2.8, 4.8, 6, 0],
+    [3.2, 5.8, 3, 1],
+    [0.9, 4.0, 5, 0],
+    [2.5, 5.7, 8, 0],
+    [1.6, 5.6, 5, 1],
+    [3.8, 5.7, 5, 1],
+    [3.7, 6.7, 6, 1],
+    [3.2, 5.4, 4, 1],
+    [3.8, 6.6, 6, 1],
+    [4.1, 6.6, 5, 1],
+    [3.6, 5.7, 5, 1],
+    [4.3, 7.0, 4, 1],
+    [3.6, 6.7, 4, 0],
+    [2.3, 4.4, 6, 1],
+    [4.2, 7.6, 4, 0],
+    [4.0, 6.6, 6, 0],
+    [3.5, 5.8, 6, 1],
+    [3.8, 6.8, 7, 1],
+    [3.0, 4.7, 8, 0],
+    [4.5, 7.4, 5, 1],
+    [3.7, 7.4, 5, 1],
+    [3.1, 6.6, 6, 1],
+    [4.1, 8.2, 6, 1],
+    [4.3, 7.0, 5, 1],
+    [4.3, 6.5, 4, 1],
+    [3.2, 5.1, 5, 1],
+    [2.6, 4.7, 6, 1],
+    [3.3, 6.8, 6, 0],
+    [1.7, 4.0, 7, 0],
+    [3.7, 6.1, 5, 1],
+    [3.3, 6.3, 7, 1],
+    [4.2, 7.7, 6, 1],
+    [3.5, 6.2, 5, 1],
+    [2.9, 5.7, 9, 0],
+    [2.1, 4.8, 7, 1],
+    [2.8, 6.2, 8, 0],
+    [4.0, 7.0, 7, 1],
+    [3.3, 5.7, 6, 1],
+    [3.7, 6.9, 5, 1],
+    [3.6, 6.6, 5, 1],
+  ];
+  expect(v).toHaveLength(43);
+  const ovarian = data({
+    names: ['alb', 'tp', 'kg', 'popind'],
+    cols: [v.map((r) => r[0]), v.map((r) => r[1]), v.map((r) => 10 - r[2]), v.map((r) => r[3])],
+    categories: {},
+  });
+  const input: RocInput = {
+    response: 'popind',
+    positive: 0,
+    source: 'column',
+    predictor: 'alb',
+    predictors: [],
+    direction: '>',
+    ciMethod: 'delong',
+    bootN: 2000,
+    cutpoint: 'youden',
+    compare: 'paired',
+    predictor2: 'kg',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  // Albumin .7366 (.0927; .5549 to .9182); Albumin − K-G score .0108 (.0953; −.1761 to .1976), χ² .0127, p .9102
+  const alb = await rocR(ovarian, input);
+  near('albumin AUC', alb.auc, 0.7366, 0.00005);
+  near('albumin SE', alb.aucSe, 0.0927, 0.00005);
+  near('albumin CI low', alb.aucCi.low, 0.5549, 0.00005);
+  near('albumin CI high', alb.aucCi.high, 0.9182, 0.00005);
+  const c1 = alb.comparison!;
+  near('K-G score AUC', c1.aucs[1], 0.7258, 0.00005);
+  near('albumin − K-G difference', c1.aucs[0] - c1.aucs[1], 0.0108, 0.00005);
+  near('difference CI low', c1.ciLow!, -0.1761, 0.00005);
+  near('difference CI high', c1.ciHigh!, 0.1976, 0.00005);
+  near('χ² (albumin − K-G)', c1.statistic ** 2, 0.0127, 0.00005);
+  near('p (albumin − K-G)', c1.p, 0.9102, 0.00005);
+  // Total protein .6478 (.1000); Total protein − K-G score −.0780 (−.2830 to .1271), χ² .5554, p .4561
+  const tp = await rocR(ovarian, { ...input, predictor: 'tp' });
+  near('total protein AUC', tp.auc, 0.6478, 0.00005);
+  near('total protein SE', tp.aucSe, 0.1, 0.00005);
+  const c2 = tp.comparison!;
+  near('total protein − K-G difference', c2.aucs[0] - c2.aucs[1], -0.078, 0.00005);
+  near('difference CI low (tp)', c2.ciLow!, -0.283, 0.00005);
+  near('difference CI high (tp)', c2.ciHigh!, 0.1271, 0.00005);
+  near('χ² (total protein − K-G)', c2.statistic ** 2, 0.5554, 0.00005);
+  near('p (total protein − K-G)', c2.p, 0.4561, 0.00005);
+  // The K-G score's own: .7258 (.1028)
+  const kg = await rocR(ovarian, { ...input, predictor: 'kg', compare: 'none', predictor2: '' });
+  near('K-G SE', kg.aucSe, 0.1028, 0.00005);
+}, 900_000);

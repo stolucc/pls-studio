@@ -895,11 +895,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:direction': {
     title: 'Low predictor values marking cases (direction)',
-    features: ['rengine/roc::low values mark cases'],
+    features: [
+      'rengine/roc::low values mark cases',
+      'rengine/textbook::ROC contrasts (DeLong et al. 1988)',
+    ],
   },
   'roc:positive': {
     title: 'The outcome value marking cases chosen',
-    features: ['rengine/roc::levels reversed'],
+    features: [
+      'rengine/roc::levels reversed',
+      'rengine/textbook::ROC contrasts (DeLong et al. 1988)',
+    ],
   },
   'roc:cutpoint:youden': {
     title: 'Best cut-point by Youden’s J',
@@ -917,7 +923,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:compare:paired': {
     title: 'DeLong’s paired test of two predictors',
-    features: ['rengine/roc::paired test'],
+    features: ['rengine/roc::paired test', 'rengine/textbook::ROC contrasts (DeLong et al. 1988)'],
   },
   'roc:compare:groups': {
     title: 'DeLong’s unpaired test between two groups',
