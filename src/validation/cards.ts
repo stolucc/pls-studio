@@ -885,6 +885,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::Sidik & Jonkman (2007)',
     ],
   },
+  'meta:pi:riley': {
+    title: 'Prediction interval with t on k − 2 df (Higgins et al. 2009; Riley et al. 2011)',
+    features: ['rengine/borenstein::chapter 14'],
+  },
+  'meta:pi:simple': {
+    title: 'Prediction interval as the true effects’ range, μ ± z·τ (Raudenbush 2009)',
+    features: ['rengine/raudenbush::random-effects model by REML'],
+    note: 'Not yet independently verified: equals μ ± 1.96τ from the app’s own μ and τ² (metafor predtype "simple"); the printed range in Raudenbush (2009) is still to be checked.',
+  },
   'meta:sjstart:HE': {
     title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',
     features: ['rengine/textbook::Sidik & Jonkman (2007)'],

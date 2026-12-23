@@ -2308,7 +2308,7 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'Prediction interval: the app (metafor) uses μ ± z·√(τ² + SE²); Raudenbush prints μ ± 1.96τ and Higgins et al. (2009) use t with k − 2 df. Not offered as a choice yet. Mean differences: variance with separate group SDs only; Normand (1999) and Borenstein et al. (2009) also give the pooled-SD (equal variances) version (metafor vtype = "HO"). Proportions: no Freeman–Tukey transform (Miller 1978; Viechtbauer advises against it).',
+      'Prediction interval, offered as an option: metafor’s μ ± z·√(τ² + SE²) (default), Higgins et al. (2009) and Riley et al. (2011) with t on k − 2 df, or Raudenbush’s μ ± 1.96τ. Mean differences: variance with separate group SDs only; Normand (1999) and Borenstein et al. (2009) also give the pooled-SD (equal variances) version (metafor vtype = "HO"). Proportions: no Freeman–Tukey transform (Miller 1978; Viechtbauer advises against it).',
   },
   'meta:measure:GEN': {
     verified: [
@@ -2526,6 +2526,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'The app uses exact Welch df and the exact studentized-range quantile; the paper rounds df to an integer and reads q from a table.',
+  },
+  'meta:pi:riley': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 18 (pp. 130, 134, 137): the 95% prediction intervals of the three worked examples with t(4) = 2.7764, Hedges’ g (−0.2525, 0.9690), log odds ratio (−1.8977, 0.7651), Fisher’s z (−0.3396, 1.4051) and r (−0.3271, 0.8865), to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
   'meta:smdvariance:LS2': {
     verified: [

@@ -136,6 +136,12 @@ describe('Borenstein et al. (2021), chapter 14: the worked examples of Part 1', 
     near('RE UL', re.pooled!.ciHigh, 0.5645, BOOK);
     near('RE Z', re.coefs[0].stat, 3.4038, 0.01);
     near('RE p (two-tailed)', re.coefs[0].p, 0.0007, 1e-4);
+    // ch. 17–18, p. 130: the prediction interval with t on k − 2 = 4 df
+    const pi = await metaR(d, { ...input, method: 'DL', predictionInterval: 'riley' });
+    expect(pi.predictionInterval).toBe('riley');
+    near('PI low (t, k − 2)', pi.pooled!.piLow, -0.2525, BOOK);
+    near('PI high (t, k − 2)', pi.pooled!.piHigh, 0.969, BOOK);
+    expect(re.pooled!.piHigh, 'the default interval is narrower').toBeLessThan(pi.pooled!.piHigh);
     // the app's default variance (Hedges' large-sample form) moves g's variance, as the ledger says
     const ls = await metaR(d, { ...BASE, measure: 'SMD' });
     expect(ls.studies[0].vi).not.toBeCloseTo(fe.studies[0].vi, 4);
@@ -167,6 +173,9 @@ describe('Borenstein et al. (2021), chapter 14: the worked examples of Part 1', 
     near('RE OR LL', re.pooledBack!.ciLow, 0.3554, BOOK);
     near('RE OR UL', re.pooledBack!.ciHigh, 0.9065, BOOK);
     near('RE p (two-tailed)', re.coefs[0].p, 0.0177, 2e-4);
+    const pi = await metaR(d, { ...input, method: 'DL', predictionInterval: 'riley' });
+    near('PI low, log OR (p. 134)', pi.pooled!.piLow, -1.8977, BOOK);
+    near('PI high, log OR', pi.pooled!.piHigh, 0.7651, BOOK);
   }, 300_000);
 
   it('dataset 3, correlations: fixed effect z 0.3750, r 0.3584 (0.2895, 0.4236), Q 36.1437, T² 0.0819, random effects r 0.4875 (0.2714, 0.6568)', async () => {
@@ -191,5 +200,10 @@ describe('Borenstein et al. (2021), chapter 14: the worked examples of Part 1', 
     near('RE r LL', re.pooledBack!.ciLow, 0.2714, BOOK);
     near('RE r UL', re.pooledBack!.ciHigh, 0.6568, BOOK);
     near('RE Z', re.coefs[0].stat, 4.1, 0.01);
+    const pi = await metaR(d, { ...input, method: 'DL', predictionInterval: 'riley' });
+    near('PI low, z (p. 137)', pi.pooled!.piLow, -0.3396, BOOK);
+    near('PI high, z', pi.pooled!.piHigh, 1.4051, BOOK);
+    near('PI low, r', pi.pooledBack!.piLow, -0.3271, BOOK);
+    near('PI high, r', pi.pooledBack!.piHigh, 0.8865, BOOK);
   }, 300_000);
 });
