@@ -964,6 +964,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/siegelPermutation': {
+    title:
+      'Siegel (1956), chapters 5 and 6: the exact randomization tests for matched pairs and two independent samples (Pitman)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['coin'],
+    sources: [
+      {
+        label:
+          'Siegel, S. (1956). Nonparametric Statistics for the Behavioral Sciences. McGraw-Hill: the randomization test for matched pairs (ch. 5, p = 12/256) and for two independent samples (ch. 6, Pitman 1937, p = 3/126)',
+      },
+    ],
+  },
   'rengine/dominance': {
     title:
       'Azen & Budescu (2003), Tables 1–3: general, conditional and complete dominance of the four-predictor example',

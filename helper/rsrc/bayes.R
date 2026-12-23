@@ -266,7 +266,7 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
   }
   # The prior on rho: BayesFactor's stretched beta of width kappa (JASP), or the JZS test of Wetzels & Wagenmakers
   # (2012): Zellner-Siow Cauchy prior of scale r on the standardised slope of one variable on the other (Liang et al.
-  # 2008), with control variables for a partial correlation. Read exactly: req$prior alone would match priorWidth.
+  # 2008), with control variables for a partial correlation. Read exactly: a partial match would return priorWidth.
   prior <- req[["prior", exact = TRUE]] %||% "stretchedbeta"
   if (!(is.character(prior) && length(prior) == 1 && prior %in% c("stretchedbeta", "jzs"))) {
     stop("Invalid prior in the request.")
@@ -401,7 +401,7 @@ ps_bbinomial <- function(req_json, export = FALSE) {
   a <- ps_number(req$priorA %||% 1, "prior a")
   b <- ps_number(req$priorB %||% 1, "prior b")
   if (a <= 0 || b <= 0) stop("The beta prior's parameters must be positive.")
-  prior <- req$prior %||% "beta"
+  prior <- req[["prior", exact = TRUE]] %||% "beta"
   if (!prior %in% c("beta", "logistic")) stop("Invalid prior in the request.")
   fr <- ps_long_frame(req, x)
   v <- fr$v
