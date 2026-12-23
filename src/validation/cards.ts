@@ -158,7 +158,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['coin-diffusion'],
     features: [
       'rengine/robust::robust and resampling t-tests',
-      'rengine/robust::Siegel (1956): exact randomization tests',
+      'rengine/siegelPermutation::Siegel (1956): exact randomization tests',
     ],
     note: 'Monte Carlo against coin with the same seed and against coin’s exact p-values; the exact enumeration against Siegel (1956) and coin’s exact test.',
   },
