@@ -25,8 +25,8 @@ import { estimatePls } from '../engine/pls';
 import type { Dataset, ModelSpec, PlsOptions, PlsResult } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
-import { against, example } from '../validation/record';
-import { ipmaR } from './analyses';
+import { against, cite, example, near } from '../validation/record';
+import { bootstrapR, ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
 import { ctaR, groupsR } from './plsx';
@@ -705,6 +705,76 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
       expect(r.negativeWeights).toEqual(['qual_4']);
     }, 600_000);
   });
+});
+
+// Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the
+// extended corporate reputation model's path coefficients and total effects with bootstrap t values and 95% percentile
+// intervals from 10,000 bootstrap samples. Both sides are random draws: a percentile limit of 10,000 draws has a Monte
+// Carlo SD of about 0.027·SE (√(.025·.975/10⁴) over the normal density at z = 1.96, per unit of SE), so the limits
+// must agree within 3·√2 of that plus the printed rounding; a t value's SE has a relative SD of 1/√(2·10⁴).
+describe('Hair et al. (2022), Primer on PLS-SEM, 3rd ed.: bootstrap of the extended corporate reputation model', () => {
+  it('path coefficients and total effects: t values and 95% percentile intervals of Exhibits 6.18 and 6.19', async () => {
+    cite({
+      label:
+        'Hair, J. F., Hult, G. T. M., Ringle, C. M., & Sarstedt, M. (2022). A Primer on Partial Least Squares Structural Equation Modeling (PLS-SEM), 3rd ed. SAGE: Exhibits 6.18 and 6.19',
+      url: 'https://search.worldcat.org/isbn/9781544396408',
+    });
+    const data = await load('seminr', 'corp_rep_data', [-99]);
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+    const spec = toSpec(exampleModel(ex));
+    const r = await bootstrapR(
+      data,
+      spec,
+      {
+        kind: 'plsBoot',
+        pkg: 'seminr',
+        options: options('path'),
+        boot: { samples: 10_000, seed: 2022, confidence: 0.95, interval: 'percentile' },
+      },
+      () => '',
+    );
+    const exhibit618: Record<string, [number, number, number, number]> = {
+      'ATTR:COMP': [0.086, 1.579, -0.019, 0.194],
+      'ATTR:LIKE': [0.167, 2.666, 0.037, 0.284],
+      'COMP:CUSA': [0.146, 2.173, 0.015, 0.275],
+      'COMP:CUSL': [0.006, 0.103, -0.101, 0.113],
+      'CSOR:COMP': [0.059, 1.086, -0.044, 0.169],
+      'CSOR:LIKE': [0.178, 3.2, 0.067, 0.288],
+      'CUSA:CUSL': [0.505, 11.96, 0.419, 0.583],
+      'LIKE:CUSA': [0.436, 7.381, 0.316, 0.55],
+      'LIKE:CUSL': [0.344, 6.207, 0.236, 0.454],
+      'PERF:COMP': [0.295, 4.457, 0.168, 0.428],
+      'PERF:LIKE': [0.117, 1.684, -0.013, 0.259],
+      'QUAL:COMP': [0.43, 6.4, 0.3, 0.562],
+      'QUAL:LIKE': [0.38, 5.834, 0.26, 0.515],
+    };
+    const exhibit619: Record<string, [number, number, number, number]> = {
+      'ATTR:CUSA': [0.085, 2.817, 0.024, 0.144],
+      'ATTR:CUSL': [0.101, 2.74, 0.026, 0.172],
+      'CSOR:CUSA': [0.086, 3.142, 0.034, 0.143],
+      'CSOR:CUSL': [0.105, 3.107, 0.042, 0.175],
+      'PERF:CUSA': [0.094, 2.454, 0.021, 0.172],
+      'PERF:CUSL': [0.089, 2.034, 0.005, 0.177],
+      'QUAL:CUSA': [0.228, 6.189, 0.161, 0.306],
+    };
+    for (const [group, table] of [
+      ['path', exhibit618],
+      ['total', exhibit619],
+    ] as const) {
+      for (const [k, [est, t, low, high]] of Object.entries(table)) {
+        const s = r.stats.find((x) => x.key === `${group}:${k}`);
+        if (!s) throw new Error(`no bootstrap row ${group}:${k}`);
+        const what = `${group} ${k.replace(':', ' → ')}`;
+        near(`${what}: estimate`, s.original, est, 0.0005);
+        near(`${what}: t`, s.t, t, 0.0005 + (3 * Math.SQRT2 * Math.abs(t)) / Math.sqrt(2e4), {
+          monteCarlo: true,
+        });
+        const lim = 0.0005 + 3 * Math.SQRT2 * 0.027 * s.sd;
+        near(`${what}: 2.5% limit`, s.ciLow, low, lim, { monteCarlo: true });
+        near(`${what}: 97.5% limit`, s.ciHigh, high, lim, { monteCarlo: true });
+      }
+    }
+  }, 1_800_000);
 });
 
 describe('Monecke & Leisch (2012), semPLS: ECSI on mobi', () => {

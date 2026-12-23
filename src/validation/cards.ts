@@ -1778,7 +1778,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:bootInterval:percentile': {
     title: 'Bootstrap, percentile intervals',
-    features: ['rengine/bca::boot_summary', 'rengine/analyses::bootstrap agrees'],
+    features: [
+      'rengine/bca::boot_summary',
+      'rengine/analyses::bootstrap agrees',
+      'rengine/published::Exhibits 6.18 and 6.19',
+    ],
   },
   'model:bootInterval:bca': { title: 'Bootstrap, BCa intervals', features: ['rengine/bca'] },
   'model:bootInadmissible:drop': {
