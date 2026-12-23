@@ -1017,7 +1017,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/viechtbauerCheung'],
   },
   roc: ex('proc-asah'),
   'roc:ci:delong': {

@@ -228,6 +228,8 @@ export interface MetaResult {
     hat: number;
     weight: number;
     influential: boolean;
+    /** DFBETAS of each coefficient (the order of `coefs`). */
+    dfbetas?: number[];
   }[];
   leaveOneOut?: {
     label: string;

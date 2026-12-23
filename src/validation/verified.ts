@@ -2968,6 +2968,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
   },
+  'meta:influence': {
+    verified: [
+      {
+        citation:
+          'Viechtbauer & Cheung (2010), Research Synthesis Methods 1(2), 112-125, sec. 5.1 (the BCG trials of Table I, log relative risk, latitude and year centred, DerSimonian-Laird τ²): τ² .0790, QE 28.33, the coefficients and their intervals; h, studentized deleted residual and Cook’s distance of studies 4, 7 and 13 (.82, -1.51, 9.64; .07, -2.65, .41; .15, 2.06, .59), their τ² reductions 14.50%, 43.24%, 26.18%, and DFBETAS of study 4 (-0.87, -2.86, -2.47) (added 2026-12-23)',
+        test: 'src/rengine/viechtbauerCheung.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
+  },
   'model:plsApproach:GSCA': {
     verified: [
       {

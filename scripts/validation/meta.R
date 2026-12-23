@@ -118,7 +118,8 @@ bcg_re$influence <- list(
   covr = inf$cov.r,
   tau2del = inf$tau2.del,
   hat = inf$hat,
-  influential = as.logical(influence(res)$is.infl)
+  influential = as.logical(influence(res)$is.infl),
+  dfbetas = as.data.frame(influence(res)$dfbs)[[1]]
 )
 bcg_re$leaveOneOut <- list(est = loo$estimate, se = loo$se, tau2 = loo$tau2, I2 = loo$I2)
 

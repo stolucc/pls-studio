@@ -1625,6 +1625,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/viechtbauerCheung': {
+    title: 'Meta-analysis influence diagnostics against Viechtbauer & Cheung (2010)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Viechtbauer & Cheung (2010), Research Synthesis Methods 1(2), sec. 5.1: the BCG mixed-effects model and the diagnostics of studies 4, 7 and 13',
+        url: 'https://dx.doi.org/10.1002/jrsm.11',
+      },
+    ],
+  },
   'engine/statsTables': {
     title: 'Distributions (t, χ², normal) against printed tables',
     method: 'Built-in engine',
