@@ -2516,6 +2516,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The variance of g, offered as an option: Hedges’ large-sample form 1/n1 + 1/n2 + g²/(2(n1 + n2)) (default, metafor) or Borenstein et al.’s J²·V_d (eq. 4.24, metafor vtype = "LS2"). Not offered: RevMan’s version and Hedges’ (1983) unbiased variance (vtype "LS3", "UB").',
   },
+  'anova:gameshowell': {
+    verified: [
+      {
+        citation:
+          'Games & Howell (1976), Journal of Educational Statistics 1, Tables IV–V: four groups with unequal n and one zero variance (data reproducing Table IV exactly), the six pairs’ differences and v statistics to every printed digit, Welch df 6.937, simultaneous 95% intervals to 0.01 (the paper uses integer df and tabled q); the one interval containing zero',
+        test: 'src/rengine/emm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The app uses exact Welch df and the exact studentized-range quantile; the paper rounds df to an integer and reads q from a table.',
+  },
   'meta:smdvariance:LS2': {
     verified: [
       {

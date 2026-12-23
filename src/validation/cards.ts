@@ -191,7 +191,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'anova:gameshowell': {
     title: 'Games–Howell comparisons',
-    features: ['rengine/emm::Games–Howell'],
+    features: ['rengine/emm::Games–Howell', 'rengine/emm::Games & Howell (1976)'],
     note: 'Own formula against rstatix::games_howell_test (scripts/validation/emm.R).',
   },
   rmanova: {
