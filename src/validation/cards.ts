@@ -1126,6 +1126,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'psem:mixed:nlme': {
     title: 'Random intercepts by nlme’s lme',
     features: [
+      'rengine/shipley2009',
       'rengine/psem::random intercepts per site by nlme',
       'rengine/textbook::Lefcheck (2016)',
     ],

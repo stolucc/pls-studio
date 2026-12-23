@@ -35,6 +35,8 @@ import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 export interface PsemOptions {
   families: Record<string, PsemFamily>;
   group?: string;
+  /** A second grouping column nested in `group` (e.g. trees within sites): random intercepts for both. */
+  group2?: string;
   mixed: PsemMixed;
   standardize: PsemStandardize;
   /** A species column and a Newick tree: gls with a Brownian-motion phylogenetic correlation. */
@@ -135,12 +137,31 @@ function PsemOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<PsemOp
         columns={columns}
         exclude={used}
         optional="None: lm / glm"
-        onChange={(group) => set({ ...o, group: group || undefined })}
+        onChange={(group) =>
+          set({ ...o, group: group || undefined, ...(group ? {} : { group2: undefined }) })
+        }
       />
       <div className="hint">
         With a grouping column (e.g. site) every equation is a mixed model with a random intercept
         per group.
       </div>
+      {o.group && (
+        <>
+          <ColumnSelect
+            id="psem-group2"
+            label={`Nested within ${o.group} (optional)`}
+            value={o.group2 ?? ''}
+            columns={columns}
+            exclude={[...used, o.group]}
+            optional="None"
+            onChange={(group2) => set({ ...o, group2: group2 || undefined })}
+          />
+          <div className="hint">
+            A second level of groups inside the first (e.g. trees within sites, as in Shipley 2009):
+            random intercepts for both ({o.group}/{o.group2 ?? '…'}).
+          </div>
+        </>
+      )}
       <ColumnSelect
         id="psem-species"
         label="Phylogenetic correlation: species column (optional)"
@@ -187,7 +208,7 @@ function PsemOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<PsemOp
           onChange={(mixed) => set({ ...o, mixed })}
           hint={
             o.mixed === 'nlme'
-              ? 'nlme’s lme (normal outcomes only), as in Lefcheck (2016): the tests use lme’s own denominator degrees of freedom.'
+              ? 'nlme’s lme for normal outcomes, as in Lefcheck (2016): the tests use lme’s own denominator degrees of freedom. Binary and count outcomes by lme4’s glmer (lme fits normal outcomes only), as in Shipley (2009).'
               : 'lme4’s lmer and glmer: the tests of normal outcomes use Kenward–Roger degrees of freedom.'
           }
         />
@@ -283,7 +304,7 @@ function PsemView({ r }: { r: PsemResult }) {
           'Standardised',
         ]}
         rows={pathRows}
-        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group} (${r.mixed === 'nlme' ? 'nlme’s lme' : 'lme4'})` : ''}${r.phylo ? ` by gls with a Brownian-motion phylogenetic correlation (ape ${r.engine.ape ?? ''}): ${r.phylo.tips} species of the tree, matched by ${r.phylo.species}${r.phylo.dropped.length ? `; ${r.phylo.dropped.length} tips without data left out` : ''}` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
+        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group}${r.group2 ? ` and for ${r.group2} within it` : ''} (${r.mixed === 'nlme' ? 'nlme’s lme' : 'lme4'})` : ''}${r.phylo ? ` by gls with a Brownian-motion phylogenetic correlation (ape ${r.engine.ape ?? ''}): ${r.phylo.tips} species of the tree, matched by ${r.phylo.species}${r.phylo.dropped.length ? `; ${r.phylo.dropped.length} tips without data left out` : ''}` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
       />
       {errors.length > 0 && (
         <Table
@@ -335,6 +356,7 @@ function inputOf(o: PsemOptions, ctx: AnalysisCtx) {
   return {
     families: familiesFor(o, ctx),
     group: o.group,
+    ...(o.group && o.group2 ? { group2: o.group2 } : {}),
     mixed: o.mixed,
     standardize: o.standardize,
     ...(o.species && o.tree ? { phylo: { species: o.species, tree: o.tree } } : {}),
@@ -343,7 +365,12 @@ function inputOf(o: PsemOptions, ctx: AnalysisCtx) {
 
 /** The data columns of the run: the model's, and the grouping or species column. */
 function runColumns(o: PsemOptions, cols: string[]): string[] {
-  return [...cols, ...(o.group ? [o.group] : []), ...(o.species ? [o.species] : [])];
+  return [
+    ...cols,
+    ...(o.group ? [o.group] : []),
+    ...(o.group && o.group2 ? [o.group2] : []),
+    ...(o.species ? [o.species] : []),
+  ];
 }
 
 export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
@@ -369,6 +396,8 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
     };
     const group = name(raw.group);
     if (group) o.group = group;
+    const group2 = name(raw.group2);
+    if (group && group2 && group2 !== group) o.group2 = group2;
     const species = name(raw.species);
     if (species) o.species = species;
     if (typeof raw.tree === 'string' && raw.tree.trim()) o.tree = raw.tree.slice(0, PSEM_TREE_MAX);
@@ -382,8 +411,8 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
     const cols = psemColumns(s);
     if (o.group && cols.includes(o.group))
       return 'The grouping column cannot be a variable of the model.';
-    if (o.group && o.mixed === 'nlme' && Object.keys(familiesFor(o, ctx)).length > 0)
-      return 'nlme’s lme fits normal outcomes only: choose lme4 for binary or count outcomes.';
+    if (o.group && o.group2 && (cols.includes(o.group2) || o.group2 === o.group))
+      return 'The nested grouping column must be another column that is not a variable of the model.';
     if (o.species) {
       if (cols.includes(o.species)) return 'The species column cannot be a variable of the model.';
       if (!o.tree?.trim()) return 'Paste the phylogenetic tree (Newick) or load its file.';
@@ -403,6 +432,7 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
       JSON.stringify(familiesFor(o, ctx)),
       o.group ?? '',
       o.group ? o.mixed : '',
+      o.group ? (o.group2 ?? '') : '',
       o.standardize,
       o.species ?? '',
       o.species ? (o.tree ?? '') : '',
@@ -422,6 +452,6 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
   summary: (o) => {
     const fams = Object.values(o.families);
     const kinds = [...new Set(fams)].join(', ');
-    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}${o.mixed === 'nlme' ? ' (nlme)' : ''}` : ''}${o.species ? ` · phylogenetic correlation (${o.species})` : ''}`;
+    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}${o.group2 ? `/${o.group2}` : ''}${o.mixed === 'nlme' ? ' (nlme)' : ''}` : ''}${o.species ? ` · phylogenetic correlation (${o.species})` : ''}`;
   },
 };

@@ -124,6 +124,8 @@ export type PsemMixed = 'lme4' | 'nlme';
 export interface PsemInput {
   families: Record<string, PsemFamily>;
   group?: string;
+  /** A second grouping column nested in `group` (e.g. trees within sites): random intercepts for both. */
+  group2?: string;
   /** Only with a group (default lme4). */
   mixed?: PsemMixed;
   standardize: PsemStandardize;
@@ -183,6 +185,7 @@ export interface PsemResult {
   r2: PsemR2[];
   standardizeType: PsemStandardize;
   group?: string;
+  group2?: string;
   /** With a group: the package of the mixed models. */
   mixed?: PsemMixed;
   /** With a tree: the species column, the tips used, and the tips left out (species without data). */
@@ -204,6 +207,7 @@ export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
     correlations: s.correlations,
     standardizeType: o.standardize,
     ...(o.group ? { group: o.group, mixed: o.mixed ?? 'lme4' } : {}),
+    ...(o.group && o.group2 ? { group2: o.group2 } : {}),
     ...(o.phylo
       ? {
           phylo: { species: o.phylo.species, tree: o.phylo.tree },
@@ -216,6 +220,7 @@ export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
     data: rColumns(data, [
       ...cols,
       ...(o.group ? [o.group] : []),
+      ...(o.group && o.group2 ? [o.group2] : []),
       ...(o.phylo ? [o.phylo.species] : []),
     ]),
   };
@@ -270,6 +275,7 @@ export async function psemR(data: Dataset, s: PsemStructure, o: PsemInput): Prom
     r2,
     standardizeType: raw.standardizeType,
     group: raw.group ?? undefined,
+    group2: raw.group2 ?? undefined,
     mixed: raw.mixed === 'nlme' || raw.mixed === 'lme4' ? raw.mixed : undefined,
     ...(raw.phylo
       ? {

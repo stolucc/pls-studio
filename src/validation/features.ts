@@ -1638,6 +1638,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/shipley2009': {
+    title: 'Piecewise SEM with nested random intercepts against Shipley (2009)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM', 'nlme', 'lme4'],
+    sources: [
+      {
+        label:
+          'Shipley (2009), Ecology 90(2): the null probabilities of the normal d-separation claims in Tables 2 and 3 (piecewiseSEM’s shipley data)',
+        url: 'https://dx.doi.org/10.1890/08-1034.1',
+      },
+    ],
+  },
   'engine/statsTables': {
     title: 'Distributions (t, χ², normal) against printed tables',
     method: 'Built-in engine',

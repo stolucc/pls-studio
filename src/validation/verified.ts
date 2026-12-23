@@ -1904,8 +1904,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, p. 576: the kelp-forest model of Byrnes et al. (2011) with a random intercept per site by nlme’s lme, C(10) = 15.64, P = 0.11 (n = 253), from the article’s Supporting Information data; lme4 (Kenward–Roger degrees of freedom) gives 15.567 (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Shipley (2009), Ecology 90(2), 363-368, Tables 2 and 3 (the simulated data of Fig. 3, piecewiseSEM’s shipley; trees nested in sites, lme for the normal variables and glmer for survival): the null probabilities .9373 and .3837 of the correct model’s normal claims and .4026 and .000014 of the incorrect model’s (added 2026-12-23)',
+        test: 'src/rengine/shipley2009.webr.test.ts',
+      },
     ],
-    alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
+    alternatives:
+      'lme4 (lmer / glmer, the default) or nlme (lme for normal outcomes; binary and count outcomes by glmer). Two options were missing and were added: a grouping column nested in the first (random intercepts site/tree), and nlme together with binary or count outcomes (fitted by glmer, as Shipley does; the card used to refuse). The binomial claims (printed .2800, .9839, .1890) and Fisher’s C (9.53, p .66; 31.75 for the incorrect model) are not reproduced: today’s glmer gives .304, .316, .117 and C 11.56 (32.60), most likely the 2009 lme4 approximation. The paper prints .9839 for (X2, X4) | {X1, X3} as well, the value of the next row; the claim’s test gives .767.',
   },
   'apim:indistinguishable': {
     verified: [
