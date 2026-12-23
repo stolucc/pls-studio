@@ -2029,6 +2029,20 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'dynamicfit:DDDFI': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5), Example 1 (Table 2, Supplemental Chapter F: seven items of Field’s anxiety questionnaire, N = 2571, as two equivalent models): both fit as printed (χ²(13) = 66.77, RMSEA .040, CFI .986) and the card gives the Close, Fair and Mediocre CFI / RMSEA cutoffs .990 / .035, .979 / .050, .972 / .059 (Model 1a) and .988 / .035, .980 / .048, .970 / .058 (Model 1b), within the paper’s .002 Monte Carlo error of Table 2; on data with the file’s covariance matrix, cell for cell the table of dynamic::DDDFI on SAQ8.sav itself (desktop R) (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2024.webr.test.ts',
+      },
+      {
+        citation:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5), Example 2 (Table 3: the BDI-II, 21 items, N = 1040, García-Batista et al. 2018 data, MLR with non-normal simulation, the package default of 250 replications): one- and two-factor models fit as printed (robust RMSEA .058 / .050, CFI .886 / .915) and the card gives the three levels’ RMSEA / CFI cutoffs within .006 of Table 3, cell for cell the table of dynamic::DDDFI on the same data (desktop R) (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2024.webr.test.ts',
+      },
+    ],
+  },
   'dynamicfit:hier1HB': {
     verified: [
       {

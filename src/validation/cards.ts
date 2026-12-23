@@ -1361,7 +1361,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
   'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },
-  'dynamicfit:DDDFI': { title: 'DDDFI', examples: ['dynamic-holzinger-dddfi'] },
+  'dynamicfit:DDDFI': {
+    title: 'DDDFI',
+    examples: ['dynamic-holzinger-dddfi'],
+    features: ['rengine/mcneishWolf2024'],
+  },
   semsens: ex('semsens-sa-aco'),
   sempower: {
     features: ['rengine/power'],

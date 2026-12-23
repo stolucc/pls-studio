@@ -1651,6 +1651,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mcneishWolf2024': {
+    title: 'Direct discrepancy dynamic fit cutoffs against McNeish & Wolf (2024)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5): the 3DFI cutoffs of Table 2 for two equivalent models of the SAQ items',
+        url: 'https://dx.doi.org/10.1080/10705511.2024.2308005',
+      },
+    ],
+  },
   'rengine/mcneishManapat2024': {
     title: 'Dynamic fit cutoffs of a hierarchical model against McNeish & Manapat (2024)',
     method: 'CB-SEM',

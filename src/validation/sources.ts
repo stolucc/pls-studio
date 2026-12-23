@@ -69,6 +69,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   },
   { match: /^McNeish & Wolf \(2023\)/, doi: '10.1037/met0000425' },
   { match: /^McNeish & Manapat \(2024\)/, doi: '10.1080/10705511.2023.2225132' },
+  { match: /^McNeish & Wolf \(2024\)/, doi: '10.1080/10705511.2024.2308005' },
   { match: /^Kock & Hadaya \(2018\)/, doi: '10.1111/isj.12131' },
   { match: /^Flora & Curran \(2004\)/, doi: '10.1037/1082-989X.9.4.466' },
   { match: /^Oberski \(2014\)/, doi: '10.18637/jss.v057.i01' },
