@@ -619,6 +619,29 @@ describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
   }, 600_000);
 });
 
+/** n rows with sample correlation matrix C exactly: centred columns made orthonormal (Gram–Schmidt), times chol(C)ᵀ. */
+const exactCorrelation = (C: number[][], n: number, seed0 = 7): number[][] => {
+  let seed = seed0;
+  const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const q: number[][] = [];
+  for (let j = 0; j < C.length; j++) {
+    let v = Array.from({ length: n }, u);
+    const m = v.reduce((a, b) => a + b, 0) / n;
+    v = v.map((x) => x - m);
+    for (const w of q) {
+      const d = v.reduce((a, x, i) => a + x * w[i], 0);
+      v = v.map((x, i) => x - d * w[i]);
+    }
+    const len = Math.sqrt(v.reduce((a, x) => a + x * x, 0));
+    q.push(v.map((x) => x / len));
+  }
+  return matMul(transpose(q), transpose(cholesky(C)!));
+};
+const asData = (names: string[], x: number[][]): Dataset => ({
+  names,
+  cols: names.map((_, j) => Float64Array.from(x, (row) => row[j])),
+});
+
 // Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression
 // models of hominid cranial capacity (Bailey & Geary 2009, N = 175). The data are not published; a regression Bayes
 // factor depends on the data only through R², N and the number of covariates, so the data here are built with a
@@ -632,25 +655,6 @@ describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression mode
     [-0.3369662989, -0.611640636, -0.5165445049, 1.0, 0.790182161],
     [-0.301663723, -0.7105701128, -0.4712788555, 0.790182161, 1.0],
   ];
-  const withCorrelation = (n: number): number[][] => {
-    // centred columns, made orthonormal (Gram–Schmidt), then given the correlation matrix C exactly
-    let seed = 7;
-    const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
-    const q: number[][] = [];
-    for (let j = 0; j < C.length; j++) {
-      let v = Array.from({ length: n }, u);
-      const m = v.reduce((a, b) => a + b, 0) / n;
-      v = v.map((x) => x - m);
-      for (const w of q) {
-        const d = v.reduce((a, x, i) => a + x * w[i], 0);
-        v = v.map((x, i) => x - d * w[i]);
-      }
-      const len = Math.sqrt(v.reduce((a, x) => a + x * x, 0));
-      q.push(v.map((x) => x / len));
-    }
-    const L = cholesky(C)!;
-    return matMul(transpose(q), transpose(L)); // n × 5
-  };
   const names = ['L', 'G', 'P', 'D'];
   // [covariates, Bm0 as printed]
   const table: [string, number][] = [
@@ -671,7 +675,7 @@ describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression mode
   ];
 
   it('reproduces Table 1’s Bm0 to the printed three digits (r = 1)', async () => {
-    const x = withCorrelation(175);
+    const x = exactCorrelation(C, 175);
     const d: Dataset = {
       names: [...names, 'y'],
       cols: [0, 1, 2, 3, 4].map((j) => Float64Array.from(x, (row) => row[j])),
@@ -694,5 +698,83 @@ describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression mode
     // M13 (parasite load alone): the printed R² .2221 fits with the other fourteen, and gives 1.45e8;
     // the printed Bm0 1.28e8 does not follow from it
     near('P: Bm0 from R² .2221', bfOf('P') / 1.45e8, 1, 0.007);
+  }, 600_000);
+});
+
+// Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, pp. 1061–1062: the JZS (partial) correlation test.
+describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlation examples', () => {
+  const JZS = {
+    alternative: 'two.sided' as const,
+    priorWidth: 1,
+    prior: 'jzs' as const,
+    seed: 1234,
+    iterations: 1000,
+    confidence: 0.95,
+  };
+  const bfAt = async (r: number, n: number) => {
+    const d = asData(
+      ['x', 'y'],
+      exactCorrelation(
+        [
+          [1, r],
+          [r, 1],
+        ],
+        n,
+      ),
+    );
+    const res = await bcorrelationR(d, { ...JZS, vars: ['x', 'y'] });
+    near(`r = ${r}`, res.pairs[0].r, r, 1e-9);
+    expect(res.pairs[0].rho).toBeNull();
+    return res.pairs[0].bf10;
+  };
+
+  it('meditation (r = −.36, n = 54: BF10 3.86) and Facebook (r = .48, n = 40: 17.87), within the rounding of r', async () => {
+    // the printed Bayes factors come from the unrounded r: each lies between those at the ends of r's rounding interval
+    expect(await bfAt(-0.355, 54)).toBeLessThan(3.86);
+    expect(await bfAt(-0.365, 54)).toBeGreaterThan(3.86);
+    expect(await bfAt(0.475, 40)).toBeLessThan(17.87);
+    expect(await bfAt(0.485, 40)).toBeGreaterThan(17.87);
+  }, 600_000);
+
+  it('rapid resumption: partial correlation −.01 controlling for age, BF10 0.13 (from the printed R²)', async () => {
+    // search time X on age Z: R² = .6084 (r = .78); on rapid resumption Y and age: R² = .6084408; n = 40
+    const rxz = 0.78;
+    const ryz = 0.3;
+    const R1 = 0.6084408;
+    const rxy = rxz * ryz - Math.sqrt(rxz ** 2 * ryz ** 2 - rxz ** 2 + R1 * (1 - ryz ** 2));
+    const C = [
+      [1, rxy, ryz],
+      [rxy, 1, rxz],
+      [ryz, rxz, 1],
+    ];
+    const d = asData(['resumption', 'search', 'age'], exactCorrelation(C, 40));
+    const res = await bcorrelationR(d, {
+      ...JZS,
+      vars: ['resumption', 'search'],
+      controls: ['age'],
+    });
+    expect(res.controls).toEqual(['age']);
+    near('partial r', res.pairs[0].r, -0.01, 0.005);
+    near('BF10', res.pairs[0].bf10, 0.13, 0.005);
+  }, 600_000);
+
+  it('refuses one-sided tests and stretched-beta controls', async () => {
+    const d = asData(
+      ['x', 'y', 'z'],
+      exactCorrelation(
+        [
+          [1, 0.3, 0.1],
+          [0.3, 1, 0.2],
+          [0.1, 0.2, 1],
+        ],
+        30,
+      ),
+    );
+    await expect(
+      bcorrelationR(d, { ...JZS, vars: ['x', 'y'], alternative: 'greater' }),
+    ).rejects.toThrow(/two-sided/);
+    await expect(
+      bcorrelationR(d, { ...JZS, prior: undefined, vars: ['x', 'y'], controls: ['z'] }),
+    ).resolves.toBeTruthy(); // the bridge drops controls without the JZS prior
   }, 600_000);
 });

@@ -63,6 +63,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Games & Howell \(1976\)/, doi: '10.3102/10769986001002113' },
   { match: /^Rouder, Speckman, Sun, Morey & Iverson \(2009\)/, doi: '10.3758/PBR.16.2.225' },
   { match: /^Rouder & Morey \(2012\)/, doi: '10.1080/00273171.2012.734737' },
+  { match: /^Wetzels & Wagenmakers \(2012\)/, doi: '10.3758/s13423-012-0295-x' },
   // ---- books
   { match: /^Bollen \(1989\)/, doi: '10.1002/9781118619179' },
   { match: /^Byrne \(2012\)/, doi: '10.4324/9780203807644' },

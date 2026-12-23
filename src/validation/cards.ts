@@ -379,6 +379,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/bayes::linear regression', 'rengine/bayes::Rouder & Morey (2012)'],
   },
   bcorrelation: ft('rengine/bayes::Pearson correlations', 'rengine/bayes::correlationBF'),
+  'bcorrelation:prior:jzs': {
+    title: 'Bayesian correlation, JZS prior on the slope (Wetzels & Wagenmakers 2012)',
+    features: ['rengine/bayes::Wetzels & Wagenmakers (2012)'],
+  },
+  'bcorrelation:partial': {
+    title: 'Bayesian partial correlation (JZS)',
+    features: ['rengine/bayes::Wetzels & Wagenmakers (2012)'],
+  },
   bcontingency: {
     examples: ['bayesfactor-racedolls'],
     features: ['rengine/bayes::contingency tables'],

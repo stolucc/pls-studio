@@ -1168,6 +1168,11 @@ export interface BTTestResult {
 }
 export interface BCorrelationInput {
   vars: string[];
+  /** The prior on ρ: BayesFactor's stretched beta (JASP; default), or the JZS test of Wetzels & Wagenmakers (2012),
+   * a Cauchy prior of scale `priorWidth` on the standardised slope, two-sided, with a Bayes factor only. */
+  prior?: 'stretchedbeta' | 'jzs';
+  /** Control variables (JZS only): partial correlations. */
+  controls?: string[];
   alternative: Alternative;
   priorWidth: number;
   seed: number;
@@ -1179,6 +1184,8 @@ export interface BCorrelationInput {
 export interface BCorrelationResult {
   alternative: Alternative;
   priorWidth: number;
+  prior?: 'jzs';
+  controls?: string[];
   confidence: number;
   seed: number;
   iterations: number;
@@ -1190,7 +1197,8 @@ export interface BCorrelationResult {
     n: number;
     bf10: number;
     error: number;
-    rho: Posterior;
+    /** (none under the JZS prior) */
+    rho: Posterior | null;
   } & BayesCurves)[];
   warnings: string[];
   engine: REngineInfo;
@@ -1259,8 +1267,15 @@ export async function bttestR(d: Dataset, i: BTTestInput): Promise<BTTestResult>
 export const bttestScriptR = (d: Dataset, i: BTTestInput) =>
   rScript('ps_bttest', bttestRequest(d, i), 'BayesFactor');
 
-export const bcorrelationRequest = (d: Dataset, i: BCorrelationInput) =>
-  testRequest(d, 'bcorrelation', i.vars, i);
+export const bcorrelationRequest = (d: Dataset, i: BCorrelationInput) => {
+  const jzs = i.prior === 'jzs';
+  const { prior: _p, controls: _c, ...rest } = i;
+  const controls = jzs ? (i.controls ?? []) : [];
+  return testRequest(d, 'bcorrelation', [...i.vars, ...controls], {
+    ...rest,
+    ...(jzs ? { prior: 'jzs' as const, controls } : {}),
+  });
+};
 export async function bcorrelationR(d: Dataset, i: BCorrelationInput): Promise<BCorrelationResult> {
   const r = await rCall<Record<string, any>>(
     'ps_bcorrelation',
@@ -1270,6 +1285,7 @@ export async function bcorrelationR(d: Dataset, i: BCorrelationInput): Promise<B
   return {
     ...r,
     vars: rList<string>(r.vars),
+    ...(r.prior === 'jzs' ? { prior: 'jzs' as const, controls: rStrings(r.controls) } : {}),
     pairs: rList<any>(r.pairs).map(curves),
     warnings: rStrings(r.warnings),
   } as BCorrelationResult;

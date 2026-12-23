@@ -264,6 +264,23 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
   if (iter < 1000 || iter > 1e6) {
     stop("The number of posterior samples must be between 1,000 and 1,000,000.")
   }
+  # The prior on rho: BayesFactor's stretched beta of width kappa (JASP), or the JZS test of Wetzels & Wagenmakers
+  # (2012): Zellner-Siow Cauchy prior of scale r on the standardised slope of one variable on the other (Liang et al.
+  # 2008), with control variables for a partial correlation. Read exactly: req$prior alone would match priorWidth.
+  prior <- req[["prior", exact = TRUE]] %||% "stretchedbeta"
+  if (!(is.character(prior) && length(prior) == 1 && prior %in% c("stretchedbeta", "jzs"))) {
+    stop("Invalid prior in the request.")
+  }
+  controls <- unlist(req[["controls", exact = TRUE]])
+  if (length(controls) && prior != "jzs") stop("Partial correlations use the JZS prior (Wetzels & Wagenmakers 2012).")
+  if (any(controls %in% vars)) stop("A control variable cannot also be one of the correlated variables.")
+  if (prior == "jzs" && alt != "two.sided") stop("The JZS correlation test is two-sided.")
+  if (prior == "jzs" && (isTRUE(req$robustness) || isTRUE(req$sequential))) {
+    stop("The robustness check and the sequential analysis use the stretched beta prior.")
+  }
+  if (prior == "jzs") {
+    return(ps_bcorrelation_jzs(req, vars, controls, kappa, conf, seed, iter, alt, export))
+  }
   fr <- ps_long_frame(req, vars)
   v <- unname(unlist(fr$v[vars]))
   q <- c((1 - conf) / 2, 0.5, 1 - (1 - conf) / 2)
@@ -326,6 +343,48 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
   ps_json(list(
     alternative = alt, priorWidth = kappa, confidence = conf, seed = seed, iterations = iter, vars = vars, pairs = rows,
     warnings = env$.warnings, engine = ps_engine("BayesFactor")
+  ))
+}
+
+#' The JZS (partial) correlation test of Wetzels & Wagenmakers (2012): for each pair (x, y) with controls z, the
+#' Bayes factor of y ~ x + z against y ~ z, each against the intercept-only model in closed form from R² (BayesFactor's
+#' linearReg.R2stat; Liang et al. 2008, Zellner-Siow prior of scale r). No posterior of rho. Without controls it is
+#' symmetric in x and y; with controls it depends on R2(y | z) too, so y is the second variable of the pair (as in
+#' Wetzels & Wagenmakers's partial example, which regresses search time on rapid resumption and age).
+ps_bcorrelation_jzs <- function(req, vars, controls, r, conf, seed, iter, alt, export) {
+  fr <- ps_long_frame(req, c(vars, controls))
+  v <- unname(unlist(fr$v[vars]))
+  z <- unname(unlist(fr$v[controls]))
+  body <- c(
+    "suppressPackageStartupMessages(library(BayesFactor))",
+    sprintf("pairs <- combn(%s, 2, simplify = FALSE)", ps_q(v)),
+    sprintf("controls <- %s", if (length(z)) ps_q(z) else "character(0)"),
+    sprintf("r <- %s  # scale of the Cauchy prior on the standardised slope (Wetzels & Wagenmakers: 1)", format(r, digits = 15)),
+    "# log Bayes factor of a regression with p predictors and R2 against the intercept-only model",
+    "jzs <- function(n, p, R2) if (p == 0) 0 else linearReg.R2stat(n, p, R2, rscale = r)$bf",
+    "r2 <- function(d, y, x) if (!length(x)) 0 else summary(lm(reformulate(sprintf(\"`%s`\", x), sprintf(\"`%s`\", y)), data = d))$r.squared",
+    "fits <- lapply(pairs, function(p) {",
+    "  d <- data[complete.cases(data[, c(p, controls)]), c(p, controls), drop = FALSE]",
+    "  n <- nrow(d); k <- length(controls)",
+    "  lbf <- jzs(n, k + 1, r2(d, p[2], c(p[1], controls))) - jzs(n, k, r2(d, p[2], controls))",
+    "  # the (partial) correlation: of the residuals of both variables on the controls",
+    "  res <- function(y) if (k) residuals(lm(reformulate(sprintf(\"`%s`\", controls), sprintf(\"`%s`\", y)), data = d)) else d[[y]]",
+    "  list(n = n, r = cor(res(p[1]), res(p[2])), bf10 = exp(lbf))",
+    "})"
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script("Bayesian (partial) correlations, JZS prior", "BayesFactor", inputs, body, c("fits")))
+  }
+  env <- ps_run(body, inputs)
+  rows <- lapply(seq_along(env$pairs), function(i) {
+    p <- env$pairs[[i]]
+    f <- env$fits[[i]]
+    list(a = fr$back[[p[1]]], b = fr$back[[p[2]]], r = f$r, n = f$n, bf10 = f$bf10, error = 0, rho = NULL)
+  })
+  ps_json(list(
+    alternative = alt, priorWidth = r, prior = "jzs", controls = I(as.character(controls)), confidence = conf, seed = seed,
+    iterations = iter, vars = vars, pairs = rows, warnings = env$.warnings, engine = ps_engine("BayesFactor")
   ))
 }
 

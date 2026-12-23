@@ -2560,6 +2560,28 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The prior scale r on the slopes is a setting (BayesFactor’s default √2/4, “medium”; Rouder & Morey’s applet uses 1).',
   },
+  'bcorrelation:prior:jzs': {
+    verified: [
+      {
+        citation:
+          'Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, pp. 1061–1062: meditation (r = −.36, n = 54, BF10 3.86) and Facebook (r = .48, n = 40, BF10 17.87); each printed Bayes factor lies between those at the ends of the rounding interval of the printed r (they come from the unrounded r: .3617 and .4844)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior on ρ is a setting: BayesFactor’s stretched beta (JASP; with a posterior of ρ) or the JZS prior on the standardised slope (Wetzels & Wagenmakers; a Bayes factor only). They give different Bayes factors for the same data.',
+  },
+  'bcorrelation:partial': {
+    verified: [
+      {
+        citation:
+          'Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, p. 1062: rapid resumption, partial correlation −.01 controlling for age, BF10 0.13, from the printed R² (.6084 and .6084408, n = 40)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'With controls, the JZS Bayes factor depends on which variable is regressed (the later of each pair, as in the paper’s example).',
+  },
   'bttest:prior:normal': {
     verified: [
       {
