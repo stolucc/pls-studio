@@ -2152,7 +2152,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:bootstrap': {
     title: 'Built-in bootstrap (percentile)',
-    features: ['rengine/bca::boot_summary', 'rengine/analyses::bootstrap agrees'],
+    features: [
+      'rengine/bca::boot_summary',
+      'rengine/analyses::bootstrap agrees',
+      'rengine/published::Exhibits 6.18 and 6.19',
+    ],
   },
   'builtin:fit': {
     title: 'Built-in PLS fit test',

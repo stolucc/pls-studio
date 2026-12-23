@@ -2029,11 +2029,20 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'builtin:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the built-in engine’s bootstrap of the extended corporate reputation model (10,000 samples, mean replacement) gives the 13 path coefficients and 7 total effects as printed, and their t values and 95% percentile limits within the Monte Carlo error of both runs (added 2026-12-23)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   'model:bootInterval:percentile': {
     verified: [
       {
         citation:
-          'Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the extended corporate reputation model (N = 344, mean replacement), 10,000 bootstrap samples, percentile intervals: the card (seminr) gives all 13 path coefficients and 7 total effects as printed, and their t values and 95% percentile limits within the Monte Carlo error of both runs (desktop R and the browser’s R) (added 2026-12-23)',
+          'Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the extended corporate reputation model (N = 344, mean replacement), 10,000 bootstrap samples, percentile intervals: the card (seminr) and the built-in engine, each with its own draws, give all 13 path coefficients and 7 total effects as printed, and their t values and 95% percentile limits within the Monte Carlo error of both runs (desktop R and the browser’s R) (added 2026-12-23)',
         test: 'src/rengine/published.webr.test.ts',
       },
     ],

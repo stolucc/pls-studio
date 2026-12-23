@@ -21,6 +21,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ipma } from '../engine/ipma';
+import { bootstrapPls } from '../engine/bootstrap';
 import { estimatePls } from '../engine/pls';
 import type { Dataset, ModelSpec, PlsOptions, PlsResult } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -722,17 +723,20 @@ describe('Hair et al. (2022), Primer on PLS-SEM, 3rd ed.: bootstrap of the exten
     const data = await load('seminr', 'corp_rep_data', [-99]);
     const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
     const spec = toSpec(exampleModel(ex));
-    const r = await bootstrapR(
-      data,
-      spec,
-      {
-        kind: 'plsBoot',
-        pkg: 'seminr',
-        options: options('path'),
-        boot: { samples: 10_000, seed: 2022, confidence: 0.95, interval: 'percentile' },
-      },
-      () => '',
-    );
+    const boot = { samples: 10_000, seed: 2022, confidence: 0.95, interval: 'percentile' as const };
+    // The R card (seminr) and the built-in engine, each with its own random draws.
+    const runs = [
+      [
+        'seminr',
+        await bootstrapR(
+          data,
+          spec,
+          { kind: 'plsBoot', pkg: 'seminr', options: options('path'), boot },
+          () => '',
+        ),
+      ],
+      ['built-in', bootstrapPls(data, spec, options('path'), boot)],
+    ] as const;
     const exhibit618: Record<string, [number, number, number, number]> = {
       'ATTR:COMP': [0.086, 1.579, -0.019, 0.194],
       'ATTR:LIKE': [0.167, 2.666, 0.037, 0.284],
@@ -757,23 +761,24 @@ describe('Hair et al. (2022), Primer on PLS-SEM, 3rd ed.: bootstrap of the exten
       'PERF:CUSL': [0.089, 2.034, 0.005, 0.177],
       'QUAL:CUSA': [0.228, 6.189, 0.161, 0.306],
     };
-    for (const [group, table] of [
-      ['path', exhibit618],
-      ['total', exhibit619],
-    ] as const) {
-      for (const [k, [est, t, low, high]] of Object.entries(table)) {
-        const s = r.stats.find((x) => x.key === `${group}:${k}`);
-        if (!s) throw new Error(`no bootstrap row ${group}:${k}`);
-        const what = `${group} ${k.replace(':', ' → ')}`;
-        near(`${what}: estimate`, s.original, est, 0.0005);
-        near(`${what}: t`, s.t, t, 0.0005 + (3 * Math.SQRT2 * Math.abs(t)) / Math.sqrt(2e4), {
-          monteCarlo: true,
-        });
-        const lim = 0.0005 + 3 * Math.SQRT2 * 0.027 * s.sd;
-        near(`${what}: 2.5% limit`, s.ciLow, low, lim, { monteCarlo: true });
-        near(`${what}: 97.5% limit`, s.ciHigh, high, lim, { monteCarlo: true });
+    for (const [engine, r] of runs)
+      for (const [group, table] of [
+        ['path', exhibit618],
+        ['total', exhibit619],
+      ] as const) {
+        for (const [k, [est, t, low, high]] of Object.entries(table)) {
+          const s = r.stats.find((x) => x.key === `${group}:${k}`);
+          if (!s) throw new Error(`${engine}: no bootstrap row ${group}:${k}`);
+          const what = `${engine}: ${group} ${k.replace(':', ' → ')}`;
+          near(`${what}: estimate`, s.original, est, 0.0005);
+          near(`${what}: t`, s.t, t, 0.0005 + (3 * Math.SQRT2 * Math.abs(t)) / Math.sqrt(2e4), {
+            monteCarlo: true,
+          });
+          const lim = 0.0005 + 3 * Math.SQRT2 * 0.027 * s.sd;
+          near(`${what}: 2.5% limit`, s.ciLow, low, lim, { monteCarlo: true });
+          near(`${what}: 97.5% limit`, s.ciHigh, high, lim, { monteCarlo: true });
+        }
       }
-    }
   }, 1_800_000);
 });
 
