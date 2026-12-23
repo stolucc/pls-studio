@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { current, endTest, evidenceFile } from './collector';
-import { against, definitionHash, example, near, resume, same, UNHASHED_FIELDS } from './record';
+import {
+  against,
+  citeCheck,
+  definitionHash,
+  example,
+  near,
+  resume,
+  same,
+  UNHASHED_FIELDS,
+} from './record';
+import type { Check } from './types';
 
 describe('evidenceFile', () => {
   it('keeps .webr, so a plain and a webR test file of the same name write different files', () => {
@@ -128,5 +138,39 @@ describe('the end of a test', () => {
     const later = start('end-after-timeout');
     endTest(false, false, null);
     expect(later.passed).toBe(false);
+  });
+});
+
+describe('cite', () => {
+  const check = (): Check => ({
+    id: 'rengine/emm::x',
+    subject: 'feature',
+    title: 't',
+    method: 'Basic statistics',
+    level: 'native',
+    sources: [{ label: 'desktop R' }],
+    comparisons: [],
+    packages: [],
+    passed: true,
+    test: 'x',
+  });
+
+  it('adds the printed source to the test’s check and makes it published evidence', () => {
+    const c = check();
+    const shared = c.sources;
+    citeCheck(c, { label: 'Games & Howell (1976), Table V' });
+    expect(c.level).toBe('published');
+    expect(c.sources).toEqual([
+      { label: 'desktop R' },
+      { label: 'Games & Howell (1976), Table V', level: 'published' },
+    ]);
+    // (the feature's own list of sources, shared by all its tests, is left as it was)
+    expect(shared).toEqual([{ label: 'desktop R' }]);
+    citeCheck(c, { label: 'Games & Howell (1976), Table V' });
+    expect(c.sources).toHaveLength(2);
+  });
+
+  it('does nothing outside an evidence run', () => {
+    expect(() => citeCheck(null, { label: 'x' })).not.toThrow();
   });
 });

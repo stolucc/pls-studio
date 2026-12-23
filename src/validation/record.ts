@@ -196,6 +196,24 @@ export function recordComparison(
   if (src?.level && grades && RANK[src.level] < RANK[check.level]) check.level = src.level;
 }
 
+/**
+ * A test of a validated feature file that compares with a printed source (a book's table, a paper's output) names
+ * it: the test's check lists the source and counts as published evidence, whatever the file's own level (a native
+ * file compares with desktop R; one of its tests may also reproduce a book). Call it in the test, before or after
+ * its comparisons; it records nothing outside an evidence run.
+ */
+export function cite(source: EvidenceSource) {
+  citeCheck(featureCheck(), source);
+}
+
+/** cite() on a given check (exported for its unit test). */
+export function citeCheck(check: Check | null, source: EvidenceSource) {
+  if (!check) return;
+  if (!check.sources.some((s) => s.label === source.label))
+    check.sources = [...check.sources, { ...source, level: 'published' }];
+  check.level = 'published';
+}
+
 /** An exact comparison (counts, df, labels), asserted and recorded. */
 export function same(quantity: string, got: number | string, want: number | string) {
   recordComparison(quantity, got, want, 0, got === want);

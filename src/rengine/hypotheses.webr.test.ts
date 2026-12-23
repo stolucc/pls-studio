@@ -26,7 +26,7 @@ import {
   type HypResult,
 } from './hypotheses';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
@@ -264,6 +264,11 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
   });
 
   it('Table 2: H0 against Hu, BF0u = .001', async () => {
+    cite({
+      label:
+        'Hoijtink, H., Mulder, J., van Lissa, C., & Gu, X. (2019). A tutorial on testing hypotheses using the Bayes factor. Psychological Methods 24(5), 539–556, Tables 2–6',
+      url: 'https://doi.org/10.1037/met0000201',
+    });
     const r = await run('group1 = group2 = group3');
     expect(r.estimates.map((e) => e.label)).toEqual(['group1', 'group2', 'group3']);
     at('mean 1', r.estimates[0].est, 1.88, 1e-9);
@@ -275,6 +280,11 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
   }, 600_000);
 
   it('Table 3: the pairwise equalities, Hu1 best (BF 3.216, PMPb .754)', async () => {
+    cite({
+      label:
+        'Hoijtink, H., Mulder, J., van Lissa, C., & Gu, X. (2019). A tutorial on testing hypotheses using the Bayes factor. Psychological Methods 24(5), 539–556, Tables 2–6',
+      url: 'https://doi.org/10.1037/met0000201',
+    });
     const r = await run(
       'group1 = group2 = group3\ngroup1 = group2\ngroup1 = group3\ngroup2 = group3',
     );
@@ -296,6 +306,11 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
   }, 600_000);
 
   it('Table 4: two outliers (9 and 10) in group 3, BF0u = .921', async () => {
+    cite({
+      label:
+        'Hoijtink, H., Mulder, J., van Lissa, C., & Gu, X. (2019). A tutorial on testing hypotheses using the Bayes factor. Psychological Methods 24(5), 539–556, Tables 2–6',
+      url: 'https://doi.org/10.1037/met0000201',
+    });
     const r = await run('group1 = group2 = group3', {}, monin([9, 10]));
     at('fit', r.bain!.fit[0], 0.009);
     at('complexity', r.bain!.com[0], 0.009);
@@ -304,6 +319,11 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
   }, 600_000);
 
   it('Table 5: informative hypotheses, H3 best (BF 6.433, PMPb .769); the inequality parts sampled', async () => {
+    cite({
+      label:
+        'Hoijtink, H., Mulder, J., van Lissa, C., & Gu, X. (2019). A tutorial on testing hypotheses using the Bayes factor. Psychological Methods 24(5), 539–556, Tables 2–6',
+      url: 'https://doi.org/10.1037/met0000201',
+    });
     const r = await run(
       'group1 > group2 > group3\ngroup1 > group2 = group3\ngroup1 = group2 > group3',
     );
@@ -368,6 +388,11 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
   }, 600_000);
 
   it('Table 6: for inequalities only, the fraction does not change the Bayes factor', async () => {
+    cite({
+      label:
+        'Hoijtink, H., Mulder, J., van Lissa, C., & Gu, X. (2019). A tutorial on testing hypotheses using the Bayes factor. Psychological Methods 24(5), 539–556, Tables 2–6',
+      url: 'https://doi.org/10.1037/met0000201',
+    });
     const bfs = await Promise.all(
       [1, 2, 3].map(
         async (fraction) => (await run('group1 > group2 > group3', { fraction })).bain!.bfc[0],
