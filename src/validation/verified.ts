@@ -2875,6 +2875,35 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'The app’s default is Hedges’ large-sample variance (metafor’s default).',
   },
+  'meta:categorical': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21, the tutoring studies (Tables 21.2–21.4, 21.9–21.11): fixed effect, subgroup means 0.3241 and 0.6111, Z for B − A 3.6691, Q between 13.4626, Q within 12.9745 (df 8); τ² pooled over the subgroups (DerSimonian–Laird) 0.0097, means 0.3247 and 0.6083, Z* 2.7986, Q* between 7.8324, R² 67%, to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'τ² pooled over the subgroups (the meta-regression, metafor’s default and Borenstein et al.’s recommendation with few studies per subgroup) or a separate τ² in each subgroup (Borenstein et al. 2021, ch. 21): both offered.',
+  },
+  'meta:subgroupTau2:separate': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21, Tables 21.5–21.7: τ² 0.0164 and 0.0022, subgroup means 0.3245 (SE 0.0799) and 0.6100 (0.0611), Z* for B − A 2.8381 (p 0.0045), Q* between 8.0547, combined 0.5047 (SE 0.0485), each study weighted with its subgroup’s τ², to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+  },
+  'meta:measure:GEN:sei': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21: the tutoring studies entered as Hedges’ g with the standard error √V (Figure 21.1), reproducing the book’s fixed-effect and random-effects subgroup results to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+  },
   'meta:measure:ZCOR': {
     verified: [
       {

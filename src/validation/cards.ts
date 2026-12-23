@@ -843,7 +843,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:GEN:sei': {
     title: 'Effect sizes given with their standard errors',
-    features: ['rengine/meta::standard errors, odds ratios'],
+    features: ['rengine/meta::standard errors, odds ratios', 'rengine/borenstein::chapter 21'],
   },
   'meta:measure:SMD': {
     title: 'Standardised mean differences (Hedges’ g)',
@@ -968,7 +968,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:categorical': {
     title: 'Categorical moderators (factor dummies)',
-    features: ['rengine/meta::categorical moderator'],
+    features: ['rengine/meta::categorical moderator', 'rengine/borenstein::chapter 21'],
+  },
+  'meta:subgroupTau2:separate': {
+    title: 'Subgroups, each with its own τ² (Borenstein et al. 2021, ch. 21)',
+    features: ['rengine/borenstein::chapter 21'],
   },
   'meta:threelevel': {
     title: 'Three-level model (rma.mv)',

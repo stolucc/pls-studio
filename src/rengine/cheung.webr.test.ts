@@ -184,7 +184,7 @@ it('Cheung (2015): the Meta-analysis card with metaSEM’s options repeats meta(
   near('Cheung Jaramillo05 τ²', r.heterogeneity.tau2!, 0.01703, 5e-6);
   near('Cheung Jaramillo05 τ² SE', r.heterogeneity.tau2se!, 0.00414, 5e-6);
   near('Cheung Jaramillo05 Q', r.Q!, 339.4, 0.05);
-  near('Cheung Jaramillo05 −2 log likelihood', -2 * r.fit.logLik, -55.44, 0.005);
+  near('Cheung Jaramillo05 −2 log likelihood', -2 * r.fit!.logLik, -55.44, 0.005);
   near(
     'Cheung Jaramillo05 τ² interval low (likelihood-based)',
     r.heterogeneity.ci!.tau2!.ciLow,

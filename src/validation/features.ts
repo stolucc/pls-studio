@@ -959,7 +959,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/borenstein': {
     title:
-      'Borenstein et al. (2009), chapter 4: mean differences and Hedges’ g by the textbook formulas',
+      'Borenstein et al. (2009, 2021): Hedges’ g by the textbook formulas (ch. 4), the worked examples (ch. 14) and subgroup analyses under three models (ch. 21)',
     method: 'Meta-analysis',
     level: 'published',
     packages: ['metafor'],

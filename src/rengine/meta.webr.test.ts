@@ -93,7 +93,7 @@ function compare(label: string, r: MetaResult, t: RefModel, tol: number) {
   });
   rel(`${label}: Q`, r.Q, t.Q);
   rel(`${label}: Q p`, r.Qp, t.Qp);
-  rel(`${label}: log-likelihood`, r.fit.logLik, t.logLik);
+  rel(`${label}: log-likelihood`, r.fit!.logLik, t.logLik);
   const h = r.heterogeneity;
   if (t.tau2 !== undefined) rel(`${label}: tau²`, h.tau2, t.tau2);
   if (t.tau2se !== undefined) rel(`${label}: SE of tau²`, h.tau2se, t.tau2se);

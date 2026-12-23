@@ -1365,7 +1365,7 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
   const i2 = m0.heterogeneity.I2 as number[];
   near('Cheung I²(3) (%)', i2[0], 58.39, 0.006);
   near('Cheung I²(2) (%)', i2[1], 15.68, 0.006);
-  near('Cheung −2LL', -2 * m0.fit.logLik, 25.8, 0.05);
+  near('Cheung −2LL', -2 * m0.fit!.logLik, 25.8, 0.05);
   const m1 = await metaR(d, { ...base, moderators: ['Type2'] });
   near('Cheung Model 1 intercept', m1.coefs[0].est, -0.00661, 1e-5);
   near('Cheung Model 1 intercept SE', m1.coefs[0].se, 0.03711, 1e-5);
