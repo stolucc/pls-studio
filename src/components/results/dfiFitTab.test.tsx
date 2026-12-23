@@ -84,9 +84,11 @@ const options: DfiArgs = {
   estimator: '',
   scale: 'normal',
   mad: [0.038, 0.05, 0.06],
+  rule: 'package',
 };
 const result: DfiResult = {
   fn: 'cfaHB',
+  rule: 'package',
   reps: 500,
   n: 301,
   estimator: null,

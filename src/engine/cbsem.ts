@@ -98,6 +98,12 @@ export interface CbFit {
   /** EQS's normal-theory RLS χ²: the GLS fit function at the ML estimates (Browne 1974), with its p (ML, complete continuous data). */
   rlsChisq?: number;
   rlsP?: number;
+  /**
+   * Savalei & Bentler's (2009) residual-based χ² for the two-stage approach to missing values (normal theory; with
+   * auxiliary variables their Eq. 14), with its p. Plain two-stage ML only.
+   */
+  tsResChisq?: number;
+  tsResP?: number;
   /** EQS's AIC = χ² − 2 df and CAIC = χ² − (ln N + 1) df, for the model and the independence model. */
   eqsAic?: number;
   eqsCaic?: number;

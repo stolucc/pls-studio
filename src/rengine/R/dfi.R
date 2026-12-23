@@ -25,6 +25,42 @@
   "DDDFI"
 )
 .ps_dfi_with_data <- c("likertOne", "likertHB", "nnorOne", "nnorHB")
+# The functions whose simulated distributions are levels set against the correct model (<index>_L0, _L1, ...),
+# on which the McNeish & Wolf (2023) 95/5-then-90/10 rule can be read (hier1HB and hier2 use it already).
+.ps_dfi_mw_fns <- c("cfaOne", "cfaHB", "catOne", "catHB", "likertOne", "likertHB", "nnorOne", "nnorHB")
+
+#' The McNeish & Wolf (2023) rule as R lines of the script: per index and level, the value that classifies 95% of
+#' the misspecified replications while misclassifying at most 5% of the correct ones (95/5); where none does, the
+#' same at 90% and 10% (90/10, filled only there, "--" otherwise); "NONE" where neither separates. The value is
+#' the misspecified distribution's quantile rounded to three decimals, as dynamic's hier1HB and hier2 report it.
+ps_dfi_mw_lines <- function() {
+  c(
+    "# Cutoffs by McNeish & Wolf's (2023) rule: 95% of misspecified models classified while at most 5% of",
+    "# correct ones are misclassified (95/5); where no value does, 90% and 10% (90/10); otherwise NONE.",
+    "mw_cutoff <- function(correct, misspec, high_good, p) {",
+    "  m <- stats::quantile(misspec, if (high_good) 1 - p else p, names = FALSE)",
+    "  t <- stats::quantile(correct, if (high_good) p else 1 - p, names = FALSE)",
+    "  separates <- if (high_good) t > m else t < m",
+    "  if (separates) format(round(m, 3), nsmall = 3) else \"NONE\"",
+    "}",
+    "sims <- unclass(dfi)$data",
+    "indices <- intersect(c(\"SRMR\", \"RMSEA\", \"CFI\"), sub(\"_L[0-9]+$\", \"\", names(sims)))",
+    "levels <- sort(unique(as.integer(sub(\"^.*_L\", \"\", grep(\"_L[1-9][0-9]*$\", names(sims), value = TRUE)))))",
+    "mw <- NULL",
+    "for (k in levels) {",
+    "  strict <- vapply(indices, function(ix) {",
+    "    mw_cutoff(sims[[paste0(ix, \"_L0\")]], sims[[paste0(ix, \"_L\", k)]], ix == \"CFI\", 0.05)",
+    "  }, \"\")",
+    "  lenient <- vapply(indices, function(ix) {",
+    "    if (strict[[ix]] != \"NONE\") return(\"--\")",
+    "    mw_cutoff(sims[[paste0(ix, \"_L0\")]], sims[[paste0(ix, \"_L\", k)]], ix == \"CFI\", 0.10)",
+    "  }, \"\")",
+    "  mw <- rbind(mw, strict, lenient)",
+    "  rownames(mw)[nrow(mw) - 1:0] <- paste0(\"Level \", k, c(\": 95/5\", \": 90/10\"))",
+    "}",
+    "colnames(mw) <- indices"
+  )
+}
 .ps_dfi_estimators <- c("ML", "MLR", "MLM", "MLMV", "WLSMV", "ULSMV", "DWLS", "WLS", "ULS", "GLS")
 
 #' A table as dynamic prints it: row and column names and character cells (its
@@ -116,6 +152,13 @@ ps_dfi <- function(req_json, export = FALSE) {
       fn, est
     ))
   }
+  rule <- o[["rule", exact = TRUE]] %||% "package"
+  if (!(is.character(rule) && length(rule) == 1 && rule %in% c("package", "mw2023"))) {
+    stop("Invalid cutoff rule in the request.")
+  }
+  if (rule == "mw2023" && !fn %in% .ps_dfi_mw_fns) {
+    stop(sprintf("The McNeish & Wolf (2023) cutoff rule is read off levels set against the correct model; dynamic::%s gives other tables (hier1HB and hier2 use that rule already).", fn))
+  }
   mad <- o[["mad", exact = TRUE]]
   if (!is.null(mad)) {
     mad <- vapply(as.list(unlist(mad)), function(v) ps_number(v, "mean absolute discrepancy"), 0)
@@ -165,10 +208,15 @@ ps_dfi <- function(req_json, export = FALSE) {
     ),
     "# distributions, correctly specified and under graded misspecifications, with its own fixed seeds.",
     sprintf("dfi <- dynamic::%s(%s)", fn, paste(args, collapse = ", ")),
-    "printed <- capture.output(print(dfi))"
+    "printed <- capture.output(print(dfi))",
+    if (rule == "mw2023") ps_dfi_mw_lines()
   )
   if (export) {
-    return(ps_script(sprintf("Dynamic fit index cutoffs: dynamic::%s, %s", fn, if (fn == "equivTest") "equivalence testing" else sprintf("%d replications", reps)), c("lavaan", "dynamic"), b$inputs, body, "print(dfi)"))
+    return(ps_script(
+      sprintf("Dynamic fit index cutoffs: dynamic::%s, %s", fn, if (fn == "equivTest") "equivalence testing" else sprintf("%d replications", reps)),
+      c("lavaan", "dynamic"), b$inputs, body,
+      c("print(dfi)", if (rule == "mw2023") "print(noquote(mw))")
+    ))
   }
   # dynamic stops on a standardised loading or correlation of 1 or above with advice about decimals in the model
   # statement; say what usually causes it in a model drawn here.
@@ -205,7 +253,9 @@ ps_dfi <- function(req_json, export = FALSE) {
     n = unname(lavaan::lavInspect(env$fit, "nobs")),
     estimator = if (!is.null(r$estimator)) as.character(r$estimator) else if (!is.null(est)) est else NULL,
     scale = if (fn == "DDDFI") scale else NULL,
-    cutoffs = ps_dfi_table(r$cutoffs),
+    rule = rule,
+    # (the rule's table in place of the package's; the package's printed output keeps its own)
+    cutoffs = ps_dfi_table(if (rule == "mw2023") env$mw else r$cutoffs),
     fit = ps_dfi_table(r$fit),
     data = ps_dfi_columns(dist),
     equiv = if (fn == "equivTest") {

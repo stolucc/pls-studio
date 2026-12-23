@@ -1904,8 +1904,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, p. 576: the kelp-forest model of Byrnes et al. (2011) with a random intercept per site by nlme’s lme, C(10) = 15.64, P = 0.11 (n = 253), from the article’s Supporting Information data; lme4 (Kenward–Roger degrees of freedom) gives 15.567 (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Shipley (2009), Ecology 90(2), 363-368, Tables 2 and 3 (the simulated data of Fig. 3, piecewiseSEM’s shipley; trees nested in sites, lme for the normal variables and glmer for survival): the null probabilities .9373 and .3837 of the correct model’s normal claims and .4026 and .000014 of the incorrect model’s (added 2026-12-23)',
+        test: 'src/rengine/shipley2009.webr.test.ts',
+      },
     ],
-    alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
+    alternatives:
+      'lme4 (lmer / glmer, the default) or nlme (lme for normal outcomes; binary and count outcomes by glmer). Two options were missing and were added: a grouping column nested in the first (random intercepts site/tree), and nlme together with binary or count outcomes (fitted by glmer, as Shipley does; the card used to refuse). The binomial claims (printed .2800, .9839, .1890) and Fisher’s C (9.53, p .66; 31.75 for the incorrect model) are not reproduced: today’s glmer gives .304, .316, .117 and C 11.56 (32.60), most likely the 2009 lme4 approximation. The paper prints .9839 for (X2, X4) | {X1, X3} as well, the value of the next row; the claim’s test gives .767.',
   },
   'apim:indistinguishable': {
     verified: [
@@ -2011,6 +2017,49 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
+  },
+  'dynamicfit:cfaOne': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2023), Behavior Research Methods 55, Table 1 (Catalino & Boulton’s one-factor model, loadings .67 .72 .63 .77 .66 .51, N = 240): on data whose correlations are exactly those the loadings imply, the card with the paper’s rule gives SRMR / RMSEA / CFI .032 / .057 / .985 at Level 1 (90/10: no 95/5 cutoff), .037 / .083 / .972 at Level 2 and .050 / .125 / .938 at Level 3, all three rows as printed to two decimals; the fitted model gives the same table as dynamic::cfaOne on the loadings typed in (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2023.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
+  },
+  'dynamicfit:DDDFI': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5), Example 1 (Table 2, Supplemental Chapter F: seven items of Field’s anxiety questionnaire, N = 2571, as two equivalent models): both fit as printed (χ²(13) = 66.77, RMSEA .040, CFI .986) and the card gives the Close, Fair and Mediocre CFI / RMSEA cutoffs .990 / .035, .979 / .050, .972 / .059 (Model 1a) and .988 / .035, .980 / .048, .970 / .058 (Model 1b), within the paper’s .002 Monte Carlo error of Table 2; on data with the file’s covariance matrix, cell for cell the table of dynamic::DDDFI on SAQ8.sav itself (desktop R) (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2024.webr.test.ts',
+      },
+      {
+        citation:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5), Example 2 (Table 3: the BDI-II, 21 items, N = 1040, García-Batista et al. 2018 data, MLR with non-normal simulation, the package default of 250 replications): one- and two-factor models fit as printed (robust RMSEA .058 / .050, CFI .886 / .915) and the card gives the three levels’ RMSEA / CFI cutoffs within .006 of Table 3, cell for cell the table of dynamic::DDDFI on the same data (desktop R) (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2024.webr.test.ts',
+      },
+    ],
+  },
+  'dynamicfit:hier1HB': {
+    verified: [
+      {
+        citation:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1), Table 1 (Reynolds & Keith’s WISC-V model: a general factor over five first-order factors, item 7 loading directly on it, N = 2200): on data whose correlations are exactly those the published standardised estimates imply, the card gives the four measurement levels SRMR / RMSEA / CFI .032 / .034 / .985, .036 / .045 / .978, .038 / .054 / .974, .039 / .066 / .968 (printed .032 / .035 / .984, .036 / .045 / .979, .038 / .054 / .974, .039 / .066 / .967: within the Monte Carlo error of 500 replications) and cross-loadings .41, .486, .413, .34 (printed .41, .49, .41, .34), the same table as dynamic::hier1HB on the hand-written lavaan fit, in desktop R. The model needed items loading directly on a higher-order factor, added for it (added 2026-12-23)',
+        test: 'src/rengine/mcneishManapat2024.webr.test.ts',
+      },
+    ],
+  },
+  'dynamicfit:hier2': {
+    verified: [
+      {
+        citation:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1), Table 1 (Reynolds & Keith’s WISC-V model: a general factor over five first-order factors, item 7 loading directly on it, N = 2200): on data whose correlations are exactly those the published standardised estimates imply, the card gives the two structural levels .024 / .024 / .992 and .030 / .032 / .986 (printed .024 / .023 / .992 and .030 / .033 / .986), the same table as dynamic::hier2 on the hand-written lavaan fit, in desktop R (added 2026-12-23)',
+        test: 'src/rengine/mcneishManapat2024.webr.test.ts',
+      },
+    ],
   },
   'dynamicfit:cfaHB': {
     verified: [
@@ -2602,6 +2651,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The app uses exact Welch df and the exact studentized-range quantile; the paper rounds df to an integer and reads q from a table.',
   },
+  'meta:pi:simple': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 17, p. 121 and Figure 17.1: the interval from the parameters, M ± 1.96T, −0.02 to 0.74 for the worked example of Hedges’ g (M 0.358, T² 0.037), to the printed 2 decimals (added 2026-12-23)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+  },
   'meta:pi:riley': {
     verified: [
       {
@@ -2958,6 +3016,50 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
+  },
+  'cmb:vif': {
+    verified: [
+      {
+        citation:
+          'Kock (2015), International Journal of e-Collaboration 11(4), 1-10, Tables 3 and 4 (two simulated datasets of 300 cases, without and with common method bias): the full-collinearity VIFs 1.541, 1.472, 1.739 and 2.619, 2.347, 3.720, from data with the latent-variable correlations of Table 3 (the paper’s data are not published) (added 2026-12-23)',
+        test: 'src/rengine/kock2015.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Kock’s threshold 3.3 is the card’s (red; amber above 3). The check covers the VIF computation from the scores; the paper’s own scores come from WarpPLS, whose algorithms the card does not reproduce.',
+  },
+  'meta:influence': {
+    verified: [
+      {
+        citation:
+          'Viechtbauer & Cheung (2010), Research Synthesis Methods 1(2), 112-125, sec. 5.1 (the BCG trials of Table I, log relative risk, latitude and year centred, DerSimonian-Laird τ²): τ² .0790, QE 28.33, the coefficients and their intervals; h, studentized deleted residual and Cook’s distance of studies 4, 7 and 13 (.82, -1.51, 9.64; .07, -2.65, .41; .15, 2.06, .59), their τ² reductions 14.50%, 43.24%, 26.18%, and DFBETAS of study 4 (-0.87, -2.86, -2.47) (added 2026-12-23)',
+        test: 'src/rengine/viechtbauerCheung.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
+  },
+  'model:plsApproach:GSCA': {
+    verified: [
+      {
+        citation:
+          'Hwang & Takane (2014), Generalized Structured Component Analysis, sec. 2.4 (the ACSI model, N = 774, from the correlations of Table 2.1): every weight and loading of Table 2.2, the nine paths of Table 2.4, R² of Table 2.3, and FIT .67, AFIT .67, FITM .80, FITS .38, GFI .99, SRMR .07, within 0.015 (the printed correlations have two decimals) (added 2026-12-23)',
+        test: 'src/rengine/hwangTakane.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book’s FIT, AFIT, FITM, FITS, GFI and SRMR were missing from the app and were added from its sec. 2.3 (GSCA runs only). Its GFI and SRMR use the covariance matrix GSCA implies with uncorrelated residuals and the correlation residuals; they differ from the composite-model SRMR, d_ULS and d_G (Dijkstra & Henseler) the app shows for every PLS approach, and from cSEM’s assess() GFI (0.69 here against the book’s 0.99).',
+  },
+  'builtin:mcci': {
+    verified: [
+      {
+        citation:
+          'Preacher & Selig (2012), Communication Methods and Measures 6(2), 77-98, Tables 2 and 3 (Tal-Or et al., 2010, Study 2): 20,000 draws; a1b1 95% CI [0.004, 0.423] and the total indirect effect a1b1 + a2b2 [0.109, 0.716], within Monte Carlo error (added 2026-12-23)',
+        test: 'src/engine/preacherSelig.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper draws the coefficients independently (their covariances were negligible); the app draws them jointly from the full covariance matrix, which reduces to the same computation when it is diagonal.',
   },
   'model:missing:fiml': {
     verified: [

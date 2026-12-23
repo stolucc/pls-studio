@@ -32,6 +32,23 @@ export const DFI_FUNCTIONS = [
 ] as const;
 export type DfiFn = (typeof DFI_FUNCTIONS)[number];
 export type DfiScale = 'normal' | 'nonnormal' | 'categorical';
+/**
+ * How cutoffs are read off the simulated distributions: 'package' = dynamic 1.1's own rule (95% specificity
+ * fixed, the sensitivity lowered until a value separates, and reported); 'mw2023' = McNeish & Wolf's (2023):
+ * 95% sensitivity with at most 5% misclassified correct models, relaxed to 90/10, otherwise none.
+ */
+export type DfiRule = 'package' | 'mw2023';
+/** The functions whose tables the McNeish & Wolf (2023) rule can be read off (hier1HB and hier2 use it already). */
+export const DFI_MW_FUNCTIONS: readonly DfiFn[] = [
+  'cfaOne',
+  'cfaHB',
+  'catOne',
+  'catHB',
+  'likertOne',
+  'likertHB',
+  'nnorOne',
+  'nnorHB',
+];
 /** Estimators dynamic lets the simulations use (the package's own default when ''). */
 export const DFI_ESTIMATORS = [
   'ML',
@@ -57,6 +74,8 @@ export interface DfiArgs {
   scale: DfiScale;
   /** DDDFI: the mean absolute discrepancies tested (the package's default: .038, .05, .06). */
   mad: number[];
+  /** The cutoff rule (DFI_MW_FUNCTIONS only; the others use their package's own). */
+  rule: DfiRule;
 }
 
 /** A table as the package prints it: row names, column names and character cells. */
@@ -72,6 +91,8 @@ export interface DfiResult {
   n: number;
   estimator: string | null;
   scale: DfiScale | null;
+  /** The rule the cutoffs were read by. */
+  rule: DfiRule;
   /** The DFI cutoffs (every function but equivTest). */
   cutoffs: DfiTable | null;
   /** The package's "Empirical fit indices" row, as it prints it. */
@@ -94,6 +115,7 @@ const req = (c: CbCall, a: DfiArgs) =>
       ...(a.estimator ? { estimator: a.estimator } : {}),
       scale: a.scale,
       ...(a.fn === 'DDDFI' && a.mad.length ? { mad: a.mad } : {}),
+      ...(a.rule === 'mw2023' && DFI_MW_FUNCTIONS.includes(a.fn) ? { rule: a.rule } : {}),
     },
   });
 
@@ -123,6 +145,7 @@ export function parseDfiOutput(r: Record<string, any>): DfiResult {
     estimator: typeof r.estimator === 'string' ? r.estimator : null,
     scale:
       r.scale === 'nonnormal' || r.scale === 'categorical' || r.scale === 'normal' ? r.scale : null,
+    rule: r.rule === 'mw2023' ? 'mw2023' : 'package',
     cutoffs: table(r.cutoffs),
     fit: table(r.fit),
     data: names.length ? { names, cols } : null,

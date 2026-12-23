@@ -131,6 +131,19 @@ export function parsePlsOutput(raw: Record<string, any>): PlsResultR {
     htmt: nmat(raw.htmt),
     htmt2: nmat(raw.htmt2),
     fit: { estimated: disc(raw.fit?.estimated), saturated: disc(raw.fit?.saturated) },
+    ...(raw.gscaFit
+      ? {
+          gscaFit: {
+            fit: num(raw.gscaFit.fit),
+            afit: num(raw.gscaFit.afit),
+            fitm: num(raw.gscaFit.fitm),
+            fits: num(raw.gscaFit.fits),
+            gfi: num(raw.gscaFit.gfi),
+            srmr: num(raw.gscaFit.srmr),
+            npar: num(raw.gscaFit.npar),
+          },
+        }
+      : {}),
     consistent: !!raw.consistent,
     types: rStrings(raw.types) as PlsResult['types'],
     moderations: objects(raw.moderations),

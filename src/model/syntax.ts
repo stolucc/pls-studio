@@ -380,16 +380,29 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
   for (const c of constructs) {
     const comps = c.indicators.filter((i) => byName.has(i));
     if (comps.length) {
-      if (comps.length !== c.indicators.length)
+      // Items beside the factors (G =~ F1 + F2 + y7) load on it directly when they are items of its components.
+      const items = c.indicators.filter((i) => !byName.has(i));
+      const ofComponents = new Set(comps.flatMap((n) => byName.get(n)!.indicators));
+      const direct = items.filter((i) => ofComponents.has(i));
+      if (direct.length < items.length)
         warn(
-          `${c.name} mixes factors and indicators; only the factors are kept as its components.`,
+          `${c.name} mixes factors and indicators: only the factors and their own items (loading on it directly) are kept.`,
         );
+      if (direct.length) c.directItems = direct;
       c.components = comps.map((n) => byName.get(n)!.id);
       c.indicators = [];
       // Component loadings held at values (a latent curve of factors: i =~ 1*f1 + 1*f2 + 1*f3; s =~ 0*f1 + 1*f2 + 2*f3).
       const held = Object.entries(c.fixedLoadings ?? {}).filter(([n]) => comps.includes(n));
       if (held.length)
         c.componentLoadings = Object.fromEntries(held.map(([n, v]) => [byName.get(n)!.id, v]));
+      if (
+        [...Object.keys(c.fixedLoadings ?? {}), ...Object.keys(c.loadingLabels ?? {})].some((n) =>
+          direct.includes(n),
+        )
+      )
+        warn(
+          `${c.name}: values and labels on its direct item loadings are not kept (they are estimated).`,
+        );
       delete c.fixedLoadings;
       if (Object.keys(c.loadingLabels ?? {}).some((n) => comps.includes(n)))
         warn(`${c.name}: labels on the loadings of its components are not kept.`);
@@ -869,6 +882,8 @@ export function toMplus(
         else if (k === 0 && (c.markerFree || c.scaling === 'variance')) value = '*';
         return `${lvName(byId.get(id)!)}${value}`;
       });
+      // Items of its components loading on it directly as well (free).
+      for (const i of c.directItems ?? []) terms.push(`${nm(i)}*`);
       lines.push(`${nm(c.name)} BY ${terms.join(' ')};`);
       if (c.scaling === 'variance') lines.push(`${nm(c.name)}@1;`);
       continue;

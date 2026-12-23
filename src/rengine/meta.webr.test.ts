@@ -188,6 +188,7 @@ describe('meta-analysis (metafor)', () => {
       iterated(`study ${i + 1} tau² without`, s.tau2del, inf.tau2del[i]);
       iterated(`study ${i + 1} hat`, s.hat, inf.hat[i]);
       same(`study ${i + 1} influential`, String(s.influential), String(inf.influential[i]));
+      iterated(`study ${i + 1} DFBETAS`, s.dfbetas![0], inf.dfbetas[i]);
     });
     const loo = ref.bcg.re.leaveOneOut;
     r.leaveOneOut!.forEach((s, i) => {

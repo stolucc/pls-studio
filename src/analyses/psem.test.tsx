@@ -109,9 +109,16 @@ describe('the Piecewise SEM card', () => {
     );
     expect(psem.blocked({ ...o, group: 'nope' }, ctx())).toBe('Not in the data: nope.');
     expect(psem.blocked({ ...o, group: 'site', mixed: 'nlme' }, ctx())).toBeNull();
+    // (nlme with a count outcome: lme for the normal ones, glmer for the count, as Shipley 2009)
     expect(
       psem.blocked({ ...o, group: 'site', mixed: 'nlme', families: { rich: 'poisson' } }, ctx()),
-    ).toBe('nlme’s lme fits normal outcomes only: choose lme4 for binary or count outcomes.');
+    ).toBeNull();
+    expect(psem.blocked({ ...o, group: 'site', group2: 'site' }, ctx())).toBe(
+      'The nested grouping column must be another column that is not a variable of the model.',
+    );
+    expect(psem.blocked({ ...o, group: 'site', group2: 'age' }, ctx())).toBe(
+      'The nested grouping column must be another column that is not a variable of the model.',
+    );
     // (without a grouping column the package is not used)
     expect(psem.blocked({ ...o, mixed: 'nlme', families: { rich: 'poisson' } }, ctx())).toBeNull();
     expect(psem.blocked(o, ctx(model({ paths: [] })))).toContain('Draw paths');

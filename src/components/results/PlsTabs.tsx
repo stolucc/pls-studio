@@ -23,7 +23,7 @@ import { IpmaTab } from './IpmaTab';
 import { LoadingTriage } from './LoadingTriage';
 import { FitHelpTip, withFitHelp } from './FitHelpTip';
 import { PlsNegativeLoadings } from './NegativeLoadingNote';
-import { PLS_FIT_ROWS } from '../../reporting/fitHelp';
+import { GSCA_FIT_ROWS, PLS_FIT_ROWS } from '../../reporting/fitHelp';
 import {
   MediationNeedsBoot,
   MediationReport,
@@ -618,6 +618,40 @@ function Fit({ pls, test }: { pls: PlsResult; test: FitTestResult | null }) {
             .
           </>
         )}
+      </div>
+      <GscaFitTable pls={pls} />
+    </>
+  );
+}
+
+/** GSCA's own fit measures (Hwang & Takane 2014), under the discrepancies. */
+function GscaFitTable({ pls }: { pls: PlsResult }) {
+  const g = pls.gscaFit;
+  if (!g) return null;
+  const rows: Row[] = [
+    [c('FIT'), c(g.fit, '', 4)],
+    [c('AFIT'), c(g.afit, '', 4)],
+    [c('FITM'), c(g.fitm, '', 4)],
+    [c('FITS'), c(g.fits, '', 4)],
+    [c('GFI (ULS)'), c(g.gfi, '', 4)],
+    [c('SRMR (correlation residuals)'), c(g.srmr, '', 4)],
+  ];
+  return (
+    <>
+      <div className="tables">
+        <Table
+          title="GSCA fit (Hwang & Takane)"
+          file="fit-gsca"
+          columns={['Measure', 'Value']}
+          rows={withFitHelp(rows, GSCA_FIT_ROWS)}
+        />
+      </div>
+      <div className="table-note">
+        Generalized structured component analysis’s own measures (Hwang &amp; Takane 2014, sec.
+        2.3): FIT is the share of the variance of the indicators and components explained, FITM and
+        FITS its measurement and structural parts, AFIT FIT adjusted for {g.npar} free parameters.
+        GFI and SRMR compare the sample correlations with those the GSCA estimates imply
+        (uncorrelated residuals), not with the composite model’s as in the tables above.
       </div>
     </>
   );

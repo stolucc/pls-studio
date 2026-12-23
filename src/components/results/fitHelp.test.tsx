@@ -16,6 +16,7 @@ import {
   DYNAMIC_TEXT,
   FIT_HELP,
   PLS_FIT_ROWS,
+  GSCA_FIT_ROWS,
   type FitHelpId,
 } from '../../reporting/fitHelp';
 import { useStore } from '../../store';
@@ -55,6 +56,8 @@ const fit: CbFit = {
   srmrNoMean: 0.06,
   rlsChisq: 79.1,
   rlsP: 0,
+  tsResChisq: 74.2,
+  tsResP: 0,
   eqsAic: 12.3,
   eqsCaic: -40.2,
   eqsBaselineAic: 700.1,
@@ -172,6 +175,7 @@ describe('the help text', () => {
     const used = new Set<FitHelpId>([
       ...Object.values(CB_FIT_ROWS),
       ...Object.values(PLS_FIT_ROWS),
+      ...Object.values(GSCA_FIT_ROWS),
       'plsTest',
       'groupChisq',
     ]);

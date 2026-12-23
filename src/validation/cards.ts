@@ -689,7 +689,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cmb: {},
   'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
-  'cmb:vif': { title: 'Full-collinearity VIFs (Kock)', examples: ['seminr-corprep-cmb'] },
+  'cmb:vif': {
+    title: 'Full-collinearity VIFs (Kock)',
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/kock2015'],
+  },
   methodvariance: {},
   'methodvariance:marker': {
     title: 'Correlational marker (Lindell & Whitney)',
@@ -927,8 +931,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:pi:simple': {
     title: 'Prediction interval as the true effects’ range, μ ± z·τ (Raudenbush 2009)',
-    features: ['rengine/raudenbush::random-effects model by REML'],
-    note: 'Not yet independently verified: equals μ ± 1.96τ from the app’s own μ and τ² (metafor predtype "simple"); the printed range in Raudenbush (2009) is still to be checked.',
+    features: [
+      'rengine/raudenbush::random-effects model by REML',
+      'rengine/borenstein::chapter 14',
+    ],
+    note: 'μ ± 1.96τ from the estimates (metafor predtype "simple"); against Borenstein et al. (2021), chapter 17 (Figure 17.1).',
   },
   'meta:sjstart:HE': {
     title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',
@@ -1014,7 +1021,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',
-    features: ['rengine/meta::random-effects model of dat.bcg'],
+    features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/viechtbauerCheung'],
   },
   roc: ex('proc-asah'),
   'roc:ci:delong': {
@@ -1123,6 +1130,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'psem:mixed:nlme': {
     title: 'Random intercepts by nlme’s lme',
     features: [
+      'rengine/shipley2009',
       'rengine/psem::random intercepts per site by nlme',
       'rengine/textbook::Lefcheck (2016)',
     ],
@@ -1325,7 +1333,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
   dynamicfit: {},
-  'dynamicfit:cfaOne': { title: 'cfaOne', examples: ['dynamic-hs-cfaone'] },
+  'dynamicfit:cfaOne': {
+    title: 'cfaOne',
+    examples: ['dynamic-hs-cfaone'],
+    features: ['rengine/mcneishWolf2023'],
+  },
   'dynamicfit:cfaHB': {
     title: 'cfaHB',
     examples: ['dynamic-hs-cfahb'],
@@ -1339,15 +1351,21 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
   'dynamicfit:hier1HB': {
     title: 'hier1HB',
-    todo: 'dynamic::hier1HB on a second-order model with data, in desktop R with the package’s seeds. Its help page has only a manual-entry example (standardised loadings, no data), which the card does not take; on Holzinger & Swineford’s second-order model the simulated fits give lavaan non-convergence warnings, so it needs an example whose simulations run cleanly.',
+    features: ['rengine/mcneishManapat2024'],
+    note: 'At N = 2200 its simulations need 3 to 4 GB, more than R in the browser can use: the card then says to run it in desktop R.',
   },
   'dynamicfit:hier2': {
     title: 'hier2',
-    todo: 'dynamic::hier2 on a second-order model with at least four first-order factors and data, in desktop R with the package’s seeds. Its help page has only a manual-entry example (no data); hier2 refuses three first-order factors (their covariances are saturated).',
+    features: ['rengine/mcneishManapat2024'],
+    note: 'As hier1HB: large models and samples run in desktop R.',
   },
   'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
   'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },
-  'dynamicfit:DDDFI': { title: 'DDDFI', examples: ['dynamic-holzinger-dddfi'] },
+  'dynamicfit:DDDFI': {
+    title: 'DDDFI',
+    examples: ['dynamic-holzinger-dddfi'],
+    features: ['rengine/mcneishWolf2024'],
+  },
   semsens: ex('semsens-sa-aco'),
   sempower: {
     features: ['rengine/power'],
@@ -1682,7 +1700,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'PLS path modelling (the default approach)',
     features: ['rengine/pls::reproduces the reference', 'rengine/published', 'examples/rigdon2013'],
   },
-  'model:plsApproach:GSCA': { title: 'GSCA', features: ['rengine/plsx::GSCA'] },
+  'model:plsApproach:GSCA': {
+    title: 'GSCA',
+    features: ['rengine/plsx::GSCA', 'rengine/hwangTakane'],
+  },
   'model:plsApproach:PCA': { title: 'Principal components', features: ['rengine/plsx::GSCA'] },
   'model:plsApproach:unit': {
     title: 'Unit weights (sum scores)',
@@ -1978,7 +1999,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:missing:twostage': {
     title: 'Missing values: two-stage',
-    features: ['rengine/missingTwoStage::twostage'],
+    features: ['rengine/missingTwoStage::twostage', 'rengine/missingTwoStage::two-stage'],
+    note: 'Savalei & Bentler (2009) print no worked example (their evidence is a simulation). Their equations are computed without lavaan in scripts/validation/savalei_bentler2009.R: the sandwich standard errors, the scaled statistic and the residual-based statistic (added to the app from the paper, Eq. 8 / 14), without and with an auxiliary variable, agree with the app to 4 decimals. The paper does not say where the complete-data information H is evaluated; lavaan and the app use the EM covariance matrix (the model-implied one gives standard errors about 2% larger in the test data).',
   },
   'model:missing:robusttwostage': {
     title: 'Missing values: robust two-stage',
@@ -2106,7 +2128,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:mcci': {
     title: 'Built-in Monte Carlo CIs of indirect effects',
-    features: ['engine/validation::mcci_'],
+    features: ['engine/validation::mcci_', 'engine/preacherSelig'],
   },
   'builtin:jn': {
     title: 'Built-in Johnson–Neyman (conditional effects)',

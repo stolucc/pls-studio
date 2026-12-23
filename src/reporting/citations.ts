@@ -501,6 +501,22 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.1080/10705510903008238',
       }),
   },
+  hwang2014: {
+    cite: 'Hwang & Takane, 2014',
+    entry: () =>
+      art(
+        {
+          author: 'Hwang, Heungsun and Takane, Yoshio',
+          title:
+            'Generalized Structured Component Analysis: A Component-Based Approach to Structural Equation Modeling',
+          publisher: 'Chapman and Hall/CRC',
+          address: 'Boca Raton, FL',
+          year: '2014',
+          doi: '10.1201/b17872',
+        },
+        'book',
+      ),
+  },
   rubin1987: {
     cite: 'Rubin, 1987',
     entry: () =>

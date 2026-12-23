@@ -129,6 +129,8 @@ export const LAVAAN_FIT: Record<string, keyof CbFit> = {
   'srmr.nomean': 'srmrNoMean',
   'rls.chisq': 'rlsChisq',
   'rls.pvalue': 'rlsP',
+  'ts.res.chisq': 'tsResChisq',
+  'ts.res.pvalue': 'tsResP',
   'eqs.aic': 'eqsAic',
   'eqs.caic': 'eqsCaic',
   'eqs.baseline.aic': 'eqsBaselineAic',

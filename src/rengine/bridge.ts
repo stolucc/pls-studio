@@ -457,16 +457,41 @@ function reported<T>(r: T, pkg: RPackage): T {
   return r;
 }
 
+/**
+ * R in the browser ran out of memory (R's "cannot allocate vector of size …"): WebAssembly gives it a few GB at most,
+ * which a large simulation can exceed (dynamic's hierarchical cutoffs at N = 2200 need 3–4 GB). The message says
+ * where it can run instead; other errors pass unchanged.
+ */
+export function withMemoryAdvice(
+  e: unknown,
+  backend: string,
+  helper: { state: string; message?: string },
+) {
+  if (!(e instanceof Error) || !/cannot allocate vector of size/.test(e.message)) return e;
+  const where =
+    backend !== 'helper'
+      ? 'Run it in desktop R: choose Desktop R (helper) under R runs in (Model tab), with the PLS Studio Helper running'
+      : `Desktop R, which has the computer's memory, is not available (${helper.message || helper.state})`;
+  return new Error(
+    `${e.message}. R in the browser has run out of memory: it can use a few GB at most. ${where}; or make the calculation smaller (fewer replications or cases).`,
+    { cause: e },
+  );
+}
+
 export async function rCall<T>(fn: string, req: unknown, pkg: RPackage): Promise<T> {
   const h = await viaHelper(fn, req, pkg, false);
   if (h !== null) return reported(fromDesktop<T>(h), pkg);
   if (DESKTOP_ONLY.has(pkg)) throw desktopOnly(pkg, helperAdvice());
-  return reported(
-    (await withR([...R_PACKAGES[pkg]], SOURCES, (webR) =>
-      callJson(webR, `ps_call("${fn}", req)`, req),
-    )) as T,
-    pkg,
-  );
+  try {
+    return reported(
+      (await withR([...R_PACKAGES[pkg]], SOURCES, (webR) =>
+        callJson(webR, `ps_call("${fn}", req)`, req),
+      )) as T,
+      pkg,
+    );
+  } catch (e) {
+    throw withMemoryAdvice(e, useCompute.getState().backend, useHelper.getState());
+  }
 }
 
 /**

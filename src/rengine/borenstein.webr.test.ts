@@ -142,6 +142,11 @@ describe('Borenstein et al. (2021), chapter 14: the worked examples of Part 1', 
     near('PI low (t, k − 2)', pi.pooled!.piLow, -0.2525, BOOK);
     near('PI high (t, k − 2)', pi.pooled!.piHigh, 0.969, BOOK);
     expect(re.pooled!.piHigh, 'the default interval is narrower').toBeLessThan(pi.pooled!.piHigh);
+    // ch. 17, p. 121 and Figure 17.1: the interval from the parameters, M ± 1.96 T = −0.02 to 0.74 (2 decimals)
+    const simple = await metaR(d, { ...input, method: 'DL', predictionInterval: 'simple' });
+    expect(simple.predictionInterval).toBe('simple');
+    near('PI low (z, parameters)', simple.pooled!.piLow, -0.02, 0.005);
+    near('PI high (z, parameters)', simple.pooled!.piHigh, 0.74, 0.005);
     // the app's default variance (Hedges' large-sample form) moves g's variance, as the ledger says
     const ls = await metaR(d, { ...BASE, measure: 'SMD' });
     expect(ls.studies[0].vi).not.toBeCloseTo(fe.studies[0].vi, 4);

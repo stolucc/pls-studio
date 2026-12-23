@@ -54,6 +54,8 @@ export interface Construct {
   side: Side;
   /** CB-SEM higher-order construct: ids of the first-order constructs it is measured by. */
   components?: string[];
+  /** CB-SEM (lavaan) higher-order construct: indicators of its components that also load on it directly (by name). */
+  directItems?: string[];
   /** CB-SEM: loadings on components held at values (by component id); a value for the first component replaces the marker's 1 (a latent curve: 1, 1, 1 and 0, 1, 2). */
   componentLoadings?: Record<string, number>;
   /**
@@ -569,7 +571,34 @@ export function pruneFixedLoadings(model: ModelState): ModelState {
   };
 }
 
-/** Drop correlations whose constructs were deleted or whose indicators are no longer assigned. */
+/** The indicators a higher-order construct can load directly: those of its components that are first-order factors. */
+export function directItemCandidates(model: ModelState, c: Construct): string[] {
+  const comps = new Set(c.components ?? []);
+  return model.constructs
+    .filter((k) => comps.has(k.id) && k.type === 'factor' && !k.components?.length)
+    .flatMap((k) => k.indicators);
+}
+
+/** Drop direct loadings on a higher-order construct whose item is no longer an indicator of one of its components. */
+export function pruneDirectItems(model: ModelState): ModelState {
+  const stale = (c: Construct) => {
+    if (!c.directItems?.length) return false;
+    const ok = new Set(directItemCandidates(model, c));
+    return c.directItems.some((i) => !ok.has(i));
+  };
+  if (!model.constructs.some(stale)) return model;
+  return {
+    ...model,
+    constructs: model.constructs.map((c) => {
+      if (!stale(c)) return c;
+      const ok = new Set(directItemCandidates(model, c));
+      const kept = c.directItems!.filter((i) => ok.has(i));
+      const { directItems: _d, ...rest } = c;
+      return kept.length ? { ...rest, directItems: kept } : rest;
+    }),
+  };
+}
+
 /**
  * Drop direct effects on indicators whose construct or indicator is no longer in the model
  * (after a construct is deleted or an indicator unassigned).
@@ -1082,6 +1111,7 @@ function constructSpec(
     mode: c.mode,
     indicators: c.indicators,
     ...(components.length ? { components: components.map((id) => name.get(id) ?? id) } : {}),
+    ...(components.length && c.directItems?.length ? { directItems: c.directItems } : {}),
     ...(components.length && c.hocDirection === 'reflective'
       ? { hocDirection: 'reflective' as const }
       : {}),
@@ -2072,6 +2102,12 @@ export function parseModelState(m: unknown): ModelState {
         ? { components: c.components.slice(0, 100).map((x: unknown) => str(x, 64)) }
         : {}),
       ...componentLoadingsOf(c.componentLoadings, Array.isArray(c.components) ? c.components : []),
+      ...(Array.isArray(c.components) &&
+      c.components.length &&
+      Array.isArray(c.directItems) &&
+      c.directItems.length
+        ? { directItems: [...new Set(c.directItems.slice(0, 1000).map((x: unknown) => str(x)))] }
+        : {}),
       ...(c.hocDirection === 'reflective' && Array.isArray(c.components) && c.components.length
         ? { hocDirection: 'reflective' as const }
         : {}),

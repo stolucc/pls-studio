@@ -321,3 +321,29 @@ describe('Inspector markup', () => {
     }
   });
 });
+
+describe('items loading directly on a higher-order factor', () => {
+  it('are chosen among its factor components’ items and reach the lavaan request', () => {
+    useStore.getState().newProject();
+    useStore.setState({
+      model: { ...model, ordered: [] },
+      data,
+      settings: { ...DEFAULT_SETTINGS, method: 'cbsem', engine: 'r' },
+      selection: { nodes: ['G'], edges: [] },
+    });
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<Inspector />));
+    const boxes = [...host.querySelectorAll('details.direct-items label.check')];
+    // (Beta is a composite: its items are not offered)
+    expect(boxes.map((l) => l.textContent)).toEqual(['a1', 'a2', 'a3']);
+    act(() => boxes[1].querySelector('input')!.click());
+    act(() => root.unmount());
+    const m = useStore.getState().model;
+    expect(m.constructs.find((c) => c.id === 'G')!.directItems).toEqual(['a2']);
+    const req = cbRequest(data, toSpec(m), 'casewise', 'ML') as {
+      model: { constructs: { name: string; directItems?: string[] }[] };
+    };
+    expect(req.model.constructs.find((c) => c.name === 'Gamma')!.directItems).toEqual(['a2']);
+  });
+});

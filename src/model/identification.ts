@@ -114,6 +114,7 @@ function plainModel(model: ModelState): boolean {
         c.reliability === undefined &&
         !c.freeError &&
         !Object.keys(c.loadingLabels ?? {}).length &&
+        !c.directItems?.length &&
         !Object.keys(c.reliabilities ?? {}).length,
     )
   );

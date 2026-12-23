@@ -539,6 +539,8 @@ ps_meta <- function(req_json, export = FALSE) {
   }
   if (influence && !is.null(env$inf)) {
     inf <- env$inf$inf
+    # (metafor's dfbs is a list.rma, one column per coefficient)
+    dfb <- as.matrix(as.data.frame(env$inf$dfbs))
     out$influence <- lapply(seq_along(inf$rstudent), function(i) {
       list(
         label = study_labels[i],
@@ -550,7 +552,10 @@ ps_meta <- function(req_json, export = FALSE) {
         QEdel = inf$QE.del[i],
         hat = inf$hat[i],
         weight = inf$weight[i],
-        influential = isTRUE(env$inf$is.infl[i])
+        influential = isTRUE(env$inf$is.infl[i]),
+        # DFBETAS: the change in each coefficient when the study is left out, in standard errors (Viechtbauer &
+        # Cheung 2010, Eq. 20), in the order of the coefficients table
+        dfbetas = I(unname(as.numeric(dfb[i, ])))
       )
     })
     loo <- env$loo

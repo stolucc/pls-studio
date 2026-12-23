@@ -285,15 +285,14 @@ describe('piecewise SEM with nlme', () => {
     expect(Math.abs(lme4.fisherC - r.fisherC)).toBeGreaterThan(1e-3);
   }, 600_000);
 
-  it('nlme with a binary outcome is refused', async () => {
-    await expect(
-      psemR(await dataset('shipley'), SHIPLEY, {
-        families: { Live: 'binomial' },
-        group: 'site',
-        mixed: 'nlme',
-        standardize: 'latent.linear',
-      }),
-    ).rejects.toThrow(/nlme's lme fits normal outcomes only/);
+  it('nlme with a binary outcome: lme for the normal outcomes, glmer for the binary one (as Shipley 2009)', async () => {
+    const r = await psemR(await dataset('shipley'), SHIPLEY, {
+      families: { Live: 'binomial' },
+      group: 'site',
+      mixed: 'nlme',
+      standardize: 'latent.linear',
+    });
+    expect(Number.isFinite(r.fisherC)).toBe(true);
   }, 600_000);
 });
 

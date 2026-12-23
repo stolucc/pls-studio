@@ -10,6 +10,7 @@ import {
   closesCycle,
   createsCycle,
   DEFAULT_SETTINGS,
+  directItemCandidates,
   endogenousIds,
   INTERACTION_METHOD_NAMES,
   isBifactorGeneral,
@@ -155,6 +156,26 @@ function checkComponentsOrIndicators(v: Ctx, c: Construct, err: Report, warn: Re
     }
     if (c.indicators.length)
       err(`"${c.name}" has both indicators and component constructs; remove one.`, c.id);
+    if (c.directItems?.length) {
+      // Items of its components loading on it directly besides their own factor (G =~ F1 + F2 + y7): lavaan only.
+      const allowed = new Set(directItemCandidates(model, c));
+      const stray = c.directItems.filter((i) => !allowed.has(i));
+      if (method.method !== 'cbsem')
+        err(
+          `"${c.name}": items loading directly on a higher-order factor are a CB-SEM option.`,
+          c.id,
+        );
+      else if (engine === 'builtin')
+        err(
+          `"${c.name}": items loading directly on a higher-order factor are estimated by lavaan. Choose “R packages” under Calculated by.`,
+          c.id,
+        );
+      else if (stray.length)
+        err(
+          `"${c.name}": ${stray.map((i) => `“${i}”`).join(', ')} ${stray.length === 1 ? 'is' : 'are'} not an indicator of its components; only their items can load on it directly.`,
+          c.id,
+        );
+    }
     if (c.components!.length < 2)
       warn(
         `"${c.name}" has a single component; a higher-order factor needs at least two (three for local identification).`,

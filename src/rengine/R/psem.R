@@ -31,12 +31,21 @@ ps_psem <- function(req_json, export = FALSE) {
   mixed <- req$mixed %||% "lme4"
   if (!(length(mixed) == 1 && mixed %in% c("lme4", "nlme"))) stop("Invalid mixed-model package in the request.")
   if (is.null(group)) mixed <- "lme4" # (no grouping column: lm / glm either way)
-  if (mixed == "nlme" && any(fam != "gaussian")) {
-    stop("nlme's lme fits normal outcomes only: choose lme4 (glmer) for binary or count outcomes.")
-  }
+  # (with nlme, binary and count outcomes are fitted by lme4's glmer: lme fits normal outcomes only. Shipley 2009 mixes
+  # them so, lme for the normal variables and glmer for survival.)
+  glmer_too <- mixed == "nlme" && any(fam != "gaussian")
   vars <- unique(c(ys, unlist(xs), isolated, unlist(cors)))
   if (!is.null(group) && !(is.character(group) && length(group) == 1 && !group %in% vars)) {
     stop("The grouping column must be a column that is not a variable of the model.")
+  }
+  # A second grouping column nested in the first (e.g. trees within sites; Shipley 2009): random intercepts for both,
+  # nlme's ~ 1 | site/tree, lme4's (1 | site/tree) = (1 | site) + (1 | site:tree).
+  group2 <- req[["group2", exact = TRUE]]
+  if (!is.null(group2)) {
+    if (is.null(group)) stop("A nested grouping column needs the outer grouping column first.")
+    if (!(is.character(group2) && length(group2) == 1 && !group2 %in% c(vars, group))) {
+      stop("The nested grouping column must be another column that is not a variable of the model.")
+    }
   }
   # Phylogenetic correlation (Lefcheck 2016, the Synalpheus example): gls with a Brownian-motion correlation from a
   # tree, the species matched to the tree's tips by name. The tree's Newick text is an input, read by ape, never code.
@@ -60,9 +69,12 @@ ps_psem <- function(req_json, export = FALSE) {
     phylo_tree <- tryCatch(ape::read.tree(text = newick), error = function(e) NULL)
     if (!inherits(phylo_tree, "phylo")) stop("The tree is not one phylogeny in Newick format.")
   }
-  fr <- ps_long_frame(req, c(vars, group, species))
+  fr <- ps_long_frame(req, c(vars, group, group2, species))
   v <- fr$v
   g <- if (is.null(group)) NULL else v[[group]]
+  g2 <- if (is.null(group2)) NULL else v[[group2]]
+  # the random-effects term: one grouping column, or the second nested in the first
+  gterm <- if (is.null(g2)) g else sprintf("%s/%s", g, g2)
   sp <- if (is.null(species)) NULL else v[[species]]
   eq_line <- function(i) {
     if (!is.null(sp)) {
@@ -72,19 +84,19 @@ ps_psem <- function(req_json, export = FALSE) {
         paste(v[xs[[i]]], collapse = " + ")
       ))
     }
-    if (mixed == "nlme") {
+    if (mixed == "nlme" && fam[i] == "gaussian") {
       return(sprintf(
         "  lme(%s ~ %s, random = ~ 1 | %s, data = data)",
         v[[ys[i]]],
         paste(v[xs[[i]]], collapse = " + "),
-        g
+        gterm
       ))
     }
     f <- sprintf(
       "%s ~ %s%s",
       v[[ys[i]]],
       paste(v[xs[[i]]], collapse = " + "),
-      if (is.null(g)) "" else sprintf(" + (1 | %s)", g)
+      if (is.null(g)) "" else sprintf(" + (1 | %s)", gterm)
     )
     fn <- if (fam[i] == "gaussian") (if (is.null(g)) "lm" else "lmer") else if (is.null(g)) "glm" else "glmer"
     sprintf(
@@ -101,10 +113,13 @@ ps_psem <- function(req_json, export = FALSE) {
   body <- c(
     sprintf(
       "suppressPackageStartupMessages({ library(piecewiseSEM)%s })",
-      if (!is.null(sp)) "; library(nlme); library(ape)" else if (is.null(g)) "" else if (mixed == "nlme") "; library(nlme)" else "; library(lme4)"
+      if (!is.null(sp)) "; library(nlme); library(ape)" else if (is.null(g)) "" else if (mixed == "nlme") (if (glmer_too) "; library(nlme); library(lme4)" else "; library(nlme)") else "; library(lme4)"
     ),
     if (mixed == "nlme") {
-      "# nlme's lme (REML): the tests of the claims use lme's own denominator degrees of freedom, as in Lefcheck (2016)"
+      c(
+        "# nlme's lme (REML): the tests of the claims use lme's own denominator degrees of freedom, as in Lefcheck (2016)",
+        if (glmer_too) "# (binary and count outcomes by lme4's glmer, which lme does not fit, as in Shipley 2009)"
+      )
     },
     "# (lme4 2.x warns that piecewiseSEM still imports lme4's nobars(), which moved to reformulas: nothing about the results)",
     "quiet <- function(expr) withCallingHandlers(expr, warning = function(w) if (grepl(\"moved to the reformulas package\", conditionMessage(w), fixed = TRUE)) invokeRestart(\"muffleWarning\"))",
@@ -113,7 +128,8 @@ ps_psem <- function(req_json, export = FALSE) {
     if (!is.null(g)) {
       c(
         sprintf("data$%s <- factor(data$%s)  # the grouping column: a random intercept in every equation", g, g),
-        sprintf("if (nlevels(data$%s) < 2) stop(\"The grouping column has one group in the complete cases: a random intercept needs two or more.\")", g)
+        sprintf("if (nlevels(data$%s) < 2) stop(\"The grouping column has one group in the complete cases: a random intercept needs two or more.\")", g),
+        if (!is.null(g2)) sprintf("data$%s <- factor(data$%s)  # the nested grouping column: a random intercept per %s within %s", g2, g2, g2, g)
       )
     },
     if (!is.null(sp)) {
@@ -177,7 +193,7 @@ ps_psem <- function(req_json, export = FALSE) {
   if (export) {
     return(ps_script(
       "Piecewise SEM (piecewiseSEM)",
-      c("piecewiseSEM", if (!is.null(sp)) c("nlme", "ape") else if (!is.null(g)) (if (mixed == "nlme") "nlme" else "lme4")),
+      c("piecewiseSEM", if (!is.null(sp)) c("nlme", "ape") else if (!is.null(g)) (if (mixed == "nlme") c("nlme", if (glmer_too) "lme4") else "lme4")),
       inputs,
       body,
       c("dsep", "fisher", "ic", "coefficients", "r2")
@@ -244,6 +260,7 @@ ps_psem <- function(req_json, export = FALSE) {
     r2 = rsq,
     standardizeType = std,
     group = if (is.null(group)) NULL else group,
+    group2 = if (is.null(group2)) NULL else group2,
     mixed = if (is.null(group)) NULL else mixed,
     phylo = if (is.null(sp)) NULL else list(species = species, tips = length(env$tree$tip.label), dropped = I(env$dropped_tips)),
     warnings = env$.warnings,

@@ -317,6 +317,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'CB-SEM',
     ['lavaan'],
     script('missing_twostage.R', 'desktop lavaan'),
+    script(
+      'savalei_bentler2009.R',
+      'Savalei & Bentler’s (2009) equations computed without lavaan (EM, observed information, Eqs. 6-14)',
+    ),
   ),
   'rengine/multigroup': native(
     'Multiple groups and invariance',
@@ -1593,6 +1597,110 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         url: 'https://doi.org/10.1177/1094428109351241',
       },
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
+    ],
+  },
+  'engine/preacherSelig': {
+    title: 'Monte Carlo CIs of indirect effects against Preacher & Selig (2012)',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Preacher & Selig (2012), Communication Methods and Measures 6(2): the Monte Carlo rows of Tables 2 and 3 (Tal-Or et al., 2010)',
+        url: 'https://dx.doi.org/10.1080/19312458.2012.679848',
+      },
+    ],
+  },
+  'rengine/hwangTakane': {
+    title: 'GSCA against Hwang & Takane (2014), the ACSI example',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Hwang & Takane (2014), Generalized Structured Component Analysis, sec. 2.4: weights, loadings, paths, R² and the fit measures of the ACSI model (from the printed correlations)',
+        url: 'https://dx.doi.org/10.1201/b17872',
+      },
+    ],
+  },
+  'rengine/viechtbauerCheung': {
+    title: 'Meta-analysis influence diagnostics against Viechtbauer & Cheung (2010)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Viechtbauer & Cheung (2010), Research Synthesis Methods 1(2), sec. 5.1: the BCG mixed-effects model and the diagnostics of studies 4, 7 and 13',
+        url: 'https://dx.doi.org/10.1002/jrsm.11',
+      },
+    ],
+  },
+  'rengine/shipley2009': {
+    title: 'Piecewise SEM with nested random intercepts against Shipley (2009)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM', 'nlme', 'lme4'],
+    sources: [
+      {
+        label:
+          'Shipley (2009), Ecology 90(2): the null probabilities of the normal d-separation claims in Tables 2 and 3 (piecewiseSEM’s shipley data)',
+        url: 'https://dx.doi.org/10.1890/08-1034.1',
+      },
+    ],
+  },
+  'rengine/mcneishWolf2024': {
+    title: 'Direct discrepancy dynamic fit cutoffs against McNeish & Wolf (2024)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Wolf (2024), Structural Equation Modeling 31(5): the 3DFI cutoffs of Table 2 for two equivalent models of the SAQ items',
+        url: 'https://dx.doi.org/10.1080/10705511.2024.2308005',
+      },
+    ],
+  },
+  'rengine/mcneishManapat2024': {
+    title: 'Dynamic fit cutoffs of a hierarchical model against McNeish & Manapat (2024)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1): the DFI cutoffs of Table 1 for Reynolds & Keith’s hierarchical WISC-V model',
+        url: 'https://dx.doi.org/10.1080/10705511.2023.2225132',
+      },
+    ],
+  },
+  'rengine/mcneishWolf2023': {
+    title: 'Dynamic fit cutoffs of a one-factor model against McNeish & Wolf (2023)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Wolf (2023), Behavior Research Methods 55: the DFI cutoffs of Table 1 for the one-factor empirical example',
+        url: 'https://dx.doi.org/10.3758/s13428-022-01847-y',
+      },
+    ],
+  },
+  'rengine/kock2015': {
+    title: 'Full-collinearity VIFs against Kock (2015)',
+    method: 'Measurement',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Kock (2015), International Journal of e-Collaboration 11(4): the full-collinearity VIFs of Table 4 from the latent-variable correlations of Table 3',
+        url: 'https://dx.doi.org/10.4018/ijec.2015100101',
+      },
     ],
   },
   'engine/statsTables': {

@@ -1273,7 +1273,7 @@ it('McNeish & Wolf (2023): the card repeats the paper’s dynamic fit cutoffs fo
   };
   const r = await dfiR(
     { data, spec: mwSpec, missing: 'casewise', estimator: 'ML', interaction: 'product' },
-    { fn: 'cfaHB', reps: 500, estimator: '', scale: 'normal', mad: [] },
+    { fn: 'cfaHB', reps: 500, estimator: '', scale: 'normal', mad: [], rule: 'package' },
   );
   const t = r.cutoffs!;
   const cell = (row: string, col: string) => t.cells[t.rows.indexOf(row)][t.columns.indexOf(col)];

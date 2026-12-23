@@ -361,6 +361,56 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   )
 }
 
+#' Hwang & Takane's fit measures of generalized structured component analysis (Hwang & Takane 2014, sec. 2.3):
+#' FIT, AFIT, FITM, FITS (Eqs. 2.20, 2.21, 2.24, 2.25), the unweighted least-squares GFI and the SRMR of the
+#' correlation residuals (Eq. 2.22), from cSEM's GSCA solution. Z: the standardised data (each column's sum of
+#' squares N); W: the weights; C: the loadings of reflective blocks (a composite's indicators have none in the
+#' criterion); B: the path coefficients. The implied covariance matrix is (QQ')^-1 Q Xi Q' (QQ')^-1 with
+#' Q = V - W A, V = [I, W], A = [C, B] and Xi the diagonal covariance matrix of the residuals Q'z.
+ps_gsca_fit <- function(fit) {
+  X <- as.matrix(fit$Information$Data)
+  N <- nrow(X)
+  Z <- scale(X) * sqrt(N / (N - 1))
+  We <- fit$Estimates$Weight_estimates
+  ind <- colnames(We)
+  lv <- rownames(We)
+  Z <- Z[, ind, drop = FALSE]
+  J <- length(ind)
+  P <- length(lv)
+  Wm <- t(We)
+  C <- fit$Estimates$Loading_estimates[lv, ind, drop = FALSE]
+  type <- fit$Information$Model$construct_type[lv]
+  C[type != "Common factor", ] <- 0
+  B <- matrix(0, P, P, dimnames = list(lv, lv))
+  pe <- fit$Estimates$Path_estimates
+  B[colnames(pe), rownames(pe)] <- t(pe)
+  G <- Z %*% Wm
+  ss_m <- sum((Z - G %*% C)^2)
+  ss_s <- sum((G - G %*% B)^2)
+  FIT <- 1 - (ss_m + ss_s) / (sum(Z^2) + sum(G^2))
+  # (free parameters: the weights, the reflective loadings and the paths; a single indicator's weight and
+  # loading are fixed at 1)
+  single <- rowSums(We != 0) == 1
+  npar <- sum(We != 0) - sum(single) + sum(C != 0) - sum(single & type == "Common factor") + sum(B != 0)
+  A <- cbind(C, B)
+  Q <- cbind(diag(J), Wm) - Wm %*% A
+  S <- crossprod(Z) / N
+  Xi <- diag(diag(t(Q) %*% S %*% Q))
+  Wt <- solve(Q %*% t(Q), Q)
+  Sig <- Wt %*% Xi %*% t(Wt)
+  E <- S - Sig
+  resid <- S - stats::cov2cor(Sig)
+  list(
+    fit = FIT,
+    afit = 1 - (1 - FIT) * (N * J) / (N * J - npar),
+    fitm = 1 - ss_m / sum(Z^2),
+    fits = 1 - ss_s / sum(G^2),
+    gfi = 1 - sum(E * E) / sum(S * S),
+    srmr = sqrt(2 * sum(resid[lower.tri(resid)]^2) / (J * (J + 1))),
+    npar = npar
+  )
+}
+
 ps_pls <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   b <- ps_pls_build(req, allow_hoc = TRUE, allow_mi = TRUE, allow_ord = TRUE)
@@ -835,6 +885,10 @@ ps_pls_out <- function(req, b, env) {
     ),
     htmt = htmt1, htmt2 = htmt2, htmtFlags = htmt_flags,
     fit = list(estimated = fitm(FALSE), saturated = fitm(TRUE)),
+    # GSCA's own fit measures (Hwang & Takane 2014), for a linear one-stage GSCA model
+    gscaFit = if (identical(b$o$approach, "GSCA") && linear && !two) {
+      safe(ps_gsca_fit(fit1), "GSCA fit measures (FIT, AFIT, GFI, SRMR)")
+    },
     consistent = isTRUE(b$o$consistent), types = I(c(b$type, rep("composite", length(terms)))),
     moderations = lapply(seq_along(mods), function(q) {
       list(

@@ -253,7 +253,12 @@ const full: Construct &
   Required<
     Omit<
       Construct,
-      'categorical' | 'components' | 'componentLoadings' | 'markerFree' | 'hocDirection'
+      | 'categorical'
+      | 'components'
+      | 'componentLoadings'
+      | 'markerFree'
+      | 'hocDirection'
+      | 'directItems'
     >
   > = {
   id: 'f',
@@ -294,6 +299,7 @@ const kitchenSink: Required<ModelState> = {
       side: 'left',
       components: ['a', 'b'],
       componentLoadings: { b: 2 },
+      directItems: ['a1'],
       markerFree: true,
       hocDirection: 'reflective',
     },

@@ -565,6 +565,18 @@ function InfluenceTables({ r }: { r: MetaResult }) {
         ])}
         note="metafor’s influence(): a study is flagged when it is influential by any of Viechtbauer & Cheung’s (2010) cut-offs (DFFITS, Cook’s distance, covariance ratio, hat value)."
       />
+      {r.influence.some((s) => s.dfbetas?.length) && (
+        <Table
+          title="DFBETAS"
+          file="meta-dfbetas"
+          columns={['Study', ...r.coefs.map((k) => k.term)]}
+          rows={r.influence.map((s) => [
+            c(s.label),
+            ...r.coefs.map((_, j) => c(s.dfbetas?.[j] ?? null)),
+          ])}
+          note="The change in each coefficient when the study is left out, in units of its standard error (Viechtbauer & Cheung 2010, Eq. 20); values beyond ±1 are often taken as influential."
+        />
+      )}
       {r.leaveOneOut && (
         <Table
           title="Leave-one-out"

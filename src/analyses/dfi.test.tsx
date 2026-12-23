@@ -175,6 +175,7 @@ describe('the model’s shape and the dynamic function it calls for', () => {
       estimator: '',
       scale: 'normal',
       mad: [0.038, 0.05, 0.06],
+      rule: 'package',
     });
     expect(card.defaults(ctx({ ...one, ordered: ['x1', 'x2', 'x3', 'x4'] }, likert))).toMatchObject(
       { fn: 'catOne', reps: 250, scale: 'categorical' },
@@ -269,6 +270,7 @@ describe('the model’s shape and the dynamic function it calls for', () => {
       estimator: '',
       scale: 'normal',
       mad: [0.038, 0.05, 0.06],
+      rule: 'package',
     });
     expect(
       card.parseOptions({
@@ -284,6 +286,7 @@ describe('the model’s shape and the dynamic function it calls for', () => {
       estimator: '',
       scale: 'normal',
       mad: [0.038, 0.05, 0.06],
+      rule: 'package',
     });
     expect(
       card.parseOptions({
@@ -293,10 +296,35 @@ describe('the model’s shape and the dynamic function it calls for', () => {
         scale: 'nonnormal',
         mad: [0.02, 0.04],
       }),
-    ).toEqual({ fn: 'DDDFI', reps: 250, estimator: 'MLR', scale: 'nonnormal', mad: [0.02, 0.04] });
+    ).toEqual({
+      fn: 'DDDFI',
+      reps: 250,
+      estimator: 'MLR',
+      scale: 'nonnormal',
+      mad: [0.02, 0.04],
+      rule: 'package',
+    });
+    expect(card.parseOptions({ fn: 'cfaOne', rule: 'mw2023' })!.rule).toBe('mw2023');
+    expect(card.parseOptions({ fn: 'cfaOne', rule: 'lenient' })!.rule).toBe('package');
     expect(card.parseOptions(null)).toBeNull();
     expect(card.summary(opts('cfaHB'))).toBe('dynamic::cfaHB, 500 replications');
     expect(card.summary(opts('equivTest'))).toBe('dynamic::equivTest');
+    expect(card.summary(opts('cfaOne', { rule: 'mw2023' }))).toBe(
+      'dynamic::cfaOne, 500 replications, McNeish & Wolf (2023) rule',
+    );
+    // (hier2 uses that rule already: the option does not apply)
+    expect(card.summary(opts('hier2', { rule: 'mw2023' }))).toBe(
+      'dynamic::hier2, 500 replications',
+    );
+  });
+
+  it('is stale when the McNeish & Wolf rule is chosen where it applies, and only then', () => {
+    const a = card.fingerprint(opts('cfaHB'), ctx(three));
+    expect(card.fingerprint(opts('cfaHB', { rule: 'mw2023' }), ctx(three))).not.toBe(a);
+    // cards saved before the option (no rule) keep their fingerprint
+    expect(card.fingerprint(opts('cfaHB', { rule: 'package' }), ctx(three))).toBe(a);
+    const h = card.fingerprint(opts('hier2'), ctx(three));
+    expect(card.fingerprint(opts('hier2', { rule: 'mw2023' }), ctx(three))).toBe(h);
   });
 
   it('is stale when the function, its replications or the model change', () => {
@@ -396,6 +424,7 @@ const DDDFI: DfiTable = {
 const engine = { package: 'dynamic', version: '1.1.0', lavaan: '0.7-3' };
 const result = (over: Partial<DfiResult>): DfiResult => ({
   fn: 'cfaHB',
+  rule: 'package',
   reps: 500,
   n: 301,
   estimator: null,
@@ -835,5 +864,29 @@ describe('the simulation estimator each function takes (as dynamic: cfaOne and c
     ).toBeNull();
     expect(dfiEstimatorProblem({ fn: 'catOne', estimator: 'DWLS' })).toBeNull();
     expect(dfiEstimatorProblem({ fn: 'cfaOne', estimator: 'ULSMV' })).toBeNull();
+  });
+});
+
+describe('the McNeish & Wolf (2023) rule in the view', () => {
+  const MW: DfiTable = {
+    rows: ['Level 1: 95/5', 'Level 1: 90/10', 'Level 2: 95/5', 'Level 2: 90/10'],
+    columns: ['SRMR', 'RMSEA', 'CFI'],
+    cells: [
+      ['NONE', 'NONE', 'NONE'],
+      ['0.032', '0.057', '0.985'],
+      ['0.037', '0.083', '0.972'],
+      ['--', '--', '--'],
+    ],
+  };
+  it('says the cutoffs are read by the paper’s rule, not as the package prints them', () => {
+    const html = renderToStaticMarkup(
+      <DfiView r={result({ fn: 'cfaOne', rule: 'mw2023', cutoffs: MW })} />,
+    );
+    expect(html).toContain('McNeish &amp; Wolf’s (2023) rule');
+    expect(html).not.toContain('Specificity: the share');
+    expect(html).not.toContain('The table as the package prints it.');
+    const plain = renderToStaticMarkup(<DfiView r={result({})} />);
+    expect(plain).toContain('The table as the package prints it.');
+    expect(plain).not.toContain('McNeish &amp; Wolf’s (2023) rule');
   });
 });

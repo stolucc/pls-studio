@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { dfiLevels, dfiVerdicts } from '../analyses/dfi';
 import type { Dataset, ModelSpec } from '../engine/types';
 import { rCall } from './bridge';
-import type { CbCall } from './cbExtras';
+import { cbCallRequest, type CbCall } from './cbExtras';
 import { dfiR, type DfiArgs } from './dfi';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -42,6 +42,7 @@ const args = (mad: number[]): DfiArgs => ({
   estimator: '',
   scale: 'normal',
   mad,
+  rule: 'package',
 });
 
 beforeAll(async () => {
@@ -81,6 +82,19 @@ it('refuses only some of the package’s own levels, which dynamic fails on', as
     /cannot take only some of its own levels/,
   );
 }, 900_000);
+
+// The McNeish & Wolf (2023) rule is read off levels set against the correct model; the bridge sends it only for the
+// functions that have them, and R refuses it for the others (and an unknown rule) itself.
+it('refuses the McNeish & Wolf rule for functions without such levels, and an unknown rule', async () => {
+  const send = (fn: string, rule: string) =>
+    rCall(
+      'ps_dfi',
+      cbCallRequest(call(), { dfi: { fn, reps: 20, scale: 'normal', rule } }),
+      'dynamic',
+    );
+  await expect(send('hier2', 'mw2023')).rejects.toThrow(/hier1HB and hier2 use that rule already/);
+  await expect(send('cfaHB', 'lenient')).rejects.toThrow(/Invalid cutoff rule/);
+}, 300_000);
 
 // Kerckhoff's (1974) observed-variable path model: each outcome a single indicator without error (standardised
 // loading 1). The card refuses it up front; called directly, R names the cause instead of dynamic's advice about
