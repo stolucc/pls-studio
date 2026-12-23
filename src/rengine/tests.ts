@@ -929,11 +929,17 @@ export interface ReliabilityInput {
   bootstrap?: number;
   /** Gwet's coefficient: unweighted (AC1) or weighted (AC2; irrCAC's weights). Absent: unweighted. */
   gwetWeights?: GwetWeights;
+  /** Gwet's mode: the chance-corrected coefficient (absent: Gwet's AC), each with Gwet's standard error (irrCAC). */
+  gwetCoefficient?: GwetCoefficient;
+  /** Gwet's mode: the variance with n (Gwet 2008, eqs. 43–46); absent: n − 1 (eq. 39, irrCAC). */
+  gwetVariance?: 'n';
   /** Bland–Altman: the limits at 1.96 SD (absent; Bland & Altman 1999) or 2 SD (Bland & Altman 1986). */
   limitMultiplier?: 2;
 }
 /** irrCAC's weights for Gwet's AC2 (unweighted: AC1). */
 export type GwetWeights = 'unweighted' | 'linear' | 'quadratic' | 'ordinal';
+/** irrCAC's chance-corrected coefficients: Gwet's AC, Cohen's / Conger's κ, Scott's π / Fleiss' κ, Brennan–Prediger. */
+export type GwetCoefficient = 'ac' | 'conger' | 'fleiss' | 'bp';
 /**
  * Gwet's AC1 / AC2 (irrCAC): the coefficient from the agreement `pa` and chance agreement `pe`, irrCAC's standard
  * error (5 decimals), the interval (coefficient ± t(n − 1) SE, at most 1) and the one-sided p of AC > 0.
@@ -949,6 +955,8 @@ export interface GwetResult {
   ciHigh: number;
   p: number;
   ratings: number;
+  /** The variance's divisor: n − 1 (eq. 39, irrCAC) or n (Gwet 2008, eqs. 43–46). */
+  variance?: 'n1' | 'n';
 }
 /** The levels of measurement of Krippendorff's alpha. */
 export const KRIPP_LEVELS = ['nominal', 'ordinal', 'interval', 'ratio'] as const;

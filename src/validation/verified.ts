@@ -2549,6 +2549,53 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The prior scale r is a setting (JASP’s default √2/2; Rouder et al.’s 1). The prior on δ is a setting: Cauchy (JZS; JASP, BayesFactor) or normal (Rouder et al.’s scaled-information prior, which BayesFactor does not provide; computed from its closed form).',
   },
+  'reliability:gwet': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), AC1 94.08 (SE 2.30), to the printed two decimals (%), with the variance’s n (eqs. 43–46); irrCAC’s n − 1 (eq. 39) gives SE 2.31',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The variance’s divisor is a setting: n − 1 (Gwet’s general eq. 39, as irrCAC) or n (his two-rater eqs. 43–46, which his worked example uses).',
+  },
+  'reliability:gwet:conger': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), Cohen’s κ −2.34 (SE 1.23), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:fleiss': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), Scott’s π −2.88 (SE 1.09), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:bp': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), the G-index 88.80 (SE 4.11), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:variance:n': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), all four standard errors, to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
   bcontingency: {
     verified: [
       {

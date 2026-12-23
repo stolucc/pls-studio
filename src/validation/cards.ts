@@ -335,7 +335,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:gwet': {
     title: 'Gwet’s AC1 / AC2 (irrCAC)',
     examples: ['irrcac-gwet-raw4raters'],
-    features: ['rengine/agreement::Gwet'],
+    features: ['rengine/agreement::Gwet', 'rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:conger': {
+    title: 'Cohen’s / Conger’s κ with Gwet’s standard error (irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:fleiss': {
+    title: 'Scott’s π / Fleiss’ κ with Gwet’s standard error (irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:bp': {
+    title: 'Brennan–Prediger coefficient (G-index, irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:variance:n': {
+    title: 'Gwet’s variance with n (two-rater form, Gwet 2008 eqs. 43–46)',
+    features: ['rengine/agreement::Gwet (2008)'],
   },
   'reliability:kendallw': {
     title: 'Kendall’s W, with the correction for ties (irr)',

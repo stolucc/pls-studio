@@ -27,6 +27,7 @@ import { FAMILIES, LINKS, ZERO_MODELS } from '../analyses/regression';
 import {
   CORRELATION_METHODS,
   FREQTEST_TYPES,
+  GWET_COEFFICIENTS,
   RELIABILITY_TYPES,
   TTEST_TYPES,
 } from '../analyses/tests';
@@ -72,7 +73,12 @@ const CARD_MODES: Record<string, readonly string[]> = {
   pcor: PCOR_METHODS,
   correlation: [...CORRELATION_METHODS, 'bootstrap', 'permutation'],
   freqtest: FREQTEST_TYPES,
-  reliability: [...RELIABILITY_TYPES, 'scale:bayes'],
+  reliability: [
+    ...RELIABILITY_TYPES,
+    'scale:bayes',
+    ...GWET_COEFFICIENTS.filter((k) => k !== 'ac').map((k) => `gwet:${k}`),
+    'gwet:variance:n',
+  ],
   bttest: BTTEST_MODES,
   bcorrelation: BCORRELATION_MODES,
   regression: [

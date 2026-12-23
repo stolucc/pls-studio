@@ -67,7 +67,8 @@ class Worker {
         if (at < 0) continue; // (package output that escaped capture)
         const body = line.slice(at + MARK.length);
         if (partialLog && body.includes('partial match of'))
-          appendFileSync(partialLog, `${body.slice(0, 4000)}\n`);
+          for (const m of body.match(/partial match of '[^']*' to '[^']*'/g) ?? [])
+            appendFileSync(partialLog, `${m} | ${body.slice(0, 300)}\n`);
         const rep = JSON.parse(body) as HelperReply & { ready?: boolean };
         const key = rep.ready !== undefined ? '' : (rep.id ?? '');
         const w = this.waiting.get(key);
