@@ -1651,6 +1651,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/kock2015': {
+    title: 'Full-collinearity VIFs against Kock (2015)',
+    method: 'Measurement',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Kock (2015), International Journal of e-Collaboration 11(4): the full-collinearity VIFs of Table 4 from the latent-variable correlations of Table 3',
+        url: 'https://dx.doi.org/10.4018/ijec.2015100101',
+      },
+    ],
+  },
   'engine/statsTables': {
     title: 'Distributions (t, χ², normal) against printed tables',
     method: 'Built-in engine',

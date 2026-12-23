@@ -2974,6 +2974,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
   },
+  'cmb:vif': {
+    verified: [
+      {
+        citation:
+          'Kock (2015), International Journal of e-Collaboration 11(4), 1-10, Tables 3 and 4 (two simulated datasets of 300 cases, without and with common method bias): the full-collinearity VIFs 1.541, 1.472, 1.739 and 2.619, 2.347, 3.720, from data with the latent-variable correlations of Table 3 (the paper’s data are not published) (added 2026-12-23)',
+        test: 'src/rengine/kock2015.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Kock’s threshold 3.3 is the card’s (red; amber above 3). The check covers the VIF computation from the scores; the paper’s own scores come from WarpPLS, whose algorithms the card does not reproduce.',
+  },
   'meta:influence': {
     verified: [
       {

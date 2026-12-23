@@ -689,7 +689,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cmb: {},
   'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
-  'cmb:vif': { title: 'Full-collinearity VIFs (Kock)', examples: ['seminr-corprep-cmb'] },
+  'cmb:vif': {
+    title: 'Full-collinearity VIFs (Kock)',
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/kock2015'],
+  },
   methodvariance: {},
   'methodvariance:marker': {
     title: 'Correlational marker (Lindell & Whitney)',

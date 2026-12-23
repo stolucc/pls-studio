@@ -19,6 +19,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Hwang & Takane \(2014\)/, doi: '10.1201/b17872' },
   { match: /^Viechtbauer & Cheung \(2010\)/, doi: '10.1002/jrsm.11' },
   { match: /^Shipley \(2009\)/, doi: '10.1890/08-1034.1' },
+  { match: /^Kock \(2015\)/, doi: '10.4018/ijec.2015100101' },
   { match: /^Wolff & Preising \(2005\)/, doi: '10.3758/BF03206397' },
   { match: /^Brooks et al\. \(2017\)/, doi: '10.32614/RJ-2017-066' },
   { match: /^Sidik & Jonkman \(2007\)/, doi: '10.1002/sim.2688' },
