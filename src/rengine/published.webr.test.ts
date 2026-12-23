@@ -724,9 +724,13 @@ describe('Hair et al. (2022), Primer on PLS-SEM, 3rd ed.: bootstrap of the exten
     const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
     const spec = toSpec(exampleModel(ex));
     const boot = { samples: 10_000, seed: 2022, confidence: 0.95, interval: 'percentile' as const };
-    // The R card (seminr) and the built-in engine, each with its own random draws.
-    const runs = [
-      [
+    // The R card (seminr) and the built-in engine, each with its own random draws. seminr's bootstrap needs worker
+    // processes, which R in the browser cannot start (the card says so): it runs in desktop R only.
+    const runs: [string, ReturnType<typeof bootstrapPls>][] = [
+      ['built-in', bootstrapPls(data, spec, options('path'), boot)],
+    ];
+    if (process.env.PS_NATIVE_R) {
+      runs.push([
         'seminr',
         await bootstrapR(
           data,
@@ -734,9 +738,17 @@ describe('Hair et al. (2022), Primer on PLS-SEM, 3rd ed.: bootstrap of the exten
           { kind: 'plsBoot', pkg: 'seminr', options: options('path'), boot },
           () => '',
         ),
-      ],
-      ['built-in', bootstrapPls(data, spec, options('path'), boot)],
-    ] as const;
+      ]);
+    } else {
+      await expect(
+        bootstrapR(
+          data,
+          spec,
+          { kind: 'plsBoot', pkg: 'seminr', options: options('path'), boot },
+          () => '',
+        ),
+      ).rejects.toThrow(/worker processes/);
+    }
     const exhibit618: Record<string, [number, number, number, number]> = {
       'ATTR:COMP': [0.086, 1.579, -0.019, 0.194],
       'ATTR:LIKE': [0.167, 2.666, 0.037, 0.284],
