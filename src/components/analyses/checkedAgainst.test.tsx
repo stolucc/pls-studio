@@ -3,7 +3,9 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { ANALYSIS_TYPES } from '../../analyses/registry';
+import { CARD_EVIDENCE } from '../../validation/cards';
 import { checkedAgainst, sourceLink } from '../../validation/checkedAgainst';
+import { SOURCE_LINKS } from '../../validation/sources';
 import { CheckedAgainst } from './CheckedAgainst';
 
 describe('what a card has been checked against', () => {
@@ -29,14 +31,39 @@ describe('what a card has been checked against', () => {
     expect(model.map((e) => e.key)).toContain('model:cbsem:survey');
   });
 
-  it('links a DOI, else a web address, else nothing', () => {
-    expect(sourceLink({ citation: 'x', test: 't', doi: '10.1002/9780470743386' })).toBe(
-      'https://doi.org/10.1002/9780470743386',
+  it('links a DOI, else a web address, from the citation or the source table', () => {
+    expect(sourceLink({ citation: 'x', test: 't', doi: '10.1002/9780470743386' })).toEqual({
+      href: 'https://doi.org/10.1002/9780470743386',
+      label: 'doi:10.1002/9780470743386',
+    });
+    expect(sourceLink({ citation: 'x', test: 't', url: 'https://example.org/a' })).toEqual({
+      href: 'https://example.org/a',
+      label: 'link',
+    });
+    expect(sourceLink({ citation: 'Unknown (1900): x', test: 't' })).toBeNull();
+    expect(sourceLink({ citation: 'Bollen (1989), Table 8.2', test: 't' })?.href).toBe(
+      'https://doi.org/10.1002/9781118619179',
     );
-    expect(sourceLink({ citation: 'x', test: 't', url: 'https://example.org/a' })).toBe(
-      'https://example.org/a',
+    expect(
+      sourceLink({
+        citation: 'Mplus User’s Guide, example 5.5part2: the printed output',
+        test: 't',
+      })?.href,
+    ).toBe('https://www.statmodel.com/usersguide/chap5/ex5.5.html');
+    expect(sourceLink({ citation: 'Rigdon (2013), in Hancock & Mueller', test: 't' })?.label).toBe(
+      'link',
     );
-    expect(sourceLink({ citation: 'x', test: 't' })).toBeNull();
+  });
+
+  it('every source-table entry matches some citation in the ledger', () => {
+    const cites = Object.values(CARD_EVIDENCE).flatMap((e) =>
+      (e.verified ?? []).map((v) => v.citation),
+    );
+    for (const s of SOURCE_LINKS)
+      expect(
+        cites.some((c) => s.match.test(c)),
+        String(s.match),
+      ).toBe(true);
   });
 
   it('every registered card resolves (an empty list says so on the card)', () => {

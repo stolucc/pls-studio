@@ -7,9 +7,9 @@ import type { CheckedEntry } from '../../validation/checkedAgainst';
 
 export function CheckedAgainst({ cardId }: { cardId: string }) {
   const [entries, setEntries] = useState<CheckedEntry[] | null>(null);
-  const [link, setLink] = useState<((s: CheckedEntry['sources'][number]) => string | null) | null>(
-    null,
-  );
+  const [link, setLink] = useState<
+    ((s: CheckedEntry['sources'][number]) => { href: string; label: string } | null) | null
+  >(null);
   const load = () => {
     if (entries) return;
     void import('../../validation/checkedAgainst').then((m) => {
@@ -38,15 +38,15 @@ export function CheckedAgainst({ cardId }: { cardId: string }) {
             {e.title && <div className="checked-title">{e.title}</div>}
             <ul>
               {e.sources.map((s, i) => {
-                const url = link?.(s) ?? null;
+                const l = link?.(s) ?? null;
                 return (
                   <li key={i}>
                     {s.citation}
-                    {url && (
+                    {l && (
                       <>
                         {' '}
-                        <a href={url} target="_blank" rel="noopener noreferrer">
-                          {s.doi ? `doi:${s.doi}` : 'link'}
+                        <a href={l.href} target="_blank" rel="noopener noreferrer">
+                          {l.label}
                         </a>
                       </>
                     )}
