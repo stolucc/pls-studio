@@ -1981,7 +1981,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:missing:twostage': {
     title: 'Missing values: two-stage',
-    features: ['rengine/missingTwoStage::twostage'],
+    features: ['rengine/missingTwoStage::twostage', 'rengine/missingTwoStage::two-stage'],
+    note: 'Savalei & Bentler (2009) print no worked example (their evidence is a simulation). Their equations are computed without lavaan in scripts/validation/savalei_bentler2009.R: the sandwich standard errors, the scaled statistic and the residual-based statistic (added to the app from the paper, Eq. 8 / 14), without and with an auxiliary variable, agree with the app to 4 decimals. The paper does not say where the complete-data information H is evaluated; lavaan and the app use the EM covariance matrix (the model-implied one gives standard errors about 2% larger in the test data).',
   },
   'model:missing:robusttwostage': {
     title: 'Missing values: robust two-stage',

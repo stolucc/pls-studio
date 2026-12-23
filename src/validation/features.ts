@@ -317,6 +317,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     'CB-SEM',
     ['lavaan'],
     script('missing_twostage.R', 'desktop lavaan'),
+    script(
+      'savalei_bentler2009.R',
+      'Savalei & Bentler’s (2009) equations computed without lavaan (EM, observed information, Eqs. 6-14)',
+    ),
   ),
   'rengine/multigroup': native(
     'Multiple groups and invariance',

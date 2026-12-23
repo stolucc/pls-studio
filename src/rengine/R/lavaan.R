@@ -245,6 +245,93 @@ ps_cb_rls <- function(fm, fit, req) {
   fm
 }
 
+#' Savalei & Bentler's (2009) residual-based statistic for the two-stage approach to missing values (their
+#' Eq. 8; with auxiliary variables Eq. 14): T = e' (W - W D (D' W D)^-1 D' W) e, e the residuals of the
+#' first-stage EM means and covariances from the model's, D their derivatives (lavInspect delta) and W the inverse
+#' of the covariance matrix of the EM estimates (observed information). That matrix comes from a saturated FIML
+#' fit to the model's variables and the auxiliary ones, its block for the model's variables (their Eq. 12):
+#' lavInspect(fit, "gamma") leaves the auxiliary variables out of the information. Normal theory: plain ML
+#' two-stage only (not the robust variant), one level, continuous indicators, every mean and covariance modelled.
+ps_cb_ts_residual <- function(fm, fit, data) {
+  opt <- lavaan::lavInspect(fit, "options")
+  if (!identical(opt$missing, "two.stage") || !identical(opt$estimator, "ML") || is.null(data) ||
+    isTRUE(lavaan::lavInspect(fit, "categorical")) || lavaan::lavInspect(fit, "nlevels") > 1L) {
+    return(fm)
+  }
+  df <- fm[["df"]] %||% NA
+  if (!is.finite(df) || df <= 0) {
+    return(fm)
+  }
+  # (the auxiliary variables' names, a character vector the app wrote into the call)
+  aux <- as.character(eval(fit@call[["aux"]], baseenv()) %||% character(0))
+  ov <- lavaan::lavNames(fit, "ov")
+  if (length(ov) + length(aux) > 40) {
+    return(fm)
+  }
+  ng <- lavaan::lavInspect(fit, "ngroups")
+  wrap <- function(x) if (ng == 1) list(x) else x
+  D <- wrap(lavaan::lavInspect(fit, "delta"))
+  ss <- wrap(lavaan::lavInspect(fit, "sampstat"))
+  im <- wrap(lavaan::lavInspect(fit, "implied"))
+  gvar <- lavaan::lavInspect(fit, "group")
+  glab <- lavaan::lavInspect(fit, "group.label")
+  key <- function(r) {
+    if (!grepl("~~", r, fixed = TRUE)) {
+      return(r)
+    }
+    paste(sort(strsplit(r, "~~", fixed = TRUE)[[1]]), collapse = "~~")
+  }
+  e <- NULL
+  Wg <- list()
+  for (g in seq_len(ng)) {
+    dn <- rownames(D[[g]])
+    # (every mean and covariance of the model's variables must be modelled: with fixed.x the covariates' are not)
+    p <- length(ov)
+    if (length(dn) != p + p * (p + 1) / 2) {
+      return(fm)
+    }
+    rows <- if (ng == 1) seq_len(nrow(data)) else which(as.character(data[[gvar]]) == glab[g])
+    X <- data[rows, c(ov, aux), drop = FALSE]
+    allv <- c(ov, aux)
+    sat <- c(
+      vapply(seq_along(allv), function(i) paste0(allv[i], " ~~ ", paste(allv[i:length(allv)], collapse = " + ")), ""),
+      paste0(allv, " ~ 1")
+    )
+    fs <- lavaan::lavaan(paste(sat, collapse = "\n"), data = X, missing = "ml", meanstructure = TRUE)
+    V <- lavaan::vcov(fs)
+    at <- match(vapply(dn, key, ""), vapply(rownames(V), key, ""))
+    if (anyNA(at)) {
+      return(fm)
+    }
+    Wg[[g]] <- solve(V[at, at])
+    e <- c(e, vapply(dn, function(r) {
+      if (grepl("~~", r, fixed = TRUE)) {
+        s <- strsplit(r, "~~", fixed = TRUE)[[1]]
+        ss[[g]]$cov[s[1], s[2]] - im[[g]]$cov[s[1], s[2]]
+      } else {
+        v <- sub("~1$", "", r)
+        ss[[g]]$mean[[v]] - im[[g]]$mean[[v]]
+      }
+    }, 0))
+  }
+  # (groups are independent: W is block-diagonal)
+  m <- vapply(Wg, nrow, 0L)
+  W <- matrix(0, sum(m), sum(m))
+  end <- cumsum(m)
+  for (g in seq_len(ng)) {
+    i <- (end[g] - m[g] + 1):end[g]
+    W[i, i] <- Wg[[g]]
+  }
+  Dall <- do.call(rbind, D)
+  WD <- W %*% Dall
+  t <- as.numeric(t(e) %*% (W - WD %*% solve(t(Dall) %*% WD, t(WD))) %*% e)
+  if (is.finite(t)) {
+    fm[["ts.res.chisq"]] <- t
+    fm[["ts.res.pvalue"]] <- stats::pchisq(t, df, lower.tail = FALSE)
+  }
+  fm
+}
+
 #' EQS's information criteria (Akaike 1987; Bozdogan 1987), as EQS prints them for the model and the independence
 #' model: AIC = chi-square - 2 df and CAIC = chi-square - (ln N + 1) df, N the total sample size. They rank models as
 #' lavaan's AIC does (the difference is a constant for the same data). Raykov & Marcoulides (2006), EQS output of
@@ -2703,6 +2790,7 @@ ps_cb <- function(req_json, export = FALSE) {
     if (!isTRUE(b$mi)) fm <- ps_cb_mplus_srmr(fm, fit, req)
     fm <- ps_cb_srmr_nomean(fm, fit, req)
     if (!isTRUE(b$mi)) fm <- ps_cb_rls(fm, fit, req)
+    if (!isTRUE(b$mi)) fm <- ps_try(ps_cb_ts_residual(fm, fit, env$data), "Residual-based statistic of the two-stage approach") %||% fm
     if (!isTRUE(b$mi)) fm <- ps_cb_eqs_ic(fm, fit)
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
@@ -2745,6 +2833,8 @@ ps_cb <- function(req_json, export = FALSE) {
       "eqs.baseline.aic",
       "eqs.baseline.caic",
       "rls.pvalue",
+      "ts.res.chisq",
+      "ts.res.pvalue",
       "rmr",
       "logl",
       "aic",

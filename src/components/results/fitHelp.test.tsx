@@ -55,6 +55,8 @@ const fit: CbFit = {
   srmrNoMean: 0.06,
   rlsChisq: 79.1,
   rlsP: 0,
+  tsResChisq: 74.2,
+  tsResP: 0,
   eqsAic: 12.3,
   eqsCaic: -40.2,
   eqsBaselineAic: 700.1,

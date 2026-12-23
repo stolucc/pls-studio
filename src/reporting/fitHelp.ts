@@ -29,6 +29,7 @@ export type FitHelpId =
   | 'srmr'
   | 'srmrNoMean'
   | 'rls'
+  | 'tsRes'
   | 'eqsIc'
   | 'lisrelC2'
   | 'amosCmin'
@@ -318,6 +319,15 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `For ML with complete continuous data. ${GUIDANCE}`,
     sources: ['raykov2006first'],
   },
+  tsRes: {
+    title: 'Residual-based χ² of the two-stage approach (Savalei & Bentler 2009)',
+    measures:
+      'The misfit of the model to the first-stage (EM) means and covariances, weighted by the inverse of their sampling covariance matrix (observed information, with any auxiliary variables), in the residual-based form of Browne (1984). Savalei & Bentler (2009) propose it for the two-stage approach; it has an asymptotic χ² distribution with normal data missing at random.',
+    read: 'Same degrees of freedom as the χ² above. Savalei & Bentler found it kept its Type I error rate in smaller samples better than the scaled statistic and the FIML χ².',
+    cutoff: 'As the χ²: p above .05.',
+    caveat: `For the plain two-stage approach with continuous normal data; the robust two-stage approach reports the scaled statistic only. ${GUIDANCE}`,
+    sources: ['savalei2009'],
+  },
   gfi: {
     title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
     measures:
@@ -445,6 +455,8 @@ export const CB_FIT_ROWS: Record<string, FitHelpId> = {
   'SRMR (covariances only)': 'srmrNoMean',
   'χ² (normal-theory RLS; EQS)': 'rls',
   'p (RLS χ²)': 'rls',
+  'χ² (residual-based, two-stage)': 'tsRes',
+  'p (residual-based χ²)': 'tsRes',
   'AIC / CAIC (EQS, model)': 'eqsIc',
   'AIC / CAIC (EQS, independence model)': 'eqsIc',
   'CMIN (Amos: χ² on N − G)': 'amosCmin',

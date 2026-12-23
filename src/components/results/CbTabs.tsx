@@ -275,6 +275,12 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
           [c('p (RLS χ²)'), c(f.rlsP ?? null), c(null)],
         ]
       : []),
+    ...(f.tsResChisq !== undefined && Number.isFinite(f.tsResChisq)
+      ? [
+          [c('χ² (residual-based, two-stage)'), c(f.tsResChisq), c(null)],
+          [c('p (residual-based χ²)'), c(f.tsResP ?? null), c(null)],
+        ]
+      : []),
     ...(f.rmr !== undefined && Number.isFinite(f.rmr) ? [[c('RMR'), c(f.rmr), c(null)]] : []),
     ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
     ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
