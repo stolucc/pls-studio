@@ -1265,6 +1265,22 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bain-sesame-latent'],
     features: ['rengine/hypotheses::bain'],
   },
+  hypmeans: {
+    examples: [],
+    features: ['rengine/hypotheses::Hoijtink et al. (2019)'],
+    note: 'The tutorial’s Monin data are recreated in the test from the published group sizes, means and SDs (Table 1): bain’s Bayes factors for group means depend on the data only through those.',
+  },
+  'hypmeans:bain': {
+    title: 'Bayes factors (bain)',
+    examples: [],
+    features: ['rengine/hypotheses::Hoijtink et al. (2019)'],
+  },
+  'hypmeans:gorica': {
+    title: 'GORIC (restriktor::goric)',
+    examples: [],
+    features: ['rengine/hypotheses::the GORIC on the same means'],
+    note: 'Only a smoke check (weights, type, complement): the tutorial prints no GORIC values.',
+  },
   apim: {
     examples: ['lavaan-apim-commitment'],
     features: ['rengine/apim'],

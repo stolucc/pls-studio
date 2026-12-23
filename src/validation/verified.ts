@@ -2518,6 +2518,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Not offered: V_D with the pooled SD (equal variances), which Borenstein et al. (2009) and Normand (1999) also give (metafor vtype = "HO").',
   },
+  'hypmeans:bain': {
+    verified: [
+      {
+        citation:
+          'Hoijtink, Mulder, van Lissa & Gu (2019), A tutorial on testing hypotheses using the Bayes factor, Psychological Methods 24(5), Tables 2–6, the Monin data (rebuilt from Table 1): H0 BF0u .001 and PMPb .001; Table 3 fit, complexity, BF, PMPa and PMPb of all four equality hypotheses, H1 (μ1 = μ2) BF 3.216, PMPb .754, Hu .235; Table 4 (two outliers) BF0u .921; Table 5 H2 BF.c .00147, H3 6.433, BF32 4378.36, PMPb H3 .769 (H1’s pure inequalities sampled: within bain’s seed-to-seed spread); Table 6 the fraction does not change H1, to the printed digits',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The fraction of the data for the prior: 1 (default, minimal training sample), 2 or 3 as the tutorial’s sensitivity check (Table 6); for hypotheses with equalities the Bayes factors depend on it. Each hypothesis is compared with the unconstrained hypothesis and its complement; bain’s pure-inequality parts are proportions of draws (seeded).',
+  },
   'meta:measure:SMD': {
     verified: [
       {

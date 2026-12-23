@@ -33,6 +33,7 @@ import {
 } from '../analyses/tests';
 import { CMB_TYPES, MV_TECHNIQUES } from '../analyses/validity';
 import { HYP_MODES } from '../analyses/hypotheses';
+import { HYPMEANS_MODES } from '../analyses/hypmeans';
 import { GUIDED_MODES } from '../analyses/guidedInvariance';
 import { APIM_MODES } from '../analyses/apim';
 import { EMM_MODES } from '../analyses/emm';
@@ -113,6 +114,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],
   glmm: GLMM_FAMILIES,
   hypotheses: HYP_MODES,
+  hypmeans: HYPMEANS_MODES,
   apim: APIM_MODES,
   anova: [...EMM_MODES, 'trimmed', 'permutation'],
   rmanova: ['emmeans'],
