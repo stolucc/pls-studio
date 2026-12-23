@@ -279,3 +279,15 @@ describe('Bayesian correlation: the JZS prior and partial correlations (Wetzels 
     expect(f({ ...j, controls: ['g'] })).not.toBe(f(j));
   });
 });
+
+describe('Bayesian contingency table', () => {
+  it('refuses a prior concentration below 1 (BayesFactor)', () => {
+    const o = { ...bayesContingencyAnalysis.defaults(ctx), rows: 'g', columns: 'h' };
+    expect(bayesContingencyAnalysis.blocked({ ...o, priorConcentration: 0.8 }, ctx)).toMatch(
+      /at least 1/,
+    );
+    expect(bayesContingencyAnalysis.blocked({ ...o, priorConcentration: 1 }, ctx)).not.toMatch(
+      /at least 1/,
+    );
+  });
+});

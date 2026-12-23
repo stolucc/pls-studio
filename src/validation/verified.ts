@@ -2549,6 +2549,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The prior scale r is a setting (JASP’s default √2/2; Rouder et al.’s 1). The prior on δ is a setting: Cauchy (JZS; JASP, BayesFactor) or normal (Rouder et al.’s scaled-information prior, which BayesFactor does not provide; computed from its closed form).',
   },
+  bcontingency: {
+    verified: [
+      {
+        citation:
+          'Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data for the Poisson, joint multinomial, independent multinomial (rows or columns fixed) and hypergeometric models, prior concentration a = 1 and 2, to the printed digits (which truncate: 506.874 is printed 506); the hypergeometric Bayes factor is sampled, within 2%',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The sampling model is a setting: its Bayes factor depends on which margins the design fixed (Gûnel & Dickey). The paper also tabulates a = 0.8, which BayesFactor does not allow (a ≥ 1).',
+  },
   bregression: {
     verified: [
       {

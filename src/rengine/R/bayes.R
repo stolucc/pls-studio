@@ -649,7 +649,8 @@ ps_bcontingency <- function(req_json, export = FALSE) {
     stop("Invalid sampling scheme in the request.")
   }
   a <- ps_number(req$priorConcentration %||% 1, "prior concentration")
-  if (a <= 0) stop("The prior concentration must be positive.")
+  # (BayesFactor's contingencyTableBF refuses a < 1 for every sampling model)
+  if (!(a >= 1)) stop("The prior concentration must be at least 1 (BayesFactor's contingency-table Bayes factors).")
   fr <- ps_long_frame(req, unique(c(rv, cv, if (nzchar(wv)) wv)))
   v <- fr$v
   call <- switch(st,

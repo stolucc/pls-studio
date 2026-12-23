@@ -389,7 +389,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   bcontingency: {
     examples: ['bayesfactor-racedolls'],
-    features: ['rengine/bayes::contingency tables'],
+    features: ['rengine/bayes::contingency tables', 'rengine/bayes::Gûnel & Dickey (1974)'],
   },
   bbinomial: {
     examples: ['stats-peas-binomial', 'bayesfactor-peas-proportion', 'bayesfactor-proportion'],

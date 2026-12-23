@@ -1293,7 +1293,7 @@ export const bayesContingencyAnalysis: AnalysisType<BContingencyOptions, BContin
           label="Prior concentration (a)"
           value={o.priorConcentration}
           onChange={(priorConcentration) => set({ ...o, priorConcentration })}
-          hint="The Dirichlet prior on the cell probabilities; 1 is JASP’s default."
+          hint="The Dirichlet prior on the cell probabilities; 1 is JASP’s default, and BayesFactor needs at least 1."
         />
       </fieldset>
     );
@@ -1345,6 +1345,7 @@ export const bayesContingencyAnalysis: AnalysisType<BContingencyOptions, BContin
   blocked: (o, ctx) => {
     if (!o.rows || !o.columns) return 'Choose the row and the column variables.';
     if (o.rows === o.columns) return 'Choose two different variables.';
+    if (!(o.priorConcentration >= 1)) return 'The prior concentration must be at least 1.';
     const columns = [o.rows, o.columns, o.counts].filter(Boolean);
     return missingColumns(ctx, columns, 'Bayesian contingency table');
   },

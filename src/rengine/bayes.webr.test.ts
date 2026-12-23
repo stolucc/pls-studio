@@ -20,6 +20,7 @@ import {
   bregressionR,
   brmanovaR,
   bttestR,
+  type BContingencyInput,
   type BTTestInput,
 } from './tests';
 
@@ -776,5 +777,68 @@ describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlat
     await expect(
       bcorrelationR(d, { ...JZS, prior: undefined, vars: ['x', 'y'], controls: ['z'] }),
     ).resolves.toBeTruthy(); // the bridge drops controls without the JZS prior
+  }, 600_000);
+});
+
+// Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data
+// (Table 1), for the five sampling models and prior concentrations a = 1 and 2. The paper truncates (506.874 is 506).
+describe('Gûnel & Dickey (1974): Bayes factors of the Fisher–Lange twins table', () => {
+  const twins: Dataset = {
+    names: ['conviction', 'twins', 'n'],
+    cols: [
+      Float64Array.from([1, 1, 2, 2]),
+      Float64Array.from([1, 2, 1, 2]),
+      Float64Array.from([10, 2, 3, 15]),
+    ],
+    categories: { conviction: ['convicted', 'not convicted'], twins: ['monozygotic', 'dizygotic'] },
+  };
+  const table: [BContingencyInput['sampling'], number, number][] = [
+    ['poisson', 506, 172],
+    ['jointMulti', 391, 154],
+    ['indepRows', 279, 140],
+    ['indepCols', 273, 138],
+  ];
+  it('Poisson, joint multinomial and both independent multinomials, to the printed (truncated) digits', async () => {
+    for (const [sampling, a1, a2] of table)
+      for (const [a, printed] of [
+        [1, a1],
+        [2, a2],
+      ] as const) {
+        const r = await bcontingencyR(twins, {
+          rows: 'conviction',
+          columns: 'twins',
+          counts: 'n',
+          sampling,
+          priorConcentration: a,
+        });
+        expect(r.n).toBe(30);
+        expect(Math.trunc(r.bf10), `${sampling}, a = ${a}`).toBe(printed);
+      }
+  }, 600_000);
+  it('hypergeometric (both margins fixed; sampled): 171 and 119', async () => {
+    for (const [a, printed] of [
+      [1, 171],
+      [2, 119],
+    ] as const) {
+      const r = await bcontingencyR(twins, {
+        rows: 'conviction',
+        columns: 'twins',
+        counts: 'n',
+        sampling: 'hypergeom',
+        priorConcentration: a,
+      });
+      near(`hypergeometric, a = ${a}`, r.bf10 / printed, 1, 0.02);
+    }
+  }, 600_000);
+  it('refuses a prior concentration below 1', async () => {
+    await expect(
+      bcontingencyR(twins, {
+        rows: 'conviction',
+        columns: 'twins',
+        counts: 'n',
+        sampling: 'jointMulti',
+        priorConcentration: 0.8,
+      }),
+    ).rejects.toThrow(/at least 1/);
   }, 600_000);
 });
