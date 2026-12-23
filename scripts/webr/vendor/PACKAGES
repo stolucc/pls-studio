@@ -72,3 +72,16 @@ Imports: Matrix, mvtnorm, bbmle, stats, utils
 Suggests: cubature
 License: GPL-3
 File: GenOrd_2.1.0.tgz
+
+Package: TMB
+Version: 1.9.27
+NeedsCompilation: yes
+Built: R 4.6.0; emscripten; 2026-12-10 01:05:30 UTC; unix
+Filesize: 868557
+SHA256: 42ee74e6bacb930f5c2724102a90e0a5afbe159be46e99f5d523d12d23e3a872
+Depends: R (>= 3.0.0)
+LinkingTo: Matrix, RcppEigen
+Imports: graphics, methods, stats, utils, Matrix (>= 1.0-12)
+Suggests: numDeriv, parallel
+License: GPL-2
+Path: TMB_1.9.27.tgz?sha256=42ee74e6bacb930f5c2724102a90e0a5afbe159be46e99f5d523d12d23e3a872&file=

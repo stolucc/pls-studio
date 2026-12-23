@@ -115,6 +115,7 @@ export type ExamplePackage =
   | 'bain'
   | 'piecewiseSEM'
   | 'ape'
+  | 'glmmTMB'
   | 'mgcv'
   | 'Bayesrel'
   | 'nortest'
@@ -196,6 +197,7 @@ export const EXAMPLE_PACKAGES: ExamplePackage[] = [
   'bain',
   'piecewiseSEM',
   'ape',
+  'glmmTMB',
   'mgcv',
   'Bayesrel',
   'nortest',
@@ -2886,6 +2888,44 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       quadrature: 11,
       robust: false,
       engine: 'glmer',
+    },
+    tags: ['Multilevel', 'Clustered data'],
+    settings: CB('ML'),
+  },
+  {
+    id: 'glmmtmb-salamanders',
+    package: 'glmmTMB',
+    title: 'Salamanders in streams: zero-inflated negative binomial with a dispersion model',
+    source: 'glmmTMB, ?Salamanders; Brooks et al. (2017), The R Journal 9(2)',
+    links: [
+      { label: 'Brooks et al. (2017), The R Journal', url: 'https://doi.org/10.32614/RJ-2017-066' },
+      { label: '?Salamanders', url: 'https://rdrr.io/cran/glmmTMB/man/Salamanders.html' },
+      { label: '?glmmTMB', url: 'https://rdrr.io/cran/glmmTMB/man/glmmTMB.html' },
+    ],
+    description:
+      'glmmTMB’s Salamanders data (Price et al. 2016): counts of salamanders in 644 surveys of 23 streams in Appalachia, some affected by mountaintop coal mining. The model Brooks et al. (2017) print in their article: a negative binomial count by mining with a random intercept per stream, the probability of an excess zero by mining, and the dispersion (log θ) by the day of the year, by the Laplace approximation (glmmTMB). Opens its card on the Analyses tab.',
+    shows:
+      'As printed in the article: streams not mined have more salamanders (1.424, SE 0.365, log scale) and fewer excess zeros (−2.244, SE 0.745); overdispersion grows over the season (DOY −0.395, SE 0.154, on log θ); the streams’ variance 0.134; AIC 1735.',
+    data: { package: 'glmmTMB', name: 'Salamanders' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'glmm',
+      layout: 'long',
+      outcome: 'count',
+      cluster: 'site',
+      occasions: [],
+      times: [],
+      predictors: ['mined'],
+      categorical: ['mined'],
+      slopes: [],
+      family: 'zinb',
+      ziPredictors: ['mined'],
+      ziRandom: false,
+      quadrature: 11,
+      robust: false,
+      engine: 'glmmTMB',
+      dispPredictors: ['DOY'],
     },
     tags: ['Multilevel', 'Clustered data'],
     settings: CB('ML'),

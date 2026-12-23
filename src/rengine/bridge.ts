@@ -180,6 +180,8 @@ export const R_PACKAGES = {
   glca: ['jsonlite', 'glca'],
   // Generalized linear mixed models by adaptive Gauss-Hermite quadrature.
   GLMMadaptive: ['jsonlite', 'GLMMadaptive'],
+  // glmmTMB: GLMMs by the Laplace approximation (TMB), with zero inflation and a dispersion model.
+  glmmTMB: ['jsonlite', 'glmmTMB'],
   lme4: ['jsonlite', 'lme4', 'lmerTest'],
   // The High School and Beyond data of Raudenbush & Bryk (nlme's MathAchieve): nlme for its datasets.
   nlme: ['jsonlite', 'nlme'],

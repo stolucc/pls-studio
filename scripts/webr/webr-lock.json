@@ -1999,6 +1999,23 @@
         "File": "GLMMadaptive_0.9-7.tgz"
       }
     },
+    "glmmTMB": {
+      "version": "1.1.15.2",
+      "md5": "1a32fc5fd0f2ea837d4eb4570cef6340",
+      "license": "AGPL-3",
+      "stanza": {
+        "Package": "glmmTMB",
+        "Version": "1.1.15.2",
+        "Depends": "R (>= 3.6.0)",
+        "Imports": "methods, RTMB, TMB (>= 1.9.23), lme4 (>= 1.1-18.9000), Matrix, nlme, numDeriv, mgcv, reformulas (>= 0.4.3.1), pbkrtest, sandwich",
+        "LinkingTo": "TMB, RcppEigen",
+        "Suggests": "knitr, rmarkdown, testthat, withr, MASS, ordinal, lattice, ggplot2 (>= 2.2.1), mlmRev, bbmle (>= 1.0.19), pscl, coda, reshape2, car (>= 3.0.6), emmeans (>= 1.4), estimability, DHARMa, multcomp, MuMIn, effects (>= 4.0-1), dotwhisker, broom, broom.mixed, plyr, png, boot, texreg, xtable, huxtable, parallel, blme, purrr, dplyr, ade4, ape, gsl, lmerTest, metafor",
+        "License": "AGPL-3",
+        "MD5sum": "1a32fc5fd0f2ea837d4eb4570cef6340",
+        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-10-10 03:05:43 UTC; unix",
+        "File": "glmmTMB_1.1.15.2.tgz"
+      }
+    },
     "glmnet": {
       "version": "5.1",
       "md5": "1d2974bef64f7fd26fe1dff0561c4ef5",
@@ -4964,6 +4981,22 @@
         "File": "rstudioapi_0.19.0.tgz"
       }
     },
+    "RTMB": {
+      "version": "2.0",
+      "md5": "d78652f9b145f4663ef1c46fbd8e8502",
+      "license": "GPL (>= 2)",
+      "stanza": {
+        "Package": "RTMB",
+        "Version": "2.0",
+        "Imports": "Rcpp (>= 1.0.9), Matrix, methods, TMB (>= 1.9.7), MASS",
+        "LinkingTo": "Rcpp, TMB, RcppEigen",
+        "Suggests": "knitr, rmarkdown, igraph, tinytest, numDeriv, tinyplot, microbenchmark",
+        "License": "GPL (>= 2)",
+        "MD5sum": "d78652f9b145f4663ef1c46fbd8e8502",
+        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-10-11 08:56:23 UTC; unix",
+        "File": "RTMB_2.0.tgz"
+      }
+    },
     "S7": {
       "version": "0.2.2",
       "md5": "d5ae73c0b21af2b5fba3fd0be60007a7",
@@ -5645,6 +5678,27 @@
         "MD5sum": "1cb09dc0bade36e38d0a38cc92ba5661",
         "Built": "R 4.6.0; ; 2026-10-12 02:30:58 UTC; unix",
         "File": "tinytex_0.61.tgz"
+      }
+    },
+    "TMB": {
+      "version": "1.9.27",
+      "md5": "315db4e4a78b6377ac632e5a5526c158",
+      "license": "GPL-2",
+      "vendored": true,
+      "stanza": {
+        "Package": "TMB",
+        "Version": "1.9.27",
+        "NeedsCompilation": "yes",
+        "Built": "R 4.6.0; emscripten; 2026-12-10 01:05:30 UTC; unix",
+        "Filesize": "868557",
+        "SHA256": "42ee74e6bacb930f5c2724102a90e0a5afbe159be46e99f5d523d12d23e3a872",
+        "Depends": "R (>= 3.0.0)",
+        "LinkingTo": "Matrix, RcppEigen",
+        "Imports": "graphics, methods, stats, utils, Matrix (>= 1.0-12)",
+        "Suggests": "numDeriv, parallel",
+        "License": "GPL-2",
+        "Path": "TMB_1.9.27.tgz?sha256=42ee74e6bacb930f5c2724102a90e0a5afbe159be46e99f5d523d12d23e3a872&file=",
+        "MD5sum": "315db4e4a78b6377ac632e5a5526c158"
       }
     },
     "tmvtnorm": {

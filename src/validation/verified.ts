@@ -942,6 +942,33 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'glmm:zinb': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2), the summary of glmmTMB(count ~ mined + (1|site), zi = ~mined, disp = ~DOY, Salamanders, family = nbinom2): AIC, BIC, log-likelihood, residual df, the site variance and every coefficient and SE of the count, zero-inflation and dispersion models to the printed digits (glmmTMB engine) (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:glmmTMB': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2): the salamander model’s printed summary, fitted by the card’s glmmTMB engine (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:dispersion': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2): the dispersion model of the salamander counts, log θ = 0.0278 (SE 0.3177) − 0.3947 (SE 0.1537) DOY, as printed (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+  },
   'glmm:poisson': {
     verified: [
       {

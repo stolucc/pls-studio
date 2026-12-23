@@ -1,5 +1,6 @@
 // Generalized linear mixed models as an analysis card: count (Poisson, negative binomial, zero-inflated) and
-// binomial outcomes with random intercepts and slopes, by adaptive Gauss-Hermite quadrature (GLMMadaptive).
+// binomial outcomes with random intercepts and slopes, by adaptive Gauss-Hermite quadrature (GLMMadaptive), or by
+// the Laplace approximation (lme4's glmer, or glmmTMB with a model for the negative binomial's dispersion).
 
 import { useState } from 'react';
 import { fmt } from '../format';
@@ -109,7 +110,7 @@ export function GlmmView({ r }: { r: GlmmResult }) {
           c(x.est),
           c(x.se),
         ])}
-        note={`Variances and covariances of the random effects across ${r.layout === 'wide' ? 'persons' : 'clusters'}; ${r.laplace ? 'lme4 gives no standard errors for them.' : 'standard errors by the delta method from GLMMadaptive’s log-Cholesky parameters.'}`}
+        note={`Variances and covariances of the random effects across ${r.layout === 'wide' ? 'persons' : 'clusters'}; ${r.laplace ? `${r.tmb ? 'glmmTMB' : 'lme4'} gives no standard errors for them.` : 'standard errors by the delta method from GLMMadaptive’s log-Cholesky parameters.'}`}
       />
       {r.logPhi && (
         <Table
@@ -123,12 +124,26 @@ export function GlmmView({ r }: { r: GlmmResult }) {
           note="Negative binomial: variance μ + μ²/θ; a large θ is close to Poisson."
         />
       )}
+      {r.dispersion && (
+        <Table
+          title="Dispersion model (log θ)"
+          file="glmm-dispersion-model"
+          columns={['Term', 'Estimate', 'Std. error', 'z', 'p']}
+          rows={coefRows(r.dispersion)}
+          note="Negative binomial: log θ by the predictors (glmmTMB’s dispformula), variance μ + μ²/θ; a negative slope means more overdispersion as the predictor grows."
+        />
+      )}
       <div className="hint">
         {r.integration === 'mplus' ? (
           <>
             Maximum likelihood with Mplus’s integration rule: {r.quadrature} rectangular points per
             dimension, adaptive (the integration card’s engine, base R), so the estimates and
             log-likelihood are those Mplus prints for its growth model.
+          </>
+        ) : r.tmb ? (
+          <>
+            Maximum likelihood with the Laplace approximation (glmmTMB: TMB’s automatic
+            differentiation, nlminb).
           </>
         ) : r.laplace ? (
           <>
@@ -406,23 +421,51 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           </label>
         </>
       )}
-      {!wide && (o.family === 'binomial' || o.family === 'poisson') && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={o.engine === 'glmer'}
-            onChange={(e) =>
-              set({ ...o, engine: e.target.checked ? 'glmer' : undefined, robust: false })
-            }
-          />
-          <span>
-            Laplace approximation by lme4 (glmer): fast with many random effects and large data,
-            where quadrature’s work grows as points^(random effects); no standard errors for the
-            random effects
-          </span>
-        </label>
+      {!wide && (
+        <div className="field">
+          <label htmlFor="glmm-engine">Estimation</label>
+          <select
+            id="glmm-engine"
+            className="select"
+            value={o.engine ?? 'GLMMadaptive'}
+            onChange={(e) => {
+              const v = e.target.value;
+              const engine = v === 'glmer' || v === 'glmmTMB' ? v : undefined;
+              set({ ...o, engine, robust: engine ? false : o.robust, dispPredictors: undefined });
+            }}
+          >
+            <option value="GLMMadaptive">Adaptive quadrature (GLMMadaptive)</option>
+            {(o.family === 'binomial' || o.family === 'poisson' || o.engine === 'glmer') && (
+              <option value="glmer">Laplace approximation (lme4’s glmer)</option>
+            )}
+            <option value="glmmTMB">Laplace approximation (glmmTMB)</option>
+          </select>
+          <div className="hint">
+            The Laplace approximations are fast with many random effects and large data, where
+            quadrature’s work grows as points^(random effects); they give no standard errors for the
+            random effects. glmmTMB fits every family here and can model the negative binomial’s
+            dispersion.
+          </div>
+        </div>
       )}
-      {o.engine !== 'glmer' && (
+      {o.engine === 'glmmTMB' && (o.family === 'negbin' || o.family === 'zinb') && (
+        <Checks
+          label="Predictors of the dispersion (log θ)"
+          items={columns.filter(
+            (x) =>
+              x !== o.outcome &&
+              x !== o.cluster &&
+              !o.categorical.includes(x) &&
+              !rawData(ctx)?.categories?.[x],
+          )}
+          hint="Numeric columns, in the count part or not (glmmTMB’s dispformula); none: one θ."
+          value={o.dispPredictors ?? []}
+          onChange={(dispPredictors) =>
+            set({ ...o, dispPredictors: dispPredictors.length ? dispPredictors : undefined })
+          }
+        />
+      )}
+      {!o.engine && (
         <div className="field">
           <label htmlFor="glmm-quad">Quadrature points</label>
           <input
@@ -450,7 +493,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
         <input
           type="checkbox"
           checked={o.robust}
-          disabled={o.engine === 'glmer'}
+          disabled={!!o.engine}
           onChange={(e) => set({ ...o, robust: e.target.checked })}
         />
         <span>Robust standard errors (sandwich; Mplus’s MLR)</span>
@@ -491,7 +534,7 @@ const DEFAULTS: GlmmOptions = {
 export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
   id: 'glmm',
   title: 'Generalized linear mixed model',
-  sub: 'count and binary outcomes with random effects (GLMMadaptive)',
+  sub: 'count and binary outcomes with random effects (GLMMadaptive, lme4, glmmTMB)',
   group: 'Regression and causal inference',
   defaults: () => ({ ...DEFAULTS }),
   parseOptions: (raw) => {
@@ -524,6 +567,14 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       (o.family === 'binomial' || o.family === 'poisson')
     )
       o.engine = 'glmer';
+    if (raw.engine === 'glmmTMB' && layout === 'long') {
+      o.engine = 'glmmTMB';
+      o.robust = false;
+      const disp = names(raw.dispPredictors).filter(
+        (x) => x !== o.outcome && x !== o.cluster && !o.categorical.includes(x),
+      );
+      if (disp.length && (o.family === 'negbin' || o.family === 'zinb')) o.dispPredictors = disp;
+    }
     if (Array.isArray(raw.interactions) && layout === 'long') {
       const numeric = predictors.filter((p) => !o.categorical.includes(p));
       const terms = raw.interactions
@@ -564,6 +615,10 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
     if (o.engine === 'glmer') {
       if (o.layout !== 'long' || !['binomial', 'poisson'].includes(o.family))
         return 'lme4’s Laplace approximation is available for binomial and Poisson outcomes in long data.';
+      if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';
+    }
+    if (o.engine === 'glmmTMB') {
+      if (o.layout !== 'long') return 'glmmTMB is available with long data.';
       if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';
     }
     if (o.integration === 'mplus') {

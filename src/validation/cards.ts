@@ -675,7 +675,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'efa:congruence': {
     title: 'Tucker’s congruence with a second solution (psych::factor.congruence)',
     features: ['rengine/efa::Tucker congruence'],
-    note: 'bfi, minres + oblimin against ML + varimax (scripts/validation/efa_congruence.R).',
+    note: 'bfi, minres + oblimin against ML + varimax (scripts/validation/efa_congruence.R). Its reading (|φ| ≥ .95 equal, .85–.94 fair similarity) is Lorenzo-Seva & ten Berge’s (2006), checked against the paper; the paper prints no loadings to recompute a coefficient from.',
   },
   'efa:schmid': {
     title: 'Second-order factor by the Schmid–Leiman transformation, ω hierarchical (psych::omega)',
@@ -1601,10 +1601,25 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'glmm:zip': { title: 'Zero-inflated Poisson', examples: ['mplus-ex6.7'] },
   'glmm:zinb': {
     title: 'Zero-inflated negative binomial',
-    features: ['rengine/glmm::zero-inflated negative binomial'],
+    examples: ['glmmtmb-salamanders'],
+    features: [
+      'rengine/glmm::zero-inflated negative binomial',
+      'rengine/glmm::Brooks et al. (2017)',
+    ],
     note: 'GLMMadaptive::mixed_model(family = zi.negative.binomial()) on its vignette’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:binomial': { title: 'Binomial', examples: ['glmmadaptive-cbpp'] },
+  'glmm:glmmTMB': {
+    title: 'Laplace approximation by glmmTMB (every family, long data)',
+    examples: ['glmmtmb-salamanders'],
+    features: ['rengine/glmm::Brooks et al. (2017)', 'rengine/glmm::glmmTMB’s own call'],
+    note: 'The Poisson, zero-inflated Poisson and negative binomial families with random slopes, correlated or not, against glmmTMB called directly on its Salamanders data.',
+  },
+  'glmm:dispersion': {
+    title: 'A model for the negative binomial’s dispersion (glmmTMB’s dispformula)',
+    examples: ['glmmtmb-salamanders'],
+    features: ['rengine/glmm::Brooks et al. (2017)'],
+  },
   growth: {
     examples: [
       'lavaan-growth',

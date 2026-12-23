@@ -1454,9 +1454,9 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     label: 'lavaan 0.6-16 in desktop R (the values in the test)',
   }),
   'rengine/glmm': native(
-    'Generalised linear mixed models: negative binomial and zero-inflated negative binomial',
+    'Generalised linear mixed models: negative binomial and zero-inflated negative binomial (GLMMadaptive, lme4); every family and a dispersion model by glmmTMB (Brooks et al. 2017)',
     'Longitudinal',
-    ['GLMMadaptive'],
+    ['GLMMadaptive', 'lme4', 'glmmTMB'],
     script('glmm.R', 'desktop GLMMadaptive on its help page’s and vignette’s simulated data'),
   ),
 

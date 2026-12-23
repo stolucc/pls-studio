@@ -2,11 +2,18 @@
 # (Rizopoulos): Poisson, negative binomial, their zero-inflated forms (with their own fixed and random
 # effects in the zero part) and binomial outcomes, with random intercepts and slopes for one grouping
 # (clusters, or the person in repeated measures). Data are long (one row per observation) or wide (one
-# column per occasion, with time scores: Mplus's growth models for counts, i s | u1@0 u2@1 ...).
+# column per occasion, with time scores: Mplus's growth models for counts, i s | u1@0 u2@1 ...). In long data
+# lme4's glmer (binomial and Poisson) and glmmTMB (every family, and a model for the negative binomial's dispersion)
+# fit by the Laplace approximation instead.
 
 PS_GLMM_FAMILIES <- c(
   poisson = "poisson()", negbin = "GLMMadaptive::negative.binomial()", zip = "zi.poisson()",
   zinb = "zi.negative.binomial()", binomial = "binomial()"
+)
+
+# glmmTMB's families (zero inflation is its ziformula; nbinom2: variance mu + mu^2 / theta, as GLMMadaptive's).
+PS_GLMM_TMB_FAMILIES <- c(
+  poisson = "poisson()", negbin = "nbinom2()", zip = "poisson()", zinb = "nbinom2()", binomial = "binomial()"
 )
 
 PS_GLMM_DELTA <- c(
@@ -42,9 +49,22 @@ ps_glmm <- function(req_json, export = FALSE) {
   uncorrelated <- isTRUE(req$uncorrelated)
   # The engine: GLMMadaptive (adaptive quadrature), or lme4's glmer (the Laplace approximation) for binary, binomial
   # and Poisson outcomes in long data.
-  glmer <- identical(req$engine, "glmer")
+  engine <- req[["engine", exact = TRUE]]
+  if (!is.null(engine) && !(is.character(engine) && length(engine) == 1 && engine %in% c("glmer", "glmmTMB"))) {
+    stop("Invalid engine in the request.")
+  }
+  glmer <- identical(engine, "glmer")
+  tmb <- identical(engine, "glmmTMB")
   if (glmer && (!family %in% c("binomial", "poisson") || layout != "long" || isTRUE(req$robust))) {
     stop("lme4's Laplace approximation is available for binomial and Poisson outcomes in long data, without robust standard errors.")
+  }
+  if (tmb && (layout != "long" || isTRUE(req$robust))) {
+    stop("glmmTMB is available with long data, without robust standard errors.")
+  }
+  # glmmTMB: predictors of the negative binomial's dispersion (log theta; glmmTMB's dispformula).
+  dispersion <- unlist(req[["dispPredictors", exact = TRUE]]) %||% character(0)
+  if (length(dispersion) && !(tmb && family %in% c("negbin", "zinb"))) {
+    stop("A model for the dispersion is available with glmmTMB and a negative binomial family.")
   }
   if (!zi && (length(zif) || zir)) stop("Zero-part effects need a zero-inflated family.")
   k <- req$quadrature %||% 11
@@ -101,13 +121,17 @@ ps_glmm <- function(req_json, export = FALSE) {
         stop("An interaction term combines two or more different numeric predictors.")
       }
     }
-    fr <- ps_long_frame(req, c(outcome, cluster, predictors, trials))
+    if (any(dispersion %in% c(outcome, cluster, categorical)) || anyDuplicated(dispersion)) {
+      stop("The dispersion's predictors are numeric columns other than the outcome and the clusters.")
+    }
+    fr <- ps_long_frame(req, unique(c(outcome, cluster, predictors, trials, dispersion)))
     yv <- unname(fr$v[outcome])
     idv <- unname(fr$v[cluster])
     vp <- unname(fr$v[predictors])
     fixed <- c(vp, vapply(ints, function(t) paste(fr$v[t], collapse = ":"), ""))
     rs <- unname(fr$v[slopes])
     zf <- unname(fr$v[zif])
+    dv <- unname(fr$v[dispersion])
     prep <- c(
       if (length(categorical)) {
         c(
@@ -162,13 +186,24 @@ ps_glmm <- function(req_json, export = FALSE) {
     if (zi) sprintf(", zi_fixed = ~ %s%s", rhs(zf), if (zir) sprintf(", zi_random = ~ 1 | %s", idv) else "") else "",
     as.integer(k)
   )
+  # (lme4's random-effect terms, glmmTMB's too: one term with the intercept and the slopes, or one each when uncorrelated)
+  rand <- if (uncorrelated && length(rs)) {
+    paste(c(sprintf("(1 | %s)", idv), sprintf("(0 + %s | %s)", rs, idv)), collapse = " + ")
+  } else {
+    sprintf("(%s | %s)", paste(c("1", rs), collapse = " + "), idv)
+  }
+  if (tmb) {
+    call <- sprintf(
+      "fit <- glmmTMB(%s ~ %s + %s, data = d, family = %s%s%s)",
+      lhs,
+      rhs(fixed),
+      rand,
+      PS_GLMM_TMB_FAMILIES[[family]],
+      if (zi) sprintf(", ziformula = ~ %s%s", rhs(zf), if (zir) sprintf(" + (1 | %s)", idv) else "") else "",
+      if (length(dispersion)) sprintf(", dispformula = ~ %s", rhs(dv)) else ""
+    )
+  }
   if (glmer) {
-    # (lme4's random-effect terms: one term with the intercept and the slopes, or one term each when uncorrelated)
-    rand <- if (uncorrelated && length(rs)) {
-      paste(c(sprintf("(1 | %s)", idv), sprintf("(0 + %s | %s)", rs, idv)), collapse = " + ")
-    } else {
-      sprintf("(%s | %s)", paste(c("1", rs), collapse = " + "), idv)
-    }
     call <- sprintf(
       "fit <- glmer(%s ~ %s + %s, data = d, family = %s, nAGQ = 1, control = glmerControl(optimizer = \"bobyqa\", optCtrl = list(maxfun = 1e5, rhoend = 1e-10)))",
       lhs,
@@ -177,7 +212,28 @@ ps_glmm <- function(req_json, export = FALSE) {
       family
     )
   }
-  body <- if (glmer) {
+  body <- if (tmb) {
+    c(
+      "suppressPackageStartupMessages(library(glmmTMB))", prep,
+      "# Maximum likelihood with the Laplace approximation (glmmTMB: TMB's automatic differentiation, nlminb).",
+      call,
+      "V <- vcov(fit, full = TRUE)  # standard errors from the inverse Hessian",
+      "cf <- summary(fit)$coefficients",
+      "# The random effects' variances and covariances (glmmTMB gives no standard errors for them); the zero part's",
+      "# are marked zi_.",
+      "re <- do.call(rbind, lapply(c(\"cond\", \"zi\"), function(part) {",
+      "  vc <- VarCorr(fit)[[part]]",
+      "  if (is.null(vc)) return(NULL)",
+      "  do.call(rbind, lapply(vc, function(M) {",
+      "    low <- which(lower.tri(M, diag = TRUE), arr.ind = TRUE)",
+      "    pre <- if (part == \"zi\") \"zi_\" else \"\"",
+      "    data.frame(a = paste0(pre, colnames(M)[low[, 2]]), b = paste0(pre, rownames(M)[low[, 1]]), est = M[low], se = NA_real_)",
+      "  }))",
+      "}))",
+      "# Convergence: the optimiser's code and a positive-definite Hessian (glmmTMB's own warning otherwise).",
+      "converged <- identical(as.integer(fit$fit$convergence), 0L) && isTRUE(fit$sdr$pdHess)"
+    )
+  } else if (glmer) {
     c(
       "suppressPackageStartupMessages(library(lme4))", prep,
       "# Maximum likelihood with the Laplace approximation (lme4's glmer, nAGQ = 1; the bobyqa optimizer).",
@@ -211,7 +267,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     if (uncorrelated && length(rs)) "re <- re[re$a == re$b, , drop = FALSE]  # (uncorrelated: the covariances are 0 by design)"
   )
   inputs <- list(data = fr$data)
-  pkg <- if (glmer) "lme4" else "GLMMadaptive"
+  pkg <- if (tmb) "glmmTMB" else if (glmer) "lme4" else "GLMMadaptive"
   if (export) {
     return(ps_script(
       sprintf("Generalized linear mixed model (%s, %s)", family, pkg), pkg, inputs, body,
@@ -245,13 +301,26 @@ ps_glmm <- function(req_json, export = FALSE) {
       list(term = term(names(beta)[i]), est = unname(beta[i]), se = se, z = z, p = 2 * stats::pnorm(-abs(z)))
     })
   }
-  b <- if (glmer) lme4::fixef(fit) else fixef(fit)
-  fixedTab <- tab(b, match(names(b), colnames(V)))
-  zeroTab <- if (zi) {
-    g <- fixef(fit, sub_model = "zero_part")
-    tab(g, match(paste0("zi_", names(g)), colnames(V)))
+  # glmmTMB: the summary's coefficient tables (conditional, zero-inflation and dispersion models).
+  tmbTab <- function(m) {
+    lapply(seq_len(nrow(m)), function(i) {
+      se <- unname(m[i, "Std. Error"])
+      z <- unname(m[i, "Estimate"]) / se
+      list(term = term(rownames(m)[i]), est = unname(m[i, "Estimate"]), se = se, z = z, p = 2 * stats::pnorm(-abs(z)))
+    })
+  }
+  if (tmb) {
+    fixedTab <- tmbTab(env$cf$cond)
+    zeroTab <- if (zi) tmbTab(env$cf$zi) else NULL
   } else {
-    NULL
+    b <- if (glmer) lme4::fixef(fit) else fixef(fit)
+    fixedTab <- tab(b, match(names(b), colnames(V)))
+    zeroTab <- if (zi) {
+      g <- fixef(fit, sub_model = "zero_part")
+      tab(g, match(paste0("zi_", names(g)), colnames(V)))
+    } else {
+      NULL
+    }
   }
   re <- env$re
   random <- lapply(seq_len(nrow(re)), function(i) {
@@ -261,30 +330,41 @@ ps_glmm <- function(req_json, export = FALSE) {
       se = if (is.na(re$se[i])) NULL else re$se[i]
     )
   })
-  phi <- if (!glmer && !is.null(fit$phis)) {
+  phi <- if (tmb) {
+    # (nbinom2 without a dispersion model: one log theta, the dispersion model's intercept)
+    if (family %in% c("negbin", "zinb") && !length(dispersion)) {
+      at <- "disp~(Intercept)"
+      list(est = unname(glmmTMB::fixef(fit)$disp[1]), se = sqrt(max(V[at, at], 0)))
+    } else {
+      NULL
+    }
+  } else if (!glmer && !is.null(fit$phis)) {
     at <- grep("^phi_", colnames(V))
     list(est = unname(fit$phis[1]), se = sqrt(max(V[at[1], at[1]], 0)))
   } else {
     NULL
   }
+  dispTab <- if (tmb && length(dispersion)) tmbTab(env$cf$disp) else NULL
   ll <- logLik(fit)
   ps_json(list(
     family = family,
     layout = layout,
     n = nrow(env$d),
     clusters = length(unique(env$d[[idv]])),
-    quadrature = if (glmer) 1L else as.integer(k),
+    quadrature = if (glmer || tmb) 1L else as.integer(k),
     robust = robust,
-    laplace = glmer,
+    laplace = glmer || tmb,
+    tmb = tmb,
     fixed = fixedTab,
     zero = zeroTab,
     random = random,
     logPhi = phi,
+    dispersion = dispTab,
     logLik = as.numeric(ll),
     npar = attr(ll, "df"),
     aic = stats::AIC(fit),
     bic = stats::BIC(fit),
-    converged = if (glmer) isTRUE(env$converged) else isTRUE(fit$converged),
+    converged = if (glmer || tmb) isTRUE(env$converged) else isTRUE(fit$converged),
     singular = if (glmer) isTRUE(env$singular) else NULL,
     warnings = env$.warnings,
     engine = ps_engine(pkg)
