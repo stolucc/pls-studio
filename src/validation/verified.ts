@@ -2623,6 +2623,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data for the Poisson, joint multinomial, independent multinomial (rows or columns fixed) and hypergeometric models, prior concentration a = 1 and 2, to the printed digits (which truncate: 506.874 is printed 506); the hypergeometric Bayes factor is sampled, within 2%',
         test: 'src/rengine/bayes.webr.test.ts',
       },
+      {
+        citation:
+          'Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 9.1 and exercise 9.1.3: pledgers’ and non-pledgers’ condom use (424 of 777, 5416 of 9072), independent uniform priors on the two rates against one common rate, BF10 = 2.22 from the book’s closed form (“approximately 2”): the independent multinomial model with rows fixed, a = 1',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
     ],
     alternatives:
       'The sampling model is a setting: its Bayes factor depends on which margins the design fixed (Gûnel & Dickey). The paper also tabulates a = 0.8, which BayesFactor does not allow (a ≥ 1).',

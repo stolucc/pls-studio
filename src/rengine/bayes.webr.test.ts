@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { near } from '../validation/record';
+import { lnGamma } from '../engine/stats';
 import type { Dataset } from '../engine/types';
 import { asDataset, exactCorrelation } from './exactCorrelation';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
@@ -842,5 +843,40 @@ describe('Lee & Wagenmakers (2013), section 7.2: guessing on 9 of 10 questions',
     expect(Math.round((1 / r.rows[1].bf10) * 1000) / 1000).toBe(0.107);
     // One correct of ten against guessing is the mirror case with the same Bayes factor.
     bf(r.rows[0].bf10, exact, 'BF10 for 1 of 10');
+  }, 600_000);
+});
+
+// Lee & Wagenmakers (2013), section 9.1: condom use of 424 of 777 pledgers and 5416 of 9072 non-pledgers, independent uniform
+// priors on the two rates against one common rate. Exercise 9.1.3 gives the Bayes factor in closed form,
+// BF01 = C(n1, s1) C(n2, s2) / C(n1 + n2, s1 + s2) (n1 + 1)(n2 + 1) / (n1 + n2 + 1); the text reads it off the Savage–Dickey
+// densities as "approximately 2 in favor of the alternative". It is the independent multinomial model with rows fixed, a = 1.
+describe('Lee & Wagenmakers (2013), section 9.1: pledgers and condom use', () => {
+  it('BF10 = 2.22 (closed form of exercise 9.1.3)', async () => {
+    const d: Dataset = {
+      names: ['group', 'condom', 'n'],
+      cols: [
+        Float64Array.from([1, 1, 2, 2]),
+        Float64Array.from([1, 2, 1, 2]),
+        Float64Array.from([424, 353, 5416, 3656]),
+      ],
+      categories: { group: ['pledgers', 'non-pledgers'], condom: ['yes', 'no'] },
+    };
+    const r = await bcontingencyR(d, {
+      rows: 'group',
+      columns: 'condom',
+      counts: 'n',
+      sampling: 'indepRows',
+      priorConcentration: 1,
+    });
+    const lc = (n: number, k: number) => lnGamma(n + 1) - lnGamma(k + 1) - lnGamma(n - k + 1);
+    const log01 =
+      lc(777, 424) +
+      lc(9072, 5416) -
+      lc(9849, 5840) +
+      Math.log(778) +
+      Math.log(9073) -
+      Math.log(9850);
+    bf(r.bf10, Math.exp(-log01), 'BF10');
+    expect(Math.round(r.bf10)).toBe(2);
   }, 600_000);
 });
