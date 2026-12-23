@@ -104,3 +104,60 @@ export function linkOfCitation(citation: string): { doi?: string; url?: string }
   const mplus = mplusPage(citation);
   return mplus ? { url: mplus } : null;
 }
+
+/**
+ * The original studies and books the R-package and textbook examples name in their source line ("lavaan, ?sem
+ * (Bollen 1989)"), matched anywhere in it: DOIs checked against Crossref (2026-12-23). The home screen adds the link
+ * beside the example's documentation links.
+ */
+export const STUDY_DOIS: { match: RegExp; label: string; doi: string }[] = [
+  { match: /Bollen,? \(?1989/, label: 'Bollen (1989)', doi: '10.1002/9781118619179' },
+  {
+    match: /Azzalini & Bowman,? \(?1990/,
+    label: 'Azzalini & Bowman (1990)',
+    doi: '10.2307/2347385',
+  },
+  {
+    match: /McCullagh & Nelder,? \(?1989/,
+    label: 'McCullagh & Nelder (1989)',
+    doi: '10.1007/978-1-4899-3242-6',
+  },
+  { match: /Hraba & Grant,? \(?1970/, label: 'Hraba & Grant (1970)', doi: '10.1037/h0030043' },
+  {
+    match: /Sterba & MacCallum,? \(?2010/,
+    label: 'Sterba & MacCallum (2010)',
+    doi: '10.1080/00273171003680302',
+  },
+  {
+    match: /Bock & Lieberman,? \(?1970/,
+    label: 'Bock & Lieberman (1970)',
+    doi: '10.1007/BF02291262',
+  },
+  {
+    match: /Belenky et al\.,? \(?2003/,
+    label: 'Belenky et al. (2003)',
+    doi: '10.1046/j.1365-2869.2003.00337.x',
+  },
+  { match: /Cohen,? \(?1988/, label: 'Cohen (1988)', doi: '10.4324/9780203771587' },
+  {
+    match: /Little et al\.,? \(?2002/,
+    label: 'Little et al. (2002)',
+    doi: '10.1207/S15328007SEM0902_1',
+  },
+  { match: /Agresti,? \(?2002/, label: 'Agresti (2002)', doi: '10.1002/0471249688' },
+  { match: /Agresti,? \(?2007/, label: 'Agresti (2007)', doi: '10.1002/0470114754' },
+  { match: /Box & Tiao,? \(?1973/, label: 'Box & Tiao (1973)', doi: '10.1002/9781118033197' },
+  {
+    match: /Cebotari & Vink,? \(?2013/,
+    label: 'Cebotari & Vink (2013)',
+    doi: '10.1177/0020715213508567',
+  },
+];
+
+/** The DOI links of the studies a source line names, in table order (without a DOI: none). */
+export function studyLinks(source: string): { label: string; url: string }[] {
+  return STUDY_DOIS.filter((s) => s.doi && s.match.test(source)).map((s) => ({
+    label: `${s.label}, doi:${s.doi}`,
+    url: `https://doi.org/${s.doi}`,
+  }));
+}

@@ -1,3 +1,4 @@
+import { studyLinks } from '../validation/sources';
 import { useEffect, useMemo, useState } from 'react';
 import {
   EXAMPLE_FILES_ACCEPT,
@@ -1053,7 +1054,18 @@ function SharedProjects({ query }: { query: string }) {
 }
 
 /** Links to an example's original documentation, opened in a new tab. */
-function SourceLinks({ links }: { links: { label: string; url: string }[] }) {
+function SourceLinks({
+  links: own,
+  source,
+}: {
+  links: { label: string; url: string }[];
+  /** The example's source line: the original studies it names get their DOI link (validation/sources.ts). */
+  source?: string;
+}) {
+  const links = [
+    ...own,
+    ...(source ? studyLinks(source) : []).filter((d) => !own.some((l) => l.url === d.url)),
+  ];
   if (!links.length) return null;
   return (
     <div className="source-links">
@@ -1148,7 +1160,7 @@ function PackageExamples({
               </p>
             )}
             <span className="hint">{e.source}</span>
-            <SourceLinks links={e.links} />
+            <SourceLinks links={e.links} source={e.source} />
             <div className="example-evidence">
               <EvidenceBadge id={e.id} onOpen={onEvidence} />
             </div>
