@@ -215,6 +215,17 @@ export function covarianceLayout(
           }))
       : [];
   });
+  // CB-SEM: items of a higher-order factor's components that load on it directly reach their box the same way.
+  if (active)
+    for (const c of model.constructs)
+      if (c.components?.length)
+        for (const indicator of c.directItems ?? [])
+          if (boxes.has(indicator))
+            sharedLoadings.push({
+              construct: c.id,
+              indicator,
+              ...arrowTo(c, boxes.get(indicator)!),
+            });
   return {
     places: errors ? places : new Map<string, IndicatorPlace>(),
     disturbances,

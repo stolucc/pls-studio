@@ -2029,6 +2029,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'dynamicfit:hier1HB': {
+    verified: [
+      {
+        citation:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1), Table 1 (Reynolds & Keith’s WISC-V model: a general factor over five first-order factors, item 7 loading directly on it, N = 2200): on data whose correlations are exactly those the published standardised estimates imply, the card gives the four measurement levels SRMR / RMSEA / CFI .032 / .034 / .985, .036 / .045 / .978, .038 / .054 / .974, .039 / .066 / .968 (printed .032 / .035 / .984, .036 / .045 / .979, .038 / .054 / .974, .039 / .066 / .967: within the Monte Carlo error of 500 replications) and cross-loadings .41, .486, .413, .34 (printed .41, .49, .41, .34), the same table as dynamic::hier1HB on the hand-written lavaan fit, in desktop R. The model needed items loading directly on a higher-order factor, added for it (added 2026-12-23)',
+        test: 'src/rengine/mcneishManapat2024.webr.test.ts',
+      },
+    ],
+  },
+  'dynamicfit:hier2': {
+    verified: [
+      {
+        citation:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1), Table 1 (Reynolds & Keith’s WISC-V model: a general factor over five first-order factors, item 7 loading directly on it, N = 2200): on data whose correlations are exactly those the published standardised estimates imply, the card gives the two structural levels .024 / .024 / .992 and .030 / .032 / .986 (printed .024 / .023 / .992 and .030 / .033 / .986), the same table as dynamic::hier2 on the hand-written lavaan fit, in desktop R (added 2026-12-23)',
+        test: 'src/rengine/mcneishManapat2024.webr.test.ts',
+      },
+    ],
+  },
   'dynamicfit:cfaHB': {
     verified: [
       {

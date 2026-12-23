@@ -35,6 +35,11 @@ export interface ConstructSpec {
   predefinedWeights?: Record<string, number>;
   /** Higher-order construct (CB-SEM): measured by these first-order constructs instead of indicators. */
   components?: string[];
+  /**
+   * CB-SEM (lavaan), higher-order construct: indicators of its components' factors that also load on it directly,
+   * besides their own factor (a loading from the higher order, Reynolds & Keith's 2017 WISC-V model: G =~ … + Y7).
+   */
+  directItems?: string[];
   /** PLS-SEM higher-order construct, repeated indicators: paths construct → dimensions (reflective); absent, dimensions → construct. */
   hocDirection?: 'reflective';
   /** CB-SEM: loadings held at given values (by indicator name) instead of estimated; the marker's 1 can be replaced too. */

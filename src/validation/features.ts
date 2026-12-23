@@ -1651,6 +1651,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mcneishManapat2024': {
+    title: 'Dynamic fit cutoffs of a hierarchical model against McNeish & Manapat (2024)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Manapat (2024), Structural Equation Modeling 31(1): the DFI cutoffs of Table 1 for Reynolds & Keith’s hierarchical WISC-V model',
+        url: 'https://dx.doi.org/10.1080/10705511.2023.2225132',
+      },
+    ],
+  },
   'rengine/mcneishWolf2023': {
     title: 'Dynamic fit cutoffs of a one-factor model against McNeish & Wolf (2023)',
     method: 'CB-SEM',

@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { fmt } from '../../format';
-import { indicatorNameError, type Construct, type Method } from '../../model/project';
+import {
+  directItemCandidates,
+  indicatorNameError,
+  type Construct,
+  type Method,
+} from '../../model/project';
 import { rhoADefined } from '../../reporting/thresholds';
 import { useFreshResults, useStore } from '../../store';
 import { ParcelButton } from '../ParcelDialog';
@@ -557,11 +562,47 @@ const HIGHER_ORDER_TIP: Record<Method, string> = {
   process: '',
 };
 
+/**
+ * CB-SEM (lavaan) higher-order factor: items of its components that load on it directly as well, besides their own
+ * factor (Reynolds & Keith's WISC-V model: item 7 on Working Memory and on the general factor).
+ */
+function DirectItems({ c, candidates }: { c: Construct; candidates: string[] }) {
+  const update = useStore((s) => s.updateConstruct);
+  const chosen = new Set(c.directItems ?? []);
+  if (!candidates.length) return null;
+  const toggle = (item: string, on: boolean) => {
+    const next = candidates.filter((i) => (i === item ? on : chosen.has(i)));
+    update(c.id, { directItems: next.length ? next : undefined });
+  };
+  return (
+    <details className="direct-items" style={{ marginTop: 6 }} open={chosen.size > 0}>
+      <summary>
+        Items loading on {c.name} directly ({chosen.size})
+      </summary>
+      <div className="hint">
+        An item of a component that also loads on {c.name}, besides its own factor (estimated by
+        lavaan).
+      </div>
+      {candidates.map((item) => (
+        <label className="check" key={item}>
+          <input
+            type="checkbox"
+            checked={chosen.has(item)}
+            onChange={(e) => toggle(item, e.target.checked)}
+          />
+          <span>{item}</span>
+        </label>
+      ))}
+    </details>
+  );
+}
+
 export function IndicatorsSection({ c }: { c: Construct }) {
   const update = useStore((s) => s.updateConstruct);
   const removeIndicator = useStore((s) => s.removeIndicator);
   const method = useStore((s) => s.settings.method);
-  const constructs = useStore((s) => s.model.constructs);
+  const model = useStore((s) => s.model);
+  const constructs = model.constructs;
   const results = useFreshResults();
   const pls = method === 'pls' ? results?.pls : null;
   const cb = method === 'cbsem' ? results?.cb : null;
@@ -627,6 +668,9 @@ export function IndicatorsSection({ c }: { c: Construct }) {
             </span>
           </span>
         </label>
+      )}
+      {method === 'cbsem' && !!c.components?.length && (
+        <DirectItems c={c} candidates={directItemCandidates(model, c)} />
       )}
       <div className="ind-list">
         {c.indicators.map((name) => {

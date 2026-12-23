@@ -1351,11 +1351,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
   'dynamicfit:hier1HB': {
     title: 'hier1HB',
-    todo: 'dynamic::hier1HB on a second-order model with data, in desktop R with the package’s seeds. Its help page has only a manual-entry example (standardised loadings, no data), which the card does not take; on Holzinger & Swineford’s second-order model the simulated fits give lavaan non-convergence warnings, so it needs an example whose simulations run cleanly.',
+    features: ['rengine/mcneishManapat2024'],
+    note: 'At N = 2200 its simulations need 3 to 4 GB, more than R in the browser can use: the card then says to run it in desktop R.',
   },
   'dynamicfit:hier2': {
     title: 'hier2',
-    todo: 'dynamic::hier2 on a second-order model with at least four first-order factors and data, in desktop R with the package’s seeds. Its help page has only a manual-entry example (no data); hier2 refuses three first-order factors (their covariances are saturated).',
+    features: ['rengine/mcneishManapat2024'],
+    note: 'As hier1HB: large models and samples run in desktop R.',
   },
   'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
   'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },

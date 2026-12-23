@@ -998,12 +998,21 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       # Component loadings held at values (a latent curve: 1, 1, 1 and 0, 1, 2), keyed by the components' lavaan names.
       cl <- cons[[j]]$componentLoadings %||% list()
       fixed_c <- setNames(cl, unname(lname[names(cl)]))
+      # Items of its components that load on it directly besides their own factor (G =~ F1 + F2 + y7), estimated.
+      direct <- as.character(unlist(cons[[j]]$directItems))
+      own_items <- unlist(lapply(match(comps[[j]], n$cname), function(k) n$inds[[k]]))
+      if (!all(direct %in% own_items)) {
+        stop("An item loading directly on a higher-order factor must be an indicator of one of its components.")
+      }
       lines <- c(
         lines,
         paste(
           lname[[j]],
           "=~",
-          ps_marked(lname[comps[[j]]], fixed_c, free_first = isTRUE(cons[[j]]$markerFree) || unit_id || ho_variance)
+          paste(c(
+            ps_marked(lname[comps[[j]]], fixed_c, free_first = isTRUE(cons[[j]]$markerFree) || unit_id || ho_variance),
+            unname(n$iv[direct])
+          ), collapse = " + ")
         )
       )
       if (ho_variance && !unit_id && !(n$cname[j] %in% var_set)) {

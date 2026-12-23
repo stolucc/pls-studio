@@ -22,6 +22,7 @@ import {
   newId,
   pruneCorrelations,
   pruneFixedLoadings,
+  pruneDirectItems,
   pruneIndicatorPaths,
   toSpec,
   unconfirmedUncorrelated,
@@ -193,6 +194,7 @@ export interface State {
         | 'freeError'
         | 'reliabilities'
         | 'componentLoadings'
+        | 'directItems'
         | 'markerFree'
         | 'scaling'
         | 'hocDirection'
@@ -467,7 +469,7 @@ export function historySlice(set: SetState, get: GetState) {
       if (readOnly(get())) return;
       // What a change leaves dangling (correlations, direct effects, means of removed constructs) goes with it.
       const prune = (m: ModelState) =>
-        pruneMeans(pruneCorrelations(pruneIndicatorPaths(pruneFixedLoadings(m))));
+        pruneMeans(pruneCorrelations(pruneIndicatorPaths(pruneDirectItems(pruneFixedLoadings(m)))));
       set((s) =>
         s.history
           ? { model: prune(fn(s.model)), dirty: true }
