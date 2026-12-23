@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
-import { STUDY_DOIS, studyLinks } from './sources';
+import { linkOfCitation, STUDY_DOIS, studyLinks } from './sources';
 
 describe('DOI links of the studies the examples name', () => {
   it('finds the study in a source line, once, as a doi.org link', () => {
@@ -23,5 +23,35 @@ describe('DOI links of the studies the examples name', () => {
         sources.some((src) => s.match.test(src)),
         s.label,
       ).toBe(true);
+  });
+});
+
+describe('links of the ledger’s citations', () => {
+  it('books without a DOI link to the edition used (WorldCat, by ISBN) or the publisher', () => {
+    const cases: [string, string][] = [
+      ['Tabachnick & Fidell (2013), Table 13.6', 'https://search.worldcat.org/isbn/9780205890811'],
+      [
+        'Kenny, Kashy & Cook (2006), Dyadic Data Analysis',
+        'https://search.worldcat.org/isbn/9781572309869',
+      ],
+      ['Brown (2015), Table 2.2', 'https://search.worldcat.org/isbn/9781462515363'],
+      [
+        'Henseler (2021), Composite-Based Structural Equation Modeling',
+        'https://search.worldcat.org/isbn/9781462545605',
+      ],
+    ];
+    for (const [citation, url] of cases)
+      expect(linkOfCitation(citation), citation).toEqual({ url });
+  });
+  it('articles checked this round link by DOI', () => {
+    expect(linkOfCitation('Gwet (2008), British Journal')).toEqual({
+      doi: '10.1348/000711006X126600',
+    });
+    expect(linkOfCitation('Azen & Budescu (2003), Psychological Methods')).toEqual({
+      doi: '10.1037/1082-989X.8.2.129',
+    });
+    expect(linkOfCitation('Gûnel & Dickey (1974), Biometrika')).toEqual({
+      doi: '10.1093/biomet/61.3.545',
+    });
   });
 });

@@ -67,6 +67,20 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Gûnel & Dickey \(1974\)/, doi: '10.1093/biomet/61.3.545' },
   { match: /^Gwet \(2008\)/, doi: '10.1348/000711006X126600' },
   { match: /^Azen & Budescu \(2003\)/, doi: '10.1037/1082-989X.8.2.129' },
+  // Books without a DOI: the edition used, by its ISBN (read from the book itself), in WorldCat's catalogue
+  { match: /^Tabachnick & Fidell \(2013\)/, url: 'https://search.worldcat.org/isbn/9780205890811' },
+  { match: /^Kenny, Kashy & Cook \(2006\)/, url: 'https://search.worldcat.org/isbn/9781572309869' },
+  { match: /^Brown \(2015\)/, url: 'https://search.worldcat.org/isbn/9781462515363' },
+  { match: /^Henseler \(2021\)/, url: 'https://search.worldcat.org/isbn/9781462545605' },
+  {
+    match: /^Raudenbush \(2009\)/,
+    url: 'https://www.russellsage.org/publications/handbook-research-synthesis-and-meta-analysis-second-edition',
+  },
+  { match: /^Heiss \(2020\)/, url: 'http://www.urfie.net/' },
+  {
+    match: /^G\*Power 3\.1 manual/,
+    url: 'https://www.psychologie.hhu.de/arbeitsgruppen/allgemeine-psychologie-und-arbeitspsychologie/gpower',
+  },
   // ---- books
   { match: /^Bollen \(1989\)/, doi: '10.1002/9781118619179' },
   { match: /^Byrne \(2012\)/, doi: '10.4324/9780203807644' },
