@@ -72,11 +72,14 @@ export interface EfaDesign {
   /** lavaan extraction, WLSMV (polychoric): the test statistic as Mplus's (lavaan mimic = "Mplus"). */
   mimic?: 'Mplus';
   /**
-   * Principal axis with varimax or no rotation, as SAS and SPSS compute it: communalities iterated until the largest
-   * change is below .001 (psych: the change in their sum), varimax iterated to convergence (psych: stats::varimax's
-   * tolerance 1e-5). Absent: psych's.
+   * Principal axis with varimax, promax or no rotation, as SAS and SPSS compute it: communalities iterated until the
+   * largest change is below .001 (psych: the change in their sum), varimax iterated to convergence (psych:
+   * stats::varimax's tolerance 1e-5), and promax with SPSS's target (from the varimax loadings scaled to unit row
+   * length; psych's and stats::promax's are unscaled). Absent: psych's.
    */
   convention?: 'SAS';
+  /** Promax with the SAS and SPSS convention: the power of the target (SPSS's kappa, SAS's POWER=). Absent: 4. */
+  power?: number;
   /** lavaan extraction: the fit is compared for every number of factors from this one (absent: 1) to the solution's (Mplus: TYPE = EFA 1 4). */
   from?: number;
   /**
@@ -153,6 +156,9 @@ export function parseEfaDesign(v: unknown): EfaDesign | undefined {
     ...(r.wlsmvSe === 'lavaan' ? { wlsmvSe: 'lavaan' as const } : {}),
     ...(r.mimic === 'Mplus' ? { mimic: 'Mplus' as const } : {}),
     ...(r.convention === 'SAS' ? { convention: 'SAS' as const } : {}),
+    ...(typeof r.power === 'number' && Number.isInteger(r.power) && r.power >= 2 && r.power <= 8
+      ? { power: r.power }
+      : {}),
     ...(typeof r.from === 'number' && Number.isFinite(r.from) && r.from >= 1
       ? { from: Math.min(100, Math.round(r.from)) }
       : {}),

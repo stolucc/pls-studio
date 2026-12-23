@@ -370,6 +370,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'efa:schmid': {
+    verified: [
+      {
+        citation:
+          'Wolff & Preising (2005), Behavior Research Methods 37, Tables 3 and 4: the second-order loadings .616, .732, .695 and the Schmid–Leiman loadings of items 1–8 on G1 and the group factors to ±.003, from the SPSS principal axis and promax solution (rows 3 and 8 against what the paper’s Tables 2–3 imply: its printed values there are slips) (added 2026-12-23)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
   'efa:sas': {
     verified: [
       {
@@ -380,6 +389,16 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Table 13.6: the small-sample example’s communalities and varimax loadings, every printed digit (SAS FACTOR, method = prinit) (added 2026-12-21)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Table 13.14: the factor correlations after promax with power 2 (SAS FACTOR, rotate = promax power = 2), every one within 1e-4 (added 2026-12-23)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Wolff & Preising (2005), Behavior Research Methods 37, Table 2: principal axis with promax (SPSS, kappa 4) of the nine items of Table 1 (N = 193), eigenvalues, every pattern loading and the factor correlations .451, .427, .509 to ±.002 (added 2026-12-23)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
     ],

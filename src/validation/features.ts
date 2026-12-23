@@ -1198,14 +1198,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnickFactor': {
     title:
-      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax, iterated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables',
+      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
     method: 'Measurement',
     level: 'published',
     packages: ['psych'],
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: sections 13.4.6 and 13.7, Tables 13.2, 13.5, 13.6, 13.12, 13.15 and 13.16 (IBM SPSS and SAS FACTOR)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: sections 13.4.6 and 13.7, Tables 13.2, 13.5, 13.6, 13.12, 13.14, 13.15 and 13.16 (IBM SPSS and SAS FACTOR)',
+      },
+      {
+        label:
+          'Wolff, H.-G., & Preising, K. (2005). Exploring item and higher order factor structure with the Schmid-Leiman solution: Syntax codes for SPSS and SAS. Behavior Research Methods, 37(1), 48-58: Tables 1-4',
+        url: 'https://dx.doi.org/10.3758/BF03206397',
       },
     ],
   },

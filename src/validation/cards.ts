@@ -667,10 +667,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/efa::Harman.5', 'rengine/textbook::Example 34.1'],
   },
   'efa:sas': {
-    title: 'Principal axis and varimax iterated as SAS and SPSS',
+    title: 'Principal axis, varimax and promax iterated and rotated as SAS and SPSS',
     examples: ['tabachnick-ch13-factor'],
     features: ['rengine/tabachnickFactor'],
-    note: 'Communalities iterated until the largest change is below .001, varimax to convergence; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.15, 13.16).',
+    note: 'Communalities iterated until the largest change is below .001, varimax to convergence, promax with the target SAS and SPSS form (varimax loadings scaled to unit row length; psych’s and stats::promax’s are unscaled) and a chosen power; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.14, 13.15, 13.16) and Wolff & Preising’s SPSS solution (Table 2).',
   },
   'efa:congruence': {
     title: 'Tucker’s congruence with a second solution (psych::factor.congruence)',
@@ -679,8 +679,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'efa:schmid': {
     title: 'Second-order factor by the Schmid–Leiman transformation, ω hierarchical (psych::omega)',
-    features: ['rengine/efa::Schmid–Leiman'],
-    note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R).',
+    features: ['rengine/efa::Schmid–Leiman', 'rengine/tabachnickFactor'],
+    note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R); Wolff & Preising (2005), Tables 3–4, with principal axis and SPSS’s promax (the SAS and SPSS convention). Two rows of their Table 4 do not follow from their own Tables 2–3 (item 3: G1 .653, F3 .303 printed, .647 and .297 implied; item 8: G1 .518 and F1 −.072 printed, .630 and +.072 implied).',
   },
   efa2l: ex('mplus-ex4.5', 'lavaan-efa2l-twolevel'),
   muml: {

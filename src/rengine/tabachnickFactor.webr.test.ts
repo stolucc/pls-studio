@@ -10,16 +10,20 @@
 // improvement of 1e-5 (stats::varimax), here after a few iterations: factor variances 5.93, 4.77, 2.25, 2.23, 1.49
 // against the converged 4.93, 3.99, 2.98, 2.47, 2.29, which the second test shows.
 //
-// The promax solution (Table 13.14, power = 2) is not checked: SAS's promax target is not psych's, and its exact
-// definition is not reproduced here.
+// The promax solution (Table 13.14, power = 2): SAS's target, like SPSS's, is formed from the varimax loadings scaled
+// to unit row length (psych's and stats::promax's are unscaled). With the convention the card forms it so, and every
+// factor correlation is within 5e-5 of the printed one (the same gap as the varimax stop above).
+//
+// Wolff & Preising (2005), Behavior Research Methods 37, 48-58: the Schmid-Leiman solution of nine items from a
+// published correlation matrix (Table 1, N = 193), principal axis with promax (SPSS, kappa 4), Tables 2-4.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TABACHNICK_FACTOR } from '../examples/remote/source';
 import { exampleTestData } from '../examples/testData';
 import { PACKAGE_EXAMPLES, panelPreset } from '../examples/packages';
 import type { Dataset } from '../engine/types';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
-import { against, example as exampleCheck, near, same } from '../validation/record';
+import { against, cite, example as exampleCheck, near, same } from '../validation/record';
 import { efaR } from './efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -182,10 +186,33 @@ describe('Tabachnick & Fidell (2013), section 13.7: principal factors and varima
     expect(r.ssLoadings![0] - VARIANCE[0]).toBeGreaterThan(0.9);
   }, 600_000);
 
-  it('refuses the convention with another extraction or an oblique rotation', async () => {
+  it('promax with power 2 (Table 13.14): every factor correlation of the SAS FACTOR output', async () => {
     const ex = PACKAGE_EXAMPLES.find((e) => e.id === ID)!;
-    await expect(efaR(exampleTestData(ex)!, design({ rotation: 'promax' }), 1)).rejects.toThrow(
-      'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.',
+    const r = await efaR(exampleTestData(ex)!, design({ rotation: 'promax', power: 2 }), 1);
+    // Table 13.14, Inter-Factor Correlations (factors in the book's order, which is the card's).
+    const PHI = [
+      [1, 0.17144, 0.03217, 0.04955, 0.23476],
+      [0.17144, 1, 0.34331, 0.1428, 0.22937],
+      [0.03217, 0.34331, 1, 0.20455, -0.02264],
+      [0.04955, 0.1428, 0.20455, 1, -0.03207],
+      [0.23476, 0.22937, -0.02264, -0.03207, 1],
+    ];
+    PHI.forEach((row, i) =>
+      row.forEach((x, j) => near(`factor ${i + 1} with factor ${j + 1}`, r.phi![i][j], x, 1e-4)),
+    );
+    // psych's promax (an unscaled target) gives other correlations: power 4 by default, far from SAS's power 2.
+    const psych = await efaR(
+      exampleTestData(ex)!,
+      design({ rotation: 'promax', convention: undefined }),
+      1,
+    );
+    expect(Math.abs(psych.phi![1][2] - 0.34331)).toBeGreaterThan(0.05);
+  }, 600_000);
+
+  it('refuses the convention with another extraction or rotation, and the power without it', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === ID)!;
+    await expect(efaR(exampleTestData(ex)!, design({ rotation: 'oblimin' }), 1)).rejects.toThrow(
+      'The SAS and SPSS convention is for principal axis factoring with varimax, promax or no rotation.',
     );
   }, 300_000);
 });
@@ -240,5 +267,105 @@ describe('Tabachnick & Fidell (2013), section 13.4.6: the small-sample example (
         near(`${data.names[i]} on factor ${j + 1}`, sign[j] * r.loadings[i][j], x, 5e-6),
       ),
     );
+  }, 300_000);
+});
+
+describe('Wolff & Preising (2005): principal axis, SPSS promax and the Schmid–Leiman solution of nine items (Tables 1–4)', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Wolff, H.-G., & Preising, K. (2005). Exploring item and higher order factor structure with the Schmid-Leiman solution: Syntax codes for SPSS and SAS. Behavior Research Methods, 37(1), 48-58: Tables 1-4',
+      url: 'https://dx.doi.org/10.3758/BF03206397',
+    }),
+  );
+  // Table 1: correlations of the nine items (lower triangle), N = 193.
+  const LOWER = [
+    [0.483],
+    [0.34, 0.624],
+    [0.18, 0.26, 0.24],
+    [0.277, 0.433, 0.376, 0.534],
+    [0.257, 0.301, 0.244, 0.654, 0.609],
+    [-0.074, -0.028, 0.233, 0.165, 0.041, 0.133],
+    [0.212, 0.362, 0.577, 0.411, 0.3, 0.399, 0.346],
+    [0.226, 0.236, 0.352, 0.306, 0.239, 0.32, 0.206, 0.457],
+  ];
+  const names = Array.from({ length: 9 }, (_, i) => `item${i + 1}`);
+  const S = names.map((_, i) =>
+    names.map((_, j) => (i === j ? 1 : i > j ? LOWER[i - 1][j] : LOWER[j - 1][i])),
+  );
+  const data: Dataset = { names, cols: [], moments: { S, n: 193 } };
+  const wp: EfaDesign = {
+    ...DEFAULT_EFA,
+    vars: names,
+    method: 'pa',
+    criterion: 'fixed',
+    nfactors: 3,
+    rotation: 'promax',
+    parallel: 0,
+    threshold: 0,
+    convention: 'SAS',
+    schmid: true,
+  };
+  // Table 2: the pattern matrix (F1: items 4-6, F2: items 1-3, F3: items 7-9) and the factor correlations.
+  const PATTERN = [
+    [0.099, 0.565, -0.152],
+    [0.012, 0.942, -0.154],
+    [-0.15, 0.618, 0.413],
+    [0.744, -0.088, 0.142],
+    [0.624, 0.279, -0.114],
+    [0.869, -0.033, 0.029],
+    [-0.015, -0.271, 0.626],
+    [0.091, 0.099, 0.722],
+    [0.15, 0.083, 0.398],
+  ];
+
+  it('Table 2: eigenvalues, the promax pattern and the factor correlations, to the printed digit (±.002)', async () => {
+    const r = await efaR(data, wp, 1);
+    [3.64, 1.32, 1.24].forEach((e, i) => near(`eigenvalue ${i + 1}`, r.eigenvalues[i], e, 0.005));
+    // the book's factor of each column: the one item 4, 2 and 8 load most on
+    const col = [3, 1, 7].map((i) =>
+      r.loadings[i].reduce((b, x, j, a) => (Math.abs(x) > Math.abs(a[b]) ? j : b), 0),
+    );
+    PATTERN.forEach((row, i) =>
+      row.forEach((x, f) =>
+        near(`item ${i + 1} on F${f + 1}`, r.loadings[i][col[f]], x, 0.002 + 1e-9),
+      ),
+    );
+    near('F2 with F1', r.phi![col[1]][col[0]], 0.451, 0.002);
+    near('F3 with F1', r.phi![col[2]][col[0]], 0.427, 0.002);
+    near('F3 with F2', r.phi![col[2]][col[1]], 0.509, 0.002);
+  }, 300_000);
+
+  it('Tables 3 and 4: the second-order loadings and the Schmid–Leiman solution', async () => {
+    const r = await efaR(data, wp, 1);
+    const sl = r.schmid!;
+    if (!sl.available) throw new Error('no Schmid–Leiman solution');
+    const col = [3, 1, 7].map((i) =>
+      r.loadings[i].reduce((b, x, j, a) => (Math.abs(x) > Math.abs(a[b]) ? j : b), 0),
+    );
+    // Table 3: G1 on F1-F3
+    [0.616, 0.732, 0.695].forEach((x, f) =>
+      near(`second-order loading of F${f + 1}`, sl.secondOrder[col[f]], x, 0.003),
+    );
+    // Table 4 (G1, F1, F2, F3). Rows 3 and 8 are not what the book's own Tables 2 and 3 give (G1 .647 and .630,
+    // F3 .297, F1 +.072 for item 8): the printed .653/.303 and .518/-.072 are slips, so those rows are checked
+    // against Tables 2-3 instead.
+    const TABLE4: Record<number, number[]> = {
+      1: [0.368, 0.078, 0.385, -0.109],
+      2: [0.59, 0.01, 0.642, -0.11],
+      3: [0.647, -0.118, 0.421, 0.297],
+      4: [0.493, 0.586, -0.06, 0.102],
+      5: [0.51, 0.492, 0.19, -0.082],
+      6: [0.531, 0.685, -0.023, 0.021],
+      7: [0.228, -0.012, -0.184, 0.45],
+      8: [0.63, 0.072, 0.068, 0.519],
+    };
+    for (const [item, row] of Object.entries(TABLE4)) {
+      const i = Number(item) - 1;
+      near(`item ${item} on G1`, sl.general[i], row[0], 0.003);
+      row
+        .slice(1)
+        .forEach((x, f) => near(`item ${item} on F${f + 1}`, sl.group[i][col[f]], x, 0.003));
+    }
   }, 300_000);
 });

@@ -577,6 +577,14 @@ describe('every card option reaches R', () => {
     expect(computed(await efaR(d, { ...pa, convention: 'SAS' }, 1), echoed), 'convention').not.toBe(
       computed(await efaR(d, pa, 1), echoed),
     );
+    // promax with the convention (SPSS's target) and the power of its target
+    const pm = { ...base, method: 'pa' as const, rotation: 'promax' as const };
+    const pmSas = computed(await efaR(d, { ...pm, convention: 'SAS' }, 1), echoed);
+    expect(pmSas, 'promax convention').not.toBe(computed(await efaR(d, pm, 1), echoed));
+    expect(
+      computed(await efaR(d, { ...pm, convention: 'SAS', power: 2 }, 1), echoed),
+      'promax power',
+    ).not.toBe(pmSas);
     // the lavaan extraction's own options
     const lav = { ...base, method: 'lavaan' as const, rotation: 'geominQ' as const };
     const lb = computed(await efaR(d, lav, 1), echoed);
