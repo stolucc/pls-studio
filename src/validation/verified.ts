@@ -2029,6 +2029,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'ttest:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, mouse data (Table 2.1): with 20,000 resamples the card gives the difference of the means 30.63 with bootstrap SE 26.97 (book, eq. 8.11, B = 1400: 26.85; ideal bootstrap SE 26.90), resampling the two groups separately as the book does, and for the treated mice the mean 86.86 with percentile limits 44.1 / 134.4 (95%) and 50.1 / 126.7 (90%) against Table 13.1’s 45.9 / 135.4 and 49.7 / 126.7 from 1000 resamples: within the Monte Carlo error of both (desktop R and the browser’s R) (added 2026-12-23)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'BCa’s acceleration: the card (boot::boot.ci) estimates it from regression on the resamples; Efron & Tibshirani (eq. 14.15, bcanon) use the jackknife. On their spatial-test example the two give a = 0.0606 and 0.0612, a negligible difference in the limits.',
+  },
   'dynamicfit:DDDFI': {
     verified: [
       {

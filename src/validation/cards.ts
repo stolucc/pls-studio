@@ -151,7 +151,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'ttest:bootstrap': {
     title: 'Bootstrap intervals of the mean (difference), percentile and BCa (boot)',
-    features: ['rengine/robust::robust and resampling t-tests'],
+    features: ['rengine/robust::robust and resampling t-tests', 'rengine/efronTibshirani'],
   },
   'ttest:permutation': {
     title: 'Permutation tests: two-sample and sign-flip (Monte Carlo with coin, or exact)',
