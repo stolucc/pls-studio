@@ -18,6 +18,7 @@ import {
   type MetaSjStart,
   type MetaInput,
   type MetaSeType,
+  type MetaSmdVariance,
   type MetaTrimfillEstimator,
   type MetaMeasure,
   type MetaMethod,
@@ -65,6 +66,8 @@ export interface MetaOptions {
   eggerModel: MetaEggerModel;
   /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
   trimfillEstimator: MetaTrimfillEstimator;
+  /** SMD: Hedges' large-sample variance of g (metafor) or J²·V_d (Borenstein et al.). */
+  smdVariance: MetaSmdVariance;
   influence: boolean;
 }
 type Result = MetaResult & { input: MetaInput };
@@ -90,6 +93,7 @@ export const META_MODES = [
   'hetci:SATT',
   'hetci:SJ',
   'sjstart:HE',
+  'smdvariance:LS2',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -163,6 +167,19 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           />
         ))}
       </div>
+      {o.measure === 'SMD' && (
+        <Choice
+          label="Variance of Hedges’ g"
+          value={o.smdVariance}
+          onChange={(smdVariance) => set({ ...o, smdVariance })}
+          options={
+            [
+              ['LS', 'Large-sample, 1/n₁ + 1/n₂ + g²/(2N) (Hedges 1981; metafor)'],
+              ['LS2', 'J² × variance of d (Borenstein et al. 2009, eq. 4.24)'],
+            ] as const
+          }
+        />
+      )}
       {o.measure === 'GEN' && (
         <Choice
           label="The effect sizes are"
@@ -669,6 +686,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     bias: true,
     eggerModel: 'rma',
     trimfillEstimator: 'L0',
+    smdVariance: 'LS',
     influence: false,
   }),
   parseOptions: (raw) => {
@@ -700,6 +718,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
       trimfillEstimator: oneOf(raw.trimfillEstimator, ['L0', 'R0', 'Q0'] as const, 'L0'),
+      smdVariance: oneOf(raw.smdVariance, ['LS', 'LS2'] as const, 'LS'),
       influence: flag(raw.influence),
     };
   },

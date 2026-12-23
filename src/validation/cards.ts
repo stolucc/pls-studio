@@ -796,7 +796,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/meta::standardised and raw mean differences',
       'rengine/borenstein::standardised',
+      'rengine/borenstein::dataset 1, Hedges’ g',
     ],
+  },
+  'meta:smdvariance:LS2': {
+    title: 'Variance of Hedges’ g: J² × variance of d (Borenstein et al.)',
+    features: ['rengine/borenstein::dataset 1, Hedges’ g'],
   },
   'meta:measure:MD': {
     title: 'Raw mean differences',
@@ -807,7 +812,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:OR': {
     title: 'Log odds ratios',
-    features: ['rengine/meta::standard errors, odds ratios', 'rengine/dersimonian'],
+    features: [
+      'rengine/meta::standard errors, odds ratios',
+      'rengine/dersimonian',
+      'rengine/borenstein::dataset 2, odds ratios',
+    ],
   },
   'meta:measure:RR': {
     title: 'Log risk ratios',
@@ -819,7 +828,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:ZCOR': {
     title: 'Correlations (Fisher’s z, back-transformed to r)',
-    features: ['rengine/meta::Fisher’s z'],
+    features: ['rengine/meta::Fisher’s z', 'rengine/borenstein::dataset 3, correlations'],
   },
   'meta:measure:PLO': {
     title: 'Proportions (logit, back-transformed)',
@@ -843,7 +852,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:DL': {
     title: 'Random effects, DerSimonian–Laird',
-    features: ['rengine/meta::every tau² estimator', 'rengine/dersimonian::DerSimonian–Laird'],
+    features: [
+      'rengine/meta::every tau² estimator',
+      'rengine/dersimonian::DerSimonian–Laird',
+      'rengine/borenstein::chapter 14',
+    ],
   },
   'meta:method:PM': {
     title: 'Random effects, Paule–Mandel',

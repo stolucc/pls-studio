@@ -161,6 +161,13 @@ ps_meta <- function(req_json, export = FALSE) {
   if (!(is.character(egger_model) && length(egger_model) == 1 && egger_model %in% c("rma", "lm"))) {
     stop("Invalid Egger test model in the request.")
   }
+  smd_vtype <- req$smdVariance %||% "LS"
+  if (!(is.character(smd_vtype) && length(smd_vtype) == 1 && smd_vtype %in% c("LS", "LS2"))) {
+    stop("Invalid variance of the standardised mean difference in the request.")
+  }
+  if (smd_vtype == "LS2" && measure != "SMD") {
+    stop("Borenstein et al.'s variance is for the standardised mean difference (SMD): choose SMD.")
+  }
   tf_estimator <- req$trimfillEstimator %||% "L0"
   if (!(is.character(tf_estimator) && length(tf_estimator) == 1 && tf_estimator %in% c("L0", "R0", "Q0"))) {
     stop("Invalid trim-and-fill estimator in the request.")
@@ -223,7 +230,13 @@ ps_meta <- function(req_json, export = FALSE) {
     } else {
       sprintf("# Effect sizes from the summary data: measure \"%s\" (escalc)", measure)
     },
-    sprintf("dat <- escalc(measure = \"%s\", %s, data = data%s)", measure, args, slab),
+    if (smd_vtype == "LS2") {
+      "# Variance of g: J^2 * (1/n1 + 1/n2 + d^2 / (2 (n1 + n2))), Borenstein et al. (2009, 2021), eq. 4.24"
+    },
+    sprintf(
+      "dat <- escalc(measure = \"%s\", %s, data = data%s%s)",
+      measure, args, slab, if (smd_vtype == "LS2") ", vtype = \"LS2\"" else ""
+    ),
     "# (a study without an effect size, e.g. no events in either group, is left out)",
     "dat <- dat[is.finite(dat$yi) & is.finite(dat$vi), ]",
     if (three_level) "dat$.effect <- seq_len(nrow(dat))  # one id per effect size (the inner level)",
@@ -470,6 +483,7 @@ ps_meta <- function(req_json, export = FALSE) {
     seType = if (three_level || full_se) se_type else NULL,
     heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
     sjStart = if (method == "SJ") sj_start else NULL,
+    smdVariance = if (measure == "SMD") smd_vtype else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

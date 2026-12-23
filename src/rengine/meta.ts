@@ -106,11 +106,14 @@ export interface MetaInput {
   eggerModel: MetaEggerModel;
   /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
   trimfillEstimator: MetaTrimfillEstimator;
+  /** SMD: the variance of g, Hedges' large-sample form ('LS', metafor) or J²·V_d ('LS2', Borenstein et al.). */
+  smdVariance?: MetaSmdVariance;
   influence: boolean;
   confidence: number;
 }
 export type MetaEggerModel = 'rma' | 'lm';
 export type MetaTrimfillEstimator = 'L0' | 'R0' | 'Q0';
+export type MetaSmdVariance = 'LS' | 'LS2';
 
 export interface MetaCoef {
   term: string;
@@ -163,6 +166,8 @@ export interface MetaResult {
   seType?: MetaSeType;
   heterogeneityCi?: MetaHeterogeneityCi;
   sjStart?: MetaSjStart;
+  /** SMD only: which variance of g was used. */
+  smdVariance?: MetaSmdVariance;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -285,6 +290,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     ...(i.cluster || i.seType === 'full' ? { seType: i.seType } : {}),
     ...(!i.cluster && i.method !== 'FE' ? { heterogeneityCi: i.heterogeneityCi } : {}),
     ...(!i.cluster && i.method === 'SJ' ? { sjStart: i.sjStart } : {}),
+    ...(i.measure === 'SMD' && i.smdVariance === 'LS2' ? { smdVariance: 'LS2' } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
     ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),

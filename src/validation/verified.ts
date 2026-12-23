@@ -2367,6 +2367,11 @@ export const VERIFIED: Record<string, Tick> = {
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: log odds ratios pooled with three τ² estimators, τ, μ and SE to 4 decimals',
         test: 'src/rengine/dersimonian.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 2 (Tables 14.4–14.6): Saint log OR −0.366, V 0.1851; fixed effect −0.7241 (−1.0257, −0.4226), OR limits 0.3586–0.6553, Q 10.5512; DerSimonian–Laird T² 0.1729, −0.5663, OR limits 0.3554–0.9065, p 0.0177, to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
     alternatives:
       'Pooling: inverse variance only. Not offered: Mantel–Haenszel (Rothman et al. 2008, ch. 15) and Peto’s odds ratio (Yusuf et al. 1985).',
@@ -2382,6 +2387,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.2323, μ = −0.3240, SE 0.1540',
         test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14: T² by the method of moments for g, log odds ratios and Fisher’s z (0.0373, 0.1729, 0.0819) and the random-effects summaries of all three worked examples',
+        test: 'src/rengine/borenstein.webr.test.ts',
       },
     ],
   },
@@ -2497,9 +2507,33 @@ export const VERIFIED: Record<string, Tick> = {
           'Borenstein et al. (2009), ch. 4: Hedges’ g = J·d with the pooled within-group SD and J = 1 − 3/(4df − 1), three studies, to 1e-5 (the app uses the exact J)',
         test: 'src/rengine/borenstein.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 1 (Tables 14.1–14.3): Carroll g 0.0945, V 0.0329; fixed effect 0.4143 (0.2889, 0.5397), Z 6.4739, Q 12.0033; DerSimonian–Laird T² 0.0373, 0.3582 (0.1520, 0.5645), Z 3.4038, all to the book’s 4-decimal working (1e-3), with the book’s variance of g',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
     alternatives:
-      'The variance of g: the app uses Hedges (1982), 1/n1 + 1/n2 + g²/(2(n1 + n2)). Not offered: Borenstein et al. (2009) J²·V_d, RevMan’s version, Hedges’ (1983) unbiased variance (metafor vtype = "LS2", "LS3", "UB"). The variance itself is not yet verified against a printed source.',
+      'The variance of g, offered as an option: Hedges’ large-sample form 1/n1 + 1/n2 + g²/(2(n1 + n2)) (default, metafor) or Borenstein et al.’s J²·V_d (eq. 4.24, metafor vtype = "LS2"). Not offered: RevMan’s version and Hedges’ (1983) unbiased variance (vtype "LS3", "UB").',
+  },
+  'meta:smdvariance:LS2': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 1: the per-study variances (Carroll 0.0329) and every fixed- and random-effects summary of Tables 14.2–14.3 to 1e-3; the default variance differs (0.0334)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives: 'The app’s default is Hedges’ large-sample variance (metafor’s default).',
+  },
+  'meta:measure:ZCOR': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 3 (Tables 14.7–14.9): Fonda z 0.5493, V 0.0270; fixed effect z 0.3750 (0.2980, 0.4521), r 0.3584 (0.2895, 0.4236), Q 36.1437; DerSimonian–Laird T² 0.0819, r 0.4875 (0.2714, 0.6568), Z 4.10, to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
   },
   'model:cbsem:pooledWithin': {
     verified: [
