@@ -1600,6 +1600,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
   },
+  pcor: {
+    verified: [
+      {
+        citation:
+          'Kim (2015), CSAM 22(6), pp. 670–672 (ppcor’s own paper), the yeast-protein example printed there: every pair’s partial correlation given the other variables, and the semi-partial correlations in both directions, estimates, statistics and p values; Keith (2019), Appendix C, for chosen control variables (added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'pcor:spearman': {
+    verified: [
+      {
+        citation:
+          'Kim (2015), CSAM 22(6), pp. 670–672: the yeast-protein example (10 samples), Spearman partial correlations of all six pairs given the other two (e.g. hl, disp −.7647345, t −2.90715, p .02708081) and the semi-partial matrix (hl with disp adjusted −.4254609, p .2933025; disp with hl adjusted −.59319449) (added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'pcor:pearson': {
     verified: [
       {

@@ -2815,3 +2815,69 @@ it.skipIf(!existsSync(CAMPBELL_FILE))(
   },
   900_000,
 );
+
+// Kim (2015), Communications for Statistical Applications and Methods 22(6), 665–674, "ppcor: an R package for a fast
+// calculation to semi-partial correlation coefficients", pp. 670–672: the yeast-protein example (10 samples, printed
+// in the paper), Spearman partial correlations of each pair given the other two, and the semi-partial correlations
+// in both directions, with their statistics and p values.
+it('Kim (2015): ppcor’s Spearman partial and semi-partial correlations of the yeast-protein example', async () => {
+  const cols = {
+    hl: [7, 15, 19, 15, 21, 22, 57, 15, 20, 18],
+    disp: [0, 0.964, 0, 0, 0.921, 0, 0, 1.006, 0, 1.011],
+    deg: [9, 2, 3, 4, 1, 3, 1, 3, 6, 1],
+    BC: [1.78e-2, 1.05e-6, 1.37e-5, 7.18e-3, 0, 0, 0, 4.48e-3, 2.1e-6, 0],
+  };
+  const names = Object.keys(cols);
+  const d: Dataset = {
+    names,
+    cols: names.map((n) => Float64Array.from(cols[n as keyof typeof cols])),
+  };
+  const r = await pcorR(d, { vars: names, controls: [], method: 'spearman' });
+  const pair = (a: string, b: string) =>
+    r.pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))!;
+  // the partial matrix (symmetric): estimate, statistic, p
+  const partial: [string, string, number, number, number][] = [
+    ['hl', 'disp', -0.7647345, -2.90715, 0.02708081],
+    ['hl', 'deg', -0.1367596, -0.3381686, 0.7467551],
+    ['hl', 'BC', -0.7860646, -3.1148991, 0.02071908],
+    ['disp', 'deg', -0.4845966, -1.3569947, 0.2236095],
+    ['disp', 'BC', -0.4506273, -1.236464, 0.26248897],
+    ['deg', 'BC', 0.401094, 1.0725286, 0.32471409],
+  ];
+  for (const [a, b, est, stat, p] of partial) {
+    const x = pair(a, b);
+    expect(x.n).toBe(10);
+    expect(x.gp).toBe(2);
+    near(`partial ${a}, ${b}`, x.partial.r, est, 1e-7);
+    near(`partial ${a}, ${b} statistic`, Math.abs(x.partial.stat), Math.abs(stat), 1e-6);
+    near(`partial ${a}, ${b} p`, x.partial.p, p, 1e-7);
+  }
+  // the semi-partial matrix (row: the variable correlated; column: the one adjusted for the others)
+  const semi: Record<string, Record<string, [number, number]>> = {
+    hl: {
+      disp: [-0.4254609, 0.2933025],
+      deg: [-0.04949092, 0.9073559],
+      BC: [-0.4558649, 0.2562889],
+    },
+    disp: {
+      hl: [-0.59319449, 0.1211334],
+      deg: [-0.27689034, 0.5067562],
+      BC: [-0.2522965, 0.5466351],
+    },
+    deg: { hl: [-0.06380762, 0.880685], disp: [-0.2560457, 0.5404845], BC: [0.2023709, 0.6307871] },
+    BC: {
+      hl: [-0.42262366, 0.2968811],
+      disp: [-0.1677612, 0.6912998],
+      deg: [0.14551866, 0.7309799],
+    },
+  };
+  for (const x of r.pairs) {
+    // semiAB: a with b adjusted (spcor.test(a, b)); semiBA the other way
+    const [ab, pab] = semi[x.a][x.b];
+    const [ba, pba] = semi[x.b][x.a];
+    near(`semi-partial ${x.a} with ${x.b} adjusted`, x.semiAB.r, ab, 1e-7);
+    near(`semi-partial ${x.a}, ${x.b} p`, x.semiAB.p, pab, 1e-6);
+    near(`semi-partial ${x.b} with ${x.a} adjusted`, x.semiBA.r, ba, 1e-7);
+    near(`semi-partial ${x.b}, ${x.a} p`, x.semiBA.p, pba, 1e-6);
+  }
+}, 600_000);
