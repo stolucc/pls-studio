@@ -347,6 +347,9 @@ const kitchenSink: Required<ModelState> = {
   weights: 'w',
   cluster: 'k',
   strata: 's',
+  surveyVariance: 'jackknife',
+  surveyEstimator: 'wls',
+  surveyGamma: 'yuan-bentler',
   auxiliary: ['x9', 'age'],
   constant: { x: 5, y: 6 },
   means: [

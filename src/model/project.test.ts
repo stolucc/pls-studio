@@ -1457,6 +1457,27 @@ describe('sampling clusters (cluster-robust standard errors, CB-SEM)', () => {
       'region',
     );
     expect(toSpec(m)).not.toHaveProperty('strata');
+    // lavaan.survey's options (Oberski 2014): reach the spec with strata, survive the file, mean nothing without strata.
+    const o = {
+      ...s,
+      surveyVariance: 'jackknife' as const,
+      surveyEstimator: 'wls' as const,
+      surveyGamma: 'yuan-bentler' as const,
+    };
+    expect(toSpec(o)).toMatchObject({
+      surveyVariance: 'jackknife',
+      surveyEstimator: 'wls',
+      surveyGamma: 'yuan-bentler',
+    });
+    expect(parseProject(serializeProject(o, DEFAULT_SETTINGS, null, null)).model).toMatchObject({
+      surveyVariance: 'jackknife',
+      surveyEstimator: 'wls',
+      surveyGamma: 'yuan-bentler',
+    });
+    const noStrata = toSpec({ ...o, strata: undefined });
+    expect(noStrata).not.toHaveProperty('surveyVariance');
+    expect(noStrata).not.toHaveProperty('surveyEstimator');
+    expect(noStrata).not.toHaveProperty('surveyGamma');
   });
   it('rejects the built-in engine, 2SLS and rsem, two-level models, imputation, LMS, clashes and missing or constant columns', () => {
     expect(errs(m, { engine: 'builtin' })[0]).toMatch(/R packages/);

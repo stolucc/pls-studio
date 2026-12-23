@@ -271,6 +271,14 @@ export interface ModelSpec {
    * package; lavaan.survey's method), with `cluster` as the primary sampling units and `weights` as the design weights.
    */
   strata?: string;
+  /**
+   * CB-SEM survey design with strata, lavaan.survey's options (Oberski 2014): the design variance by the stratified
+   * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with
+   * design-based standard errors; Gamma smoothed by the model (Yuan & Bentler). Absent: the defaults.
+   */
+  surveyVariance?: 'jackknife';
+  surveyEstimator?: 'wls';
+  surveyGamma?: 'yuan-bentler';
   /** CB-SEM (lavaan aux =): auxiliary variables of FIML or the two-stage approach (columns not in the model; saturated correlates). */
   auxiliary?: string[];
   /** CB-SEM (lavaan): two-level model by a cluster column; between level saturated or with the same structure. */

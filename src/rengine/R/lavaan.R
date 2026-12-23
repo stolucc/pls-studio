@@ -311,6 +311,20 @@ ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, l
     stop("A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.")
   }
   estimator <- if (identical(req$estimator, "MLMV")) "MLMV" else "MLM"
+  # lavaan.survey's options (Oberski 2014, Table 3): the design variance by Taylor linearisation (default) or the
+  # stratified jackknife (survey's JKn replicates); ML with design-based standard errors (default) or WLS with the
+  # generalised inverse of Gamma as the weight matrix; Gamma as estimated, or smoothed by the model (Yuan & Bentler:
+  # plus the outer product of the residuals of the model fitted to the raw data).
+  variance <- req$model$surveyVariance %||% "taylor"
+  survey_est <- req$model$surveyEstimator %||% "ml"
+  gamma_rule <- req$model$surveyGamma %||% "design"
+  if (!variance %in% c("taylor", "jackknife")) stop("Unknown survey variance method.")
+  if (!survey_est %in% c("ml", "wls")) stop("Unknown survey estimator.")
+  if (!gamma_rule %in% c("design", "yuan-bentler")) stop("Unknown survey Gamma rule.")
+  wls <- identical(survey_est, "wls")
+  if (wls) estimator <- "WLS"
+  # The raw-data fit (Yuan-Bentler) and the WLS fit need the means: drop any meanstructure setting from `extra`.
+  extra_means <- gsub(", meanstructure = (TRUE|FALSE)", "", extra)
   ids <- if (is.null(cluster)) "~1" else paste0("~", cluster)
   design_weights <- if (is.null(weights)) "" else sprintf(", weights = ~%s", weights)
   parts <- c(
@@ -330,6 +344,12 @@ ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, l
       strata,
       design_weights
     ),
+    if (identical(variance, "jackknife")) {
+      c(
+        "# The design variance by the stratified jackknife (survey's JKn replicates) instead of Taylor linearisation",
+        "design <- as.svrepdesign(design, type = \"JKn\")"
+      )
+    },
     sprintf("ov <- %s", ps_q(vars)),
     "survey_cov <- svyvar(stats::reformulate(ov), design, na.rm = TRUE)",
     "survey_mean <- svymean(stats::reformulate(ov), design, na.rm = TRUE)",
@@ -344,18 +364,42 @@ ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, l
     "N <- nrow(data)",
     "# (the observed exogenous variables are random in a survey sample: fixed.x = FALSE)"
   )
-  if (!identical(req$estimator, estimator)) {
+  # (after the model is written: the smoothing fits it to the raw data first)
+  smooth <- if (identical(gamma_rule, "yuan-bentler")) {
+    c(
+      "# Gamma smoothed by the model (Yuan & Bentler; lavaan.survey's estimator.gamma = \"Yuan-Bentler\"): plus the",
+      "# outer product of the residual means and covariances of the model fitted to the raw data",
+      sprintf("raw_fit <- sem(model, data = data, meanstructure = TRUE, fixed.x = FALSE%s)", extra_means),
+      "raw_res <- residuals(raw_fit)",
+      "r <- c(raw_res$mean, lav_matrix_vech(raw_res$cov))",
+      "NACOV <- NACOV + (N / (N - 1)) * (r %*% t(r))"
+    )
+  }
+  if (wls) {
+    ps_note(paste(
+      "The survey design is taken into account by WLS: the weight matrix is the generalised inverse of the design's",
+      "Gamma (lavaan.survey's estimator = \"WLS\"). Oberski (2014) warns this can be unstable; the Yuan-Bentler",
+      "smoothed Gamma is the usual remedy."
+    ))
+  } else if (!identical(req$estimator, estimator)) {
     ps_note(sprintf(
       "The survey design is taken into account by %s: estimates from the design-based moments, standard errors and the scaled test from the design (as lavaan.survey).",
       estimator
     ))
   }
-  call <- sprintf(
-    "fit <- sem(model, sample.cov = S, sample.mean = M, sample.nobs = N, NACOV = NACOV, estimator = \"%s\", fixed.x = FALSE%s)",
-    estimator,
-    extra
-  )
-  list(prepare = prepare, call = call)
+  call <- if (wls) {
+    sprintf(
+      "fit <- sem(model, sample.cov = S, sample.mean = M, sample.nobs = N, WLS.V = MASS::ginv(NACOV), estimator = \"WLS\", meanstructure = TRUE, fixed.x = FALSE%s)",
+      extra_means
+    )
+  } else {
+    sprintf(
+      "fit <- sem(model, sample.cov = S, sample.mean = M, sample.nobs = N, NACOV = NACOV, estimator = \"%s\", fixed.x = FALSE%s)",
+      estimator,
+      extra
+    )
+  }
+  list(prepare = prepare, call = call, after_model = smooth)
 }
 
 #' ESEM blocks with invariant loadings, rotated jointly (Mplus ex. 5.26: the same two factors measured at two times, the
@@ -1956,6 +2000,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     )
   }
   survey <- !is.null(strata_var)
+  survey_after_model <- NULL
   if (survey) {
     sv <- ps_survey_call(
       req,
@@ -1976,6 +2021,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     body[1] <- "suppressPackageStartupMessages({ library(lavaan); library(survey) })"
     body <- c(body, sv$prepare)
     call <- sv$call
+    survey_after_model <- sv$after_model
   }
   tests <- req$model$waldTests
   wald <- if (length(tests)) {
@@ -2069,7 +2115,19 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "# N is still the number of cases."
     )
   }
-  body <- c(body, "model <- '", paste0("  ", lines), "'", pooled_lines, uls_lines, call, wse$lines, twolevel_groups_se, wald)
+  body <- c(
+    body,
+    "model <- '",
+    paste0("  ", lines),
+    "'",
+    survey_after_model,
+    pooled_lines,
+    uls_lines,
+    call,
+    wse$lines,
+    twolevel_groups_se,
+    wald
+  )
   list(
     n = n, k0 = k0, comps = comps, is_cov = is_cov, ord_self = ord_self, lname = lname, mods = mods, means = means_on,
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,

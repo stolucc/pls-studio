@@ -723,6 +723,7 @@ export function StrataEditor() {
   const data = useStore((s) => s.data);
   const readOnly = useStore((s) => s.cloud?.role === 'viewer');
   const setStrata = useStore((s) => s.setStrata);
+  const setSurveyOptions = useStore((s) => s.setSurveyOptions);
   const assigned = useMemo(
     () => new Set(model.constructs.flatMap((c) => c.indicators)),
     [model.constructs],
@@ -766,6 +767,66 @@ export function StrataEditor() {
       <div className="hint" style={{ marginTop: 6 }}>
         {hint}
       </div>
+      {model.strata && (
+        <>
+          <div className="hint" style={{ marginTop: 8 }}>
+            Design variance
+          </div>
+          <select
+            aria-label="Design variance"
+            className="select"
+            value={model.surveyVariance ?? 'taylor'}
+            disabled={readOnly}
+            onChange={(e) =>
+              setSurveyOptions({
+                surveyVariance: e.target.value === 'jackknife' ? 'jackknife' : undefined,
+              })
+            }
+          >
+            <option value="taylor">Taylor linearisation (lavaan.survey default)</option>
+            <option value="jackknife">Stratified jackknife (survey JKn replicates)</option>
+          </select>
+          <div className="hint" style={{ marginTop: 8 }}>
+            Survey estimator
+          </div>
+          <select
+            aria-label="Survey estimator"
+            className="select"
+            value={model.surveyEstimator ?? 'ml'}
+            disabled={readOnly}
+            onChange={(e) =>
+              setSurveyOptions({
+                surveyEstimator: e.target.value === 'wls' ? 'wls' : undefined,
+              })
+            }
+          >
+            <option value="ml">ML, design-based standard errors (default)</option>
+            <option value="wls">WLS, weights the inverse of the design’s Gamma</option>
+          </select>
+          <div className="hint" style={{ marginTop: 8 }}>
+            Gamma (covariance of the sample moments)
+          </div>
+          <select
+            aria-label="Gamma"
+            className="select"
+            value={model.surveyGamma ?? 'design'}
+            disabled={readOnly}
+            onChange={(e) =>
+              setSurveyOptions({
+                surveyGamma: e.target.value === 'yuan-bentler' ? 'yuan-bentler' : undefined,
+              })
+            }
+          >
+            <option value="design">As estimated from the design</option>
+            <option value="yuan-bentler">Smoothed by the model (Yuan &amp; Bentler)</option>
+          </select>
+          <div className="hint" style={{ marginTop: 6 }}>
+            Oberski (2014, Table 3) compares these: Taylor and the jackknife agree closely; WLS with
+            the design’s Gamma can be unstable (in his example it even flips the sign of a factor
+            covariance), and the Yuan–Bentler smoothing brings it back towards ML.
+          </div>
+        </>
+      )}
     </div>
   );
 }

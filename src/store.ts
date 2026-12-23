@@ -251,6 +251,12 @@ export interface State {
   /** CB-SEM: the sampling clusters of a complex design (cluster-robust standard errors); null removes them. */
   setCluster: (column: string | null) => void;
   setStrata: (column: string | null) => void;
+  /** CB-SEM survey design with strata: lavaan.survey's variance, estimator and Gamma options (undefined: the default). */
+  setSurveyOptions: (o: {
+    surveyVariance?: 'jackknife' | undefined;
+    surveyEstimator?: 'wls' | undefined;
+    surveyGamma?: 'yuan-bentler' | undefined;
+  }) => void;
   /** CB-SEM: set or clear the multiple-group analysis. */
   setMultigroup: (mg: ModelState['multigroup'] | null) => void;
   /** Treat these indicators as ordered categorical (CB-SEM WLSMV; PLS-SEM OrdPLS), or as continuous again. */
@@ -1238,8 +1244,27 @@ export function parameterSlice(_set: SetState, get: GetState) {
       }),
     setStrata: (column) =>
       get().commit((m) => {
-        const { strata: _s, ...rest } = m;
-        return column ? { ...rest, strata: column } : rest;
+        // (without strata the survey options mean nothing: they go too)
+        const { strata: _s, surveyVariance: _v, surveyEstimator: _e, surveyGamma: _g, ...rest } = m;
+        return column
+          ? {
+              ...rest,
+              strata: column,
+              ...(m.surveyVariance ? { surveyVariance: m.surveyVariance } : {}),
+              ...(m.surveyEstimator ? { surveyEstimator: m.surveyEstimator } : {}),
+              ...(m.surveyGamma ? { surveyGamma: m.surveyGamma } : {}),
+            }
+          : rest;
+      }),
+    setSurveyOptions: (o) =>
+      get().commit((m) => {
+        const next = { ...m };
+        for (const key of ['surveyVariance', 'surveyEstimator', 'surveyGamma'] as const) {
+          if (!(key in o)) continue;
+          if (o[key] === undefined) delete next[key];
+          else Object.assign(next, { [key]: o[key] });
+        }
+        return next;
       }),
     setMultigroup: (mg) =>
       get().commit((m) => {

@@ -1836,6 +1836,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² on N (lavaan) here; Amos’s on N − 1 from the CB-SEM card’s “Also Amos’s CMIN”.',
   },
+  'model:cbsem:survey': {
+    verified: [
+      {
+        citation:
+          'Oberski (2014), Journal of Statistical Software 57(1), section 4.2 and Table 3: the ESS 2008 UK welfare-state factors (lavaan.survey’s ess4.gb; strata, primary sampling units and weights), every printed estimate and standard error of VAR(range), VAR(goals) and COV(range, goals) by naive ML, Taylor linearisation, the stratified jackknife, WLS and Yuan–Bentler WLS, and the chi-squares 483.564/379.983, 513.094/333.119 and the jackknife 332.248 (jackknife, WLS and Yuan–Bentler options added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Taylor linearisation or the stratified jackknife for the design variance; ML with design-based standard errors and the Satorra–Bentler test, or WLS with the inverse of Gamma (Oberski warns it is unstable); Gamma as estimated or smoothed by the model (Yuan & Bentler).',
+  },
   'model:cbsem:amosCmin': {
     verified: [
       {

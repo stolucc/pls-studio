@@ -17,7 +17,7 @@ import { psemR, type PsemInput, type PsemStructure } from './psem';
 import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
-import { estimateCbLavaan } from './lavaan';
+import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
 import { DEFAULT_SETTINGS, makeCovariancesExplicit, toSpec } from '../model/project';
 import { parseLavaanSyntax } from '../model/syntax';
 import { estimateMiiv } from '../engine/miiv';
@@ -2624,3 +2624,104 @@ it('Gui et al. (2023): higher-moment instruments (yp) on REndo’s dataHigherMom
   near('Wu-Hausman p', diag('Wu').p, 0.021763, 5e-7);
   near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.854, 5e-4);
 }, 600_000);
+
+// Oberski (2014), Journal of Statistical Software 57(1), "lavaan.survey: An R package for complex survey analysis of
+// structural equation models", section 4.2 and Table 3: two welfare-state attitude factors in the UK sample of the
+// European Social Survey (2008), strata stratval, primary sampling units psu, weights dweight. The data are
+// lavaan.survey's ess4.gb (the archived CRAN package 1.1.3.1, data/ess4.gb.rda; ESS data with design columns that
+// are not in the public download, so not kept in this repository): write it as CSV to .cache/oberski/ess4gb.csv to
+// run the check. Every row of Table 3 (naive ML, Taylor, jackknife, WLS, WLS with Yuan-Bentler smoothing) and the
+// printed chi-squares.
+const ESS_FILE = join(DATA_CACHE, 'oberski', 'ess4gb.csv');
+
+function essData(): Dataset {
+  const lines = readFileSync(ESS_FILE, 'utf8').trim().split(/\r?\n/);
+  const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(','));
+  const cols = names.map((_, j) =>
+    Float64Array.from(rows.map((r) => (r[j] === '' || r[j] === 'NA' ? NaN : Number(r[j])))),
+  );
+  return { names, cols };
+}
+
+it.skipIf(!existsSync(ESS_FILE))(
+  'Oberski (2014): lavaan.survey’s Table 3, the ESS welfare-state factors by naive ML, Taylor, jackknife, WLS and Yuan-Bentler WLS',
+  async () => {
+    const d = essData();
+    expect(d.cols[0].length).toBe(2273);
+    const syntax = [
+      'range =~ gvjbevn + gvhlthc + gvslvol + gvslvue + gvcldcr + gvpdlwk',
+      'goals =~ sbprvpv + sbeqsoc + sbcwkfm',
+    ].join('\n');
+    const base = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
+    const design = { ...base, strata: 'stratval', cluster: 'psu', weights: 'dweight' };
+    const pick = (r: Awaited<ReturnType<typeof estimateCbLavaan>>, lhs: string, rhs: string) => {
+      const e = r.estimates.find(
+        (x) =>
+          x.op === '~~' && ((x.lhs === lhs && x.rhs === rhs) || (x.lhs === rhs && x.rhs === lhs)),
+      );
+      expect(e, `${lhs} ~~ ${rhs}`).toBeTruthy();
+      return e!;
+    };
+    // Table 3: VAR(range), VAR(goals), COV(range, goals), estimate and standard error (3 decimals)
+    const row = (
+      label: string,
+      r: Awaited<ReturnType<typeof estimateCbLavaan>>,
+      want: number[],
+    ) => {
+      const got = [pick(r, 'range', 'range'), pick(r, 'goals', 'goals'), pick(r, 'range', 'goals')];
+      got.forEach((e, i) => {
+        near(`${label} estimate ${i + 1}`, e.est, want[2 * i], 5e-4);
+        near(`${label} SE ${i + 1}`, e.se!, want[2 * i + 1], 5e-4);
+      });
+    };
+
+    const naive = await estimateCbLavaan(d, base, 'casewise', 'MLM');
+    expect(naive.n).toBe(2108);
+    near('naive chi-square', naive.fit.chisq!, 483.564, 5e-4);
+    near('naive scaled chi-square', naive.fit.chisqScaled!, 379.983, 5e-4);
+    row('ML, naive', naive, [1.961, 0.162, 0.188, 0.026, -0.111, 0.024]);
+
+    const taylor = await estimateCbLavaan(d, design, 'casewise', 'MLM');
+    near('Taylor chi-square', taylor.fit.chisq!, 513.094, 5e-4);
+    near('Taylor scaled chi-square', taylor.fit.chisqScaled!, 333.119, 5e-4);
+    row('ML, Taylor', taylor, [1.893, 0.17, 0.186, 0.03, -0.115, 0.033]);
+
+    const jack = await estimateCbLavaan(
+      d,
+      { ...design, surveyVariance: 'jackknife' },
+      'casewise',
+      'MLM',
+    );
+    near('jackknife scaled chi-square', jack.fit.chisqScaled!, 332.248, 5e-4);
+    row('ML, jackknife', jack, [1.893, 0.17, 0.186, 0.03, -0.115, 0.033]);
+
+    const wls = await estimateCbLavaan(d, { ...design, surveyEstimator: 'wls' }, 'casewise', 'MLM');
+    row('WLS', wls, [1.063, 0.105, 0.056, 0.023, 0.031, 0.014]);
+    expect(wls.notes?.some((n) => /taken into account by WLS/.test(n))).toBe(true);
+
+    const yb = await estimateCbLavaan(
+      d,
+      { ...design, surveyEstimator: 'wls', surveyGamma: 'yuan-bentler' },
+      'casewise',
+      'MLM',
+    );
+    row('WLS, Y-B', yb, [2.37, 0.203, 0.16, 0.027, -0.146, 0.035]);
+
+    const script = await cbScriptLavaan(
+      d,
+      {
+        ...design,
+        surveyVariance: 'jackknife',
+        surveyEstimator: 'wls',
+        surveyGamma: 'yuan-bentler',
+      },
+      'casewise',
+      'MLM',
+    );
+    expect(script).toContain('design <- as.svrepdesign(design, type = "JKn")');
+    expect(script).toContain('NACOV <- NACOV + (N / (N - 1)) * (r %*% t(r))');
+    expect(script).toContain('WLS.V = MASS::ginv(NACOV)');
+  },
+  900_000,
+);

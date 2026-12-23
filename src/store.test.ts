@@ -564,3 +564,32 @@ describe('adding the constant', () => {
     expect(useStore.getState().showIntercepts).toBe(true);
   });
 });
+
+describe('the survey design options in the store', () => {
+  beforeEach(() => {
+    useStore.getState().newProject();
+    useStore.setState({ toasts: [], cloud: null });
+  });
+
+  it('are set and cleared one at a time, kept when the strata change, and go when the strata go', () => {
+    const st = () => useStore.getState();
+    st().setStrata('region');
+    st().setSurveyOptions({ surveyVariance: 'jackknife', surveyEstimator: 'wls' });
+    st().setSurveyOptions({ surveyGamma: 'yuan-bentler' });
+    expect(st().model).toMatchObject({
+      strata: 'region',
+      surveyVariance: 'jackknife',
+      surveyEstimator: 'wls',
+      surveyGamma: 'yuan-bentler',
+    });
+    st().setSurveyOptions({ surveyEstimator: undefined });
+    expect(st().model).not.toHaveProperty('surveyEstimator');
+    expect(st().model.surveyVariance).toBe('jackknife');
+    st().setStrata('district');
+    expect(st().model.surveyGamma).toBe('yuan-bentler');
+    st().setStrata(null);
+    expect(st().model).not.toHaveProperty('strata');
+    expect(st().model).not.toHaveProperty('surveyVariance');
+    expect(st().model).not.toHaveProperty('surveyGamma');
+  });
+});

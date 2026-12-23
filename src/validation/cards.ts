@@ -1734,6 +1734,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick', 'examples/raykov2006'],
   },
+  'model:cbsem:survey': {
+    title:
+      'CB-SEM, complex survey design with strata (lavaan.survey: Taylor or jackknife variance, ML or WLS, Yuan–Bentler Gamma)',
+    features: ['rengine/survey', 'rengine/textbook::Oberski (2014): lavaan.survey’s Table 3'],
+  },
   'model:cbsem:amosCmin': {
     title:
       'CB-SEM, Amos’s CMIN (χ² on N − G) and the indices from it (lavaan and the built-in engine)',
