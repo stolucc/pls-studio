@@ -12,6 +12,7 @@ import type { Dataset } from '../engine/types';
 import { makeCovariancesExplicit, toSpec } from '../model/project';
 import { parseLavaanSyntax } from '../model/syntax';
 import { rCall, rMessage } from './bridge';
+import { withR } from './runtime';
 import type { CbCall } from './cbExtras';
 import { cbRequest } from './lavaan';
 import {
@@ -318,6 +319,52 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
     at('H1 BF vs complement (sampled)', b.bfc[0], 0.921, 0.06);
     at('PMPb H3', b.pmpb[2], 0.769, 0.01);
     at('PMPb Hu', b.pmpb[row(r, 'Hu')], 0.12, 0.005);
+  }, 600_000);
+
+  // The guard against bain's silent choice of method: bain reads the lm it gets, and takes its ANOVA route (each
+  // group's own fraction) only for lm(y ~ factor - 1); a fit on hand-made indicator columns goes its regression route
+  // and gives other Bayes factors without a warning. The card must give exactly what the packages' own documented
+  // calls give on the factor model.
+  it('equals bain and goric on the packages’ own call, lm(attract ~ group - 1)', async () => {
+    const d = monin();
+    const text = 'group1 = group2 > group3\ngroup1 > group2 = group3';
+    const b = await run(text, { comparison: 'unconstrained' });
+    const g = await run(text, { method: 'gorica', comparison: 'unconstrained' });
+    const y = Array.from(d.cols[0])
+      .map((v) => v.toPrecision(17))
+      .join(',');
+    const grp = Array.from(d.cols[1]).join(',');
+    const ref = JSON.parse(
+      await withR(['jsonlite', 'bain', 'restriktor'], {}, async (webR) =>
+        webR.evalRString(
+          `suppressPackageStartupMessages({library(bain); library(restriktor)})
+           dat <- data.frame(attract = c(${y}), group = factor(c(${grp})))
+           fit <- lm(attract ~ group - 1, data = dat)
+           set.seed(100)
+           bf <- bain(fit, "group1 = group2 > group3; group1 > group2 = group3", fraction = 1)
+           go <- goric(fit, hypotheses = list(H1 = "group1 = group2 > group3", H2 = "group1 > group2 = group3"),
+                       comparison = "unconstrained", type = "goric")
+           as.character(jsonlite::toJSON(list(which = attr(bf, "which_model"), fit = bf$fit$Fit[1:2],
+             com = bf$fit$Com[1:2], bfu = bf$fit$BF.u[1:2], goric = go$result$goric, weights = go$result$goric.weights),
+             digits = NA))`,
+        ),
+      ),
+    ) as {
+      which: string[];
+      fit: number[];
+      com: number[];
+      bfu: number[];
+      goric: number[];
+      weights: number[];
+    };
+    expect(ref.which[0]).toBe('ANOVA');
+    for (let i = 0; i < 2; i++) {
+      near(`H${i + 1} fit`, b.bain!.fit[i]!, ref.fit[i], 1e-10);
+      near(`H${i + 1} complexity`, b.bain!.com[i]!, ref.com[i], 1e-10);
+      near(`H${i + 1} BF.u`, b.bain!.bfu[i]!, ref.bfu[i], 1e-8);
+    }
+    ref.goric.forEach((v, i) => near(`GORIC ${i}`, g.gorica!.gorica[i], v, 1e-8));
+    ref.weights.forEach((v, i) => near(`GORIC weight ${i}`, g.gorica!.weights[i], v, 1e-8));
   }, 600_000);
 
   it('Table 6: for inequalities only, the fraction does not change the Bayes factor', async () => {
