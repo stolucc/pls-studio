@@ -376,7 +376,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   bregression: {
     examples: ['bayesfactor-attitude'],
-    features: ['rengine/bayes::linear regression'],
+    features: ['rengine/bayes::linear regression', 'rengine/bayes::Rouder & Morey (2012)'],
   },
   bcorrelation: ft('rengine/bayes::Pearson correlations', 'rengine/bayes::correlationBF'),
   bcontingency: {

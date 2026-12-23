@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { near } from '../validation/record';
 import type { Dataset } from '../engine/types';
+import { cholesky, matMul, transpose } from '../engine/linalg';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -615,5 +616,83 @@ describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
       priorWidth: 1,
     });
     expect(Math.abs(cauchy.rows[0].bf10 - res.rows[0].bf10)).toBeGreaterThan(0.05);
+  }, 600_000);
+});
+
+// Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression
+// models of hominid cranial capacity (Bailey & Geary 2009, N = 175). The data are not published; a regression Bayes
+// factor depends on the data only through R², N and the number of covariates, so the data here are built with a
+// sample correlation matrix whose 15 subset R² all equal the printed ones to their four decimals (fitted).
+describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression models', () => {
+  // L(ocal climate), G(lobal temperature), P(arasites), D(ensity), y (cranial capacity)
+  const C = [
+    [1.0, 0.2581493049, 0.3539553088, -0.3369662989, -0.301663723],
+    [0.2581493049, 1.0, 0.3411975524, -0.611640636, -0.7105701128],
+    [0.3539553088, 0.3411975524, 1.0, -0.5165445049, -0.4712788555],
+    [-0.3369662989, -0.611640636, -0.5165445049, 1.0, 0.790182161],
+    [-0.301663723, -0.7105701128, -0.4712788555, 0.790182161, 1.0],
+  ];
+  const withCorrelation = (n: number): number[][] => {
+    // centred columns, made orthonormal (Gram–Schmidt), then given the correlation matrix C exactly
+    let seed = 7;
+    const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+    const q: number[][] = [];
+    for (let j = 0; j < C.length; j++) {
+      let v = Array.from({ length: n }, u);
+      const m = v.reduce((a, b) => a + b, 0) / n;
+      v = v.map((x) => x - m);
+      for (const w of q) {
+        const d = v.reduce((a, x, i) => a + x * w[i], 0);
+        v = v.map((x, i) => x - d * w[i]);
+      }
+      const len = Math.sqrt(v.reduce((a, x) => a + x * x, 0));
+      q.push(v.map((x) => x / len));
+    }
+    const L = cholesky(C)!;
+    return matMul(transpose(q), transpose(L)); // n × 5
+  };
+  const names = ['L', 'G', 'P', 'D'];
+  // [covariates, Bm0 as printed]
+  const table: [string, number][] = [
+    ['LGPD', 3.54e41],
+    ['LGP', 5.56e27],
+    ['LGD', 1.56e42],
+    ['LPD', 3.82e33],
+    ['GPD', 4.59e42],
+    ['LG', 1.02e25],
+    ['LP', 1.23e8],
+    ['LD', 1.84e34],
+    ['GP', 4.02e28],
+    ['GD', 2.17e43],
+    ['PD', 4.6e34],
+    ['L', 220],
+    ['G', 1.1e25],
+    ['D', 2.29e35],
+  ];
+
+  it('reproduces Table 1’s Bm0 to the printed three digits (r = 1)', async () => {
+    const x = withCorrelation(175);
+    const d: Dataset = {
+      names: [...names, 'y'],
+      cols: [0, 1, 2, 3, 4].map((j) => Float64Array.from(x, (row) => row[j])),
+    };
+    const r = await bregressionR(d, {
+      outcome: 'y',
+      predictors: names,
+      priorWidth: 1,
+      modelPrior: 'uniform',
+      seed: 1234,
+      iterations: 1000,
+      confidence: 0.95,
+    });
+    const bfOf = (set: string) =>
+      r.models.find((m) => [...m.terms].sort().join('') === [...set].sort().join(''))!.bf10;
+    for (const [set, printed] of table) {
+      // three printed digits (up to 0.5%), and the R² fitted to four decimals (up to 0.2%)
+      near(`${set}: Bm0 / printed`, bfOf(set) / printed, 1, 0.007);
+    }
+    // M13 (parasite load alone): the printed R² .2221 fits with the other fourteen, and gives 1.45e8;
+    // the printed Bm0 1.28e8 does not follow from it
+    near('P: Bm0 from R² .2221', bfOf('P') / 1.45e8, 1, 0.007);
   }, 600_000);
 });

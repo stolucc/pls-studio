@@ -2549,6 +2549,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The prior scale r is a setting (JASP’s default √2/2; Rouder et al.’s 1). The prior on δ is a setting: Cauchy (JZS; JASP, BayesFactor) or normal (Rouder et al.’s scaled-information prior, which BayesFactor does not provide; computed from its closed form).',
   },
+  bregression: {
+    verified: [
+      {
+        citation:
+          'Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression models of hominid cranial capacity (N = 175); 14 reproduce to the printed three digits, from data built with the printed R² (the paper’s data are not published). The fifteenth (parasite load alone) prints 1.28e8, but its printed R² .2221, which fits the other fourteen, gives 1.45e8',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior scale r on the slopes is a setting (BayesFactor’s default √2/4, “medium”; Rouder & Morey’s applet uses 1).',
+  },
   'bttest:prior:normal': {
     verified: [
       {
