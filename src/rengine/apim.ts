@@ -75,12 +75,44 @@ export interface ApimMlm {
   remlDeviance: number | null;
 }
 
+/** The multilevel APIM of distinguishable dyads (Kenny et al. 2006, pp. 173–177): the two-intercept model with
+ * heterogeneous compound symmetry, REML, Satterthwaite's degrees of freedom. */
+export interface ApimMlmDist {
+  intercept1: ApimMlmEstimate;
+  intercept2: ApimMlmEstimate;
+  /** a1, a2, p1, p2. */
+  effects: ApimMlmEstimate[];
+  /** actor_average, partner_average, actor_difference (a1 − a2), partner_difference, intercept_difference. */
+  contrasts: ApimMlmEstimate[];
+  k1: { est: number | null; se: number | null; low: number | null; high: number | null };
+  k2: { est: number | null; se: number | null; low: number | null; high: number | null };
+  /** The members' error variances, their covariance and correlation. */
+  variance1: number | null;
+  variance2: number | null;
+  covariance: number | null;
+  correlation: number | null;
+  /** Each member's pseudo R² (1 − error variance / that without the predictors). */
+  pseudoR2: [number | null, number | null];
+  remlDeviance: number | null;
+}
+
+/** A member test of the distinguishable SEM: one effect held equal across the members, the LR test and the common value. */
+export interface ApimMemberTest {
+  chisqDiff: number | null;
+  dfDiff: number | null;
+  p: number | null;
+  common: number | null;
+  scaled: boolean;
+}
+
 export interface ApimResult {
   n: number;
   dyads: Dyads;
   estimation: ApimEstimation;
   /** The multilevel estimation's results (then the SEM fields are empty). */
   mlm?: ApimMlm;
+  /** The multilevel estimation for distinguishable dyads. */
+  mlmDist?: ApimMlmDist;
   latent: { x: boolean; y: boolean };
   /** a1, a2, p1, p2 (distinguishable) or a, p. */
   effects: ApimEstimate[];
@@ -95,6 +127,8 @@ export interface ApimResult {
   test: { chisqDiff: number | null; dfDiff: number | null; p: number | null; scaled: boolean };
   /** The LR test of equal actor and partner effects (k = 1): a = p, or a1 = p1 and a2 = p2. */
   equalTest: { chisqDiff: number | null; dfDiff: number | null; p: number | null; scaled: boolean };
+  /** Distinguishable SEM: equal actor effects (a1 = a2) and equal partner effects (p1 = p2), each tested alone. */
+  memberTests?: { actors: ApimMemberTest; partners: ApimMemberTest };
   level: number;
   boot: number;
   warnings: string[];
@@ -152,12 +186,43 @@ const mlmOf = (m: Record<string, any>): ApimMlm => ({
   remlDeviance: rNum(m.remlDeviance),
 });
 
+const kOf = (v: Record<string, unknown> = {}) => ({
+  est: rNum(v.est),
+  se: rNum(v.se),
+  low: rNum(v.low),
+  high: rNum(v.high),
+});
+
+const mlmDistOf = (m: Record<string, any>): ApimMlmDist => ({
+  intercept1: mlmEstimateOf(m.intercept),
+  intercept2: mlmEstimateOf(m.intercept2),
+  effects: rList<Record<string, unknown>>(m.effects).map(mlmEstimateOf),
+  contrasts: rList<Record<string, unknown>>(m.contrasts).map(mlmEstimateOf),
+  k1: kOf(m.k),
+  k2: kOf(m.k2),
+  variance1: rNum(m.variance1),
+  variance2: rNum(m.variance2),
+  covariance: rNum(m.covariance),
+  correlation: rNum(m.correlation),
+  pseudoR2: [rNum(m.pseudoR2), rNum(m.pseudoR2b)],
+  remlDeviance: rNum(m.remlDeviance),
+});
+
+const memberTestOf = (v: Record<string, unknown> = {}): ApimMemberTest => ({
+  chisqDiff: rNum(v.chisqDiff),
+  dfDiff: rNum(v.dfDiff),
+  p: rNum(v.p),
+  common: rNum(v.common),
+  scaled: v.scaled === true,
+});
+
 export function parseApim(r: Record<string, any>): ApimResult {
   return {
     n: rNum(r.n) ?? 0,
     dyads: r.dyads === 'indistinguishable' ? 'indistinguishable' : 'distinguishable',
     estimation: r.estimation === 'mlm' ? 'mlm' : 'sem',
     ...(r.mlm ? { mlm: mlmOf(r.mlm) } : {}),
+    ...(r.mlmDist ? { mlmDist: mlmDistOf(r.mlmDist) } : {}),
     latent: { x: r.latent?.x === true, y: r.latent?.y === true },
     effects: rList<Record<string, unknown>>(r.effects).map(estimateOf),
     k: rList<Record<string, unknown>>(r.k).map(estimateOf),
@@ -178,6 +243,14 @@ export function parseApim(r: Record<string, any>): ApimResult {
       p: rNum(r.equalTest?.p),
       scaled: r.equalTest?.scaled === true,
     },
+    ...(r.memberTests
+      ? {
+          memberTests: {
+            actors: memberTestOf(r.memberTests.actors),
+            partners: memberTestOf(r.memberTests.partners),
+          },
+        }
+      : {}),
     level: rNum(r.level) ?? 0.95,
     boot: rNum(r.boot) ?? 0,
     warnings: rStrings(r.warnings),

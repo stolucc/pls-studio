@@ -1200,7 +1200,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'apim:distinguishable': {
     title: 'Distinguishable dyads',
     examples: ['lavaan-apim-commitment'],
-    features: ['rengine/apim::distinguishable'],
+    features: [
+      'rengine/apim::distinguishable',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
   },
   'apim:indistinguishable': {
     title: 'Indistinguishable dyads',
@@ -1212,6 +1215,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'apim:mlm': {
     title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
     features: ['rengine/apim::multilevel', 'rengine/textbook::Kenny, Kashy & Cook (2006)'],
+  },
+  'apim:mlm:distinguishable': {
+    title:
+      'Distinguishable dyads, multilevel (two-intercept model, heterogeneous compound symmetry, REML, Satterthwaite df)',
+    features: [
+      'rengine/apim::multilevel',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
   },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },

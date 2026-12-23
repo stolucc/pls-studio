@@ -1869,6 +1869,28 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'SEM with the members’ parameters held equal (Olsen & Kenny 2006; the default) or the multilevel model of the pairwise data.',
   },
+  'apim:distinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 178 and Figure 7.3 (Amos), the 98 dating couples of Campbell et al. (2005; Kenny’s campbell.sav): actor and partner effects a1 .3845, p2 .1396 as the two-intercept model; the actor effects held equal .407, χ²(1) = 0.107; the partner effects held equal, χ²(1) = 7.311, p = .007 (Amos’s CMIN on N − 1; equal-actor and equal-partner tests added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'SEM with the dyad as the unit (the default), or the two-intercept multilevel model; χ² on N (lavaan) or N − 1 (Amos).',
+  },
+  'apim:mlm:distinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, Tables 7.6–7.7 (SAS PROC MIXED, TYPE=CSH, DDFM=SATTERTH), Campbell et al.’s 98 couples: the four effects, SEs and 95 df; Var .6503 and .4211, CSH correlation .6735; −2RLL 383.4; the averages .4079 (.07438, 128 df) and .3432 (.07692, 123 df) and half-differences −.0234 (.07241, 133 df, t −0.32) and .2036 (.07502, 127 df, t 2.71) of the gender-interaction form. Not reproduced: Table 7.6’s intercept and gender rows (3.6474, −.03541; the posted data give 3.6594, −.0325, as does the book’s own pooled regression) (option added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The two-intercept form (each member’s effects) or the gender-interaction form (averages and differences): the same fit, both shown.',
+  },
   'ttest:trimmed': {
     verified: [
       {

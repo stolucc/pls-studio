@@ -2725,3 +2725,93 @@ it.skipIf(!existsSync(ESS_FILE))(
   },
   900_000,
 );
+
+// Kenny, Kashy & Cook (2006), ch. 7, distinguishable dyads: 98 heterosexual dating couples (Campbell, Simpson,
+// Boldry & Kashy 2005), neuroticism (centred) on distress. Kenny's data (davidakenny.net/kkc/c7/campbell.sav; not
+// kept in this repository): write it as CSV to .cache/kenny/campbell.csv to run the check. Member 1 = the man.
+// Table 7.7 (two-intercept model, heterogeneous compound symmetry): every slope, its SE and df, the covariance
+// parameters, −2RLL 383.4; Table 7.6 (the gender-interaction form): the averages and half-differences, their SEs and
+// Satterthwaite df; p. 178 (SEM, Amos: χ² on N − 1): equal actor effects .407, χ²(1) = 0.107; equal partner effects,
+// χ²(1) = 7.311.
+// Not compared: Table 7.6's intercept and gender rows (3.6474, −0.03541; these data give 3.6594, −0.0325, the
+// pooled regression's too: the book's neuroticism was centred otherwise) and Table 7.7's intercepts (raw neuroticism).
+const CAMPBELL_FILE = join(DATA_CACHE, 'kenny', 'campbell.csv');
+
+function campbellData(): Dataset {
+  const lines = readFileSync(CAMPBELL_FILE, 'utf8').trim().split(/\r?\n/);
+  const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(',').map(Number));
+  return { names, cols: names.map((_, j) => Float64Array.from(rows.map((r) => r[j]))) };
+}
+
+const CAMPBELL_INPUT: ApimInput = {
+  x1: ['mneuro'],
+  x2: ['fneuro'],
+  y1: ['mdistr'],
+  y2: ['fdistr'],
+  dyads: 'distinguishable',
+  estimator: 'ML',
+  missing: 'casewise',
+};
+
+it.skipIf(!existsSync(CAMPBELL_FILE))(
+  'Kenny, Kashy & Cook (2006): distinguishable dyads, the two-intercept multilevel model of Tables 7.6–7.7 and the SEM tests of p. 178',
+  async () => {
+    const d = campbellData();
+    const r = await apimR(d, { ...CAMPBELL_INPUT, estimation: 'mlm' });
+    const m = r.mlmDist!;
+    expect(r.n).toBe(98);
+    const eff = (label: string) => m.effects.find((e) => e.label === label)!;
+    // Table 7.7: MALE*ACT_NEURO .3845 (.1009), FEMALE*ACT_NEURO .4313 (.1066), MALE*PART_NEURO .5468 (.0858),
+    // FEMALE*PART_NEURO .1396 (.1254), all on 95 df
+    const want: [string, number, number][] = [
+      ['a1', 0.3845, 0.1009],
+      ['a2', 0.4313, 0.1066],
+      ['p1', 0.5468, 0.0858],
+      ['p2', 0.1396, 0.1254],
+    ];
+    for (const [label, est, se] of want) {
+      near(`${label} (Table 7.7)`, eff(label).est!, est, 1e-4);
+      near(`${label} SE`, eff(label).se!, se, 1e-4);
+      near(`${label} df`, eff(label).df!, 95, 0.5);
+    }
+    // Covariance parameters: Var(1) .6503 (the woman), Var(2) .4211 (the man), CSH .6735 (the correlation)
+    near('variance, woman', m.variance2!, 0.6503, 1e-4);
+    near('variance, man', m.variance1!, 0.4211, 1e-4);
+    near('error correlation', m.correlation!, 0.6735, 1e-4);
+    near('−2RLL (Table 7.7)', m.remlDeviance!, 383.4, 0.05);
+    // Table 7.6 (gender +1 men, −1 women): ACT_NEURO .4079 (.07438, 128 df), PART_NEURO .3432 (.07692, 123),
+    // ACT_NEURO*GENDER −.0234 (.07241, 133), PART_NEURO*GENDER .2036 (.07502, 127): the averages and half the
+    // differences
+    const con = (label: string) => m.contrasts.find((e) => e.label === label)!;
+    near('actor average', con('actor_average').est!, 0.4079, 1e-4);
+    near('actor average SE', con('actor_average').se!, 0.07438, 1e-5);
+    near('actor average df', con('actor_average').df!, 128, 0.5);
+    near('partner average', con('partner_average').est!, 0.3432, 1e-4);
+    near('partner average SE', con('partner_average').se!, 0.07692, 1e-5);
+    near('partner average df', con('partner_average').df!, 123, 0.5);
+    near('actor × gender', con('actor_difference').est! / 2, -0.0234, 1e-4);
+    near('actor × gender SE', con('actor_difference').se! / 2, 0.07241, 1e-5);
+    near('actor × gender df', con('actor_difference').df!, 133, 0.5);
+    near('actor × gender t', con('actor_difference').t!, -0.32, 0.005);
+    near('partner × gender', con('partner_difference').est! / 2, 0.2036, 1e-4);
+    near('partner × gender SE', con('partner_difference').se! / 2, 0.07502, 1e-5);
+    near('partner × gender df', con('partner_difference').df!, 127, 0.5);
+    near('partner × gender t', con('partner_difference').t!, 2.71, 0.005);
+
+    // SEM (p. 178): the actor effects held equal, .407, χ²(1) = 0.107; the partner effects, χ²(1) = 7.311
+    const s = await apimR(d, CAMPBELL_INPUT);
+    const t = s.memberTests!;
+    near('common actor effect', t.actors.common!, 0.407, 5e-4);
+    // (Kenny fitted the SEM in Amos, fig7.3.amw: CMIN on N − 1 = 97, lavaan's χ² on N = 98)
+    const amos = 97 / 98;
+    near('equal actors χ² (Amos, N − 1)', t.actors.chisqDiff! * amos, 0.107, 5e-4);
+    expect(t.actors.dfDiff).toBe(1);
+    near('equal partners χ² (Amos, N − 1)', t.partners.chisqDiff! * amos, 7.311, 5e-4);
+    near('equal partners p', t.partners.p!, 0.007, 5e-4);
+    // the SEM's effects are the two-intercept model's (Figure 7.3)
+    near('SEM a1', s.effects.find((e) => e.label === 'a1')!.est!, 0.3845, 1e-4);
+    near('SEM p2', s.effects.find((e) => e.label === 'p2')!.est!, 0.1396, 1e-4);
+  },
+  900_000,
+);
