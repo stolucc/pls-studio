@@ -927,8 +927,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:pi:simple': {
     title: 'Prediction interval as the true effects’ range, μ ± z·τ (Raudenbush 2009)',
-    features: ['rengine/raudenbush::random-effects model by REML'],
-    note: 'Not yet independently verified: equals μ ± 1.96τ from the app’s own μ and τ² (metafor predtype "simple"); the printed range in Raudenbush (2009) is still to be checked.',
+    features: [
+      'rengine/raudenbush::random-effects model by REML',
+      'rengine/borenstein::chapter 14',
+    ],
+    note: 'μ ± 1.96τ from the estimates (metafor predtype "simple"); against Borenstein et al. (2021), chapter 17 (Figure 17.1).',
   },
   'meta:sjstart:HE': {
     title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',

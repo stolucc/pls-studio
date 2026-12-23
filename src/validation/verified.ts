@@ -2602,6 +2602,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The app uses exact Welch df and the exact studentized-range quantile; the paper rounds df to an integer and reads q from a table.',
   },
+  'meta:pi:simple': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 17, p. 121 and Figure 17.1: the interval from the parameters, M ± 1.96T, −0.02 to 0.74 for the worked example of Hedges’ g (M 0.358, T² 0.037), to the printed 2 decimals (added 2026-12-23)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+  },
   'meta:pi:riley': {
     verified: [
       {
