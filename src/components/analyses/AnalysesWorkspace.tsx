@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { CheckedAgainst } from './CheckedAgainst';
 import { FilterBadge } from '../FilterBadge';
 import { analysisType, ANALYSIS_TYPES } from '../../analyses/registry';
 import { ranWith } from '../../analyses/ranWith';
@@ -747,6 +748,8 @@ function OptionsPane({ ctx, readOnly }: { ctx: AnalysisCtx; readOnly: boolean })
           )}
         </div>
       )}
+      {/* a model run's checks are the Model tab's entries (model:cbsem:…, model:pls:…) */}
+      <CheckedAgainst key={t.id} cardId={t.id === 'run' || t.id === 'snapshot' ? 'model' : t.id} />
     </div>
   );
 }

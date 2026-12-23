@@ -44,6 +44,10 @@ export interface VerifiedBy {
   citation: string;
   /** The test that reproduces it (a path from the repository root). */
   test: string;
+  /** The source's DOI (checked against Crossref), linked on the card as https://doi.org/<doi>. */
+  doi?: string;
+  /** A web address for a source without a DOI (a free book chapter, a software manual). */
+  url?: string;
 }
 
 /** `modes`: a card whose evidence is that of its modes. */
