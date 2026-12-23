@@ -127,7 +127,15 @@ export interface PsemInput {
   /** Only with a group (default lme4). */
   mixed?: PsemMixed;
   standardize: PsemStandardize;
+  /**
+   * A phylogenetic correlation instead of independent cases (Lefcheck 2016): every equation by gls with a
+   * Brownian-motion correlation from the tree (ape::corBrownian), the species column matched to its tips by name.
+   */
+  phylo?: { species: string; tree: string };
 }
+
+/** The most text a Newick tree may have (as R's check). */
+export const PSEM_TREE_MAX = 1_000_000;
 
 export interface PsemCoef {
   response: string;
@@ -177,8 +185,10 @@ export interface PsemResult {
   group?: string;
   /** With a group: the package of the mixed models. */
   mixed?: PsemMixed;
+  /** With a tree: the species column, the tips used, and the tips left out (species without data). */
+  phylo?: { species: string; tips: number; dropped: string[] };
   warnings: string[];
-  engine: REngineInfo & { lme4?: string; nlme?: string };
+  engine: REngineInfo & { lme4?: string; nlme?: string; ape?: string };
 }
 
 export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
@@ -194,7 +204,20 @@ export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
     correlations: s.correlations,
     standardizeType: o.standardize,
     ...(o.group ? { group: o.group, mixed: o.mixed ?? 'lme4' } : {}),
-    data: rColumns(data, o.group ? [...cols, o.group] : cols),
+    ...(o.phylo
+      ? {
+          phylo: { species: o.phylo.species, tree: o.phylo.tree },
+          // (the species' names: the column's category labels, matched to the tree's tips)
+          categories: data.categories?.[o.phylo.species]
+            ? { [o.phylo.species]: data.categories[o.phylo.species] }
+            : {},
+        }
+      : {}),
+    data: rColumns(data, [
+      ...cols,
+      ...(o.group ? [o.group] : []),
+      ...(o.phylo ? [o.phylo.species] : []),
+    ]),
   };
 }
 
@@ -248,6 +271,15 @@ export async function psemR(data: Dataset, s: PsemStructure, o: PsemInput): Prom
     standardizeType: raw.standardizeType,
     group: raw.group ?? undefined,
     mixed: raw.mixed === 'nlme' || raw.mixed === 'lme4' ? raw.mixed : undefined,
+    ...(raw.phylo
+      ? {
+          phylo: {
+            species: String(raw.phylo.species),
+            tips: Number(raw.phylo.tips),
+            dropped: rStrings(raw.phylo.dropped),
+          },
+        }
+      : {}),
     warnings: rStrings(raw.warnings),
     engine: raw.engine,
   };

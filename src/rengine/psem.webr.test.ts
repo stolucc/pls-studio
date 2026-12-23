@@ -6,12 +6,13 @@
 // Tolerances: relative 1e-6 for the linear and generalised linear models (closed forms or IRLS to convergence);
 // 1e-5 for the mixed models (lme4's optimiser; WebAssembly's floating point moves optimiser results by ~1e-6).
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
+import { DATA_CACHE } from '../examples/testData';
 import { near, same } from '../validation/record';
-import { rCall } from './bridge';
+import { rCall, rMessage } from './bridge';
 import { psemR, psemScriptR, type PsemInput, type PsemResult, type PsemStructure } from './psem';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -295,3 +296,179 @@ describe('piecewise SEM with nlme', () => {
     ).rejects.toThrow(/nlme's lme fits normal outcomes only/);
   }, 600_000);
 });
+
+// A diagram that leaves no pair unjoined implies no claims: dSep() returns an empty table, and the card computed
+// Fisher's C from it as -2 sum(log(NULL)), which failed with "non-numeric argument to mathematical function". The
+// card reports the saturated model instead (no claims, C = 0 on 0 df, no p).
+describe('piecewise SEM of a saturated diagram', () => {
+  it('one path: no claims, the coefficient as lm', async () => {
+    const r = await psemR(
+      await dataset('keeley'),
+      { equations: [{ y: 'cover', x: ['firesev'] }], isolated: [], correlations: [] },
+      normal,
+    );
+    expect(r.claims).toEqual([]);
+    same('C', r.fisherC, 0);
+    same('df', r.df, 0);
+    expect(r.p).toBeNull();
+    const k = ref.keeley.coefs.find(
+      (x: { response: string; predictor: string }) =>
+        x.response === 'cover' && x.predictor === 'firesev',
+    );
+    near('cover ← firesev', r.coefs[0].est!, k.est, 1e-8);
+  }, 600_000);
+});
+
+// Phylogenetic correlation: every equation by gls with ape's corBrownian, the species matched to the tree's tips by
+// name (form = ~species). ape's own documented example (?corClasses): five primates.
+const PRIMATES_TREE =
+  '((((Homo:0.21,Pongo:0.21):0.28,Macaca:0.49):0.13,Ateles:0.62):0.38,Galago:1.00);';
+const PRIMATES = ['Homo', 'Pongo', 'Macaca', 'Ateles', 'Galago'];
+/** The help page's data, the rows in another order than the tips (the card must match by name, not by position). */
+function primates(order = [4, 2, 0, 3, 1]): Dataset {
+  const X = [4.09434, 3.61092, 2.37024, 2.02815, -1.46968];
+  const Y = [4.74493, 3.3322, 3.3673, 2.89037, 2.30259];
+  return {
+    names: ['X', 'Y', 'species'],
+    cols: [
+      Float64Array.from(order.map((i) => X[i])),
+      Float64Array.from(order.map((i) => Y[i])),
+      Float64Array.from(order.map((i) => i + 1)),
+    ],
+    categories: { species: PRIMATES },
+  };
+}
+const ONE: PsemStructure = { equations: [{ y: 'Y', x: ['X'] }], isolated: [], correlations: [] };
+const phylo = (tree = PRIMATES_TREE, species = 'species'): PsemInput => ({
+  ...normal,
+  phylo: { species, tree },
+});
+
+describe('piecewise SEM with a phylogenetic correlation (gls, ape::corBrownian)', () => {
+  it('ape’s documented example: the gls of Y on X equals gls(Y ~ X, correlation = corBrownian(1, tree, form = ~Species))', async () => {
+    const r = await psemR(primates(), ONE, phylo());
+    const t = ref.phyloPrimates;
+    near('intercept-free slope', r.coefs[0].est!, t.coef[1], 1e-8);
+    near('slope SE', r.coefs[0].se!, t.se[1], 1e-8);
+    near('AIC', r.aic, t.aic, 1e-7);
+    expect(r.phylo).toEqual({ species: 'species', tips: 5, dropped: [] });
+    expect(r.claims).toEqual([]);
+    expect(r.engine.ape).toMatch(/^5\./);
+    const script = await psemScriptR(primates(), ONE, phylo());
+    expect(script).toContain('phylo_cor <- corBrownian(1, tree, form = ~ species)');
+    expect(script).toContain('gls_phylo(Y ~ X)');
+  }, 600_000);
+
+  it('the rows’ order does not matter (species matched by name); tips without data are left out and reported', async () => {
+    const a = await psemR(primates([0, 1, 2, 3, 4]), ONE, phylo());
+    const b = await psemR(primates([3, 1, 4, 0, 2]), ONE, phylo());
+    near('same slope', b.coefs[0].est!, a.coefs[0].est!, 1e-10);
+    const extra = '(' + PRIMATES_TREE.slice(0, -1) + ':0.5,Lemur:1.2);';
+    const c = await psemR(primates(), ONE, phylo(extra));
+    near('slope with an extra tip', c.coefs[0].est!, a.coefs[0].est!, 1e-10);
+    expect(c.phylo).toEqual({ species: 'species', tips: 5, dropped: ['Lemur'] });
+  }, 600_000);
+
+  it('refuses what a Brownian-motion correlation cannot use, with the reason', async () => {
+    const msg = (p: Promise<unknown>) =>
+      p.then(
+        () => '',
+        (e) => rMessage(e),
+      );
+    expect(
+      await msg(psemR(primates(), ONE, phylo(PRIMATES_TREE.replace('Homo', 'Gorilla')))),
+    ).toMatch(/Species not in the tree: Homo/);
+    expect(
+      await msg(psemR(primates(), ONE, phylo('((Homo,Pongo),Macaca,Ateles,Galago);'))),
+    ).toMatch(/no branch lengths/);
+    expect(await msg(psemR(primates(), ONE, phylo('not a tree')))).toMatch(
+      /not one phylogeny|Newick/,
+    );
+    expect(await msg(psemR(primates(), ONE, phylo('   ')))).toMatch(/Paste the phylogenetic tree/);
+    const twice = primates();
+    twice.cols[2] = Float64Array.from([1, 1, 2, 3, 4]);
+    expect(await msg(psemR(twice, ONE, phylo()))).toMatch(/Each species may appear once: Homo/);
+    expect(await msg(psemR(primates(), ONE, phylo(PRIMATES_TREE, 'X')))).toMatch(
+      /species column must be a column that is not a variable/,
+    );
+    expect(await msg(psemR(primates(), ONE, { ...phylo(), families: { Y: 'poisson' } }))).toMatch(
+      /normal outcomes/,
+    );
+  }, 600_000);
+
+  it('the tree text and the species names never become R code', async () => {
+    const PAYLOAD = 'a"); PWNED_CANARY(); ("';
+    const d = primates();
+    d.categories = { species: [PAYLOAD, 'Pongo', 'Macaca', 'Ateles', 'Galago'] };
+    const tree = PRIMATES_TREE.replace('Homo', PAYLOAD);
+    // (a tree R cannot read is refused before any script exists; one it can read reaches the script as ape's parsed
+    // tree, its tip labels quoted strings)
+    for (const [data, text] of [
+      [d, tree],
+      [primates(), `${PAYLOAD});`],
+    ] as const) {
+      const s = await psemScriptR(data, ONE, phylo(text)).catch((e) => rMessage(e));
+      if (s.startsWith('The tree is not one phylogeny')) continue;
+      expect(s).not.toMatch(/^[^#"]*PWNED_CANARY\(\)/m);
+    }
+    // the species name a well-formed tree carries: the script holds it only inside a string
+    const ok = await psemScriptR(primates(), ONE, phylo());
+    expect(ok).toContain('class = "phylo"');
+  }, 600_000);
+});
+
+// Lefcheck (2016), Methods in Ecology and Evolution 7, 573–579, the Synalpheus shrimps (Fig. 2b): host range and
+// rubble abundance on eusociality and body mass, with the correlation from Hultgren & Duffy's (2012) phylogeny. The
+// data and tree are the article's Supporting Information (Appendix S4, Appendix S3; not kept in this repository): put
+// them at .cache/lefcheck/synalpheus.csv and synalpheus_tree.txt to run the check. Against piecewiseSEM called directly
+// with the species matched by name (scripts/validation/psem.R). The paper prints P = 0.751 for Fisher's C, eusociality
+// → host range 0.80 and body mass → host range −0.32; the posted data and tree give P = 0.739, 0.819 and −0.330 by
+// REML or ML, with the claim's df n − p or n alike (a different version of the data or tree, presumably). The
+// appendix's own call, corBrownian(0.5, tree) without form = ~Species, takes the species in the rows' order with
+// today's ape, and the rows are not in the tree's order: it gives 0.18 for eusociality, a mismatch the card avoids by
+// matching names.
+const SYN_DIR = join(DATA_CACHE, 'lefcheck');
+const SYN_OK =
+  existsSync(join(SYN_DIR, 'synalpheus.csv')) && existsSync(join(SYN_DIR, 'synalpheus_tree.txt'));
+
+it.skipIf(!SYN_OK)(
+  'Lefcheck (2016): the Synalpheus shrimps with the phylogenetic correlation equal piecewiseSEM',
+  async () => {
+    const lines = readFileSync(join(SYN_DIR, 'synalpheus.csv'), 'utf8').trim().split(/\r?\n/);
+    const rows = lines.slice(1).map((l) => l.split(','));
+    const species = rows.map((r) => r[0]);
+    const num = (j: number) => Float64Array.from(rows.map((r) => Number(r[j])));
+    const d: Dataset = {
+      names: [
+        'Eusociality.index',
+        'Total.Mass.Female',
+        'Host.Range',
+        'Rubble.Abundance',
+        'Species',
+      ],
+      cols: [num(1), num(2), num(3), num(4), Float64Array.from(species.map((_, i) => i + 1))],
+      categories: { Species: species },
+    };
+    const tree = readFileSync(join(SYN_DIR, 'synalpheus_tree.txt'), 'utf8');
+    const s: PsemStructure = {
+      equations: [
+        { y: 'Host.Range', x: ['Eusociality.index', 'Total.Mass.Female'] },
+        { y: 'Rubble.Abundance', x: ['Eusociality.index', 'Host.Range'] },
+      ],
+      isolated: [],
+      correlations: [],
+    };
+    // (the CSV has species the tree lacks: the card refuses them, as piecewiseSEM's appendix drops them first)
+    const inTree = new Set(tree.match(/[A-Za-z][A-Za-z0-9_.-]*(?=:)/g));
+    const keep = species.map((x, i) => (inTree.has(x) ? i : -1)).filter((i) => i >= 0);
+    const sub: Dataset = {
+      ...d,
+      cols: d.cols.map((c) => Float64Array.from(keep.map((i) => c[i]))),
+    };
+    const r = await psemR(sub, s, { ...normal, phylo: { species: 'Species', tree } });
+    compare('Synalpheus', r, ref.phyloSynalpheus, 1e-6);
+    near('eusociality → host range, standardised', r.coefs[0].std!, 0.8193, 5e-5);
+    near('Fisher’s C p', r.p!, 0.739, 5e-4);
+  },
+  600_000,
+);

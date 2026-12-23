@@ -155,6 +155,9 @@ export function efaRequest(data: Dataset, d: EfaDesign, seed: number) {
       : {}),
     ...(d.compare && d.method !== 'lavaan' ? { compare: d.compare } : {}),
     ...(d.convention === 'SAS' ? { convention: 'SAS' } : {}),
+    ...(d.convention === 'SAS' && d.rotation === 'promax' && d.power !== undefined && d.power !== 4
+      ? { power: d.power }
+      : {}),
     ...(d.schmid ? { schmid: true } : {}),
     // (a correlation or covariance matrix with its N: R factors its correlations)
     data: matrix

@@ -123,9 +123,15 @@ ps_efa <- function(req_json, export = FALSE) {
     stop("Invalid convention in the request.")
   }
   sas <- identical(req$convention, "SAS")
-  if (sas && !(method == "pa" && rotation %in% c("varimax", "none"))) {
-    stop("The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.")
+  if (sas && !(method == "pa" && rotation %in% c("varimax", "promax", "none"))) {
+    stop("The SAS and SPSS convention is for principal axis factoring with varimax, promax or no rotation.")
   }
+  power <- req[["power", exact = TRUE]]
+  if (!is.null(power) && !(sas && rotation == "promax")) {
+    stop("The power of the promax target is for promax with the SAS and SPSS convention.")
+  }
+  power <- as.integer(ps_number(power %||% 4, "power of the promax target"))
+  if (power < 2 || power > 8) stop("The power of the promax target is from 2 to 8.")
   schmid <- isTRUE(req$schmid)
   if (schmid && !(method %in% c("minres", "ml", "pa"))) {
     stop("The Schmid-Leiman solution needs a psych factor extraction (minimum residual, maximum likelihood or principal axis).")
@@ -285,13 +291,14 @@ ps_efa <- function(req_json, export = FALSE) {
             "fit$Vaccounted <- rbind(`SS loadings` = ss, `Proportion Var` = ss / nrow(L), `Cumulative Var` = cumsum(ss) / nrow(L))",
             "fit$complexity <- rowSums(L^2)^2 / rowSums(L^4)"
           )
-        }
+        },
+        if (rotation == "promax") ps_efa_spss_promax_lines(power)
       )
     } else {
       sprintf("fit <- %s", call)
     },
     compare$lines,
-    if (schmid) ps_efa_schmid_lines(fm, rotation),
+    if (schmid) ps_efa_schmid_lines(fm, rotation, sas),
     if (lav) "summary(fit)" else "print(fit, sort = TRUE)"
   )
   inputs <- if (matrix_input) list(S = fr$S, N = fr$n) else list(data = fr$data)
@@ -531,14 +538,52 @@ ps_efa_congruence <- function(env, compare) {
 # the oblique solution's factor correlations are factored by one general (second-order) factor, and the
 # general and group factors are then made orthogonal. omega also gives omega hierarchical and total, and the
 # explained common variance. It needs three or more factors (with two the general factor is not identified).
-ps_efa_schmid_lines <- function(fm, rotation) {
+ps_efa_schmid_lines <- function(fm, rotation, sas = FALSE) {
   c(
     "# Schmid-Leiman: one general factor behind the factors, then general and group factors made orthogonal;",
     "# omega hierarchical / total and the explained common variance (psych::omega; three or more factors).",
-    sprintf(
-      "sl <- if (k >= 3) psych::omega(R, nfactors = k, fm = \"%s\", rotate = \"%s\", n.obs = n, plot = FALSE) else NULL",
-      fm, rotation
-    )
+    if (sas) {
+      c(
+        "# (from the solution above: its pattern and factor correlations, the second order by principal axis; the omegas",
+        "# then come from the correlations the solution implies, as psych gives them for a pattern)",
+        "sl <- if (k >= 3) psych::omega(unclass(fit$loadings), nfactors = k, fm = \"pa\", Phi = fit$Phi, plot = FALSE) else NULL"
+      )
+    } else {
+      sprintf(
+        "sl <- if (k >= 3) psych::omega(R, nfactors = k, fm = \"%s\", rotate = \"%s\", n.obs = n, plot = FALSE) else NULL",
+        fm, rotation
+      )
+    }
+  )
+}
+
+# SPSS's promax (Hendrickson & White's target as SPSS forms it): varimax on Kaiser-normalised loadings, a target
+# of |b|^5 / b from the varimax loadings scaled to unit row length (stats::promax and psych use the unscaled
+# loadings, which can change the factor correlations in the first decimal), the least-squares fit to that target
+# with columns rescaled to unit factor variance. Factors in the order of their variance, positive sums of loadings.
+ps_efa_spss_promax_lines <- function(power = 4L) {
+  c(
+    "# Promax as SPSS forms it: the target from the Kaiser-normalised varimax loadings scaled to unit row length",
+    sprintf("# (stats::promax and psych use the unscaled ones), power %d. One factor is left unrotated.", power),
+    "if (k > 1) {",
+    "  V <- unclass(varimax(fit$loadings, normalize = TRUE, eps = 1e-14)$loadings)",
+    "  B <- V / sqrt(rowSums(V^2))",
+    sprintf("  U <- solve(crossprod(V), crossprod(V, abs(B)^%d / B))", power + 1L),
+    "  U <- U %*% diag(sqrt(diag(solve(crossprod(U)))), k)",
+    "  L <- V %*% U",
+    "  Phi <- solve(crossprod(U))",
+    "  o <- order(-diag(Phi %*% crossprod(L)))",
+    "  flip <- ifelse(colSums(L[, o, drop = FALSE]) < 0, -1, 1)",
+    "  L <- sweep(L[, o, drop = FALSE], 2, flip, `*`)",
+    "  Phi <- Phi[o, o, drop = FALSE] * outer(flip, flip)",
+    "  colnames(L) <- colnames(Phi) <- rownames(Phi) <- paste0(\"PA\", seq_len(k))",
+    "  fit$loadings <- structure(L, class = \"loadings\")",
+    "  fit$Phi <- Phi",
+    "  fit$Structure <- structure(L %*% Phi, class = \"loadings\")",
+    "  ss <- diag(Phi %*% crossprod(L))",
+    "  fit$Vaccounted <- rbind(`SS loadings` = ss, `Proportion Var` = ss / nrow(L), `Cumulative Var` = cumsum(ss) / nrow(L))",
+    "  fit$complexity <- rowSums(L^2)^2 / rowSums(L^4)",
+    "}"
   )
 }
 

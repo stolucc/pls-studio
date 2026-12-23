@@ -180,6 +180,8 @@ export const R_PACKAGES = {
   glca: ['jsonlite', 'glca'],
   // Generalized linear mixed models by adaptive Gauss-Hermite quadrature.
   GLMMadaptive: ['jsonlite', 'GLMMadaptive'],
+  // glmmTMB: GLMMs by the Laplace approximation (TMB), with zero inflation and a dispersion model.
+  glmmTMB: ['jsonlite', 'glmmTMB'],
   lme4: ['jsonlite', 'lme4', 'lmerTest'],
   // The High School and Beyond data of Raudenbush & Bryk (nlme's MathAchieve): nlme for its datasets.
   nlme: ['jsonlite', 'nlme'],
@@ -292,8 +294,9 @@ export const R_PACKAGES = {
   metaSEM: ['jsonlite', 'lavaan', 'OpenMx', 'metaSEM'],
   // SEM trees and forests of the canvas model (semtree on OpenMx, the model a lavaan fit): desktop R only (DESKTOP_ONLY).
   semtree: ['jsonlite', 'lavaan', 'OpenMx', 'semtree'],
-  // Piecewise SEM (Shipley's d-separation tests, Fisher's C; lm / glm, lmer / glmer per equation): piecewiseSEM.
-  piecewiseSEM: ['jsonlite', 'piecewiseSEM', 'lme4', 'nlme'],
+  // Piecewise SEM (Shipley's d-separation tests, Fisher's C; lm / glm, lmer / glmer per equation, or gls with a
+  // phylogenetic correlation from ape): piecewiseSEM.
+  piecewiseSEM: ['jsonlite', 'piecewiseSEM', 'lme4', 'nlme', 'ape'],
   // Two-level PLS-SEM (MC-PLSc, random slopes): plssem 0.2.0, desktop R only (DESKTOP_ONLY; the browser's repository has 0.1.5).
   plssem: ['jsonlite', 'plssem'],
   // Score-based invariance tests along a covariate (Merkle & Zeileis): strucchange's fluctuation tests on the lavaan fit.

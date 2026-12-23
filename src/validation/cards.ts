@@ -667,20 +667,20 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/efa::Harman.5', 'rengine/textbook::Example 34.1'],
   },
   'efa:sas': {
-    title: 'Principal axis and varimax iterated as SAS and SPSS',
+    title: 'Principal axis, varimax and promax iterated and rotated as SAS and SPSS',
     examples: ['tabachnick-ch13-factor'],
     features: ['rengine/tabachnickFactor'],
-    note: 'Communalities iterated until the largest change is below .001, varimax to convergence; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.15, 13.16).',
+    note: 'Communalities iterated until the largest change is below .001, varimax to convergence, promax with the target SAS and SPSS form (varimax loadings scaled to unit row length; psych’s and stats::promax’s are unscaled) and a chosen power; against Tabachnick & Fidell’s SAS FACTOR output (Tables 13.12, 13.14, 13.15, 13.16) and Wolff & Preising’s SPSS solution (Table 2).',
   },
   'efa:congruence': {
     title: 'Tucker’s congruence with a second solution (psych::factor.congruence)',
     features: ['rengine/efa::Tucker congruence'],
-    note: 'bfi, minres + oblimin against ML + varimax (scripts/validation/efa_congruence.R).',
+    note: 'bfi, minres + oblimin against ML + varimax (scripts/validation/efa_congruence.R). Its reading (|φ| ≥ .95 equal, .85–.94 fair similarity) is Lorenzo-Seva & ten Berge’s (2006), checked against the paper; the paper prints no loadings to recompute a coefficient from.',
   },
   'efa:schmid': {
     title: 'Second-order factor by the Schmid–Leiman transformation, ω hierarchical (psych::omega)',
-    features: ['rengine/efa::Schmid–Leiman'],
-    note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R).',
+    features: ['rengine/efa::Schmid–Leiman', 'rengine/tabachnickFactor'],
+    note: 'bfi, 5 factors, minres + oblimin, against omega() on the raw data (scripts/validation/efa_schmid.R); Wolff & Preising (2005), Tables 3–4, with principal axis and SPSS’s promax (the SAS and SPSS convention). Two rows of their Table 4 do not follow from their own Tables 2–3 (item 3: G1 .653, F3 .303 printed, .647 and .297 implied; item 8: G1 .518 and F1 −.072 printed, .630 and +.072 implied).',
   },
   efa2l: ex('mplus-ex4.5', 'lavaan-efa2l-twolevel'),
   muml: {
@@ -1126,6 +1126,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/psem::random intercepts per site by nlme',
       'rengine/textbook::Lefcheck (2016)',
     ],
+  },
+  'psem:phylo': {
+    title: 'Phylogenetic correlation (gls, ape::corBrownian)',
+    examples: ['ape-corbrownian-primates'],
+    features: [
+      'rengine/psem::ape’s documented example',
+      'rengine/psem::Lefcheck (2016): the Synalpheus shrimps',
+    ],
+    note: 'Against gls with corBrownian on ape’s primates example and against piecewiseSEM called directly on Lefcheck’s Synalpheus data (local Supporting Information). Not ticked: Lefcheck’s printed Fig. 2b (P = 0.751, 0.80, −0.32) is not reproduced from the posted data and tree (P = 0.739, 0.819, −0.330); his appendix’s call without form = ~Species mismatches the species with today’s ape.',
   },
   'psem:standardize:Menard.OE': {
     title: 'Observation-empirical standardisation',
@@ -1592,10 +1601,25 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'glmm:zip': { title: 'Zero-inflated Poisson', examples: ['mplus-ex6.7'] },
   'glmm:zinb': {
     title: 'Zero-inflated negative binomial',
-    features: ['rengine/glmm::zero-inflated negative binomial'],
+    examples: ['glmmtmb-salamanders'],
+    features: [
+      'rengine/glmm::zero-inflated negative binomial',
+      'rengine/glmm::Brooks et al. (2017)',
+    ],
     note: 'GLMMadaptive::mixed_model(family = zi.negative.binomial()) on its vignette’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:binomial': { title: 'Binomial', examples: ['glmmadaptive-cbpp'] },
+  'glmm:glmmTMB': {
+    title: 'Laplace approximation by glmmTMB (every family, long data)',
+    examples: ['glmmtmb-salamanders'],
+    features: ['rengine/glmm::Brooks et al. (2017)', 'rengine/glmm::glmmTMB’s own call'],
+    note: 'The Poisson, zero-inflated Poisson and negative binomial families with random slopes, correlated or not, against glmmTMB called directly on its Salamanders data.',
+  },
+  'glmm:dispersion': {
+    title: 'A model for the negative binomial’s dispersion (glmmTMB’s dispformula)',
+    examples: ['glmmtmb-salamanders'],
+    features: ['rengine/glmm::Brooks et al. (2017)'],
+  },
   growth: {
     examples: [
       'lavaan-growth',

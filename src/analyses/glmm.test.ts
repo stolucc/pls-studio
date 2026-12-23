@@ -202,4 +202,35 @@ describe('the GLMM card', () => {
     expect(glmm.blocked({ ...o, family: 'zip' }, ctx)).toContain('binomial and Poisson');
     expect(glmm.fingerprint(o, ctx)).not.toBe(glmm.fingerprint({ ...o, engine: undefined }, ctx));
   });
+  it('fits by glmmTMB in long data with every family, a dispersion model for the negative binomial only', () => {
+    const o = glmm.parseOptions({
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x'],
+      family: 'zinb',
+      engine: 'glmmTMB',
+      robust: true,
+      dispPredictors: ['n', 'y', 'g', 'x'],
+    })!;
+    expect(o.engine).toBe('glmmTMB');
+    expect(o.robust).toBe(false);
+    // (the outcome and the clusters cannot predict the dispersion)
+    expect(o.dispPredictors).toEqual(['n', 'x']);
+    const req = glmmRequest(data, o);
+    expect(req).toMatchObject({ engine: 'glmmTMB', dispPredictors: ['n', 'x'] });
+    // a dispersion column outside the count part is read too
+    expect(req.data.names).toContain('n');
+    expect(glmmRequest(data, { ...o, family: 'poisson' })).not.toHaveProperty('dispPredictors');
+    expect(glmmRequest(data, { ...o, engine: undefined })).not.toHaveProperty('dispPredictors');
+    expect(glmmRequest(data, { ...o, categorical: ['n'] }).dispPredictors).toEqual(['x']);
+    expect(
+      glmm.parseOptions({ layout: 'wide', occasions: ['u1', 'u2'], engine: 'glmmTMB' }),
+    ).not.toHaveProperty('engine');
+    expect(glmm.blocked(o, ctx)).toBeNull();
+    expect(glmm.blocked({ ...o, robust: true }, ctx)).toContain('GLMMadaptive');
+    expect(glmm.blocked({ ...o, layout: 'wide', occasions: ['u1', 'u2'] }, ctx)).toContain(
+      'glmmTMB is available with long data',
+    );
+    expect(glmm.fingerprint(o, ctx)).not.toBe(glmm.fingerprint({ ...o, engine: undefined }, ctx));
+  });
 });

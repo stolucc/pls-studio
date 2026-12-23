@@ -30,7 +30,7 @@ const model = (over: Partial<ModelState> = {}): ModelState => ({
   ...over,
 });
 const col = (...v: number[]) => Float64Array.from(v);
-const names = ['age', 'firesev', 'cover', 'rich', 'hetero', 'site'];
+const names = ['age', 'firesev', 'cover', 'rich', 'hetero', 'site', 'sp'];
 const data = { names, cols: names.map((_, k) => col(k, k + 1, k + 3)) };
 const ctx = (m: ModelState = model()): AnalysisCtx => ({
   data,
@@ -135,6 +135,39 @@ describe('the Piecewise SEM card', () => {
     expect(psem.summary({ ...o, group: 'site', mixed: 'nlme' })).toBe(
       'normal outcomes · random intercept for site (nlme)',
     );
+  });
+
+  it('takes a species column and a Newick tree for a phylogenetic correlation', () => {
+    const tree = '((age:1,firesev:1):1,cover:2);';
+    expect(psem.parseOptions({ families: {}, species: 'site', tree })).toMatchObject({
+      species: 'site',
+      tree,
+    });
+    // (a blank or non-text tree is dropped; a tree longer than 1 MB is cut)
+    expect(psem.parseOptions({ families: {}, species: 'site', tree: '  ' })!.tree).toBeUndefined();
+    expect(psem.parseOptions({ families: {}, tree: 5 })!.tree).toBeUndefined();
+    expect(psem.parseOptions({ families: {}, tree: 'x'.repeat(1_000_010) })!.tree).toHaveLength(
+      1_000_000,
+    );
+    const o = { ...psem.defaults(ctx()), species: 'site', tree };
+    expect(psem.blocked(o, ctx())).toBeNull();
+    expect(psem.blocked({ ...o, tree: '' }, ctx())).toBe(
+      'Paste the phylogenetic tree (Newick) or load its file.',
+    );
+    expect(psem.blocked({ ...o, species: 'age' }, ctx())).toBe(
+      'The species column cannot be a variable of the model.',
+    );
+    expect(psem.blocked({ ...o, group: 'sp' }, ctx())).toMatch(/cannot be combined/);
+    expect(psem.blocked({ ...o, families: { rich: 'poisson' } }, ctx())).toMatch(/normal outcomes/);
+    expect(psem.blocked({ ...o, species: 'nope' }, ctx())).toBe('Not in the data: nope.');
+    const fp = psem.fingerprint(o, ctx());
+    expect(psem.fingerprint({ ...o, tree: '((age:1,firesev:2):1,cover:2);' }, ctx())).not.toBe(fp);
+    expect(psem.fingerprint(psem.defaults(ctx()), ctx())).not.toBe(fp);
+    // (a tree left in the options without a species column does not count)
+    expect(psem.fingerprint({ ...psem.defaults(ctx()), tree }, ctx())).toBe(
+      psem.fingerprint(psem.defaults(ctx()), ctx()),
+    );
+    expect(psem.summary(o)).toBe('normal outcomes · phylogenetic correlation (site)');
   });
 
   it('shows the d-separation tests, Fisher’s C, coefficients, correlated errors and R²', async () => {

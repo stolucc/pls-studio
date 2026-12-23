@@ -1112,22 +1112,45 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
         </div>
       )}
       {(d.convention === 'SAS' ||
-        (d.method === 'pa' && ['varimax', 'none'].includes(d.rotation))) && (
+        (d.method === 'pa' && ['varimax', 'promax', 'none'].includes(d.rotation))) && (
         <label className="check">
           <input
             type="checkbox"
             checked={d.convention === 'SAS'}
-            onChange={(e) => setDesign({ convention: e.target.checked ? 'SAS' : undefined })}
+            onChange={(e) =>
+              setDesign({ convention: e.target.checked ? 'SAS' : undefined, power: undefined })
+            }
           />
           <span>
-            Iterate as SAS and SPSS
+            Iterate and rotate as SAS and SPSS
             <br />
             <span className="hint">
               Communalities iterated until the largest change is below .001 (psych stops on the
               change in their sum) and varimax to full convergence (psych stops at a tolerance of
-              1e-5, which can leave loadings off in the third decimal).
+              1e-5, which can leave loadings off in the third decimal). Promax takes SPSS’s target,
+              from the varimax loadings scaled to unit row length (psych’s is unscaled, which can
+              move the factor correlations in the first decimal).
             </span>
           </span>
+        </label>
+      )}
+      {d.convention === 'SAS' && d.rotation === 'promax' && (
+        <label>
+          Power of the promax target{' '}
+          <input
+            type="number"
+            min={2}
+            max={8}
+            step={1}
+            value={d.power ?? 4}
+            onChange={(e) => {
+              const v = Math.round(Number(e.target.value));
+              setDesign({
+                power: Number.isFinite(v) && v >= 2 && v <= 8 && v !== 4 ? v : undefined,
+              });
+            }}
+          />
+          <span className="hint"> SPSS’s kappa (its default 4) or SAS’s POWER=.</span>
         </label>
       )}
       {d.method !== 'lavaan' && <CompareFields d={d} setDesign={setDesign} unit={unit} />}
@@ -1291,8 +1314,11 @@ export const efaAnalysis: AnalysisType<EfaDesign, EfaResult> = {
       if (d.criterion === 'fixed' && d.nfactors < 3)
         return 'The Schmid–Leiman solution needs at least three factors.';
     }
-    if (d.convention === 'SAS' && !(d.method === 'pa' && ['varimax', 'none'].includes(d.rotation)))
-      return 'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.';
+    if (
+      d.convention === 'SAS' &&
+      !(d.method === 'pa' && ['varimax', 'promax', 'none'].includes(d.rotation))
+    )
+      return 'The SAS and SPSS convention is for principal axis factoring with varimax, promax or no rotation.';
     if (d.compare && d.method === 'lavaan') {
       return 'The congruence comparison needs a psych extraction for the solution: choose another extraction or no comparison.';
     }

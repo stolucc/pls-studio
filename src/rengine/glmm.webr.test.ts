@@ -3,12 +3,19 @@
 // variance, the dispersion and the log-likelihood. (Poisson, ZIP and binomial: examples mplus-ex6.6, ex6.7, glmmadaptive-cbpp.)
 // Also a cross-level interaction term with uncorrelated random effects (R's ||) on a simulated binary outcome, by
 // GLMMadaptive and by the card's other engine, lme4's glmer with the Laplace approximation.
+// The glmmTMB engine: Brooks et al. (2017), The R Journal 9(2), the salamander model with zero inflation and a model
+// for the dispersion (printed summary), and glmmTMB's own call on the same data for the other families.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Dataset } from '../engine/types';
+import { categoriesOf } from '../io';
+import { cite, near, same } from '../validation/record';
+import { rCall } from './bridge';
+import { withR } from './runtime';
 import { parseCsv } from '../engine/dataset';
-import { glmmR, type GlmmFamily, type GlmmInput } from './glmm';
+import { glmmR, glmmRequest, type GlmmCoef, type GlmmFamily, type GlmmInput } from './glmm';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -188,5 +195,163 @@ describe('GLMM card (GLMMadaptive)', () => {
       categorical: ['w2'],
     });
     expect(r.fixed.map((f) => f.term)).toEqual(['Intercept', 'w', 'w2 = high', 'x']);
+  }, 900_000);
+});
+
+/** glmmTMB's Salamanders (Price et al. 2016), as the app loads a package's dataset. */
+async function salamanders(): Promise<Dataset> {
+  const raw = await rCall<{
+    names: string[];
+    cols: (number | null)[][];
+    levels?: Record<string, string[]>;
+  }>('ps_dataset', { package: 'glmmTMB', name: 'Salamanders', na: [] }, 'glmmTMB');
+  return {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    ...categoriesOf(raw.levels),
+  };
+}
+const tmbInput = (over: Partial<GlmmInput>): GlmmInput => ({
+  layout: 'long',
+  outcome: 'count',
+  cluster: 'site',
+  occasions: [],
+  times: [],
+  predictors: ['mined'],
+  categorical: ['mined'],
+  slopes: [],
+  family: 'zinb',
+  ziPredictors: ['mined'],
+  ziRandom: false,
+  quadrature: 11,
+  robust: false,
+  engine: 'glmmTMB',
+  ...over,
+});
+
+describe('Brooks et al. (2017): glmmTMB, the salamander model with zero inflation and a dispersion model', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Brooks, M. E., Kristensen, K., van Benthem, K. J., Magnusson, A., Berg, C. W., Nielsen, A., Skaug, H. J., Mächler, M., & Bolker, B. M. (2017). glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. The R Journal, 9(2), 378-400: the summary of glmmTMB(count ~ mined + (1|site), zi = ~mined, disp = ~DOY, Salamanders, family = nbinom2)',
+      url: 'https://dx.doi.org/10.32614/RJ-2017-066',
+    }),
+  );
+
+  it('every printed number of the summary: fit, random-intercept variance, the three models’ coefficients', async () => {
+    const d = await salamanders();
+    const r = await glmmR(d, tmbInput({ dispPredictors: ['DOY'] }));
+    expect(r.tmb).toBe(true);
+    expect(r.converged).toBe(true);
+    expect(r.engine.package).toBe('glmmTMB');
+    same('observations', r.n, 644);
+    same('sites', r.clusters, 23);
+    // AIC 1735, BIC 1767, logLik -861, deviance 1721, df.resid 637
+    near('AIC', r.aic, 1735, 0.5);
+    near('BIC', r.bic, 1767, 0.5);
+    near('log-likelihood', r.logLik, -861, 0.5);
+    same('residual df', r.n - r.npar, 637);
+    near('site variance', r.random[0].est, 0.134, 0.0005);
+    const check = (tab: GlmmCoef[] | undefined, want: [string, number, number][], dp: number) =>
+      want.forEach(([term, est, se]) => {
+        const c = tab!.find((x) => x.term === term)!;
+        near(`${term}`, c.est, est, 0.5 * 10 ** -dp + 1e-9);
+        near(`SE of ${term}`, c.se, se, 0.5 * 10 ** -dp + 1e-9);
+      });
+    check(
+      r.fixed,
+      [
+        ['Intercept', -0.54, 0.376],
+        ['mined = no', 1.424, 0.365],
+      ],
+      3,
+    );
+    check(
+      r.zero,
+      [
+        ['Intercept', 0.256, 0.487],
+        ['mined = no', -2.244, 0.745],
+      ],
+      3,
+    );
+    check(
+      r.dispersion,
+      [
+        ['Intercept', 0.0278, 0.3177],
+        ['DOY', -0.3947, 0.1537],
+      ],
+      4,
+    );
+    expect(r.logPhi).toBeUndefined();
+  }, 900_000);
+});
+
+describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', () => {
+  it.each([
+    ['negbin', 'nbinom2', '', 'count ~ mined + cover + (1 | site)'],
+    ['zip', 'poisson', 'mined', 'count ~ mined + cover + (1 + cover | site)'],
+    ['poisson', 'poisson', '', 'count ~ mined + cover + (1 | site) + (0 + cover | site)'],
+  ] as const)(
+    '%s',
+    async (family, fam, zi, formula) => {
+      const d = await salamanders();
+      const r = await glmmR(
+        d,
+        tmbInput({
+          family,
+          predictors: ['mined', 'cover'],
+          slopes: family === 'negbin' ? [] : ['cover'],
+          uncorrelated: family === 'poisson' || undefined,
+          ziPredictors: zi ? [zi] : [],
+        }),
+      );
+      const ref = JSON.parse(
+        await withR(['jsonlite', 'glmmTMB'], {}, async (webR) =>
+          webR.evalRString(
+            `suppressPackageStartupMessages(library(glmmTMB))
+           data(Salamanders, package = "glmmTMB")
+           f <- glmmTMB(${formula}, data = Salamanders, family = ${fam}()${zi ? `, ziformula = ~ ${zi}` : ''})
+           as.character(jsonlite::toJSON(list(b = unname(fixef(f)$cond), zi = unname(fixef(f)$zi),
+             se = unname(sqrt(diag(vcov(f)$cond))), ll = as.numeric(logLik(f)),
+             disp = if (${fam === 'nbinom2' ? 'TRUE' : 'FALSE'}) unname(fixef(f)$disp) else NULL), digits = NA))`,
+          ),
+        ),
+      ) as { b: number[]; zi: number[]; se: number[]; ll: number; disp?: number[] };
+      r.fixed.forEach((c, i) => {
+        expect(c.est, c.term).toBeCloseTo(ref.b[i], 6);
+        // (SEs to 5 decimals: the ZIP model's random slope is close to singular, and its Hessian moves by a few 1e-6
+        // with the last digits of the data as they reach R)
+        expect(c.se, `SE of ${c.term}`).toBeCloseTo(ref.se[i], 5);
+      });
+      if (zi) r.zero!.forEach((c, i) => expect(c.est, `zero ${c.term}`).toBeCloseTo(ref.zi[i], 6));
+      expect(r.logLik).toBeCloseTo(ref.ll, 6);
+      if (family === 'negbin') expect(r.logPhi!.est).toBeCloseTo(ref.disp![0], 6);
+      // (uncorrelated: two variances, no covariance)
+      expect(r.random.some((x) => x.b)).toBe(family === 'zip');
+    },
+    900_000,
+  );
+
+  it('refuses glmmTMB with wide data or robust standard errors, and a dispersion model elsewhere', async () => {
+    const d = await salamanders();
+    await expect(glmmR(d, tmbInput({ robust: true }))).rejects.toThrow(
+      'without robust standard errors',
+    );
+    // (the request sends a dispersion model only with glmmTMB; R refuses one with another engine)
+    expect(
+      glmmRequest(d, tmbInput({ engine: undefined, dispPredictors: ['DOY'] })),
+    ).not.toHaveProperty('dispPredictors');
+    await expect(
+      rCall(
+        'ps_glmm',
+        { ...glmmRequest(d, tmbInput({ engine: undefined })), dispPredictors: ['DOY'] },
+        'GLMMadaptive',
+      ),
+    ).rejects.toThrow('A model for the dispersion is available with glmmTMB');
+    const pois = await glmmR(
+      d,
+      tmbInput({ family: 'poisson', ziPredictors: [], dispPredictors: ['DOY'] }),
+    );
+    expect(pois.dispersion).toBeUndefined();
   }, 900_000);
 });

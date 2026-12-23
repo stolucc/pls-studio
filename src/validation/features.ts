@@ -745,8 +745,11 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/psem': native(
     'Piecewise SEM: d-separation tests, Fisher’s C, AIC, standardised coefficients',
     'Regression',
-    ['piecewiseSEM', 'lme4', 'nlme'],
-    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme)'),
+    ['piecewiseSEM', 'lme4', 'nlme', 'ape'],
+    script(
+      'psem.R',
+      'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme); gls with ape’s corBrownian on ape’s primates example',
+    ),
   ),
   'rengine/lcaAux': native(
     'Latent classes’ auxiliary variables: three-step (classification errors, BCH, ML three-step)',
@@ -1195,14 +1198,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnickFactor': {
     title:
-      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax, iterated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables',
+      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
     method: 'Measurement',
     level: 'published',
     packages: ['psych'],
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: sections 13.4.6 and 13.7, Tables 13.2, 13.5, 13.6, 13.12, 13.15 and 13.16 (IBM SPSS and SAS FACTOR)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: sections 13.4.6 and 13.7, Tables 13.2, 13.5, 13.6, 13.12, 13.14, 13.15 and 13.16 (IBM SPSS and SAS FACTOR)',
+      },
+      {
+        label:
+          'Wolff, H.-G., & Preising, K. (2005). Exploring item and higher order factor structure with the Schmid-Leiman solution: Syntax codes for SPSS and SAS. Behavior Research Methods, 37(1), 48-58: Tables 1-4',
+        url: 'https://dx.doi.org/10.3758/BF03206397',
       },
     ],
   },
@@ -1446,9 +1454,9 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     label: 'lavaan 0.6-16 in desktop R (the values in the test)',
   }),
   'rengine/glmm': native(
-    'Generalised linear mixed models: negative binomial and zero-inflated negative binomial',
+    'Generalised linear mixed models: negative binomial and zero-inflated negative binomial (GLMMadaptive, lme4); every family and a dispersion model by glmmTMB (Brooks et al. 2017)',
     'Longitudinal',
-    ['GLMMadaptive'],
+    ['GLMMadaptive', 'lme4', 'glmmTMB'],
     script('glmm.R', 'desktop GLMMadaptive on its help page’s and vignette’s simulated data'),
   ),
 

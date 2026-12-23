@@ -104,7 +104,7 @@ describe('factor analysis / PCA card', () => {
     expect(t.blocked({ ...five, criterion: 'parallel', parallel: 10 }, ctx())).toBeNull();
   });
 
-  it('the SAS and SPSS convention: principal axis with varimax or no rotation, read from files, in the request', () => {
+  it('the SAS and SPSS convention: principal axis with varimax, promax or no rotation, read from files, in the request', () => {
     const sas = {
       ...d,
       method: 'pa' as const,
@@ -113,9 +113,10 @@ describe('factor analysis / PCA card', () => {
     };
     expect(t.blocked(sas, ctx())).toBeNull();
     expect(t.blocked({ ...sas, rotation: 'none' }, ctx())).toBeNull();
+    expect(t.blocked({ ...sas, rotation: 'promax' }, ctx())).toBeNull();
     const msg =
-      'The SAS and SPSS convention is for principal axis factoring with varimax or no rotation.';
-    expect(t.blocked({ ...sas, rotation: 'promax' }, ctx())).toBe(msg);
+      'The SAS and SPSS convention is for principal axis factoring with varimax, promax or no rotation.';
+    expect(t.blocked({ ...sas, rotation: 'oblimin' }, ctx())).toBe(msg);
     expect(t.blocked({ ...sas, method: 'minres' }, ctx())).toBe(msg);
     expect(parseEfaDesign(sas)?.convention).toBe('SAS');
     expect(parseEfaDesign({ ...sas, convention: 'SPSS' })).not.toHaveProperty('convention');
@@ -125,6 +126,15 @@ describe('factor analysis / PCA card', () => {
     };
     expect(efaRequest(data, sas, 1)).toMatchObject({ convention: 'SAS' });
     expect(efaRequest(data, d, 1)).not.toHaveProperty('convention');
+    // the power of the promax target: sent only with promax and the convention, and only when not 4
+    const pm = { ...sas, rotation: 'promax' as const, power: 2 };
+    expect(efaRequest(data, pm, 1)).toMatchObject({ convention: 'SAS', power: 2 });
+    expect(efaRequest(data, { ...pm, power: 4 }, 1)).not.toHaveProperty('power');
+    expect(efaRequest(data, { ...pm, rotation: 'varimax' }, 1)).not.toHaveProperty('power');
+    expect(efaRequest(data, { ...pm, convention: undefined }, 1)).not.toHaveProperty('power');
+    expect(parseEfaDesign(pm)?.power).toBe(2);
+    for (const bad of [1, 9, 2.5, '3'])
+      expect(parseEfaDesign({ ...pm, power: bad })).not.toHaveProperty('power');
   });
 
   it('changing the display threshold does not make the result stale', () => {

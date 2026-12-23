@@ -114,6 +114,8 @@ export type ExamplePackage =
   | 'restriktor'
   | 'bain'
   | 'piecewiseSEM'
+  | 'ape'
+  | 'glmmTMB'
   | 'mgcv'
   | 'Bayesrel'
   | 'nortest'
@@ -194,6 +196,8 @@ export const EXAMPLE_PACKAGES: ExamplePackage[] = [
   'restriktor',
   'bain',
   'piecewiseSEM',
+  'ape',
+  'glmmTMB',
   'mgcv',
   'Bayesrel',
   'nortest',
@@ -2889,6 +2893,44 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
     settings: CB('ML'),
   },
   {
+    id: 'glmmtmb-salamanders',
+    package: 'glmmTMB',
+    title: 'Salamanders in streams: zero-inflated negative binomial with a dispersion model',
+    source: 'glmmTMB, ?Salamanders; Brooks et al. (2017), The R Journal 9(2)',
+    links: [
+      { label: 'Brooks et al. (2017), The R Journal', url: 'https://doi.org/10.32614/RJ-2017-066' },
+      { label: '?Salamanders', url: 'https://rdrr.io/cran/glmmTMB/man/Salamanders.html' },
+      { label: '?glmmTMB', url: 'https://rdrr.io/cran/glmmTMB/man/glmmTMB.html' },
+    ],
+    description:
+      'glmmTMB’s Salamanders data (Price et al. 2016): counts of salamanders in 644 surveys of 23 streams in Appalachia, some affected by mountaintop coal mining. The model Brooks et al. (2017) print in their article: a negative binomial count by mining with a random intercept per stream, the probability of an excess zero by mining, and the dispersion (log θ) by the day of the year, by the Laplace approximation (glmmTMB). Opens its card on the Analyses tab.',
+    shows:
+      'As printed in the article: streams not mined have more salamanders (1.424, SE 0.365, log scale) and fewer excess zeros (−2.244, SE 0.745); overdispersion grows over the season (DOY −0.395, SE 0.154, on log θ); the streams’ variance 0.134; AIC 1735.',
+    data: { package: 'glmmTMB', name: 'Salamanders' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'glmm',
+      layout: 'long',
+      outcome: 'count',
+      cluster: 'site',
+      occasions: [],
+      times: [],
+      predictors: ['mined'],
+      categorical: ['mined'],
+      slopes: [],
+      family: 'zinb',
+      ziPredictors: ['mined'],
+      ziRandom: false,
+      quadrature: 11,
+      robust: false,
+      engine: 'glmmTMB',
+      dispPredictors: ['DOY'],
+    },
+    tags: ['Multilevel', 'Clustered data'],
+    settings: CB('ML'),
+  },
+  {
     id: 'nlme-hsb-fixed-effects',
     package: 'nlme',
     title: 'HSB: school fixed effects',
@@ -4022,6 +4064,36 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       ['cover', 'rich'],
     ],
     panel: { kind: 'psem', families: {}, mixed: 'lme4', standardize: 'latent.linear' },
+    settings: CB('ML'),
+  },
+  {
+    id: 'ape-corbrownian-primates',
+    package: 'ape',
+    title: 'Phylogenetic regression: five primates on a tree (Brownian motion)',
+    source: 'ape, ?corClasses',
+    links: [
+      { label: '?corClasses', url: 'https://rdrr.io/cran/ape/man/corClasses.html' },
+      { label: '?corBrownian', url: 'https://rdrr.io/cran/ape/man/corBrownian.html' },
+      {
+        label: 'Lefcheck (2016), Methods in Ecology and Evolution',
+        url: 'https://doi.org/10.1111/2041-210X.12512',
+      },
+    ],
+    description:
+      'ape’s documented example (GPL-2 | GPL-3): two traits, X and Y, of five primates, and their phylogeny. Related species share their history, so their values are not independent: Y is regressed on X by generalised least squares with the correlation Brownian motion implies (the shared branch length over the root-to-tip length), the species matched to the tree’s tips by name. The Piecewise SEM card fits each equation this way once a species column and a tree are given, as Lefcheck (2016) does for the Synalpheus shrimps. Opens its card on the Analyses tab.',
+    shows:
+      'Y = 2.500 + 0.432 X, the slope’s SE 0.286 (AIC 17.48), as gls(Y ~ X, correlation = corBrownian(1, tree, form = ~Species)) on the help page. One path between two variables leaves no pair unjoined: no independence claims to test.',
+    data: { package: 'ape', name: 'primates', file: 'examples/ape/primates.csv' },
+    constructs: [v('X'), v('Y')],
+    paths: [['X', 'Y']],
+    panel: {
+      kind: 'psem',
+      families: {},
+      mixed: 'lme4',
+      standardize: 'latent.linear',
+      species: 'Species',
+      tree: '((((Homo:0.21,Pongo:0.21):0.28,Macaca:0.49):0.13,Ateles:0.62):0.38,Galago:1.00);',
+    },
     settings: CB('ML'),
   },
   {

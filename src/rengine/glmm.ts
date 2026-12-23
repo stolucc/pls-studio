@@ -1,5 +1,6 @@
 // Generalized linear mixed models (R/glmm.R): Poisson, negative binomial, zero-inflated and binomial
-// outcomes with random intercepts and slopes, by adaptive Gauss-Hermite quadrature (GLMMadaptive).
+// outcomes with random intercepts and slopes, by adaptive Gauss-Hermite quadrature (GLMMadaptive), or by the
+// Laplace approximation (lme4's glmer; glmmTMB, which also models the negative binomial's dispersion).
 
 import type { Dataset } from '../engine/types';
 import { rCall, rScript, rStrings } from './bridge';
@@ -15,6 +16,8 @@ export const GLMM_FAMILIES: readonly GlmmFamily[] = [
   'binomial',
 ];
 export const zeroInflated = (f: GlmmFamily) => f === 'zip' || f === 'zinb';
+/** The card's modes beside its families (the verification ledger): the glmmTMB engine and its dispersion model. */
+export const GLMM_EXTRA_MODES = ['glmmTMB', 'dispersion'] as const;
 
 /**
  * The model. Long data: one row per observation, `outcome` and `cluster` columns. Wide data: one row per
@@ -36,8 +39,16 @@ export interface GlmmInput {
   interactions?: string[][];
   /** The random effects uncorrelated (a diagonal covariance matrix: GLMMadaptive's ||). */
   uncorrelated?: boolean;
-  /** 'glmer': lme4's Laplace approximation (binomial and Poisson, long data, no robust SEs); absent: GLMMadaptive. */
-  engine?: 'glmer';
+  /**
+   * 'glmer': lme4's Laplace approximation (binomial and Poisson, long data, no robust SEs); 'glmmTMB': glmmTMB's
+   * Laplace approximation (every family, long data, no robust SEs); absent: GLMMadaptive.
+   */
+  engine?: 'glmer' | 'glmmTMB';
+  /**
+   * glmmTMB with a negative binomial family: numeric columns predicting the dispersion (log θ; glmmTMB's
+   * dispformula), in the conditional model or not.
+   */
+  dispPredictors?: string[];
   family: GlmmFamily;
   /** Zero-inflated families: predictors of the zero part (wide data may name "time"), and a random intercept in it. */
   ziPredictors: string[];
@@ -66,8 +77,10 @@ export interface GlmmResult {
   clusters: number;
   quadrature: number;
   robust: boolean;
-  /** Fitted by lme4's glmer with the Laplace approximation (the random effects then have no standard errors). */
+  /** Fitted by the Laplace approximation, lme4's glmer or glmmTMB (the random effects then have no standard errors). */
   laplace?: boolean;
+  /** Fitted by glmmTMB. */
+  tmb?: boolean;
   fixed: GlmmCoef[];
   /** Zero-inflated families: the zero part (logit of a structural zero). */
   zero?: GlmmCoef[];
@@ -82,6 +95,8 @@ export interface GlmmResult {
   }[];
   /** Negative binomial: the log of the dispersion parameter θ (variance μ + μ²/θ). */
   logPhi?: { est: number; se: number };
+  /** glmmTMB with dispersion predictors: the model for log θ. */
+  dispersion?: GlmmCoef[];
   logLik: number;
   npar: number;
   aic: number;
@@ -104,7 +119,17 @@ export const glmmColumns = (o: GlmmInput) =>
         o.cluster,
         ...o.predictors,
         ...(o.family === 'binomial' && o.trials ? [o.trials] : []),
+        ...dispersionColumns(o).filter((x) => !o.predictors.includes(x)),
       ];
+
+/** The dispersion's predictors the request sends: glmmTMB with a negative binomial family, long data. */
+function dispersionColumns(o: GlmmInput): string[] {
+  if (o.engine !== 'glmmTMB' || o.layout !== 'long') return [];
+  if (o.family !== 'negbin' && o.family !== 'zinb') return [];
+  return (o.dispPredictors ?? []).filter(
+    (x) => x !== o.outcome && x !== o.cluster && !o.categorical.includes(x),
+  );
+}
 
 export function glmmRequest(data: Dataset, o: GlmmInput) {
   const zi = zeroInflated(o.family);
@@ -117,7 +142,8 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
     quadrature: o.quadrature,
     robust: o.robust,
     ...(o.uncorrelated ? { uncorrelated: true } : {}),
-    ...(o.engine === 'glmer' ? { engine: 'glmer' } : {}),
+    ...(o.engine ? { engine: o.engine } : {}),
+    ...(dispersionColumns(o).length ? { dispPredictors: dispersionColumns(o) } : {}),
     ...(o.layout === 'wide'
       ? {
           occasions: o.occasions,
@@ -141,12 +167,12 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
   };
 }
 
+/** The R package an input's engine needs. */
+const glmmPackage = (o: GlmmInput) =>
+  o.engine === 'glmer' ? 'lme4' : o.engine === 'glmmTMB' ? 'glmmTMB' : 'GLMMadaptive';
+
 export async function glmmR(data: Dataset, o: GlmmInput): Promise<GlmmResult> {
-  const raw = await rCall<Record<string, any>>(
-    'ps_glmm',
-    glmmRequest(data, o),
-    o.engine === 'glmer' ? 'lme4' : 'GLMMadaptive',
-  );
+  const raw = await rCall<Record<string, any>>('ps_glmm', glmmRequest(data, o), glmmPackage(o));
   return {
     ...raw,
     fixed: rList<GlmmCoef>(raw.fixed),
@@ -156,10 +182,12 @@ export async function glmmR(data: Dataset, o: GlmmInput): Promise<GlmmResult> {
       ...(x.b == null ? { b: undefined } : {}),
       se: x.se ?? null,
     })),
-    ...(raw.logPhi != null ? { logPhi: raw.logPhi } : {}),
+    logPhi: raw.logPhi ?? undefined,
+    dispersion: raw.dispersion != null ? rList<GlmmCoef>(raw.dispersion) : undefined,
+    tmb: raw.tmb === true,
     singular: raw.singular === true,
     warnings: rStrings(raw.warnings),
   } as GlmmResult;
 }
 export const glmmScriptR = (data: Dataset, o: GlmmInput) =>
-  rScript('ps_glmm', glmmRequest(data, o), o.engine === 'glmer' ? 'lme4' : 'GLMMadaptive');
+  rScript('ps_glmm', glmmRequest(data, o), glmmPackage(o));

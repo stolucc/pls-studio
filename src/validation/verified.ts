@@ -370,6 +370,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'efa:schmid': {
+    verified: [
+      {
+        citation:
+          'Wolff & Preising (2005), Behavior Research Methods 37, Tables 3 and 4: the second-order loadings .616, .732, .695 and the Schmid–Leiman loadings of items 1–8 on G1 and the group factors to ±.003, from the SPSS principal axis and promax solution (rows 3 and 8 against what the paper’s Tables 2–3 imply: its printed values there are slips) (added 2026-12-23)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
   'efa:sas': {
     verified: [
       {
@@ -380,6 +389,16 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Tabachnick & Fidell (2013), Table 13.6: the small-sample example’s communalities and varimax loadings, every printed digit (SAS FACTOR, method = prinit) (added 2026-12-21)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Table 13.14: the factor correlations after promax with power 2 (SAS FACTOR, rotate = promax power = 2), every one within 1e-4 (added 2026-12-23)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+      {
+        citation:
+          'Wolff & Preising (2005), Behavior Research Methods 37, Table 2: principal axis with promax (SPSS, kappa 4) of the nine items of Table 1 (N = 193), eigenvalues, every pattern loading and the factor correlations .451, .427, .509 to ±.002 (added 2026-12-23)',
         test: 'src/rengine/tabachnickFactor.webr.test.ts',
       },
     ],
@@ -920,6 +939,33 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation: 'Mplus User’s Guide, example 6.7: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch6glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:zinb': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2), the summary of glmmTMB(count ~ mined + (1|site), zi = ~mined, disp = ~DOY, Salamanders, family = nbinom2): AIC, BIC, log-likelihood, residual df, the site variance and every coefficient and SE of the count, zero-inflation and dispersion models to the printed digits (glmmTMB engine) (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:glmmTMB': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2): the salamander model’s printed summary, fitted by the card’s glmmTMB engine (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+  },
+  'glmm:dispersion': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2): the dispersion model of the salamander counts, log θ = 0.0278 (SE 0.3177) − 0.3947 (SE 0.1537) DOY, as printed (added 2026-12-23)',
+        test: 'src/rengine/glmm.webr.test.ts',
       },
     ],
   },

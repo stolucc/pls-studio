@@ -50,7 +50,7 @@ import {
   PLS_APPROACHES,
 } from '../model/project';
 import { DFI_FUNCTIONS } from '../rengine/dfi';
-import { GLMM_FAMILIES } from '../rengine/glmm';
+import { GLMM_EXTRA_MODES, GLMM_FAMILIES } from '../rengine/glmm';
 import { CARD_EVIDENCE, evidenceClass, splitFeature } from './cards';
 import { FEATURES } from './features';
 import type { Check, Evidence } from './types';
@@ -112,7 +112,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   roc: ROC_MODES,
   bsem: BSEM_ENGINES,
   endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],
-  glmm: GLMM_FAMILIES,
+  glmm: [...GLMM_FAMILIES, ...GLMM_EXTRA_MODES],
   hypotheses: HYP_MODES,
   hypmeans: HYPMEANS_MODES,
   apim: APIM_MODES,
