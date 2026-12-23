@@ -1397,7 +1397,12 @@ describe('every card option reaches R', () => {
       sjQp.heterogeneity.tau2!,
       6,
     );
-    await expect(metaR(d, { ...base, sjStart: 'HE' })).rejects.toThrow(/choose SJ/);
+    // other estimators: the card hides the choice and the bridge does not send it
+    const notSj = await metaR(d, { ...base, sjStart: 'HE' });
+    expect(notSj.sjStart ?? null, 'no SJ start without SJ').toBeNull();
+    expect(notSj.heterogeneity.tau2, 'REML unchanged by the SJ start').toBe(
+      (await metaR(d, base)).heterogeneity.tau2,
+    );
     // three-level t tests: the same standard errors as z, t quantiles
     const z3 = await metaR(d, { ...base, cluster: 'site' });
     const t3 = await metaR(d, { ...base, cluster: 'site', tTest: true });
