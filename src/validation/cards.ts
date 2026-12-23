@@ -745,13 +745,20 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   mimicdif: ft('rengine/invariance::DIF by MIMIC'),
   irt: {},
-  'irt:rasch': { title: 'Rasch', examples: ['ltm-lsat'], features: ['rengine/items::matches ltm'] },
+  'irt:rasch': {
+    title: 'Rasch',
+    examples: ['ltm-lsat'],
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
+  },
   'irt:twopl': {
     title: '2PL',
     examples: ['mplus-ex5.5part2'],
-    features: ['rengine/items::matches ltm'],
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
   },
-  'irt:grm': { title: 'Graded response', features: ['rengine/items::matches ltm'] },
+  'irt:grm': {
+    title: 'Graded response',
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
+  },
   'irt:rasch:fixed': {
     title: 'Rasch with the discrimination held at 1 (the classical Rasch model)',
     features: ['rengine/textbook::Rizopoulos (2006)'],
