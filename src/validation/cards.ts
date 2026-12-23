@@ -536,6 +536,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   dominance: {
     examples: ['swiss-dominance'],
+    features: ['rengine/dominance::Azen & Budescu (2003)'],
     note: 'General, conditional and complete dominance against domir 1.3.0 and relaimpo’s LMG, and the fungible weights’ ranges against fungible::fungible, in desktop R (scripts/validation/dominance.R).',
   },
   maihda: {

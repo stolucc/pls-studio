@@ -964,6 +964,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/dominance': {
+    title:
+      'Azen & Budescu (2003), Tables 1–3: general, conditional and complete dominance of the four-predictor example',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'Azen, R., & Budescu, D. V. (2003). The dominance analysis approach for comparing predictors in multiple regression. Psychological Methods, 8, 129–148, Tables 1–3',
+        url: 'https://doi.org/10.1037/1082-989X.8.2.129',
+      },
+    ],
+  },
   'rengine/raudenbush': {
     title:
       'Raudenbush (2009), Table 16.2: fixed-effect, REML random-effects and mixed-effects meta-analysis',

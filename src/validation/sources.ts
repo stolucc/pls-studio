@@ -66,6 +66,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Wetzels & Wagenmakers \(2012\)/, doi: '10.3758/s13423-012-0295-x' },
   { match: /^Gûnel & Dickey \(1974\)/, doi: '10.1093/biomet/61.3.545' },
   { match: /^Gwet \(2008\)/, doi: '10.1348/000711006X126600' },
+  { match: /^Azen & Budescu \(2003\)/, doi: '10.1037/1082-989X.8.2.129' },
   // ---- books
   { match: /^Bollen \(1989\)/, doi: '10.1002/9781118619179' },
   { match: /^Byrne \(2012\)/, doi: '10.4324/9780203807644' },

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { near } from '../validation/record';
 import type { Dataset } from '../engine/types';
-import { cholesky, matMul, transpose } from '../engine/linalg';
+import { asDataset, exactCorrelation } from './exactCorrelation';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -620,29 +620,6 @@ describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
   }, 600_000);
 });
 
-/** n rows with sample correlation matrix C exactly: centred columns made orthonormal (Gram–Schmidt), times chol(C)ᵀ. */
-const exactCorrelation = (C: number[][], n: number, seed0 = 7): number[][] => {
-  let seed = seed0;
-  const u = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
-  const q: number[][] = [];
-  for (let j = 0; j < C.length; j++) {
-    let v = Array.from({ length: n }, u);
-    const m = v.reduce((a, b) => a + b, 0) / n;
-    v = v.map((x) => x - m);
-    for (const w of q) {
-      const d = v.reduce((a, x, i) => a + x * w[i], 0);
-      v = v.map((x, i) => x - d * w[i]);
-    }
-    const len = Math.sqrt(v.reduce((a, x) => a + x * x, 0));
-    q.push(v.map((x) => x / len));
-  }
-  return matMul(transpose(q), transpose(cholesky(C)!));
-};
-const asData = (names: string[], x: number[][]): Dataset => ({
-  names,
-  cols: names.map((_, j) => Float64Array.from(x, (row) => row[j])),
-});
-
 // Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression
 // models of hominid cranial capacity (Bailey & Geary 2009, N = 175). The data are not published; a regression Bayes
 // factor depends on the data only through R², N and the number of covariates, so the data here are built with a
@@ -713,7 +690,7 @@ describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlat
     confidence: 0.95,
   };
   const bfAt = async (r: number, n: number) => {
-    const d = asData(
+    const d = asDataset(
       ['x', 'y'],
       exactCorrelation(
         [
@@ -748,7 +725,7 @@ describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlat
       [rxy, 1, rxz],
       [ryz, rxz, 1],
     ];
-    const d = asData(['resumption', 'search', 'age'], exactCorrelation(C, 40));
+    const d = asDataset(['resumption', 'search', 'age'], exactCorrelation(C, 40));
     const res = await bcorrelationR(d, {
       ...JZS,
       vars: ['resumption', 'search'],
@@ -760,7 +737,7 @@ describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlat
   }, 600_000);
 
   it('refuses one-sided tests and stretched-beta controls', async () => {
-    const d = asData(
+    const d = asDataset(
       ['x', 'y', 'z'],
       exactCorrelation(
         [

@@ -2596,6 +2596,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  dominance: {
+    verified: [
+      {
+        citation:
+          'Azen & Budescu (2003), Psychological Methods 8, Tables 1–3: the hypothetical four-predictor example; the full R² .584, every general and conditional dominance value and β to the printed three decimals, and complete dominance as the text states (X1 over X2, X3, X4; the other pairs undetermined), from data with Table 1’s correlation matrix. β4 is 0.1295: the table prints 0.130',
+        test: 'src/rengine/dominance.webr.test.ts',
+      },
+    ],
+  },
   bcontingency: {
     verified: [
       {
