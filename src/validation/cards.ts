@@ -409,7 +409,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   bbinomial: {
     examples: ['stats-peas-binomial', 'bayesfactor-peas-proportion', 'bayesfactor-proportion'],
-    features: ['rengine/bayes::binomial'],
+    features: ['rengine/bayes::binomial', 'rengine/bayes::Lee & Wagenmakers (2013)'],
   },
   regression: {
     features: ['rengine/regression::HC0'],

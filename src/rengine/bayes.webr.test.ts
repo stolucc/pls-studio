@@ -819,3 +819,28 @@ describe('Gûnel & Dickey (1974): Bayes factors of the Fisher–Lange twins tabl
     ).rejects.toThrow(/at least 1/);
   }, 600_000);
 });
+
+// Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 7.2: 9 of 10 questions correct, guessing (theta = 0.5)
+// against a uniform Beta(1, 1) prior on theta. The book gives the marginal likelihoods in closed form,
+// BF12 = C(10, 9) (1/2)^10 (n + 1) = 110/1024 ≈ 0.107 ("the data are 1/0.107 ≈ 9.3 times more likely" without guessing).
+describe('Lee & Wagenmakers (2013), section 7.2: guessing on 9 of 10 questions', () => {
+  it('BF01 = 0.107 against a uniform prior', async () => {
+    const answers = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0];
+    const d: Dataset = { names: ['correct'], cols: [Float64Array.from(answers)] };
+    const r = await bbinomialR(d, {
+      variable: 'correct',
+      testValue: 0.5,
+      alternative: 'two.sided',
+      priorA: 1,
+      priorB: 1,
+      confidence: 0.95,
+    });
+    expect(r.levels).toEqual(['0', '1']);
+    expect(r.counts).toEqual([1, 9]);
+    const exact = 1024 / 110;
+    bf(r.rows[1].bf10, exact, 'BF10 for 9 of 10');
+    expect(Math.round((1 / r.rows[1].bf10) * 1000) / 1000).toBe(0.107);
+    // One correct of ten against guessing is the mirror case with the same Bayes factor.
+    bf(r.rows[0].bf10, exact, 'BF10 for 1 of 10');
+  }, 600_000);
+});

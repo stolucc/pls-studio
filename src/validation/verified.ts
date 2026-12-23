@@ -2605,6 +2605,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  bbinomial: {
+    verified: [
+      {
+        citation:
+          'Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 7.2: 9 of 10 questions correct, guessing (θ = 0.5) against a uniform Beta(1, 1) prior, BF = 0.107 (the closed form 110/1024)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior under H1 is a setting: a beta prior on θ (JASP; Lee & Wagenmakers use the uniform Beta(1, 1)) or BayesFactor’s logistic prior on the log odds.',
+  },
   bcontingency: {
     verified: [
       {
