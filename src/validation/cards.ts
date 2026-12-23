@@ -355,12 +355,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'bttest:paired': {
     title: 'Bayesian paired-samples t-test',
     examples: ['bayesfactor-sleep-paired'],
-    features: ['rengine/bayes::paired'],
+    features: ['rengine/bayes::paired', 'rengine/bayes::Rouder et al. (2009)'],
   },
   'bttest:one': {
     title: 'Bayesian one-sample t-test',
     examples: ['bayesfactor-sleep-onesided'],
-    features: ['rengine/bayes::one sample'],
+    features: ['rengine/bayes::one sample', 'rengine/bayes::Rouder et al. (2009)'],
+  },
+  'bttest:prior:normal': {
+    title: 'Bayesian t-test with a normal prior on δ (scaled information)',
+    features: ['rengine/bayes::normal (unit-information) prior'],
   },
   banova: {
     examples: ['bayesfactor-toothgrowth', 'bayesfactor-toothgrowth-ancova'],

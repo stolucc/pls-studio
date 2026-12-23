@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { HelperReply, HelperRequest, HelperTransport } from './helper';
 
 const MARK = '\x1ePSH\x1e';
+const partialLog = process.env.PS_PARTIAL_LOG;
 
 class Worker {
   private proc: ChildProcess;
@@ -20,7 +21,19 @@ class Worker {
   private ready: Promise<{ r: string }>;
   busy = false;
   constructor(script: string, bridgeDir: string, library: string) {
-    this.proc = spawn('Rscript', ['--vanilla', script, bridgeDir], {
+    // PS_PARTIAL_LOG=<file>: R warns on every $ that matches a longer name only partially (req$se finding
+    // req$seed), and each reply that mentions one is appended to the file, to audit the bridges' reads.
+    const args = partialLog
+      ? [
+          '--vanilla',
+          '-e',
+          'options(warnPartialMatchDollar = TRUE)',
+          '-e',
+          `source(${JSON.stringify(script)})`,
+          bridgeDir,
+        ]
+      : ['--vanilla', script, bridgeDir];
+    this.proc = spawn('Rscript', args, {
       env: {
         ...process.env,
         PS_HELPER_LIBRARY: library,
@@ -52,7 +65,10 @@ class Worker {
         this.buf = this.buf.slice(nl + 1);
         const at = line.indexOf(MARK);
         if (at < 0) continue; // (package output that escaped capture)
-        const rep = JSON.parse(line.slice(at + MARK.length)) as HelperReply & { ready?: boolean };
+        const body = line.slice(at + MARK.length);
+        if (partialLog && body.includes('partial match of'))
+          appendFileSync(partialLog, `${body.slice(0, 4000)}\n`);
+        const rep = JSON.parse(body) as HelperReply & { ready?: boolean };
         const key = rep.ready !== undefined ? '' : (rep.id ?? '');
         const w = this.waiting.get(key);
         if (w) {

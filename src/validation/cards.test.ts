@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ANALYSIS_TYPES } from '../analyses/registry';
-import { BTTEST_TYPES } from '../analyses/bayes';
+import { BTTEST_MODES } from '../analyses/bayes';
 import { BSEM_ENGINES } from '../analyses/bsem';
 import { CHART_KINDS } from '../analyses/charts';
 import { CUSTOMML_TYPES } from '../analyses/customml';
@@ -73,7 +73,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   correlation: [...CORRELATION_METHODS, 'bootstrap', 'permutation'],
   freqtest: FREQTEST_TYPES,
   reliability: [...RELIABILITY_TYPES, 'scale:bayes'],
-  bttest: BTTEST_TYPES,
+  bttest: BTTEST_MODES,
   regression: [
     ...FAMILIES.map(([f]) => f),
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),

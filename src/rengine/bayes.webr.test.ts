@@ -544,3 +544,76 @@ describe('repeated measures, regression, robustness and sequential analyses', ()
     expect(s0.bf10.slice(1).every((v) => v !== null && v > 0)).toBe(true);
   }, 600_000);
 });
+
+// Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, 225–237, pp. 232–233: JZS Bayes
+// factors (Cauchy prior on δ with scale r = 1, their default) from published t values and sample sizes. Data with
+// exactly that t: N normal scores, standardised, shifted by t/√N. Grider & Malmberg (2008): t(79) = 2.24 gives
+// B01 = 1.02, t(79) = 2.03 gives B01 = 1.56, and 0.59 with r = 0.1; Plant & Peruche (2005): t(47) = 2.39 gives
+// B01 = 0.63. The one-sample and the paired test (Rouder's Equation 1 is the one-sample test of the differences).
+describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
+  const withT = (t: number, n: number): number[] => {
+    // equally spaced values: only their mean and SD matter to t
+    const z = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) / n);
+    const m = z.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(z.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1));
+    return z.map((v) => (v - m) / sd + t / Math.sqrt(n));
+  };
+  const one = (x: number[]): Dataset => ({ names: ['d'], cols: [Float64Array.from(x)] });
+  const cases: [string, number, number, number, number][] = [
+    ['Grider & Malmberg, neutral vs positive', 2.24, 80, 1, 1.02],
+    ['Grider & Malmberg, neutral vs negative', 2.03, 80, 1, 1.56],
+    ['Grider & Malmberg, r = 0.1', 2.03, 80, 0.1, 0.59],
+    ['Plant & Peruche', 2.39, 48, 1, 0.63],
+  ];
+
+  it('one-sample: B01 to the two printed decimals', async () => {
+    for (const [what, t, n, r, b01] of cases) {
+      const res = await bttestR(one(withT(t, n)), {
+        ...B,
+        type: 'one',
+        vars: ['d'],
+        testValue: 0,
+        priorWidth: r,
+      });
+      near(`${what}: B01`, 1 / res.rows[0].bf10, b01, 0.005);
+    }
+  }, 600_000);
+
+  it('paired: the same Bayes factor as the one-sample test of the differences', async () => {
+    const x = withT(2.24, 80);
+    const d: Dataset = {
+      names: ['after', 'before'],
+      cols: [Float64Array.from(x, (v) => v + 10), Float64Array.from(x, () => 10)],
+    };
+    const res = await bttestR(d, {
+      ...B,
+      type: 'paired',
+      vars: [],
+      pairs: [['after', 'before']],
+      priorWidth: 1,
+    });
+    near('paired B01', 1 / res.rows[0].bf10, 1.02, 0.005);
+  }, 600_000);
+
+  // p. 233: "the unit-information Bayes factor ... is 1.21" for t = 2.03, N = 80
+  it('normal (unit-information) prior: B01 = 1.21', async () => {
+    const res = await bttestR(one(withT(2.03, 80)), {
+      ...B,
+      type: 'one',
+      vars: ['d'],
+      testValue: 0,
+      priorWidth: 1,
+      prior: 'normal',
+    });
+    expect(res.prior).toBe('normal');
+    near('normal prior B01', 1 / res.rows[0].bf10, 1.21, 0.005);
+    const cauchy = await bttestR(one(withT(2.03, 80)), {
+      ...B,
+      type: 'one',
+      vars: ['d'],
+      testValue: 0,
+      priorWidth: 1,
+    });
+    expect(Math.abs(cauchy.rows[0].bf10 - res.rows[0].bf10)).toBeGreaterThan(0.05);
+  }, 600_000);
+});

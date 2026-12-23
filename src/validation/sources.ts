@@ -61,6 +61,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Flora & Curran \(2004\)/, doi: '10.1037/1082-989X.9.4.466' },
   { match: /^Oberski \(2014\)/, doi: '10.18637/jss.v057.i01' },
   { match: /^Games & Howell \(1976\)/, doi: '10.3102/10769986001002113' },
+  { match: /^Rouder, Speckman, Sun, Morey & Iverson \(2009\)/, doi: '10.3758/PBR.16.2.225' },
   // ---- books
   { match: /^Bollen \(1989\)/, doi: '10.1002/9781118619179' },
   { match: /^Byrne \(2012\)/, doi: '10.4324/9780203807644' },

@@ -227,3 +227,24 @@ describe('Bayesian cards', () => {
     );
   });
 });
+
+describe('Bayesian t-test: the normal prior (Rouder et al. 2009)', () => {
+  const base = { ...bayesTtestAnalysis.defaults(ctx), vars: ['y'], group: 'g' };
+  it('is read from a file only as normal; anything else is the Cauchy', () => {
+    expect(bayesTtestAnalysis.parseOptions({ ...base, prior: 'normal' })?.prior).toBe('normal');
+    expect(bayesTtestAnalysis.parseOptions({ ...base, prior: 'gamma' })?.prior).toBeUndefined();
+    expect(bayesTtestAnalysis.parseOptions(base)?.prior).toBeUndefined();
+  });
+  it('is refused for one-sided tests and with the robustness or sequential checks', () => {
+    const n = { ...base, prior: 'normal' as const };
+    expect(bayesTtestAnalysis.blocked(n, ctx)).toBeNull();
+    expect(bayesTtestAnalysis.blocked({ ...n, alternative: 'greater' }, ctx)).toMatch(/two-sided/);
+    expect(bayesTtestAnalysis.blocked({ ...n, robustness: true }, ctx)).toMatch(/Cauchy/);
+    expect(bayesTtestAnalysis.blocked({ ...n, sequential: true }, ctx)).toMatch(/Cauchy/);
+  });
+  it('reruns when the prior changes', () => {
+    expect(bayesTtestAnalysis.fingerprint({ ...base, prior: 'normal' }, ctx)).not.toBe(
+      bayesTtestAnalysis.fingerprint(base, ctx),
+    );
+  });
+});

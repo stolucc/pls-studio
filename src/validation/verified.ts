@@ -2538,6 +2538,35 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'bttest:one': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, pp. 232–233: JZS Bayes factors (r = 1) of published t tests, B01 = 1.02 (t(79) = 2.24), 1.56 (t(79) = 2.03), 0.59 with r = 0.1, and 0.63 (t(47) = 2.39), to the printed two decimals, from data built to give each t',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior scale r is a setting (JASP’s default √2/2; Rouder et al.’s 1). The prior on δ is a setting: Cauchy (JZS; JASP, BayesFactor) or normal (Rouder et al.’s scaled-information prior, which BayesFactor does not provide; computed from its closed form).',
+  },
+  'bttest:prior:normal': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, p. 233: the unit-information Bayes factor of t(79) = 2.03 is B01 = 1.21, to the printed two decimals',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+  },
+  'bttest:paired': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, pp. 232–233: the paired test is their one-sample test of the differences; t(79) = 2.24 gives B01 = 1.02, to two decimals',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+  },
   'meta:smdvariance:LS2': {
     verified: [
       {

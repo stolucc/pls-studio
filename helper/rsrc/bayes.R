@@ -48,11 +48,48 @@ ps_bttest <- function(req_json, export = FALSE) {
   for (p in pairs) if (length(p) != 2 || p[1] == p[2]) stop("Each pair needs two different variables.")
   group <- req$group %||% ""
   if (type == "independent" && !nzchar(group)) stop("Choose the grouping variable.")
+  # The prior on delta: Cauchy (JZS; Rouder et al. 2009, BayesFactor) or normal with SD r, the scaled-information
+  # prior of Rouder et al. (2009), whose Bayes factor has a closed form (their p. 231, with the effective N).
+  prior <- req[["prior", exact = TRUE]] %||% "cauchy"
+  if (!(is.character(prior) && length(prior) == 1 && prior %in% c("cauchy", "normal"))) {
+    stop("Invalid prior in the request.")
+  }
+  normal <- prior == "normal"
+  if (normal && alt != "two.sided") stop("The normal prior is offered for two-sided tests.")
+  if (normal && (isTRUE(req$robustness) || isTRUE(req$sequential))) {
+    stop("The robustness check and the sequential analysis use the Cauchy (JZS) prior.")
+  }
   fr <- ps_long_frame(req, unique(c(vars, if (type == "independent") group)))
   v <- fr$v
   ni <- ps_bayes_interval(alt)
   args <- sprintf("rscale = %s, nullInterval = %s", format(r, digits = 15), ni)
   body <- c("suppressPackageStartupMessages(library(BayesFactor))", sprintf("set.seed(%d)", seed))
+  if (normal) {
+    body <- c(
+      body,
+      "# Normal prior on delta with SD r (Rouder et al. 2009, the scaled-information prior), Jeffreys prior on sigma^2:",
+      "# BF10 in closed form from t, the effective N and the df; the posterior of delta on a grid, prior times the",
+      "# noncentral t likelihood of the observed t.",
+      "bf_normal <- function(t, n, nu, r) { a <- 1 + n * r^2; a^(-1 / 2) * ((1 + t^2 / nu) / (1 + t^2 / (a * nu)))^((nu + 1) / 2) }",
+      "delta_normal <- function(t, n, nu, r, q) {",
+      "  half <- abs(t) / sqrt(n) + 12 / sqrt(n)",
+      "  d <- seq(-half, half, length.out = 20001)",
+      "  w <- stats::dt(t, nu, ncp = d * sqrt(n)) * stats::dnorm(d, 0, r)",
+      "  cdf <- cumsum(w) / sum(w)",
+      "  stats::approx(cdf, d, xout = q, ties = mean)$y",
+      "}",
+      "t_of <- function(x, y = NULL, paired = FALSE, mu = 0) {",
+      "  if (is.null(y) || paired) {",
+      "    z <- if (is.null(y)) x - mu else x - y",
+      "    n <- length(z)",
+      "    return(c(t = mean(z) / (stats::sd(z) / sqrt(n)), n = n, nu = n - 1))",
+      "  }",
+      "  n1 <- length(x); n2 <- length(y)",
+      "  sp <- sqrt(((n1 - 1) * stats::var(x) + (n2 - 1) * stats::var(y)) / (n1 + n2 - 2))",
+      "  c(t = (mean(x) - mean(y)) / (sp * sqrt(1 / n1 + 1 / n2)), n = n1 * n2 / (n1 + n2), nu = n1 + n2 - 2)",
+      "}"
+    )
+  }
   if (type == "independent") {
     body <- c(body, ps_bt_factor_line(req, fr, group), sprintf("g <- data$%s", v[[group]]))
     if (length(levels(factor(fr$data[[v[[group]]]]))) != 2) {
@@ -93,7 +130,11 @@ ps_bttest <- function(req_json, export = FALSE) {
         body,
         sprintf("# %s", ps_comment(items[[k]])),
         sprintf("x <- data$%s[!is.na(data$%s)]; y <- NULL", v[[items[[k]]]], v[[items[[k]]]]),
-        sprintf("%s <- ttestBF(x, mu = %s, %s)", b, format(mu, digits = 15), args)
+        if (normal) {
+          sprintf("s%d <- t_of(x, mu = %s)", k, format(mu, digits = 15))
+        } else {
+          sprintf("%s <- ttestBF(x, mu = %s, %s)", b, format(mu, digits = 15), args)
+        }
       )
     } else if (type == "paired") {
       p <- items[[k]]
@@ -106,7 +147,7 @@ ps_bttest <- function(req_json, export = FALSE) {
           v[[p[1]]],
           v[[p[2]]]
         ),
-        sprintf("%s <- ttestBF(x, y, paired = TRUE, %s)", b, args)
+        if (normal) sprintf("s%d <- t_of(x, y, paired = TRUE)", k) else sprintf("%s <- ttestBF(x, y, paired = TRUE, %s)", b, args)
       )
     } else {
       body <- c(
@@ -116,18 +157,23 @@ ps_bttest <- function(req_json, export = FALSE) {
           v[[items[[k]]]],
           v[[items[[k]]]]
         ),
-        sprintf("%s <- ttestBF(x, y, %s)", b, args)
+        if (normal) sprintf("s%d <- t_of(x, y)", k) else sprintf("%s <- ttestBF(x, y, %s)", b, args)
       )
     }
+    qs <- paste0("c(", paste(format(q, digits = 15), collapse = ", "), ")")
     body <- c(
       body,
-      sprintf("post%d <- BayesFactor::posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
-      sprintf(
-        "delta%d <- quantile(as.numeric(post%d[, \"delta\"]), %s)",
-        k,
-        k,
-        paste0("c(", paste(format(q, digits = 15), collapse = ", "), ")")
-      )
+      if (normal) {
+        c(
+          sprintf("bf%d <- bf_normal(s%d[[\"t\"]], s%d[[\"n\"]], s%d[[\"nu\"]], %s)", k, k, k, k, format(r, digits = 15)),
+          sprintf("delta%d <- delta_normal(s%d[[\"t\"]], s%d[[\"n\"]], s%d[[\"nu\"]], %s, %s)", k, k, k, k, format(r, digits = 15), qs)
+        )
+      } else {
+        c(
+          sprintf("post%d <- BayesFactor::posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
+          sprintf("delta%d <- quantile(as.numeric(post%d[, \"delta\"]), %s)", k, k, qs)
+        )
+      }
     )
     if (robust) {
       body <- c(body, sprintf("robust%d <- vapply(widths, function(w) bfAt(x, y, w), 0)", k))
@@ -163,11 +209,15 @@ ps_bttest <- function(req_json, export = FALSE) {
   inputs <- list(data = fr$data)
   title <- c(one = "Bayesian one-sample t-test", paired = "Bayesian paired-samples t-test", independent = "Bayesian independent-samples t-test")[[type]]
   if (export) {
-    return(ps_script(title, "BayesFactor", inputs, body, unlist(lapply(seq_along(items), function(k) c(sprintf("b%d", k), sprintf("delta%d", k))))))
+    return(ps_script(title, "BayesFactor", inputs, body, unlist(lapply(seq_along(items), function(k) c(sprintf(if (normal) "bf%d" else "b%d", k), sprintf("delta%d", k))))))
   }
   env <- ps_run(body, inputs)
   rows <- lapply(seq_along(items), function(k) {
-    e <- BayesFactor::extractBF(env[[sprintf("b%d", k)]], logbf = TRUE)[1, ]
+    e <- if (normal) {
+      list(bf = log(env[[sprintf("bf%d", k)]]), error = 0)
+    } else {
+      BayesFactor::extractBF(env[[sprintf("b%d", k)]], logbf = TRUE)[1, ]
+    }
     d <- env[[sprintf("delta%d", k)]]
     list(
       label = if (type == "paired") paste(items[[k]], collapse = " - ") else items[[k]], bf10 = exp(e$bf),
@@ -190,6 +240,7 @@ ps_bttest <- function(req_json, export = FALSE) {
     alternative = alt,
     testValue = mu,
     priorWidth = r,
+    prior = if (normal) "normal" else NULL,
     confidence = conf,
     seed = seed,
     iterations = iter,

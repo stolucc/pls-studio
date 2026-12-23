@@ -1149,12 +1149,15 @@ export interface BTTestInput {
   confidence: number;
   robustness?: boolean;
   sequential?: boolean;
+  /** The prior on δ: Cauchy (JZS, default) or normal with SD r (Rouder et al. 2009's scaled-information prior). */
+  prior?: 'cauchy' | 'normal';
 }
 export interface BTTestResult {
   type: BTTestInput['type'];
   alternative: Alternative;
   testValue: number;
   priorWidth: number;
+  prior?: 'normal';
   confidence: number;
   seed: number;
   iterations: number;

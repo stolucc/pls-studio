@@ -54,6 +54,8 @@ const engine = () => import('../rengine/tests');
 const ALT_IDS = ['two.sided', 'greater', 'less'] as const;
 /** The Bayesian t-test's designs (validation/cards.ts lists the evidence of each). */
 export const BTTEST_TYPES = ['one', 'paired', 'independent'] as const;
+/** The card's statistically distinct modes (validation/cards.ts): its three types and the normal prior. */
+export const BTTEST_MODES = [...BTTEST_TYPES, 'prior:normal'];
 const pct = (conf: number) => `${Math.round(conf * 100)}%`;
 const NoData = () => <div className="empty-results">Import raw data first.</div>;
 const num = (v: unknown, lo: number, hi: number, fallback: number) =>
@@ -426,13 +428,33 @@ function BTTestForm({ options: o, set, ctx, disabled }: OptionsProps<BTTestOptio
         options={ALTS}
         hint={altHint(o, BT_EFFECT[o.type])}
       />
+      <Choice
+        label="Prior on δ"
+        value={o.prior ?? 'cauchy'}
+        onChange={(prior) => set({ ...o, prior })}
+        options={
+          [
+            ['cauchy', 'Cauchy (JZS; JASP, BayesFactor)'],
+            ['normal', 'Normal (scaled information; Rouder et al. 2009)'],
+          ] as const
+        }
+        hint={
+          o.prior === 'normal'
+            ? 'Normal(0, r²) on δ: lighter tails than the Cauchy. Two-sided tests only; the robustness check and the sequential analysis use the Cauchy.'
+            : undefined
+        }
+      />
       <PriorWidth
-        label="Cauchy prior width (r)"
+        label={o.prior === 'normal' ? 'Normal prior SD (r)' : 'Cauchy prior width (r)'}
         value={o.priorWidth}
         onChange={(priorWidth) => set({ ...o, priorWidth })}
-        hint="The prior on the standardised effect δ under H1: Cauchy(0, r). √2/2 ≈ 0.707 is the default of JASP and BayesFactor (“medium”); 1 is “wide”."
+        hint={
+          o.prior === 'normal'
+            ? 'The prior on δ under H1: Normal(0, r²); r = 1 is Rouder et al.’s unit-information prior.'
+            : 'The prior on the standardised effect δ under H1: Cauchy(0, r). √2/2 ≈ 0.707 is the default of JASP and BayesFactor (“medium”); 1 is “wide”.'
+        }
       />
-      <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />
+      {o.prior !== 'normal' && <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />}
     </fieldset>
   );
 }
@@ -442,7 +464,7 @@ function BTTestView({ r }: { r: BTTestResult }) {
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        Cauchy prior width r = {fmt(r.priorWidth)}
+        {r.prior === 'normal' ? 'Normal prior SD' : 'Cauchy prior width'} r = {fmt(r.priorWidth)}
         {r.type === 'one' ? `, test value ${fmt(r.testValue)}` : ''}
         {r.groups ? `; ${r.groups[0]} − ${r.groups[1]}` : ''}; BayesFactor {r.engine.version}.
       </p>
@@ -496,6 +518,7 @@ const btInput = (o: BTTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): BTTestIn
   vars: o.type === 'paired' ? [] : o.vars,
   pairs: o.type === 'paired' ? o.pairs : [],
   group: o.type === 'independent' ? o.group : '',
+  prior: o.prior === 'normal' ? 'normal' : undefined,
   seed: ctx.settings.seed,
   confidence: ctx.settings.confidence,
 });
@@ -551,6 +574,7 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
           iterations: Math.round(num(raw.iterations, 999, 1e6, 10000)),
           robustness: raw.robustness === true,
           sequential: raw.sequential === true,
+          ...(raw.prior === 'normal' ? { prior: 'normal' as const } : {}),
         }
       : null,
   Options: BTTestForm,
@@ -562,6 +586,10 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
       if (o.pairs.some((p) => p[0] === p[1])) return 'A pair needs two different variables.';
     } else if (!o.vars.length) return 'Choose at least one variable.';
     if (o.type === 'independent' && !o.group) return 'Choose the grouping variable.';
+    if (o.prior === 'normal' && o.alternative !== 'two.sided')
+      return 'The normal prior is offered for two-sided tests.';
+    if (o.prior === 'normal' && (o.robustness || o.sequential))
+      return 'The robustness check and the sequential analysis use the Cauchy prior: turn them off, or choose the Cauchy.';
     return missingColumns(ctx, btCols(o), 'Bayesian t-test');
   },
   fingerprint: (o, ctx) =>
@@ -569,6 +597,7 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
       o.type,
       // (the pairing: the columns alone, each once, do not tell [a, b], [a, c] from [a, b], [b, c])
       o.type === 'paired' ? JSON.stringify(o.pairs) : '',
+      o.prior ?? 'cauchy',
       o.testValue,
       o.alternative,
       o.priorWidth,
