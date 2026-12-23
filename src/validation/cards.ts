@@ -1333,7 +1333,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
   dynamicfit: {},
-  'dynamicfit:cfaOne': { title: 'cfaOne', examples: ['dynamic-hs-cfaone'] },
+  'dynamicfit:cfaOne': {
+    title: 'cfaOne',
+    examples: ['dynamic-hs-cfaone'],
+    features: ['rengine/mcneishWolf2023'],
+  },
   'dynamicfit:cfaHB': {
     title: 'cfaHB',
     examples: ['dynamic-hs-cfahb'],

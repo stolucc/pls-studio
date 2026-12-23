@@ -16,10 +16,12 @@ import { type ModelState } from '../model/project';
 import {
   DFI_ESTIMATORS,
   DFI_FUNCTIONS,
+  DFI_MW_FUNCTIONS,
   type DfiArgs,
   type DfiEstimator,
   type DfiFn,
   type DfiResult,
+  type DfiRule,
   type DfiScale,
   type DfiTable,
 } from '../rengine/dfi';
@@ -720,8 +722,13 @@ export function dfiDefaults(ctx: AnalysisCtx): DfiOptions {
     estimator: '',
     scale: defaultScale(s),
     mad: [...DEFAULT_MAD],
+    rule: 'package',
   };
 }
+
+/** Whether the card reads this run's cutoffs by McNeish & Wolf's (2023) rule. */
+export const dfiUsesMwRule = (o: Pick<DfiOptions, 'fn' | 'rule'>) =>
+  o.rule === 'mw2023' && DFI_MW_FUNCTIONS.includes(o.fn);
 
 function DfiOptionsForm({
   options: o,
@@ -825,6 +832,26 @@ function DfiOptionsForm({
               Categorical functions take limited-information estimators only (WLSMV, ULSMV, DWLS).
             </p>
           )}
+        </div>
+      )}
+      {DFI_MW_FUNCTIONS.includes(o.fn) && (
+        <div className="field">
+          <label htmlFor="dfi-rule">Cutoff rule</label>
+          <select
+            id="dfi-rule"
+            value={o.rule}
+            onChange={(e) => set({ ...o, rule: e.target.value as DfiRule })}
+          >
+            <option value="package">dynamic 1.1: 95% specificity, sensitivity reported</option>
+            <option value="mw2023">McNeish &amp; Wolf (2023): 95/5, else 90/10, else none</option>
+          </select>
+          <p className="hint">
+            Where a level’s misspecified and correct models overlap, the dynamic package keeps the
+            correct models’ 95% bound and reports the lower sensitivity reached; McNeish and Wolf
+            (2023, as the dynamicfit app did) take the value that catches 90% of misspecified models
+            with at most 10% of correct ones rejected, or report none. Both read the same
+            simulations; levels that separate at 95/5 get the same cutoff.
+          </p>
         </div>
       )}
       {o.fn === 'DDDFI' && (
@@ -1135,10 +1162,14 @@ export function DfiView({ r }: { r: DfiResult }) {
           note={
             <>
               {head} {LEVEL_NOTE[r.fn]}
-              {r.fn !== 'exactFit' &&
-                !/hier/.test(r.fn) &&
-                ' Specificity: the share of correctly specified models the cutoff accepts (95%); Sensitivity: the share of misspecified models it rejects (95% where possible, lower where the distributions overlap; below 50% the cutoff is suppressed as “NONE”).'}{' '}
-              The table as the package prints it.
+              {r.rule === 'mw2023'
+                ? ' Read off the package’s simulations by McNeish & Wolf’s (2023) rule: 95/5 rows are the values that reject 95% of misspecified models while rejecting at most 5% of correct ones; 90/10 rows, filled only where 95/5 has none (“NONE”), the same at 90% and 10% (“--”: not needed). The package’s own table, by its rule, is in its printed output.'
+                : r.fn !== 'exactFit' &&
+                  !/hier/.test(r.fn) &&
+                  ' Specificity: the share of correctly specified models the cutoff accepts (95%); Sensitivity: the share of misspecified models it rejects (95% where possible, lower where the distributions overlap; below 50% the cutoff is suppressed as “NONE”). The table as the package prints it.'}
+              {r.rule !== 'mw2023' &&
+                (r.fn === 'exactFit' || /hier/.test(r.fn)) &&
+                ' The table as the package prints it.'}
             </>
           }
         />
@@ -1268,6 +1299,7 @@ export const dfiAnalysis: AnalysisType<DfiOptions, DfiResult> = {
           estimator: oneOf(raw.estimator, [...DFI_ESTIMATORS, ''] as const, ''),
           scale: oneOf(raw.scale, ['normal', 'nonnormal', 'categorical'] as const, 'normal'),
           mad: parseMad(raw.mad),
+          rule: oneOf(raw.rule, ['package', 'mw2023'] as const, 'package'),
         }
       : null,
   Options: DfiOptionsForm,
@@ -1282,13 +1314,22 @@ export const dfiAnalysis: AnalysisType<DfiOptions, DfiResult> = {
       : null) ??
     dfiBlocked(o, shapeOf(ctx)),
   fingerprint: (o, ctx) =>
-    cbFingerprint(ctx, [o.fn, o.reps, o.estimator, o.scale, ...(o.fn === 'DDDFI' ? o.mad : [])]),
+    cbFingerprint(ctx, [
+      o.fn,
+      o.reps,
+      o.estimator,
+      o.scale,
+      ...(o.fn === 'DDDFI' ? o.mad : []),
+      // (only when it applies, so cards saved before the option keep their results)
+      ...(dfiUsesMwRule(o) ? ['mw2023'] : []),
+    ]),
   run: async (o, ctx) => (await import('../rengine/dfi')).dfiR(cbCall(ctx), o),
   script: async (o, ctx) => (await import('../rengine/dfi')).dfiScriptR(cbCall(ctx), o),
   summary: (o) => {
     const reps = o.fn === 'equivTest' ? '' : `, ${o.reps} replications`;
     const estimator = o.estimator ? `, ${o.estimator}` : '';
     const scale = o.fn === 'DDDFI' ? `, ${o.scale} data` : '';
-    return `dynamic::${o.fn}${reps}${estimator}${scale}`;
+    const rule = dfiUsesMwRule(o) ? ', McNeish & Wolf (2023) rule' : '';
+    return `dynamic::${o.fn}${reps}${estimator}${scale}${rule}`;
   },
 };

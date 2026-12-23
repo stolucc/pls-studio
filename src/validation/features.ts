@@ -1651,6 +1651,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mcneishWolf2023': {
+    title: 'Dynamic fit cutoffs of a one-factor model against McNeish & Wolf (2023)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish & Wolf (2023), Behavior Research Methods 55: the DFI cutoffs of Table 1 for the one-factor empirical example',
+        url: 'https://dx.doi.org/10.3758/s13428-022-01847-y',
+      },
+    ],
+  },
   'rengine/kock2015': {
     title: 'Full-collinearity VIFs against Kock (2015)',
     method: 'Measurement',

@@ -63,6 +63,10 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Knapp & Hartung \(2003\)/, doi: '10.1002/sim.1482' },
   { match: /^McClish \(1989\)/, doi: '10.1177/0272989X8900900307' },
   { match: /^Lefcheck \(2016\)/, doi: '10.1111/2041-210X.12512' },
+  {
+    match: /^McNeish & Wolf \(2023\), Behavior Research Methods/,
+    doi: '10.3758/s13428-022-01847-y',
+  },
   { match: /^McNeish & Wolf \(2023\)/, doi: '10.1037/met0000425' },
   { match: /^Kock & Hadaya \(2018\)/, doi: '10.1111/isj.12131' },
   { match: /^Flora & Curran \(2004\)/, doi: '10.1037/1082-989X.9.4.466' },

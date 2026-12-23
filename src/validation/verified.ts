@@ -2018,6 +2018,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'DeLong (the default), Hanley & McNeil, or a stratified bootstrap.',
   },
+  'dynamicfit:cfaOne': {
+    verified: [
+      {
+        citation:
+          'McNeish & Wolf (2023), Behavior Research Methods 55, Table 1 (Catalino & Boulton’s one-factor model, loadings .67 .72 .63 .77 .66 .51, N = 240): on data whose correlations are exactly those the loadings imply, the card with the paper’s rule gives SRMR / RMSEA / CFI .032 / .057 / .985 at Level 1 (90/10: no 95/5 cutoff), .037 / .083 / .972 at Level 2 and .050 / .125 / .938 at Level 3, all three rows as printed to two decimals; the fitted model gives the same table as dynamic::cfaOne on the loadings typed in (added 2026-12-23)',
+        test: 'src/rengine/mcneishWolf2023.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
+  },
   'dynamicfit:cfaHB': {
     verified: [
       {
