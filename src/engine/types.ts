@@ -443,6 +443,23 @@ export interface ConstructQuality {
 }
 
 /** All results are index-aligned with `constructs` / `indicators`. */
+/** Generalized structured component analysis's fit measures (Hwang & Takane 2014, sec. 2.3). */
+export interface GscaFit {
+  /** Proportion of the variance of all indicators and components explained (Eq. 2.20). */
+  fit: number;
+  /** FIT adjusted for the number of free parameters (Eq. 2.21). */
+  afit: number;
+  /** FIT of the measurement model alone (Eq. 2.24). */
+  fitm: number;
+  /** FIT of the structural model alone (Eq. 2.25). */
+  fits: number;
+  /** Unweighted least-squares GFI of the implied covariance matrix (Eq. 2.22). */
+  gfi: number;
+  /** SRMR of the correlation residuals (Eq. 2.22). */
+  srmr: number;
+  npar: number;
+}
+
 export interface PlsResult {
   n: number;
   iterations: number;
@@ -467,6 +484,8 @@ export interface PlsResult {
   htmt: (number | null)[][];
   htmt2: (number | null)[][];
   fit: ModelFit;
+  /** GSCA's own fit measures: GSCA runs only (cSEM), linear one-stage models. */
+  gscaFit?: GscaFit;
   consistent: boolean;
   types: ConstructType[];
   /** Moderations with the index of their interaction construct in `constructs`. */

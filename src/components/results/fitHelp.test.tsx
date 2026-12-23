@@ -16,6 +16,7 @@ import {
   DYNAMIC_TEXT,
   FIT_HELP,
   PLS_FIT_ROWS,
+  GSCA_FIT_ROWS,
   type FitHelpId,
 } from '../../reporting/fitHelp';
 import { useStore } from '../../store';
@@ -174,6 +175,7 @@ describe('the help text', () => {
     const used = new Set<FitHelpId>([
       ...Object.values(CB_FIT_ROWS),
       ...Object.values(PLS_FIT_ROWS),
+      ...Object.values(GSCA_FIT_ROWS),
       'plsTest',
       'groupChisq',
     ]);

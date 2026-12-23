@@ -1685,7 +1685,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'PLS path modelling (the default approach)',
     features: ['rengine/pls::reproduces the reference', 'rengine/published', 'examples/rigdon2013'],
   },
-  'model:plsApproach:GSCA': { title: 'GSCA', features: ['rengine/plsx::GSCA'] },
+  'model:plsApproach:GSCA': {
+    title: 'GSCA',
+    features: ['rengine/plsx::GSCA', 'rengine/hwangTakane'],
+  },
   'model:plsApproach:PCA': { title: 'Principal components', features: ['rengine/plsx::GSCA'] },
   'model:plsApproach:unit': {
     title: 'Unit weights (sum scores)',

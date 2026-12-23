@@ -30,6 +30,8 @@ export type FitHelpId =
   | 'srmrNoMean'
   | 'rls'
   | 'tsRes'
+  | 'gscaFit'
+  | 'gscaGfi'
   | 'eqsIc'
   | 'lisrelC2'
   | 'amosCmin'
@@ -328,6 +330,25 @@ export const FIT_HELP: Record<FitHelpId, FitHelp> = {
     caveat: `For the plain two-stage approach with continuous normal data; the robust two-stage approach reports the scaled statistic only. ${GUIDANCE}`,
     sources: ['savalei2009'],
   },
+  gscaFit: {
+    title: 'FIT, AFIT, FITM and FITS (GSCA)',
+    measures:
+      'The share of the total variance of all indicators and components that the model explains: GSCA’s least-squares criterion turned into a proportion (Hwang & Takane 2014, Eq. 2.20). FITM counts the measurement model alone, FITS the structural model alone; AFIT adjusts FIT for the number of free parameters, as adjusted R² does.',
+    read: 'Larger is better. Like R², FIT has no cutoff; it serves to compare models of the same indicators (AFIT for models with different numbers of parameters).',
+    cutoff: 'None.',
+    caveat: `GSCA only. ${GUIDANCE}`,
+    sources: ['hwang2014'],
+  },
+  gscaGfi: {
+    title: 'GFI and SRMR of GSCA',
+    measures:
+      'How closely the covariance matrix the GSCA estimates imply (residuals taken as uncorrelated) reproduces the sample one: the unweighted least-squares GFI, and the root mean square of the correlation residuals (Hwang & Takane 2014, Eq. 2.22). These are not the SRMR of the discrepancy table above, which compares composite-model-implied correlations (Dijkstra & Henseler 2015).',
+    read: 'GFI near 1 and SRMR near 0 indicate close fit.',
+    cutoff:
+      'Hwang & Takane mention GFI above .90 and SRMR below .08 from factor-based SEM, and note that whether these suit GSCA is not known.',
+    caveat: `GSCA only. ${GUIDANCE}`,
+    sources: ['hwang2014'],
+  },
   gfi: {
     title: 'GFI (goodness-of-fit index, Jöreskog & Sörbom)',
     measures:
@@ -499,6 +520,15 @@ export const CB_RUN_ROWS = [
 ];
 
 /** The PLS-SEM fit tables' row labels (components/results/PlsTabs.tsx Fit) and their help. */
+export const GSCA_FIT_ROWS: Record<string, FitHelpId> = {
+  FIT: 'gscaFit',
+  AFIT: 'gscaFit',
+  FITM: 'gscaFit',
+  FITS: 'gscaFit',
+  'GFI (ULS)': 'gscaGfi',
+  'SRMR (correlation residuals)': 'gscaGfi',
+};
+
 export const PLS_FIT_ROWS: Record<string, FitHelpId> = {
   SRMR: 'plsSrmr',
   d_ULS: 'plsDuls',

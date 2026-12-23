@@ -207,6 +207,12 @@ describe('PLS assessment (cSEM)', () => {
     const g = await estimatePlsR(d, spec, { ...options, approach: 'GSCA' }, 'cSEM');
     expect(path(g, 'VAL', 'SAT')).toBeCloseTo(ref2.gsca.SAT_VAL, 6);
     expect(path(g, 'SAT', 'LOY')).toBeCloseTo(ref2.gsca.LOY_SAT, 6);
+    // GSCA's own fit (Hwang & Takane 2014; checked against their ACSI example in hwangTakane.webr.test.ts):
+    // with composites as well as factors the measures are proportions, and none for PLS-PM.
+    for (const k of ['fit', 'afit', 'fitm', 'fits', 'gfi'] as const) {
+      expect(g.gscaFit![k], k).toBeGreaterThan(0);
+      expect(g.gscaFit![k], k).toBeLessThan(1);
+    }
     // ρA is defined from PLS Mode A weights only, so these approaches do not report it.
     expect(g.quality.every((q) => Number.isNaN(q.rhoA))).toBe(true);
     for (const a of ['PCA', 'unit'] as const) {
@@ -219,6 +225,7 @@ describe('PLS assessment (cSEM)', () => {
       ).toBe(true);
     }
     const pm = await estimatePlsR(d, spec, options, 'cSEM');
+    expect(pm.gscaFit).toBeUndefined();
     expect(pm.quality.some((q) => Number.isFinite(q.rhoA))).toBe(true);
     for (const [k, v] of Object.entries(ref2.redundancy as Record<string, number>))
       expect(pm.redundancy![k], k).toBeCloseTo(v, 6);

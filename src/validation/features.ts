@@ -1612,6 +1612,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/hwangTakane': {
+    title: 'GSCA against Hwang & Takane (2014), the ACSI example',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Hwang & Takane (2014), Generalized Structured Component Analysis, sec. 2.4: weights, loadings, paths, R² and the fit measures of the ACSI model (from the printed correlations)',
+        url: 'https://dx.doi.org/10.1201/b17872',
+      },
+    ],
+  },
   'engine/statsTables': {
     title: 'Distributions (t, χ², normal) against printed tables',
     method: 'Built-in engine',

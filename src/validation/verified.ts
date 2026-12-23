@@ -2968,6 +2968,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
   },
+  'model:plsApproach:GSCA': {
+    verified: [
+      {
+        citation:
+          'Hwang & Takane (2014), Generalized Structured Component Analysis, sec. 2.4 (the ACSI model, N = 774, from the correlations of Table 2.1): every weight and loading of Table 2.2, the nine paths of Table 2.4, R² of Table 2.3, and FIT .67, AFIT .67, FITM .80, FITS .38, GFI .99, SRMR .07, within 0.015 (the printed correlations have two decimals) (added 2026-12-23)',
+        test: 'src/rengine/hwangTakane.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book’s FIT, AFIT, FITM, FITS, GFI and SRMR were missing from the app and were added from its sec. 2.3 (GSCA runs only). Its GFI and SRMR use the covariance matrix GSCA implies with uncorrelated residuals and the correlation residuals; they differ from the composite-model SRMR, d_ULS and d_G (Dijkstra & Henseler) the app shows for every PLS approach, and from cSEM’s assess() GFI (0.69 here against the book’s 0.99).',
+  },
   'builtin:mcci': {
     verified: [
       {
