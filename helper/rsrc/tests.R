@@ -1245,7 +1245,7 @@ ps_correlation <- function(req_json, export = FALSE) {
     "n <- vapply(pairs, function(p) sum(complete.cases(data[[p[1]]], data[[p[2]]])), 0)",
     if (spearman_z) ps_spearman_z_lines(alt, exact),
     if (!is.null(bound)) ps_tost_cor_lines(method, bound, conf),
-    ps_rs_cor_lines(rs, method, conf)
+    ps_rs_cor_lines(rs, method, conf, alt)
   )
   inputs <- list(data = fr$data)
   if (export) {

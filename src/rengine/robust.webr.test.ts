@@ -396,3 +396,29 @@ describe('Siegel (1956): exact randomization tests', () => {
     expect(r.rows[0].error).toMatch(/at most 20 differences/);
   }, 600_000);
 });
+
+describe('the correlation card’s permutation test follows the alternative', () => {
+  it('one-sided p near cor.test’s, two-sided about double', async () => {
+    // x and y with r = .3 exactly (n = 40): cor.test's one-sided p is the Monte Carlo test's target.
+    const x = Array.from({ length: 40 }, (_, i) => Math.sin(i * 1.7) + i / 40);
+    const y = x.map((v, i) => 0.4 * v + Math.cos(i * 2.3));
+    const d: Dataset = { names: ['x', 'y'], cols: [Float64Array.from(x), Float64Array.from(y)] };
+    const run = (alternative: 'two.sided' | 'greater') =>
+      correlationR(d, {
+        vars: ['x', 'y'],
+        method: 'pearson',
+        alternative,
+        deletion: 'pairwise',
+        confidence: 0.95,
+        resampling: { ...ALL, trimmed: false, bootstrap: false },
+        seed: ref.seed,
+      } as Parameters<typeof correlationR>[1]);
+    const g = await run('greater');
+    const t = await run('two.sided');
+    const pg = g.pairs[0].permutation!.p;
+    const pt = t.pairs[0].permutation!.p;
+    monteCarlo('one-sided permutation p', pg, g.pairs[0].p, ref.resamples);
+    monteCarlo('two-sided permutation p', pt, t.pairs[0].p, ref.resamples);
+    expect(pg).toBeLessThan(pt);
+  }, 600_000);
+});

@@ -2150,7 +2150,8 @@ function CorrelationForm({ options: o, set, ctx, disabled }: OptionsProps<Correl
             set={(r) => set(withResampling(o, r))}
             offer={o.method === 'kendall' ? ['bootstrap'] : ['bootstrap', 'permutation']}
             labels={{ bootstrap: 'Bootstrap intervals of each correlation' }}
-            hint="Bootstrap: the cases of each pair resampled (boot). Permutation: one variable’s values shuffled against the other’s (coin; Pearson: independence_test, Spearman: spearman_test)."
+            title="Robust and resampling alternatives"
+            hint="Bootstrap: the cases of each pair resampled (boot). Permutation: one variable’s values shuffled against the other’s (coin; Pearson: independence_test, Spearman: spearman_test), following the alternative above. Bootstrap intervals are two-sided."
           />
         </>
       )}
@@ -2216,7 +2217,10 @@ function CorrelationResamplingView({ r, sym }: { r: CorrelationResult; sym: stri
               permP(p.permutation, e.resamples),
             ],
           )}
-          note={resampleNote(e, `${test}, two-sided`)}
+          note={resampleNote(
+            e,
+            `${test}, ${r.alternative === 'two.sided' ? 'two-sided' : `one-sided (${r.alternative}, as the test above)`}`,
+          )}
         />
       )}
     </>
@@ -2392,6 +2396,8 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
       ...(exactRank(o) ? ['exact'] : []),
       ...(spearmanZ(o) ? ['spearmanZ'] : []),
       ...(corTost(o) ? [`tost:${o.tostBound ?? TOST_COR_BOUND}`] : []),
+      // (the permutation test follows a one-sided alternative since 2026-12-23; such cards re-run)
+      ...(o.resampling?.permutation && o.alternative !== 'two.sided' ? ['permSide'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).correlationR(rawData(ctx)!, corInput(o, ctx)),

@@ -312,7 +312,7 @@ ps_rs_anova_out <- function(env, o, fac) {
 
 #' Script lines of the correlation card's alternatives, for every pair (`pairs`, `data` and
 #' `method` as the card's script has them): bootstrap intervals of r, permutation tests.
-ps_rs_cor_lines <- function(o, method, conf) {
+ps_rs_cor_lines <- function(o, method, conf, alt = "two.sided") {
   if (is.null(o)) {
     return(character(0))
   }
@@ -334,10 +334,10 @@ ps_rs_cor_lines <- function(o, method, conf) {
     test <- if (method == "spearman") "spearman_test" else "independence_test"
     out <- c(
       out,
-      sprintf("# Permutation tests of each correlation (coin::%s, %d Monte Carlo resamples)", test, B),
+      sprintf("# Permutation tests of each correlation (coin::%s, %d Monte Carlo resamples), %s", test, B, if (alt == "two.sided") "two-sided" else sprintf("one-sided (%s)", alt)),
       sprintf("set.seed(%d)", o$seed),
       "perms <- lapply(pairs, function(p) {",
-      sprintf("  ptest <- coin::%s(x ~ y, data = pair_data(p), distribution = coin::approximate(nresample = %d))", test, B),
+      sprintf("  ptest <- coin::%s(x ~ y, data = pair_data(p), alternative = \"%s\", distribution = coin::approximate(nresample = %d))", test, alt, B),
       "  list(z = as.numeric(coin::statistic(ptest)), p = as.numeric(coin::pvalue(ptest)))",
       "})"
     )
