@@ -5,9 +5,9 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 import type { EmmContrastRow, EmmMeanRow, EmmOptions } from './emm';
 import { lmmR } from './mixed';
 import { anovaR, rmAnovaR } from './tests';
@@ -312,6 +312,13 @@ describe('marginal means after a multilevel regression (emmeans on lmer)', () =>
 // use integer df and tabled q, so they are compared to 0.01. Not reproduced: the one-way F the text gives, 376.86
 // (these data give 378.85; unrounded integer data 378.53).
 describe('Games & Howell (1976): the illustration of Table V', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Games, P. A., & Howell, J. F. (1976). Pairwise multiple comparison procedures with unequal n’s and/or variances: A Monte Carlo study. Journal of Educational Statistics 1(2), 113–125, Table V',
+      url: 'https://doi.org/10.3102/10769986001002113',
+    }),
+  );
   it('v statistics, Welch df and simultaneous 95% intervals of the six pairs', async () => {
     const groups: number[][] = [
       [29, 29, 29, 30, 30],

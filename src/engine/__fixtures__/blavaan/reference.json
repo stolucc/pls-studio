@@ -1102,7 +1102,7 @@
     "src/rengine/R/regression.R": "1b84aeb85c3650898f275c880abbc9fb",
     "src/rengine/R/tests.R": "f19814663d56bb10234951967055c87e",
     "src/rengine/R/lavaan.R": "f339bcc27318cd961c7ce3dece81344a",
-    "src/rengine/R/bayes.R": "dd73bf48e3b563e371a686b0ea704d36"
+    "src/rengine/R/bayes.R": "a506051a1ff2eb4d2af42b7903c9e71d"
   },
   "versions": {
     "R": "R version 4.6.2 (2026-10-29)",

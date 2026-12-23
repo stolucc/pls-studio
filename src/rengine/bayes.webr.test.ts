@@ -5,8 +5,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { near } from '../validation/record';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cite, near } from '../validation/record';
 import { lnGamma } from '../engine/stats';
 import type { Dataset } from '../engine/types';
 import { asDataset, exactCorrelation } from './exactCorrelation';
@@ -554,6 +554,13 @@ describe('repeated measures, regression, robustness and sequential analyses', ()
 // B01 = 1.02, t(79) = 2.03 gives B01 = 1.56, and 0.59 with r = 0.1; Plant & Peruche (2005): t(47) = 2.39 gives
 // B01 = 0.63. The one-sample and the paired test (Rouder's Equation 1 is the one-sample test of the differences).
 describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Rouder, J. N., Speckman, P. L., Sun, D., Morey, R. D., & Iverson, G. (2009). Bayesian t tests for accepting and rejecting the null hypothesis. Psychonomic Bulletin & Review 16, 225–237',
+      url: 'https://doi.org/10.3758/PBR.16.2.225',
+    }),
+  );
   const withT = (t: number, n: number): number[] => {
     // equally spaced values: only their mean and SD matter to t
     const z = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) / n);
@@ -626,6 +633,13 @@ describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
 // factor depends on the data only through R², N and the number of covariates, so the data here are built with a
 // sample correlation matrix whose 15 subset R² all equal the printed ones to their four decimals (fitted).
 describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression models', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Rouder, J. N., & Morey, R. D. (2012). Default Bayes factors for model selection in regression. Multivariate Behavioral Research 47, 877–903',
+      url: 'https://doi.org/10.1080/00273171.2012.734737',
+    }),
+  );
   // L(ocal climate), G(lobal temperature), P(arasites), D(ensity), y (cranial capacity)
   const C = [
     [1.0, 0.2581493049, 0.3539553088, -0.3369662989, -0.301663723],
@@ -682,6 +696,13 @@ describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression mode
 
 // Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, pp. 1061–1062: the JZS (partial) correlation test.
 describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlation examples', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Wetzels, R., & Wagenmakers, E.-J. (2012). A default Bayesian hypothesis test for correlations and partial correlations. Psychonomic Bulletin & Review 19, 1057–1064',
+      url: 'https://doi.org/10.3758/s13423-012-0295-x',
+    }),
+  );
   const JZS = {
     alternative: 'two.sided' as const,
     priorWidth: 1,
@@ -761,6 +782,13 @@ describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlat
 // Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data
 // (Table 1), for the five sampling models and prior concentrations a = 1 and 2. The paper truncates (506.874 is 506).
 describe('Gûnel & Dickey (1974): Bayes factors of the Fisher–Lange twins table', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Gûnel, E., & Dickey, J. (1974). Bayes factors for independence in contingency tables. Biometrika 61, 545–557',
+      url: 'https://doi.org/10.1093/biomet/61.3.545',
+    }),
+  );
   const twins: Dataset = {
     names: ['conviction', 'twins', 'n'],
     cols: [
@@ -825,6 +853,13 @@ describe('Gûnel & Dickey (1974): Bayes factors of the Fisher–Lange twins tabl
 // against a uniform Beta(1, 1) prior on theta. The book gives the marginal likelihoods in closed form,
 // BF12 = C(10, 9) (1/2)^10 (n + 1) = 110/1024 ≈ 0.107 ("the data are 1/0.107 ≈ 9.3 times more likely" without guessing).
 describe('Lee & Wagenmakers (2013), section 7.2: guessing on 9 of 10 questions', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Lee, M. D., & Wagenmakers, E.-J. (2013). Bayesian Cognitive Modeling. Cambridge University Press, section 7.2',
+      url: 'https://doi.org/10.1017/CBO9781139087759',
+    }),
+  );
   it('BF01 = 0.107 against a uniform prior', async () => {
     const answers = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0];
     const d: Dataset = { names: ['correct'], cols: [Float64Array.from(answers)] };
@@ -851,6 +886,13 @@ describe('Lee & Wagenmakers (2013), section 7.2: guessing on 9 of 10 questions',
 // BF01 = C(n1, s1) C(n2, s2) / C(n1 + n2, s1 + s2) (n1 + 1)(n2 + 1) / (n1 + n2 + 1); the text reads it off the Savage–Dickey
 // densities as "approximately 2 in favor of the alternative". It is the independent multinomial model with rows fixed, a = 1.
 describe('Lee & Wagenmakers (2013), section 9.1: pledgers and condom use', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Lee, M. D., & Wagenmakers, E.-J. (2013). Bayesian Cognitive Modeling. Cambridge University Press, section 9.1',
+      url: 'https://doi.org/10.1017/CBO9781139087759',
+    }),
+  );
   it('BF10 = 2.22 (closed form of exercise 9.1.3)', async () => {
     const d: Dataset = {
       names: ['group', 'condom', 'n'],

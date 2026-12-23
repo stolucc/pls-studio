@@ -4,9 +4,9 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 import { reliabilityR } from './tests';
 
@@ -164,6 +164,13 @@ describe('Gwet’s AC1 and AC2 (irrCAC)', () => {
 // Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125
 // participants: 118 agree +, 0 agree −, 5 and 2 disagree), the four coefficients and their standard errors (%).
 describe('Gwet (2008): AC1, κ, π and the G-index of Table 3', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Gwet, K. L. (2008). Computing inter-rater reliability and its variance in the presence of high agreement. British Journal of Mathematical and Statistical Psychology 61, 29–48, Table 3',
+      url: 'https://doi.org/10.1348/000711006X126600',
+    }),
+  );
   const table3: Dataset = {
     names: ['A', 'B'],
     cols: [
