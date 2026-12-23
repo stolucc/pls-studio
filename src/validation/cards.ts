@@ -1346,8 +1346,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-hs-cfahb'],
     features: ['rengine/textbook::McNeish & Wolf (2023)'],
   },
-  'dynamicfit:catOne': { title: 'catOne', examples: ['dynamic-example-catone'] },
-  'dynamicfit:catHB': { title: 'catHB', examples: ['dynamic-example-cathb'] },
+  'dynamicfit:catOne': {
+    title: 'catOne',
+    examples: ['dynamic-example-catone'],
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+  },
+  'dynamicfit:catHB': {
+    title: 'catHB',
+    examples: ['dynamic-example-cathb'],
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+  },
   'dynamicfit:likertOne': { title: 'likertOne', examples: ['dynamic-example-likertone'] },
   'dynamicfit:likertHB': { title: 'likertHB', examples: ['dynamic-example-likerthb'] },
   'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
