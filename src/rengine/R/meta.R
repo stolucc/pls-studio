@@ -123,6 +123,20 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Invalid heterogeneity interval type in the request.")
   }
   het_ci_used <- !three_level && method != "FE"
+  # The prediction interval of a two-level random-effects model: metafor's (normal quantile, or t with the tests' df)
+  # or Riley, Higgins & Deeks's (2011; Higgins et al. 2009): t with k - 2 df (k - p - 1 with moderators), or the
+  # range of the true effects alone, mu +- z * tau (Raudenbush 2009; metafor's predtype "simple").
+  pi_type <- req$predictionInterval %||% "default"
+  if (!(is.character(pi_type) && length(pi_type) == 1 && pi_type %in% c("default", "riley", "simple"))) {
+    stop("Invalid prediction interval type in the request.")
+  }
+  if (pi_type != "default" && !het_ci_used) {
+    stop("This prediction interval is for a two-level random-effects model.")
+  }
+  if (pi_type == "riley" && full_se) {
+    stop("Riley et al.'s prediction interval uses metafor's standard error: choose the conditional standard errors.")
+  }
+  pred_args <- switch(pi_type, riley = ", predtype = \"Riley\"", simple = ", predtype = \"simple\"", "")
   if (het_ci_used && het_ci == "PL" && !(method %in% c("ML", "REML"))) {
     stop("Profile-likelihood intervals of the heterogeneity need a likelihood: choose ML or REML.")
   }
@@ -160,6 +174,13 @@ ps_meta <- function(req_json, export = FALSE) {
   egger_model <- req$eggerModel %||% "rma"
   if (!(is.character(egger_model) && length(egger_model) == 1 && egger_model %in% c("rma", "lm"))) {
     stop("Invalid Egger test model in the request.")
+  }
+  smd_vtype <- req$smdVariance %||% "LS"
+  if (!(is.character(smd_vtype) && length(smd_vtype) == 1 && smd_vtype %in% c("LS", "LS2"))) {
+    stop("Invalid variance of the standardised mean difference in the request.")
+  }
+  if (smd_vtype == "LS2" && measure != "SMD") {
+    stop("Borenstein et al.'s variance is for the standardised mean difference (SMD): choose SMD.")
   }
   tf_estimator <- req$trimfillEstimator %||% "L0"
   if (!(is.character(tf_estimator) && length(tf_estimator) == 1 && tf_estimator %in% c("L0", "R0", "Q0"))) {
@@ -223,7 +244,13 @@ ps_meta <- function(req_json, export = FALSE) {
     } else {
       sprintf("# Effect sizes from the summary data: measure \"%s\" (escalc)", measure)
     },
-    sprintf("dat <- escalc(measure = \"%s\", %s, data = data%s)", measure, args, slab),
+    if (smd_vtype == "LS2") {
+      "# Variance of g: J^2 * (1/n1 + 1/n2 + d^2 / (2 (n1 + n2))), Borenstein et al. (2009, 2021), eq. 4.24"
+    },
+    sprintf(
+      "dat <- escalc(measure = \"%s\", %s, data = data%s%s)",
+      measure, args, slab, if (smd_vtype == "LS2") ", vtype = \"LS2\"" else ""
+    ),
     "# (a study without an effect size, e.g. no events in either group, is left out)",
     "dat <- dat[is.finite(dat$yi) & is.finite(dat$vi), ]",
     if (three_level) "dat$.effect <- seq_len(nrow(dat))  # one id per effect size (the inner level)",
@@ -296,7 +323,9 @@ ps_meta <- function(req_json, export = FALSE) {
     },
     if (!length(moderators)) {
       c(
-        "pooled <- stats::predict(res)  # the pooled estimate with its confidence and prediction intervals",
+        sprintf("pooled <- stats::predict(res%s)  # the pooled estimate with its confidence and prediction intervals", pred_args),
+        if (pi_type == "riley") "# (prediction interval: t with k - 2 df, Riley, Higgins & Deeks 2011)",
+        if (pi_type == "simple") "# (prediction interval: mu +- z * tau, the true effects' range; Raudenbush 2009)",
         if (full_se) {
           c(
             "# ... with the full-information standard error",
@@ -306,7 +335,7 @@ ps_meta <- function(req_json, export = FALSE) {
             sprintf("pooled$pi.ub <- pooled$pred + q * sqrt(pooled$se^2 + %s)", if (three_level) "sum(res$sigma2)" else "res$tau2")
           )
         },
-        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s)  # on the original scale", tf),
+        if (nzchar(tf)) sprintf("pooled_back <- stats::predict(res, transf = %s%s)  # on the original scale", tf, pred_args),
         if (nzchar(tf) && full_se) {
           sprintf(
             "for (k in c(\"ci.lb\", \"ci.ub\", \"pi.lb\", \"pi.ub\")) pooled_back[[k]] <- (%s)(pooled[[k]])",
@@ -470,6 +499,8 @@ ps_meta <- function(req_json, export = FALSE) {
     seType = if (three_level || full_se) se_type else NULL,
     heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
     sjStart = if (method == "SJ") sj_start else NULL,
+    smdVariance = if (measure == "SMD") smd_vtype else NULL,
+    predictionInterval = if (pi_type != "default") pi_type else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

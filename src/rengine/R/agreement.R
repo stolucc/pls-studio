@@ -6,12 +6,16 @@
 #   (irr::kripp.alpha), with a bootstrap interval over the units (subjects);
 # - kendallw: Kendall's coefficient of concordance W, without and with the
 #   correction for ties (irr::kendall);
-# - gwet: Gwet's AC1 (unweighted) or AC2 (weighted) with its standard error (irrCAC).
+# - gwet: Gwet's AC1 (unweighted) or AC2 (weighted) with its standard error (irrCAC); or, with Gwet's standard
+#   errors too, Cohen's / Conger's kappa, Scott's pi / Fleiss' kappa or Brennan & Prediger's coefficient (G-index),
+#   the four coefficients Gwet (2008) compares. Their variance: Gwet's (2008) eq. 39 with n - 1 (irrCAC), or its
+#   two-rater reduction, eqs. 43-46, with n.
 # The data: one column per rater, one row per subject rated.
 
 PS_AGREEMENT_TYPES <- c("fleiss", "kripp", "kendallw", "gwet")
 PS_KRIPP_LEVELS <- c("nominal", "ordinal", "interval", "ratio")
 PS_GWET_WEIGHTS <- c("unweighted", "linear", "quadratic", "ordinal")
+PS_GWET_COEFFICIENTS <- c(ac = "gwet.ac1.raw", conger = "conger.kappa.raw", fleiss = "fleiss.kappa.raw", bp = "bp.coeff.raw")
 
 #' The script lines that turn the raters' columns `X` into the matrix `ratings`.
 #' Category columns are compared by their labels, not their codes (two raters'
@@ -108,15 +112,34 @@ ps_agreement_lines <- function(req, type, conf) {
     gwet = {
       weights <- req$gwetWeights %||% "unweighted"
       if (!weights %in% PS_GWET_WEIGHTS) stop("Invalid weights in the request.")
+      coef <- req$gwetCoefficient %||% "ac"
+      if (!(is.character(coef) && length(coef) == 1 && coef %in% names(PS_GWET_COEFFICIENTS))) {
+        stop("Invalid coefficient in the request.")
+      }
+      variance <- req$gwetVariance %||% "n1"
+      if (!(is.character(variance) && length(variance) == 1 && variance %in% c("n1", "n"))) {
+        stop("Invalid variance in the request.")
+      }
       c(
         "suppressPackageStartupMessages(library(irrCAC))",
         sprintf(
-          "ac <- gwet.ac1.raw(ratings, weights = \"%s\", conflev = %s)$est",
+          "ac <- %s(ratings, weights = \"%s\", conflev = %s)$est",
+          PS_GWET_COEFFICIENTS[[coef]],
           weights,
           format(conf)
         ),
         "# The coefficient from irrCAC's unrounded agreement and chance agreement (coeff.val is rounded to 5 decimals).",
         "acValue <- (ac$pa - ac$pe) / (1 - ac$pe)",
+        if (variance == "n") {
+          c(
+            "# Gwet (2008), eqs. 43-46: the variance with n where irrCAC (eq. 39) has n - 1; its one-sided p as irrCAC's.",
+            "acSe <- ac$coeff.se * sqrt((nrow(ratings) - 1) / nrow(ratings))",
+            "acP <- 1 - pt(acValue / acSe, nrow(ratings) - 1)"
+          )
+        } else {
+          c("acSe <- ac$coeff.se", "acP <- ac$p.value")
+        },
+        sprintf("acVariance <- \"%s\"", variance),
         "# irrCAC's interval: the coefficient +- t(n - 1) standard errors, at most 1 (its standard error has 5 decimals).",
         sprintf("tq <- qt(1 - (1 - %s) / 2, nrow(ratings) - 1)", format(conf))
       )
@@ -157,7 +180,7 @@ ps_agreement <- function(req, type, export) {
       fleiss = c("fleiss", "conger", "data.frame(kappa = kappaJ, z = zJ, p = pJ)"),
       kripp = c("alpha", if (ps_kripp_boot(req) > 0) c("alphaCI", "below")),
       kendallw = c("w", "wt"),
-      gwet = c("ac", "acValue")
+      gwet = c("ac", "acValue", "acSe")
     )
     return(ps_script(title, packages, inputs, body, report))
   }
@@ -244,10 +267,11 @@ ps_gwet_result <- function(env) {
       value = value,
       pa = ac$pa,
       pe = ac$pe,
-      se = ac$coeff.se,
-      ciLow = value - env$tq * ac$coeff.se,
-      ciHigh = min(1, value + env$tq * ac$coeff.se),
-      p = ac$p.value,
+      se = env$acSe,
+      ciLow = value - env$tq * env$acSe,
+      ciHigh = min(1, value + env$tq * env$acSe),
+      p = env$acP,
+      variance = env$acVariance,
       ratings = ac$tot.obs
     )
   )

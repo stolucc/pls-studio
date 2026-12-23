@@ -13,6 +13,11 @@ export interface ResamplingOptions {
   permutation: boolean;
   /** Bootstrap and permutation resamples. */
   resamples: number;
+  /**
+   * The permutation p-value by enumerating every arrangement (Fisher; Pitman 1937; Siegel 1956) instead of Monte
+   * Carlo resamples: small samples, t-test card only. Absent: Monte Carlo.
+   */
+  exact?: boolean;
 }
 export const RESAMPLING_DEFAULTS: ResamplingOptions = {
   trimmed: false,
@@ -46,12 +51,16 @@ export interface TrimmedTest {
 export interface PermutationTest {
   z: number;
   p: number;
+  /** Exact test: the number of arrangements enumerated. */
+  arrangements?: number;
 }
 /** What R echoes of the options: the trimming, the resamples, the seed. */
 export interface ResamplingEcho {
   trim?: number;
   resamples: number;
   seed: number;
+  /** The permutation p-values are exact (every arrangement). */
+  exact?: boolean;
 }
 
 /** The request's `resampling` field: the options and the project's seed; nothing when none is on. */

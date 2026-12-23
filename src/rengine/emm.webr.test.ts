@@ -304,3 +304,58 @@ describe('marginal means after a multilevel regression (emmeans on lmer)', () =>
     }
   }, 600_000);
 });
+
+// Games & Howell (1976), Journal of Educational Statistics 1, 113–125, Tables IV–V: four groups with unequal n and
+// one variance of zero. Table IV gives only the means (to 2 decimals), variances and n; the data below reproduce all
+// of them exactly (integers, groups 2 and 4 shifted so their means are 29.86 and 32.86 as printed, which is what the
+// paper's arithmetic uses: 32.86 − 29.40 = 3.46). Table V's v statistics follow to every printed digit; its intervals
+// use integer df and tabled q, so they are compared to 0.01. Not reproduced: the one-way F the text gives, 376.86
+// (these data give 378.85; unrounded integer data 378.53).
+describe('Games & Howell (1976): the illustration of Table V', () => {
+  it('v statistics, Welch df and simultaneous 95% intervals of the six pairs', async () => {
+    const groups: number[][] = [
+      [29, 29, 29, 30, 30],
+      [29, 29, 30, 30, 30, 30, 31].map((x) => x + 0.06 / 21),
+      Array(10).fill(26),
+      [32, 32, 32, ...Array(10).fill(33), 34].map((x) => x + 0.04 / 14),
+    ];
+    const y = groups.flat();
+    const g = groups.flatMap((v, k) => v.map(() => k + 1));
+    const d: Dataset = {
+      names: ['y', 'g'],
+      cols: [Float64Array.from(y), Float64Array.from(g)],
+      categories: { g: ['1', '2', '3', '4'] },
+    };
+    const r = await anovaR(d, {
+      ...ANOVA,
+      dependent: 'y',
+      factors: ['g'],
+      emm: { ...EMM, posthoc: [['g']], gamesHowell: true },
+    });
+    const rows = r.emm!.gamesHowell[0].rows;
+    // [i, j, Ȳi − Ȳj, v, df (printed for 4 − 1 only: 6.937), lower, upper]
+    const table: [number, number, number, number, number | null, number, number][] = [
+      [4, 3, 6.86, 48.021, 13, 6.4408, 7.2792],
+      [4, 1, 3.46, 12.202, 6.937, 2.5196, 4.4004],
+      [2, 3, 3.86, 14.799, 6, 2.9563, 4.7637],
+      [4, 2, 3.0, 10.088, null, 2.0895, 3.9105],
+      [2, 1, 0.46, 1.286, null, -0.6355, 1.5555],
+      [1, 3, 3.4, 13.88, 4, 2.4023, 4.3977],
+    ];
+    for (const [i, j, diff, v, df, lo, hi] of table) {
+      // the app's rows run i − j with i < j: the paper's pair, or its reverse
+      const row = rows.find((x) => x.contrast === `${i} - ${j}` || x.contrast === `${j} - ${i}`)!;
+      const s = row.contrast === `${i} - ${j}` ? 1 : -1;
+      const tag = `${i} − ${j}`;
+      near(`difference ${tag}`, s * row.estimate, diff, 5e-3);
+      near(`v ${tag}`, s * row.t, v, 1e-3 * Math.max(1, v / 10));
+      if (df !== null) near(`df ${tag}`, row.df!, df, df === Math.round(df) ? 0.5 : 1e-3);
+      near(`lower ${tag}`, s > 0 ? row.lower : -row.upper, lo, 0.01);
+      near(`upper ${tag}`, s > 0 ? row.upper : -row.lower, hi, 0.01);
+    }
+    // only the 2 − 1 interval contains zero
+    expect(rows.filter((x) => x.lower < 0 && x.upper > 0).map((x) => x.contrast)).toEqual([
+      '1 - 2',
+    ]);
+  }, 600_000);
+});

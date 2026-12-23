@@ -52,7 +52,8 @@ const comparisonName = (m: string) => {
   return m;
 };
 
-function GoricaTables({ g, names }: { g: GoricaResult; names: string[] }) {
+export function GoricaTables({ g, names }: { g: GoricaResult; names: string[] }) {
+  const T = g.type === 'goric' ? 'GORIC' : 'GORICA';
   const label = (m: string) => {
     const i = /^H(\d+)$/.exec(m);
     if (i) return `${m}: ${names[Number(i[1]) - 1] ?? ''}`;
@@ -77,15 +78,19 @@ function GoricaTables({ g, names }: { g: GoricaResult; names: string[] }) {
   return (
     <>
       <Table
-        title="GORICA values and weights"
+        title={`${T} values and weights`}
         file="gorica"
-        columns={['Hypothesis', 'Log-likelihood', 'Penalty', 'GORICA', 'GORICA weight']}
+        columns={['Hypothesis', 'Log-likelihood', 'Penalty', T, `${T} weight`]}
         rows={rows}
-        note={`The GORICA (Altinisik et al. 2021) is −2 × (the log-likelihood of the estimates under the hypothesis’s constraints, from their asymptotic normal distribution) + 2 × the penalty, the hypothesis’s complexity (the expected number of distinct parameters under the constraints, from chi-bar-square level probabilities). Lower is better (bold); the weights are the relative support of each hypothesis in the set. ${comparisonNote}`}
+        note={`${
+          g.type === 'goric'
+            ? 'The GORIC (Kuiper, Hoijtink & Silvapulle 2011) is −2 × (the maximum log-likelihood of the model under the hypothesis’s constraints)'
+            : 'The GORICA (Altinisik et al. 2021) is −2 × (the log-likelihood of the estimates under the hypothesis’s constraints, from their asymptotic normal distribution)'
+        } + 2 × the penalty, the hypothesis’s complexity (the expected number of distinct parameters under the constraints, from chi-bar-square level probabilities). Lower is better (bold); the weights are the relative support of each hypothesis in the set. ${comparisonNote}`}
       />
       {g.models.length > 1 && (
         <Table
-          title="Ratios of the GORICA weights"
+          title={`Ratios of the ${T} weights`}
           file="gorica-ratios"
           columns={['', ...g.models.map(comparisonName)]}
           rows={g.models.map((m, i) => [
@@ -100,7 +105,16 @@ function GoricaTables({ g, names }: { g: GoricaResult; names: string[] }) {
 }
 
 /** bain's table and its Bayes factor matrix. */
-function BainTables({ b, names }: { b: BainResult; names: string[] }) {
+export function BainTables({
+  b,
+  names,
+  prior = `b = ${b.fraction} × the number of independent constraints / N`,
+}: {
+  b: BainResult;
+  names: string[];
+  /** How bain set the prior (the fraction of the data it uses). */
+  prior?: string;
+}) {
   const label = (r: string) => {
     const i = /^H(\d+)$/.exec(r);
     if (i) return `${r}: ${names[Number(i[1]) - 1] ?? ''}`;
@@ -135,7 +149,7 @@ function BainTables({ b, names }: { b: BainResult; names: string[] }) {
           'PMP c (with Hc)',
         ]}
         rows={rows}
-        note={`Approximate adjusted fractional Bayes factors (Gu, Mulder & Hoijtink 2018), b = ${b.fraction} × the number of independent constraints / N. Fit and complexity: the posterior and prior probability (or density, for equalities) of the constraints; BF vs unconstrained = fit / complexity; BF vs complement compares the hypothesis with every order it rules out (for a hypothesis with equalities it equals the BF vs unconstrained). Posterior model probabilities with equal prior probabilities: a among the hypotheses, b with the unconstrained hypothesis Hu added, c with Hc, the complement of their union. A BF above 3 is positive, above 20 strong evidence (Kass & Raftery 1995).`}
+        note={`Approximate adjusted fractional Bayes factors (Gu, Mulder & Hoijtink 2018), ${prior}. Fit and complexity: the posterior and prior probability (or density, for equalities) of the constraints; BF vs unconstrained = fit / complexity; BF vs complement compares the hypothesis with every order it rules out (for a hypothesis with equalities it equals the BF vs unconstrained). Posterior model probabilities with equal prior probabilities: a among the hypotheses, b with the unconstrained hypothesis Hu added, c with Hc, the complement of their union. A BF above 3 is positive, above 20 strong evidence (Kass & Raftery 1995).`}
       />
       {hs.length > 1 && (
         <Table

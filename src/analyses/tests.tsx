@@ -28,6 +28,7 @@ import type {
   KappaTable,
   LeveneCenter,
   PairedTests,
+  GwetCoefficient,
   GwetWeights,
   KrippLevel,
   ManovaInput,
@@ -544,7 +545,9 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
         set={(r) => set(withResampling(o, r))}
         offer={['trimmed', 'bootstrap', 'permutation']}
         labels={{ trimmed: TRIMMED_NAME[o.type] }}
-        hint="Trimmed means are robust to outliers and heavy tails (WRS2). The bootstrap interval is of the mean (difference); the permutation test needs no normality (coin)."
+        exactOption
+        title="Robust and resampling alternatives"
+        hint="Trimmed means are robust to outliers and heavy tails (WRS2); their tests are two-sided. The bootstrap interval is of the mean (difference). The permutation test needs no normality and follows the alternative above: Monte Carlo resamples (coin), or exact over every arrangement for small samples (up to 20 pairs, or 200 000 ways to split two groups)."
       />
     </fieldset>
   );
@@ -716,20 +719,36 @@ function TTestResamplingView({ r }: { r: TTestResult }) {
         <Table
           title="Permutation tests"
           file="ttest-permutation"
-          columns={['Variable', 'z', 'p (Monte Carlo)']}
+          columns={['Variable', 'z', e.exact ? 'p (exact)' : 'p (Monte Carlo)']}
           rows={perm.map((x): Row => {
             const p = x.resampling!.permutation!;
-            return [c(x.label), c(p.z), permP(p, e.resamples)];
+            return [c(x.label), c(p.z), e.exact ? pCell(p.p) : permP(p, e.resamples)];
           })}
-          note={resampleNote(
-            e,
-            r.type === 'independent'
-              ? 'coin::oneway_test, the group labels permuted (two-sided)'
-              : 'coin::symmetry_test, the signs of the differences flipped (two-sided)',
-          )}
+          note={permutationNote(r, e)}
         />
       )}
     </>
+  );
+}
+
+/** The note under the t-test card's permutation table: how the arrangements were made, how many, which side. */
+export function permutationNote(r: TTestResult, e: NonNullable<TTestResult['resampling']>): string {
+  const side =
+    r.alternative === 'two.sided'
+      ? 'two-sided'
+      : `one-sided (${r.alternative === 'greater' ? 'greater' : 'less'}, as the test above)`;
+  if (e.exact) {
+    const how =
+      r.type === 'independent'
+        ? 'Exact: every way of splitting the values into the two groups (Pitman 1937)'
+        : 'Exact: every sign pattern of the differences (Fisher)';
+    return `${how}, ${side}. z is the standardised sum (as coin’s).`;
+  }
+  return resampleNote(
+    e,
+    r.type === 'independent'
+      ? `coin::oneway_test, the group labels permuted (${side})`
+      : `coin::symmetry_test, the signs of the differences flipped (${side})`,
   );
 }
 
@@ -915,6 +934,28 @@ const T_NAME = {
   independent: 'Independent-samples t-test',
 } as const;
 
+/** What the t-test card's fingerprint is made of (besides its columns). */
+export function ttestFingerprintParts(o: TTestOptions, ctx: AnalysisCtx): (string | number)[] {
+  return [
+    o.type,
+    o.testValue,
+    o.alternative,
+    String(o.student),
+    String(o.welch),
+    String(o.rank),
+    ctx.settings.confidence,
+    // (only when chosen, so that cards from before these options keep their fingerprint)
+    ...(o.effectSizes ? ['es'] : []),
+    ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
+    ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
+    ...(o.rank && o.rankCi ? ['rankCi'] : []),
+    ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
+    // (the permutation test follows a one-sided alternative since 2026-12-23; such cards re-run)
+    ...(o.resampling?.permutation && o.alternative !== 'two.sided' ? ['permSide'] : []),
+    ...resamplingFingerprint(o.resampling, ctx.settings.seed),
+  ];
+}
+
 export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
   id: 'ttest',
   title: 't-tests',
@@ -998,23 +1039,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       return 'The lower equivalence bound must be below the upper one.';
     return missingColumns(ctx, ttestCols(o), 't-test');
   },
-  fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, ttestCols(o), [
-      o.type,
-      o.testValue,
-      o.alternative,
-      String(o.student),
-      String(o.welch),
-      String(o.rank),
-      ctx.settings.confidence,
-      // (only when chosen, so that cards from before these options keep their fingerprint)
-      ...(o.effectSizes ? ['es'] : []),
-      ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
-      ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
-      ...(o.rank && o.rankCi ? ['rankCi'] : []),
-      ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
-      ...resamplingFingerprint(o.resampling, ctx.settings.seed),
-    ]),
+  fingerprint: (o, ctx) => columnsFingerprint(ctx, ttestCols(o), ttestFingerprintParts(o, ctx)),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
   script: async (o, ctx) =>
     (await engine()).ttestScriptR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
@@ -2125,7 +2150,8 @@ function CorrelationForm({ options: o, set, ctx, disabled }: OptionsProps<Correl
             set={(r) => set(withResampling(o, r))}
             offer={o.method === 'kendall' ? ['bootstrap'] : ['bootstrap', 'permutation']}
             labels={{ bootstrap: 'Bootstrap intervals of each correlation' }}
-            hint="Bootstrap: the cases of each pair resampled (boot). Permutation: one variable’s values shuffled against the other’s (coin; Pearson: independence_test, Spearman: spearman_test)."
+            title="Robust and resampling alternatives"
+            hint="Bootstrap: the cases of each pair resampled (boot). Permutation: one variable’s values shuffled against the other’s (coin; Pearson: independence_test, Spearman: spearman_test), following the alternative above. Bootstrap intervals are two-sided."
           />
         </>
       )}
@@ -2191,7 +2217,10 @@ function CorrelationResamplingView({ r, sym }: { r: CorrelationResult; sym: stri
               permP(p.permutation, e.resamples),
             ],
           )}
-          note={resampleNote(e, `${test}, two-sided`)}
+          note={resampleNote(
+            e,
+            `${test}, ${r.alternative === 'two.sided' ? 'two-sided' : `one-sided (${r.alternative}, as the test above)`}`,
+          )}
         />
       )}
     </>
@@ -2367,6 +2396,8 @@ export const correlationAnalysis: AnalysisType<CorrelationOptions, CorrelationRe
       ...(exactRank(o) ? ['exact'] : []),
       ...(spearmanZ(o) ? ['spearmanZ'] : []),
       ...(corTost(o) ? [`tost:${o.tostBound ?? TOST_COR_BOUND}`] : []),
+      // (the permutation test follows a one-sided alternative since 2026-12-23; such cards re-run)
+      ...(o.resampling?.permutation && o.alternative !== 'two.sided' ? ['permSide'] : []),
       ...resamplingFingerprint(o.resampling, ctx.settings.seed),
     ]),
   run: async (o, ctx) => (await engine()).correlationR(rawData(ctx)!, corInput(o, ctx)),
@@ -3043,6 +3074,14 @@ const GWET_WEIGHT_OPTIONS: readonly (readonly [GwetWeights, string])[] = [
   ['ordinal', 'Ordinal'],
 ];
 const GWET_WEIGHTS = GWET_WEIGHT_OPTIONS.map(([id]) => id);
+/** irrCAC's chance-corrected coefficients (Gwet 2008 compares the four). */
+const GWET_COEFFICIENT_OPTIONS: readonly (readonly [GwetCoefficient, string])[] = [
+  ['ac', 'Gwet’s AC1 / AC2'],
+  ['conger', 'Cohen’s / Conger’s κ'],
+  ['fleiss', 'Scott’s π / Fleiss’ κ'],
+  ['bp', 'Brennan–Prediger (G-index)'],
+];
+export const GWET_COEFFICIENTS = GWET_COEFFICIENT_OPTIONS.map(([id]) => id);
 /** Krippendorff's alpha: bootstrap samples by default. */
 export const KRIPP_BOOTSTRAP = 1000;
 const REL_HINT = {
@@ -3438,6 +3477,35 @@ function ReliabilityForm({ options: o, set, ctx, disabled }: OptionsProps<Reliab
           hint="Unweighted: Gwet’s AC1, categories without order. Weighted: AC2, ordered categories where a near miss counts as partial agreement (irrCAC’s weights)."
         />
       )}
+      {o.type === 'gwet' && (
+        <Choice
+          label="Coefficient"
+          value={o.gwetCoefficient ?? 'ac'}
+          options={GWET_COEFFICIENT_OPTIONS}
+          onChange={(k) => {
+            const { gwetCoefficient: _k, ...rest } = o;
+            set(k === 'ac' ? rest : { ...rest, gwetCoefficient: k });
+          }}
+          hint="The chance-corrected coefficients Gwet (2008) compares, each with his standard error (irrCAC). With two raters Conger’s κ is Cohen’s and Fleiss’ κ is Scott’s π."
+        />
+      )}
+      {o.type === 'gwet' && (
+        <Choice
+          label="Variance"
+          value={o.gwetVariance ?? 'n1'}
+          options={
+            [
+              ['n1', 'n − 1 (Gwet 2008 eq. 39; irrCAC)'],
+              ['n', 'n (Gwet 2008 eqs. 43–46)'],
+            ] as const
+          }
+          onChange={(v) => {
+            const { gwetVariance: _v, ...rest } = o;
+            set(v === 'n' ? { ...rest, gwetVariance: 'n' } : rest);
+          }}
+          hint="Gwet’s general variance (eq. 39, as irrCAC) divides by n − 1; its two-rater form (eqs. 43–46), which his worked example uses, by n."
+        />
+      )}
     </fieldset>
   );
 }
@@ -3761,21 +3829,24 @@ function KendallTable({ r }: { r: ReliabilityResult }) {
 /** Gwet's AC1 or AC2 with irrCAC's standard error. */
 function GwetTable({ r }: { r: ReliabilityResult }) {
   const g = r.gwet!;
+  // irrCAC names Gwet's coefficients bare (AC1, AC2), the others with their authors
+  const name = g.name.startsWith('AC') ? `Gwet’s ${g.name}` : g.name;
   return (
     <Table
-      title={`Gwet’s ${g.name} (${g.weights}): ${r.raters} raters, ${r.n} subjects`}
+      title={`${name} (${g.weights}): ${r.raters} raters, ${r.n} subjects`}
       file="reliability-gwet"
       columns={['Coefficient', 'Estimate', 'SE', `${pct(r.confidence)} CI`, 'p (one-sided)']}
       rows={[
-        [c(`Gwet’s ${g.name}`), c(g.value), c(g.se), c(ci(g.ciLow, g.ciHigh)), pCell(g.p)],
+        [c(name), c(g.value), c(g.se), c(ci(g.ciLow, g.ciHigh)), pCell(g.p)],
         [c('Percent agreement'), c(g.pa), c(null), c(null), c(null)],
         [c('Chance agreement'), c(g.pe), c(null), c(null), c(null)],
       ]}
       note={
-        'Gwet’s coefficient corrects the agreement for chance like κ, but its chance agreement stays small ' +
-        'when one category dominates (κ’s paradox). SE: irrCAC’s, to five decimals; the interval is the ' +
-        'coefficient ± t(n − 1) SE, at most 1; p tests AC > 0 (one-sided), as irrCAC does. ' +
-        `${fmt(g.ratings, 0)} ratings; missing ratings are allowed. irrCAC::gwet.ac1.raw (Gwet 2014).`
+        'Gwet’s AC corrects the agreement for chance like κ, but its chance agreement stays small ' +
+        'when one category dominates (κ’s paradox). SE: Gwet’s linearisation (irrCAC, to five decimals' +
+        `${g.variance === 'n' ? '; with n, Gwet 2008 eqs. 43–46' : ''}); the interval is the ` +
+        'coefficient ± t(n − 1) SE, at most 1; p tests the coefficient > 0 (one-sided), as irrCAC does. ' +
+        `${fmt(g.ratings, 0)} ratings; missing ratings are allowed. irrCAC (Gwet 2014).`
       }
     />
   );
@@ -3833,6 +3904,8 @@ export const relInput = (
     krippLevel,
     bootstrap,
     gwetWeights,
+    gwetCoefficient,
+    gwetVariance,
     limitMultiplier,
     ...plain
   } = rest;
@@ -3858,6 +3931,10 @@ export const relInput = (
     ...bayesian,
     ...kripp,
     ...(o.type === 'gwet' && gwetWeights ? { gwetWeights } : {}),
+    ...(o.type === 'gwet' && gwetCoefficient && gwetCoefficient !== 'ac'
+      ? { gwetCoefficient }
+      : {}),
+    ...(o.type === 'gwet' && gwetVariance === 'n' ? { gwetVariance } : {}),
     ...(o.type === 'blandaltman' && limitMultiplier === 2 ? { limitMultiplier } : {}),
     confidence: ctx.settings.confidence,
     ...(o.type === 'kappa'
@@ -3876,6 +3953,9 @@ function parseKrippOptions(raw: Record<string, unknown>): Partial<ReliabilityOpt
   if (level !== 'nominal') out.krippLevel = level;
   const weights = oneOf(raw.gwetWeights, GWET_WEIGHTS, 'unweighted');
   if (weights !== 'unweighted') out.gwetWeights = weights;
+  const coefficient = oneOf(raw.gwetCoefficient, GWET_COEFFICIENTS, 'ac');
+  if (coefficient !== 'ac') out.gwetCoefficient = coefficient;
+  if (raw.gwetVariance === 'n') out.gwetVariance = 'n';
   if (raw.limitMultiplier === 2) out.limitMultiplier = 2;
   if (raw.bootstrap !== undefined) {
     out.bootstrap = clampStrict(raw.bootstrap, 0, 20000, KRIPP_BOOTSTRAP, true);
@@ -4001,7 +4081,9 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
       ...(o.type === 'kappa' ? kappaParts(o) : []),
       ...(o.type === 'scale' && o.bayes ? bayesParts(o, ctx.settings.seed) : []),
       ...(o.type === 'kripp' ? krippParts(o, ctx.settings.seed) : []),
-      ...(o.type === 'gwet' ? [o.gwetWeights ?? 'unweighted'] : []),
+      ...(o.type === 'gwet'
+        ? [o.gwetWeights ?? 'unweighted', o.gwetCoefficient ?? 'ac', o.gwetVariance ?? 'n1']
+        : []),
       ...(o.type === 'blandaltman' && o.limitMultiplier === 2 ? ['2sd'] : []),
     ]),
   run: async (o, ctx) => (await engine()).reliabilityR(rawData(ctx)!, relInput(o, ctx)),

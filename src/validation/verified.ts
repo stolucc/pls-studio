@@ -1600,6 +1600,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
   },
+  pcor: {
+    verified: [
+      {
+        citation:
+          'Kim (2015), CSAM 22(6), pp. 670–672 (ppcor’s own paper), the yeast-protein example printed there: every pair’s partial correlation given the other variables, and the semi-partial correlations in both directions, estimates, statistics and p values; Keith (2019), Appendix C, for chosen control variables (added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'pcor:spearman': {
+    verified: [
+      {
+        citation:
+          'Kim (2015), CSAM 22(6), pp. 670–672: the yeast-protein example (10 samples), Spearman partial correlations of all six pairs given the other two (e.g. hl, disp −.7647345, t −2.90715, p .02708081) and the semi-partial matrix (hl with disp adjusted −.4254609, p .2933025; disp with hl adjusted −.59319449) (added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'pcor:pearson': {
     verified: [
       {
@@ -1775,6 +1793,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'endo:het': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.4, dataHetIV, IIV(X2): coefficients (to the printed last digit: X1 is printed 1.3609 where REndo 2.5.0 gives 1.360965), SEs, t, the weak-instrument and Wu–Hausman tests with their df, the OLS estimate',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:liv': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.1, dataLatentIV: intercept and P with SEs, the mixture parameters pi1, pi2 and theta5–theta8, the OLS starting value of P',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'endo:heckman': {
     verified: [
       {
@@ -1836,6 +1872,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² on N (lavaan) here; Amos’s on N − 1 from the CB-SEM card’s “Also Amos’s CMIN”.',
   },
+  'model:cbsem:survey': {
+    verified: [
+      {
+        citation:
+          'Oberski (2014), Journal of Statistical Software 57(1), section 4.2 and Table 3: the ESS 2008 UK welfare-state factors (lavaan.survey’s ess4.gb; strata, primary sampling units and weights), every printed estimate and standard error of VAR(range), VAR(goals) and COV(range, goals) by naive ML, Taylor linearisation, the stratified jackknife, WLS and Yuan–Bentler WLS, and the chi-squares 483.564/379.983, 513.094/333.119 and the jackknife 332.248 (jackknife, WLS and Yuan–Bentler options added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Taylor linearisation or the stratified jackknife for the design variance; ML with design-based standard errors and the Satorra–Bentler test, or WLS with the inverse of Gamma (Oberski warns it is unstable); Gamma as estimated or smoothed by the model (Yuan & Bentler).',
+  },
   'model:cbsem:amosCmin': {
     verified: [
       {
@@ -1857,6 +1904,28 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'SEM with the members’ parameters held equal (Olsen & Kenny 2006; the default) or the multilevel model of the pairwise data.',
+  },
+  'apim:distinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 178 and Figure 7.3 (Amos), the 98 dating couples of Campbell et al. (2005; Kenny’s campbell.sav): actor and partner effects a1 .3845, p2 .1396 as the two-intercept model; the actor effects held equal .407, χ²(1) = 0.107; the partner effects held equal, χ²(1) = 7.311, p = .007 (Amos’s CMIN on N − 1; equal-actor and equal-partner tests added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'SEM with the dyad as the unit (the default), or the two-intercept multilevel model; χ² on N (lavaan) or N − 1 (Amos).',
+  },
+  'apim:mlm:distinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, Tables 7.6–7.7 (SAS PROC MIXED, TYPE=CSH, DDFM=SATTERTH), Campbell et al.’s 98 couples: the four effects, SEs and 95 df; Var .6503 and .4211, CSH correlation .6735; −2RLL 383.4; the averages .4079 (.07438, 128 df) and .3432 (.07692, 123 df) and half-differences −.0234 (.07241, 133 df, t −0.32) and .2036 (.07502, 127 df, t 2.71) of the gender-interaction form. Not reproduced: Table 7.6’s intercept and gender rows (3.6474, −.03541; the posted data give 3.6594, −.0325, as does the book’s own pooled regression) (option added 2026-12-23)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The two-intercept form (each member’s effects) or the gender-interaction form (averages and differences): the same fit, both shown.',
   },
   'ttest:trimmed': {
     verified: [
@@ -2257,7 +2326,7 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'Prediction interval: the app (metafor) uses μ ± z·√(τ² + SE²); Raudenbush prints μ ± 1.96τ and Higgins et al. (2009) use t with k − 2 df. Not offered as a choice yet. Mean differences: variance with separate group SDs only; Normand (1999) and Borenstein et al. (2009) also give the pooled-SD (equal variances) version (metafor vtype = "HO"). Proportions: no Freeman–Tukey transform (Miller 1978; Viechtbauer advises against it).',
+      'Prediction interval, offered as an option: metafor’s μ ± z·√(τ² + SE²) (default), Higgins et al. (2009) and Riley et al. (2011) with t on k − 2 df, or Raudenbush’s μ ± 1.96τ. Mean differences: variance with separate group SDs only; Normand (1999) and Borenstein et al. (2009) also give the pooled-SD (equal variances) version (metafor vtype = "HO"). Proportions: no Freeman–Tukey transform (Miller 1978; Viechtbauer advises against it).',
   },
   'meta:measure:GEN': {
     verified: [
@@ -2316,6 +2385,11 @@ export const VERIFIED: Record<string, Tick> = {
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: log odds ratios pooled with three τ² estimators, τ, μ and SE to 4 decimals',
         test: 'src/rengine/dersimonian.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 2 (Tables 14.4–14.6): Saint log OR −0.366, V 0.1851; fixed effect −0.7241 (−1.0257, −0.4226), OR limits 0.3586–0.6553, Q 10.5512; DerSimonian–Laird T² 0.1729, −0.5663, OR limits 0.3554–0.9065, p 0.0177, to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
     alternatives:
       'Pooling: inverse variance only. Not offered: Mantel–Haenszel (Rothman et al. 2008, ch. 15) and Peto’s odds ratio (Yusuf et al. 1985).',
@@ -2331,6 +2405,11 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.2323, μ = −0.3240, SE 0.1540',
         test: 'src/rengine/dersimonian.webr.test.ts',
+      },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14: T² by the method of moments for g, log odds ratios and Fisher’s z (0.0373, 0.1729, 0.0819) and the random-effects summaries of all three worked examples',
+        test: 'src/rengine/borenstein.webr.test.ts',
       },
     ],
   },
@@ -2439,6 +2518,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Not offered: V_D with the pooled SD (equal variances), which Borenstein et al. (2009) and Normand (1999) also give (metafor vtype = "HO").',
   },
+  'hypmeans:bain': {
+    verified: [
+      {
+        citation:
+          'Hoijtink, Mulder, van Lissa & Gu (2019), A tutorial on testing hypotheses using the Bayes factor, Psychological Methods 24(5), Tables 2–6, the Monin data (rebuilt from Table 1): H0 BF0u .001 and PMPb .001; Table 3 fit, complexity, BF, PMPa and PMPb of all four equality hypotheses, H1 (μ1 = μ2) BF 3.216, PMPb .754, Hu .235; Table 4 (two outliers) BF0u .921; Table 5 H2 BF.c .00147, H3 6.433, BF32 4378.36, PMPb H3 .769 (H1’s pure inequalities sampled: within bain’s seed-to-seed spread); Table 6 the fraction does not change H1, to the printed digits',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The fraction of the data for the prior: 1 (default, minimal training sample), 2 or 3 as the tutorial’s sensitivity check (Table 6); for hypotheses with equalities the Bayes factors depend on it. Each hypothesis is compared with the unconstrained hypothesis and its complement; bain’s pure-inequality parts are proportions of draws (seeded).',
+  },
   'meta:measure:SMD': {
     verified: [
       {
@@ -2446,9 +2536,211 @@ export const VERIFIED: Record<string, Tick> = {
           'Borenstein et al. (2009), ch. 4: Hedges’ g = J·d with the pooled within-group SD and J = 1 − 3/(4df − 1), three studies, to 1e-5 (the app uses the exact J)',
         test: 'src/rengine/borenstein.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 1 (Tables 14.1–14.3): Carroll g 0.0945, V 0.0329; fixed effect 0.4143 (0.2889, 0.5397), Z 6.4739, Q 12.0033; DerSimonian–Laird T² 0.0373, 0.3582 (0.1520, 0.5645), Z 3.4038, all to the book’s 4-decimal working (1e-3), with the book’s variance of g',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
     alternatives:
-      'The variance of g: the app uses Hedges (1982), 1/n1 + 1/n2 + g²/(2(n1 + n2)). Not offered: Borenstein et al. (2009) J²·V_d, RevMan’s version, Hedges’ (1983) unbiased variance (metafor vtype = "LS2", "LS3", "UB"). The variance itself is not yet verified against a printed source.',
+      'The variance of g, offered as an option: Hedges’ large-sample form 1/n1 + 1/n2 + g²/(2(n1 + n2)) (default, metafor) or Borenstein et al.’s J²·V_d (eq. 4.24, metafor vtype = "LS2"). Not offered: RevMan’s version and Hedges’ (1983) unbiased variance (vtype "LS3", "UB").',
+  },
+  'anova:gameshowell': {
+    verified: [
+      {
+        citation:
+          'Games & Howell (1976), Journal of Educational Statistics 1, Tables IV–V: four groups with unequal n and one zero variance (data reproducing Table IV exactly), the six pairs’ differences and v statistics to every printed digit, Welch df 6.937, simultaneous 95% intervals to 0.01 (the paper uses integer df and tabled q); the one interval containing zero',
+        test: 'src/rengine/emm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The app uses exact Welch df and the exact studentized-range quantile; the paper rounds df to an integer and reads q from a table.',
+  },
+  'meta:pi:riley': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 18 (pp. 130, 134, 137): the 95% prediction intervals of the three worked examples with t(4) = 2.7764, Hedges’ g (−0.2525, 0.9690), log odds ratio (−1.8977, 0.7651), Fisher’s z (−0.3396, 1.4051) and r (−0.3271, 0.8865), to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
+  },
+  'bttest:one': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, pp. 232–233: JZS Bayes factors (r = 1) of published t tests, B01 = 1.02 (t(79) = 2.24), 1.56 (t(79) = 2.03), 0.59 with r = 0.1, and 0.63 (t(47) = 2.39), to the printed two decimals, from data built to give each t',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior scale r is a setting (JASP’s default √2/2; Rouder et al.’s 1). The prior on δ is a setting: Cauchy (JZS; JASP, BayesFactor) or normal (Rouder et al.’s scaled-information prior, which BayesFactor does not provide; computed from its closed form).',
+  },
+  'reliability:gwet': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), AC1 94.08 (SE 2.30), to the printed two decimals (%), with the variance’s n (eqs. 43–46); irrCAC’s n − 1 (eq. 39) gives SE 2.31',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The variance’s divisor is a setting: n − 1 (Gwet’s general eq. 39, as irrCAC) or n (his two-rater eqs. 43–46, which his worked example uses).',
+  },
+  'reliability:gwet:conger': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), Cohen’s κ −2.34 (SE 1.23), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:fleiss': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), Scott’s π −2.88 (SE 1.09), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:bp': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), the G-index 88.80 (SE 4.11), to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  'reliability:gwet:variance:n': {
+    verified: [
+      {
+        citation:
+          'Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125 participants), all four standard errors, to the printed two decimals (%), with the variance’s n (eqs. 43–46)',
+        test: 'src/rengine/agreement.webr.test.ts',
+      },
+    ],
+  },
+  dominance: {
+    verified: [
+      {
+        citation:
+          'Azen & Budescu (2003), Psychological Methods 8, Tables 1–3: the hypothetical four-predictor example; the full R² .584, every general and conditional dominance value and β to the printed three decimals, and complete dominance as the text states (X1 over X2, X3, X4; the other pairs undetermined), from data with Table 1’s correlation matrix. β4 is 0.1295: the table prints 0.130',
+        test: 'src/rengine/dominance.webr.test.ts',
+      },
+    ],
+  },
+  'ttest:permutation': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Nonparametric Statistics for the Behavioral Sciences, ch. 5: the randomization test for matched pairs, differences +19, +27, −1, +6, +7, +13, −4, +3, two-sided p = 12/256 = .047; ch. 6: the randomization test for two independent samples on Pitman’s (1937) data, one-sided p = 3/126 = .024; the z statistics as coin’s exact tests',
+        test: 'src/rengine/robust.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The p-value by Monte Carlo resamples (coin, the default) or exactly, over every arrangement (Fisher; Pitman; Siegel), for small samples. Both follow the card’s alternative; the trimmed-means tests stay two-sided.',
+  },
+  bbinomial: {
+    verified: [
+      {
+        citation:
+          'Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 7.2: 9 of 10 questions correct, guessing (θ = 0.5) against a uniform Beta(1, 1) prior, BF = 0.107 (the closed form 110/1024)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior under H1 is a setting: a beta prior on θ (JASP; Lee & Wagenmakers use the uniform Beta(1, 1)) or BayesFactor’s logistic prior on the log odds.',
+  },
+  bcontingency: {
+    verified: [
+      {
+        citation:
+          'Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data for the Poisson, joint multinomial, independent multinomial (rows or columns fixed) and hypergeometric models, prior concentration a = 1 and 2, to the printed digits (which truncate: 506.874 is printed 506); the hypergeometric Bayes factor is sampled, within 2%',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+      {
+        citation:
+          'Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 9.1 and exercise 9.1.3: pledgers’ and non-pledgers’ condom use (424 of 777, 5416 of 9072), independent uniform priors on the two rates against one common rate, BF10 = 2.22 from the book’s closed form (“approximately 2”): the independent multinomial model with rows fixed, a = 1',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The sampling model is a setting: its Bayes factor depends on which margins the design fixed (Gûnel & Dickey). The paper also tabulates a = 0.8, which BayesFactor does not allow (a ≥ 1).',
+  },
+  bregression: {
+    verified: [
+      {
+        citation:
+          'Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression models of hominid cranial capacity (N = 175); 14 reproduce to the printed three digits, from data built with the printed R² (the paper’s data are not published). The fifteenth (parasite load alone) prints 1.28e8, but its printed R² .2221, which fits the other fourteen, gives 1.45e8',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior scale r on the slopes is a setting (BayesFactor’s default √2/4, “medium”; Rouder & Morey’s applet uses 1).',
+  },
+  'bcorrelation:prior:jzs': {
+    verified: [
+      {
+        citation:
+          'Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, pp. 1061–1062: meditation (r = −.36, n = 54, BF10 3.86) and Facebook (r = .48, n = 40, BF10 17.87); each printed Bayes factor lies between those at the ends of the rounding interval of the printed r (they come from the unrounded r: .3617 and .4844)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The prior on ρ is a setting: BayesFactor’s stretched beta (JASP; with a posterior of ρ) or the JZS prior on the standardised slope (Wetzels & Wagenmakers; a Bayes factor only). They give different Bayes factors for the same data.',
+  },
+  'bcorrelation:partial': {
+    verified: [
+      {
+        citation:
+          'Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, p. 1062: rapid resumption, partial correlation −.01 controlling for age, BF10 0.13, from the printed R² (.6084 and .6084408, n = 40)',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'With controls, the JZS Bayes factor depends on which variable is regressed (the later of each pair, as in the paper’s example).',
+  },
+  'bttest:prior:normal': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, p. 233: the unit-information Bayes factor of t(79) = 2.03 is B01 = 1.21, to the printed two decimals',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+  },
+  'bttest:paired': {
+    verified: [
+      {
+        citation:
+          'Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, pp. 232–233: the paired test is their one-sample test of the differences; t(79) = 2.24 gives B01 = 1.02, to two decimals',
+        test: 'src/rengine/bayes.webr.test.ts',
+      },
+    ],
+  },
+  'meta:smdvariance:LS2': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 1: the per-study variances (Carroll 0.0329) and every fixed- and random-effects summary of Tables 14.2–14.3 to 1e-3; the default variance differs (0.0334)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives: 'The app’s default is Hedges’ large-sample variance (metafor’s default).',
+  },
+  'meta:measure:ZCOR': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 14, dataset 3 (Tables 14.7–14.9): Fonda z 0.5493, V 0.0270; fixed effect z 0.3750 (0.2980, 0.4521), r 0.3584 (0.2895, 0.4236), Q 36.1437; DerSimonian–Laird T² 0.0819, r 0.4875 (0.2714, 0.6568), Z 4.10, to 1e-3',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
   },
   'model:cbsem:pooledWithin': {
     verified: [

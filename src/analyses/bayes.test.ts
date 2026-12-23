@@ -227,3 +227,67 @@ describe('Bayesian cards', () => {
     );
   });
 });
+
+describe('Bayesian t-test: the normal prior (Rouder et al. 2009)', () => {
+  const base = { ...bayesTtestAnalysis.defaults(ctx), vars: ['y'], group: 'g' };
+  it('is read from a file only as normal; anything else is the Cauchy', () => {
+    expect(bayesTtestAnalysis.parseOptions({ ...base, prior: 'normal' })?.prior).toBe('normal');
+    expect(bayesTtestAnalysis.parseOptions({ ...base, prior: 'gamma' })?.prior).toBeUndefined();
+    expect(bayesTtestAnalysis.parseOptions(base)?.prior).toBeUndefined();
+  });
+  it('is refused for one-sided tests and with the robustness or sequential checks', () => {
+    const n = { ...base, prior: 'normal' as const };
+    expect(bayesTtestAnalysis.blocked(n, ctx)).toBeNull();
+    expect(bayesTtestAnalysis.blocked({ ...n, alternative: 'greater' }, ctx)).toMatch(/two-sided/);
+    expect(bayesTtestAnalysis.blocked({ ...n, robustness: true }, ctx)).toMatch(/Cauchy/);
+    expect(bayesTtestAnalysis.blocked({ ...n, sequential: true }, ctx)).toMatch(/Cauchy/);
+  });
+  it('reruns when the prior changes', () => {
+    expect(bayesTtestAnalysis.fingerprint({ ...base, prior: 'normal' }, ctx)).not.toBe(
+      bayesTtestAnalysis.fingerprint(base, ctx),
+    );
+  });
+});
+
+describe('Bayesian correlation: the JZS prior and partial correlations (Wetzels & Wagenmakers 2012)', () => {
+  const base = { ...bayesCorrelationAnalysis.defaults(ctx), vars: ['y', 'x'] };
+  it('reads the prior and controls from a file only as JZS', () => {
+    const j = bayesCorrelationAnalysis.parseOptions({ ...base, prior: 'jzs', controls: ['g'] });
+    expect(j?.prior).toBe('jzs');
+    expect(j?.controls).toEqual(['g']);
+    const s = bayesCorrelationAnalysis.parseOptions({ ...base, prior: 'other', controls: ['g'] });
+    expect(s?.prior).toBeUndefined();
+    expect(s?.controls).toBeUndefined();
+  });
+  it('refuses one-sided JZS tests, the curve checks, and a control among the variables', () => {
+    const j = { ...base, prior: 'jzs' as const, controls: [] as string[] };
+    expect(bayesCorrelationAnalysis.blocked(j, ctx)).toBeNull();
+    expect(bayesCorrelationAnalysis.blocked({ ...j, alternative: 'greater' }, ctx)).toMatch(
+      /two-sided/,
+    );
+    expect(bayesCorrelationAnalysis.blocked({ ...j, robustness: true }, ctx)).toMatch(
+      /stretched beta/,
+    );
+    expect(bayesCorrelationAnalysis.blocked({ ...j, controls: ['x'] }, ctx)).toMatch(
+      /control variable/,
+    );
+  });
+  it('reruns when the prior or the controls change', () => {
+    const j = { ...base, prior: 'jzs' as const, controls: [] as string[] };
+    const f = (o: typeof j) => bayesCorrelationAnalysis.fingerprint(o, ctx);
+    expect(f(j)).not.toBe(bayesCorrelationAnalysis.fingerprint(base, ctx));
+    expect(f({ ...j, controls: ['g'] })).not.toBe(f(j));
+  });
+});
+
+describe('Bayesian contingency table', () => {
+  it('refuses a prior concentration below 1 (BayesFactor)', () => {
+    const o = { ...bayesContingencyAnalysis.defaults(ctx), rows: 'g', columns: 'h' };
+    expect(bayesContingencyAnalysis.blocked({ ...o, priorConcentration: 0.8 }, ctx)).toMatch(
+      /at least 1/,
+    );
+    expect(bayesContingencyAnalysis.blocked({ ...o, priorConcentration: 1 }, ctx)).not.toMatch(
+      /at least 1/,
+    );
+  });
+});

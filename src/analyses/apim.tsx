@@ -11,6 +11,7 @@ import type {
   ApimEstimation,
   ApimInput,
   ApimMlm,
+  ApimMlmDist,
   ApimMlmEstimate,
   ApimResult,
   Dyads,
@@ -45,11 +46,16 @@ export interface ApimOptions {
 }
 
 /** The statistically distinct modes (validation/cards.ts). */
-export const APIM_MODES = ['distinguishable', 'indistinguishable', 'mlm'] as const;
+export const APIM_MODES = [
+  'distinguishable',
+  'indistinguishable',
+  'mlm',
+  'mlm:distinguishable',
+] as const;
 const DYAD_IDS: readonly Dyads[] = ['distinguishable', 'indistinguishable'];
 const ESTIMATION = [
   ['sem', 'SEM (lavaan)'],
-  ['mlm', 'Multilevel (compound symmetry, REML)'],
+  ['mlm', 'Multilevel (REML)'],
 ] as const;
 const DYADS = [
   ['distinguishable', 'Distinguishable'],
@@ -61,8 +67,6 @@ const columnsOf = (o: ApimOptions) => [...o.x1, ...o.x2, ...o.y1, ...o.y2];
 /** Why the multilevel estimation cannot run with these options, or null. */
 function mlmError(o: ApimOptions, ctx: Pick<AnalysisCtx, 'settings'>): string | null {
   if (o.estimation !== 'mlm') return null;
-  if (o.dyads !== 'indistinguishable')
-    return 'The multilevel APIM is for indistinguishable dyads: choose SEM for distinguishable dyads.';
   if ([o.x1, o.x2, o.y1, o.y2].some((v) => v.length > 1))
     return 'The multilevel APIM takes observed X and Y (one column each): choose SEM for latent variables.';
   if (ctx.settings.missing === 'fiml')
@@ -177,8 +181,80 @@ function MlmView({ r, m }: { r: ApimResult; m: ApimMlm }) {
   );
 }
 
+const CONTRAST_NAMES: Record<string, string> = {
+  actor_average: 'Actor, average of the members (a1 + a2) / 2',
+  partner_average: 'Partner, average of the members (p1 + p2) / 2',
+  actor_difference: 'Actor difference a1 − a2',
+  partner_difference: 'Partner difference p1 − p2',
+  intercept_difference: 'Intercept difference (member 1 − member 2)',
+};
+
+function MlmDistView({ r, m }: { r: ApimResult; m: ApimMlmDist }) {
+  const pct = Math.round(r.level * 100);
+  const ci = (lo: number | null, hi: number | null) =>
+    c(lo === null || hi === null ? null : `[${fmt(lo, 3)}, ${fmt(hi, 3)}]`);
+  const row = (e: ApimMlmEstimate, name: string): Row => [
+    c(name),
+    c(e.est),
+    c(e.se),
+    c(e.df, '', 2),
+    c(e.t, undefined, 2),
+    pCell(e.p),
+    ci(e.low, e.high),
+  ];
+  const columns = ['Effect', 'Estimate', 'Std. error', 'df', 't', 'p', `${pct}% CI`];
+  return (
+    <div className="tables">
+      <Table
+        title="Actor and partner effects (distinguishable dyads, multilevel)"
+        file="apim-mlm-dist-effects"
+        columns={columns}
+        rows={[
+          row(m.intercept1, 'Intercept, member 1'),
+          row(m.intercept2, 'Intercept, member 2'),
+          ...m.effects.map((e) => row(e, EFFECT_NAMES[e.label] ?? e.label)),
+        ]}
+        note={`N = ${r.n} dyads, ${2 * r.n} persons. The two-intercept model (Kenny et al. 2006, pp. 176–177): each member their own intercept, actor and partner effect; the errors by heterogeneous compound symmetry (each member’s own variance, and their covariance; SAS’s TYPE=CSH, SPSS’s COVTYPE(CSH)), by REML (nlme’s gls); t tests on Satterthwaite’s degrees of freedom.`}
+      />
+      <Table
+        title="Do the members differ? Averages and differences of their effects"
+        file="apim-mlm-dist-contrasts"
+        columns={columns}
+        rows={m.contrasts.map((e) => row(e, CONTRAST_NAMES[e.label] ?? e.label))}
+        note="The same fit. The gender-interaction form (Kenny et al.’s Table 7.6, the distinguishing variable coded +1/−1) has the averages as its main effects and half the differences as its interactions: the same t tests. Each contrast has its own Satterthwaite degrees of freedom."
+      />
+      <Table
+        title="k: partner relative to actor effect"
+        file="apim-mlm-dist-k"
+        columns={['Ratio', 'k', 'Std. error', `${pct}% CI (delta)`]}
+        rows={[
+          [c(EFFECT_NAMES.k1), c(m.k1.est), c(m.k1.se), ci(m.k1.low, m.k1.high)],
+          [c(EFFECT_NAMES.k2), c(m.k2.est), c(m.k2.se), ci(m.k2.low, m.k2.high)],
+        ]}
+        note="Kenny & Ledermann (2010): k = 1 a couple pattern, k = 0 actor-only, k = −1 a contrast pattern. The delta-method interval assumes k is normally distributed, which a ratio rarely is: the SEM estimation offers a percentile bootstrap."
+      />
+      <Table
+        title="Covariance parameters"
+        file="apim-mlm-dist-covariance"
+        columns={['Parameter', 'Estimate']}
+        rows={[
+          [c('Error variance, member 1'), c(m.variance1)],
+          [c('Error variance, member 2'), c(m.variance2)],
+          [c('Error covariance'), c(m.covariance)],
+          [c('Error correlation (CSH’s correlation parameter)'), c(m.correlation)],
+          [c('Pseudo R², member 1'), c(m.pseudoR2[0])],
+          [c('Pseudo R², member 2'), c(m.pseudoR2[1])],
+          [c('−2 REML log-likelihood'), c(m.remlDeviance, undefined, 2)],
+        ]}
+        note={`The error correlation is the members’ nonindependence after the predictors. Pseudo R²: each member’s error variance against the model without the predictors. The −2 REML log-likelihood depends on how the fixed effects are coded (Kenny et al.’s Tables 7.6 and 7.7 differ in it for the same fit). nlme ${r.engine.version}.`}
+      />
+    </div>
+  );
+}
+
 function ApimView({ r }: { r: ApimResult }) {
   if (r.mlm) return <MlmView r={r} m={r.mlm} />;
+  if (r.mlmDist) return <MlmDistView r={r} m={r.mlmDist} />;
   const pct = Math.round(r.level * 100);
   const boot = r.boot > 0;
   const estCols = [
@@ -258,6 +334,36 @@ function ApimView({ r }: { r: ApimResult }) {
         ]}
         note={`The LR test of the model with the actor and partner effects held equal (k = 1, a couple pattern) against the model reported (Kenny et al. 2006, p. 169)${r.equalTest.scaled ? '; MLR: the Satorra–Bentler (2001) scaled difference' : ''}.`}
       />
+      {r.memberTests && (
+        <Table
+          title="Do the members differ? Their actor effects, and their partner effects"
+          file="apim-member-tests"
+          columns={[
+            'Held equal',
+            'Common estimate',
+            r.memberTests.actors.scaled ? 'χ² difference (scaled)' : 'χ² difference',
+            'df',
+            'p',
+          ]}
+          rows={[
+            [
+              c('a1 = a2'),
+              c(r.memberTests.actors.common),
+              c(r.memberTests.actors.chisqDiff, undefined, 3),
+              c(r.memberTests.actors.dfDiff, undefined, 0),
+              pCell(r.memberTests.actors.p),
+            ],
+            [
+              c('p1 = p2'),
+              c(r.memberTests.partners.common),
+              c(r.memberTests.partners.chisqDiff, undefined, 3),
+              c(r.memberTests.partners.dfDiff, undefined, 0),
+              pCell(r.memberTests.partners.p),
+            ],
+          ]}
+          note={`Each effect held equal across the members in turn, the LR test against the model reported (Kenny et al. 2006, p. 178)${r.memberTests.actors.scaled ? '; MLR: the Satorra–Bentler (2001) scaled difference' : ''}. A significant test: the members differ in that effect.`}
+        />
+      )}
       <Table
         title="Nonindependence"
         file="apim-nonindependence"
@@ -394,19 +500,21 @@ function ApimOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<ApimOp
         onChange={(dyads) => set({ ...o, dyads })}
         hint="Distinguishable: the members differ by a role (gender, parent and child). Indistinguishable: they do not (same-sex couples, twins, roommates); the test of distinguishability shows which the data support."
       />
-      {o.dyads === 'indistinguishable' && (
-        <Choice
-          label="Estimation"
-          value={o.estimation}
-          options={ESTIMATION}
-          onChange={(estimation) => set({ ...o, estimation })}
-          hint={
-            o.estimation === 'mlm'
+      <Choice
+        label="Estimation"
+        value={o.estimation}
+        options={ESTIMATION}
+        onChange={(estimation) => set({ ...o, estimation })}
+        hint={
+          o.estimation === 'mlm'
+            ? o.dyads === 'indistinguishable'
               ? 'The multilevel model Kenny et al. (2006) recommend for indistinguishable dyads: observed X and Y, the complete dyads; t tests on Satterthwaite’s degrees of freedom.'
-              : 'SEM with the members’ parameters held equal (Olsen & Kenny 2006): latent variables, FIML and bootstrap intervals.'
-          }
-        />
-      )}
+              : 'The two-intercept multilevel model (Kenny et al. 2006, pp. 173–177): each member’s own variance (heterogeneous compound symmetry), observed X and Y, the complete dyads; t tests on Satterthwaite’s degrees of freedom.'
+            : o.dyads === 'indistinguishable'
+              ? 'SEM with the members’ parameters held equal (Olsen & Kenny 2006): latent variables, FIML and bootstrap intervals.'
+              : 'SEM with the dyad as the unit (Kenny et al. 2006, p. 178): latent variables, FIML and bootstrap intervals.'
+        }
+      />
       <label className="check">
         <input
           type="checkbox"

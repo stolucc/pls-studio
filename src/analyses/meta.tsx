@@ -18,6 +18,8 @@ import {
   type MetaSjStart,
   type MetaInput,
   type MetaSeType,
+  type MetaPredictionInterval,
+  type MetaSmdVariance,
   type MetaTrimfillEstimator,
   type MetaMeasure,
   type MetaMethod,
@@ -65,6 +67,10 @@ export interface MetaOptions {
   eggerModel: MetaEggerModel;
   /** Trim-and-fill's estimator of the number of missing studies (Duval & Tweedie 2000). */
   trimfillEstimator: MetaTrimfillEstimator;
+  /** SMD: Hedges' large-sample variance of g (metafor) or J²·V_d (Borenstein et al.). */
+  smdVariance: MetaSmdVariance;
+  /** Two-level random effects: metafor's prediction interval or Riley et al.'s (t, k − 2 df). */
+  predictionInterval: MetaPredictionInterval;
   influence: boolean;
 }
 type Result = MetaResult & { input: MetaInput };
@@ -90,6 +96,9 @@ export const META_MODES = [
   'hetci:SATT',
   'hetci:SJ',
   'sjstart:HE',
+  'smdvariance:LS2',
+  'pi:riley',
+  'pi:simple',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -163,6 +172,19 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           />
         ))}
       </div>
+      {o.measure === 'SMD' && (
+        <Choice
+          label="Variance of Hedges’ g"
+          value={o.smdVariance}
+          onChange={(smdVariance) => set({ ...o, smdVariance })}
+          options={
+            [
+              ['LS', 'Large-sample, 1/n₁ + 1/n₂ + g²/(2N) (Hedges 1981; metafor)'],
+              ['LS2', 'J² × variance of d (Borenstein et al. 2009, eq. 4.24)'],
+            ] as const
+          }
+        />
+      )}
       {o.measure === 'GEN' && (
         <Choice
           label="The effect sizes are"
@@ -258,6 +280,20 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
             <option value="SJ">Sidik &amp; Jonkman (2005; the SJ estimator)</option>
           </select>
         </div>
+      )}
+      {twoLevel && o.method !== 'FE' && (
+        <Choice
+          label="Prediction interval"
+          value={o.predictionInterval}
+          onChange={(predictionInterval) => set({ ...o, predictionInterval })}
+          options={
+            [
+              ['default', 'Normal quantile (metafor)'],
+              ['riley', 't with k − 2 df (Higgins et al. 2009; Riley et al. 2011)'],
+              ['simple', 'μ ± z·τ, the true effects only (Raudenbush 2009)'],
+            ] as const
+          }
+        />
       )}
       {twoLevel && (
         <label className="check">
@@ -559,7 +595,11 @@ function MetaView({ r }: { r: Result }) {
   if (p) {
     items.push(['Pooled estimate', fmt(p.est)]);
     items.push([`${pct}% CI`, ci(p.ciLow, p.ciHigh)]);
-    if (r.method !== 'FE') items.push([`${pct}% prediction interval`, ci(p.piLow, p.piHigh)]);
+    if (r.method !== 'FE')
+      items.push([
+        `${pct}% prediction interval${r.predictionInterval === 'riley' ? ' (t, k − 2 df)' : r.predictionInterval === 'simple' ? ' (μ ± z·τ)' : ''}`,
+        ci(p.piLow, p.piHigh),
+      ]);
     if (back) items.push(['Back-transformed', `${fmt(back.est)} ${ci(back.ciLow, back.ciHigh)}`]);
   }
   if (!r.threeLevel && typeof r.heterogeneity.I2 === 'number') {
@@ -669,6 +709,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     bias: true,
     eggerModel: 'rma',
     trimfillEstimator: 'L0',
+    smdVariance: 'LS',
+    predictionInterval: 'default',
     influence: false,
   }),
   parseOptions: (raw) => {
@@ -700,6 +742,12 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
       trimfillEstimator: oneOf(raw.trimfillEstimator, ['L0', 'R0', 'Q0'] as const, 'L0'),
+      smdVariance: oneOf(raw.smdVariance, ['LS', 'LS2'] as const, 'LS'),
+      predictionInterval: oneOf(
+        raw.predictionInterval,
+        ['default', 'riley', 'simple'] as const,
+        'default',
+      ),
       influence: flag(raw.influence),
     };
   },

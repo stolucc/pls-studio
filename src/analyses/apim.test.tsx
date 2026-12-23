@@ -118,14 +118,17 @@ describe('the APIM card', () => {
     expect(ap.summary({ ...O, bootstrap: true })).toBe('distinguishable dyads, bootstrap');
   });
 
-  it('runs the multilevel estimation for indistinguishable dyads with observed X and Y only', () => {
+  it('runs the multilevel estimation for either kind of dyads with observed X and Y only', () => {
     const m = { ...O, dyads: 'indistinguishable' as const, estimation: 'mlm' as const };
     expect(ap.blocked(m, ctx())).toBeNull();
     expect(apimInput(m, ctx()).estimation).toBe('mlm');
     expect(apimInput({ ...O, dyads: 'indistinguishable' }, ctx()).estimation).toBeUndefined();
-    expect(ap.blocked({ ...m, dyads: 'distinguishable' }, ctx())).toMatch(
-      /for indistinguishable dyads/,
-    );
+    // Distinguishable dyads too (the two-intercept model with heterogeneous compound symmetry)
+    expect(ap.blocked({ ...m, dyads: 'distinguishable' }, ctx())).toBeNull();
+    expect(apimInput({ ...m, dyads: 'distinguishable' }, ctx())).toMatchObject({
+      dyads: 'distinguishable',
+      estimation: 'mlm',
+    });
     expect(
       ap.blocked({ ...m, x1: ['x1', 'y1'], x2: ['x2', 'y2'], y1: ['a'], y2: ['b'] }, ctx()),
     ).toMatch(/observed X and Y/);
@@ -193,6 +196,71 @@ describe('the APIM card', () => {
     ])
       expect(t, s).toContain(s);
     expect(t).not.toContain('Test of distinguishability');
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it('shows the distinguishable multilevel effects, the members’ differences and their variances', () => {
+    const fx = (label: string, v: number) => ({
+      label,
+      est: v,
+      se: 0.1,
+      df: 127.4,
+      t: v / 0.1,
+      p: 0.01,
+      low: v - 0.2,
+      high: v + 0.2,
+    });
+    const nofit = { chisq: null, df: null, pvalue: null, cfi: null, rmsea: null, srmr: null };
+    const r: ApimResult = {
+      n: 98,
+      dyads: 'distinguishable',
+      estimation: 'mlm',
+      mlmDist: {
+        intercept1: fx('intercept1', 3.63),
+        intercept2: fx('intercept2', 3.69),
+        effects: [fx('a1', 0.3845), fx('a2', 0.4313), fx('p1', 0.5469), fx('p2', 0.1396)],
+        contrasts: [fx('actor_difference', -0.0468), fx('partner_difference', 0.4073)],
+        k1: { est: 1.42, se: 0.4, low: 0.6, high: 2.2 },
+        k2: { est: 0.32, se: 0.3, low: -0.3, high: 0.9 },
+        variance1: 0.4211,
+        variance2: 0.6503,
+        covariance: 0.3524,
+        correlation: 0.6735,
+        pseudoR2: [0.2, 0.15],
+        remlDeviance: 383.44,
+      },
+      latent: { x: false, y: false },
+      effects: [],
+      k: [],
+      xCor: { est: null, se: null, p: null, std: null },
+      yCor: { est: null, se: null, p: null, std: null },
+      fit: nofit,
+      distFit: nofit,
+      indistFit: nofit,
+      test: { chisqDiff: null, dfDiff: null, p: null, scaled: false },
+      equalTest: { chisqDiff: null, dfDiff: null, p: null, scaled: false },
+      level: 0.95,
+      boot: 0,
+      warnings: [],
+      engine: { package: 'nlme', version: '3.1-168' },
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => root.render(<ap.View result={r} options={O} current />));
+    const t = host.textContent!;
+    for (const s of [
+      'Actor and partner effects (distinguishable dyads, multilevel)',
+      'heterogeneous compound symmetry',
+      'Intercept, member 2',
+      'Partner difference p1 − p2',
+      '127.40',
+      'Error correlation',
+      '0.673',
+      '196 persons',
+    ])
+      expect(t, s).toContain(s);
     act(() => root.unmount());
     host.remove();
   });

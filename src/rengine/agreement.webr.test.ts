@@ -160,3 +160,40 @@ describe('Gwet’s AC1 and AC2 (irrCAC)', () => {
     }
   }, 600_000);
 });
+
+// Gwet (2008), British Journal of Mathematical and Statistical Psychology 61, p. 44: Table 3 (two raters, 125
+// participants: 118 agree +, 0 agree −, 5 and 2 disagree), the four coefficients and their standard errors (%).
+describe('Gwet (2008): AC1, κ, π and the G-index of Table 3', () => {
+  const table3: Dataset = {
+    names: ['A', 'B'],
+    cols: [
+      Float64Array.from([...Array(118).fill(1), ...Array(5).fill(1), ...Array(2).fill(2)]),
+      Float64Array.from([...Array(118).fill(1), ...Array(5).fill(2), ...Array(2).fill(1)]),
+    ],
+  };
+  const printed = [
+    ['ac', 94.08, 2.3],
+    ['conger', -2.34, 1.23],
+    ['fleiss', -2.88, 1.09],
+    ['bp', 88.8, 4.11],
+  ] as const;
+  it('every estimate and standard error to the printed digits, with the variance’s n (eqs. 43–46)', async () => {
+    for (const [coefficient, est, se] of printed) {
+      const r = await reliabilityR(table3, {
+        type: 'gwet',
+        vars: ['A', 'B'],
+        confidence: 0.95,
+        ...(coefficient === 'ac' ? {} : { gwetCoefficient: coefficient }),
+        gwetVariance: 'n',
+      });
+      const g = r.gwet!;
+      near(`${coefficient}: estimate (%)`, 100 * g.value, est, 0.005);
+      near(`${coefficient}: SE (%)`, 100 * g.se, se, 0.005);
+      if (g.variance !== 'n') throw new Error(`${coefficient}: variance ${g.variance}`);
+    }
+  }, 600_000);
+  it('irrCAC’s n − 1 (eq. 39) by default: the standard error larger by √(n/(n − 1))', async () => {
+    const r = await reliabilityR(table3, { type: 'gwet', vars: ['A', 'B'], confidence: 0.95 });
+    near('AC1 SE, n − 1', r.gwet!.se, 0.02306, 1e-9);
+  }, 600_000);
+});

@@ -175,11 +175,22 @@ describe('the APIM (lavaan)', () => {
     expect(script).toContain('correlation = corCompSymm(form = ~ 1 | dyad)');
   }, 600_000);
 
-  it('the multilevel estimation refuses distinguishable dyads, latent variables and FIML', async () => {
+  it('the multilevel estimation takes distinguishable dyads (the SEM’s effects) and refuses latent variables and FIML', async () => {
     const mlm = { ...OBSERVED, dyads: 'indistinguishable' as const, estimation: 'mlm' as const };
-    await expect(
-      apimR(withMeans(commitment()), { ...mlm, dyads: 'distinguishable' }),
-    ).rejects.toThrow(/for indistinguishable dyads/);
+    // Distinguishable: the two-intercept model with heterogeneous compound symmetry. Each member's equation has
+    // the same regressors, so its GLS effects are the SEM's (equation-by-equation OLS = SUR = ML here).
+    const data = withMeans(commitment());
+    const dist = await apimR(data, { ...mlm, dyads: 'distinguishable' });
+    const sem = await apimR(data, { ...OBSERVED, dyads: 'distinguishable' });
+    expect(dist.mlmDist!.effects.map((e) => e.label)).toEqual(['a1', 'a2', 'p1', 'p2']);
+    for (const e of dist.mlmDist!.effects) {
+      const s = sem.effects.find((x) => x.label === e.label)!;
+      expect(e.est!, e.label).toBeCloseTo(s.est!, 6);
+    }
+    expect(sem.memberTests!.actors.dfDiff).toBe(1);
+    expect(sem.memberTests!.partners.dfDiff).toBe(1);
+    const script = await apimScriptR(data, { ...mlm, dyads: 'distinguishable' });
+    expect(script).toContain('weights = varIdent(form = ~ 1 | member)');
     await expect(
       apimR(commitment(), { ...LATENT, dyads: 'indistinguishable', estimation: 'mlm' }),
     ).rejects.toThrow(/observed X and Y/);

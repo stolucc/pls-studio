@@ -229,6 +229,16 @@ ps_apim <- function(req_json, export = FALSE) {
       )
     ),
     "equal_effects <- lavTestLRT(fit_equal, fit)",
+    if (dist) {
+      c(
+        "# Do the members' actor effects differ, and their partner effects (Kenny et al. 2006, p. 178)? Each held",
+        "# equal across the members in turn, with the LR test against the reported model",
+        call("fit_equal_actors", "paste(apim_dist, \"a1 == a2\", sep = \"\\n\")"),
+        "equal_actors <- lavTestLRT(fit_equal_actors, fit)",
+        call("fit_equal_partners", "paste(apim_dist, \"p1 == p2\", sep = \"\\n\")"),
+        "equal_partners <- lavTestLRT(fit_equal_partners, fit)"
+      )
+    },
     sprintf("estimates <- parameterEstimates(fit, standardized = TRUE, level = %s)", format(level)),
     boot_lines
   )
@@ -240,6 +250,7 @@ ps_apim <- function(req_json, export = FALSE) {
     )
     report <- c(
       "summary(fit, fit.measures = TRUE, standardized = TRUE)", "distinguishability", "equal_effects",
+      if (dist) c("equal_actors", "equal_partners"),
       if (B > 0) "subset(boot_ci, op %in% c(\"~\", \":=\"))"
     )
     return(ps_script(title, "lavaan", inputs, body, report))
@@ -276,6 +287,23 @@ ps_apim <- function(req_json, export = FALSE) {
       p = unname(env$equal_effects[["Pr(>Chisq)"]][2]),
       scaled = scaled
     ),
+    memberTests = if (dist) {
+      member_test <- function(lrt, constrained, label) {
+        pe_c <- lavaan::parameterEstimates(constrained)
+        list(
+          chisqDiff = unname(lrt[["Chisq diff"]][2]),
+          dfDiff = unname(lrt[["Df diff"]][2]),
+          p = unname(lrt[["Pr(>Chisq)"]][2]),
+          # the common effect when they are held equal
+          common = pe_c$est[which(pe_c$label == label & pe_c$op == "~")[1]],
+          scaled = scaled
+        )
+      }
+      list(
+        actors = member_test(env$equal_actors, env$fit_equal_actors, "a1"),
+        partners = member_test(env$equal_partners, env$fit_equal_partners, "p1")
+      )
+    },
     level = level, boot = B, warnings = env$.warnings, engine = ps_engine("lavaan")
   ))
 }
@@ -287,8 +315,12 @@ ps_apim <- function(req_json, export = FALSE) {
 # negative covariance). The tests of the fixed effects use Satterthwaite's degrees of freedom (SAS's DDFM=SATTERTH,
 # SPSS's MIXED): df = 2 Var(b)^2 / Var(Var(b)), Var(Var(b)) by the delta method from the REML information of the two
 # covariance parameters. Pseudo R² = 1 - (CS + residual) / (CS' + residual') of the model without the predictors.
+#
+# Distinguishable dyads (pp. 173-177): the two-intercept model, each member's own intercept, actor and partner
+# effect, the errors by heterogeneous compound symmetry (each member's own variance and their covariance; SAS's
+# TYPE=CSH, SPSS's COVTYPE(CSH)), by REML. The members' differences and averages (the gender-interaction model's
+# terms, Table 7.6) are contrasts of the same fit, each with its own Satterthwaite degrees of freedom.
 ps_apim_mlm <- function(req, cols, dist, export) {
-  if (dist) stop("The multilevel APIM is for indistinguishable dyads: choose SEM for distinguishable dyads.")
   if (any(lengths(cols) != 1)) stop("The multilevel APIM takes observed X and Y (one column each): choose SEM for latent variables.")
   if (!identical(req$missing, "casewise")) {
     stop("The multilevel APIM uses the complete dyads: choose casewise deletion, or SEM for FIML.")
@@ -308,23 +340,49 @@ ps_apim_mlm <- function(req, cols, dist, export) {
       v$y1, v$y2, v$x1, v$x2, v$x2, v$x1
     ),
     "pairs <- pairs[order(pairs$dyad, pairs$member), ]",
-    "# Compound symmetry within the dyad, REML (as SAS's PROC MIXED with TYPE=CS and SPSS's MIXED with COVTYPE(CS))",
-    "fit <- gls(y ~ actor + partner, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")",
-    "fit0 <- gls(y ~ 1, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")",
-    "# The REML log-likelihood of a dyad's variance and covariance theta = (v, cv), for the design matrix X: gls's",
-    "# estimates polished on it (gls stops at a looser tolerance), the fixed effects their GLS estimates at theta",
+    if (dist) {
+      c(
+        "pairs$member <- factor(pairs$member)",
+        "# Heterogeneous compound symmetry within the dyad (each member's own variance), REML (as SAS's PROC MIXED",
+        "# with TYPE=CSH and SPSS's MIXED with COVTYPE(CSH)): the two-intercept model",
+        "fit <- gls(y ~ 0 + member + actor:member + partner:member, correlation = corCompSymm(form = ~ 1 | dyad), weights = varIdent(form = ~ 1 | member), data = pairs, method = \"REML\")",
+        "fit0 <- gls(y ~ 0 + member, correlation = corCompSymm(form = ~ 1 | dyad), weights = varIdent(form = ~ 1 | member), data = pairs, method = \"REML\")"
+      )
+    } else {
+      c(
+        "# Compound symmetry within the dyad, REML (as SAS's PROC MIXED with TYPE=CS and SPSS's MIXED with COVTYPE(CS))",
+        "fit <- gls(y ~ actor + partner, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")",
+        "fit0 <- gls(y ~ 1, correlation = corCompSymm(form = ~ 1 | dyad), data = pairs, method = \"REML\")"
+      )
+    },
+    if (dist) {
+      c(
+        "# The REML log-likelihood of a dyad's covariance matrix, theta = (v1, v2, cv): the members' variances and",
+        "# their covariance, for the design matrix X: gls's estimates polished on it (gls stops at a looser",
+        "# tolerance), the fixed effects their GLS estimates at theta",
+        "V_of <- function(th) matrix(c(th[1], th[3], th[3], th[2]), 2)",
+        "admissible <- function(th) th[1] > 0 && th[2] > 0 && th[1] * th[2] > th[3]^2"
+      )
+    } else {
+      c(
+        "# The REML log-likelihood of a dyad's variance and covariance theta = (v, cv), for the design matrix X: gls's",
+        "# estimates polished on it (gls stops at a looser tolerance), the fixed effects their GLS estimates at theta",
+        "V_of <- function(th) matrix(c(th[1], th[2], th[2], th[1]), 2)",
+        "admissible <- function(th) th[1] > abs(th[2])"
+      )
+    },
     "dyads <- split(seq_len(nrow(pairs)), pairs$dyad)",
     "xvx <- function(th, X) {",
-    "  Vi <- solve(matrix(c(th[1], th[2], th[2], th[1]), 2))",
+    "  Vi <- solve(V_of(th))",
     "  Reduce(`+`, lapply(dyads, function(k) t(X[k, , drop = FALSE]) %*% Vi %*% X[k, , drop = FALSE]))",
     "}",
     "gls_at <- function(th, X) {",
-    "  Vi <- solve(matrix(c(th[1], th[2], th[2], th[1]), 2))",
+    "  Vi <- solve(V_of(th))",
     "  solve(xvx(th, X), Reduce(`+`, lapply(dyads, function(k) t(X[k, , drop = FALSE]) %*% Vi %*% pairs$y[k])))",
     "}",
     "reml <- function(th, X) {",
-    "  if (th[1] <= abs(th[2])) return(-Inf)",
-    "  V2 <- matrix(c(th[1], th[2], th[2], th[1]), 2)",
+    "  if (!admissible(th)) return(-Inf)",
+    "  V2 <- V_of(th)",
     "  Vi <- solve(V2)",
     "  r <- pairs$y - X %*% gls_at(th, X)",
     "  q <- sum(vapply(dyads, function(k) c(t(r[k]) %*% Vi %*% r[k]), 0))",
@@ -332,30 +390,62 @@ ps_apim_mlm <- function(req, cols, dist, export) {
     "}",
     "theta_of <- function(m, X) {",
     "  v <- m$sigma^2",
-    "  start <- c(v, coef(m$modelStruct$corStruct, unconstrained = FALSE)[[1]] * v)",
-    "  optim(start, function(t) -reml(t, X), method = \"Nelder-Mead\", control = list(reltol = 1e-15, maxit = 5000))$par",
+    "  r <- coef(m$modelStruct$corStruct, unconstrained = FALSE)[[1]]",
+    if (dist) {
+      c(
+        "  # (varIdent: the second member's SD relative to the first's)",
+        "  ratio <- c(1, coef(m$modelStruct$varStruct, unconstrained = FALSE))",
+        "  start <- unname(c(v * ratio[1]^2, v * ratio[2]^2, r * v * ratio[1] * ratio[2]))"
+      )
+    } else {
+      "  start <- c(v, r * v)"
+    },
+    "  optim(start, function(t) -reml(t, X), method = \"Nelder-Mead\", control = list(reltol = 1e-15, maxit = 10000))$par",
     "}",
-    "X <- model.matrix(~ actor + partner, pairs)",
-    "X0 <- model.matrix(~ 1, pairs)",
+    if (dist) {
+      c(
+        "X <- model.matrix(~ 0 + member + actor:member + partner:member, pairs)",
+        "colnames(X) <- c(\"intercept1\", \"intercept2\", \"a1\", \"a2\", \"p1\", \"p2\")",
+        "X0 <- model.matrix(~ 0 + member, pairs)"
+      )
+    } else {
+      c(
+        "X <- model.matrix(~ actor + partner, pairs)",
+        "X0 <- model.matrix(~ 1, pairs)"
+      )
+    },
     "theta <- theta_of(fit, X)",
     "theta0 <- theta_of(fit0, X0)",
-    "parts <- c(cs = theta[2], residual = theta[1] - theta[2])",
-    "parts0 <- c(cs = theta0[2], residual = theta0[1] - theta0[2])",
-    "pseudo_r2 <- 1 - sum(parts) / sum(parts0)",
+    if (dist) {
+      c(
+        "variances <- c(member1 = theta[1], member2 = theta[2], covariance = theta[3], correlation = theta[3] / sqrt(theta[1] * theta[2]))",
+        "# Pseudo R² of each member: 1 - their error variance / that of the model without the predictors",
+        "pseudo_r2 <- 1 - theta[1:2] / theta0[1:2]"
+      )
+    } else {
+      c(
+        "parts <- c(cs = theta[2], residual = theta[1] - theta[2])",
+        "parts0 <- c(cs = theta0[2], residual = theta0[1] - theta0[2])",
+        "pseudo_r2 <- 1 - sum(parts) / sum(parts0)"
+      )
+    },
     "reml_deviance <- -2 * (reml(theta, X) - (nrow(pairs) - ncol(X)) / 2 * log(2 * pi))",
     "# Satterthwaite's degrees of freedom: Phi(theta) = (X' V^-1 X)^-1 the fixed effects' covariance, and",
     "# df = 2 Phi_jj^2 / (g' A g), g the gradient of Phi_jj in theta and A the inverse of the REML information",
     "A <- solve(optimHess(theta, function(t) -reml(t, X)))",
     "phi <- function(th) solve(xvx(th, X))",
-    "step <- 1e-6 * max(1, abs(theta))",
-    "satterthwaite <- vapply(seq_len(ncol(X)), function(j) {",
-    "  g <- vapply(1:2, function(m) {",
-    "    e <- c(0, 0)",
-    "    e[m] <- step",
-    "    (phi(theta + e)[j, j] - phi(theta - e)[j, j]) / (2 * step)",
+    "step <- 1e-6 * pmax(1, abs(theta))",
+    "# (for a contrast L'b: its variance L' Phi L in place of Phi_jj)",
+    "satterthwaite_of <- function(L) {",
+    "  v <- function(th) c(t(L) %*% phi(th) %*% L)",
+    "  g <- vapply(seq_along(theta), function(m) {",
+    "    e <- numeric(length(theta))",
+    "    e[m] <- step[m]",
+    "    (v(theta + e) - v(theta - e)) / (2 * step[m])",
     "  }, 0)",
-    "  2 * phi(theta)[j, j]^2 / c(t(g) %*% A %*% g)",
-    "}, 0)",
+    "  2 * v(theta)^2 / c(t(g) %*% A %*% g)",
+    "}",
+    "satterthwaite <- vapply(seq_len(ncol(X)), function(j) satterthwaite_of(diag(ncol(X))[, j]), 0)",
     "b <- setNames(c(gls_at(theta, X)), colnames(X))",
     "vb <- phi(theta)",
     "dimnames(vb) <- list(colnames(X), colnames(X))",
@@ -364,24 +454,95 @@ ps_apim_mlm <- function(req, cols, dist, export) {
     "p_value <- 2 * pt(-abs(t_value), satterthwaite)",
     sprintf("crit <- qt(%s, satterthwaite)", format(1 - (1 - level) / 2)),
     "effects <- data.frame(term = names(b), est = b, se = se, df = satterthwaite, t = t_value, p = p_value, low = b - crit * se, high = b + crit * se)",
-    "# k = partner / actor effect (Kenny & Ledermann 2010), delta-method standard error",
-    "vc <- vb[c(\"actor\", \"partner\"), c(\"actor\", \"partner\")]",
-    "k <- b[[\"partner\"]] / b[[\"actor\"]]",
-    "k_grad <- c(-b[[\"partner\"]] / b[[\"actor\"]]^2, 1 / b[[\"actor\"]])",
-    "k_se <- sqrt(c(t(k_grad) %*% vc %*% k_grad))"
+    if (dist) {
+      c(
+        "# The members' averages and differences (the gender-interaction model of Kenny et al.'s Table 7.6 with",
+        "# gender coded +1/-1 has the averages and half the differences as its coefficients)",
+        "contrast <- function(w) setNames(w, colnames(X))",
+        "contrasts <- list(",
+        "  actor_average = contrast(c(0, 0, 0.5, 0.5, 0, 0)),",
+        "  partner_average = contrast(c(0, 0, 0, 0, 0.5, 0.5)),",
+        "  actor_difference = contrast(c(0, 0, 1, -1, 0, 0)),",
+        "  partner_difference = contrast(c(0, 0, 0, 0, 1, -1)),",
+        "  intercept_difference = contrast(c(1, -1, 0, 0, 0, 0))",
+        ")",
+        "contrast_rows <- do.call(rbind, lapply(names(contrasts), function(nm) {",
+        "  L <- contrasts[[nm]]",
+        "  est <- sum(L * b)",
+        "  s <- sqrt(c(t(L) %*% vb %*% L))",
+        "  df <- satterthwaite_of(L)",
+        "  data.frame(term = nm, est = est, se = s, df = df, t = est / s, p = 2 * pt(-abs(est / s), df), low = est - qt(0.975, df) * s, high = est + qt(0.975, df) * s)",
+        "}))",
+        "# k of each member = their partner / actor effect (Kenny & Ledermann 2010), delta-method standard errors",
+        "k_of <- function(a, p) {",
+        "  vc <- vb[c(a, p), c(a, p)]",
+        "  k <- b[[p]] / b[[a]]",
+        "  grad <- c(-b[[p]] / b[[a]]^2, 1 / b[[a]])",
+        "  c(k = k, se = sqrt(c(t(grad) %*% vc %*% grad)))",
+        "}",
+        "k1 <- k_of(\"a1\", \"p1\")",
+        "k2 <- k_of(\"a2\", \"p2\")"
+      )
+    } else {
+      c(
+        "# k = partner / actor effect (Kenny & Ledermann 2010), delta-method standard error",
+        "vc <- vb[c(\"actor\", \"partner\"), c(\"actor\", \"partner\")]",
+        "k <- b[[\"partner\"]] / b[[\"actor\"]]",
+        "k_grad <- c(-b[[\"partner\"]] / b[[\"actor\"]]^2, 1 / b[[\"actor\"]])",
+        "k_se <- sqrt(c(t(k_grad) %*% vc %*% k_grad))"
+      )
+    }
   )
   inputs <- list(data = fr$data)
   if (export) {
-    return(ps_script(
-      "Actor-partner interdependence model, indistinguishable dyads (multilevel, nlme)", "nlme", inputs, body,
+    title <- sprintf(
+      "Actor-partner interdependence model, %s dyads (multilevel, nlme)",
+      if (dist) "distinguishable" else "indistinguishable"
+    )
+    report <- if (dist) {
+      c("summary(fit)", "effects", "contrast_rows", "variances", "pseudo_r2", "rbind(k1, k2)")
+    } else {
       c("summary(fit)", "effects", "parts", "pseudo_r2", "c(k = k, se = k_se)")
-    ))
+    }
+    return(ps_script(title, "nlme", inputs, body, report))
   }
   env <- ps_run(body, inputs)
   e <- env$effects
   z <- qnorm(1 - (1 - level) / 2)
-  row <- function(i, label) {
+  row_of <- function(e, i, label) {
     list(label = label, est = e$est[i], se = e$se[i], df = e$df[i], t = e$t[i], p = e$p[i], low = e$low[i], high = e$high[i])
+  }
+  row <- function(i, label) row_of(e, i, label)
+  k_row <- function(label, k) {
+    list(label = label, est = k[["k"]], se = k[["se"]], low = k[["k"]] - z * k[["se"]], high = k[["k"]] + z * k[["se"]])
+  }
+  if (dist) {
+    cr <- env$contrast_rows
+    return(ps_json(list(
+      n = nrow(env$data),
+      dyads = "distinguishable",
+      estimation = "mlm",
+      latent = list(x = FALSE, y = FALSE),
+      mlmDist = list(
+        intercept = row(1, "intercept1"),
+        intercept2 = row(2, "intercept2"),
+        effects = list(row(3, "a1"), row(4, "a2"), row(5, "p1"), row(6, "p2")),
+        contrasts = lapply(seq_len(nrow(cr)), function(i) row_of(cr, i, cr$term[i])),
+        k = k_row("k1", env$k1),
+        k2 = k_row("k2", env$k2),
+        variance1 = unname(env$variances[["member1"]]),
+        variance2 = unname(env$variances[["member2"]]),
+        covariance = unname(env$variances[["covariance"]]),
+        correlation = unname(env$variances[["correlation"]]),
+        pseudoR2 = unname(env$pseudo_r2[1]),
+        pseudoR2b = unname(env$pseudo_r2[2]),
+        remlDeviance = env$reml_deviance
+      ),
+      level = level,
+      boot = 0,
+      warnings = env$.warnings,
+      engine = ps_engine("nlme")
+    )))
   }
   ps_json(list(
     n = nrow(env$data),

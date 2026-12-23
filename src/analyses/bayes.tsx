@@ -54,6 +54,8 @@ const engine = () => import('../rengine/tests');
 const ALT_IDS = ['two.sided', 'greater', 'less'] as const;
 /** The Bayesian t-test's designs (validation/cards.ts lists the evidence of each). */
 export const BTTEST_TYPES = ['one', 'paired', 'independent'] as const;
+/** The card's statistically distinct modes (validation/cards.ts): its three types and the normal prior. */
+export const BTTEST_MODES = [...BTTEST_TYPES, 'prior:normal'];
 const pct = (conf: number) => `${Math.round(conf * 100)}%`;
 const NoData = () => <div className="empty-results">Import raw data first.</div>;
 const num = (v: unknown, lo: number, hi: number, fallback: number) =>
@@ -426,13 +428,33 @@ function BTTestForm({ options: o, set, ctx, disabled }: OptionsProps<BTTestOptio
         options={ALTS}
         hint={altHint(o, BT_EFFECT[o.type])}
       />
+      <Choice
+        label="Prior on δ"
+        value={o.prior ?? 'cauchy'}
+        onChange={(prior) => set({ ...o, prior })}
+        options={
+          [
+            ['cauchy', 'Cauchy (JZS; JASP, BayesFactor)'],
+            ['normal', 'Normal (scaled information; Rouder et al. 2009)'],
+          ] as const
+        }
+        hint={
+          o.prior === 'normal'
+            ? 'Normal(0, r²) on δ: lighter tails than the Cauchy. Two-sided tests only; the robustness check and the sequential analysis use the Cauchy.'
+            : undefined
+        }
+      />
       <PriorWidth
-        label="Cauchy prior width (r)"
+        label={o.prior === 'normal' ? 'Normal prior SD (r)' : 'Cauchy prior width (r)'}
         value={o.priorWidth}
         onChange={(priorWidth) => set({ ...o, priorWidth })}
-        hint="The prior on the standardised effect δ under H1: Cauchy(0, r). √2/2 ≈ 0.707 is the default of JASP and BayesFactor (“medium”); 1 is “wide”."
+        hint={
+          o.prior === 'normal'
+            ? 'The prior on δ under H1: Normal(0, r²); r = 1 is Rouder et al.’s unit-information prior.'
+            : 'The prior on the standardised effect δ under H1: Cauchy(0, r). √2/2 ≈ 0.707 is the default of JASP and BayesFactor (“medium”); 1 is “wide”.'
+        }
       />
-      <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />
+      {o.prior !== 'normal' && <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />}
     </fieldset>
   );
 }
@@ -442,7 +464,7 @@ function BTTestView({ r }: { r: BTTestResult }) {
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        Cauchy prior width r = {fmt(r.priorWidth)}
+        {r.prior === 'normal' ? 'Normal prior SD' : 'Cauchy prior width'} r = {fmt(r.priorWidth)}
         {r.type === 'one' ? `, test value ${fmt(r.testValue)}` : ''}
         {r.groups ? `; ${r.groups[0]} − ${r.groups[1]}` : ''}; BayesFactor {r.engine.version}.
       </p>
@@ -496,6 +518,7 @@ const btInput = (o: BTTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): BTTestIn
   vars: o.type === 'paired' ? [] : o.vars,
   pairs: o.type === 'paired' ? o.pairs : [],
   group: o.type === 'independent' ? o.group : '',
+  prior: o.prior === 'normal' ? 'normal' : undefined,
   seed: ctx.settings.seed,
   confidence: ctx.settings.confidence,
 });
@@ -551,6 +574,7 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
           iterations: Math.round(num(raw.iterations, 999, 1e6, 10000)),
           robustness: raw.robustness === true,
           sequential: raw.sequential === true,
+          ...(raw.prior === 'normal' ? { prior: 'normal' as const } : {}),
         }
       : null,
   Options: BTTestForm,
@@ -562,6 +586,10 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
       if (o.pairs.some((p) => p[0] === p[1])) return 'A pair needs two different variables.';
     } else if (!o.vars.length) return 'Choose at least one variable.';
     if (o.type === 'independent' && !o.group) return 'Choose the grouping variable.';
+    if (o.prior === 'normal' && o.alternative !== 'two.sided')
+      return 'The normal prior is offered for two-sided tests.';
+    if (o.prior === 'normal' && (o.robustness || o.sequential))
+      return 'The robustness check and the sequential analysis use the Cauchy prior: turn them off, or choose the Cauchy.';
     return missingColumns(ctx, btCols(o), 'Bayesian t-test');
   },
   fingerprint: (o, ctx) =>
@@ -569,6 +597,7 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
       o.type,
       // (the pairing: the columns alone, each once, do not tell [a, b], [a, c] from [a, b], [b, c])
       o.type === 'paired' ? JSON.stringify(o.pairs) : '',
+      o.prior ?? 'cauchy',
       o.testValue,
       o.alternative,
       o.priorWidth,
@@ -593,6 +622,8 @@ export const bayesTtestAnalysis: AnalysisType<BTTestOptions, BTTestResult> = {
 // ---------------------------------------------------------------- correlation
 
 export type BCorrelationOptions = Omit<BCorrelationInput, 'confidence' | 'seed'>;
+/** The correlation card's modes beyond its default (validation/cards.ts). */
+export const BCORRELATION_MODES = ['prior:jzs', 'partial'];
 
 export const bayesCorrelationAnalysis: AnalysisType<BCorrelationOptions, BCorrelationResult> = {
   id: 'bcorrelation',
@@ -617,19 +648,49 @@ export const bayesCorrelationAnalysis: AnalysisType<BCorrelationOptions, BCorrel
           iterations: Math.round(num(raw.iterations, 999, 1e6, 10000)),
           robustness: raw.robustness === true,
           sequential: raw.sequential === true,
+          ...(raw.prior === 'jzs' ? { prior: 'jzs' as const, controls: names(raw.controls) } : {}),
         }
       : null,
   Options: ({ options: o, set, ctx, disabled }) => {
     const d = rawData(ctx);
     if (!d) return <NoData />;
+    const jzs = o.prior === 'jzs';
+    const numeric = d.names.filter((n) => !d.categories?.[n]);
     return (
       <fieldset className="card-options" disabled={disabled}>
         <OrderedPicker
           label="Variables"
-          columns={d.names.filter((n) => !d.categories?.[n])}
+          columns={numeric}
           value={o.vars}
           onChange={(vars) => set({ ...o, vars })}
         />
+        <Choice
+          label="Prior on ρ"
+          value={o.prior ?? 'stretchedbeta'}
+          onChange={(prior) =>
+            set({ ...o, prior, controls: prior === 'jzs' ? (o.controls ?? []) : undefined })
+          }
+          options={
+            [
+              ['stretchedbeta', 'Stretched beta (JASP, BayesFactor)'],
+              ['jzs', 'JZS on the slope (Wetzels & Wagenmakers 2012)'],
+            ] as const
+          }
+          hint={
+            jzs
+              ? 'A Cauchy prior on the standardised slope of one variable on the other (the regression Bayes factor of Liang et al. 2008); two-sided, a Bayes factor only. With control variables (partial correlations) the later variable of each pair is regressed on the earlier one and the controls, against the controls alone: that Bayes factor depends on which variable is regressed.'
+              : undefined
+          }
+        />
+        {jzs && (
+          <OrderedPicker
+            label="Control for (partial correlations)"
+            columns={numeric.filter((n) => !o.vars.includes(n))}
+            value={o.controls ?? []}
+            onChange={(controls) => set({ ...o, controls })}
+            hint="None: plain correlations."
+          />
+        )}
         <Choice
           label="Alternative hypothesis"
           value={o.alternative}
@@ -638,72 +699,96 @@ export const bayesCorrelationAnalysis: AnalysisType<BCorrelationOptions, BCorrel
           hint={altHint(o, 'the correlation')}
         />
         <PriorWidth
-          label="Stretched beta prior width (κ)"
+          label={jzs ? 'Cauchy prior scale (r)' : 'Stretched beta prior width (κ)'}
           value={o.priorWidth}
           onChange={(priorWidth) => set({ ...o, priorWidth })}
-          hint="The prior on ρ: a beta(1/κ, 1/κ) stretched to −1…1. κ = 1 (uniform) is JASP’s default; smaller κ puts more weight near zero."
+          hint={
+            jzs
+              ? 'The scale of the Cauchy prior on the standardised slope; Wetzels & Wagenmakers use 1.'
+              : 'The prior on ρ: a beta(1/κ, 1/κ) stretched to −1…1. κ = 1 (uniform) is JASP’s default; smaller κ puts more weight near zero.'
+          }
         />
-        <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />
+        {!jzs && <CurveChecks o={o} set={(p) => set({ ...o, ...p })} />}
       </fieldset>
     );
   },
-  View: ({ result: r }) => (
-    <div className="tables">
-      <p className="hint" style={{ marginTop: 0 }}>
-        Stretched beta prior width κ = {fmt(r.priorWidth)}; pairwise complete cases; BayesFactor{' '}
-        {r.engine.version}.
-      </p>
-      <Table
-        title="Bayesian Pearson correlations"
-        file="bayes-correlation"
-        columns={[
-          'Pair',
-          'r',
-          'N',
-          bfName(r.alternative),
-          'BF₀₁',
-          'Evidence',
-          'Posterior median ρ',
-          `${pct(r.confidence)} credible interval`,
-        ]}
-        rows={r.pairs.map(
-          (p): Row => [
-            c(`${p.a} – ${p.b}`),
-            c(p.r),
-            c(p.n, undefined, 0),
-            ...bfCells(p.bf10),
-            c(p.rho.median),
-            c(`[${fmt(p.rho.low)}, ${fmt(p.rho.high)}]`),
-          ],
-        )}
-        note={`${EVIDENCE_NOTE} Posterior from ${r.iterations.toLocaleString('en')} samples, seed ${r.seed}.`}
-      />
-      {r.pairs.map((p, i) => (
-        <Curves
-          key={i}
-          id={`bayes-correlation-${i}`}
-          label={`${p.a} – ${p.b}`}
-          c={p}
-          width={r.priorWidth}
-          widthName="κ"
+  View: ({ result: r }) => {
+    const jzs = r.prior === 'jzs';
+    const partial = jzs && (r.controls?.length ?? 0) > 0;
+    return (
+      <div className="tables">
+        <p className="hint" style={{ marginTop: 0 }}>
+          {jzs
+            ? `JZS prior (Wetzels & Wagenmakers 2012), Cauchy scale r = ${fmt(r.priorWidth)} on the standardised slope${partial ? `; controlling for ${r.controls!.join(', ')}` : ''}`
+            : `Stretched beta prior width κ = ${fmt(r.priorWidth)}`}
+          ; pairwise complete cases; BayesFactor {r.engine.version}.
+        </p>
+        <Table
+          title={partial ? 'Bayesian partial correlations' : 'Bayesian Pearson correlations'}
+          file="bayes-correlation"
+          columns={[
+            'Pair',
+            partial ? 'Partial r' : 'r',
+            'N',
+            bfName(r.alternative),
+            'BF₀₁',
+            'Evidence',
+            ...(jzs ? [] : ['Posterior median ρ', `${pct(r.confidence)} credible interval`]),
+          ]}
+          rows={r.pairs.map(
+            (p): Row => [
+              c(`${p.a} – ${p.b}`),
+              c(p.r),
+              c(p.n, undefined, 0),
+              ...bfCells(p.bf10),
+              ...(p.rho ? [c(p.rho.median), c(`[${fmt(p.rho.low)}, ${fmt(p.rho.high)}]`)] : []),
+            ],
+          )}
+          note={
+            jzs
+              ? `${EVIDENCE_NOTE} Bayes factors in closed form from R² (no posterior of ρ under this prior).`
+              : `${EVIDENCE_NOTE} Posterior from ${r.iterations.toLocaleString('en')} samples, seed ${r.seed}.`
+          }
         />
-      ))}
-    </div>
-  ),
-  blocked: (o, ctx) =>
-    o.vars.length < 2
-      ? 'Choose at least two variables.'
-      : missingColumns(ctx, o.vars, 'Bayesian correlation'),
+        {r.pairs.map((p, i) => (
+          <Curves
+            key={i}
+            id={`bayes-correlation-${i}`}
+            label={`${p.a} – ${p.b}`}
+            c={p}
+            width={r.priorWidth}
+            widthName="κ"
+          />
+        ))}
+      </div>
+    );
+  },
+  blocked: (o, ctx) => {
+    if (o.vars.length < 2) return 'Choose at least two variables.';
+    if (o.prior === 'jzs' && o.alternative !== 'two.sided')
+      return 'The JZS correlation test is two-sided.';
+    if (o.prior === 'jzs' && (o.robustness || o.sequential))
+      return 'The robustness check and the sequential analysis use the stretched beta prior: turn them off, or choose it.';
+    const controls = o.prior === 'jzs' ? (o.controls ?? []) : [];
+    if (controls.some((c) => o.vars.includes(c)))
+      return 'A control variable cannot also be one of the correlated variables.';
+    return missingColumns(ctx, [...o.vars, ...controls], 'Bayesian correlation');
+  },
   fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, o.vars, [
-      o.alternative,
-      o.priorWidth,
-      o.iterations,
-      String(!!o.robustness),
-      String(!!o.sequential),
-      ctx.settings.seed,
-      ctx.settings.confidence,
-    ]),
+    columnsFingerprint(
+      ctx,
+      [...o.vars, ...(o.prior === 'jzs' ? (o.controls ?? []) : [])],
+      [
+        o.prior ?? 'stretchedbeta',
+        o.alternative,
+        o.priorWidth,
+        o.iterations,
+        String(!!o.robustness),
+        String(!!o.sequential),
+        ctx.settings.seed,
+        ctx.settings.confidence,
+      ],
+    ),
   run: async (o, ctx) =>
     (await engine()).bcorrelationR(rawData(ctx)!, {
       ...o,
@@ -1208,7 +1293,7 @@ export const bayesContingencyAnalysis: AnalysisType<BContingencyOptions, BContin
           label="Prior concentration (a)"
           value={o.priorConcentration}
           onChange={(priorConcentration) => set({ ...o, priorConcentration })}
-          hint="The Dirichlet prior on the cell probabilities; 1 is JASP’s default."
+          hint="The Dirichlet prior on the cell probabilities; 1 is JASP’s default, and BayesFactor needs at least 1."
         />
       </fieldset>
     );
@@ -1260,6 +1345,7 @@ export const bayesContingencyAnalysis: AnalysisType<BContingencyOptions, BContin
   blocked: (o, ctx) => {
     if (!o.rows || !o.columns) return 'Choose the row and the column variables.';
     if (o.rows === o.columns) return 'Choose two different variables.';
+    if (!(o.priorConcentration >= 1)) return 'The prior concentration must be at least 1.';
     const columns = [o.rows, o.columns, o.counts].filter(Boolean);
     return missingColumns(ctx, columns, 'Bayesian contingency table');
   },

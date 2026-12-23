@@ -44,6 +44,10 @@ export interface VerifiedBy {
   citation: string;
   /** The test that reproduces it (a path from the repository root). */
   test: string;
+  /** The source's DOI (checked against Crossref), linked on the card as https://doi.org/<doi>. */
+  doi?: string;
+  /** A web address for a source without a DOI (a free book chapter, a software manual). */
+  url?: string;
 }
 
 /** `modes`: a card whose evidence is that of its modes. */
@@ -150,10 +154,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/robust::robust and resampling t-tests'],
   },
   'ttest:permutation': {
-    title: 'Permutation tests: two-sample and sign-flip (coin)',
+    title: 'Permutation tests: two-sample and sign-flip (Monte Carlo with coin, or exact)',
     examples: ['coin-diffusion'],
-    features: ['rengine/robust::robust and resampling t-tests'],
-    note: 'Against coin with the same seed, and its Monte Carlo p-values against coin’s exact ones.',
+    features: [
+      'rengine/robust::robust and resampling t-tests',
+      'rengine/robust::Siegel (1956): exact randomization tests',
+    ],
+    note: 'Monte Carlo against coin with the same seed and against coin’s exact p-values; the exact enumeration against Siegel (1956) and coin’s exact test.',
   },
   anova: {
     examples: ['stats-anova-plantgrowth', 'stats-anova-warpbreaks', 'effectsize-mtcars-anova'],
@@ -187,7 +194,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'anova:gameshowell': {
     title: 'Games–Howell comparisons',
-    features: ['rengine/emm::Games–Howell'],
+    features: ['rengine/emm::Games–Howell', 'rengine/emm::Games & Howell (1976)'],
     note: 'Own formula against rstatix::games_howell_test (scripts/validation/emm.R).',
   },
   rmanova: {
@@ -331,7 +338,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:gwet': {
     title: 'Gwet’s AC1 / AC2 (irrCAC)',
     examples: ['irrcac-gwet-raw4raters'],
-    features: ['rengine/agreement::Gwet'],
+    features: ['rengine/agreement::Gwet', 'rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:conger': {
+    title: 'Cohen’s / Conger’s κ with Gwet’s standard error (irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:fleiss': {
+    title: 'Scott’s π / Fleiss’ κ with Gwet’s standard error (irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:bp': {
+    title: 'Brennan–Prediger coefficient (G-index, irrCAC)',
+    features: ['rengine/agreement::Gwet (2008)'],
+  },
+  'reliability:gwet:variance:n': {
+    title: 'Gwet’s variance with n (two-rater form, Gwet 2008 eqs. 43–46)',
+    features: ['rengine/agreement::Gwet (2008)'],
   },
   'reliability:kendallw': {
     title: 'Kendall’s W, with the correction for ties (irr)',
@@ -351,12 +374,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'bttest:paired': {
     title: 'Bayesian paired-samples t-test',
     examples: ['bayesfactor-sleep-paired'],
-    features: ['rengine/bayes::paired'],
+    features: ['rengine/bayes::paired', 'rengine/bayes::Rouder et al. (2009)'],
   },
   'bttest:one': {
     title: 'Bayesian one-sample t-test',
     examples: ['bayesfactor-sleep-onesided'],
-    features: ['rengine/bayes::one sample'],
+    features: ['rengine/bayes::one sample', 'rengine/bayes::Rouder et al. (2009)'],
+  },
+  'bttest:prior:normal': {
+    title: 'Bayesian t-test with a normal prior on δ (scaled information)',
+    features: ['rengine/bayes::normal (unit-information) prior'],
   },
   banova: {
     examples: ['bayesfactor-toothgrowth', 'bayesfactor-toothgrowth-ancova'],
@@ -368,16 +395,28 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   bregression: {
     examples: ['bayesfactor-attitude'],
-    features: ['rengine/bayes::linear regression'],
+    features: ['rengine/bayes::linear regression', 'rengine/bayes::Rouder & Morey (2012)'],
   },
   bcorrelation: ft('rengine/bayes::Pearson correlations', 'rengine/bayes::correlationBF'),
+  'bcorrelation:prior:jzs': {
+    title: 'Bayesian correlation, JZS prior on the slope (Wetzels & Wagenmakers 2012)',
+    features: ['rengine/bayes::Wetzels & Wagenmakers (2012)'],
+  },
+  'bcorrelation:partial': {
+    title: 'Bayesian partial correlation (JZS)',
+    features: ['rengine/bayes::Wetzels & Wagenmakers (2012)'],
+  },
   bcontingency: {
     examples: ['bayesfactor-racedolls'],
-    features: ['rengine/bayes::contingency tables'],
+    features: [
+      'rengine/bayes::contingency tables',
+      'rengine/bayes::Gûnel & Dickey (1974)',
+      'rengine/bayes::pledgers and condom use',
+    ],
   },
   bbinomial: {
     examples: ['stats-peas-binomial', 'bayesfactor-peas-proportion', 'bayesfactor-proportion'],
-    features: ['rengine/bayes::binomial'],
+    features: ['rengine/bayes::binomial', 'rengine/bayes::Lee & Wagenmakers (2013)'],
   },
   regression: {
     features: ['rengine/regression::HC0'],
@@ -504,6 +543,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   dominance: {
     examples: ['swiss-dominance'],
+    features: ['rengine/dominance::Azen & Budescu (2003)'],
     note: 'General, conditional and complete dominance against domir 1.3.0 and relaimpo’s LMG, and the fungible weights’ ranges against fungible::fungible, in desktop R (scripts/validation/dominance.R).',
   },
   maihda: {
@@ -512,13 +552,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   pcor: {
     examples: ['ppcor-help'],
+    features: ['rengine/textbook::Kim (2015)', 'rengine/textbook::Keith’s Appendix C'],
     note: 'Partial and semi-partial correlations against ppcor in desktop R (scripts/validation/regression_extras.R).',
   },
   'pcor:pearson': {
     title: 'Pearson partial correlations',
     features: ['rengine/pcor::pearson', 'rengine/textbook::Keith’s Appendix C'],
   },
-  'pcor:spearman': { title: 'Spearman partial correlations', features: ['rengine/pcor::spearman'] },
+  'pcor:spearman': {
+    title: 'Spearman partial correlations',
+    features: ['rengine/pcor::spearman', 'rengine/textbook::Kim (2015)'],
+  },
   'pcor:kendall': {
     title: 'Kendall partial correlations',
     features: ['rengine/pcor::kendall', 'examples/hollander::partial rank'],
@@ -799,7 +843,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/meta::standardised and raw mean differences',
       'rengine/borenstein::standardised',
+      'rengine/borenstein::dataset 1, Hedges’ g',
     ],
+  },
+  'meta:smdvariance:LS2': {
+    title: 'Variance of Hedges’ g: J² × variance of d (Borenstein et al.)',
+    features: ['rengine/borenstein::dataset 1, Hedges’ g'],
   },
   'meta:measure:MD': {
     title: 'Raw mean differences',
@@ -810,7 +859,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:OR': {
     title: 'Log odds ratios',
-    features: ['rengine/meta::standard errors, odds ratios', 'rengine/dersimonian'],
+    features: [
+      'rengine/meta::standard errors, odds ratios',
+      'rengine/dersimonian',
+      'rengine/borenstein::dataset 2, odds ratios',
+    ],
   },
   'meta:measure:RR': {
     title: 'Log risk ratios',
@@ -822,7 +875,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:ZCOR': {
     title: 'Correlations (Fisher’s z, back-transformed to r)',
-    features: ['rengine/meta::Fisher’s z'],
+    features: ['rengine/meta::Fisher’s z', 'rengine/borenstein::dataset 3, correlations'],
   },
   'meta:measure:PLO': {
     title: 'Proportions (logit, back-transformed)',
@@ -846,7 +899,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:DL': {
     title: 'Random effects, DerSimonian–Laird',
-    features: ['rengine/meta::every tau² estimator', 'rengine/dersimonian::DerSimonian–Laird'],
+    features: [
+      'rengine/meta::every tau² estimator',
+      'rengine/dersimonian::DerSimonian–Laird',
+      'rengine/borenstein::chapter 14',
+    ],
   },
   'meta:method:PM': {
     title: 'Random effects, Paule–Mandel',
@@ -863,6 +920,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::Sidik & Jonkman (2005)',
       'rengine/textbook::Sidik & Jonkman (2007)',
     ],
+  },
+  'meta:pi:riley': {
+    title: 'Prediction interval with t on k − 2 df (Higgins et al. 2009; Riley et al. 2011)',
+    features: ['rengine/borenstein::chapter 14'],
+  },
+  'meta:pi:simple': {
+    title: 'Prediction interval as the true effects’ range, μ ± z·τ (Raudenbush 2009)',
+    features: ['rengine/raudenbush::random-effects model by REML'],
+    note: 'Not yet independently verified: equals μ ± 1.96τ from the app’s own μ and τ² (metafor predtype "simple"); the printed range in Raudenbush (2009) is still to be checked.',
   },
   'meta:sjstart:HE': {
     title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',
@@ -1199,6 +1265,22 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bain-sesame-latent'],
     features: ['rengine/hypotheses::bain'],
   },
+  hypmeans: {
+    examples: [],
+    features: ['rengine/hypotheses::Hoijtink et al. (2019)'],
+    note: 'The tutorial’s Monin data are recreated in the test from the published group sizes, means and SDs (Table 1): bain’s Bayes factors for group means depend on the data only through those.',
+  },
+  'hypmeans:bain': {
+    title: 'Bayes factors (bain)',
+    examples: [],
+    features: ['rengine/hypotheses::Hoijtink et al. (2019)'],
+  },
+  'hypmeans:gorica': {
+    title: 'GORIC (restriktor::goric)',
+    examples: [],
+    features: ['rengine/hypotheses::the GORIC on the same means'],
+    note: 'Only a smoke check (weights, type, complement): the tutorial prints no GORIC values.',
+  },
   apim: {
     examples: ['lavaan-apim-commitment'],
     features: ['rengine/apim'],
@@ -1207,7 +1289,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'apim:distinguishable': {
     title: 'Distinguishable dyads',
     examples: ['lavaan-apim-commitment'],
-    features: ['rengine/apim::distinguishable'],
+    features: [
+      'rengine/apim::distinguishable',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
   },
   'apim:indistinguishable': {
     title: 'Indistinguishable dyads',
@@ -1219,6 +1304,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'apim:mlm': {
     title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
     features: ['rengine/apim::multilevel', 'rengine/textbook::Kenny, Kashy & Cook (2006)'],
+  },
+  'apim:mlm:distinguishable': {
+    title:
+      'Distinguishable dyads, multilevel (two-intercept model, heterogeneous compound symmetry, REML, Satterthwaite df)',
+    features: [
+      'rengine/apim::multilevel',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
   },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
   regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
@@ -1442,7 +1535,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'endo:het': {
     title: 'Heteroskedasticity-based instruments (Lewbel)',
-    features: ['rengine/endo::heteroskedasticity'],
+    features: [
+      'rengine/endo::heteroskedasticity',
+      'rengine/textbook::heteroskedastic-error instruments',
+    ],
   },
   'endo:hm': {
     title: 'Higher-moment instruments',
@@ -1450,7 +1546,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'endo:liv': {
     title: 'Latent instrumental variables',
-    features: ['rengine/endo::latent instrumental'],
+    features: [
+      'rengine/endo::latent instrumental',
+      'rengine/textbook::latent instrumental variables on REndo',
+    ],
   },
   'endo:heckman': {
     title: 'Heckman selection',
@@ -1740,6 +1839,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick', 'examples/raykov2006'],
+  },
+  'model:cbsem:survey': {
+    title:
+      'CB-SEM, complex survey design with strata (lavaan.survey: Taylor or jackknife variance, ML or WLS, Yuan–Bentler Gamma)',
+    features: ['rengine/survey', 'rengine/textbook::Oberski (2014): lavaan.survey’s Table 3'],
   },
   'model:cbsem:amosCmin': {
     title:

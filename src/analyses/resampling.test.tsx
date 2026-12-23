@@ -25,7 +25,13 @@ import {
   resamplingPart,
   withResampling,
 } from './resampling';
-import { anovaAnalysis, correlationAnalysis, ttestAnalysis } from './tests';
+import {
+  anovaAnalysis,
+  correlationAnalysis,
+  permutationNote,
+  ttestAnalysis,
+  ttestFingerprintParts,
+} from './tests';
 import type { AnalysisCtx } from './types';
 import { emmDefaults } from './emm';
 
@@ -224,6 +230,72 @@ describe('the forms and tables render', () => {
       />,
     );
     for (const text of ['Trimmed from each end', 'Resamples', 'seed']) expect(on).toContain(text);
+  });
+
+  it('the exact permutation option: offered only where asked, kept from a project file, resamples hidden when only it runs', () => {
+    const perm = { ...RESAMPLING_DEFAULTS, permutation: true };
+    expect(
+      renderToStaticMarkup(
+        <ResamplingFields value={perm} set={() => {}} offer={['permutation']} />,
+      ),
+    ).not.toContain('Exact permutation p');
+    const offered = renderToStaticMarkup(
+      <ResamplingFields
+        value={perm}
+        set={() => {}}
+        offer={['permutation']}
+        exactOption
+        title="Alternatives"
+      />,
+    );
+    expect(offered).toContain('Exact permutation p');
+    expect(offered).toContain('Alternatives');
+    expect(offered).toContain('Resamples');
+    const exact = renderToStaticMarkup(
+      <ResamplingFields
+        value={{ ...perm, exact: true }}
+        set={() => {}}
+        offer={['permutation']}
+        exactOption
+      />,
+    );
+    expect(exact).not.toContain('Resamples');
+    expect(parseResampling({ permutation: true, exact: true })!.exact).toBe(true);
+    expect(parseResampling({ permutation: true, exact: 'yes' })).not.toHaveProperty('exact');
+    // the request carries it to R
+    expect(resamplingField({ ...perm, exact: true }, 3).resampling).toMatchObject({
+      exact: true,
+      seed: 3,
+    });
+  });
+
+  it('the t-test permutation note names the method and the side', () => {
+    const base = { type: 'independent', alternative: 'less' } as Parameters<
+      typeof permutationNote
+    >[0];
+    expect(permutationNote(base, { resamples: 5000, seed: 1, exact: true })).toMatch(
+      /Exact: every way of splitting.*one-sided \(less/,
+    );
+    expect(
+      permutationNote(
+        { ...base, type: 'paired', alternative: 'two.sided' },
+        { resamples: 5000, seed: 1 },
+      ),
+    ).toMatch(/symmetry_test.*\(two-sided\): 5000 resamples, seed 1/);
+  });
+
+  it('a one-sided t-test with a permutation test re-runs (its test now follows the side)', () => {
+    const o = (alternative: string, permutation: boolean) =>
+      ttestAnalysis.parseOptions({
+        type: 'independent',
+        vars: ['y'],
+        group: 'g',
+        alternative,
+        resampling: { ...RESAMPLING_DEFAULTS, permutation },
+      })!;
+    expect(ttestFingerprintParts(o('less', true), ctx)).toContain('permSide');
+    expect(ttestFingerprintParts(o('two.sided', true), ctx)).not.toContain('permSide');
+    expect(ttestFingerprintParts(o('less', false), ctx)).not.toContain('permSide');
   });
 
   it('robust one-way and two-way ANOVA tables, and the permutation test', () => {

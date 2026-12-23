@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ANALYSIS_TYPES } from '../analyses/registry';
-import { BTTEST_TYPES } from '../analyses/bayes';
+import { BCORRELATION_MODES, BTTEST_MODES } from '../analyses/bayes';
 import { BSEM_ENGINES } from '../analyses/bsem';
 import { CHART_KINDS } from '../analyses/charts';
 import { CUSTOMML_TYPES } from '../analyses/customml';
@@ -27,11 +27,13 @@ import { FAMILIES, LINKS, ZERO_MODELS } from '../analyses/regression';
 import {
   CORRELATION_METHODS,
   FREQTEST_TYPES,
+  GWET_COEFFICIENTS,
   RELIABILITY_TYPES,
   TTEST_TYPES,
 } from '../analyses/tests';
 import { CMB_TYPES, MV_TECHNIQUES } from '../analyses/validity';
 import { HYP_MODES } from '../analyses/hypotheses';
+import { HYPMEANS_MODES } from '../analyses/hypmeans';
 import { GUIDED_MODES } from '../analyses/guidedInvariance';
 import { APIM_MODES } from '../analyses/apim';
 import { EMM_MODES } from '../analyses/emm';
@@ -72,8 +74,14 @@ const CARD_MODES: Record<string, readonly string[]> = {
   pcor: PCOR_METHODS,
   correlation: [...CORRELATION_METHODS, 'bootstrap', 'permutation'],
   freqtest: FREQTEST_TYPES,
-  reliability: [...RELIABILITY_TYPES, 'scale:bayes'],
-  bttest: BTTEST_TYPES,
+  reliability: [
+    ...RELIABILITY_TYPES,
+    'scale:bayes',
+    ...GWET_COEFFICIENTS.filter((k) => k !== 'ac').map((k) => `gwet:${k}`),
+    'gwet:variance:n',
+  ],
+  bttest: BTTEST_MODES,
+  bcorrelation: BCORRELATION_MODES,
   regression: [
     ...FAMILIES.map(([f]) => f),
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
@@ -106,6 +114,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],
   glmm: GLMM_FAMILIES,
   hypotheses: HYP_MODES,
+  hypmeans: HYPMEANS_MODES,
   apim: APIM_MODES,
   anova: [...EMM_MODES, 'trimmed', 'permutation'],
   rmanova: ['emmeans'],

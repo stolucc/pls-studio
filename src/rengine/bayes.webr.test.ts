@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { near } from '../validation/record';
+import { lnGamma } from '../engine/stats';
 import type { Dataset } from '../engine/types';
+import { asDataset, exactCorrelation } from './exactCorrelation';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -19,6 +21,7 @@ import {
   bregressionR,
   brmanovaR,
   bttestR,
+  type BContingencyInput,
   type BTTestInput,
 } from './tests';
 
@@ -542,5 +545,338 @@ describe('repeated measures, regression, robustness and sequential analyses', ()
     expect(s0.n[0]).toBe(2);
     expect(s0.bf10[0]).toBeNull();
     expect(s0.bf10.slice(1).every((v) => v !== null && v > 0)).toBe(true);
+  }, 600_000);
+});
+
+// Rouder, Speckman, Sun, Morey & Iverson (2009), Psychonomic Bulletin & Review 16, 225–237, pp. 232–233: JZS Bayes
+// factors (Cauchy prior on δ with scale r = 1, their default) from published t values and sample sizes. Data with
+// exactly that t: N normal scores, standardised, shifted by t/√N. Grider & Malmberg (2008): t(79) = 2.24 gives
+// B01 = 1.02, t(79) = 2.03 gives B01 = 1.56, and 0.59 with r = 0.1; Plant & Peruche (2005): t(47) = 2.39 gives
+// B01 = 0.63. The one-sample and the paired test (Rouder's Equation 1 is the one-sample test of the differences).
+describe('Rouder et al. (2009): JZS Bayes factors of published t tests', () => {
+  const withT = (t: number, n: number): number[] => {
+    // equally spaced values: only their mean and SD matter to t
+    const z = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) / n);
+    const m = z.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(z.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1));
+    return z.map((v) => (v - m) / sd + t / Math.sqrt(n));
+  };
+  const one = (x: number[]): Dataset => ({ names: ['d'], cols: [Float64Array.from(x)] });
+  const cases: [string, number, number, number, number][] = [
+    ['Grider & Malmberg, neutral vs positive', 2.24, 80, 1, 1.02],
+    ['Grider & Malmberg, neutral vs negative', 2.03, 80, 1, 1.56],
+    ['Grider & Malmberg, r = 0.1', 2.03, 80, 0.1, 0.59],
+    ['Plant & Peruche', 2.39, 48, 1, 0.63],
+  ];
+
+  it('one-sample: B01 to the two printed decimals', async () => {
+    for (const [what, t, n, r, b01] of cases) {
+      const res = await bttestR(one(withT(t, n)), {
+        ...B,
+        type: 'one',
+        vars: ['d'],
+        testValue: 0,
+        priorWidth: r,
+      });
+      near(`${what}: B01`, 1 / res.rows[0].bf10, b01, 0.005);
+    }
+  }, 600_000);
+
+  it('paired: the same Bayes factor as the one-sample test of the differences', async () => {
+    const x = withT(2.24, 80);
+    const d: Dataset = {
+      names: ['after', 'before'],
+      cols: [Float64Array.from(x, (v) => v + 10), Float64Array.from(x, () => 10)],
+    };
+    const res = await bttestR(d, {
+      ...B,
+      type: 'paired',
+      vars: [],
+      pairs: [['after', 'before']],
+      priorWidth: 1,
+    });
+    near('paired B01', 1 / res.rows[0].bf10, 1.02, 0.005);
+  }, 600_000);
+
+  // p. 233: "the unit-information Bayes factor ... is 1.21" for t = 2.03, N = 80
+  it('normal (unit-information) prior: B01 = 1.21', async () => {
+    const res = await bttestR(one(withT(2.03, 80)), {
+      ...B,
+      type: 'one',
+      vars: ['d'],
+      testValue: 0,
+      priorWidth: 1,
+      prior: 'normal',
+    });
+    expect(res.prior).toBe('normal');
+    near('normal prior B01', 1 / res.rows[0].bf10, 1.21, 0.005);
+    const cauchy = await bttestR(one(withT(2.03, 80)), {
+      ...B,
+      type: 'one',
+      vars: ['d'],
+      testValue: 0,
+      priorWidth: 1,
+    });
+    expect(Math.abs(cauchy.rows[0].bf10 - res.rows[0].bf10)).toBeGreaterThan(0.05);
+  }, 600_000);
+});
+
+// Rouder & Morey (2012), Multivariate Behavioral Research 47, Table 1: Bayes factors (r = 1) of the 15 regression
+// models of hominid cranial capacity (Bailey & Geary 2009, N = 175). The data are not published; a regression Bayes
+// factor depends on the data only through R², N and the number of covariates, so the data here are built with a
+// sample correlation matrix whose 15 subset R² all equal the printed ones to their four decimals (fitted).
+describe('Rouder & Morey (2012): Bayes factors of the 15 hominid regression models', () => {
+  // L(ocal climate), G(lobal temperature), P(arasites), D(ensity), y (cranial capacity)
+  const C = [
+    [1.0, 0.2581493049, 0.3539553088, -0.3369662989, -0.301663723],
+    [0.2581493049, 1.0, 0.3411975524, -0.611640636, -0.7105701128],
+    [0.3539553088, 0.3411975524, 1.0, -0.5165445049, -0.4712788555],
+    [-0.3369662989, -0.611640636, -0.5165445049, 1.0, 0.790182161],
+    [-0.301663723, -0.7105701128, -0.4712788555, 0.790182161, 1.0],
+  ];
+  const names = ['L', 'G', 'P', 'D'];
+  // [covariates, Bm0 as printed]
+  const table: [string, number][] = [
+    ['LGPD', 3.54e41],
+    ['LGP', 5.56e27],
+    ['LGD', 1.56e42],
+    ['LPD', 3.82e33],
+    ['GPD', 4.59e42],
+    ['LG', 1.02e25],
+    ['LP', 1.23e8],
+    ['LD', 1.84e34],
+    ['GP', 4.02e28],
+    ['GD', 2.17e43],
+    ['PD', 4.6e34],
+    ['L', 220],
+    ['G', 1.1e25],
+    ['D', 2.29e35],
+  ];
+
+  it('reproduces Table 1’s Bm0 to the printed three digits (r = 1)', async () => {
+    const x = exactCorrelation(C, 175);
+    const d: Dataset = {
+      names: [...names, 'y'],
+      cols: [0, 1, 2, 3, 4].map((j) => Float64Array.from(x, (row) => row[j])),
+    };
+    const r = await bregressionR(d, {
+      outcome: 'y',
+      predictors: names,
+      priorWidth: 1,
+      modelPrior: 'uniform',
+      seed: 1234,
+      iterations: 1000,
+      confidence: 0.95,
+    });
+    const bfOf = (set: string) =>
+      r.models.find((m) => [...m.terms].sort().join('') === [...set].sort().join(''))!.bf10;
+    for (const [set, printed] of table) {
+      // three printed digits (up to 0.5%), and the R² fitted to four decimals (up to 0.2%)
+      near(`${set}: Bm0 / printed`, bfOf(set) / printed, 1, 0.007);
+    }
+    // M13 (parasite load alone): the printed R² .2221 fits with the other fourteen, and gives 1.45e8;
+    // the printed Bm0 1.28e8 does not follow from it
+    near('P: Bm0 from R² .2221', bfOf('P') / 1.45e8, 1, 0.007);
+  }, 600_000);
+});
+
+// Wetzels & Wagenmakers (2012), Psychonomic Bulletin & Review 19, pp. 1061–1062: the JZS (partial) correlation test.
+describe('Wetzels & Wagenmakers (2012): the JZS correlation and partial correlation examples', () => {
+  const JZS = {
+    alternative: 'two.sided' as const,
+    priorWidth: 1,
+    prior: 'jzs' as const,
+    seed: 1234,
+    iterations: 1000,
+    confidence: 0.95,
+  };
+  const bfAt = async (r: number, n: number) => {
+    const d = asDataset(
+      ['x', 'y'],
+      exactCorrelation(
+        [
+          [1, r],
+          [r, 1],
+        ],
+        n,
+      ),
+    );
+    const res = await bcorrelationR(d, { ...JZS, vars: ['x', 'y'] });
+    near(`r = ${r}`, res.pairs[0].r, r, 1e-9);
+    expect(res.pairs[0].rho).toBeNull();
+    return res.pairs[0].bf10;
+  };
+
+  it('meditation (r = −.36, n = 54: BF10 3.86) and Facebook (r = .48, n = 40: 17.87), within the rounding of r', async () => {
+    // the printed Bayes factors come from the unrounded r: each lies between those at the ends of r's rounding interval
+    expect(await bfAt(-0.355, 54)).toBeLessThan(3.86);
+    expect(await bfAt(-0.365, 54)).toBeGreaterThan(3.86);
+    expect(await bfAt(0.475, 40)).toBeLessThan(17.87);
+    expect(await bfAt(0.485, 40)).toBeGreaterThan(17.87);
+  }, 600_000);
+
+  it('rapid resumption: partial correlation −.01 controlling for age, BF10 0.13 (from the printed R²)', async () => {
+    // search time X on age Z: R² = .6084 (r = .78); on rapid resumption Y and age: R² = .6084408; n = 40
+    const rxz = 0.78;
+    const ryz = 0.3;
+    const R1 = 0.6084408;
+    const rxy = rxz * ryz - Math.sqrt(rxz ** 2 * ryz ** 2 - rxz ** 2 + R1 * (1 - ryz ** 2));
+    const C = [
+      [1, rxy, ryz],
+      [rxy, 1, rxz],
+      [ryz, rxz, 1],
+    ];
+    const d = asDataset(['resumption', 'search', 'age'], exactCorrelation(C, 40));
+    const res = await bcorrelationR(d, {
+      ...JZS,
+      vars: ['resumption', 'search'],
+      controls: ['age'],
+    });
+    expect(res.controls).toEqual(['age']);
+    near('partial r', res.pairs[0].r, -0.01, 0.005);
+    near('BF10', res.pairs[0].bf10, 0.13, 0.005);
+  }, 600_000);
+
+  it('refuses one-sided tests and stretched-beta controls', async () => {
+    const d = asDataset(
+      ['x', 'y', 'z'],
+      exactCorrelation(
+        [
+          [1, 0.3, 0.1],
+          [0.3, 1, 0.2],
+          [0.1, 0.2, 1],
+        ],
+        30,
+      ),
+    );
+    await expect(
+      bcorrelationR(d, { ...JZS, vars: ['x', 'y'], alternative: 'greater' }),
+    ).rejects.toThrow(/two-sided/);
+    await expect(
+      bcorrelationR(d, { ...JZS, prior: undefined, vars: ['x', 'y'], controls: ['z'] }),
+    ).resolves.toBeTruthy(); // the bridge drops controls without the JZS prior
+  }, 600_000);
+});
+
+// Gûnel & Dickey (1974), Biometrika 61, Table 2: Bayes factors against no association in the Fisher–Lange twins data
+// (Table 1), for the five sampling models and prior concentrations a = 1 and 2. The paper truncates (506.874 is 506).
+describe('Gûnel & Dickey (1974): Bayes factors of the Fisher–Lange twins table', () => {
+  const twins: Dataset = {
+    names: ['conviction', 'twins', 'n'],
+    cols: [
+      Float64Array.from([1, 1, 2, 2]),
+      Float64Array.from([1, 2, 1, 2]),
+      Float64Array.from([10, 2, 3, 15]),
+    ],
+    categories: { conviction: ['convicted', 'not convicted'], twins: ['monozygotic', 'dizygotic'] },
+  };
+  const table: [BContingencyInput['sampling'], number, number][] = [
+    ['poisson', 506, 172],
+    ['jointMulti', 391, 154],
+    ['indepRows', 279, 140],
+    ['indepCols', 273, 138],
+  ];
+  it('Poisson, joint multinomial and both independent multinomials, to the printed (truncated) digits', async () => {
+    for (const [sampling, a1, a2] of table)
+      for (const [a, printed] of [
+        [1, a1],
+        [2, a2],
+      ] as const) {
+        const r = await bcontingencyR(twins, {
+          rows: 'conviction',
+          columns: 'twins',
+          counts: 'n',
+          sampling,
+          priorConcentration: a,
+        });
+        expect(r.n).toBe(30);
+        expect(Math.trunc(r.bf10), `${sampling}, a = ${a}`).toBe(printed);
+      }
+  }, 600_000);
+  it('hypergeometric (both margins fixed; sampled): 171 and 119', async () => {
+    for (const [a, printed] of [
+      [1, 171],
+      [2, 119],
+    ] as const) {
+      const r = await bcontingencyR(twins, {
+        rows: 'conviction',
+        columns: 'twins',
+        counts: 'n',
+        sampling: 'hypergeom',
+        priorConcentration: a,
+      });
+      near(`hypergeometric, a = ${a}`, r.bf10 / printed, 1, 0.02);
+    }
+  }, 600_000);
+  it('refuses a prior concentration below 1', async () => {
+    await expect(
+      bcontingencyR(twins, {
+        rows: 'conviction',
+        columns: 'twins',
+        counts: 'n',
+        sampling: 'jointMulti',
+        priorConcentration: 0.8,
+      }),
+    ).rejects.toThrow(/at least 1/);
+  }, 600_000);
+});
+
+// Lee & Wagenmakers (2013), Bayesian Cognitive Modeling, section 7.2: 9 of 10 questions correct, guessing (theta = 0.5)
+// against a uniform Beta(1, 1) prior on theta. The book gives the marginal likelihoods in closed form,
+// BF12 = C(10, 9) (1/2)^10 (n + 1) = 110/1024 ≈ 0.107 ("the data are 1/0.107 ≈ 9.3 times more likely" without guessing).
+describe('Lee & Wagenmakers (2013), section 7.2: guessing on 9 of 10 questions', () => {
+  it('BF01 = 0.107 against a uniform prior', async () => {
+    const answers = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0];
+    const d: Dataset = { names: ['correct'], cols: [Float64Array.from(answers)] };
+    const r = await bbinomialR(d, {
+      variable: 'correct',
+      testValue: 0.5,
+      alternative: 'two.sided',
+      priorA: 1,
+      priorB: 1,
+      confidence: 0.95,
+    });
+    expect(r.levels).toEqual(['0', '1']);
+    expect(r.counts).toEqual([1, 9]);
+    const exact = 1024 / 110;
+    bf(r.rows[1].bf10, exact, 'BF10 for 9 of 10');
+    expect(Math.round((1 / r.rows[1].bf10) * 1000) / 1000).toBe(0.107);
+    // One correct of ten against guessing is the mirror case with the same Bayes factor.
+    bf(r.rows[0].bf10, exact, 'BF10 for 1 of 10');
+  }, 600_000);
+});
+
+// Lee & Wagenmakers (2013), section 9.1: condom use of 424 of 777 pledgers and 5416 of 9072 non-pledgers, independent uniform
+// priors on the two rates against one common rate. Exercise 9.1.3 gives the Bayes factor in closed form,
+// BF01 = C(n1, s1) C(n2, s2) / C(n1 + n2, s1 + s2) (n1 + 1)(n2 + 1) / (n1 + n2 + 1); the text reads it off the Savage–Dickey
+// densities as "approximately 2 in favor of the alternative". It is the independent multinomial model with rows fixed, a = 1.
+describe('Lee & Wagenmakers (2013), section 9.1: pledgers and condom use', () => {
+  it('BF10 = 2.22 (closed form of exercise 9.1.3)', async () => {
+    const d: Dataset = {
+      names: ['group', 'condom', 'n'],
+      cols: [
+        Float64Array.from([1, 1, 2, 2]),
+        Float64Array.from([1, 2, 1, 2]),
+        Float64Array.from([424, 353, 5416, 3656]),
+      ],
+      categories: { group: ['pledgers', 'non-pledgers'], condom: ['yes', 'no'] },
+    };
+    const r = await bcontingencyR(d, {
+      rows: 'group',
+      columns: 'condom',
+      counts: 'n',
+      sampling: 'indepRows',
+      priorConcentration: 1,
+    });
+    const lc = (n: number, k: number) => lnGamma(n + 1) - lnGamma(k + 1) - lnGamma(n - k + 1);
+    const log01 =
+      lc(777, 424) +
+      lc(9072, 5416) -
+      lc(9849, 5840) +
+      Math.log(778) +
+      Math.log(9073) -
+      Math.log(9850);
+    bf(r.bf10, Math.exp(-log01), 'BF10');
+    expect(Math.round(r.bf10)).toBe(2);
   }, 600_000);
 });

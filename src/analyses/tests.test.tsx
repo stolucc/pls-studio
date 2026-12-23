@@ -1040,3 +1040,30 @@ describe('fixes of the 2026-12 audit (basic statistics)', () => {
     }
   });
 });
+
+describe('reliability, Gwet’s mode: the coefficient and the variance (Gwet 2008)', () => {
+  const t = ANALYSIS_TYPES.find((a) => a.id === 'reliability')!;
+  const o = { type: 'gwet' as const, vars: ['y', 'x'] };
+  it('reads them from a file only when set, and sends them only in Gwet’s mode', () => {
+    expect(t.parseOptions({ ...o, gwetCoefficient: 'bp', gwetVariance: 'n' })).toEqual({
+      ...o,
+      gwetCoefficient: 'bp',
+      gwetVariance: 'n',
+    });
+    expect(t.parseOptions({ ...o, gwetCoefficient: 'ac', gwetVariance: 'n1' })).toEqual(o);
+    expect(t.parseOptions({ ...o, gwetCoefficient: 'zeta' })).toEqual(o);
+    expect(relInput({ ...o, gwetCoefficient: 'fleiss', gwetVariance: 'n' }, ctx)).toMatchObject({
+      gwetCoefficient: 'fleiss',
+      gwetVariance: 'n',
+    });
+    const kripp = relInput(
+      { ...o, type: 'kripp', gwetCoefficient: 'fleiss', gwetVariance: 'n' },
+      ctx,
+    );
+    expect('gwetCoefficient' in kripp || 'gwetVariance' in kripp).toBe(false);
+  });
+  it('reruns when either changes', () => {
+    expect(t.fingerprint({ ...o, gwetCoefficient: 'conger' }, ctx)).not.toBe(t.fingerprint(o, ctx));
+    expect(t.fingerprint({ ...o, gwetVariance: 'n' }, ctx)).not.toBe(t.fingerprint(o, ctx));
+  });
+});

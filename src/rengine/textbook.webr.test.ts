@@ -17,7 +17,7 @@ import { psemR, type PsemInput, type PsemStructure } from './psem';
 import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
-import { estimateCbLavaan } from './lavaan';
+import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
 import { DEFAULT_SETTINGS, makeCovariancesExplicit, toSpec } from '../model/project';
 import { parseLavaanSyntax } from '../model/syntax';
 import { estimateMiiv } from '../engine/miiv';
@@ -2623,4 +2623,334 @@ it('Gui et al. (2023): higher-moment instruments (yp) on REndo’s dataHigherMom
   near('Wu-Hausman', diag('Wu').stat, 5.271, 5e-4);
   near('Wu-Hausman p', diag('Wu').p, 0.021763, 5e-7);
   near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.854, 5e-4);
+}, 600_000);
+
+// Gui et al. (2023), section 5.1: latentIV(y ~ P, data = dataLatentIV): the two-group latent instrument by maximum
+// likelihood, as printed (estimates and SEs of the regression, the mixture's pi1, pi2 and theta5 to theta8).
+it('Gui et al. (2023): latent instrumental variables on REndo’s dataLatentIV', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataLatentIV.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'liv',
+    outcome: 'y',
+    exogenous: [],
+    endogenous: ['P'],
+  });
+  const find = (re: RegExp) => r.coefficients.find((x) => re.test(x.term))!;
+  near('intercept', find(/Intercept/).est, 3.32351, 5e-4);
+  near('intercept SE', find(/Intercept/).se!, 0.37383, 5e-4);
+  near('P', find(/^P$/).est, -1.0458, 5e-5);
+  near('P SE', find(/^P$/).se!, 0.04894, 5e-5);
+  near('pi1', find(/pi1/).est, 3.7652, 5e-4);
+  near('pi2', find(/pi2/).est, 8.5354, 5e-4);
+  near('theta5', find(/theta5/).est, 0.1905, 5e-4);
+  near('theta6', find(/theta6/).est, 1.1277, 5e-4);
+  near('theta7', find(/theta7/).est, 1.5754, 5e-4);
+  near('theta8', find(/theta8/).est, 13.7507, 5e-4);
+  // The text gives OLS as −0.954; the printed starting value is −0.9545.
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.9545, 5e-5);
+}, 600_000);
+
+// Gui et al. (2023), section 5.4: hetErrorsIV(y ~ X1 + X2 + P | P | IIV(X2), data = dataHetIV): Lewbel's (2012)
+// instrument (X2 - mean X2) times the first-stage residuals of P, 2SLS, and ivreg's diagnostics, as printed. X1 is
+// printed 1.3609 where REndo 2.5.0 itself gives 1.360965 on the same data (the card equals REndo), so the estimates are
+// checked to the printed last digit (1e-4).
+it('Gui et al. (2023): heteroskedastic-error instruments on REndo’s dataHetIV', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataHetIV.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'het',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    hetRegressors: ['X2'],
+  });
+  const printed: [string, number, number, number][] = [
+    ['(Intercept)', 2.1613, 0.1241, 17.41],
+    ['X1', 1.3609, 0.1001, 13.6],
+    ['X2', 2.8289, 0.1516, 18.66],
+    ['P', -1.0081, 0.0386, -26.1],
+  ];
+  for (const [term, est, se, t] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 1e-4);
+    near(`${term} SE`, c!.se!, se, 5e-5);
+    near(`${term} t`, c!.stat!, t, 5e-3);
+  }
+  const diag = (k: string) => r.diagnostics.find((x) => x.test.startsWith(k))!;
+  near('weak instruments F', diag('Weak').stat, 6447.04, 5e-3);
+  expect([diag('Weak').df1, diag('Weak').df2]).toEqual([1, 2496]);
+  near('Wu-Hausman', diag('Wu').stat, 56.51, 5e-3);
+  expect([diag('Wu').df1, diag('Wu').df2]).toEqual([1, 2495]);
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.857, 5e-4);
+}, 600_000);
+
+// Oberski (2014), Journal of Statistical Software 57(1), "lavaan.survey: An R package for complex survey analysis of
+// structural equation models", section 4.2 and Table 3: two welfare-state attitude factors in the UK sample of the
+// European Social Survey (2008), strata stratval, primary sampling units psu, weights dweight. The data are
+// lavaan.survey's ess4.gb (the archived CRAN package 1.1.3.1, data/ess4.gb.rda; ESS data with design columns that
+// are not in the public download, so not kept in this repository): write it as CSV to .cache/oberski/ess4gb.csv to
+// run the check. Every row of Table 3 (naive ML, Taylor, jackknife, WLS, WLS with Yuan-Bentler smoothing) and the
+// printed chi-squares.
+const ESS_FILE = join(DATA_CACHE, 'oberski', 'ess4gb.csv');
+
+function essData(): Dataset {
+  const lines = readFileSync(ESS_FILE, 'utf8').trim().split(/\r?\n/);
+  const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(','));
+  const cols = names.map((_, j) =>
+    Float64Array.from(rows.map((r) => (r[j] === '' || r[j] === 'NA' ? NaN : Number(r[j])))),
+  );
+  return { names, cols };
+}
+
+it.skipIf(!existsSync(ESS_FILE))(
+  'Oberski (2014): lavaan.survey’s Table 3, the ESS welfare-state factors by naive ML, Taylor, jackknife, WLS and Yuan-Bentler WLS',
+  async () => {
+    const d = essData();
+    expect(d.cols[0].length).toBe(2273);
+    const syntax = [
+      'range =~ gvjbevn + gvhlthc + gvslvol + gvslvue + gvcldcr + gvpdlwk',
+      'goals =~ sbprvpv + sbeqsoc + sbcwkfm',
+    ].join('\n');
+    const base = toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model));
+    const design = { ...base, strata: 'stratval', cluster: 'psu', weights: 'dweight' };
+    const pick = (r: Awaited<ReturnType<typeof estimateCbLavaan>>, lhs: string, rhs: string) => {
+      const e = r.estimates.find(
+        (x) =>
+          x.op === '~~' && ((x.lhs === lhs && x.rhs === rhs) || (x.lhs === rhs && x.rhs === lhs)),
+      );
+      expect(e, `${lhs} ~~ ${rhs}`).toBeTruthy();
+      return e!;
+    };
+    // Table 3: VAR(range), VAR(goals), COV(range, goals), estimate and standard error (3 decimals)
+    const row = (
+      label: string,
+      r: Awaited<ReturnType<typeof estimateCbLavaan>>,
+      want: number[],
+    ) => {
+      const got = [pick(r, 'range', 'range'), pick(r, 'goals', 'goals'), pick(r, 'range', 'goals')];
+      got.forEach((e, i) => {
+        near(`${label} estimate ${i + 1}`, e.est, want[2 * i], 5e-4);
+        near(`${label} SE ${i + 1}`, e.se!, want[2 * i + 1], 5e-4);
+      });
+    };
+
+    const naive = await estimateCbLavaan(d, base, 'casewise', 'MLM');
+    expect(naive.n).toBe(2108);
+    near('naive chi-square', naive.fit.chisq!, 483.564, 5e-4);
+    near('naive scaled chi-square', naive.fit.chisqScaled!, 379.983, 5e-4);
+    row('ML, naive', naive, [1.961, 0.162, 0.188, 0.026, -0.111, 0.024]);
+
+    const taylor = await estimateCbLavaan(d, design, 'casewise', 'MLM');
+    near('Taylor chi-square', taylor.fit.chisq!, 513.094, 5e-4);
+    near('Taylor scaled chi-square', taylor.fit.chisqScaled!, 333.119, 5e-4);
+    row('ML, Taylor', taylor, [1.893, 0.17, 0.186, 0.03, -0.115, 0.033]);
+
+    const jack = await estimateCbLavaan(
+      d,
+      { ...design, surveyVariance: 'jackknife' },
+      'casewise',
+      'MLM',
+    );
+    near('jackknife scaled chi-square', jack.fit.chisqScaled!, 332.248, 5e-4);
+    row('ML, jackknife', jack, [1.893, 0.17, 0.186, 0.03, -0.115, 0.033]);
+
+    const wls = await estimateCbLavaan(d, { ...design, surveyEstimator: 'wls' }, 'casewise', 'MLM');
+    row('WLS', wls, [1.063, 0.105, 0.056, 0.023, 0.031, 0.014]);
+    expect(wls.notes?.some((n) => /taken into account by WLS/.test(n))).toBe(true);
+
+    const yb = await estimateCbLavaan(
+      d,
+      { ...design, surveyEstimator: 'wls', surveyGamma: 'yuan-bentler' },
+      'casewise',
+      'MLM',
+    );
+    row('WLS, Y-B', yb, [2.37, 0.203, 0.16, 0.027, -0.146, 0.035]);
+
+    const script = await cbScriptLavaan(
+      d,
+      {
+        ...design,
+        surveyVariance: 'jackknife',
+        surveyEstimator: 'wls',
+        surveyGamma: 'yuan-bentler',
+      },
+      'casewise',
+      'MLM',
+    );
+    expect(script).toContain('design <- as.svrepdesign(design, type = "JKn")');
+    expect(script).toContain('NACOV <- NACOV + (N / (N - 1)) * (r %*% t(r))');
+    expect(script).toContain('WLS.V = MASS::ginv(NACOV)');
+  },
+  900_000,
+);
+
+// Kenny, Kashy & Cook (2006), ch. 7, distinguishable dyads: 98 heterosexual dating couples (Campbell, Simpson,
+// Boldry & Kashy 2005), neuroticism (centred) on distress. Kenny's data (davidakenny.net/kkc/c7/campbell.sav; not
+// kept in this repository): write it as CSV to .cache/kenny/campbell.csv to run the check. Member 1 = the man.
+// Table 7.7 (two-intercept model, heterogeneous compound symmetry): every slope, its SE and df, the covariance
+// parameters, −2RLL 383.4; Table 7.6 (the gender-interaction form): the averages and half-differences, their SEs and
+// Satterthwaite df; p. 178 (SEM, Amos: χ² on N − 1): equal actor effects .407, χ²(1) = 0.107; equal partner effects,
+// χ²(1) = 7.311.
+// Not compared: Table 7.6's intercept and gender rows (3.6474, −0.03541; these data give 3.6594, −0.0325, the
+// pooled regression's too: the book's neuroticism was centred otherwise) and Table 7.7's intercepts (raw neuroticism).
+const CAMPBELL_FILE = join(DATA_CACHE, 'kenny', 'campbell.csv');
+
+function campbellData(): Dataset {
+  const lines = readFileSync(CAMPBELL_FILE, 'utf8').trim().split(/\r?\n/);
+  const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(',').map(Number));
+  return { names, cols: names.map((_, j) => Float64Array.from(rows.map((r) => r[j]))) };
+}
+
+const CAMPBELL_INPUT: ApimInput = {
+  x1: ['mneuro'],
+  x2: ['fneuro'],
+  y1: ['mdistr'],
+  y2: ['fdistr'],
+  dyads: 'distinguishable',
+  estimator: 'ML',
+  missing: 'casewise',
+};
+
+it.skipIf(!existsSync(CAMPBELL_FILE))(
+  'Kenny, Kashy & Cook (2006): distinguishable dyads, the two-intercept multilevel model of Tables 7.6–7.7 and the SEM tests of p. 178',
+  async () => {
+    const d = campbellData();
+    const r = await apimR(d, { ...CAMPBELL_INPUT, estimation: 'mlm' });
+    const m = r.mlmDist!;
+    expect(r.n).toBe(98);
+    const eff = (label: string) => m.effects.find((e) => e.label === label)!;
+    // Table 7.7: MALE*ACT_NEURO .3845 (.1009), FEMALE*ACT_NEURO .4313 (.1066), MALE*PART_NEURO .5468 (.0858),
+    // FEMALE*PART_NEURO .1396 (.1254), all on 95 df
+    const want: [string, number, number][] = [
+      ['a1', 0.3845, 0.1009],
+      ['a2', 0.4313, 0.1066],
+      ['p1', 0.5468, 0.0858],
+      ['p2', 0.1396, 0.1254],
+    ];
+    for (const [label, est, se] of want) {
+      near(`${label} (Table 7.7)`, eff(label).est!, est, 1e-4);
+      near(`${label} SE`, eff(label).se!, se, 1e-4);
+      near(`${label} df`, eff(label).df!, 95, 0.5);
+    }
+    // Covariance parameters: Var(1) .6503 (the woman), Var(2) .4211 (the man), CSH .6735 (the correlation)
+    near('variance, woman', m.variance2!, 0.6503, 1e-4);
+    near('variance, man', m.variance1!, 0.4211, 1e-4);
+    near('error correlation', m.correlation!, 0.6735, 1e-4);
+    near('−2RLL (Table 7.7)', m.remlDeviance!, 383.4, 0.05);
+    // Table 7.6 (gender +1 men, −1 women): ACT_NEURO .4079 (.07438, 128 df), PART_NEURO .3432 (.07692, 123),
+    // ACT_NEURO*GENDER −.0234 (.07241, 133), PART_NEURO*GENDER .2036 (.07502, 127): the averages and half the
+    // differences
+    const con = (label: string) => m.contrasts.find((e) => e.label === label)!;
+    near('actor average', con('actor_average').est!, 0.4079, 1e-4);
+    near('actor average SE', con('actor_average').se!, 0.07438, 1e-5);
+    near('actor average df', con('actor_average').df!, 128, 0.5);
+    near('partner average', con('partner_average').est!, 0.3432, 1e-4);
+    near('partner average SE', con('partner_average').se!, 0.07692, 1e-5);
+    near('partner average df', con('partner_average').df!, 123, 0.5);
+    near('actor × gender', con('actor_difference').est! / 2, -0.0234, 1e-4);
+    near('actor × gender SE', con('actor_difference').se! / 2, 0.07241, 1e-5);
+    near('actor × gender df', con('actor_difference').df!, 133, 0.5);
+    near('actor × gender t', con('actor_difference').t!, -0.32, 0.005);
+    near('partner × gender', con('partner_difference').est! / 2, 0.2036, 1e-4);
+    near('partner × gender SE', con('partner_difference').se! / 2, 0.07502, 1e-5);
+    near('partner × gender df', con('partner_difference').df!, 127, 0.5);
+    near('partner × gender t', con('partner_difference').t!, 2.71, 0.005);
+
+    // SEM (p. 178): the actor effects held equal, .407, χ²(1) = 0.107; the partner effects, χ²(1) = 7.311
+    const s = await apimR(d, CAMPBELL_INPUT);
+    const t = s.memberTests!;
+    near('common actor effect', t.actors.common!, 0.407, 5e-4);
+    // (Kenny fitted the SEM in Amos, fig7.3.amw: CMIN on N − 1 = 97, lavaan's χ² on N = 98)
+    const amos = 97 / 98;
+    near('equal actors χ² (Amos, N − 1)', t.actors.chisqDiff! * amos, 0.107, 5e-4);
+    expect(t.actors.dfDiff).toBe(1);
+    near('equal partners χ² (Amos, N − 1)', t.partners.chisqDiff! * amos, 7.311, 5e-4);
+    near('equal partners p', t.partners.p!, 0.007, 5e-4);
+    // the SEM's effects are the two-intercept model's (Figure 7.3)
+    near('SEM a1', s.effects.find((e) => e.label === 'a1')!.est!, 0.3845, 1e-4);
+    near('SEM p2', s.effects.find((e) => e.label === 'p2')!.est!, 0.1396, 1e-4);
+  },
+  900_000,
+);
+
+// Kim (2015), Communications for Statistical Applications and Methods 22(6), 665–674, "ppcor: an R package for a fast
+// calculation to semi-partial correlation coefficients", pp. 670–672: the yeast-protein example (10 samples, printed
+// in the paper), Spearman partial correlations of each pair given the other two, and the semi-partial correlations
+// in both directions, with their statistics and p values.
+it('Kim (2015): ppcor’s Spearman partial and semi-partial correlations of the yeast-protein example', async () => {
+  const cols = {
+    hl: [7, 15, 19, 15, 21, 22, 57, 15, 20, 18],
+    disp: [0, 0.964, 0, 0, 0.921, 0, 0, 1.006, 0, 1.011],
+    deg: [9, 2, 3, 4, 1, 3, 1, 3, 6, 1],
+    BC: [1.78e-2, 1.05e-6, 1.37e-5, 7.18e-3, 0, 0, 0, 4.48e-3, 2.1e-6, 0],
+  };
+  const names = Object.keys(cols);
+  const d: Dataset = {
+    names,
+    cols: names.map((n) => Float64Array.from(cols[n as keyof typeof cols])),
+  };
+  const r = await pcorR(d, { vars: names, controls: [], method: 'spearman' });
+  const pair = (a: string, b: string) =>
+    r.pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a))!;
+  // the partial matrix (symmetric): estimate, statistic, p
+  const partial: [string, string, number, number, number][] = [
+    ['hl', 'disp', -0.7647345, -2.90715, 0.02708081],
+    ['hl', 'deg', -0.1367596, -0.3381686, 0.7467551],
+    ['hl', 'BC', -0.7860646, -3.1148991, 0.02071908],
+    ['disp', 'deg', -0.4845966, -1.3569947, 0.2236095],
+    ['disp', 'BC', -0.4506273, -1.236464, 0.26248897],
+    ['deg', 'BC', 0.401094, 1.0725286, 0.32471409],
+  ];
+  for (const [a, b, est, stat, p] of partial) {
+    const x = pair(a, b);
+    expect(x.n).toBe(10);
+    expect(x.gp).toBe(2);
+    near(`partial ${a}, ${b}`, x.partial.r, est, 1e-7);
+    near(`partial ${a}, ${b} statistic`, Math.abs(x.partial.stat), Math.abs(stat), 1e-6);
+    near(`partial ${a}, ${b} p`, x.partial.p, p, 1e-7);
+  }
+  // the semi-partial matrix (row: the variable correlated; column: the one adjusted for the others)
+  const semi: Record<string, Record<string, [number, number]>> = {
+    hl: {
+      disp: [-0.4254609, 0.2933025],
+      deg: [-0.04949092, 0.9073559],
+      BC: [-0.4558649, 0.2562889],
+    },
+    disp: {
+      hl: [-0.59319449, 0.1211334],
+      deg: [-0.27689034, 0.5067562],
+      BC: [-0.2522965, 0.5466351],
+    },
+    deg: { hl: [-0.06380762, 0.880685], disp: [-0.2560457, 0.5404845], BC: [0.2023709, 0.6307871] },
+    BC: {
+      hl: [-0.42262366, 0.2968811],
+      disp: [-0.1677612, 0.6912998],
+      deg: [0.14551866, 0.7309799],
+    },
+  };
+  for (const x of r.pairs) {
+    // semiAB: a with b adjusted (spcor.test(a, b)); semiBA the other way
+    const [ab, pab] = semi[x.a][x.b];
+    const [ba, pba] = semi[x.b][x.a];
+    near(`semi-partial ${x.a} with ${x.b} adjusted`, x.semiAB.r, ab, 1e-7);
+    near(`semi-partial ${x.a}, ${x.b} p`, x.semiAB.p, pab, 1e-6);
+    near(`semi-partial ${x.b} with ${x.a} adjusted`, x.semiBA.r, ba, 1e-7);
+    near(`semi-partial ${x.b}, ${x.a} p`, x.semiBA.p, pba, 1e-6);
+  }
 }, 600_000);

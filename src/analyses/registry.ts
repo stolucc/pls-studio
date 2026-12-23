@@ -41,6 +41,7 @@ import { specSearchAnalysis } from './specSearch';
 import { equivalentAnalysis } from './equivalent';
 import { lmWaldAnalysis } from './lmWald';
 import { hypothesesAnalysis } from './hypotheses';
+import { hypMeansAnalysis } from './hypmeans';
 import { apimAnalysis } from './apim';
 import { regsemAnalysis } from './regularized';
 import { methodCompareAnalysis } from './methodCompare';
@@ -144,6 +145,7 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   equivalentAnalysis,
   lmWaldAnalysis,
   hypothesesAnalysis,
+  hypMeansAnalysis,
   apimAnalysis,
   regsemAnalysis,
   dfiAnalysis,

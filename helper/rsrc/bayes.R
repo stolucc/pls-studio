@@ -48,11 +48,48 @@ ps_bttest <- function(req_json, export = FALSE) {
   for (p in pairs) if (length(p) != 2 || p[1] == p[2]) stop("Each pair needs two different variables.")
   group <- req$group %||% ""
   if (type == "independent" && !nzchar(group)) stop("Choose the grouping variable.")
+  # The prior on delta: Cauchy (JZS; Rouder et al. 2009, BayesFactor) or normal with SD r, the scaled-information
+  # prior of Rouder et al. (2009), whose Bayes factor has a closed form (their p. 231, with the effective N).
+  prior <- req[["prior", exact = TRUE]] %||% "cauchy"
+  if (!(is.character(prior) && length(prior) == 1 && prior %in% c("cauchy", "normal"))) {
+    stop("Invalid prior in the request.")
+  }
+  normal <- prior == "normal"
+  if (normal && alt != "two.sided") stop("The normal prior is offered for two-sided tests.")
+  if (normal && (isTRUE(req$robustness) || isTRUE(req$sequential))) {
+    stop("The robustness check and the sequential analysis use the Cauchy (JZS) prior.")
+  }
   fr <- ps_long_frame(req, unique(c(vars, if (type == "independent") group)))
   v <- fr$v
   ni <- ps_bayes_interval(alt)
   args <- sprintf("rscale = %s, nullInterval = %s", format(r, digits = 15), ni)
   body <- c("suppressPackageStartupMessages(library(BayesFactor))", sprintf("set.seed(%d)", seed))
+  if (normal) {
+    body <- c(
+      body,
+      "# Normal prior on delta with SD r (Rouder et al. 2009, the scaled-information prior), Jeffreys prior on sigma^2:",
+      "# BF10 in closed form from t, the effective N and the df; the posterior of delta on a grid, prior times the",
+      "# noncentral t likelihood of the observed t.",
+      "bf_normal <- function(t, n, nu, r) { a <- 1 + n * r^2; a^(-1 / 2) * ((1 + t^2 / nu) / (1 + t^2 / (a * nu)))^((nu + 1) / 2) }",
+      "delta_normal <- function(t, n, nu, r, q) {",
+      "  half <- abs(t) / sqrt(n) + 12 / sqrt(n)",
+      "  d <- seq(-half, half, length.out = 20001)",
+      "  w <- stats::dt(t, nu, ncp = d * sqrt(n)) * stats::dnorm(d, 0, r)",
+      "  cdf <- cumsum(w) / sum(w)",
+      "  stats::approx(cdf, d, xout = q, ties = mean)$y",
+      "}",
+      "t_of <- function(x, y = NULL, paired = FALSE, mu = 0) {",
+      "  if (is.null(y) || paired) {",
+      "    z <- if (is.null(y)) x - mu else x - y",
+      "    n <- length(z)",
+      "    return(c(t = mean(z) / (stats::sd(z) / sqrt(n)), n = n, nu = n - 1))",
+      "  }",
+      "  n1 <- length(x); n2 <- length(y)",
+      "  sp <- sqrt(((n1 - 1) * stats::var(x) + (n2 - 1) * stats::var(y)) / (n1 + n2 - 2))",
+      "  c(t = (mean(x) - mean(y)) / (sp * sqrt(1 / n1 + 1 / n2)), n = n1 * n2 / (n1 + n2), nu = n1 + n2 - 2)",
+      "}"
+    )
+  }
   if (type == "independent") {
     body <- c(body, ps_bt_factor_line(req, fr, group), sprintf("g <- data$%s", v[[group]]))
     if (length(levels(factor(fr$data[[v[[group]]]]))) != 2) {
@@ -93,7 +130,11 @@ ps_bttest <- function(req_json, export = FALSE) {
         body,
         sprintf("# %s", ps_comment(items[[k]])),
         sprintf("x <- data$%s[!is.na(data$%s)]; y <- NULL", v[[items[[k]]]], v[[items[[k]]]]),
-        sprintf("%s <- ttestBF(x, mu = %s, %s)", b, format(mu, digits = 15), args)
+        if (normal) {
+          sprintf("s%d <- t_of(x, mu = %s)", k, format(mu, digits = 15))
+        } else {
+          sprintf("%s <- ttestBF(x, mu = %s, %s)", b, format(mu, digits = 15), args)
+        }
       )
     } else if (type == "paired") {
       p <- items[[k]]
@@ -106,7 +147,7 @@ ps_bttest <- function(req_json, export = FALSE) {
           v[[p[1]]],
           v[[p[2]]]
         ),
-        sprintf("%s <- ttestBF(x, y, paired = TRUE, %s)", b, args)
+        if (normal) sprintf("s%d <- t_of(x, y, paired = TRUE)", k) else sprintf("%s <- ttestBF(x, y, paired = TRUE, %s)", b, args)
       )
     } else {
       body <- c(
@@ -116,18 +157,23 @@ ps_bttest <- function(req_json, export = FALSE) {
           v[[items[[k]]]],
           v[[items[[k]]]]
         ),
-        sprintf("%s <- ttestBF(x, y, %s)", b, args)
+        if (normal) sprintf("s%d <- t_of(x, y)", k) else sprintf("%s <- ttestBF(x, y, %s)", b, args)
       )
     }
+    qs <- paste0("c(", paste(format(q, digits = 15), collapse = ", "), ")")
     body <- c(
       body,
-      sprintf("post%d <- BayesFactor::posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
-      sprintf(
-        "delta%d <- quantile(as.numeric(post%d[, \"delta\"]), %s)",
-        k,
-        k,
-        paste0("c(", paste(format(q, digits = 15), collapse = ", "), ")")
-      )
+      if (normal) {
+        c(
+          sprintf("bf%d <- bf_normal(s%d[[\"t\"]], s%d[[\"n\"]], s%d[[\"nu\"]], %s)", k, k, k, k, format(r, digits = 15)),
+          sprintf("delta%d <- delta_normal(s%d[[\"t\"]], s%d[[\"n\"]], s%d[[\"nu\"]], %s, %s)", k, k, k, k, format(r, digits = 15), qs)
+        )
+      } else {
+        c(
+          sprintf("post%d <- BayesFactor::posterior(%s[1], iterations = %d, progress = FALSE)  # the standardised effect delta under H1", k, b, iter),
+          sprintf("delta%d <- quantile(as.numeric(post%d[, \"delta\"]), %s)", k, k, qs)
+        )
+      }
     )
     if (robust) {
       body <- c(body, sprintf("robust%d <- vapply(widths, function(w) bfAt(x, y, w), 0)", k))
@@ -163,11 +209,15 @@ ps_bttest <- function(req_json, export = FALSE) {
   inputs <- list(data = fr$data)
   title <- c(one = "Bayesian one-sample t-test", paired = "Bayesian paired-samples t-test", independent = "Bayesian independent-samples t-test")[[type]]
   if (export) {
-    return(ps_script(title, "BayesFactor", inputs, body, unlist(lapply(seq_along(items), function(k) c(sprintf("b%d", k), sprintf("delta%d", k))))))
+    return(ps_script(title, "BayesFactor", inputs, body, unlist(lapply(seq_along(items), function(k) c(sprintf(if (normal) "bf%d" else "b%d", k), sprintf("delta%d", k))))))
   }
   env <- ps_run(body, inputs)
   rows <- lapply(seq_along(items), function(k) {
-    e <- BayesFactor::extractBF(env[[sprintf("b%d", k)]], logbf = TRUE)[1, ]
+    e <- if (normal) {
+      list(bf = log(env[[sprintf("bf%d", k)]]), error = 0)
+    } else {
+      BayesFactor::extractBF(env[[sprintf("b%d", k)]], logbf = TRUE)[1, ]
+    }
     d <- env[[sprintf("delta%d", k)]]
     list(
       label = if (type == "paired") paste(items[[k]], collapse = " - ") else items[[k]], bf10 = exp(e$bf),
@@ -190,6 +240,7 @@ ps_bttest <- function(req_json, export = FALSE) {
     alternative = alt,
     testValue = mu,
     priorWidth = r,
+    prior = if (normal) "normal" else NULL,
     confidence = conf,
     seed = seed,
     iterations = iter,
@@ -212,6 +263,23 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
   iter <- as.integer(ps_number(req$iterations %||% 10000, "number of posterior samples"))
   if (iter < 1000 || iter > 1e6) {
     stop("The number of posterior samples must be between 1,000 and 1,000,000.")
+  }
+  # The prior on rho: BayesFactor's stretched beta of width kappa (JASP), or the JZS test of Wetzels & Wagenmakers
+  # (2012): Zellner-Siow Cauchy prior of scale r on the standardised slope of one variable on the other (Liang et al.
+  # 2008), with control variables for a partial correlation. Read exactly: req$prior alone would match priorWidth.
+  prior <- req[["prior", exact = TRUE]] %||% "stretchedbeta"
+  if (!(is.character(prior) && length(prior) == 1 && prior %in% c("stretchedbeta", "jzs"))) {
+    stop("Invalid prior in the request.")
+  }
+  controls <- unlist(req[["controls", exact = TRUE]])
+  if (length(controls) && prior != "jzs") stop("Partial correlations use the JZS prior (Wetzels & Wagenmakers 2012).")
+  if (any(controls %in% vars)) stop("A control variable cannot also be one of the correlated variables.")
+  if (prior == "jzs" && alt != "two.sided") stop("The JZS correlation test is two-sided.")
+  if (prior == "jzs" && (isTRUE(req$robustness) || isTRUE(req$sequential))) {
+    stop("The robustness check and the sequential analysis use the stretched beta prior.")
+  }
+  if (prior == "jzs") {
+    return(ps_bcorrelation_jzs(req, vars, controls, kappa, conf, seed, iter, alt, export))
   }
   fr <- ps_long_frame(req, vars)
   v <- unname(unlist(fr$v[vars]))
@@ -275,6 +343,48 @@ ps_bcorrelation <- function(req_json, export = FALSE) {
   ps_json(list(
     alternative = alt, priorWidth = kappa, confidence = conf, seed = seed, iterations = iter, vars = vars, pairs = rows,
     warnings = env$.warnings, engine = ps_engine("BayesFactor")
+  ))
+}
+
+#' The JZS (partial) correlation test of Wetzels & Wagenmakers (2012): for each pair (x, y) with controls z, the
+#' Bayes factor of y ~ x + z against y ~ z, each against the intercept-only model in closed form from R² (BayesFactor's
+#' linearReg.R2stat; Liang et al. 2008, Zellner-Siow prior of scale r). No posterior of rho. Without controls it is
+#' symmetric in x and y; with controls it depends on R2(y | z) too, so y is the second variable of the pair (as in
+#' Wetzels & Wagenmakers's partial example, which regresses search time on rapid resumption and age).
+ps_bcorrelation_jzs <- function(req, vars, controls, r, conf, seed, iter, alt, export) {
+  fr <- ps_long_frame(req, c(vars, controls))
+  v <- unname(unlist(fr$v[vars]))
+  z <- unname(unlist(fr$v[controls]))
+  body <- c(
+    "suppressPackageStartupMessages(library(BayesFactor))",
+    sprintf("pairs <- combn(%s, 2, simplify = FALSE)", ps_q(v)),
+    sprintf("controls <- %s", if (length(z)) ps_q(z) else "character(0)"),
+    sprintf("r <- %s  # scale of the Cauchy prior on the standardised slope (Wetzels & Wagenmakers: 1)", format(r, digits = 15)),
+    "# log Bayes factor of a regression with p predictors and R2 against the intercept-only model",
+    "jzs <- function(n, p, R2) if (p == 0) 0 else linearReg.R2stat(n, p, R2, rscale = r)$bf",
+    "r2 <- function(d, y, x) if (!length(x)) 0 else summary(lm(reformulate(sprintf(\"`%s`\", x), sprintf(\"`%s`\", y)), data = d))$r.squared",
+    "fits <- lapply(pairs, function(p) {",
+    "  d <- data[complete.cases(data[, c(p, controls)]), c(p, controls), drop = FALSE]",
+    "  n <- nrow(d); k <- length(controls)",
+    "  lbf <- jzs(n, k + 1, r2(d, p[2], c(p[1], controls))) - jzs(n, k, r2(d, p[2], controls))",
+    "  # the (partial) correlation: of the residuals of both variables on the controls",
+    "  res <- function(y) if (k) residuals(lm(reformulate(sprintf(\"`%s`\", controls), sprintf(\"`%s`\", y)), data = d)) else d[[y]]",
+    "  list(n = n, r = cor(res(p[1]), res(p[2])), bf10 = exp(lbf))",
+    "})"
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script("Bayesian (partial) correlations, JZS prior", "BayesFactor", inputs, body, c("fits")))
+  }
+  env <- ps_run(body, inputs)
+  rows <- lapply(seq_along(env$pairs), function(i) {
+    p <- env$pairs[[i]]
+    f <- env$fits[[i]]
+    list(a = fr$back[[p[1]]], b = fr$back[[p[2]]], r = f$r, n = f$n, bf10 = f$bf10, error = 0, rho = NULL)
+  })
+  ps_json(list(
+    alternative = alt, priorWidth = r, prior = "jzs", controls = I(as.character(controls)), confidence = conf, seed = seed,
+    iterations = iter, vars = vars, pairs = rows, warnings = env$.warnings, engine = ps_engine("BayesFactor")
   ))
 }
 
@@ -539,7 +649,8 @@ ps_bcontingency <- function(req_json, export = FALSE) {
     stop("Invalid sampling scheme in the request.")
   }
   a <- ps_number(req$priorConcentration %||% 1, "prior concentration")
-  if (a <= 0) stop("The prior concentration must be positive.")
+  # (BayesFactor's contingencyTableBF refuses a < 1 for every sampling model)
+  if (!(a >= 1)) stop("The prior concentration must be at least 1 (BayesFactor's contingency-table Bayes factors).")
   fr <- ps_long_frame(req, unique(c(rv, cv, if (nzchar(wv)) wv)))
   v <- fr$v
   call <- switch(st,

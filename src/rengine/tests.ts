@@ -929,11 +929,17 @@ export interface ReliabilityInput {
   bootstrap?: number;
   /** Gwet's coefficient: unweighted (AC1) or weighted (AC2; irrCAC's weights). Absent: unweighted. */
   gwetWeights?: GwetWeights;
+  /** Gwet's mode: the chance-corrected coefficient (absent: Gwet's AC), each with Gwet's standard error (irrCAC). */
+  gwetCoefficient?: GwetCoefficient;
+  /** Gwet's mode: the variance with n (Gwet 2008, eqs. 43–46); absent: n − 1 (eq. 39, irrCAC). */
+  gwetVariance?: 'n';
   /** Bland–Altman: the limits at 1.96 SD (absent; Bland & Altman 1999) or 2 SD (Bland & Altman 1986). */
   limitMultiplier?: 2;
 }
 /** irrCAC's weights for Gwet's AC2 (unweighted: AC1). */
 export type GwetWeights = 'unweighted' | 'linear' | 'quadratic' | 'ordinal';
+/** irrCAC's chance-corrected coefficients: Gwet's AC, Cohen's / Conger's κ, Scott's π / Fleiss' κ, Brennan–Prediger. */
+export type GwetCoefficient = 'ac' | 'conger' | 'fleiss' | 'bp';
 /**
  * Gwet's AC1 / AC2 (irrCAC): the coefficient from the agreement `pa` and chance agreement `pe`, irrCAC's standard
  * error (5 decimals), the interval (coefficient ± t(n − 1) SE, at most 1) and the one-sided p of AC > 0.
@@ -949,6 +955,8 @@ export interface GwetResult {
   ciHigh: number;
   p: number;
   ratings: number;
+  /** The variance's divisor: n − 1 (eq. 39, irrCAC) or n (Gwet 2008, eqs. 43–46). */
+  variance?: 'n1' | 'n';
 }
 /** The levels of measurement of Krippendorff's alpha. */
 export const KRIPP_LEVELS = ['nominal', 'ordinal', 'interval', 'ratio'] as const;
@@ -1149,12 +1157,15 @@ export interface BTTestInput {
   confidence: number;
   robustness?: boolean;
   sequential?: boolean;
+  /** The prior on δ: Cauchy (JZS, default) or normal with SD r (Rouder et al. 2009's scaled-information prior). */
+  prior?: 'cauchy' | 'normal';
 }
 export interface BTTestResult {
   type: BTTestInput['type'];
   alternative: Alternative;
   testValue: number;
   priorWidth: number;
+  prior?: 'normal';
   confidence: number;
   seed: number;
   iterations: number;
@@ -1165,6 +1176,11 @@ export interface BTTestResult {
 }
 export interface BCorrelationInput {
   vars: string[];
+  /** The prior on ρ: BayesFactor's stretched beta (JASP; default), or the JZS test of Wetzels & Wagenmakers (2012),
+   * a Cauchy prior of scale `priorWidth` on the standardised slope, two-sided, with a Bayes factor only. */
+  prior?: 'stretchedbeta' | 'jzs';
+  /** Control variables (JZS only): partial correlations. */
+  controls?: string[];
   alternative: Alternative;
   priorWidth: number;
   seed: number;
@@ -1176,6 +1192,8 @@ export interface BCorrelationInput {
 export interface BCorrelationResult {
   alternative: Alternative;
   priorWidth: number;
+  prior?: 'jzs';
+  controls?: string[];
   confidence: number;
   seed: number;
   iterations: number;
@@ -1187,7 +1205,8 @@ export interface BCorrelationResult {
     n: number;
     bf10: number;
     error: number;
-    rho: Posterior;
+    /** (none under the JZS prior) */
+    rho: Posterior | null;
   } & BayesCurves)[];
   warnings: string[];
   engine: REngineInfo;
@@ -1256,8 +1275,15 @@ export async function bttestR(d: Dataset, i: BTTestInput): Promise<BTTestResult>
 export const bttestScriptR = (d: Dataset, i: BTTestInput) =>
   rScript('ps_bttest', bttestRequest(d, i), 'BayesFactor');
 
-export const bcorrelationRequest = (d: Dataset, i: BCorrelationInput) =>
-  testRequest(d, 'bcorrelation', i.vars, i);
+export const bcorrelationRequest = (d: Dataset, i: BCorrelationInput) => {
+  const jzs = i.prior === 'jzs';
+  const { prior: _p, controls: _c, ...rest } = i;
+  const controls = jzs ? (i.controls ?? []) : [];
+  return testRequest(d, 'bcorrelation', [...i.vars, ...controls], {
+    ...rest,
+    ...(jzs ? { prior: 'jzs' as const, controls } : {}),
+  });
+};
 export async function bcorrelationR(d: Dataset, i: BCorrelationInput): Promise<BCorrelationResult> {
   const r = await rCall<Record<string, any>>(
     'ps_bcorrelation',
@@ -1267,6 +1293,7 @@ export async function bcorrelationR(d: Dataset, i: BCorrelationInput): Promise<B
   return {
     ...r,
     vars: rList<string>(r.vars),
+    ...(r.prior === 'jzs' ? { prior: 'jzs' as const, controls: rStrings(r.controls) } : {}),
     pairs: rList<any>(r.pairs).map(curves),
     warnings: rStrings(r.warnings),
   } as BCorrelationResult;

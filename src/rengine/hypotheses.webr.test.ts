@@ -14,7 +14,16 @@ import { parseLavaanSyntax } from '../model/syntax';
 import { rCall, rMessage } from './bridge';
 import type { CbCall } from './cbExtras';
 import { cbRequest } from './lavaan';
-import { hypothesesR, hypothesesScriptR, type HypRequest, type HypResult } from './hypotheses';
+import {
+  hypMeansR,
+  hypMeansScriptR,
+  hypothesesR,
+  hypothesesScriptR,
+  meanNames,
+  type HypMeansInput,
+  type HypRequest,
+  type HypResult,
+} from './hypotheses';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 import { near } from '../validation/record';
 
@@ -204,5 +213,212 @@ describe('informative hypotheses (restriktor, bain)', () => {
     // a label that is not a free parameter of the model: R says which
     const e = await hypothesesR(c, req({ text: 'b_B > zz' })).catch((x) => x);
     expect(rMessage(e)).toMatch(/Not free labelled parameters of the model: zz/);
+  }, 600_000);
+});
+
+// Hoijtink, Mulder, van Lissa & Gu (2019), Psychological Methods 24(5), "A tutorial on testing hypotheses using the
+// Bayes factor": the Monin data, recreated (as the tutorial's BFtutorial.R recreates them) from the descriptives of
+// Table 1, group 1 n = 19, mean 1.88, SD 1.38; group 2 19, 2.54, 1.95; group 3 29, .02, 2.38. bain's Bayes factors
+// for group means depend on the data only through the means, the pooled residual variance and the group sizes.
+describe('Hoijtink et al. (2019): the Monin data', () => {
+  /** n values with exactly the mean m and the SD s (normal quantiles, standardised). */
+  const group = (n: number, m: number, s: number) => {
+    const q = Array.from({ length: n }, (_, i) => {
+      // qnorm(ppoints(n)) by the inverse error function's series is not needed: any fixed set standardised works
+      const p = (i + 1 - 0.5) / n;
+      return Math.log(p / (1 - p));
+    });
+    const mean = q.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(q.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+    return q.map((x) => m + (s * (x - mean)) / sd);
+  };
+  const monin = (extra: number[] = []): Dataset => {
+    const y = [
+      ...group(19, 1.88, 1.38),
+      ...group(19, 2.54, 1.95),
+      ...group(29, 0.02, 2.38),
+      ...extra,
+    ];
+    const g = [...Array(19).fill(1), ...Array(19).fill(2), ...Array(29 + extra.length).fill(3)];
+    return { names: ['attract', 'group'], cols: [Float64Array.from(y), Float64Array.from(g)] };
+  };
+  const run = (text: string, more: Partial<HypMeansInput> = {}, d = monin()) =>
+    hypMeansR(d, {
+      outcome: 'attract',
+      factors: ['group'],
+      text,
+      method: 'bain',
+      comparison: 'unconstrained',
+      standardized: false,
+      fraction: 1,
+      seed: 100,
+      ...more,
+    });
+  const row = (r: HypResult, h: string) => r.bain!.rows.indexOf(h);
+  const at = (what: string, got: number | null, want: number, tol = 5e-4) =>
+    near(what, got ?? NaN, want, tol);
+
+  it('names the means as the tutorial does', () => {
+    expect(meanNames(monin(), ['group'])).toEqual(['group1', 'group2', 'group3']);
+  });
+
+  it('Table 2: H0 against Hu, BF0u = .001', async () => {
+    const r = await run('group1 = group2 = group3');
+    expect(r.estimates.map((e) => e.label)).toEqual(['group1', 'group2', 'group3']);
+    at('mean 1', r.estimates[0].est, 1.88, 1e-9);
+    const b = r.bain!;
+    at('complexity', b.com[0], 0.015);
+    at('BF0u', b.bfu[0], 0.001);
+    at('PMPb H0', b.pmpb[0], 0.001);
+    at('PMPb Hu', b.pmpb[row(r, 'Hu')], 0.999);
+  }, 600_000);
+
+  it('Table 3: the pairwise equalities, Hu1 best (BF 3.216, PMPb .754)', async () => {
+    const r = await run(
+      'group1 = group2 = group3\ngroup1 = group2\ngroup1 = group3\ngroup2 = group3',
+    );
+    const b = r.bain!;
+    const want = [
+      [0.0, 0.015, 0.001, 0.0, 0.0],
+      [0.367, 0.114, 3.216, 0.985, 0.754],
+      [0.005, 0.114, 0.045, 0.014, 0.011],
+      [0.0, 0.114, 0.001, 0.0, 0.0],
+    ];
+    want.forEach(([fit, com, bf, pmpa, pmpb], i) => {
+      at(`H${i} fit`, b.fit[i], fit);
+      at(`H${i} complexity`, b.com[i], com);
+      at(`H${i} BF`, b.bfu[i], bf);
+      at(`H${i} PMPa`, b.pmpa[i], pmpa);
+      at(`H${i} PMPb`, b.pmpb[i], pmpb);
+    });
+    at('PMPb Hu', b.pmpb[row(r, 'Hu')], 0.235);
+  }, 600_000);
+
+  it('Table 4: two outliers (9 and 10) in group 3, BF0u = .921', async () => {
+    const r = await run('group1 = group2 = group3', {}, monin([9, 10]));
+    at('fit', r.bain!.fit[0], 0.009);
+    at('complexity', r.bain!.com[0], 0.009);
+    at('BF0u', r.bain!.bfu[0], 0.921);
+    at('PMPb H0', r.bain!.pmpb[0], 0.479);
+  }, 600_000);
+
+  it('Table 5: informative hypotheses, H3 best (BF 6.433, PMPb .769); the inequality parts sampled', async () => {
+    const r = await run(
+      'group1 > group2 > group3\ngroup1 > group2 = group3\ngroup1 = group2 > group3',
+    );
+    const b = r.bain!;
+    // equalities with one inequality: bain computes them exactly
+    at('H2 BF', b.bfc[1], 0.00147, 5e-5);
+    at('H3 BF', b.bfc[2], 6.433);
+    at('BF32', b.matrix[2][1], 4378.362, 5e-3);
+    // H1 has inequalities only: its fit and complexity are proportions of draws (bain's default 1e5 draws from the
+    // seed); the tutorial prints fit .156, complexity .168, BF1c .921. Seeds 1, 42 and 100 give .154 to .159 and
+    // BF1c .884 to .941, so the check allows that spread.
+    at('H1 fit (sampled)', b.fit[0], 0.156, 0.006);
+    at('H1 BF vs complement (sampled)', b.bfc[0], 0.921, 0.06);
+    at('PMPb H3', b.pmpb[2], 0.769, 0.01);
+    at('PMPb Hu', b.pmpb[row(r, 'Hu')], 0.12, 0.005);
+  }, 600_000);
+
+  it('Table 6: for inequalities only, the fraction does not change the Bayes factor', async () => {
+    const bfs = await Promise.all(
+      [1, 2, 3].map(
+        async (fraction) => (await run('group1 > group2 > group3', { fraction })).bain!.bfc[0],
+      ),
+    );
+    expect(bfs[1]).toBeCloseTo(bfs[0]!, 12);
+    expect(bfs[2]).toBeCloseTo(bfs[0]!, 12);
+  }, 600_000);
+
+  it('the GORIC on the same means: weights that sum to 1, the order hypothesis against its complement', async () => {
+    const r = await run('group1 = group2 > group3', { method: 'gorica', comparison: 'complement' });
+    const g = r.gorica!;
+    expect(g.type).toBe('goric');
+    expect(g.models).toHaveLength(2);
+    near('weights sum', g.weights[0] + g.weights[1], 1, 1e-9);
+    expect(g.weights[0]).toBeGreaterThan(0.5);
+  }, 600_000);
+
+  it('two factors: the cells, named after both; an empty cell is refused', async () => {
+    const d: Dataset = {
+      names: ['y', 'a', 'b'],
+      cols: [
+        Float64Array.from([1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 9, 10]),
+        Float64Array.from([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]),
+        Float64Array.from([1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 2, 2]),
+      ],
+      categories: { a: ['low', 'high'], b: ['ctl', 'exp'] },
+    };
+    expect(meanNames(d, ['a', 'b'])).toEqual([
+      'alow_bctl',
+      'alow_bexp',
+      'ahigh_bctl',
+      'ahigh_bexp',
+    ]);
+    const r = await hypMeansR(d, {
+      outcome: 'y',
+      factors: ['a', 'b'],
+      text: 'ahigh_bexp > alow_bexp',
+      method: 'bain',
+      comparison: 'complement',
+      standardized: false,
+      fraction: 1,
+      seed: 1,
+    });
+    expect(r.estimates.map((e) => e.label)).toEqual([
+      'alow_bctl',
+      'alow_bexp',
+      'ahigh_bctl',
+      'ahigh_bexp',
+    ]);
+    near('cell mean', r.estimates[3].est!, 22 / 3, 1e-12); // a high, b exp: rows 10-12, values 3, 9, 10
+    const empty: Dataset = {
+      ...d,
+      cols: [d.cols[0], d.cols[1], Float64Array.from([1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1])],
+    };
+    const e = await hypMeansR(empty, {
+      outcome: 'y',
+      factors: ['a', 'b'],
+      text: 'alow_bctl > alow_bexp',
+      method: 'bain',
+      comparison: 'complement',
+      standardized: false,
+      fraction: 1,
+      seed: 1,
+    }).catch((x) => x);
+    expect(rMessage(e)).toMatch(/no cases/);
+  }, 600_000);
+
+  it('level names and column names never become R code', async () => {
+    const PAYLOAD = 'a"); PWNED_CANARY(); ("';
+    const d: Dataset = {
+      names: ['y', PAYLOAD],
+      cols: [Float64Array.from([1, 2, 3, 4, 5, 6]), Float64Array.from([1, 1, 1, 2, 2, 2])],
+      categories: { [PAYLOAD]: [PAYLOAD, 'b'] },
+    };
+    const names = meanNames(d, [PAYLOAD]);
+    for (const n of names) expect(n).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
+    const s = await hypMeansScriptR(d, {
+      outcome: 'y',
+      factors: [PAYLOAD],
+      text: `${names[0]} > ${names[1]}`,
+      method: 'both',
+      comparison: 'complement',
+      standardized: false,
+      fraction: 1,
+      seed: 1,
+    });
+    expect(s).not.toMatch(/^[^#"]*PWNED_CANARY\(\)/m);
+    const r = await hypMeansR(d, {
+      outcome: 'y',
+      factors: [PAYLOAD],
+      text: `${names[0]} < ${names[1]}`,
+      method: 'bain',
+      comparison: 'complement',
+      standardized: false,
+      fraction: 1,
+      seed: 1,
+    });
+    expect(r.estimates).toHaveLength(2);
   }, 600_000);
 });

@@ -444,6 +444,14 @@ export interface ModelState {
    */
   strata?: string;
   /**
+   * CB-SEM survey design with strata, lavaan.survey's options (Oberski 2014): the design variance by the stratified
+   * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with
+   * design-based standard errors; Gamma smoothed by the model (Yuan & Bentler). Absent: the defaults.
+   */
+  surveyVariance?: 'jackknife';
+  surveyEstimator?: 'wls';
+  surveyGamma?: 'yuan-bentler';
+  /**
    * CB-SEM, FIML or the two-stage approach: auxiliary variables (lavaan aux =), columns not in the model that make missing at
    * random more plausible: saturated correlates (Graham 2003) with FIML, part of the first-stage EM with the two-stage approach.
    */
@@ -1152,6 +1160,9 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.weights ? { weights: model.weights } : {}),
     ...(model.cluster ? { cluster: model.cluster } : {}),
     ...(model.strata ? { strata: model.strata } : {}),
+    ...(model.strata && model.surveyVariance ? { surveyVariance: model.surveyVariance } : {}),
+    ...(model.strata && model.surveyEstimator ? { surveyEstimator: model.surveyEstimator } : {}),
+    ...(model.strata && model.surveyGamma ? { surveyGamma: model.surveyGamma } : {}),
     ...(model.auxiliary?.length ? { auxiliary: model.auxiliary } : {}),
     ...(model.esem?.blocks.length
       ? {
@@ -2236,6 +2247,9 @@ export function parseModelState(m: unknown): ModelState {
     ...(typeof m.weights === 'string' && m.weights ? { weights: str(m.weights) } : {}),
     ...(typeof m.cluster === 'string' && m.cluster ? { cluster: str(m.cluster) } : {}),
     ...(typeof m.strata === 'string' && m.strata ? { strata: str(m.strata) } : {}),
+    ...(m.surveyVariance === 'jackknife' ? { surveyVariance: 'jackknife' as const } : {}),
+    ...(m.surveyEstimator === 'wls' ? { surveyEstimator: 'wls' as const } : {}),
+    ...(m.surveyGamma === 'yuan-bentler' ? { surveyGamma: 'yuan-bentler' as const } : {}),
     ...(Array.isArray(m.auxiliary) && m.auxiliary.some((x: unknown) => typeof x === 'string' && x)
       ? {
           auxiliary: [

@@ -138,7 +138,7 @@ ps_ttest <- function(req_json, export = FALSE) {
   group <- req$group %||% ""
   if (type == "independent" && !nzchar(group)) stop("Choose the grouping variable.")
   # Trimmed means, bootstrap intervals, permutation tests (R/robust.R).
-  rs <- ps_rs_options(req, c("trimmed", "bootstrap", "permutation"))
+  rs <- ps_rs_options(req, c("trimmed", "bootstrap", "permutation", "exact"))
   fr <- ps_long_frame(req, unique(c(vars, if (type == "independent") group)))
   v <- fr$v
   a <- sprintf("alternative = \"%s\", conf.level = %s", alt, format(conf))
@@ -234,7 +234,7 @@ ps_ttest <- function(req_json, export = FALSE) {
     if (!is.null(tost)) {
       vb <- c(vb, ps_tost_ttest_lines(type, r, tost, conf, mu, welch))
     }
-    vb <- c(vb, ps_rs_ttest_lines(rs, type, r, mu, conf))
+    vb <- c(vb, ps_rs_ttest_lines(rs, type, r, mu, conf, alt))
     # Each variable (pair) on its own: one that cannot be tested (a group with fewer than two values, constant
     # data) is reported with R's reason, and the others are still tested.
     body <- c(
@@ -302,7 +302,7 @@ ps_ttest <- function(req_json, export = FALSE) {
     type = type, alternative = alt, testValue = mu, confidence = conf, groups = groups, rows = rows,
     rankP = if (rank) rank_p else NULL, rankCi = if (rank && rank_ci) TRUE else NULL,
     leveneCenter = levene_center,
-    resampling = if (is.null(rs)) NULL else rs[c("trim", "resamples", "seed")],
+    resampling = if (is.null(rs)) NULL else c(rs[c("trim", "resamples", "seed")], list(exact = rs$exact)),
     warnings = env$.warnings, engine = list(package = "stats", version = as.character(getRversion()))
   ))
 }
@@ -1245,7 +1245,7 @@ ps_correlation <- function(req_json, export = FALSE) {
     "n <- vapply(pairs, function(p) sum(complete.cases(data[[p[1]]], data[[p[2]]])), 0)",
     if (spearman_z) ps_spearman_z_lines(alt, exact),
     if (!is.null(bound)) ps_tost_cor_lines(method, bound, conf),
-    ps_rs_cor_lines(rs, method, conf)
+    ps_rs_cor_lines(rs, method, conf, alt)
   )
   inputs <- list(data = fr$data)
   if (export) {

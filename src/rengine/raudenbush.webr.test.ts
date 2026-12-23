@@ -9,7 +9,7 @@
 //   b1 = −.157 (SE .036, z −4.39; the book prints −4.90, which its b1 and SE do not give), Q_E(17) = 16.57.
 // The book's values as quoted in Viechtbauer's reproduction: https://www.metafor-project.org/doku.php/analyses:raudenbush2009
 
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { near, same } from '../validation/record';
 import { metaR, type MetaInput } from './meta';
@@ -98,6 +98,12 @@ describe('Raudenbush (2009), Table 16.2: teacher expectancy and IQ', () => {
     near('μ', c.est, 0.084, printed(3));
     near('SE', c.se, 0.052, printed(3));
     near('z', c.stat, 1.62, printed(2));
+    // the range of the true effects, μ ± 1.96τ (the option; computed from the app's own μ and τ², not printed here)
+    const s = await metaR(data, { ...BASE, method: 'REML', predictionInterval: 'simple' });
+    expect(s.predictionInterval).toBe('simple');
+    const half = 1.959963984540054 * Math.sqrt(s.heterogeneity.tau2!);
+    near('μ − 1.96τ', s.pooled!.piLow, s.coefs[0].est - half, 1e-8);
+    near('μ + 1.96τ', s.pooled!.piHigh, s.coefs[0].est + half, 1e-8);
   }, 300_000);
 
   it('the mixed-effects model with prior contact weeks', async () => {
