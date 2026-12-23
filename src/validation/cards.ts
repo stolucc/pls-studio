@@ -235,7 +235,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',
-    features: ['rengine/robust::bootstrap interval and permutation test of every pair'],
+    features: [
+      'rengine/robust::bootstrap interval and permutation test of every pair',
+      'rengine/efronTibshirani',
+    ],
   },
   'correlation:permutation': {
     title: 'Permutation tests of Pearson and Spearman correlations (coin)',

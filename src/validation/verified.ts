@@ -2029,6 +2029,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'correlation:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, law school data (Table 3.1, n = 15): the card gives r = .776 with bootstrap SE .1326 from 20,000 resampled pairs, against Table 6.1’s .132 (B = 3200), within the Monte Carlo error of both (desktop R and the browser’s R) (added 2026-12-23)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+  },
   'ttest:bootstrap': {
     verified: [
       {

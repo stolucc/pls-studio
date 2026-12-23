@@ -1652,14 +1652,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/efronTibshirani': {
-    title: 'Bootstrap intervals of the t-test card against Efron & Tibshirani (1993)',
+    title:
+      'Bootstrap intervals of the t-test and correlation cards against Efron & Tibshirani (1993)',
     method: 'Basic statistics',
     level: 'published',
     packages: ['boot'],
     sources: [
       {
         label:
-          'Efron & Tibshirani (1993), An Introduction to the Bootstrap: the mouse data of Table 2.1, the bootstrap SE of eq. 8.11 and the percentiles of Table 13.1',
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap: the mouse data of Table 2.1 (bootstrap SE of eq. 8.11, percentiles of Table 13.1) and the law school correlation of Tables 3.1 and 6.1',
         url: 'https://dx.doi.org/10.1201/9780429246593',
       },
     ],

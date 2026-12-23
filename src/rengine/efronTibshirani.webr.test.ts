@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { cite, near } from '../validation/record';
 import type { ResamplingOptions } from './resampling';
-import { ttestR, type TTestInput } from './tests';
+import { correlationR, ttestR, type TTestInput } from './tests';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -96,5 +96,39 @@ describe('Efron & Tibshirani (1993): bootstrap of the mouse data (Table 2.1)', (
         monteCarlo: true,
       });
     }
+  }, 600_000);
+});
+
+describe('Efron & Tibshirani (1993): bootstrap of the law school correlation (Tables 3.1 and 6.1)', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Efron, B., & Tibshirani, R. J. (1993). An Introduction to the Bootstrap. Chapman & Hall/CRC: Table 3.1 and Table 6.1 (law school data)',
+      url: 'https://doi.org/10.1201/9780429246593',
+    }),
+  );
+  const LSAT = [576, 635, 558, 578, 666, 580, 555, 661, 651, 605, 653, 575, 545, 572, 594];
+  const GPA = [
+    3.39, 3.3, 2.81, 3.03, 3.44, 3.07, 3.0, 3.43, 3.36, 3.13, 3.12, 2.74, 2.76, 2.88, 2.96,
+  ];
+
+  it('r = .776 with bootstrap SE .132 (Table 6.1, B = 3200; cases resampled as pairs)', async () => {
+    const r = await correlationR(
+      { names: ['LSAT', 'GPA'], cols: [Float64Array.from(LSAT), Float64Array.from(GPA)] },
+      {
+        vars: ['LSAT', 'GPA'],
+        method: 'pearson',
+        alternative: 'two.sided',
+        deletion: 'pairwise',
+        confidence: 0.95,
+        resampling: { ...RESAMPLING, permutation: false },
+        seed: 1993,
+      },
+    );
+    const b = r.pairs[0].bootstrap!;
+    near('correlation', b.estimate, 0.776, 0.0005);
+    // Table 6.1's estimates settle between .131 and .133 from B = 800 on; the card's 20,000 resamples have a Monte
+    // Carlo SD of about .001 for the SE, the book's 3200 about .002: 3 SD of both ≈ .007.
+    near('bootstrap SE (Table 6.1, B = 3200)', b.se, 0.132, 0.007, { monteCarlo: true });
   }, 600_000);
 });
