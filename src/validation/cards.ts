@@ -1516,7 +1516,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'endo:het': {
     title: 'Heteroskedasticity-based instruments (Lewbel)',
-    features: ['rengine/endo::heteroskedasticity'],
+    features: [
+      'rengine/endo::heteroskedasticity',
+      'rengine/textbook::heteroskedastic-error instruments',
+    ],
   },
   'endo:hm': {
     title: 'Higher-moment instruments',
@@ -1524,7 +1527,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'endo:liv': {
     title: 'Latent instrumental variables',
-    features: ['rengine/endo::latent instrumental'],
+    features: [
+      'rengine/endo::latent instrumental',
+      'rengine/textbook::latent instrumental variables on REndo',
+    ],
   },
   'endo:heckman': {
     title: 'Heckman selection',

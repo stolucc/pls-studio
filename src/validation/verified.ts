@@ -1793,6 +1793,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'endo:het': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.4, dataHetIV, IIV(X2): coefficients (to the printed last digit: X1 is printed 1.3609 where REndo 2.5.0 gives 1.360965), SEs, t, the weak-instrument and Wu–Hausman tests with their df, the OLS estimate',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:liv': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.1, dataLatentIV: intercept and P with SEs, the mixture parameters pi1, pi2 and theta5–theta8, the OLS starting value of P',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'endo:heckman': {
     verified: [
       {

@@ -2625,6 +2625,79 @@ it('Gui et al. (2023): higher-moment instruments (yp) on REndo’s dataHigherMom
   near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.854, 5e-4);
 }, 600_000);
 
+// Gui et al. (2023), section 5.1: latentIV(y ~ P, data = dataLatentIV): the two-group latent instrument by maximum
+// likelihood, as printed (estimates and SEs of the regression, the mixture's pi1, pi2 and theta5 to theta8).
+it('Gui et al. (2023): latent instrumental variables on REndo’s dataLatentIV', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataLatentIV.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'liv',
+    outcome: 'y',
+    exogenous: [],
+    endogenous: ['P'],
+  });
+  const find = (re: RegExp) => r.coefficients.find((x) => re.test(x.term))!;
+  near('intercept', find(/Intercept/).est, 3.32351, 5e-4);
+  near('intercept SE', find(/Intercept/).se!, 0.37383, 5e-4);
+  near('P', find(/^P$/).est, -1.0458, 5e-5);
+  near('P SE', find(/^P$/).se!, 0.04894, 5e-5);
+  near('pi1', find(/pi1/).est, 3.7652, 5e-4);
+  near('pi2', find(/pi2/).est, 8.5354, 5e-4);
+  near('theta5', find(/theta5/).est, 0.1905, 5e-4);
+  near('theta6', find(/theta6/).est, 1.1277, 5e-4);
+  near('theta7', find(/theta7/).est, 1.5754, 5e-4);
+  near('theta8', find(/theta8/).est, 13.7507, 5e-4);
+  // The text gives OLS as −0.954; the printed starting value is −0.9545.
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.9545, 5e-5);
+}, 600_000);
+
+// Gui et al. (2023), section 5.4: hetErrorsIV(y ~ X1 + X2 + P | P | IIV(X2), data = dataHetIV): Lewbel's (2012)
+// instrument (X2 - mean X2) times the first-stage residuals of P, 2SLS, and ivreg's diagnostics, as printed. X1 is
+// printed 1.3609 where REndo 2.5.0 itself gives 1.360965 on the same data (the card equals REndo), so the estimates are
+// checked to the printed last digit (1e-4).
+it('Gui et al. (2023): heteroskedastic-error instruments on REndo’s dataHetIV', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataHetIV.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'het',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    hetRegressors: ['X2'],
+  });
+  const printed: [string, number, number, number][] = [
+    ['(Intercept)', 2.1613, 0.1241, 17.41],
+    ['X1', 1.3609, 0.1001, 13.6],
+    ['X2', 2.8289, 0.1516, 18.66],
+    ['P', -1.0081, 0.0386, -26.1],
+  ];
+  for (const [term, est, se, t] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 1e-4);
+    near(`${term} SE`, c!.se!, se, 5e-5);
+    near(`${term} t`, c!.stat!, t, 5e-3);
+  }
+  const diag = (k: string) => r.diagnostics.find((x) => x.test.startsWith(k))!;
+  near('weak instruments F', diag('Weak').stat, 6447.04, 5e-3);
+  expect([diag('Weak').df1, diag('Weak').df2]).toEqual([1, 2496]);
+  near('Wu-Hausman', diag('Wu').stat, 56.51, 5e-3);
+  expect([diag('Wu').df1, diag('Wu').df2]).toEqual([1, 2495]);
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.857, 5e-4);
+}, 600_000);
+
 // Oberski (2014), Journal of Statistical Software 57(1), "lavaan.survey: An R package for complex survey analysis of
 // structural equation models", section 4.2 and Table 3: two welfare-state attitude factors in the UK sample of the
 // European Social Survey (2008), strata stratval, primary sampling units psu, weights dweight. The data are
