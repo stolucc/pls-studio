@@ -1595,6 +1595,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
     ],
   },
+  'engine/preacherSelig': {
+    title: 'Monte Carlo CIs of indirect effects against Preacher & Selig (2012)',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Preacher & Selig (2012), Communication Methods and Measures 6(2): the Monte Carlo rows of Tables 2 and 3 (Tal-Or et al., 2010)',
+        url: 'https://dx.doi.org/10.1080/19312458.2012.679848',
+      },
+    ],
+  },
   'engine/statsTables': {
     title: 'Distributions (t, χ², normal) against printed tables',
     method: 'Built-in engine',

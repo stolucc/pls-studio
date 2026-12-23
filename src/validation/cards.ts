@@ -2109,7 +2109,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:mcci': {
     title: 'Built-in Monte Carlo CIs of indirect effects',
-    features: ['engine/validation::mcci_'],
+    features: ['engine/validation::mcci_', 'engine/preacherSelig'],
   },
   'builtin:jn': {
     title: 'Built-in Johnson–Neyman (conditional effects)',

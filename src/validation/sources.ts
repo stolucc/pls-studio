@@ -15,6 +15,7 @@ const HANCOCK_MUELLER =
 export const SOURCE_LINKS: SourceLink[] = [
   // ---- journal articles and software papers
   { match: /^Cohen \(1992\)/, doi: '10.1037/0033-2909.112.1.155' },
+  { match: /^Preacher & Selig \(2012\)/, doi: '10.1080/19312458.2012.679848' },
   { match: /^Wolff & Preising \(2005\)/, doi: '10.3758/BF03206397' },
   { match: /^Brooks et al\. \(2017\)/, doi: '10.32614/RJ-2017-066' },
   { match: /^Sidik & Jonkman \(2007\)/, doi: '10.1002/sim.2688' },

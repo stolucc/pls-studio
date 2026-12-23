@@ -2968,6 +2968,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Defined parameters (:=) are not yet checked against a book. Found by this check: a label on the marker loading was dropped, so a*y1 + a*y2 + a*y3 held only y2 and y3 equal (fixed 2026-12-21).',
   },
+  'builtin:mcci': {
+    verified: [
+      {
+        citation:
+          'Preacher & Selig (2012), Communication Methods and Measures 6(2), 77-98, Tables 2 and 3 (Tal-Or et al., 2010, Study 2): 20,000 draws; a1b1 95% CI [0.004, 0.423] and the total indirect effect a1b1 + a2b2 [0.109, 0.716], within Monte Carlo error (added 2026-12-23)',
+        test: 'src/engine/preacherSelig.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper draws the coefficients independently (their covariances were negligible); the app draws them jointly from the full covariance matrix, which reduces to the same computation when it is diagonal.',
+  },
   'model:missing:fiml': {
     verified: [
       {
