@@ -545,7 +545,9 @@ function TTestForm({ options: o, set, ctx, disabled }: OptionsProps<TTestOptions
         set={(r) => set(withResampling(o, r))}
         offer={['trimmed', 'bootstrap', 'permutation']}
         labels={{ trimmed: TRIMMED_NAME[o.type] }}
-        hint="Trimmed means are robust to outliers and heavy tails (WRS2). The bootstrap interval is of the mean (difference); the permutation test needs no normality (coin)."
+        exactOption
+        title="Robust and resampling alternatives"
+        hint="Trimmed means are robust to outliers and heavy tails (WRS2); their tests are two-sided. The bootstrap interval is of the mean (difference). The permutation test needs no normality and follows the alternative above: Monte Carlo resamples (coin), or exact over every arrangement for small samples (up to 20 pairs, or 200 000 ways to split two groups)."
       />
     </fieldset>
   );
@@ -717,20 +719,36 @@ function TTestResamplingView({ r }: { r: TTestResult }) {
         <Table
           title="Permutation tests"
           file="ttest-permutation"
-          columns={['Variable', 'z', 'p (Monte Carlo)']}
+          columns={['Variable', 'z', e.exact ? 'p (exact)' : 'p (Monte Carlo)']}
           rows={perm.map((x): Row => {
             const p = x.resampling!.permutation!;
-            return [c(x.label), c(p.z), permP(p, e.resamples)];
+            return [c(x.label), c(p.z), e.exact ? pCell(p.p) : permP(p, e.resamples)];
           })}
-          note={resampleNote(
-            e,
-            r.type === 'independent'
-              ? 'coin::oneway_test, the group labels permuted (two-sided)'
-              : 'coin::symmetry_test, the signs of the differences flipped (two-sided)',
-          )}
+          note={permutationNote(r, e)}
         />
       )}
     </>
+  );
+}
+
+/** The note under the t-test card's permutation table: how the arrangements were made, how many, which side. */
+export function permutationNote(r: TTestResult, e: NonNullable<TTestResult['resampling']>): string {
+  const side =
+    r.alternative === 'two.sided'
+      ? 'two-sided'
+      : `one-sided (${r.alternative === 'greater' ? 'greater' : 'less'}, as the test above)`;
+  if (e.exact) {
+    const how =
+      r.type === 'independent'
+        ? 'Exact: every way of splitting the values into the two groups (Pitman 1937)'
+        : 'Exact: every sign pattern of the differences (Fisher)';
+    return `${how}, ${side}. z is the standardised sum (as coin’s).`;
+  }
+  return resampleNote(
+    e,
+    r.type === 'independent'
+      ? `coin::oneway_test, the group labels permuted (${side})`
+      : `coin::symmetry_test, the signs of the differences flipped (${side})`,
   );
 }
 
@@ -916,6 +934,28 @@ const T_NAME = {
   independent: 'Independent-samples t-test',
 } as const;
 
+/** What the t-test card's fingerprint is made of (besides its columns). */
+export function ttestFingerprintParts(o: TTestOptions, ctx: AnalysisCtx): (string | number)[] {
+  return [
+    o.type,
+    o.testValue,
+    o.alternative,
+    String(o.student),
+    String(o.welch),
+    String(o.rank),
+    ctx.settings.confidence,
+    // (only when chosen, so that cards from before these options keep their fingerprint)
+    ...(o.effectSizes ? ['es'] : []),
+    ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
+    ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
+    ...(o.rank && o.rankCi ? ['rankCi'] : []),
+    ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
+    // (the permutation test follows a one-sided alternative since 2026-12-23; such cards re-run)
+    ...(o.resampling?.permutation && o.alternative !== 'two.sided' ? ['permSide'] : []),
+    ...resamplingFingerprint(o.resampling, ctx.settings.seed),
+  ];
+}
+
 export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
   id: 'ttest',
   title: 't-tests',
@@ -999,23 +1039,7 @@ export const ttestAnalysis: AnalysisType<TTestOptions, TTestResult> = {
       return 'The lower equivalence bound must be below the upper one.';
     return missingColumns(ctx, ttestCols(o), 't-test');
   },
-  fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, ttestCols(o), [
-      o.type,
-      o.testValue,
-      o.alternative,
-      String(o.student),
-      String(o.welch),
-      String(o.rank),
-      ctx.settings.confidence,
-      // (only when chosen, so that cards from before these options keep their fingerprint)
-      ...(o.effectSizes ? ['es'] : []),
-      ...(o.tost ? [`tost:${o.tostLow}:${o.tostHigh}:${o.tostUnits}`] : []),
-      ...(o.rank && o.rankP && o.rankP !== 'corrected' ? [`rankP:${o.rankP}`] : []),
-      ...(o.rank && o.rankCi ? ['rankCi'] : []),
-      ...(o.type === 'independent' && o.leveneCenter === 'mean' ? ['leveneMean'] : []),
-      ...resamplingFingerprint(o.resampling, ctx.settings.seed),
-    ]),
+  fingerprint: (o, ctx) => columnsFingerprint(ctx, ttestCols(o), ttestFingerprintParts(o, ctx)),
   run: async (o, ctx) => (await engine()).ttestR(labelled(ctx, [o.group]), ttestInput(o, ctx)),
   script: async (o, ctx) =>
     (await engine()).ttestScriptR(labelled(ctx, [o.group]), ttestInput(o, ctx)),

@@ -2623,6 +2623,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'ttest:permutation': {
+    verified: [
+      {
+        citation:
+          'Siegel (1956), Nonparametric Statistics for the Behavioral Sciences, ch. 5: the randomization test for matched pairs, differences +19, +27, −1, +6, +7, +13, −4, +3, two-sided p = 12/256 = .047; ch. 6: the randomization test for two independent samples on Pitman’s (1937) data, one-sided p = 3/126 = .024; the z statistics as coin’s exact tests',
+        test: 'src/rengine/robust.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The p-value by Monte Carlo resamples (coin, the default) or exactly, over every arrangement (Fisher; Pitman; Siegel), for small samples. Both follow the card’s alternative; the trimmed-means tests stay two-sided.',
+  },
   bbinomial: {
     verified: [
       {

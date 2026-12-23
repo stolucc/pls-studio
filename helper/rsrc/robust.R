@@ -29,6 +29,8 @@ ps_rs_options <- function(req, allow) {
   if (!out$trimmed && !out$bootstrap && !out$permutation) {
     return(NULL)
   }
+  # The permutation p-value by enumerating every arrangement instead of Monte Carlo (t-test card only).
+  out$exact <- out$permutation && isTRUE(o[["exact", exact = TRUE]]) && "exact" %in% allow
   trim <- ps_number(o$trim %||% 0.2, "trimming proportion")
   if (trim < 0 || trim >= 0.5) stop("The trimming proportion must be at least 0 and below 0.5.")
   resamples <- ps_number(o$resamples %||% 5000, "number of resamples")
@@ -48,13 +50,13 @@ ps_rs_packages <- function(o) {
   if (is.null(o)) {
     return(character(0))
   }
-  c(if (o$trimmed) "WRS2", if (o$bootstrap) "boot", if (o$permutation) "coin")
+  c(if (o$trimmed) "WRS2", if (o$bootstrap) "boot", if (o$permutation && !isTRUE(o$exact)) "coin")
 }
 
 #' Script lines for one t-test (`r`: the list the results go in). The data are in the script
 #' variables of the t-test card: one sample `y` (test value `mu`); paired `x1`, `x2`, `dif`;
 #' independent `y1`, `y2`, `y`, `gg`.
-ps_rs_ttest_lines <- function(o, type, r, mu, conf) {
+ps_rs_ttest_lines <- function(o, type, r, mu, conf, alt = "two.sided") {
   if (is.null(o)) {
     return(character(0))
   }
@@ -115,10 +117,46 @@ ps_rs_ttest_lines <- function(o, type, r, mu, conf) {
       sprintf("%s$boot <- list(t0 = bt$t0, sd = sd(bt$t), ci = boot::boot.ci(bt, conf = %s, type = c(\"perc\", \"bca\")))", r, cl)
     )
   }
-  if (o$permutation) {
+  if (o$permutation && o$exact) {
+    # The p-value of the observed sum among all of them, in the direction of the alternative (two-sided: as far from
+    # its expectation in either direction); a small tolerance keeps ties in floating point as ties.
+    p_expr <- switch(alt,
+      two.sided = "mean(abs(s - E) >= abs(obs - E) - tol)",
+      greater = "mean(s >= obs - tol)",
+      less = "mean(s <= obs + tol)"
+    )
+    out <- c(out, switch(type,
+      one = ,
+      paired = c(
+        if (type == "one") {
+          sprintf("# Exact permutation test (Fisher; Siegel 1956, ch. 5): the differences from %s with every one of the 2^n sign patterns", ps_rs_num(mu))
+        } else {
+          "# Exact permutation test for matched pairs (Fisher; Siegel 1956, ch. 5): the differences with every one of the 2^n sign patterns"
+        },
+        if (type == "one") sprintf("d <- y - %s", ps_rs_num(mu)) else "d <- x1 - x2",
+        "if (length(d) > 20) stop(\"The exact permutation test takes at most 20 differences (2^20 sign patterns); use Monte Carlo resamples.\")",
+        "s <- 0",
+        "for (di in d) s <- c(s + di, s - di)  # the sums of the signed differences",
+        "obs <- sum(d); E <- 0",
+        "tol <- sqrt(.Machine$double.eps) * max(1, sum(abs(d)))",
+        sprintf("%s$perm <- list(z = obs / sqrt(sum(d^2)), p = %s, arrangements = length(s))", r, p_expr)
+      ),
+      independent = c(
+        "# Exact permutation test for two independent samples (Pitman 1937; Siegel 1956, ch. 6): the sum of the first",
+        "# group over every way of choosing its members from all the values",
+        "n1 <- sum(gg == levels(gg)[1]); N <- length(y)",
+        "if (choose(N, n1) > 2e5) stop(sprintf(\"The exact permutation test would need %.0f arrangements (at most 200000); use Monte Carlo resamples.\", choose(N, n1)))",
+        "s <- utils::combn(y, n1, FUN = sum)",
+        "obs <- sum(y[gg == levels(gg)[1]]); E <- n1 * mean(y)",
+        "V <- n1 * (N - n1) / (N * (N - 1)) * sum((y - mean(y))^2)",
+        "tol <- sqrt(.Machine$double.eps) * max(1, sum(abs(y)))",
+        sprintf("%s$perm <- list(z = (obs - E) / sqrt(V), p = %s, arrangements = length(s))", r, p_expr)
+      )
+    ))
+  } else if (o$permutation) {
     out <- c(
       out,
-      sprintf("# Permutation test (%d Monte Carlo resamples)", B),
+      sprintf("# Permutation test (%d Monte Carlo resamples), %s", B, if (alt == "two.sided") "two-sided" else sprintf("one-sided (%s)", alt)),
       sprintf("set.seed(%d)", o$seed),
       switch(type,
         one = c(
@@ -127,15 +165,16 @@ ps_rs_ttest_lines <- function(o, type, r, mu, conf) {
             "pd <- data.frame(d = c(y - %s, rep(0, length(y))), side = factor(rep(1:2, each = length(y))), id = factor(rep(seq_along(y), 2)))",
             ps_rs_num(mu)
           ),
-          sprintf("ptest <- coin::symmetry_test(d ~ side | id, data = pd, distribution = coin::approximate(nresample = %d))", B)
+          sprintf("ptest <- coin::symmetry_test(d ~ side | id, data = pd, alternative = \"%s\", distribution = coin::approximate(nresample = %d))", alt, B)
         ),
         paired = c(
           "# (paired: the two values of each pair swapped at random)",
           "pd <- data.frame(d = c(x1, x2), side = factor(rep(1:2, each = length(x1))), id = factor(rep(seq_along(x1), 2)))",
-          sprintf("ptest <- coin::symmetry_test(d ~ side | id, data = pd, distribution = coin::approximate(nresample = %d))", B)
+          sprintf("ptest <- coin::symmetry_test(d ~ side | id, data = pd, alternative = \"%s\", distribution = coin::approximate(nresample = %d))", alt, B)
         ),
         independent = sprintf(
-          "ptest <- coin::oneway_test(y ~ gg, data = data.frame(y = y, gg = gg), distribution = coin::approximate(nresample = %d))",
+          "ptest <- coin::oneway_test(y ~ gg, data = data.frame(y = y, gg = gg), alternative = \"%s\", distribution = coin::approximate(nresample = %d))",
+          alt,
           B
         )
       ),

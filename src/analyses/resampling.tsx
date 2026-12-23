@@ -30,6 +30,7 @@ export function parseResampling(raw: unknown): ResamplingOptions | null {
     bootstrap: raw.bootstrap === true,
     permutation: raw.permutation === true,
     resamples: clampNum(raw.resamples, 100, 100000, RESAMPLING_DEFAULTS.resamples, true),
+    ...(raw.exact === true ? { exact: true } : {}),
   };
   return o.trimmed || o.bootstrap || o.permutation ? o : null;
 }
@@ -72,18 +73,24 @@ export function ResamplingFields({
   offer,
   labels = {},
   hint,
+  exactOption = false,
+  title = 'Robust and resampling alternatives (two-sided)',
 }: {
   value: ResamplingOptions | null | undefined;
   set: (o: ResamplingOptions) => void;
   offer: ResamplingKind[];
   labels?: Partial<Record<ResamplingKind, string>>;
   hint?: string;
+  /** Offer the exact permutation p-value (every arrangement) besides Monte Carlo. */
+  exactOption?: boolean;
+  title?: string;
 }) {
   const o = value ?? RESAMPLING_DEFAULTS;
-  const resampled = (o.bootstrap && offer.includes('bootstrap')) || o.permutation;
+  const exact = exactOption && o.permutation && o.exact === true;
+  const resampled = (o.bootstrap && offer.includes('bootstrap')) || (o.permutation && !exact);
   return (
     <div className="field">
-      <label>Robust and resampling alternatives (two-sided)</label>
+      <label>{title}</label>
       <div className="chips">
         {offer.map((k) => (
           <label className="check" key={k}>
@@ -121,6 +128,18 @@ export function ResamplingFields({
               onChange={(resamples) => set({ ...o, resamples })}
             />
           )}
+        </div>
+      )}
+      {exactOption && o.permutation && (
+        <div className="chips">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={o.exact === true}
+              onChange={(e) => set({ ...o, exact: e.target.checked })}
+            />{' '}
+            Exact permutation p (every arrangement; small samples)
+          </label>
         </div>
       )}
       {hint && <div className="hint">{hint}</div>}

@@ -154,10 +154,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/robust::robust and resampling t-tests'],
   },
   'ttest:permutation': {
-    title: 'Permutation tests: two-sample and sign-flip (coin)',
+    title: 'Permutation tests: two-sample and sign-flip (Monte Carlo with coin, or exact)',
     examples: ['coin-diffusion'],
-    features: ['rengine/robust::robust and resampling t-tests'],
-    note: 'Against coin with the same seed, and its Monte Carlo p-values against coin’s exact ones.',
+    features: [
+      'rengine/robust::robust and resampling t-tests',
+      'rengine/robust::Siegel (1956): exact randomization tests',
+    ],
+    note: 'Monte Carlo against coin with the same seed and against coin’s exact p-values; the exact enumeration against Siegel (1956) and coin’s exact test.',
   },
   anova: {
     examples: ['stats-anova-plantgrowth', 'stats-anova-warpbreaks', 'effectsize-mtcars-anova'],
