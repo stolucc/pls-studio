@@ -13,6 +13,7 @@ suppressPackageStartupMessages({
   library(piecewiseSEM)
   library(lme4)
   library(nlme)
+  library(ape)
   library(jsonlite)
 })
 data(keeley)
@@ -37,10 +38,10 @@ record <- function(eqs, extras = list(), data, std = "latent.linear") {
   r2 <- rsquared(model)
   list(
     claims = lapply(
-      seq_len(nrow(d)),
+      seq_len(NROW(d)),
       function(i) list(claim = as.character(d$Independ.Claim[i]), df = d$DF[i], stat = d$Crit.Value[i], p = d$P.Value[i])
     ),
-    fisherC = -2 * sum(log(d$P.Value)),
+    fisherC = if (NROW(d)) -2 * sum(log(d$P.Value)) else 0,
     fisherRounded = as.list(fisherC(model)),
     aic = sum(sapply(eqs, AIC)),
     aicc = sum(sapply(eqs, MuMIn::AICc)),
@@ -107,6 +108,38 @@ ref <- list(
     std = "Menard.OE"
   )
 )
+# Phylogenetic correlation (gls with ape's corBrownian, the species matched by name). ape's own documented example
+# (?corClasses): five primates, Y ~ X.
+primates_tree <- read.tree(text = "((((Homo:0.21,Pongo:0.21):0.28,Macaca:0.49):0.13,Ateles:0.62):0.38,Galago:1.00);")
+primates <- data.frame(
+  Species = c("Homo", "Pongo", "Macaca", "Ateles", "Galago"),
+  X = c(4.09434, 3.61092, 2.37024, 2.02815, -1.46968),
+  Y = c(4.74493, 3.33220, 3.36730, 2.89037, 2.30259)
+)
+m1 <- gls(Y ~ X, primates, correlation = corBrownian(1, primates_tree, form = ~Species))
+ref$phyloPrimates <- list(
+  coef = unname(coef(m1)),
+  se = unname(sqrt(diag(vcov(m1)))),
+  aic = AIC(m1),
+  case = record(list(gls(Y ~ X, primates, correlation = corBrownian(1, primates_tree, form = ~Species))), data = primates)
+)
+# Lefcheck (2016), the Synalpheus shrimps (Appendix S1, with the species matched by name): only with the article's
+# Supporting Information at .cache/lefcheck (synalpheus.csv, Appendix S4; synalpheus_tree.txt, Appendix S3).
+if (file.exists(".cache/lefcheck/synalpheus.csv") && file.exists(".cache/lefcheck/synalpheus_tree.txt")) {
+  syn <- read.csv(".cache/lefcheck/synalpheus.csv")
+  syn_tree <- read.tree(".cache/lefcheck/synalpheus_tree.txt")
+  syn_tree <- drop.tip(syn_tree, syn_tree$tip.label[!syn_tree$tip.label %in% syn$Species])
+  syn <- syn[syn$Species %in% syn_tree$tip.label, ]
+  rownames(syn) <- NULL
+  cb <- corBrownian(1, syn_tree, form = ~Species)
+  ref$phyloSynalpheus <- record(
+    list(
+      gls(Host.Range ~ Eusociality.index + Total.Mass.Female, correlation = cb, data = syn),
+      gls(Rubble.Abundance ~ Eusociality.index + Host.Range, correlation = cb, data = syn)
+    ),
+    data = syn
+  )
+}
 dir.create("src/engine/__fixtures__/psem", showWarnings = FALSE)
 write(
   toJSON(ref, auto_unbox = TRUE, digits = NA, pretty = TRUE, na = "null"),

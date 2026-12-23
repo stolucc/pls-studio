@@ -71,6 +71,7 @@ pROC
 pbivnorm
 pbkrtest
 piecewiseSEM
+ape
 plspm
 plssem
 poLCA

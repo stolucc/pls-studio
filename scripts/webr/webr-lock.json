@@ -79,6 +79,23 @@
         "File": "Amelia_1.8.3.tgz"
       }
     },
+    "ape": {
+      "version": "5.8-1",
+      "md5": "9e0543143855a80f9b53296a66557af4",
+      "license": "GPL-2 | GPL-3",
+      "stanza": {
+        "Package": "ape",
+        "Version": "5.8-1",
+        "Depends": "R (>= 3.2.0)",
+        "Imports": "nlme, lattice, graphics, methods, stats, utils, parallel, Rcpp (>= 0.12.0), digest",
+        "LinkingTo": "Rcpp",
+        "Suggests": "gee, expm, igraph, phangorn, xml2",
+        "License": "GPL-2 | GPL-3",
+        "MD5sum": "9e0543143855a80f9b53296a66557af4",
+        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-05-12 15:46:05 UTC; unix",
+        "File": "ape_5.8-1.tgz"
+      }
+    },
     "arg": {
       "version": "0.2.1",
       "md5": "f167199975ef9efe45bf38891628a7b3",

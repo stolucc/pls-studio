@@ -725,5 +725,135 @@
         "R.squared": 0.317462677629849
       }
     ]
+  },
+  "phyloPrimates": {
+    "coef": [2.50006716793592, 0.431932753369535],
+    "se": [0.775451647467361, 0.286490385412859],
+    "aic": 17.4807206944819,
+    "case": {
+      "claims": [],
+      "fisherC": 0,
+      "fisherRounded": {
+        "Fisher.C": null,
+        "df": 0,
+        "P.Value": null
+      },
+      "aic": 17.4807206944819,
+      "aicc": 41.4807206944819,
+      "aicRounded": {
+        "AIC": 17.481,
+        "AICc": 41.481,
+        "K": 3,
+        "n": 5
+      },
+      "coefs": [
+        {
+          "response": "Y",
+          "predictor": "X",
+          "est": 0.431932753369535,
+          "se": 0.286490385412859,
+          "df": 5,
+          "stat": 1.50766928093269,
+          "p": 0.228751020407011,
+          "std": 1.04612997478082,
+          "stdRounded": 1.0461
+        }
+      ],
+      "r2": [
+        {
+          "Response": "Y",
+          "family": "gaussian",
+          "link": "identity",
+          "method": "none",
+          "R.squared": 0.753184356648371
+        }
+      ]
+    }
+  },
+  "phyloSynalpheus": {
+    "claims": [
+      {
+        "claim": "Rubble.Abundance ~ Total.Mass.Female + Eusociality.index + Host.Range",
+        "df": 19,
+        "stat": 0.339264300257605,
+        "p": 0.739113847621059
+      }
+    ],
+    "fisherC": 0.604606627157217,
+    "fisherRounded": {
+      "Fisher.C": 0.605,
+      "df": 2,
+      "P.Value": 0.739
+    },
+    "aic": 200.267169057883,
+    "aicc": 205.981454772168,
+    "aicRounded": {
+      "AIC": 200.267,
+      "AICc": 205.981,
+      "K": 8,
+      "n": 19
+    },
+    "coefs": [
+      {
+        "response": "Host.Range",
+        "predictor": "Eusociality.index",
+        "est": 3.13213030649206,
+        "se": 1.00942700679804,
+        "df": 19,
+        "stat": 3.1028794409091,
+        "p": 0.00683850700607364,
+        "std": 0.819293797390505,
+        "stdRounded": 0.8193
+      },
+      {
+        "response": "Host.Range",
+        "predictor": "Total.Mass.Female",
+        "est": -0.0371658758181581,
+        "se": 0.0153862086597435,
+        "df": 19,
+        "stat": -2.41553176874554,
+        "p": 0.0280382728341892,
+        "std": -0.329657746634722,
+        "stdRounded": -0.3297
+      },
+      {
+        "response": "Rubble.Abundance",
+        "predictor": "Eusociality.index",
+        "est": 1.03274402329725,
+        "se": 6.11956008337282,
+        "df": 19,
+        "stat": 0.16876115427043,
+        "p": 0.86809952665179,
+        "std": 0.0422207059305585,
+        "stdRounded": 0.0422
+      },
+      {
+        "response": "Rubble.Abundance",
+        "predictor": "Host.Range",
+        "est": 3.52334039775083,
+        "se": 1.22517290912288,
+        "df": 19,
+        "stat": 2.87579032438224,
+        "p": 0.0109786458009279,
+        "std": 0.550665107142221,
+        "stdRounded": 0.5507
+      }
+    ],
+    "r2": [
+      {
+        "Response": "Host.Range",
+        "family": "gaussian",
+        "link": "identity",
+        "method": "none",
+        "R.squared": 0.52048463844041
+      },
+      {
+        "Response": "Rubble.Abundance",
+        "family": "gaussian",
+        "link": "identity",
+        "method": "none",
+        "R.squared": 0.380900789515734
+      }
+    ]
   }
 }

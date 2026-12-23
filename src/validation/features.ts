@@ -745,8 +745,11 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/psem': native(
     'Piecewise SEM: d-separation tests, Fisher’s C, AIC, standardised coefficients',
     'Regression',
-    ['piecewiseSEM', 'lme4', 'nlme'],
-    script('psem.R', 'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme)'),
+    ['piecewiseSEM', 'lme4', 'nlme', 'ape'],
+    script(
+      'psem.R',
+      'desktop piecewiseSEM on its keeley and shipley data (lme4 and nlme); gls with ape’s corBrownian on ape’s primates example',
+    ),
   ),
   'rengine/lcaAux': native(
     'Latent classes’ auxiliary variables: three-step (classification errors, BCH, ML three-step)',

@@ -154,6 +154,7 @@ const ROOTS = [
   'restriktor',
   'bain',
   'piecewiseSEM',
+  'ape',
   'Bayesrel',
   'nortest',
   'effectsize',

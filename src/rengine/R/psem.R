@@ -38,10 +38,40 @@ ps_psem <- function(req_json, export = FALSE) {
   if (!is.null(group) && !(is.character(group) && length(group) == 1 && !group %in% vars)) {
     stop("The grouping column must be a column that is not a variable of the model.")
   }
-  fr <- ps_long_frame(req, c(vars, group))
+  # Phylogenetic correlation (Lefcheck 2016, the Synalpheus example): gls with a Brownian-motion correlation from a
+  # tree, the species matched to the tree's tips by name. The tree's Newick text is an input, read by ape, never code.
+  phylo <- req[["phylo", exact = TRUE]]
+  species <- NULL
+  if (!is.null(phylo)) {
+    species <- phylo[["species", exact = TRUE]]
+    newick <- phylo[["tree", exact = TRUE]]
+    if (!(is.character(species) && length(species) == 1 && nzchar(species) && !species %in% vars)) {
+      stop("The species column must be a column that is not a variable of the model.")
+    }
+    if (!(is.character(newick) && length(newick) == 1 && nzchar(trimws(newick)) && nchar(newick) <= 1e6)) {
+      stop("Paste the phylogenetic tree in Newick format (at most 1 MB).")
+    }
+    if (!is.null(group)) stop("A phylogenetic correlation and a grouping column cannot be combined: choose one.")
+    if (any(fam != "gaussian")) {
+      stop("The phylogenetic model (gls) is for normal outcomes: binary and count outcomes are not supported.")
+    }
+    # Parsed here, before the script: the script gets the tree as ape's phylo object (tips, edges, branch lengths),
+    # never as text a package reads
+    phylo_tree <- tryCatch(ape::read.tree(text = newick), error = function(e) NULL)
+    if (!inherits(phylo_tree, "phylo")) stop("The tree is not one phylogeny in Newick format.")
+  }
+  fr <- ps_long_frame(req, c(vars, group, species))
   v <- fr$v
   g <- if (is.null(group)) NULL else v[[group]]
+  sp <- if (is.null(species)) NULL else v[[species]]
   eq_line <- function(i) {
+    if (!is.null(sp)) {
+      return(sprintf(
+        "  gls_phylo(%s ~ %s)",
+        v[[ys[i]]],
+        paste(v[xs[[i]]], collapse = " + ")
+      ))
+    }
     if (mixed == "nlme") {
       return(sprintf(
         "  lme(%s ~ %s, random = ~ 1 | %s, data = data)",
@@ -71,7 +101,7 @@ ps_psem <- function(req_json, export = FALSE) {
   body <- c(
     sprintf(
       "suppressPackageStartupMessages({ library(piecewiseSEM)%s })",
-      if (is.null(g)) "" else if (mixed == "nlme") "; library(nlme)" else "; library(lme4)"
+      if (!is.null(sp)) "; library(nlme); library(ape)" else if (is.null(g)) "" else if (mixed == "nlme") "; library(nlme)" else "; library(lme4)"
     ),
     if (mixed == "nlme") {
       "# nlme's lme (REML): the tests of the claims use lme's own denominator degrees of freedom, as in Lefcheck (2016)"
@@ -84,6 +114,25 @@ ps_psem <- function(req_json, export = FALSE) {
       c(
         sprintf("data$%s <- factor(data$%s)  # the grouping column: a random intercept in every equation", g, g),
         sprintf("if (nlevels(data$%s) < 2) stop(\"The grouping column has one group in the complete cases: a random intercept needs two or more.\")", g)
+      )
+    },
+    if (!is.null(sp)) {
+      c(
+        ps_bt_factor_line(req, fr, species),
+        sprintf("data$%s <- as.character(data$%s)  # the species, matched to the tree's tips by name", sp, sp),
+        "# tree: the phylogeny, as ape's read.tree() read the Newick text",
+        "if (is.null(tree$edge.length)) stop(\"The tree has no branch lengths: a Brownian-motion correlation needs them.\")",
+        sprintf("if (anyDuplicated(data$%s)) stop(\"Each species may appear once: \", paste(unique(data$%s[duplicated(data$%s)]), collapse = \", \"))", sp, sp, sp),
+        sprintf("unmatched <- setdiff(data$%s, tree$tip.label)", sp),
+        "if (length(unmatched)) stop(\"Species not in the tree: \", paste(head(unmatched, 10), collapse = \", \"), if (length(unmatched) > 10) \", ...\")",
+        sprintf("dropped_tips <- setdiff(tree$tip.label, data$%s)", sp),
+        "if (length(dropped_tips)) tree <- ape::drop.tip(tree, dropped_tips)  # tips without data",
+        "if (length(tree$tip.label) < 3) stop(\"A phylogenetic model needs at least three species.\")",
+        "# Brownian motion: the correlation of two species is their shared branch length over the root-to-tip length",
+        sprintf("phylo_cor <- corBrownian(1, tree, form = ~ %s)", sp),
+        "# gls with the data and the correlation written into its call: piecewiseSEM refits the equations from their",
+        "# calls (the tests of the claims, the standardisation), wherever it runs, so the call must not name local objects",
+        "gls_phylo <- function(f) eval(bquote(gls(.(f), correlation = .(phylo_cor), data = .(data))))"
       )
     },
     "# One model per endogenous variable",
@@ -108,8 +157,9 @@ ps_psem <- function(req_json, export = FALSE) {
     "# Tests of directed separation: each independence claim of the basis set, given the claim's conditioning variables",
     "dsep <- quiet(dSep(model, conditioning = TRUE, .progressBar = FALSE))",
     "# Shipley's Fisher's C = -2 sum log p over the k claims, chi-squared with 2k df (as fisherC(), unrounded)",
-    "ps <- dsep$P.Value; if (any(ps == 0)) ps <- ps + 1e-20",
-    "fisher <- c(C = -2 * sum(log(ps)), df = 2 * length(ps)); fisher[\"p\"] <- 1 - pchisq(fisher[[\"C\"]], fisher[[\"df\"]])",
+    "# (a saturated diagram implies no claims: dSep returns an empty table, and C is 0 on 0 df with no p)",
+    "ps <- if (NROW(dsep)) dsep$P.Value else numeric(0); if (any(ps == 0)) ps <- ps + 1e-20",
+    "fisher <- c(C = if (length(ps)) -2 * sum(log(ps)) else 0, df = 2 * length(ps)); fisher[\"p\"] <- if (length(ps)) 1 - pchisq(fisher[[\"C\"]], fisher[[\"df\"]]) else NA",
     "# AIC and AICc of the model: the sum over its equations (as summary(model)$AIC, unrounded); K parameters, n cases",
     "ic <- c(AIC = sum(sapply(eqs, AIC)), AICc = sum(sapply(eqs, MuMIn::AICc)), K = sum(sapply(eqs, function(m) attr(logLik(m), \"df\"))), n = min(sapply(eqs, nobs)))",
     sprintf(
@@ -123,10 +173,11 @@ ps_psem <- function(req_json, export = FALSE) {
     "r2 <- quiet(rsquared(model))"
   )
   inputs <- list(data = fr$data)
+  if (!is.null(sp)) inputs$tree <- phylo_tree
   if (export) {
     return(ps_script(
       "Piecewise SEM (piecewiseSEM)",
-      c("piecewiseSEM", if (!is.null(g)) (if (mixed == "nlme") "nlme" else "lme4")),
+      c("piecewiseSEM", if (!is.null(sp)) c("nlme", "ape") else if (!is.null(g)) (if (mixed == "nlme") "nlme" else "lme4")),
       inputs,
       body,
       c("dsep", "fisher", "ic", "coefficients", "r2")
@@ -194,7 +245,8 @@ ps_psem <- function(req_json, export = FALSE) {
     standardizeType = std,
     group = if (is.null(group)) NULL else group,
     mixed = if (is.null(group)) NULL else mixed,
+    phylo = if (is.null(sp)) NULL else list(species = species, tips = length(env$tree$tip.label), dropped = I(env$dropped_tips)),
     warnings = env$.warnings,
-    engine = ps_engine("piecewiseSEM", lme4 = "lme4", nlme = "nlme")
+    engine = if (is.null(sp)) ps_engine("piecewiseSEM", lme4 = "lme4", nlme = "nlme") else ps_engine("piecewiseSEM", nlme = "nlme", ape = "ape")
   ))
 }
