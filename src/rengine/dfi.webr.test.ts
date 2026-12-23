@@ -81,3 +81,28 @@ it('refuses only some of the package’s own levels, which dynamic fails on', as
     /cannot take only some of its own levels/,
   );
 }, 900_000);
+
+// Kerckhoff's (1974) observed-variable path model: each outcome a single indicator without error (standardised
+// loading 1). The card refuses it up front; called directly, R names the cause instead of dynamic's advice about
+// missing decimals in a model statement.
+it('a standardised loading of 1 (a path model of observed variables) is refused with its cause', async () => {
+  const { makeKerckhoffExample } = await import('../examples/textbook');
+  const { DEFAULT_SETTINGS, toSpec } = await import('../model/project');
+  const ex = makeKerckhoffExample(DEFAULT_SETTINGS);
+  const kcall: CbCall = {
+    data: ex.data,
+    spec: toSpec(ex.model),
+    missing: 'mean',
+    estimator: 'ML',
+    interaction: 'product',
+  } as CbCall;
+  await expect(
+    dfiR(kcall, {
+      fn: 'cfaHB',
+      reps: 10,
+      estimator: '',
+      scale: 'normal',
+      mad: [],
+    } as unknown as DfiArgs),
+  ).rejects.toThrow('needs every standardised loading and factor correlation below 1');
+}, 600_000);

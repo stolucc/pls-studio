@@ -329,6 +329,7 @@ const kitchenSink: Required<ModelState> = {
   likelihood: 'wishart',
   sampleCovRescale: false,
   lisrelC2: true,
+  amosCmin: true,
   ulsWeights: 'lisrel',
   wlsmvTest: 'meanVariance',
   multigroup: {

@@ -169,6 +169,31 @@ describe('regression card', () => {
     expect(regressionAnalysis.fingerprint(gamma, ctx())).not.toBe(
       regressionAnalysis.fingerprint({ ...gamma, dispersion: 'ml' }, ctx()),
     );
+    // Quasi-likelihood (quasipoisson, quasibinomial): Poisson and binomial, model-based SEs only.
+    expect(regressionAnalysis.parseOptions({ family: 'poisson', quasi: true })?.quasi).toBe(true);
+    expect(
+      regressionAnalysis.parseOptions({ family: 'poisson', quasi: 'yes' })?.quasi,
+    ).toBeUndefined();
+    const pois = o({ outcome: 'y', predictors: ['a'], family: 'poisson', link: 'log' });
+    expect(regressionAnalysis.blocked({ ...pois, quasi: true }, ctx())).toBeNull();
+    expect(regressionAnalysis.blocked({ ...pois, quasi: true, se: 'HC0' }, ctx())).toMatch(
+      /model-based standard errors/,
+    );
+    expect(
+      regressionAnalysis.blocked(
+        { ...pois, quasi: true, zeroModel: 'hurdle', zeroPart: 'same' },
+        ctx(),
+      ),
+    ).toMatch(/not a zero or inflated one/);
+    expect(regressionAnalysis.blocked({ ...pois, family: 'negbin', quasi: true }, ctx())).toMatch(
+      /Poisson and binomial/,
+    );
+    expect(regressionAnalysis.fingerprint(pois, ctx())).not.toBe(
+      regressionAnalysis.fingerprint({ ...pois, quasi: true }, ctx()),
+    );
+    expect(regressionAnalysis.cardTitle!({ ...pois, quasi: true })).toBe(
+      'Poisson (quasi-likelihood): y',
+    );
     // Expected-information standard errors (SAS's cumulative models): ordinal models only.
     expect(regressionAnalysis.parseOptions({ family: 'ordinal', se: 'expected' })?.se).toBe(
       'expected',

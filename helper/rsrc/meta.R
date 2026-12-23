@@ -116,9 +116,10 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Standard errors from the full observed information are those of metaSEM's ML models: choose ML.")
   }
   # The intervals of tau², tau, I² and H² of a two-level model: Q-profile (metafor's default) or profile likelihood
-  # (metaSEM's likelihood-based intervals, Cheung 2015).
+  # (metaSEM's likelihood-based intervals, Cheung 2015), Satterthwaite's (SAS PROC MIXED) or, for the Sidik-Jonkman
+  # estimator, Sidik & Jonkman's own (2005): (k - p) tau² / chi²(k - p) at the two tail probabilities.
   het_ci <- req$heterogeneityCi %||% "QP"
-  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT"))) {
+  if (!(is.character(het_ci) && length(het_ci) == 1 && het_ci %in% c("QP", "PL", "SATT", "SJ"))) {
     stop("Invalid heterogeneity interval type in the request.")
   }
   het_ci_used <- !three_level && method != "FE"
@@ -134,6 +135,19 @@ ps_meta <- function(req_json, export = FALSE) {
   if (het_ci_used && het_ci == "SATT" && !(method %in% c("ML", "REML"))) {
     stop("Satterthwaite intervals of the heterogeneity need the standard error of tau² by ML or REML: choose one of them.")
   }
+  if (het_ci_used && het_ci == "SJ" && method != "SJ") {
+    stop("Sidik & Jonkman's interval of the heterogeneity is for their estimator: choose the Sidik-Jonkman (SJ) estimator.")
+  }
+  # The Sidik-Jonkman estimator's starting value: metafor's crude one, var(yi) (k - 1) / k (Sidik & Jonkman's MV), or
+  # Hedges' (HE) estimate (their MVvc, Sidik & Jonkman 2007, Statistics in Medicine 26, 1964-1981).
+  sj_start <- req$sjStart %||% "crude"
+  if (!(is.character(sj_start) && length(sj_start) == 1 && sj_start %in% c("crude", "HE"))) {
+    stop("Invalid Sidik-Jonkman starting value in the request.")
+  }
+  if (sj_start == "HE" && method != "SJ") {
+    stop("The starting value from Hedges' estimator is for the Sidik-Jonkman (SJ) estimator: choose SJ.")
+  }
+  sj_from_he <- sj_start == "HE"
   if (any(c(moderators, cluster) %in% role_cols)) {
     stop("Moderators and the cluster must be other columns than the effect size data.")
   }
@@ -186,12 +200,19 @@ ps_meta <- function(req_json, export = FALSE) {
     )
   } else {
     fit_line <- sprintf(
-      "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s, level = %s)",
+      "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s%s, level = %s)",
       mods,
       method,
       if (knha) ", test = \"knha\"" else if (t_test) ", test = \"t\"" else "",
+      if (sj_from_he) ", control = list(tau2.init = tau2_he)" else "",
       level
     )
+    if (sj_from_he) {
+      fit_line <- c(
+        sprintf("tau2_he <- rma(yi, vi%s, data = dat, method = \"HE\")$tau2  # Sidik-Jonkman start from Hedges' estimate", mods),
+        fit_line
+      )
+    }
   }
   tf <- PS_META_TRANSF[[transf]]
   body <- c(
@@ -304,6 +325,15 @@ ps_meta <- function(req_json, export = FALSE) {
           sprintf("tau2_se <- %s", if (full_se) "full$tau2_se" else "res$se.tau2"),
           "nu <- 2 * (res$tau2 / tau2_se)^2",
           sprintf("t2 <- c(res$tau2, nu * res$tau2 / stats::qchisq(c(%s, %s), nu))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
+          "s2 <- res$tau2 * (100 - res$I2) / res$I2",
+          "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
+        )
+      } else if (het_ci == "SJ") {
+        c(
+          "# Sidik & Jonkman's (2005) interval of their estimate: (k - p) tau² / chi²(k - p) at the two tail probabilities,",
+          "# and tau, I² and H² at its bounds (metafor's typical within-study variance s2)",
+          "dfr <- res$k - res$p",
+          sprintf("t2 <- c(res$tau2, dfr * res$tau2 / stats::qchisq(c(%s, %s), dfr))", format(1 - (1 - conf) / 2, digits = 17), format((1 - conf) / 2, digits = 17)),
           "s2 <- res$tau2 * (100 - res$I2) / res$I2",
           "heterogeneity <- if (res$tau2 > 0) list(random = rbind(tau2 = t2, tau = sqrt(t2), I2 = 100 * t2 / (t2 + s2), H2 = (t2 + s2) / s2))"
         )
@@ -439,6 +469,7 @@ ps_meta <- function(req_json, export = FALSE) {
     coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
     seType = if (three_level || full_se) se_type else NULL,
     heterogeneityCi = if (!three_level && method != "FE") het_ci else NULL,
+    sjStart = if (method == "SJ") sj_start else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = res$QE,

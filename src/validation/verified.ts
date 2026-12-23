@@ -89,6 +89,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): summary(fm_pois): every coefficient and SE to six decimals, the sandwich (HC0) SEs to six decimals, log L, AIC, BIC (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Mplus User’s Guide, example 3.7 (printed output): coefficients, standard errors and log-likelihood (ML)',
         test: 'src/examples/mplus/ch3.webr.test.ts',
       },
@@ -96,6 +101,11 @@ export const VERIFIED: Record<string, Tick> = {
   },
   'regression:negbin': {
     verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): Table 2, fm_nbin: coefficients and SEs (three decimals), log L, AIC, BIC (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'Mplus User’s Guide, example 3.8 part 2 (printed output): coefficients, standard errors, dispersion and log-likelihood (ML)',
@@ -592,8 +602,49 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'irt:rasch': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT Rasch model with a common discrimination, log-likelihood −2466.938 and discrimination .7551',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:rasch:fixed': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT Rasch model with the discrimination held at 1, log-likelihood −2473.054, difficulties and the LRT 12.23 against the free model',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:grm': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): Environment graded response model, log-likelihood −1091.232 and the discriminations',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'irt:grm:equal': {
+    verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): Environment graded response model with equal discriminations, log-likelihood −1106.334, thresholds and discrimination 2.233',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'irt:twopl': {
     verified: [
+      {
+        citation:
+          'Rizopoulos (2006), J. Statistical Software 17(5): LSAT 2PL log-likelihood −2466.65',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation: 'Mplus User’s Guide, example 5.5part2: the printed output (statmodel.com)',
         test: 'src/examples/mplus/ch5.webr.test.ts',
@@ -1620,8 +1671,31 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:hurdle': {
+    verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): summary(fm_hurdle0): both parts to six decimals, log(theta) .333255 (.042754), theta 1.3955; Table 2, fm_hurdle (chosen zero predictors): both parts, log L, AIC, BIC, expected zeros 683 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:quasi': {
+    verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): fm_qpois: the dispersion 6.706 and Table 2’s quasi-Poisson standard errors (three decimals); no likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'regression:zeroinfl': {
     verified: [
+      {
+        citation:
+          'Zeileis, Kleiber & Jackman (2008), J. Statistical Software 27(8), NMES1988 (4406 people): Table 2, fm_zinb (zero part on hosp, numchron, privins, school, gender): both parts (three decimals), 15 parameters, log L, AIC, BIC, expected zeros 709 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997, 915 biochemists): zero-inflated Poisson, every coefficient and SE of both parts to the printed digit (the last digit of a few rows: 1.5e-6), log likelihood, AIC, SBC; zero-inflated negative binomial: count part to 5e-6, α = 1/θ; its zero part within 6e-5, SAS stopping with a gradient of .004 (added 2026-12-22)',
@@ -1661,6 +1735,42 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'SAS/STAT 13.2 User’s Guide, PROC LOGISTIC, “Comparing Receiver Operating Characteristic Curves” (DeLong, DeLong & Clarke-Pearson 1988: 43 ovarian cancer patients, event popind = 0): the outcome value 0 chosen as the event (SAS’s EVENT = 0): the areas .7366, .6478, .7258 and their SEs (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:copula': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1, dataCopCont: the copula likelihood with REndo 2.4.9’s P* (estimates within 4e-4: REndo’s Nelder–Mead stops short of the maximum; bootstrap SEs and intervals of the same 50 resamples within 6e-4 and 2.5e-3) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:copula:ml': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1: coefficients, rho .3522, sigma .9855, the log-likelihood (REndo prints its negative, and AIC and BIC from that) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:copula:legacy': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 4.2 case 1, computed with REndo 2.4.9: P* at 1 − 1e-7; REndo 2.4.10’s n / (n + 1) moves P from −1.012 to −0.999 (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'endo:hm': {
+    verified: [
+      {
+        citation:
+          'Gui, Meierer, Schilter & Algesheimer (2023), J. Statistical Software 107(3): section 5.3, dataHigherMoments, IIV(iiv = yp): coefficients, SEs, t, the weak-instrument and Wu–Hausman tests, the OLS estimate (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
@@ -1715,6 +1825,28 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives: 'lme4 (lmer / glmer, the default) or nlme (lme, normal outcomes only).',
   },
+  'apim:indistinguishable': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, pp. 168–169 and Figure 7.2 (SEM with the members’ parameters equal, fitted in Amos) for the roommates of Table 7.1: actor −.59, partner .89, X covariance .42, residual covariance .81 (ML with N); χ²(6) = 10.83 and, with actor = partner, χ²(7) = 22.97, which are Amos’s (N − 1)·F (the card’s χ² is N·F: 11.40) (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The χ² on N (lavaan) here; Amos’s on N − 1 from the CB-SEM card’s “Also Amos’s CMIN”.',
+  },
+  'model:cbsem:amosCmin': {
+    verified: [
+      {
+        citation:
+          'Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 169 (Amos): the roommates’ indistinguishable-dyad SEM written as lavaan syntax, CMIN(6) = 10.83 and CMIN(7) = 22.97 with actor = partner, at the ML estimates of Figure 7.2; the definition C = (N − G)·F, NCP, F0, RMSEA, CFI, TLI and AIC from the IBM SPSS Amos 30 User’s Guide, Appendices B–C (option added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s χ² on N (default), the Wishart likelihood (the unbiased matrix and N − 1: LISREL, EQS), or Amos’s CMIN beside lavaan’s.',
+  },
   'apim:mlm': {
     verified: [
       {
@@ -1743,6 +1875,17 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
+  },
+  'meta:hetci:SJ': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials 1–39, τ² by DL .665, REML .618, Hedges–Olkin 1.305 and Sidik–Jonkman 1.328 with its interval (0.887, 2.206), the pooled log odds ratios and standard errors, Q = 82.19 on 38 df (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Q-profile (default), profile likelihood, Satterthwaite, or Sidik & Jonkman’s for their estimator.',
   },
   'roc:ci:hanley': {
     verified: [
@@ -2138,6 +2281,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .598, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Raudenbush (2009), Handbook of Research Synthesis, Table 16.2 (19 teacher-expectancy studies): τ² = .019, μ = .084, SE .052, z 1.62',
         test: 'src/rengine/raudenbush.webr.test.ts',
       },
@@ -2176,6 +2324,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (MM) = .429, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials: τ = 0.2323, μ = −0.3240, SE 0.1540',
         test: 'src/rengine/dersimonian.webr.test.ts',
       },
@@ -2183,6 +2336,11 @@ export const VERIFIED: Record<string, Tick> = {
   },
   'meta:method:HE': {
     verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (VC) = .841, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'DerSimonian & Kacker (2007), Tables 3–4, CLASP trials (Cochran’s estimator): τ = 0.4410, μ = −0.4035, SE 0.2327',
@@ -2203,6 +2361,11 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .562, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
           'Viechtbauer (2005), pp. 271–272: τ² = 0.197 (creativity) and 0.013 (self-concept), 3 decimals',
         test: 'src/rengine/viechtbauer2005.webr.test.ts',
       },
@@ -2217,8 +2380,38 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'meta:method:SJ': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials 1–39, τ² = 1.328, pooled log odds ratio −1.017 (SE 0.231)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² (MV) = .818, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'meta:sjstart:HE': {
+    verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, Sidik–Jonkman τ² from Hedges’ start (MVvc) = .747, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'metafor’s crude start, var(y)·(k − 1)/k (default; their MV), or Hedges’ estimate (their MVvc).',
+  },
   'meta:method:EB': {
     verified: [
+      {
+        citation:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) 29 hernia trials, τ² = .703, the pooled log odds ratio, its SE and 95% limits (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
       {
         citation:
           'Berkey et al. (1995), p. 408, BCG trials with smoothed variances: τ² = 0.268, μ = −0.5429, SE 0.1842; with latitude: τ² = 0.157, b0 = −0.6303 (0.1591), b1 = −0.0268 (0.0110)',

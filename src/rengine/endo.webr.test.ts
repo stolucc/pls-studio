@@ -102,6 +102,50 @@ it('Gaussian copula (two continuous endogenous regressors) equals REndo::copulaC
   ).rejects.toThrow('between 10 and 100,000 (got 200000)');
 }, 900_000);
 
+it('copula: the likelihood and the P* rule reach R and change the fit; the exported likelihood script runs', async () => {
+  const one = {
+    ...base,
+    method: 'copula' as const,
+    boot: { samples: 20, seed: 1, confidence: 0.95 },
+  };
+  const d = rendo('dataCopCont');
+  const ols = await endoR(d, one);
+  const ml = await endoR(d, { ...one, copulaFit: 'ml' });
+  const legacy = await endoR(d, { ...one, copulaPstar: 'legacy' });
+  const est = (r: typeof ols) => r.coefficients.find((c) => c.term === 'P')!.est;
+  expect(ols.copulaMl).toBeNull();
+  expect(ml.copulaFit).toBe('ml');
+  expect(ml.coefficients.some((c) => c.term.startsWith('P*'))).toBe(false);
+  expect(ml.copulaMl!.rho).toBeGreaterThan(0.2);
+  // (with normal errors the copula likelihood factorises into the augmented regression, ε | P* normal with mean
+  // ρσP*: the two estimators agree up to REndo's bounds on the errors' CDF; the likelihood adds ρ and σ)
+  expect(est(ml)).toBeCloseTo(est(ols), 4);
+  expect(ml.copulaMl!.rho * ml.copulaMl!.sigma).toBeCloseTo(
+    ols.coefficients.find((c) => c.term === 'P* (P)')!.est,
+    3,
+  );
+  expect(legacy.copulaPstar).toBe('legacy');
+  expect(est(legacy)).not.toBeCloseTo(est(ols), 4);
+  await expect(
+    endoR(rendo('dataCopCont2'), { ...one, endogenous: ['P1', 'P2'], copulaFit: 'ml' }),
+  ).rejects.toThrow('The copula likelihood handles one continuous endogenous regressor');
+  const script = await endoScriptR(d, { ...one, copulaFit: 'ml', copulaPstar: 'legacy' });
+  expect(script).toContain('copula_nll <- function(par, yv, X, ps)');
+  expect(script).toContain('U[U == 1] <- 1 - 1e-7');
+  const rscript = spawnSync('Rscript', ['--version'], { encoding: 'utf8' });
+  if (rscript.status === 0) {
+    const dir = mkdtempSync(join(tmpdir(), 'copula-ml-'));
+    writeFileSync(join(dir, 'copula.R'), script);
+    const run = spawnSync('Rscript', ['copula.R'], {
+      cwd: dir,
+      encoding: 'utf8',
+      timeout: 300_000,
+    });
+    expect(run.status, run.stderr.slice(-2000)).toBe(0);
+    expect(run.stdout).toContain('logLik');
+  }
+}, 900_000);
+
 it('heteroskedasticity-based instruments equal REndo::hetErrorsIV', async () => {
   const r = await endoR(rendo('dataHetIV'), { ...base, method: 'het' });
   for (const c of ref.het.coef) {

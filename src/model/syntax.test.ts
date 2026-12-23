@@ -104,7 +104,8 @@ describe('lavaan syntax in', () => {
       'Y =~ y1 + y2 + y3\nX =~ x1 + x2\nY ~ b1*X + Z + X:Z + age\nY ~ 1\nx1 ~ 0*1\nX ~ 1\nind := b1*2\nX ~~ 0*Z';
     const { model, warnings } = parseLavaanSyntax(text);
     const by = Object.fromEntries(model.constructs.map((c) => [c.name, c]));
-    expect(by.Z.covariate).toBe(true);
+    // (Z is named in X ~~ 0*Z: lavaan then estimates its variance, so it is not a fixed covariate)
+    expect(by.Z.covariate).toBeUndefined();
     expect(by.age.covariate).toBe(true);
     expect(by.Z.indicators).toEqual(['Z']);
     expect(model.paths.map((p) => [name(model, p.from), name(model, p.to), p.label])).toEqual([
@@ -117,7 +118,36 @@ describe('lavaan syntax in', () => {
     expect(model.constant).toBeTruthy();
     expect(model.means!.map((m) => name(model, m.target))).toEqual(['Y', 'X']);
     expect(model.defined).toEqual([expect.objectContaining({ name: 'ind', expr: 'b1*2' })]);
-    expect(warnings).toEqual([expect.stringMatching(/covariates are fixed/)]);
+    expect(warnings).toEqual([]);
+    expect(model.correlations).toEqual([
+      expect.objectContaining({ a: by.X.id, b: by.Z.id, zero: true }),
+    ]);
+  });
+  it('frees an observed regressor whose variance, covariance or mean the syntax states, as lavaan (fixed.x)', () => {
+    // (lavaan 0.6: S1 ~ H1 + H2 with H1 ~~ v*H1 estimates H1's variance; H2's stays the sample's)
+    const one = parseLavaanSyntax('S1 ~ H1 + H2\nH1 ~~ v*H1');
+    const by1 = Object.fromEntries(one.model.constructs.map((c) => [c.name, c]));
+    expect(by1.H1.covariate).toBeUndefined();
+    expect(by1.H2.covariate).toBe(true);
+    expect(one.model.parameters).toEqual([
+      expect.objectContaining({ kind: 'variance', target: by1.H1.id, label: 'v' }),
+    ]);
+    expect(one.warnings).toEqual([]);
+    // a mean statement frees it too
+    const mean = parseLavaanSyntax('S1 ~ H1 + H2\nH1 ~ m*1');
+    const byM = Object.fromEntries(mean.model.constructs.map((c) => [c.name, c]));
+    expect(byM.H1.covariate).toBeUndefined();
+    expect(mean.model.means).toEqual([expect.objectContaining({ target: byM.H1.id, label: 'm' })]);
+  });
+  it('takes an intercept written among the regressors (y ~ i*1 + x) as y ~ i*1', () => {
+    const { model, warnings } = parseLavaanSyntax('S1 ~ int*1 + a*H1\nS2 ~ int*1 + a*H2');
+    const by = Object.fromEntries(model.constructs.map((c) => [c.name, c]));
+    expect(warnings).toEqual([]);
+    expect(model.paths.map((p) => p.label)).toEqual(['a', 'a']);
+    expect(model.means).toEqual([
+      expect.objectContaining({ target: by.S1.id, label: 'int' }),
+      expect.objectContaining({ target: by.S2.id, label: 'int' }),
+    ]);
   });
   it('keeps a marker’s 0 intercept when its factor’s mean is not estimated (second-order growth), drops it when it is', () => {
     // (Hancock & Buehl 2008: the scaling indicators' intercepts at 0, the first-order factors' means at 0, the growth

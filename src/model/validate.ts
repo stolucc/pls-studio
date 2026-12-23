@@ -872,6 +872,20 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
         'LISREL’s normal-theory WLS χ² (C2) is reported for a single group without means or intercepts.',
       );
   }
+  if (model.amosCmin) {
+    if ((method.estimator ?? 'ML') !== 'ML' || ordered.length)
+      err('Amos’s CMIN is reported with the ML estimator and continuous indicators.');
+    if (
+      model.likelihood === 'wishart' ||
+      model.sampleCovRescale === false ||
+      pooledGroups(data?.moments)
+    )
+      err(
+        'Amos’s CMIN is for the maximum-likelihood fit with N: choose “N (lavaan, Mplus)” under Sample size in χ².',
+      );
+    if (model.multilevel || missingChoice === 'fiml')
+      err('Amos’s CMIN is reported for complete data (no FIML) and one level.');
+  }
   // A single-group model on several groups' matrices is fitted to the pooled within-group matrix by ML with
   // N − G degrees of freedom (Muthén 1994): no other estimator or convention has that rule.
   if (pooledGroups(data?.moments) && !model.multigroup) {

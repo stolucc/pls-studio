@@ -21,6 +21,13 @@ export interface EndoInput {
   /** Heckman: the selection indicator (non-zero = selected) and its regressors. */
   selection: { outcome: string; regressors: string[] };
   heckmanMethod: 'ml' | '2step';
+  /**
+   * copula: augmented OLS (P* as a regressor; absent) or, with one continuous endogenous regressor, the copula
+   * likelihood REndo::copulaCorrection maximises (Park & Gupta 2012).
+   */
+  copulaFit?: 'ols' | 'ml';
+  /** copula: P* at the extremes as REndo since 2.4.10 (n / (n + 1), Qian, Koschmann & Xie 2024; absent) or up to 2.4.9 (1e-7 from 0 and 1). */
+  copulaPstar?: 'qkx' | 'legacy';
   boot: { samples: number; seed: number; confidence: number };
 }
 export interface EndoCoef {
@@ -43,6 +50,21 @@ export interface EndoResult {
   heteroskedasticity: { variable: string; p: number }[];
   selection: { selected: number; total: number } | null;
   boot: { samples: number; confidence: number } | null;
+  copulaFit?: 'ols' | 'ml';
+  copulaPstar?: 'qkx' | 'legacy';
+  /** The copula likelihood: rho and sigma (bootstrap SEs, percentile intervals), the log-likelihood, AIC, BIC. */
+  copulaMl?: {
+    rho: number;
+    rhoSe: number;
+    rhoCi: [number, number];
+    sigma: number;
+    sigmaSe: number;
+    sigmaCi: [number, number];
+    logLik: number;
+    aic: number;
+    bic: number;
+    converged: boolean;
+  } | null;
   warnings: string[];
   engine: REngineInfo;
 }
@@ -85,6 +107,15 @@ export async function endoR(data: Dataset, input: EndoInput): Promise<EndoResult
     heteroskedasticity: rList(raw.heteroskedasticity),
     selection: raw.selection ?? null,
     boot: raw.boot ?? null,
+    ...(raw.copulaFit ? { copulaFit: raw.copulaFit, copulaPstar: raw.copulaPstar } : {}),
+    copulaMl:
+      raw.copulaMl && !Array.isArray(raw.copulaMl)
+        ? {
+            ...raw.copulaMl,
+            rhoCi: rList<number>(raw.copulaMl.rhoCi) as [number, number],
+            sigmaCi: rList<number>(raw.copulaMl.sigmaCi) as [number, number],
+          }
+        : null,
     warnings: rStrings(raw.warnings),
     engine: raw.engine,
   };

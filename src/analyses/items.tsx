@@ -48,6 +48,10 @@ export interface IrtOptions {
   model: IrtModel;
   quadrature?: number;
   robust?: boolean;
+  /** Rasch: the discrimination held at 1 (the classical Rasch model; ltm's constraint); absent: a common one estimated. */
+  raschFixed?: boolean;
+  /** Graded response: equal discriminations (ltm's constrained = TRUE). */
+  grmEqual?: boolean;
   priorG?: [number, number];
   priorU?: [number, number];
   guessItems?: string[];
@@ -206,6 +210,13 @@ function IrtView({ r }: { r: IrtResult }) {
           </div>
         ))}
       </div>
+      {(r.raschFixed || r.grmEqual) && (
+        <div className="hint">
+          {r.raschFixed
+            ? 'The discrimination is held at 1 and the latent trait’s variance is 1 (the classical Rasch model).'
+            : 'One discrimination for all items (the constrained graded response model).'}
+        </div>
+      )}
       {r.logPrior != null && (
         <div className="hint">
           With priors the estimates maximise the log-likelihood plus the log prior density (
@@ -755,6 +766,41 @@ function IrtOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<IrtOpti
             : 'Gauss-Hermite points for the latent trait (ltm’s default is 15 to 21). Many items need more for an accurate likelihood: with 20 items some 80.'}
         </div>
       </div>
+      {o.model === 'rasch' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.raschFixed}
+            onChange={(e) => set({ ...o, raschFixed: e.target.checked || undefined })}
+          />
+          <span>
+            Discrimination held at 1 (the classical Rasch model)
+            <br />
+            <span className="hint">
+              Unticked, ltm estimates one discrimination common to all items (equivalent to a free
+              trait variance); ticked, it is 1 and the trait’s variance 1 (Rizopoulos 2006, LSAT:
+              log L −2473.054 against −2466.938).
+            </span>
+          </span>
+        </label>
+      )}
+      {o.model === 'grm' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.grmEqual}
+            onChange={(e) => set({ ...o, grmEqual: e.target.checked || undefined })}
+          />
+          <span>
+            Equal discriminations (the constrained graded response model)
+            <br />
+            <span className="hint">
+              The ordinal counterpart of the Rasch model: one discrimination for all items (ltm’s
+              constrained = TRUE). Compare with the free model by a likelihood-ratio test.
+            </span>
+          </span>
+        </label>
+      )}
       {ROBUST_MODELS.includes(o.model) && (
         <label className="check">
           <input
@@ -1022,6 +1068,8 @@ const prior = (v: unknown): [number, number] | undefined =>
 export const irtFit = (o: IrtOptions, seed: number): IrtFit => ({
   quadrature: o.quadrature,
   robust: !!o.robust && ROBUST_MODELS.includes(o.model),
+  ...(o.raschFixed && o.model === 'rasch' ? { raschFixed: true } : {}),
+  ...(o.grmEqual && o.model === 'grm' ? { grmEqual: true } : {}),
   ...(isMirt(o.model)
     ? {
         priorG: o.model === 'mixture' ? undefined : o.priorG,
@@ -1086,6 +1134,8 @@ export const irtAnalysis: AnalysisType<IrtOptions, IrtResult> = {
         ? { quadrature: raw.quadrature }
         : {}),
       ...(raw.robust === true ? { robust: true } : {}),
+      ...(raw.raschFixed === true ? { raschFixed: true } : {}),
+      ...(raw.grmEqual === true ? { grmEqual: true } : {}),
     };
     // (the mirt models' options; absent in older saved cards)
     const pg = prior(raw.priorG);
@@ -1161,7 +1211,13 @@ export const irtAnalysis: AnalysisType<IrtOptions, IrtResult> = {
     const model = MODELS.find((m) => m.id === o.model)!.label;
     const classes = o.model === 'mixture' ? ` · ${o.classes ?? 2} classes` : '';
     const priors = o.priorG || o.priorU ? ' · priors' : '';
-    return `${o.items.length} items · ${model}${classes}${priors}`;
+    const held =
+      o.model === 'rasch' && o.raschFixed
+        ? ' · discrimination 1'
+        : o.model === 'grm' && o.grmEqual
+          ? ' · equal discriminations'
+          : '';
+    return `${o.items.length} items · ${model}${classes}${priors}${held}`;
   },
 };
 

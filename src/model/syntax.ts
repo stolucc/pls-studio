@@ -168,9 +168,17 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
           .map((s) => s.trim())
           .filter(Boolean),
         rhs = line.slice(at + op.length).trim();
-      if (op === '~' && /^1$/.test(rhs.replace(/^.*\*/, '').trim()) && !rhs.includes('+'))
-        out.push({ lhs, op: '~1', rhs });
-      else out.push({ lhs, op, rhs });
+      if (op === '~') {
+        // An intercept may stand among the regressors (lavaan y ~ i*1 + x): it becomes its own y ~ i*1.
+        const terms = rhs
+          .split('+')
+          .map((t) => t.trim())
+          .filter(Boolean);
+        const isOne = (t: string) => /^1$/.test(t.replace(/^.*\*/, '').trim());
+        for (const t of terms.filter(isOne)) out.push({ lhs, op: '~1', rhs: t });
+        const rest = terms.filter((t) => !isOne(t));
+        if (rest.length) out.push({ lhs, op, rhs: rest.join(' + ') });
+      } else out.push({ lhs, op, rhs });
     }
     return out;
   };
@@ -421,6 +429,24 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
   const onIndicator = (l: string) => indicatorOf.has(l) && !byName.has(l);
   const indicatorPaths: IndicatorPath[] = [];
   for (const r of regs) for (const l of r.lhs) if (!onIndicator(l)) observed(l, false);
+  // lavaan (fixed.x): an observed regressor is fixed at the sample's moments unless the syntax states its variance, a
+  // covariance or its mean (x ~~ x, x ~~ z, x ~ 1); then its variance and mean are free parameters, labels included.
+  const stated = new Set(
+    rows
+      .filter((x) => x.op === '~~' || x.op === '~1')
+      .flatMap((x) =>
+        x.op === '~1'
+          ? x.lhs
+          : [
+              ...x.lhs,
+              ...x.rhs
+                .split('+')
+                .map((t) => t.split('*').pop()!.trim())
+                .filter(Boolean),
+            ],
+      ),
+  );
+  const exogenous = (name: string) => !regs.some((q) => q.lhs.includes(name)) && !stated.has(name);
   for (const r of regs)
     for (const l of r.lhs) {
       if (onIndicator(l)) {
@@ -431,7 +457,7 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
             warn(`${l} ~ ${term.name}: an interaction on an indicator is not kept.`);
             continue;
           }
-          const from = observed(term.name, !regs.some((q) => q.lhs.includes(term.name)));
+          const from = observed(term.name, exogenous(term.name));
           if (indicatorOf.get(l)!.id === from.id) {
             warn(`${l} ~ ${term.name}: that is the loading of ${l}; the line was skipped.`);
             continue;
@@ -456,7 +482,7 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
           interactions.push({ x, z, to: l, label: term.label });
           continue;
         }
-        const from = observed(term.name, !regs.some((q) => q.lhs.includes(term.name)));
+        const from = observed(term.name, exogenous(term.name));
         if (from.id === to.id) {
           warn(`${l} ~ ${term.name}: a variable cannot predict itself.`);
           continue;

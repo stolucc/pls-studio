@@ -101,6 +101,24 @@ export function dfiShape(model: ModelState | undefined, data: Dataset | null): D
   else if (model.esem?.blocks?.length)
     problem = 'Dynamic fit cutoffs are not available for ESEM blocks.';
   else if (!first.length) problem = 'Dynamic fit cutoffs need at least one common factor.';
+  else {
+    // A single indicator without measurement error (no reliability below 1, error variance not free) has a
+    // standardised loading of 1, which dynamic refuses ("an absolute value of 1 or above"): a path model of
+    // observed variables (Kerckhoff 1974) is not a factor model at all.
+    const exact = first
+      .filter(
+        (k) =>
+          k.indicators.length === 1 &&
+          !k.freeError &&
+          (k.reliability === undefined || k.reliability >= 1),
+      )
+      .map((k) => k.name);
+    if (exact.length && exact.length === first.length)
+      problem =
+        'Dynamic fit cutoffs (McNeish & Wolf) are for factor models: every variable here is observed (a single indicator without measurement error), so this is a path model, its standardised loadings are 1 and the dynamic package refuses it.';
+    else if (exact.length)
+      problem = `Dynamic fit cutoffs need every standardised loading below 1: ${exact.join(', ')} ${exact.length === 1 ? 'is a single indicator' : 'are single indicators'} without measurement error (loading 1), which the dynamic package refuses. Give ${exact.length === 1 ? 'it' : 'them'} a reliability below 1 in the construct’s settings, or leave ${exact.length === 1 ? 'it' : 'them'} out.`;
+  }
 
   let ordinal: DfiShape['ordinal'] = 'some';
   if (nOrd === 0) ordinal = 'none';

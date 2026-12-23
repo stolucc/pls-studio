@@ -5,6 +5,7 @@
 import type { GuidedInvarianceInput } from './invariance';
 import {
   lisrelC2Indices,
+  amosCminIndices,
   type CbEstimate,
   type CbEstimator,
   type CbFit,
@@ -249,6 +250,16 @@ export function parseCbOutput(raw: Record<string, any>): CbResultR {
       chisq: fit.baselineChisq!,
       df: fit.baselineDf!,
     });
+  // Amos's CMIN (ps_cb_amos): the χ² on N − G and the indices from it, derived as for the built-in engine.
+  if (typeof raw.amos?.cases === 'number')
+    fit.amos = amosCminIndices(
+      fit.chisq!,
+      fit.df!,
+      { chisq: fit.baselineChisq!, df: fit.baselineDf! },
+      raw.amos.cases,
+      raw.amos.groups,
+      fit.npar!,
+    );
   // Jöreskog and Sörbom's GFI and AGFI (ps_cb_gfi): ML, GLS and ULS without means.
   if (typeof raw.gfi?.gfi === 'number') fit.gfi = raw.gfi.gfi;
   if (typeof raw.gfi?.agfi === 'number') fit.agfi = raw.gfi.agfi;

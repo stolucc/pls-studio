@@ -23,6 +23,7 @@ import {
   DfiView,
 } from './dfi';
 import type { AnalysisCtx } from './types';
+import { makeKerckhoffExample } from '../examples/textbook';
 
 const K = (id: string, inds: string[], more: Partial<ModelState['constructs'][number]> = {}) => ({
   id,
@@ -91,6 +92,26 @@ const opts = (fn: string, more: object = {}) =>
 beforeAll(() => useCompute.setState({ backend: 'browser' }));
 
 describe('the model’s shape and the dynamic function it calls for', () => {
+  it('refuses single indicators without measurement error, whose standardised loading is 1 (Kerckhoff’s path model)', () => {
+    const kerckhoff = makeKerckhoffExample(DEFAULT_SETTINGS);
+    expect(dfiShape(kerckhoff.model, kerckhoff.data).problem).toMatch(
+      /every variable here is observed .* path model/,
+    );
+    const single = (over: object) => ({
+      ...three,
+      constructs: [
+        ...three.constructs,
+        { ...three.constructs[0], id: 'S', name: 'S', indicators: ['x1'], ...over },
+      ],
+    });
+    expect(dfiShape(single({}), continuous).problem).toMatch(
+      /S is a single indicator without measurement error/,
+    );
+    expect(dfiShape(single({ reliability: 0.8 }), continuous).problem).toBeNull();
+    expect(dfiShape(single({ freeError: true }), continuous).problem).toBeNull();
+    expect(dfiShape(single({ reliability: 1 }), continuous).problem).toMatch(/single indicator/);
+  });
+
   it('reads factors, higher-order factors, paths, ordinal and Likert indicators, raw data', () => {
     expect(dfiShape(three, continuous)).toMatchObject({
       factors: 3,

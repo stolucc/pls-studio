@@ -138,6 +138,80 @@ export interface CbFit {
   rmseaRobust?: number;
   /** LISREL 8's indices from the normal-theory WLS χ² (the lisrelC2 option). */
   c2?: LisrelC2;
+  /** Amos's minimum discrepancy and the indices from it (the amosCmin option). */
+  amos?: AmosCmin;
+}
+
+/**
+ * Amos's default ML fit (IBM SPSS Amos User Guide, Example 16 and Appendices B–C): the model is fitted to the
+ * maximum-likelihood covariance matrix (divisor N), so the estimates are lavaan's, but the minimum discrepancy is
+ * C = (N − G)·F (formula D1 with r = G), where lavaan's χ² is N·F. With n = N − G: CMIN/DF, NCP = max(C − d, 0) and its
+ * 90% interval, F0 = NCP / n, RMSEA = √(F0 / d) with its interval and PCLOSE, CFI = 1 − NCP / NCP_b,
+ * TLI = (C_b / d_b − C / d) / (C_b / d_b − 1) and AIC = C + 2q.
+ */
+export interface AmosCmin {
+  /** CMIN, its p value and CMIN/DF */
+  chisq: number;
+  pvalue: number;
+  ratio: number;
+  /** n = N − G, the multiplier of F */
+  n: number;
+  ncp: number;
+  ncpLow: number;
+  ncpHigh: number;
+  f0: number;
+  f0Low: number;
+  f0High: number;
+  rmsea: number;
+  rmseaLow: number;
+  rmseaHigh: number;
+  pclose: number;
+  cfi: number;
+  tli: number;
+  aic: number;
+  baselineChisq: number;
+}
+
+/**
+ * Amos's CMIN and its indices from lavaan's ML χ² (N·F) and baseline χ², with N cases in G groups and q free parameters.
+ */
+export function amosCminIndices(
+  chisq: number,
+  df: number,
+  baseline: { chisq: number; df: number },
+  cases: number,
+  groups: number,
+  q: number,
+): AmosCmin {
+  const n = cases - groups;
+  const c = (chisq * n) / cases;
+  const cb = (baseline.chisq * n) / cases;
+  // the 90% intervals of NCP, F0 and RMSEA are LISREL's C2 ones with the same multiplier n
+  const k = lisrelC2Indices(c, df, n, cases, q);
+  const ncpB = Math.max(cb - baseline.df, 0);
+  const cfi = ncpB > 0 ? 1 - Math.min(k.ncp / ncpB, 1) : 1;
+  const tli =
+    df > 0 && baseline.df > 0 ? (cb / baseline.df - c / df) / (cb / baseline.df - 1) : NaN;
+  return {
+    chisq: c,
+    pvalue: k.pvalue,
+    ratio: df > 0 ? c / df : NaN,
+    n,
+    ncp: k.ncp,
+    ncpLow: k.ncpLow,
+    ncpHigh: k.ncpHigh,
+    f0: k.f0,
+    f0Low: k.f0Low,
+    f0High: k.f0High,
+    rmsea: k.rmsea,
+    rmseaLow: k.rmseaLow,
+    rmseaHigh: k.rmseaHigh,
+    pclose: k.rmseaP,
+    cfi,
+    tli,
+    aic: c + 2 * q,
+    baselineChisq: cb,
+  };
 }
 
 /**
@@ -2319,6 +2393,22 @@ export function estimateCb(
     fit.rmseaScaledHigh = ci.high;
     fit.rmseaScaledP = ci.p;
     if (estimator === 'MLR') fit.srmr = srmrMplus(S, X.Sigma);
+  }
+  if (spec.amosCmin) {
+    if (estimator !== 'ML')
+      throw new Error('Amos’s minimum discrepancy (CMIN) is reported with ML.');
+    if (input.pooled || input.wishartCases)
+      throw new Error(
+        'Amos’s CMIN is for the maximum-likelihood fit with N: choose “N (lavaan, Mplus)” under Sample size in χ².',
+      );
+    fit.amos = amosCminIndices(
+      fit.chisq,
+      fit.df,
+      { chisq: fit.baselineChisq, df: fit.baselineDf },
+      n,
+      1,
+      fit.npar,
+    );
   }
   if (spec.lisrelC2) {
     if (estimator !== 'ML')

@@ -15,6 +15,7 @@ import {
   metaRoles,
   type MetaEggerModel,
   type MetaHeterogeneityCi,
+  type MetaSjStart,
   type MetaInput,
   type MetaSeType,
   type MetaTrimfillEstimator,
@@ -57,6 +58,7 @@ export interface MetaOptions {
   seType: MetaSeType;
   /** A two-level random-effects model's τ², τ, I² and H² intervals: Q-profile or profile likelihood. */
   heterogeneityCi: MetaHeterogeneityCi;
+  sjStart: MetaSjStart;
   label: string;
   bias: boolean;
   /** Egger's test: metafor's meta-regression ('rma') or Egger et al.'s (1997) weighted regression ('lm'). */
@@ -86,6 +88,8 @@ export const META_MODES = [
   'fullse',
   'hetci:PL',
   'hetci:SATT',
+  'hetci:SJ',
+  'sjstart:HE',
   'bias',
   'bias:egger:lm',
   'bias:trimfill:R0',
@@ -223,6 +227,22 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           </select>
         </div>
       )}
+      {twoLevel && o.method === 'SJ' && (
+        <div className="field">
+          <label htmlFor="meta-sjstart">Sidik–Jonkman starting value</label>
+          <select
+            id="meta-sjstart"
+            value={o.sjStart}
+            disabled={disabled}
+            onChange={(e) => set({ ...o, sjStart: e.target.value as MetaSjStart })}
+          >
+            <option value="crude">
+              Crude, var(y)·(k − 1)/k (metafor; Sidik &amp; Jonkman’s MV)
+            </option>
+            <option value="HE">Hedges’ estimate (Sidik &amp; Jonkman’s MVvc, 2007)</option>
+          </select>
+        </div>
+      )}
       {twoLevel && o.method !== 'FE' && (
         <div className="field">
           <label htmlFor="meta-hetci">Heterogeneity intervals</label>
@@ -235,6 +255,7 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
             <option value="QP">Q-profile (metafor)</option>
             <option value="PL">Profile likelihood (metaSEM; Cheung 2015, ML or REML)</option>
             <option value="SATT">Satterthwaite (SAS PROC MIXED; ML or REML)</option>
+            <option value="SJ">Sidik &amp; Jonkman (2005; the SJ estimator)</option>
           </select>
         </div>
       )}
@@ -345,7 +366,9 @@ function StatCards({ items }: { items: [string, string][] }) {
 function modelText(r: MetaResult): string {
   const method = META_METHODS.find(([id]) => id === r.method)?.[1] ?? r.method;
   const model =
-    r.method === 'FE' ? 'equal-effects model' : `random-effects model (τ² by ${method})`;
+    r.method === 'FE'
+      ? 'equal-effects model'
+      : `random-effects model (τ² by ${method}${r.sjStart === 'HE' ? ', started from Hedges’ estimate' : ''})`;
   const what = r.threeLevel ? `three-level ${model}` : model;
   const test = r.knha
     ? '; Knapp–Hartung t and F tests'
@@ -586,7 +609,7 @@ function MetaView({ r }: { r: Result }) {
         note={
           r.threeLevel
             ? 'Variance components of the three-level model and the share of the total variance at each level (multilevel I², Cheung 2014).'
-            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : r.heterogeneityCi === 'SATT' ? 'Satterthwaite’s approximation from τ²’s standard error, as SAS PROC MIXED (Konstantopoulos 2011)' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
+            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : r.heterogeneityCi === 'SATT' ? 'Satterthwaite’s approximation from τ²’s standard error, as SAS PROC MIXED (Konstantopoulos 2011)' : r.heterogeneityCi === 'SJ' ? 'Sidik & Jonkman’s (2005) (k − p) τ̂² / χ²(k − p)' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
         }
       />
       {!moderated && <FunnelPlot r={r} pct={pct} />}
@@ -641,6 +664,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: true,
     eggerModel: 'rma',
@@ -670,7 +694,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
       categorical: names(raw.categorical).filter((m) => moderators.includes(m)),
       cluster: name(raw.cluster),
       seType: oneOf(raw.seType, ['conditional', 'full'] as const, 'conditional'),
-      heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL', 'SATT'] as const, 'QP'),
+      heterogeneityCi: oneOf(raw.heterogeneityCi, ['QP', 'PL', 'SATT', 'SJ'] as const, 'QP'),
+      sjStart: oneOf(raw.sjStart, ['crude', 'HE'] as const, 'crude'),
       label: name(raw.label),
       bias: flag(raw.bias),
       eggerModel: oneOf(raw.eggerModel, ['rma', 'lm'] as const, 'rma'),
@@ -718,6 +743,9 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     ) {
       return 'Satterthwaite intervals of the heterogeneity need the standard error of τ² by ML or REML: choose one of them.';
     }
+    if (!o.cluster && o.method !== 'FE' && o.heterogeneityCi === 'SJ' && o.method !== 'SJ') {
+      return 'Sidik & Jonkman’s interval of the heterogeneity is for their estimator: choose the Sidik–Jonkman (SJ) estimator.';
+    }
     if (o.knha && o.tTest)
       return 'Choose either the Knapp–Hartung adjustment or t tests without it.';
     if (o.cluster && o.knha) {
@@ -746,7 +774,10 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
   script: async (o, ctx) =>
     (await import('../rengine/meta')).metaScriptR(rawData(ctx)!, metaInput(o, ctx)),
   summary: (o) => {
-    const method = o.method === 'FE' ? 'equal effects' : `random effects (${o.method})`;
+    const method =
+      o.method === 'FE'
+        ? 'equal effects'
+        : `random effects (${o.method}${o.method === 'SJ' && !o.cluster && o.sjStart === 'HE' ? ', from HE' : ''})`;
     const parts = [META_MEASURES[o.measure].label, method];
     if (o.moderators.length) parts.push(`moderators: ${o.moderators.join(', ')}`);
     if (o.cluster) parts.push(`three-level by ${o.cluster}`);

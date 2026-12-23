@@ -101,29 +101,96 @@ ps_endo <- function(req_json, export = FALSE) {
       sprintf("ci <- confint(fit, level = %s)", format(conf))
     )
   } else if (method == "copula") {
+    # Two choices where REndo's versions and estimators differ: the fit (augmented OLS, or with a single continuous
+    # endogenous regressor the copula likelihood that REndo::copulaCorrection maximises) and the rule that keeps
+    # P* finite at the smallest and largest values (REndo 2.4.10 and later, after Qian, Koschmann & Xie 2024:
+    # n / (n + 1); up to 2.4.9: 1e-7 from 0 and 1).
+    cfit <- req$copulaFit %||% "ols"
+    if (!cfit %in% c("ols", "ml")) stop("Invalid copula estimator in the request.")
+    crule <- req$copulaPstar %||% "qkx"
+    if (!crule %in% c("qkx", "legacy")) stop("Invalid P* rule in the request.")
+    if (cfit == "ml" && length(p) != 1) {
+      stop("The copula likelihood handles one continuous endogenous regressor; with several, choose augmented OLS.")
+    }
+    pstar_lines <- if (crule == "qkx") {
+      c(
+        "# P* exactly as REndo 2.4.10 to 2.5.0 (copulaCorrectionContinuous_pstar, after Qian, Koschmann & Xie 2024):",
+        "# the largest value's CDF of 1 is pulled to",
+        "# n / (n + 1) so that qnorm stays finite, and a P* of exactly 0 (the median value of an even n) is set to",
+        "# 1 / (n + 1), REndo's own guard; it moves one case by less than 1 / n.",
+        "pstar <- function(v) {",
+        "  H <- stats::ecdf(v); U <- H(v); n <- length(v)",
+        "  U[U == 0] <- 1 - n / (n + 1); U[U == 1] <- n / (n + 1)",
+        "  s <- stats::qnorm(U); s[s == 0] <- 1 - n / (n + 1)",
+        "  s",
+        "}"
+      )
+    } else {
+      c(
+        "# P* as REndo up to 2.4.9 (copulaCorrectionContinuous_pstar): the largest value's CDF of 1 is pulled to",
+        "# 1 - 1e-7 (P* about 5.2, whatever n), and a P* of exactly 0 is set to 1e-7. The published REndo examples",
+        "# (Gui et al. 2023, Hult et al. 2018) were computed this way.",
+        "pstar <- function(v) {",
+        "  H <- stats::ecdf(v); U <- H(v)",
+        "  U[U == 0] <- 1e-7; U[U == 1] <- 1 - 1e-7",
+        "  s <- stats::qnorm(U); s[s == 0] <- 1e-7",
+        "  s",
+        "}"
+      )
+    }
+    fit_lines <- if (cfit == "ols") {
+      c(
+        "# Gaussian copula control function (Park & Gupta 2012; augmented OLS): P* = qnorm(empirical CDF of P) enters",
+        "# as an extra regressor; its coefficient tests endogeneity. REndo::copulaCorrection estimates this way with two",
+        "# or more continuous endogenous regressors (with one, it maximises the copula likelihood instead).",
+        "# Standard errors and intervals by a case bootstrap (the P* are recomputed per sample).",
+        pstar_lines,
+        sprintf(
+          "fit_copula <- function(d) { %s; lm(%s ~ %s, data = d) }",
+          paste(sprintf("d$PStar.%s <- pstar(d$%s)", p, p), collapse = "; "), y, rhs(x, p, paste0("PStar.", p))
+        ),
+        "boot_coef <- function(f) coef(f)"
+      )
+    } else {
+      c(
+        "# Gaussian copula maximum likelihood (Park & Gupta 2012), as REndo::copulaCorrection fits a single continuous",
+        "# endogenous regressor: the errors are normal, and a Gaussian copula with correlation rho joins them to P",
+        "# through P* = qnorm(empirical CDF of P); a rho away from 0 indicates endogeneity. The log-likelihood is REndo's",
+        "# (copulaCorrection_LL_rcpp), with its bounds on the errors' normal CDF before qnorm (1e-4 and 0.999998), rho",
+        "# as tanh and sigma as exp of free parameters, started from OLS with rho = 0 and sigma = 1. REndo minimises it",
+        "# by Nelder-Mead (optimx); here BFGS, which reaches the maximum more closely.",
+        "# Standard errors and intervals by a case bootstrap (the P* are recomputed per sample).",
+        pstar_lines,
+        "copula_nll <- function(par, yv, X, ps) {",
+        "  k <- ncol(X); rho <- tanh(par[k + 1]); sigma <- exp(par[k + 2])",
+        "  e <- yv - drop(X %*% par[1:k])",
+        "  u <- pmin(pmax(stats::pnorm(e, 0, sigma), 1e-4), 0.999998)",
+        "  es <- stats::qnorm(u)",
+        "  s <- sum(rho^2 * (ps^2 + es^2) / (2 * (1 - rho^2)) - rho * ps * es / (1 - rho^2))",
+        "  -(-length(yv) / 2 * log(1 - rho^2) - s + sum(stats::dnorm(e, 0, sigma, log = TRUE)))",
+        "}",
+        sprintf(
+          "fit_copula <- function(d) {\n  X <- model.matrix(~ %s, d); yv <- d$%s\n  start <- c(stats::lm.fit(X, yv)$coefficients, rho = 0, sigma = 0)",
+          rhs(x, p), y
+        ),
+        sprintf(
+          "  o <- stats::optim(start, copula_nll, yv = yv, X = X, ps = pstar(d$%s), method = \"BFGS\", control = list(maxit = 10000, reltol = 1e-12))",
+          p
+        ),
+        "  k <- ncol(X)",
+        "  list(coefficients = stats::setNames(o$par[1:k], colnames(X)), rho = unname(tanh(o$par[k + 1])), sigma = unname(exp(o$par[k + 2])),",
+        "    logLik = -o$value, npar = k + 2, convergence = o$convergence)",
+        "}",
+        "boot_coef <- function(f) c(f$coefficients, rho = f$rho, sigma = f$sigma)"
+      )
+    }
     body <- c(
       body,
-      "# Gaussian copula control function (Park & Gupta 2012; augmented OLS): P* = qnorm(empirical CDF of P) enters",
-      "# as an extra regressor; its coefficient tests endogeneity. REndo::copulaCorrection estimates this way with two",
-      "# or more continuous endogenous regressors (with one, it maximises the copula likelihood instead).",
-      "# Standard errors and intervals by a case bootstrap (the P* are recomputed per sample).",
-      "# P* exactly as REndo 2.5.0 (copulaCorrectionContinuous_pstar): the largest value's CDF of 1 is pulled to",
-      "# n / (n + 1) so that qnorm stays finite, and a P* of exactly 0 (the median value of an even n) is set to",
-      "# 1 / (n + 1), REndo's own guard; it moves one case by less than 1 / n.",
-      "pstar <- function(v) {",
-      "  H <- stats::ecdf(v); U <- H(v); n <- length(v)",
-      "  U[U == 0] <- 1 - n / (n + 1); U[U == 1] <- n / (n + 1)",
-      "  s <- stats::qnorm(U); s[s == 0] <- 1 - n / (n + 1)",
-      "  s",
-      "}",
-      sprintf(
-        "fit_copula <- function(d) { %s; lm(%s ~ %s, data = d) }",
-        paste(sprintf("d$PStar.%s <- pstar(d$%s)", p, p), collapse = "; "), y, rhs(x, p, paste0("PStar.", p))
-      ),
+      fit_lines,
       "fit <- fit_copula(data)",
       sprintf("set.seed(%d)", seed),
       sprintf(
-        "boots <- sapply(seq_len(%d), function(i) coef(fit_copula(data[sample.int(nrow(data), replace = TRUE), , drop = FALSE])))",
+        "boots <- sapply(seq_len(%d), function(i) boot_coef(fit_copula(data[sample.int(nrow(data), replace = TRUE), , drop = FALSE])))",
         B
       ),
       "se <- apply(boots, 1, sd)",
@@ -132,8 +199,10 @@ ps_endo <- function(req_json, export = FALSE) {
         format((1 - conf) / 2),
         format(1 - (1 - conf) / 2)
       ),
-      "est <- coef(fit); z <- est / se",
+      if (cfit == "ols") "est <- coef(fit)" else "est <- fit$coefficients; se_all <- se; ci_all <- ci; se <- se[names(est)]; ci <- ci[names(est), , drop = FALSE]",
+      "z <- est / se",
       "res <- cbind(Estimate = est, `Std. Error` = se, `z value` = z, `Pr(>|z|)` = 2 * stats::pnorm(-abs(z)))",
+      if (cfit == "ml") "copula_ml <- c(rho = fit$rho, sigma = fit$sigma, logLik = fit$logLik, AIC = -2 * fit$logLik + 2 * fit$npar, BIC = -2 * fit$logLik + log(nrow(data)) * fit$npar)",
       "# The method needs non-normal endogenous regressors (otherwise P* is collinear with P): Shapiro-Wilk tests.",
       sprintf("normality <- sapply(%s, function(v) stats::shapiro.test(utils::head(data[[v]], 5000))$p.value)", ps_q(p))
     )
@@ -281,7 +350,12 @@ ps_endo <- function(req_json, export = FALSE) {
   if (export) {
     return(ps_script(
       title, pkgs, inputs, body,
-      c(if (method != "heckman") "summary(ols)", "res", if (method == "copula") "normality")
+      c(
+        if (method != "heckman") "summary(ols)",
+        "res",
+        if (method == "copula" && identical(req$copulaFit, "ml")) "copula_ml",
+        if (method == "copula") "normality"
+      )
     ))
   }
   env <- ps_run(body, inputs)
@@ -301,6 +375,9 @@ ps_endo <- function(req_json, export = FALSE) {
   } else {
     ps_coef_rows(if (method %in% c("copula", "liv")) env$res else stats::coef(env$res), back, env$ci)
   }
+  if (method == "copula" && !is.null(env$copula_ml) && !identical(env$fit$convergence, 0L)) {
+    env$.warnings <- c(env$.warnings, "The copula likelihood's optimiser did not report convergence; check the estimates.")
+  }
   if (method == "liv") {
     names_liv <- c(
       pi1 = "Mean of P, group 1 (pi1)",
@@ -317,7 +394,7 @@ ps_endo <- function(req_json, export = FALSE) {
   }
   ps_json(list(
     method = method,
-    n = if (method %in% c("heckman", "liv")) nrow(env$data) else stats::nobs(env$fit),
+    n = if (method %in% c("heckman", "liv") || (method == "copula" && is.list(env$fit) && !inherits(env$fit, "lm"))) nrow(env$data) else stats::nobs(env$fit),
     coefficients = coefs,
     ols = if (method == "heckman") list() else ps_coef_rows(stats::coef(summary(env$ols)), back, stats::confint(env$ols, level = conf)),
     diagnostics = diag,
@@ -325,6 +402,24 @@ ps_endo <- function(req_json, export = FALSE) {
     heteroskedasticity = if (method == "het") lapply(names(env$bp), function(k) list(variable = ps_back(k, f$fr$back, FALSE), p = unname(env$bp[[k]]))) else list(),
     selection = if (method == "heckman") list(selected = sum(env$data[[f$v(req$selection$outcome)]] == 1), total = nrow(env$data)) else NULL,
     boot = if (method == "copula") list(samples = B, confidence = conf) else NULL,
+    copulaFit = if (method == "copula") req$copulaFit %||% "ols" else NULL,
+    copulaPstar = if (method == "copula") req$copulaPstar %||% "qkx" else NULL,
+    # (copula likelihood: rho and sigma with their bootstrap SEs and intervals, the log-likelihood (REndo prints its
+    # negative, the minimised value, as the log-likelihood), AIC and BIC)
+    copulaMl = if (method == "copula" && !is.null(env$copula_ml)) {
+      list(
+        rho = unname(env$copula_ml[["rho"]]),
+        rhoSe = unname(env$se_all[["rho"]]),
+        rhoCi = unname(env$ci_all["rho", ]),
+        sigma = unname(env$copula_ml[["sigma"]]),
+        sigmaSe = unname(env$se_all[["sigma"]]),
+        sigmaCi = unname(env$ci_all["sigma", ]),
+        logLik = unname(env$copula_ml[["logLik"]]),
+        aic = unname(env$copula_ml[["AIC"]]),
+        bic = unname(env$copula_ml[["BIC"]]),
+        converged = identical(env$fit$convergence, 0L)
+      )
+    },
     warnings = env$.warnings,
     engine = ps_engine(ps_endo_pkg(method))
   ))

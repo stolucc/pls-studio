@@ -19,7 +19,7 @@ root <- "src/engine/__fixtures__/endo"
 pub <- "public/examples/rendo"
 tab <- function(m, ci = NULL) lapply(seq_len(nrow(m)), function(i) list(term = rownames(m)[i], est = m[i, 1], se = m[i, 2], p = m[i, 4]))
 out <- list(versions = c(REndo = as.character(packageVersion("REndo")), ivreg = as.character(packageVersion("ivreg")), sampleSelection = as.character(packageVersion("sampleSelection"))))
-for (n in c("dataCopCont2", "dataHetIV", "dataHigherMoments", "dataLatentIV")) {
+for (n in c("dataCopCont", "dataCopCont2", "dataHetIV", "dataHigherMoments", "dataLatentIV")) {
   e <- new.env()
   data(list = n, package = "REndo", envir = e)
   write.csv(e[[n]], file.path(pub, paste0(n, ".csv")), row.names = FALSE)

@@ -396,7 +396,7 @@ export interface ModelState {
   mimic?: 'Mplus';
   /** CB-SEM (lavaan): the baseline of CFI and TLI. Absent: the covariances among exogenous observed variables stay free (Mplus; lavaan with fixed.x); 'independence': every variable uncorrelated (LISREL; lavaan when the syntax writes those covariances out). */
   baseline?: 'independence';
-  /** CB-SEM (lavaan): 'wishart': χ² and standard errors with N − 1 and the covariance matrix as given (LISREL, EQS, Amos, CALIS, the sem package); absent: lavaan's normal likelihood with N. */
+  /** CB-SEM (lavaan): 'wishart': χ² and standard errors with N − 1 and the covariance matrix as given (LISREL, EQS, CALIS, the sem package; Amos's default is amosCmin); absent: lavaan's normal likelihood with N. */
   likelihood?: 'wishart';
   /** CB-SEM (lavaan), covariance-matrix input: false fits the matrix as given instead of rescaling it by (N − 1)/N (lavaan's sample.cov.rescale = FALSE; Kline's scripts). */
   sampleCovRescale?: false;
@@ -406,6 +406,11 @@ export interface ModelState {
    * fit χ²).
    */
   lisrelC2?: true;
+  /**
+   * CB-SEM, ML with N: also Amos's minimum discrepancy, C = (N − G)·F at the same estimates (Amos fits the ML covariance
+   * matrix and multiplies by N − G), and the CMIN/DF, NCP, F0, RMSEA, PCLOSE, CFI, TLI and AIC Amos derives from it.
+   */
+  amosCmin?: true;
   /** CB-SEM, ULS: LISREL's and EQS's ½ tr[(S − Σ)²], each covariance weighted twice (lavaan weights all alike). */
   ulsWeights?: 'lisrel';
   /** CB-SEM: multiple groups by a data column, with measurement invariance (constructs by id in `free`). */
@@ -1173,6 +1178,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.likelihood ? { likelihood: model.likelihood } : {}),
     ...(model.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(model.lisrelC2 ? { lisrelC2: true as const } : {}),
+    ...(model.amosCmin ? { amosCmin: true as const } : {}),
     ...(model.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(model.multigroup
       ? {
@@ -2314,6 +2320,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.likelihood === 'wishart' ? { likelihood: 'wishart' as const } : {}),
     ...(m.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(m.lisrelC2 === true ? { lisrelC2: true as const } : {}),
+    ...(m.amosCmin === true ? { amosCmin: true as const } : {}),
     ...(m.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(typeof m.inequalities === 'string' && m.inequalities.trim()
       ? { inequalities: str(m.inequalities, 2000) }

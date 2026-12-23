@@ -279,6 +279,32 @@ export function FitBody({ cb, dfi }: { cb: CbResult; dfi: DfiForFit | null }) {
     ...(f.gfi !== undefined && Number.isFinite(f.gfi) ? [[c('GFI'), c(f.gfi), c(null)]] : []),
     ...(f.agfi !== undefined && Number.isFinite(f.agfi) ? [[c('AGFI'), c(f.agfi), c(null)]] : []),
     ...hoelterRows(f, cb.n),
+    ...(f.amos
+      ? [
+          [c('CMIN (Amos: χ² on N − G)'), c(f.amos.chisq), c(null)],
+          [c('p (CMIN)'), c(f.amos.pvalue), c(null)],
+          [c('CMIN / DF'), c(f.amos.ratio), c(null)],
+          [
+            c('NCP (Amos)'),
+            c(`${fmt(f.amos.ncp)} [${fmt(f.amos.ncpLow)}, ${fmt(f.amos.ncpHigh)}]`),
+            c(null),
+          ],
+          [
+            c('F0 (Amos)'),
+            c(`${fmt(f.amos.f0)} [${fmt(f.amos.f0Low)}, ${fmt(f.amos.f0High)}]`),
+            c(null),
+          ],
+          [c('RMSEA (Amos)'), c(f.amos.rmsea), c(null)],
+          [
+            c('RMSEA 90% CI (Amos)'),
+            c(`[${fmt(f.amos.rmseaLow)}, ${fmt(f.amos.rmseaHigh)}]`),
+            c(null),
+          ],
+          [c('PCLOSE (Amos)'), c(f.amos.pclose), c(null)],
+          [c('CFI / TLI (Amos)'), c(`${fmt(f.amos.cfi)} / ${fmt(f.amos.tli)}`), c(null)],
+          [c('AIC (Amos)'), c(f.amos.aic, '', 3), c(null)],
+        ]
+      : []),
     ...(f.c2
       ? [
           [c('χ² (normal-theory WLS, C2; LISREL 8)'), c(f.c2.chisq), c(null)],

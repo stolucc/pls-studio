@@ -34,6 +34,11 @@ export interface RegressionInput {
    * estimate, as SAS PROC GENMOD), which changes the standard errors and the log-likelihood.
    */
   dispersion?: 'pearson' | 'ml';
+  /**
+   * poisson, binomial (plain glm, model-based SEs): quasi-likelihood, quasipoisson or quasibinomial (McCullagh & Nelder
+   * 1989, section 9.2): standard errors scaled by the square root of the Pearson dispersion, t tests; no likelihood.
+   */
+  quasi?: boolean;
   /** binomial counts: the number of trials per row (the outcome is the number of successes). */
   trials: string;
   /** Frequency weights. */
@@ -177,6 +182,7 @@ export interface RegressionResult {
   levels: { reference: string; others: string[] } | null;
   fit: {
     n: number;
+    /** NaN under quasi-likelihood, which has no likelihood (and so no AIC or BIC). */
     logLik: number;
     aic: number;
     bic: number;
@@ -188,6 +194,8 @@ export interface RegressionResult {
     nullDeviance?: number;
     dfResidual?: number;
     dispersion?: number;
+    /** Quasi-likelihood: the Pearson dispersion that scales the standard errors (X² / residual df). */
+    quasiDispersion?: number;
     theta?: number;
     thetaSe?: number;
     /** gamma with the dispersion by maximum likelihood: the shape (SAS's scale) and its standard error. */
@@ -284,6 +292,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     caseDiagnostics: _c,
     commonality: _m,
     collinearity: _k,
+    quasi: _quasi,
     resampling,
     seed,
     ...rest
@@ -302,6 +311,9 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     cluster,
     status,
     dispersion: i.family === 'gamma' && i.dispersion === 'ml' ? 'ml' : 'pearson',
+    ...((i.family === 'poisson' || i.family === 'binomial') && i.quasi && !i.zeroModel
+      ? { quasi: true }
+      : {}),
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
     ties: i.family === 'survival' && !(i.cuts ?? []).length ? (i.ties ?? 'efron') : 'efron',
     categories,
@@ -338,6 +350,12 @@ export async function regressionR(
   const cases = raw.cases && !Array.isArray(raw.cases) ? caseDiagnostics(raw.cases) : undefined;
   return {
     ...raw,
+    fit: {
+      ...raw.fit,
+      logLik: raw.fit.logLik ?? NaN,
+      aic: raw.fit.aic ?? NaN,
+      bic: raw.fit.bic ?? NaN,
+    },
     coefficients: rList(raw.coefficients),
     thresholds: rList(raw.thresholds),
     levels:

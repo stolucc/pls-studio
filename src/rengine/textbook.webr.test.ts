@@ -18,7 +18,8 @@ import { apimR, type ApimInput } from './apim';
 import { KEITH_OPTIMISM } from '../examples/remote/source';
 import { DEM_NAMES, makeAirQualityExample, makeDemocracyCfaExample } from '../examples/bollen1989';
 import { estimateCbLavaan } from './lavaan';
-import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { DEFAULT_SETTINGS, makeCovariancesExplicit, toSpec } from '../model/project';
+import { parseLavaanSyntax } from '../model/syntax';
 import { estimateMiiv } from '../engine/miiv';
 import { miivR } from './analyses';
 import { near } from '../validation/record';
@@ -31,6 +32,8 @@ import { rocR, type RocInput } from './roc';
 import { anovaR, reliabilityR, ttestR, type TTestInput } from './tests';
 import { metaR, metaScriptR, type MetaInput } from './meta';
 import { efaR } from './efa';
+import { irtR } from './items';
+import { parseCsv } from '../engine/dataset';
 import { DEFAULT_EFA } from '../model/efa';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -1338,6 +1341,7 @@ it('Cheung (2015): the three-level meta-analysis of Bornmann07, metaSEM’s stan
     cluster: 'Cluster',
     seType: 'full',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1404,6 +1408,7 @@ it('Cheung (2015): the BCG log odds ratios by ML with metaSEM’s standard error
     cluster: '',
     seType: 'full',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1456,6 +1461,7 @@ it('Konstantopoulos (2011): the two-level calendar meta-analysis with SAS PROC M
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'SATT',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1525,6 +1531,7 @@ it('Knapp & Hartung (2003): the BCG meta-regression, the usual and the adjusted 
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',
@@ -1577,6 +1584,7 @@ it('Duval & Tweedie (2000): trim-and-fill on the teacher-expectancy studies, the
     cluster: '',
     seType: 'conditional',
     heterogeneityCi: 'QP',
+    sjStart: 'crude',
     label: '',
     bias: true,
     eggerModel: 'lm',
@@ -1705,7 +1713,7 @@ it.skipIf(!existsSync(KELP_FILE))(
 // actor −.5908267 and partner .8877726 (SE .2493903, df 36.998, t −2.369 and 3.560, CI −1.0961402 to −.0855131 and
 // .3824590 to 1.3930861), CS covariance .9476986, residual 1.6529797; SAS's −2 RLL 148.4 (Table 7.2); pseudo R² .196
 // and the partial intraclass correlation .36 (p. 160).
-// SEM (pp. 168–169): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
+// SEM (pp. 168–169, Figure 7.2: actor −.59, partner .89, X covariance .42, residual covariance .81): χ²(6) = 10.83 for the model with the members' parameters equal and χ²(7) = 22.97 with the actor
 // and partner effects equal too. Both are lavaan's ML χ² times (N − 1) / N (the book's program: the χ² on N − 1);
 // the book's difference χ²′(1) = 12.06 does not follow from its own 22.97 − 10.83 = 12.14.
 const ROOMMATES = {
@@ -1772,6 +1780,53 @@ it('Kenny, Kashy & Cook (2006): the roommates’ SEM χ² values, and the test o
   near('χ²(7) on N − 1', book(r.indistFit.chisq! + r.equalTest.chisqDiff!), 22.97, 0.005);
   near('actor (ML)', r.effects[0].est!, -0.591, 5e-4);
   near('partner (ML)', r.effects[1].est!, 0.888, 5e-4);
+  // Figure 7.2 (2 decimals): the X covariance .42 and the residual covariance .81
+  near('X covariance (Fig. 7.2)', r.xCor.est!, 0.42, 0.005);
+  near('residual covariance (Fig. 7.2)', r.yCor.est!, 0.81, 0.005);
+}, 600_000);
+
+// The same model in the CB-SEM card (lavaan syntax), with Amos's minimum discrepancy (IBM SPSS Amos User Guide,
+// Appendix B: C = (N − G)·F at the ML fit): CMIN(6) = 10.83 and, with the actor and partner effects equal, 22.97,
+// at the ML estimates of Figure 7.2 (Kenny et al. fitted the SEM in Amos).
+it('Kenny, Kashy & Cook (2006): Amos’s CMIN of the roommates’ SEM from the CB-SEM card', async () => {
+  const lines = [
+    'S1 ~ int*1 + a*H1 + p*H2',
+    'S2 ~ int*1 + a*H2 + p*H1',
+    'H1 ~ mx*1',
+    'H2 ~ mx*1',
+    'H1 ~~ vx*H1',
+    'H2 ~~ vx*H2',
+    'H1 ~~ H2',
+    'S1 ~~ ve*S1',
+    'S2 ~~ ve*S2',
+    'S1 ~~ S2',
+  ];
+  const specOf = (syntax: string): ModelSpec => ({
+    ...toSpec(makeCovariancesExplicit(parseLavaanSyntax(syntax).model)),
+    amosCmin: true,
+  });
+  const base = await estimateCbLavaan(roommates(), specOf(lines.join('\n')), 'casewise', 'ML');
+  expect(base.fit.df).toBe(6);
+  near('CMIN(6)', base.fit.amos!.chisq, 10.83, 0.005);
+  near('CMIN = N·F × 19/20', base.fit.amos!.chisq, (base.fit.chisq! * 19) / 20, 1e-9);
+  const actor = base.estimates.find((e) => e.op === '~' && e.lhs === 'S1' && e.rhs === 'H1')!;
+  near('actor (Fig. 7.2)', actor.est, -0.59, 0.005);
+  const equal = await estimateCbLavaan(
+    roommates(),
+    specOf(lines.map((l) => l.replace('p*', 'a*')).join('\n')),
+    'casewise',
+    'ML',
+  );
+  expect(equal.fit.df).toBe(7);
+  near('CMIN(7), a = p', equal.fit.amos!.chisq, 22.97, 0.005);
+  await expect(
+    estimateCbLavaan(
+      roommates(),
+      { ...specOf(lines.join('\n')), likelihood: 'wishart' },
+      'casewise',
+      'ML',
+    ),
+  ).rejects.toThrow(/maximum-likelihood fit with N/);
 }, 600_000);
 
 // Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.
@@ -1883,4 +1938,689 @@ it('Wilcox (2012): the heteroscedastic one-way ANOVA of means (t1way, tr = 0) an
   // (the book's .17 is truncated: Welch's F 1.9277 on 2 and 16.438 df, p = .176981, as R's oneway.test gives)
   near('p with the outlier', outlier.p, 0.17, 0.01);
   near('p with the outlier (Welch, oneway.test)', outlier.p, 0.176981, 1e-6);
+}, 600_000);
+
+// Sidik & Jonkman (2005), Journal of the Royal Statistical Society C 54, 367–384, Table 1: Efron's (1996, Table 1)
+// stomach-ulcer trials 1–39 (trials 40 and 41 left out), log odds ratios with 0.5 added to every cell. τ² by DL 0.665,
+// REML 0.618, Hedges–Olkin ("GHO") 1.305 and their own estimator 1.328 with its interval (0.887, 2.206); the pooled
+// log odds ratios −0.961 (SE 0.187), −0.955 (0.183), −1.016 (0.230), −1.017 (0.231); Cochran's Q = 82.19 on 38 df.
+const ULCER = [
+  [7, 8, 11, 2],
+  [8, 11, 8, 8],
+  [5, 29, 4, 35],
+  [7, 29, 4, 27],
+  [3, 9, 0, 12],
+  [4, 3, 4, 0],
+  [4, 13, 13, 11],
+  [1, 15, 13, 3],
+  [3, 11, 7, 15],
+  [2, 36, 12, 20],
+  [6, 6, 8, 0],
+  [2, 5, 7, 2],
+  [9, 12, 7, 17],
+  [7, 14, 5, 20],
+  [3, 22, 11, 21],
+  [4, 7, 6, 4],
+  [2, 8, 8, 2],
+  [1, 30, 4, 23],
+  [4, 24, 15, 16],
+  [7, 36, 16, 27],
+  [6, 34, 13, 8],
+  [4, 14, 5, 34],
+  [14, 54, 13, 61],
+  [6, 15, 8, 13],
+  [0, 6, 6, 0],
+  [1, 9, 5, 10],
+  [5, 12, 5, 10],
+  [0, 10, 12, 2],
+  [0, 22, 8, 16],
+  [2, 16, 10, 11],
+  [1, 14, 7, 6],
+  [8, 16, 15, 12],
+  [6, 6, 7, 2],
+  [0, 20, 5, 18],
+  [4, 13, 2, 14],
+  [10, 30, 12, 8],
+  [3, 13, 2, 14],
+  [4, 30, 5, 14],
+  [7, 31, 15, 22],
+];
+
+it('Sidik & Jonkman (2005): the ulcer trials, τ² by four estimators and Sidik & Jonkman’s interval', async () => {
+  const y = ULCER.map(([a, b, c, d]) =>
+    Math.log(((a + 0.5) * (d + 0.5)) / ((b + 0.5) * (c + 0.5))),
+  );
+  const v = ULCER.map(
+    ([a, b, c, d]) => 1 / (a + 0.5) + 1 / (b + 0.5) + 1 / (c + 0.5) + 1 / (d + 0.5),
+  );
+  const d: Dataset = { names: ['yi', 'vi'], cols: [Float64Array.from(y), Float64Array.from(v)] };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'SJ',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SJ',
+    sjStart: 'crude',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const sj = await metaR(d, base);
+  near('SJ τ²', sj.heterogeneity.tau2!, 1.328, 5e-4);
+  near('SJ τ² CI low', sj.heterogeneity.ci!.tau2!.ciLow, 0.887, 5e-4);
+  near('SJ τ² CI high', sj.heterogeneity.ci!.tau2!.ciHigh, 2.206, 5e-4);
+  near('SJ θ', sj.coefs[0].est, -1.017, 5e-4);
+  near('SJ SE', sj.coefs[0].se, 0.231, 5e-4);
+  near('Q', sj.Q, 82.19, 0.005);
+  expect(sj.Qdf).toBe(38);
+  const want: [MetaInput['method'], number, number, number][] = [
+    ['DL', 0.665, -0.961, 0.187],
+    ['REML', 0.618, -0.955, 0.183],
+    ['HE', 1.305, -1.016, 0.23],
+  ];
+  for (const [method, tau2, est, se] of want) {
+    const r = await metaR(d, { ...base, method, heterogeneityCi: 'QP' });
+    near(`${method} τ²`, r.heterogeneity.tau2!, tau2, 5e-4);
+    near(`${method} θ`, r.coefs[0].est, est, 5e-4);
+    near(`${method} SE`, r.coefs[0].se, se, 5e-4);
+  }
+  // metafor's Q-profile interval of the same estimate is another one
+  const qp = await metaR(d, { ...base, heterogeneityCi: 'QP' });
+  expect(Math.abs(qp.heterogeneity.ci!.tau2!.ciLow - 0.887)).toBeGreaterThan(0.1);
+  const script = await metaScriptR(d, base);
+  expect(script).toContain('dfr <- res$k - res$p');
+}, 900_000);
+
+// Sidik & Jonkman (2007), Statistics in Medicine 26, 1964–1981, Table I: the postoperative complications in the 29
+// trials of laparoscopic versus open inguinal hernia repair compiled by Memon et al. (2003, British Journal of Surgery
+// 90, 1479–1492, Fig. 5; cases of patients, laparoscopic then open). Seven τ² estimators of the log odds ratio, the
+// pooled log odds ratio, its SE and 95% limits. MV is their estimator from metafor's crude start, MVvc from Hedges'.
+const HERNIA = [
+  [4, 32, 7, 72],
+  [2, 51, 11, 49],
+  [16, 22, 18, 23],
+  [20, 150, 33, 142],
+  [54, 487, 99, 507],
+  [15, 60, 46, 60],
+  [5, 24, 2, 25],
+  [10, 43, 6, 49],
+  [28, 42, 23, 37],
+  [40, 88, 81, 87],
+  [4, 20, 15, 18],
+  [5, 18, 8, 20],
+  [62, 207, 48, 199],
+  [13, 138, 15, 130],
+  [8, 110, 9, 89],
+  [6, 58, 1, 66],
+  [4, 54, 4, 48],
+  [17, 42, 21, 44],
+  [108, 361, 155, 356],
+  [14, 52, 15, 56],
+  [6, 48, 9, 52],
+  [14, 52, 13, 52],
+  [7, 28, 6, 34],
+  [6, 75, 16, 75],
+  [24, 60, 30, 60],
+  [6, 44, 9, 43],
+  [164, 200, 191, 200],
+  [15, 80, 13, 80],
+  [5, 30, 5, 28],
+];
+
+it('Sidik & Jonkman (2007): the hernia trials, τ² by seven estimators', async () => {
+  // Memon et al.'s totals: 682 of 2676 against 909 of 2701
+  const total = (j: number) => HERNIA.reduce((s, t) => s + t[j], 0);
+  expect([total(0), total(1), total(2), total(3)]).toEqual([682, 2676, 909, 2701]);
+  const col = (f: (t: number[]) => number) => Float64Array.from(HERNIA.map(f));
+  const d: Dataset = {
+    names: ['ai', 'bi', 'ci', 'di'],
+    cols: [col((t) => t[0]), col((t) => t[1] - t[0]), col((t) => t[2]), col((t) => t[3] - t[2])],
+  };
+  const base: MetaInput = {
+    measure: 'OR',
+    columns: { ai: 'ai', bi: 'bi', ci: 'ci', di: 'di' },
+    varType: 'vi',
+    method: 'DL',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'QP',
+    sjStart: 'crude',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  // [label, estimator, start, τ², θ, SE, lower, upper]
+  const want: [
+    string,
+    MetaInput['method'],
+    MetaInput['sjStart'],
+    number,
+    number,
+    number,
+    number,
+    number,
+  ][] = [
+    ['MM', 'DL', 'crude', 0.429, -0.477, 0.155, -0.782, -0.173],
+    ['VC', 'HE', 'crude', 0.841, -0.467, 0.197, -0.854, -0.08],
+    ['ML', 'ML', 'crude', 0.562, -0.473, 0.17, -0.807, -0.14],
+    ['REML', 'REML', 'crude', 0.598, -0.472, 0.174, -0.813, -0.131],
+    ['EB', 'EB', 'crude', 0.703, -0.47, 0.185, -0.832, -0.108],
+    ['MV', 'SJ', 'crude', 0.818, -0.467, 0.195, -0.85, -0.084],
+    ['MVvc', 'SJ', 'HE', 0.747, -0.469, 0.189, -0.839, -0.099],
+  ];
+  for (const [label, method, sjStart, tau2, est, se, low, high] of want) {
+    const r = await metaR(d, { ...base, method, sjStart });
+    near(`${label} τ²`, r.heterogeneity.tau2!, tau2, 5e-4);
+    near(`${label} θ`, r.coefs[0].est, est, 5e-4);
+    near(`${label} SE`, r.coefs[0].se, se, 5e-4);
+    near(`${label} lower`, r.coefs[0].ciLow, low, 5e-4);
+    near(`${label} upper`, r.coefs[0].ciHigh, high, 5e-4);
+    if (method === 'SJ') expect(r.sjStart).toBe(sjStart);
+  }
+  const script = await metaScriptR(d, { ...base, method: 'SJ', sjStart: 'HE' });
+  expect(script).toContain('control = list(tau2.init = tau2_he)');
+}, 900_000);
+
+// Sidik & Jonkman (2005), JRSS C 54, section 3.2 and Table 2: the 13 aminophylline asthma studies of Malzahn et al.
+// (2000, Biometrika 87, Table 1: total size N and unbiased standardised difference d, printed to 2 decimals), groups
+// N/2 each or (N − 1)/2 and (N + 1)/2, and the study variances Sidik & Jonkman use for every estimator:
+// σ̂² = (N/(mn) + d²)·2/((N − 4){Γ(ξ − ½)/Γ(ξ)}²) − d², ξ = (N − 2)/2. They used Malzahn et al.'s unrounded d, so
+// REML (1.134, SE 0.317) is matched to the 2-decimal data only within 3e-3.
+const ASTHMA: [number, number][] = [
+  [20, -0.43],
+  [50, -0.04],
+  [48, -0.84],
+  [24, -1.67],
+  [29, -1.03],
+  [20, -2.41],
+  [23, -0.08],
+  [13, 0.26],
+  [23, 2.93],
+  [51, 0.51],
+  [61, 0.72],
+  [66, 0.03],
+  [40, -0.02],
+];
+
+it('Sidik & Jonkman (2005): the asthma studies, τ² by DL, REML and Sidik & Jonkman with their interval', async () => {
+  const lgamma = (x: number) => {
+    // Lanczos (g = 7), enough for ξ ≥ 5
+    const c = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
+      1.5056327351493116e-7,
+    ];
+    const z = x - 1;
+    let a = c[0];
+    for (let k = 1; k < 9; k++) a += c[k] / (z + k);
+    const t = z + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a);
+  };
+  const y = ASTHMA.map(([, d]) => d);
+  const v = ASTHMA.map(([N, d]) => {
+    const m = N % 2 === 0 ? N / 2 : (N - 1) / 2;
+    const n = N - m;
+    const xi = (N - 2) / 2;
+    const g = Math.exp(lgamma(xi - 0.5) - lgamma(xi));
+    return ((N / (m * n) + d * d) * 2) / ((N - 4) * g * g) - d * d;
+  });
+  near('σ̂² of study 1 (R: 0.2122)', v[0], 0.2122, 5e-5);
+  const d: Dataset = { names: ['yi', 'vi'], cols: [Float64Array.from(y), Float64Array.from(v)] };
+  const base: MetaInput = {
+    measure: 'GEN',
+    columns: { yi: 'yi', vi: 'vi' },
+    varType: 'vi',
+    method: 'SJ',
+    knha: false,
+    tTest: false,
+    transf: 'none',
+    moderators: [],
+    categorical: [],
+    cluster: '',
+    seType: 'conditional',
+    heterogeneityCi: 'SJ',
+    sjStart: 'crude',
+    label: '',
+    bias: false,
+    eggerModel: 'rma',
+    trimfillEstimator: 'L0',
+    influence: false,
+    confidence: 0.95,
+  };
+  const sj = await metaR(d, base);
+  near('SJ τ²', sj.heterogeneity.tau2!, 1.34, 5e-4);
+  near('SJ τ² CI low', sj.heterogeneity.ci!.tau2!.ciLow, 0.689, 5e-4);
+  near('SJ τ² CI high', sj.heterogeneity.ci!.tau2!.ciHigh, 3.651, 5e-4);
+  near('SJ θ', sj.coefs[0].est, -0.16, 5e-4);
+  near('SJ SE', sj.coefs[0].se, 0.342, 5e-4);
+  const dl = await metaR(d, { ...base, method: 'DL', heterogeneityCi: 'QP' });
+  near('DL τ²', dl.heterogeneity.tau2!, 0.649, 5e-4);
+  near('DL θ', dl.coefs[0].est, -0.157, 5e-4);
+  near('DL SE', dl.coefs[0].se, 0.251, 5e-4);
+  near('DL lower', dl.coefs[0].ciLow, -0.649, 5e-4);
+  const reml = await metaR(d, { ...base, method: 'REML', heterogeneityCi: 'QP' });
+  near('REML τ² (2-decimal d)', reml.heterogeneity.tau2!, 1.134, 3e-3);
+  near('REML SE (2-decimal d)', reml.coefs[0].se, 0.317, 1.5e-3);
+}, 900_000);
+
+// Rizopoulos (2006), "ltm: An R package for latent variable modeling and item response theory analyses", Journal of
+// Statistical Software 17(5). LSAT (Bock & Lieberman 1970, N = 1000), pp. 6–12: the Rasch model with the
+// discrimination held at 1, log L −2473.054, difficulties −2.8720, −1.0630, −0.2576, −1.3881, −2.2188; with a common
+// discrimination estimated, −2466.938, difficulties −3.6153, −1.3224, −0.3176, −1.7301, −2.7802 and discrimination
+// .7551; the 2PL −2466.65. Environment (6 three-category items, N = 291), pp. 15–17: the constrained graded response
+// model −1106.334 (common discrimination 2.233), the free one −1091.232. The text says grm() uses 21 quadrature
+// points; the printed GRM results are those of 15 (ltm's default in 2006), which the card is given here.
+const ITEMS_DIR = join(__dirname, '..', 'engine', '__fixtures__', 'items');
+const itemsData = (f: string) => parseCsv(readFileSync(join(ITEMS_DIR, f), 'utf8')).dataset;
+
+it('Rizopoulos (2006): the Rasch model of the LSAT, with the discrimination held at 1 and estimated, and the 2PL', async () => {
+  const d = itemsData('lsat.csv');
+  const fixed = await irtR(d, d.names, 'rasch', { raschFixed: true });
+  expect(fixed.raschFixed).toBe(true);
+  near('log L, discrimination 1', fixed.logLik, -2473.054, 5e-4);
+  const want1 = [-2.872, -1.063, -0.2576, -1.3881, -2.2188];
+  fixed.params.forEach((p, i) => {
+    near(`${p.item} difficulty (a = 1)`, p.values.Dffclt, want1[i], 5e-5);
+    near(`${p.item} discrimination 1`, p.values.Dscrmn, 1, 1e-12);
+  });
+  const free = await irtR(d, d.names, 'rasch');
+  near('log L, common discrimination', free.logLik, -2466.938, 5e-4);
+  const want2 = [-3.6153, -1.3224, -0.3176, -1.7301, -2.7802];
+  free.params.forEach((p, i) => {
+    near(`${p.item} difficulty`, p.values.Dffclt, want2[i], 5e-5);
+    near(`${p.item} common discrimination`, p.values.Dscrmn, 0.7551, 5e-5);
+  });
+  near('likelihood-ratio test of a = 1: 12.23', 2 * (free.logLik - fixed.logLik), 12.23, 0.005);
+  const twopl = await irtR(d, d.names, 'twopl');
+  near('2PL log L', twopl.logLik, -2466.65, 0.005);
+  // (the request carries raschFixed for the Rasch model only)
+  expect(twopl.raschFixed).toBe(false);
+}, 600_000);
+
+it('Rizopoulos (2006): the graded response model of the Environment items, constrained and free', async () => {
+  const d = itemsData('environment.csv');
+  const eq = await irtR(d, d.names, 'grm', { grmEqual: true, quadrature: 15 });
+  expect(eq.grmEqual).toBe(true);
+  near('log L, equal discriminations', eq.logLik, -1106.334, 5e-4);
+  const want = [
+    [0.388, 1.966],
+    [1.047, 2.533],
+    [0.82, 1.975],
+    [0.475, 2.42],
+    [0.844, 2.025],
+    [0.056, 1.251],
+  ];
+  eq.params.forEach((p, i) => {
+    near(`${p.item} threshold 1`, p.values.Extrmt1, want[i][0], 5e-4);
+    near(`${p.item} threshold 2`, p.values.Extrmt2, want[i][1], 5e-4);
+    near(`${p.item} discrimination`, p.values.Dscrmn, 2.233, 5e-4);
+  });
+  const free = await irtR(d, d.names, 'grm', { quadrature: 15 });
+  near('log L, free discriminations', free.logLik, -1091.232, 5e-4);
+  const disc = [1.393, 2.44, 3.157, 3.141, 2.9, 1.811];
+  free.params.forEach((p, i) =>
+    near(`${p.item} discrimination (free)`, p.values.Dscrmn, disc[i], 5e-4),
+  );
+}, 600_000);
+
+// Zeileis, Kleiber & Jackman (2008), "Regression models for count data in R", J. Statistical Software 27(8): the
+// NMES1988 physician office visits of 4406 people (Deb & Trivedi 1997; DebTrivedi.rda of the article, as CSV). The
+// Poisson model's output (model and sandwich standard errors), the quasi-Poisson dispersion, the negative-binomial
+// hurdle model's summary, and Table 2 (three decimals) for the quasi-Poisson, negative binomial, hurdle and ZINB fits.
+it('Zeileis, Kleiber & Jackman (2008): Poisson, quasi-Poisson, negative binomial, hurdle and zero-inflated models of the NMES data', async () => {
+  const data = parseCsv(
+    readFileSync(
+      join(__dirname, '..', 'engine', '__fixtures__', 'regression', 'nmes1988.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const base: RegressionInput = {
+    outcome: 'ofp',
+    predictors: ['hosp', 'health', 'numchron', 'gender', 'school', 'privins'],
+    categorical: ['health', 'gender', 'privins'],
+    interactions: [],
+    family: 'poisson',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+  };
+  const terms = [
+    '(Intercept)',
+    'hosp',
+    'healthpoor',
+    'healthexcellent',
+    'numchron',
+    'gendermale',
+    'school',
+    'privinsyes',
+  ];
+  const zeroTerms = ['(Intercept)', 'hosp', 'numchron', 'privinsyes', 'school', 'gendermale'];
+  const coef = (
+    r: Awaited<ReturnType<typeof regressionR>>,
+    term: string,
+    part: string | null = null,
+  ) => {
+    const c = r.coefficients.find((x) => (x.part ?? null) === part && x.term === term);
+    expect(c, `${part ?? 'count'} ${term}`).toBeTruthy();
+    return c!;
+  };
+  const check = (
+    label: string,
+    r: Awaited<ReturnType<typeof regressionR>>,
+    names: string[],
+    printed: [number, number][],
+    tol: number,
+    part: string | null = null,
+  ) =>
+    printed.forEach(([est, se], i) => {
+      const c = coef(r, names[i], part);
+      near(`${label} ${part ?? 'count'} ${names[i]}`, c.est, est, tol);
+      near(`${label} ${part ?? 'count'} ${names[i]} SE`, c.se!, se, tol);
+    });
+
+  // summary(fm_pois) and coeftest(fm_pois, vcov = sandwich): six decimals
+  const pois = await regressionR(data, base);
+  expect(pois.fit.n).toBe(4406);
+  const poisEst = [1.028874, 0.164797, 0.248307, -0.361993, 0.146639, -0.11232, 0.026143, 0.201687];
+  check(
+    'Poisson',
+    pois,
+    terms,
+    [0.023785, 0.005997, 0.017845, 0.030304, 0.00458, 0.012945, 0.001843, 0.01686].map(
+      (se, i) => [poisEst[i], se] as [number, number],
+    ),
+    5e-7,
+  );
+  near('Poisson log L', pois.fit.logLik, -17971.6, 0.05);
+  near('Poisson AIC', pois.fit.aic, 35959.2, 0.05);
+  near('Poisson BIC', pois.fit.bic, 36010.4, 0.05);
+  const sandwich = await regressionR(data, { ...base, se: 'HC0' });
+  check(
+    'Poisson sandwich',
+    sandwich,
+    terms,
+    [0.06453, 0.021945, 0.054022, 0.077449, 0.012908, 0.035343, 0.005084, 0.043128].map(
+      (se, i) => [poisEst[i], se] as [number, number],
+    ),
+    5e-7,
+  );
+
+  // fm_qpois: dispersion 6.706, Table 2's quasi column (the Poisson estimates, the standard errors scaled)
+  const quasi = await regressionR(data, { ...base, quasi: true });
+  near('quasi-Poisson dispersion', quasi.fit.quasiDispersion!, 6.706, 5e-4);
+  check(
+    'quasi-Poisson',
+    quasi,
+    terms,
+    [
+      [1.029, 0.062],
+      [0.165, 0.016],
+      [0.248, 0.046],
+      [-0.362, 0.078],
+      [0.147, 0.012],
+      [-0.112, 0.034],
+      [0.026, 0.005],
+      [0.202, 0.044],
+    ],
+    5e-4,
+  );
+  expect(Number.isNaN(quasi.fit.logLik) && Number.isNaN(quasi.fit.aic)).toBe(true);
+  expect(quasi.lrt).toBeNull();
+  // (t tests on the residual df, as summary() of a quasipoisson glm)
+  const qi = coef(quasi, 'hosp');
+  near('quasi-Poisson t', qi.stat!, qi.est / qi.se!, 1e-9);
+
+  // fm_nbin (Table 2)
+  const nb = await regressionR(data, { ...base, family: 'negbin' });
+  check(
+    'NB',
+    nb,
+    terms,
+    [
+      [0.929, 0.055],
+      [0.218, 0.02],
+      [0.305, 0.049],
+      [-0.342, 0.061],
+      [0.175, 0.012],
+      [-0.126, 0.031],
+      [0.027, 0.004],
+      [0.224, 0.039],
+    ],
+    5e-4,
+  );
+  near('NB log L', nb.fit.logLik, -12170.6, 0.05);
+  near('NB AIC', nb.fit.aic, 24359.1, 0.05);
+  near('NB BIC', nb.fit.bic, 24416.6, 0.05);
+
+  // summary(fm_hurdle0): every regressor in both parts, six decimals; Log(theta) .333255 (.042754), theta 1.3955
+  const hurdle0 = await regressionR(data, {
+    ...base,
+    family: 'negbin',
+    zeroModel: 'hurdle',
+    zeroPart: 'same',
+  });
+  check(
+    'hurdle0',
+    hurdle0,
+    terms,
+    [
+      [1.197699, 0.058973],
+      [0.211898, 0.021396],
+      [0.315958, 0.048056],
+      [-0.331861, 0.066093],
+      [0.126421, 0.012452],
+      [-0.068317, 0.032416],
+      [0.020693, 0.004535],
+      [0.100172, 0.042619],
+    ],
+    1e-6,
+  );
+  check(
+    'hurdle0',
+    hurdle0,
+    terms,
+    [
+      [0.043147, 0.139852],
+      [0.312449, 0.091437],
+      [-0.008716, 0.161024],
+      [-0.28957, 0.142682],
+      [0.535213, 0.045378],
+      [-0.415658, 0.087608],
+      [0.058541, 0.011989],
+      [0.74712, 0.10088],
+    ],
+    1e-6,
+    'zero',
+  );
+  near('hurdle0 theta', hurdle0.fit.theta!, 1.3955, 5e-5);
+  near('hurdle0 log(theta)', Math.log(hurdle0.fit.theta!), 0.333255, 1e-6);
+  near('hurdle0 SE log(theta)', hurdle0.fit.thetaSe! / hurdle0.fit.theta!, 0.042754, 1e-6);
+  near('hurdle0 log L', hurdle0.fit.logLik, -12090, 5);
+
+  // fm_hurdle and fm_zinb: the zero part on hosp, numchron, privins, school and gender (Table 2)
+  const chosen = {
+    family: 'negbin' as const,
+    zeroPart: 'chosen' as const,
+    zeroPredictors: ['hosp', 'numchron', 'privins', 'school', 'gender'],
+  };
+  const hurdle = await regressionR(data, { ...base, ...chosen, zeroModel: 'hurdle' });
+  const zinb = await regressionR(data, { ...base, ...chosen, zeroModel: 'zeroinfl' });
+  const table2: [string, typeof hurdle, [number, number][], [number, number][], number[]][] = [
+    [
+      'hurdle',
+      hurdle,
+      [
+        [1.198, 0.059],
+        [0.212, 0.021],
+        [0.316, 0.048],
+        [-0.332, 0.066],
+        [0.126, 0.012],
+        [-0.068, 0.032],
+        [0.021, 0.005],
+        [0.1, 0.043],
+      ],
+      [
+        [0.016, 0.138],
+        [0.318, 0.091],
+        [0.548, 0.044],
+        [0.746, 0.1],
+        [0.057, 0.012],
+        [-0.419, 0.088],
+      ],
+      [-12090.1, 24210.1, 24306.0, 683],
+    ],
+    [
+      'ZINB',
+      zinb,
+      [
+        [1.194, 0.057],
+        [0.201, 0.02],
+        [0.285, 0.045],
+        [-0.319, 0.06],
+        [0.129, 0.012],
+        [-0.08, 0.031],
+        [0.021, 0.004],
+        [0.126, 0.042],
+      ],
+      [
+        [-0.047, 0.269],
+        [-0.8, 0.421],
+        [-1.248, 0.178],
+        [-1.176, 0.22],
+        [-0.084, 0.026],
+        [0.648, 0.2],
+      ],
+      [-12090.7, 24211.4, 24307.3, 709],
+    ],
+  ];
+  for (const [label, r, count, zero, [ll, aic, bic, zeros]] of table2) {
+    check(label, r, terms, count, 5e-4);
+    check(label, r, zeroTerms, zero, 5e-4, 'zero');
+    expect(r.fit.npar, `${label} parameters`).toBe(15);
+    near(`${label} log L`, r.fit.logLik, ll, 0.05);
+    near(`${label} AIC`, r.fit.aic, aic, 0.05);
+    near(`${label} BIC`, r.fit.bic, bic, 0.05);
+    near(`${label} expected zeros`, r.fit.zerosPredicted!, zeros, 0.5);
+  }
+  expect(hurdle.fit.zeros).toBe(683);
+}, 600_000);
+
+// Gui, Meierer, Schilter & Algesheimer (2023), "REndo: internal instrumental variables to address endogeneity in
+// R", J. Statistical Software 107(3), section 4.2, case 1: copulaCorrection(y ~ X1 + X2 + P | continuous(P),
+// data = dataCopCont, num.boots = 50) after set.seed(1002), with REndo 2.4.9 (P* pulled to 1 - 1e-7). REndo
+// maximises the copula likelihood by Nelder-Mead, which stops up to 3e-4 short of the maximum the card's BFGS
+// reaches; its bootstrap re-fits stop short too, so the standard errors and intervals agree to about 6e-4 and 2.5e-3
+// (the same 50 resamples: REndo draws them as the card does). REndo prints the minimised value (the negative
+// log-likelihood) as the log-likelihood, and its AIC and BIC from it.
+it('Gui et al. (2023): the copula likelihood of REndo’s dataCopCont, with REndo 2.4.9’s P*', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataCopCont.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const input: EndoInput = {
+    ...endoBase,
+    method: 'copula',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    copulaFit: 'ml',
+    copulaPstar: 'legacy',
+    boot: { samples: 50, seed: 1002, confidence: 0.95 },
+  };
+  const r = await endoR(d, input);
+  expect(r.n).toBe(2500);
+  const printed: [string, number, number, number, number][] = [
+    ['(Intercept)', 2.036, 0.0384, 1.9571, 2.1065],
+    ['X1', 1.492, 0.0081, 1.479, 1.5068],
+    ['X2', -3.0024, 0.0099, -3.0209, -2.9832],
+    ['P', -1.0122, 0.0237, -1.0669, -0.9671],
+  ];
+  for (const [term, est, se, lo, hi] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 4e-4);
+    near(`${term} bootstrap SE`, c!.se!, se, 6e-4);
+    near(`${term} CI low`, c!.ciLow!, lo, 2.5e-3);
+    near(`${term} CI high`, c!.ciHigh!, hi, 2.5e-3);
+  }
+  const ml = r.copulaMl!;
+  expect(ml.converged).toBe(true);
+  near('rho', ml.rho, 0.3522, 4e-4);
+  near('sigma', ml.sigma, 0.9855, 4e-4);
+  // REndo's "log-likelihood" 3345.747, AIC -6679.495, BIC -6644.551: the minimised negative log-likelihood
+  near('log-likelihood', ml.logLik, -3345.747, 2e-3);
+  near('AIC', -ml.aic + 4 * 6, -6679.495, 4e-3);
+  near('BIC', -ml.bic + 2 * 6 * Math.log(2500), -6644.551, 4e-3);
+  // With REndo 2.4.10's P* (n / (n + 1)) the largest value's P* drops from 5.2 to 3.35 and the estimate of P moves
+  const qkx = await endoR(d, { ...input, copulaPstar: undefined });
+  const p = (x: typeof r) => x.coefficients.find((c) => c.term === 'P')!.est;
+  expect(Math.abs(p(qkx) - p(r))).toBeGreaterThan(0.01);
+  near('P under n / (n + 1)', p(qkx), -0.9992, 2e-4);
+}, 900_000);
+
+// Gui et al. (2023), section 5.3: higherMomentsIV(y ~ X1 + X2 + P | P | IIV(iiv = yp), data = dataHigherMoments):
+// 2SLS with the internal instrument (y - mean y)(P - mean P), and ivreg's diagnostics, as printed.
+it('Gui et al. (2023): higher-moment instruments (yp) on REndo’s dataHigherMoments', async () => {
+  const d = parseCsv(
+    readFileSync(
+      join(__dirname, '..', '..', 'public', 'examples', 'rendo', 'dataHigherMoments.csv'),
+      'utf8',
+    ),
+  ).dataset;
+  const r = await endoR(d, {
+    ...endoBase,
+    method: 'hm',
+    outcome: 'y',
+    exogenous: ['X1', 'X2'],
+    endogenous: ['P'],
+    hetRegressors: ['X1', 'X2'],
+    hmTypes: ['yp'],
+  });
+  const printed: [string, number, number, number][] = [
+    ['(Intercept)', 1.6194, 0.7094, 2.283],
+    ['X1', 1.5861, 0.3609, 4.395],
+    ['X2', 3.0618, 0.0783, 39.118],
+    ['P', -1.0138, 0.0819, -12.383],
+  ];
+  for (const [term, est, se, t] of printed) {
+    const c = r.coefficients.find(
+      (x) => x.term === term || (term === '(Intercept)' && /Intercept/.test(x.term)),
+    );
+    expect(c, term).toBeTruthy();
+    near(`${term} estimate`, c!.est, est, 5e-5);
+    near(`${term} SE`, c!.se!, se, 5e-5);
+    near(`${term} t`, c!.stat!, t, 5e-4);
+  }
+  const diag = (k: string) => r.diagnostics.find((x) => x.test.startsWith(k))!;
+  near('weak instruments F', diag('Weak').stat, 13.838, 5e-4);
+  expect([diag('Weak').df1, diag('Weak').df2]).toEqual([1, 2496]);
+  near('weak instruments p', diag('Weak').p, 0.000204, 5e-7);
+  near('Wu-Hausman', diag('Wu').stat, 5.271, 5e-4);
+  near('Wu-Hausman p', diag('Wu').p, 0.021763, 5e-7);
+  near('OLS P', r.ols.find((c) => c.term === 'P')!.est, -0.854, 5e-4);
 }, 600_000);

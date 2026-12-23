@@ -496,7 +496,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:hurdle': {
     title: 'Hurdle Poisson / negative binomial (pscl)',
     examples: ['pscl-hurdle'],
-    features: ['rengine/regression::pscl'],
+    features: ['rengine/regression::pscl', 'rengine/textbook::Zeileis'],
+  },
+  'regression:quasi': {
+    title: 'Quasi-likelihood (quasipoisson, quasibinomial)',
+    features: ['rengine/textbook::Zeileis'],
   },
   dominance: {
     examples: ['swiss-dominance'],
@@ -733,13 +737,28 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   mimicdif: ft('rengine/invariance::DIF by MIMIC'),
   irt: {},
-  'irt:rasch': { title: 'Rasch', examples: ['ltm-lsat'], features: ['rengine/items::matches ltm'] },
+  'irt:rasch': {
+    title: 'Rasch',
+    examples: ['ltm-lsat'],
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
+  },
   'irt:twopl': {
     title: '2PL',
     examples: ['mplus-ex5.5part2'],
-    features: ['rengine/items::matches ltm'],
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
   },
-  'irt:grm': { title: 'Graded response', features: ['rengine/items::matches ltm'] },
+  'irt:grm': {
+    title: 'Graded response',
+    features: ['rengine/items::matches ltm', 'rengine/textbook::Rizopoulos (2006)'],
+  },
+  'irt:rasch:fixed': {
+    title: 'Rasch with the discrimination held at 1 (the classical Rasch model)',
+    features: ['rengine/textbook::Rizopoulos (2006)'],
+  },
+  'irt:grm:equal': {
+    title: 'Graded response with equal discriminations (constrained)',
+    features: ['rengine/textbook::Rizopoulos (2006)'],
+  },
   'irt:gpcm': { title: 'Generalised partial credit', examples: ['mplus-ex5.5'] },
   'irt:threepl': { title: '3PL', examples: ['mirt-lsat7-3pl', 'mplus-ex5.5part3'] },
   'irt:fourpl': { title: '4PL', examples: ['mplus-ex5.5part4'] },
@@ -839,7 +858,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:method:SJ': {
     title: 'Random effects, Sidik–Jonkman',
-    features: ['rengine/meta::every tau² estimator'],
+    features: [
+      'rengine/meta::every tau² estimator',
+      'rengine/textbook::Sidik & Jonkman (2005)',
+      'rengine/textbook::Sidik & Jonkman (2007)',
+    ],
+  },
+  'meta:sjstart:HE': {
+    title: 'Sidik–Jonkman estimator started from Hedges’ estimate (their MVvc)',
+    features: ['rengine/textbook::Sidik & Jonkman (2007)'],
   },
   'meta:method:EB': {
     title: 'Random effects, empirical Bayes',
@@ -897,6 +924,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'meta:hetci:SATT': {
     title: 'Satterthwaite intervals of τ² (SAS PROC MIXED)',
     features: ['rengine/textbook::Konstantopoulos (2011)'],
+  },
+  'meta:hetci:SJ': {
+    title: 'Heterogeneity intervals: Sidik & Jonkman’s for their estimator',
+    features: ['rengine/textbook::Sidik & Jonkman (2005)'],
   },
   'meta:hetci:PL': {
     title: 'Profile-likelihood intervals of τ² and I²',
@@ -1180,7 +1211,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'apim:indistinguishable': {
     title: 'Indistinguishable dyads',
-    features: ['rengine/apim::indistinguishable'],
+    features: [
+      'rengine/apim::indistinguishable',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): the roommates’ SEM',
+    ],
   },
   'apim:mlm': {
     title: 'Indistinguishable dyads, multilevel (compound symmetry, REML, Satterthwaite df)',
@@ -1394,12 +1428,26 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::2SLS reproduces Wooldridge',
     ],
   },
-  'endo:copula': { title: 'Gaussian copula', features: ['rengine/endo::Gaussian copula'] },
+  'endo:copula': {
+    title: 'Gaussian copula',
+    features: ['rengine/endo::Gaussian copula', 'rengine/textbook::Gui et al. (2023)'],
+  },
+  'endo:copula:ml': {
+    title: 'Gaussian copula by maximum likelihood (one continuous regressor)',
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
+  'endo:copula:legacy': {
+    title: 'P* as REndo up to 2.4.9 (1 − 1e-7 at the extremes)',
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:het': {
     title: 'Heteroskedasticity-based instruments (Lewbel)',
     features: ['rengine/endo::heteroskedasticity'],
   },
-  'endo:hm': { title: 'Higher-moment instruments', features: ['rengine/endo::higher-moment'] },
+  'endo:hm': {
+    title: 'Higher-moment instruments',
+    features: ['rengine/endo::higher-moment', 'rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:liv': {
     title: 'Latent instrumental variables',
     features: ['rengine/endo::latent instrumental'],
@@ -1692,6 +1740,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'CB-SEM, LISREL 8’s normal-theory WLS χ² (C2) and the indices from it (lavaan and the built-in engine)',
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick', 'examples/raykov2006'],
+  },
+  'model:cbsem:amosCmin': {
+    title:
+      'CB-SEM, Amos’s CMIN (χ² on N − G) and the indices from it (lavaan and the built-in engine)',
+    features: ['rengine/textbook::Kenny, Kashy & Cook (2006): Amos'],
   },
   'model:cbsem:rmr': {
     title: 'CB-SEM, RMR (unstandardised root mean square residual; lavaan and the built-in engine)',

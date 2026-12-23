@@ -19,6 +19,9 @@ export interface IrtResult {
   logLik: number;
   aic: number;
   bic: number;
+  /** ltm: the Rasch discrimination held at 1; the graded response model's discriminations equal. */
+  raschFixed?: boolean;
+  grmEqual?: boolean;
   reliability: number | null;
   theta: number[];
   /** Item information over theta, one array per item. */
@@ -54,6 +57,10 @@ export interface IrtResult {
 export interface IrtFit {
   quadrature?: number;
   robust?: boolean;
+  /** ltm's Rasch model with the discrimination held at 1 (the classical Rasch model); absent: one common discrimination estimated. */
+  raschFixed?: boolean;
+  /** ltm's graded response model with equal discriminations (constrained = TRUE). */
+  grmEqual?: boolean;
   priorG?: [number, number];
   priorU?: [number, number];
   guessItems?: string[];
@@ -201,6 +208,8 @@ export const irtRequest = (data: Dataset, items: string[], model: IrtModel, fit:
         items,
         ...(fit.quadrature ? { quadrature: fit.quadrature } : {}),
         ...(fit.robust ? { robust: true } : {}),
+        ...(fit.raschFixed && model === 'rasch' ? { raschFixed: true } : {}),
+        ...(fit.grmEqual && model === 'grm' ? { grmEqual: true } : {}),
         data: rColumns(data, items),
       };
 export const lcaRequest = (

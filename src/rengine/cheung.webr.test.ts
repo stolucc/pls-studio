@@ -166,6 +166,7 @@ it('Cheung (2015): the Meta-analysis card with metaSEM’s options repeats meta(
     cluster: '',
     seType: 'full',
     heterogeneityCi: 'PL',
+    sjStart: 'crude',
     label: '',
     bias: false,
     eggerModel: 'rma',

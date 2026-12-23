@@ -354,7 +354,7 @@ describe('every card option reaches R', () => {
     [
       'binomial trials',
       { outcome: 'ysucc', family: 'binomial', link: 'logit', trials: 'ntr' },
-      [{ link: 'probit' }],
+      [{ link: 'probit' }, { quasi: true }],
     ],
     [
       'poisson',
@@ -363,6 +363,7 @@ describe('every card option reaches R', () => {
         { inflated: true },
         { zeroModel: 'zeroinfl', zeroPart: 'same' },
         { zeroModel: 'hurdle', zeroPart: 'same' },
+        { quasi: true },
       ],
     ],
     [
@@ -423,6 +424,20 @@ describe('every card option reaches R', () => {
       regressionR(d, reg({ outcome: 'ysucc', family: 'binomial', link: 'logit' })),
     ).rejects.toThrow(
       'A logistic model needs a 0/1 outcome: "ysucc" runs from 1 to 9. For counts of successes, choose the column with the number of trials.',
+    );
+  }, 300_000);
+
+  it('regression, quasi-likelihood: refused with robust standard errors, dropped for other families', async () => {
+    const d = regressionData();
+    await expect(
+      regressionR(
+        d,
+        reg({ outcome: 'ycount', family: 'poisson', link: 'log', quasi: true, se: 'HC0' }),
+      ),
+    ).rejects.toThrow('Quasi-likelihood scales the model-based standard errors');
+    const nb = reg({ outcome: 'ycount', family: 'negbin', link: 'log' });
+    expect(computed(await regressionR(d, { ...nb, quasi: true }), regEchoed)).toBe(
+      computed(await regressionR(d, nb), regEchoed),
     );
   }, 300_000);
 
@@ -1301,6 +1316,7 @@ describe('every card option reaches R', () => {
       cluster: '',
       seType: 'conditional',
       heterogeneityCi: 'QP',
+      sjStart: 'crude',
       label: '',
       bias: false,
       eggerModel: 'rma',
@@ -1364,6 +1380,28 @@ describe('every card option reaches R', () => {
     expect(satt.heterogeneity.ci!.tau2!.ciHigh, 'Satterthwaite τ² interval').not.toBeCloseTo(
       qp.heterogeneity.ci!.tau2!.ciHigh,
       6,
+    );
+    const sjQp = await metaR(d, { ...base, method: 'SJ' });
+    const sjCi = await metaR(d, { ...base, method: 'SJ', heterogeneityCi: 'SJ' });
+    expect(sjCi.heterogeneity.ci!.tau2!.ciHigh, 'Sidik–Jonkman τ² interval').not.toBeCloseTo(
+      sjQp.heterogeneity.ci!.tau2!.ciHigh,
+      6,
+    );
+    await expect(metaR(d, { ...base, heterogeneityCi: 'SJ' })).rejects.toThrow(
+      /for their estimator/,
+    );
+    // the Sidik–Jonkman estimator's starting value: Hedges' estimate (MVvc) moves τ²
+    const sjHe = await metaR(d, { ...base, method: 'SJ', sjStart: 'HE' });
+    expect(sjHe.sjStart).toBe('HE');
+    expect(sjHe.heterogeneity.tau2, 'Sidik–Jonkman from Hedges').not.toBeCloseTo(
+      sjQp.heterogeneity.tau2!,
+      6,
+    );
+    // other estimators: the card hides the choice and the bridge does not send it
+    const notSj = await metaR(d, { ...base, sjStart: 'HE' });
+    expect(notSj.sjStart ?? null, 'no SJ start without SJ').toBeNull();
+    expect(notSj.heterogeneity.tau2, 'REML unchanged by the SJ start').toBe(
+      (await metaR(d, base)).heterogeneity.tau2,
     );
     // three-level t tests: the same standard errors as z, t quantiles
     const z3 = await metaR(d, { ...base, cluster: 'site' });
@@ -1639,6 +1677,7 @@ describe('every card option reaches R', () => {
       cluster: '',
       seType: 'conditional',
       heterogeneityCi: 'QP',
+      sjStart: 'crude',
       label: '',
       bias: false,
       eggerModel: 'rma',

@@ -84,6 +84,34 @@ describe('item analysis cards', () => {
   });
 });
 
+describe('ltm options of the Rasch and graded response models', () => {
+  it('keep the Rasch discrimination at 1 and equal GRM discriminations, each for its own model only', () => {
+    expect(irt.parseOptions({ items: ['a', 'b'], model: 'rasch', raschFixed: true })).toMatchObject(
+      {
+        raschFixed: true,
+      },
+    );
+    expect(
+      irt.parseOptions({ items: ['a', 'b'], model: 'grm', grmEqual: 'yes' }),
+    ).not.toHaveProperty('grmEqual');
+    expect(irtFit({ items: ['a', 'b'], model: 'rasch', raschFixed: true }, 1)).toMatchObject({
+      raschFixed: true,
+    });
+    expect(irtFit({ items: ['a', 'b'], model: 'twopl', raschFixed: true }, 1)).not.toHaveProperty(
+      'raschFixed',
+    );
+    expect(irtFit({ items: ['a', 'b'], model: 'grm', grmEqual: true }, 1)).toMatchObject({
+      grmEqual: true,
+    });
+    expect(irt.summary!({ items: ['a', 'b'], model: 'rasch', raschFixed: true })).toContain(
+      'discrimination 1',
+    );
+    expect(irt.summary!({ items: ['a', 'b'], model: 'grm', grmEqual: true })).toContain(
+      'equal discriminations',
+    );
+  });
+});
+
 describe('auxiliary variables of latent classes (three-step)', () => {
   const o = { items: ['i1', 'i2'], from: 1, to: 3 };
   it('validates saved options strictly', () => {

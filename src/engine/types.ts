@@ -250,12 +250,14 @@ export interface ModelSpec {
   mimic?: 'Mplus';
   /** CB-SEM (lavaan): CFI/TLI baseline of uncorrelated variables (otherwise the exogenous observed variables' covariances stay free). */
   baseline?: 'independence';
-  /** CB-SEM (lavaan): likelihood = "wishart" (N − 1, as LISREL, EQS, Amos, the sem package). */
+  /** CB-SEM (lavaan): likelihood = "wishart" (the unbiased matrix and N − 1, as LISREL, EQS, the sem package). */
   likelihood?: 'wishart';
   /** CB-SEM (lavaan): sample.cov.rescale = FALSE (covariance-matrix input fitted as given). */
   sampleCovRescale?: false;
   /** CB-SEM, ML: also LISREL 8's fit from the normal-theory WLS χ² (C2): RMSEA, NCP, AIC, CAIC and ECVI from it. */
   lisrelC2?: true;
+  /** ML: also Amos's minimum discrepancy C = (N − G)·F and its indices. */
+  amosCmin?: true;
   /** CB-SEM, ULS: LISREL's and EQS's ½ tr[(S − Σ)²], each covariance weighted twice (lavaan weights all alike). */
   ulsWeights?: 'lisrel';
   /** CB-SEM (lavaan): multiple-group analysis by a grouping column, with a level of measurement invariance. */

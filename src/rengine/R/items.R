@@ -257,10 +257,17 @@ ps_irt <- function(req_json, export = FALSE) {
     stop("Robust standard errors are available for the 2PL and partial credit models.")
   }
   ctl <- if (is.null(k)) "" else sprintf(", control = list(GHk = %d)", as.integer(k))
+  # The Rasch model's common discrimination estimated (ltm's default) or held at 1 (the classical Rasch model, the latent
+  # trait's variance 1: rasch(constraint = ...), Rizopoulos 2006); the graded response model's discriminations free or
+  # equal (grm(constrained = TRUE)).
+  rasch_fixed <- isTRUE(req$raschFixed)
+  grm_equal <- isTRUE(req$grmEqual)
+  if (rasch_fixed && model != "rasch") stop("The discrimination held at 1 is an option of the Rasch model.")
+  if (grm_equal && model != "grm") stop("Equal discriminations are an option of the graded response model.")
   call <- switch(model,
-    rasch = quiet(sprintf("rasch(items%s)", ctl)),
+    rasch = quiet(sprintf("rasch(items%s%s)", if (rasch_fixed) ", constraint = cbind(ncol(items) + 1, 1)" else "", ctl)),
     twopl = quiet(sprintf("ltm(items ~ z1%s)", ctl)),
-    grm = quiet(sprintf("grm(items%s)", ctl)),
+    grm = quiet(sprintf("grm(items%s%s)", if (grm_equal) ", constrained = TRUE" else "", ctl)),
     # (fitted in its intercept parameterisation, IRT.param = FALSE, so that the Hessian is that of the logit metric)
     gpcm = quiet(sprintf("gpcm(items, IRT.param = FALSE%s)", ctl))
   )
@@ -373,6 +380,8 @@ ps_irt <- function(req_json, export = FALSE) {
     coefficients = coefficients,
     quadrature = k,
     robust = robust,
+    raschFixed = rasch_fixed,
+    grmEqual = grm_equal,
     logLik = as.numeric(logLik(fit)),
     aic = AIC(fit),
     bic = BIC(fit),

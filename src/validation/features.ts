@@ -566,6 +566,17 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
     sources: [
       {
+        label: 'Sidik & Jonkman (2005), JRSS C 54, Table 1: Efron’s (1996) ulcer trials',
+      },
+      {
+        label:
+          'Sidik & Jonkman (2007), Statistics in Medicine 26, Table I: Memon et al.’s (2003) hernia trials',
+      },
+      {
+        label:
+          'IBM SPSS Amos 30 User’s Guide (Arbuckle 2024), Appendices B–C: CMIN = (N − G)·F and its indices',
+      },
+      {
         label:
           'Wilcox (2012), Introduction to Robust Estimation and Hypothesis Testing, 3rd ed.: the LSAT (Table 4.3), ozone (Table 5.3) and three-group (p. 296) examples',
       },

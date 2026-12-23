@@ -170,7 +170,19 @@ ps_dfi <- function(req_json, export = FALSE) {
   if (export) {
     return(ps_script(sprintf("Dynamic fit index cutoffs: dynamic::%s, %s", fn, if (fn == "equivTest") "equivalence testing" else sprintf("%d replications", reps)), c("lavaan", "dynamic"), b$inputs, body, "print(dfi)"))
   }
-  env <- ps_run(body, b$inputs)
+  # dynamic stops on a standardised loading or correlation of 1 or above with advice about decimals in the model
+  # statement; say what usually causes it in a model drawn here.
+  env <- tryCatch(ps_run(body, b$inputs), error = function(e) {
+    if (grepl("absolute value of 1 or above", conditionMessage(e), fixed = TRUE)) {
+      stop(
+        "The dynamic package needs every standardised loading and factor correlation below 1, and this model has one at 1 or above: ",
+        "an observed variable entered as a single indicator without measurement error (a path model is not a factor model), ",
+        "a Heywood case, or two factors correlated 1. Check the standardised solution.",
+        call. = FALSE
+      )
+    }
+    stop(e)
+  })
   # lavaan's warnings about single simulated replications (a negative residual variance, a fit that did not
   # converge) concern the package's simulation, not the user's model: reported as notes, as the package itself
   # muffles most of them.

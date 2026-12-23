@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { estimateCb } from './cbsem';
+import { amosCminIndices, estimateCb } from './cbsem';
 import { parseCsv } from './dataset';
 import type { ModelSpec } from './types';
 import { near } from '../validation/record';
@@ -242,5 +242,41 @@ describe('an indicator shared by two factors (a cross-loading)', () => {
     near('standardised', load('Image').std, 0.96477015, 1e-3);
     near('IMAG4 on Expectation', load('Expectation').est, -0.67261775, 1e-3);
     near('standardised', load('Expectation').std, -0.31134977, 1e-3);
+  });
+});
+
+describe('Amos’s CMIN (IBM SPSS Amos User Guide, Appendices B–C)', () => {
+  it('takes lavaan’s N·F on N − G and derives CMIN/DF, NCP, F0, RMSEA, CFI, TLI and AIC from it', () => {
+    // N = 20, one group: C = 19/20 of the ML χ²; the Kenny et al. (2006) roommates’ 11.40 → 10.83
+    const a = amosCminIndices(11.4, 6, { chisq: 40, df: 6 }, 20, 1, 8);
+    near('CMIN', a.chisq, 10.83, 1e-12);
+    expect(a.n).toBe(19);
+    near('CMIN/DF', a.ratio, 10.83 / 6, 1e-12);
+    near('NCP', a.ncp, 4.83, 1e-12);
+    near('F0', a.f0, 4.83 / 19, 1e-12);
+    near('RMSEA = √(F0 / d)', a.rmsea, Math.sqrt(4.83 / 19 / 6), 1e-12);
+    const cb = (40 * 19) / 20;
+    near('CFI = 1 − NCP / NCP_b', a.cfi, 1 - 4.83 / (cb - 6), 1e-12);
+    near('TLI', a.tli, (cb / 6 - 10.83 / 6) / (cb / 6 - 1), 1e-12);
+    near('AIC = C + 2q', a.aic, 10.83 + 16, 1e-12);
+    expect(a.ncpLow).toBeLessThanOrEqual(a.ncp);
+    expect(a.ncpHigh).toBeGreaterThan(a.ncp);
+    // two groups of 10: N − G = 18
+    expect(amosCminIndices(11.4, 6, { chisq: 40, df: 6 }, 20, 2, 8).chisq).toBeCloseTo(
+      (11.4 * 18) / 20,
+      12,
+    );
+  });
+  it('the built-in engine reports it with ML on N, and refuses other estimators', () => {
+    const r = estimateCb(data, { ...MODELS.small_cb, amosCmin: true });
+    const n = r.n;
+    near('CMIN = (N − 1)/N · χ²', r.fit.amos!.chisq, (r.fit.chisq * (n - 1)) / n, 1e-9);
+    expect(estimateCb(data, MODELS.small_cb).fit.amos).toBeUndefined();
+    expect(() =>
+      estimateCb(data, { ...MODELS.small_cb, amosCmin: true }, 'casewise', 'MLM'),
+    ).toThrow(/reported with ML/);
+    expect(() =>
+      estimateCb(data, { ...MODELS.small_cb, amosCmin: true, likelihood: 'wishart' }),
+    ).toThrow(/fit with N/);
   });
 });
