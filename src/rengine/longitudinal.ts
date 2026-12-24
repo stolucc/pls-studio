@@ -76,9 +76,22 @@ export interface RiclpmInput {
   /** A grouping column: one model per group; `groupEqual` holds the lagged effects equal across the groups. */
   group?: string;
   groupEqual?: boolean;
+  /** Several indicators per wave (Extension 3): `x` and `y` list them wave by wave; `invariance` the reported step. */
+  indicators?: number;
+  invariance?: RiclpmInvariance;
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
   information?: 'observed' | 'expected';
+}
+export type RiclpmInvariance = 'configural' | 'weak' | 'strong' | 'latent';
+/** One step of measurement invariance over time, compared with the step before (absent for the first). */
+export interface RiclpmStep {
+  level: RiclpmInvariance;
+  label: string;
+  fit: Partial<CbFit>;
+  chisqDiff?: number;
+  dfDiff?: number;
+  p?: number;
 }
 export interface RiclpmTest {
   key: 'predictor' | 'group';
@@ -104,6 +117,10 @@ export interface RiclpmResult {
   /** Several groups: their labels, in the order of the estimates' group numbers; rows without a group dropped. */
   groups?: string[];
   groupDropped?: number;
+  /** Several indicators per wave: every step of invariance over time. */
+  indicators?: number;
+  invariance?: RiclpmInvariance;
+  steps?: RiclpmStep[];
   estimates: LongEstimate[];
   warnings: string[];
   engine: REngineInfo;
@@ -189,6 +206,9 @@ export async function riclpmR(data: Dataset, input: RiclpmInput): Promise<Riclpm
       ? { tests: rList<any>(raw.tests).map((t) => ({ ...t, fit: fitOf(t.fit ?? {}) })) }
       : {}),
     ...(rList<string>(raw.groups).length ? { groups: rList<string>(raw.groups).map(String) } : {}),
+    ...(rList<any>(raw.steps).length
+      ? { steps: rList<any>(raw.steps).map((t) => ({ ...t, fit: fitOf(t.fit ?? {}) })) }
+      : {}),
     estimates: estimates(raw.estimates),
     warnings: rStrings(raw.warnings),
   } as RiclpmResult;

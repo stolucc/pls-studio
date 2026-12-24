@@ -155,6 +155,26 @@ describe('RI-CLPM card: Mulder & Hamaker (2021)’s extensions', () => {
   });
 });
 
+describe('RI-CLPM card: several indicators per wave (Extension 3)', () => {
+  const six = ['t1', 't2', 't3', 't4', 'c', 'id'];
+  it('keeps the indicators and invariance level, drops the other extensions, checks the counts', () => {
+    const o = { x: six, y: six, equal: false, indicators: 2, invariance: 'weak' as const };
+    expect(ri.parseOptions({ ...o, predictors: ['z'], group: 'g', between: 'growth' })).toEqual(o);
+    expect(ri.parseOptions({ ...o, invariance: 'bad' })).toEqual({ ...o, invariance: 'strong' });
+    expect(ri.parseOptions({ ...o, indicators: 1 })).toEqual({ x: six, y: six, equal: false });
+    expect(ri.blocked({ ...o, x: six.slice(0, 5) }, ctx())).toContain(
+      '2 indicators at three or more waves',
+    );
+    expect(ri.blocked({ ...o, x: six.slice(0, 4), y: six.slice(0, 4) }, ctx())).toContain(
+      'three or more',
+    );
+    expect(ri.blocked({ ...o, y: six.slice(0, 4) }, ctx())).toContain('same waves');
+    expect(ri.blocked(o, ctx())).toBeNull();
+    expect(ri.summary!(o)).toBe('3 waves · 2 indicators per wave, weak invariance');
+    expect(riclpmInput(o, ctx())).toMatchObject({ indicators: 2, invariance: 'weak' });
+  });
+});
+
 describe('growth mixture card', () => {
   it('builds the lcmm input for wide and long data', () => {
     const wide = { ...gmm.defaults(ctx()), measures: t, to: 3 };

@@ -8,12 +8,19 @@
 //   Δχ²(8) = 8.91, p = .350; on the random intercepts, standardised .27 and .24.
 //   Extension 2 (p. 644): two groups χ²(42) = 45.64; lagged effects equal across groups χ²(58) = 54.80,
 //   Δχ²(16) = 9.162, p = .907.
+//   Extension 3 (pp. 645–646): three indicators per wave; weak invariance Δχ²(16) = 10.12, p = .861; strong
+//   Δχ²(16) = 21.64, p = .155; random intercepts at the latent level Δχ²(18) = 17.23, p = .508.
 // The time-invariant outcome (on the random intercepts, on the within-person parts) is not printed in the paper:
 // against the tutorial's own lavaan code (RICLPM3.ext1, RICLPM4.ext1) run in desktop lavaan 0.7-3.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
-import { RICLPM_DATA, RICLPM_MG_DATA, RICLPM_Z_DATA } from '../examples/remote/source';
+import {
+  RICLPM_DATA,
+  RICLPM_MG_DATA,
+  RICLPM_MI_DATA,
+  RICLPM_Z_DATA,
+} from '../examples/remote/source';
 import { remoteTestData } from '../examples/testData';
 import { cite, near, same } from '../validation/record';
 import { riclpmR, type RiclpmInput, type RiclpmResult } from './longitudinal';
@@ -159,4 +166,40 @@ describe('Mulder & Hamaker (2021), Extension 2: multiple groups', () => {
     const a1 = est(eq, 'wx2', '~', 'wx1', 1).est;
     near('equal across groups: same lagged effect', est(eq, 'wx2', '~', 'wx1', 2).est, a1, 1e-8);
   }, 900_000);
+});
+
+describe('Mulder & Hamaker (2021), Extension 3: the multiple-indicator RI-CLPM', () => {
+  it('tests weak and strong invariance over time and the random intercepts at the latent level', async () => {
+    cite({ ...PAPER, label: `${PAPER.label}, Extension 3, pp. 645–646` });
+    const data = remoteTestData(RICLPM_MI_DATA);
+    // Wave by wave: x11, x12, x13 (wave 1), x21, … — the tutorial's x{wave}{indicator}.
+    const wise = (v: string) =>
+      [1, 2, 3, 4, 5].flatMap((t) => [1, 2, 3].map((j) => `${v}${t}${j}`));
+    const r = await riclpmR(data, {
+      x: wise('x'),
+      y: wise('y'),
+      equal: false,
+      indicators: 3,
+      invariance: 'strong',
+      estimator: 'ML',
+      missing: 'fiml',
+    });
+    const step = (l: string) => r.steps!.find((s) => s.level === l)!;
+    expect(r.steps?.map((s) => s.level)).toEqual(['configural', 'weak', 'strong', 'latent']);
+    // The tutorial's RICLPM1–4.ext3 in desktop lavaan 0.7-3: χ² 332.627 (363), 342.743 (379), 364.379 (395), 381.605 (413).
+    same('configural df', step('configural').fit.df!, 363);
+    near('weak: Δχ²', step('weak').chisqDiff!, 10.12, 0.005);
+    same('weak: Δdf', step('weak').dfDiff!, 16);
+    near('weak: p', step('weak').p!, 0.861, 0.0006);
+    near('strong: Δχ²', step('strong').chisqDiff!, 21.64, 0.005);
+    same('strong: Δdf', step('strong').dfDiff!, 16);
+    near('strong: p', step('strong').p!, 0.155, 0.0006);
+    near('latent: Δχ²', step('latent').chisqDiff!, 17.23, 0.005);
+    same('latent: Δdf', step('latent').dfDiff!, 18);
+    near('latent: p', step('latent').p!, 0.508, 0.0006);
+    // The reported model is the step chosen.
+    near('reported = strong', r.fit.chisq!, step('strong').fit.chisq!, 1e-8);
+    expect(est(r, 'wy5', '~', 'wx4').se).not.toBeNull();
+    expect(est(r, 'RIx1', '~~', 'RIy3')).toBeTruthy();
+  }, 1_200_000);
 });

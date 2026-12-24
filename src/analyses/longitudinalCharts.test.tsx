@@ -251,3 +251,50 @@ describe('the RI-CLPM card’s extensions', () => {
     expect(html).not.toContain('traditional cross-lagged');
   });
 });
+
+describe('the multiple-indicator RI-CLPM', () => {
+  it('shows every step of invariance, marks the one shown, names the indicator-specific intercepts', async () => {
+    const { riclpmAnalysis } = await import('./longitudinal');
+    const input = {
+      x: ['x11', 'x12', 'x21', 'x22', 'x31', 'x32'],
+      y: ['y11', 'y12', 'y21', 'y22', 'y31', 'y32'],
+      equal: false,
+      indicators: 2,
+      invariance: 'weak' as const,
+      estimator: 'ML' as const,
+      missing: 'fiml' as const,
+    };
+    const step = (level: 'configural' | 'weak', label: string, d?: number) => ({
+      level,
+      label,
+      fit: { chisq: 10, df: 20 },
+      ...(d ? { chisqDiff: d, dfDiff: 2, p: 0.5 } : {}),
+    });
+    const result = {
+      n: 10,
+      waves: 3,
+      equal: false,
+      between: 'intercepts' as const,
+      indicators: 2,
+      invariance: 'weak' as const,
+      fit: { chisq: 10, df: 20 },
+      steps: [
+        step('configural', 'Configural: loadings free over waves'),
+        step('weak', 'Weak: loadings equal over waves', 1.5),
+      ],
+      estimates: [
+        { lhs: 'RIx1', op: '~~', rhs: 'RIy2', est: 0.1, se: 0.01, z: 10, p: 0.001, std: 0.2 },
+      ],
+      warnings: [],
+      engine,
+      input,
+    };
+    const html = renderToStaticMarkup(
+      <riclpmAnalysis.View result={result} options={input} current />,
+    );
+    expect(html).toContain('Measurement invariance over time');
+    expect(html).toContain('Weak: loadings equal over waves (shown)');
+    expect(html).not.toContain('Configural: loadings free over waves (shown)');
+    expect(html).toContain('RIx, indicator 1 ↔ RIy, indicator 2');
+  });
+});

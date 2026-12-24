@@ -1689,6 +1689,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/mulderHamaker2021::basic',
       'rengine/mulderHamaker2021::Extension 1',
       'rengine/mulderHamaker2021::Extension 2',
+      'rengine/mulderHamaker2021::Extension 3',
     ],
   },
   dpm: {

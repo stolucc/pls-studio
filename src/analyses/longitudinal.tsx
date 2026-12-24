@@ -11,6 +11,7 @@ import {
   type LongEstimate,
   type PanelBetween,
   type RiclpmInput,
+  type RiclpmInvariance,
   type RiclpmOutcomeOn,
   type RiclpmPredictorOn,
   type RiclpmResult,
@@ -63,6 +64,9 @@ export interface RiclpmOptions {
   outcomeOn?: RiclpmOutcomeOn;
   group?: string;
   groupEqual?: boolean;
+  /** Several indicators per wave (Extension 3): x and y list them wave by wave. */
+  indicators?: number;
+  invariance?: RiclpmInvariance;
 }
 export interface GmmOptions {
   format: 'wide' | 'long';
@@ -387,6 +391,11 @@ function RiclpmView({ r, input }: { r: RiclpmResult; input: RiclpmInput }) {
     Iy: `Intercept of ${yName}`,
     Sy: `Slope of ${yName}`,
   };
+  const k = r.indicators ?? 1;
+  for (let j = 1; j <= k && k > 1; j++) {
+    factorName[`RIx${j}`] = `RIx, indicator ${j}`;
+    factorName[`RIy${j}`] = `RIy, indicator ${j}`;
+  }
   const isFactor = (s: string) => s in factorName;
   const between = r.estimates.filter(
     (e) => e.op === '~~' && isFactor(e.lhs) && isFactor(e.rhs) && e.se !== null,
@@ -475,6 +484,24 @@ function RiclpmView({ r, input }: { r: RiclpmResult; input: RiclpmInput }) {
               ? 'Predicted from every wave’s within-person part: what the temporary deviations from each person’s own mean say about the outcome.'
               : 'Predicted from the random intercepts: from the stable between-person part only.'
           }
+        />
+      )}
+      {(r.steps ?? []).length > 0 && (
+        <Table
+          title="Measurement invariance over time"
+          file="riclpm-invariance"
+          columns={['Model', 'χ²', 'df', 'CFI', 'RMSEA', 'Δχ²', 'Δdf', 'p']}
+          rows={(r.steps ?? []).map((t) => [
+            c(`${t.label}${t.level === r.invariance ? ' (shown)' : ''}`),
+            c(t.fit.chisq ?? null),
+            c(t.fit.df ?? null, '', 0),
+            c(t.fit.cfi ?? null),
+            c(t.fit.rmsea ?? null),
+            c(t.chisqDiff ?? null),
+            c(t.dfDiff ?? null, '', 0),
+            pCell(t.p ?? null),
+          ])}
+          note="Each step compared with the one before by a χ² difference test (Mulder & Hamaker, 2021, Extension 3). A non-significant difference: the step’s constraints are tenable. Weak invariance lets individual differences be compared over time; strong, also the means."
         />
       )}
       {(r.tests ?? []).length > 0 && (
@@ -903,42 +930,94 @@ function RiclpmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Ricl
   if (!columns.length)
     return <div className="empty-results">Import raw data with repeated measures first.</div>;
   const l = lavaanOf(ctx);
+  const k = o.indicators ?? 1;
   return (
     <fieldset className="card-options" disabled={disabled}>
+      <div className="field">
+        <label htmlFor="riclpm-k">Indicators per wave</label>
+        <input
+          id="riclpm-k"
+          className="input num"
+          type="number"
+          min={1}
+          max={10}
+          value={o.indicators ?? 1}
+          onChange={(e) => {
+            const k = Math.max(1, Math.min(10, Math.round(Number(e.target.value)) || 1));
+            set(
+              k === 1
+                ? { ...o, indicators: undefined, invariance: undefined }
+                : {
+                    x: o.x,
+                    y: o.y,
+                    equal: o.equal,
+                    indicators: k,
+                    invariance: o.invariance ?? 'strong',
+                  },
+            );
+          }}
+        />
+        <div className="hint">
+          More than one: a factor per wave, a random intercept per indicator, and the steps of
+          measurement invariance over time (Mulder & Hamaker 2021, Extension 3).
+        </div>
+      </div>
       <OrderedPicker
-        label="Variable X at each wave"
+        label={
+          k > 1 ? `X: its ${k} indicators at each wave, wave by wave` : 'Variable X at each wave'
+        }
         hint={IN_TIME_ORDER}
         columns={columns.filter((n) => !o.y.includes(n))}
         value={o.x}
         onChange={(x) => set({ ...o, x })}
       />
       <OrderedPicker
-        label="Variable Y at the same waves"
+        label={
+          k > 1
+            ? `Y: its ${k} indicators at the same waves, wave by wave`
+            : 'Variable Y at the same waves'
+        }
         hint={IN_TIME_ORDER}
         columns={columns.filter((n) => !o.x.includes(n))}
         value={o.y}
         onChange={(y) => set({ ...o, y })}
       />
-      <Choice
-        label="Between persons"
-        value={o.between ?? 'intercepts'}
-        onChange={(between) =>
-          set(
-            between === 'intercepts'
-              ? { ...o, between: undefined }
-              : { x: o.x, y: o.y, equal: o.equal, between },
-          )
-        }
-        options={[
-          ['intercepts', 'Random intercepts (RI-CLPM)'],
-          ['growth', 'Linear growth (LCM-SR)'],
-        ]}
-        hint={
-          (o.between ?? 'intercepts') === 'growth'
-            ? 'Each person’s own linear trajectory on both variables, the lagged effects among the deviations from it (Curran et al. 2014); compared with the RI-CLPM. Equally spaced waves, four or more.'
-            : 'Each person’s own mean on both variables, the lagged effects among the deviations from it (Hamaker et al. 2015); compared with the traditional CLPM.'
-        }
-      />
+      {k > 1 && (
+        <Choice
+          label="Report the model with"
+          value={o.invariance ?? 'strong'}
+          onChange={(invariance) => set({ ...o, invariance })}
+          options={[
+            ['configural', 'Configural invariance'],
+            ['weak', 'Weak: loadings equal over waves'],
+            ['strong', 'Strong: and intercepts equal'],
+            ['latent', 'Strong, random intercepts at the latent level'],
+          ]}
+          hint="Every step is fitted and each compared with the one before; this one’s estimates are shown."
+        />
+      )}
+      {k === 1 && (
+        <Choice
+          label="Between persons"
+          value={o.between ?? 'intercepts'}
+          onChange={(between) =>
+            set(
+              between === 'intercepts'
+                ? { ...o, between: undefined }
+                : { x: o.x, y: o.y, equal: o.equal, between },
+            )
+          }
+          options={[
+            ['intercepts', 'Random intercepts (RI-CLPM)'],
+            ['growth', 'Linear growth (LCM-SR)'],
+          ]}
+          hint={
+            (o.between ?? 'intercepts') === 'growth'
+              ? 'Each person’s own linear trajectory on both variables, the lagged effects among the deviations from it (Curran et al. 2014); compared with the RI-CLPM. Equally spaced waves, four or more.'
+              : 'Each person’s own mean on both variables, the lagged effects among the deviations from it (Hamaker et al. 2015); compared with the traditional CLPM.'
+          }
+        />
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -953,7 +1032,7 @@ function RiclpmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Ricl
           </span>
         </span>
       </label>
-      {(o.between ?? 'intercepts') === 'intercepts' && (
+      {(o.between ?? 'intercepts') === 'intercepts' && k === 1 && (
         <>
           <OrderedPicker
             label="Time-invariant predictors (optional)"
@@ -1350,6 +1429,20 @@ export const riclpmAnalysis: AnalysisType<RiclpmOptions, WithInput<RiclpmResult,
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
     const o: RiclpmOptions = { x: names(raw.x), y: names(raw.y), equal: flag(raw.equal) };
+    const k =
+      typeof raw.indicators === 'number'
+        ? Math.max(1, Math.min(10, Math.round(raw.indicators)))
+        : 1;
+    if (k > 1)
+      return {
+        ...o,
+        indicators: k,
+        invariance: oneOf(
+          raw.invariance,
+          ['configural', 'weak', 'strong', 'latent'] as const,
+          'strong',
+        ),
+      };
     if (oneOf(raw.between, ['intercepts', 'growth'], 'intercepts') === 'growth')
       return { ...o, between: 'growth' };
     const predictors = names(raw.predictors);
@@ -1378,6 +1471,13 @@ export const riclpmAnalysis: AnalysisType<RiclpmOptions, WithInput<RiclpmResult,
   Options: RiclpmOptionsForm,
   View: ({ result }) => <RiclpmView r={result} input={result.input} />,
   blocked: (o, ctx) => {
+    const k = o.indicators ?? 1;
+    if (k > 1) {
+      if (o.x.length % k !== 0 || o.x.length < 3 * k)
+        return `Choose X’s ${k} indicators at three or more waves, wave by wave.`;
+      if (o.y.length !== o.x.length) return 'Choose Y’s indicators at the same waves as X’s.';
+      return missingColumns(ctx, [...o.x, ...o.y], 'The RI-CLPM');
+    }
     if (o.x.length < 3) return 'Choose X at three or more waves.';
     if (o.x.length !== o.y.length) return 'Choose Y at the same number of waves as X.';
     if (o.between === 'growth' && o.x.length < 4)
@@ -1404,7 +1504,7 @@ export const riclpmAnalysis: AnalysisType<RiclpmOptions, WithInput<RiclpmResult,
     (await import('../rengine/longitudinal')).riclpmScriptR(rawData(ctx)!, riclpmInput(o, ctx)),
   summary: (o) =>
     [
-      `${o.x.length} waves`,
+      `${o.x.length / (o.indicators ?? 1)} waves`,
       o.between === 'growth' ? 'linear growth (LCM-SR)' : '',
       o.equal ? 'equal lagged effects' : '',
       o.predictors?.length
@@ -1412,6 +1512,9 @@ export const riclpmAnalysis: AnalysisType<RiclpmOptions, WithInput<RiclpmResult,
         : '',
       o.outcomes?.length ? `${o.outcomes.length} outcome${o.outcomes.length > 1 ? 's' : ''}` : '',
       o.group ? `groups by ${o.group}${o.groupEqual ? ', lagged effects equal' : ''}` : '',
+      (o.indicators ?? 1) > 1
+        ? `${o.indicators} indicators per wave, ${o.invariance ?? 'strong'} invariance`
+        : '',
     ]
       .filter(Boolean)
       .join(' · '),

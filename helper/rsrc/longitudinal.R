@@ -368,8 +368,139 @@ ps_growth <- function(req_json, export = FALSE) {
 #' intercepts, and the same within-person lagged effects among the deviations from each person's own trajectory. The
 #' LCM-SR is compared with the RI-CLPM on the same data by information criteria: the RI-CLPM's free occasion means
 #' are not a restriction of the growth factors' means, so the two are not nested and no likelihood-ratio test applies.
+#' The multiple-indicator RI-CLPM (Mulder & Hamaker 2021, Extension 3): `k` indicators of X and of Y at each wave,
+#' listed wave by wave (x11, x12, …, x21, …). A random intercept per indicator, a factor per wave for the within-person
+#' part, lagged effects among those factors. `invariance`: the model whose estimates are reported, one of the steps
+#' configural (loadings free over waves), weak (loadings equal), strong (and the indicators' intercepts equal, the
+#' factors' means free from wave 2) and latent (strong, with one random intercept per variable at the latent level:
+#' the indicator-specific intercepts loading on it with the within-person loadings). Every step is fitted and each
+#' compared with the one before.
+ps_riclpm_mi <- function(req, export, k) {
+  xs <- unlist(req$x)
+  ys <- unlist(req$y)
+  if (length(xs) %% k != 0 || length(ys) != length(xs)) {
+    stop(sprintf("Give X and Y with %d indicators at each wave, wave by wave.", k))
+  }
+  T <- length(xs) %/% k
+  if (T < 3) stop("The RI-CLPM needs both variables at the same three or more waves.")
+  if (!identical(req$between %||% "intercepts", "intercepts") || length(unlist(req$predictors)) ||
+    length(unlist(req$outcomes)) || !is.null(req$group)) {
+    stop("Several indicators per wave are for the RI-CLPM alone: no linear growth, predictors, outcomes or groups.")
+  }
+  level <- req$invariance %||% "strong"
+  levels <- c("configural", "weak", "strong", "latent")
+  if (!level %in% levels) stop("Invalid invariance level in the request.")
+  if (anyDuplicated(c(xs, ys))) stop("A column can play only one role: repeated measure, predictor, outcome or group.")
+  fr <- ps_long_frame(req, c(xs, ys))
+  o <- ps_long_options(req)
+  x <- matrix(unname(fr$v[xs]), nrow = k) # (row j: indicator j, column t: wave t)
+  y <- matrix(unname(fr$v[ys]), nrow = k)
+  equal <- isTRUE(req$equal)
+  spec <- function(step) {
+    eqload <- step != "configural"
+    strong <- step %in% c("strong", "latent")
+    load <- function(v, t, lab) {
+      paste0(if (eqload) paste0(lab, 1:k, "*") else "", v[, t], collapse = " + ")
+    }
+    lag <- function(par, t) if (equal) paste0(par, "*") else ""
+    c(
+      "# Between: a random intercept for each indicator",
+      sprintf("RIx%d =~ %s", 1:k, apply(x, 1, function(r) paste0("1*", r, collapse = " + "))),
+      sprintf("RIy%d =~ %s", 1:k, apply(y, 1, function(r) paste0("1*", r, collapse = " + "))),
+      if (step == "latent") c(
+        "# One random intercept per variable at the latent level, with the within-person loadings",
+        sprintf("RIx =~ %s", paste0("lx", 1:k, "*RIx", 1:k, collapse = " + ")),
+        sprintf("RIy =~ %s", paste0("ly", 1:k, "*RIy", 1:k, collapse = " + ")),
+        "RIx ~~ RIx", "RIy ~~ RIy", "RIx ~~ RIy",
+        sprintf("RIx%d ~~ 0*RIx%d", 1:k, 1:k), sprintf("RIy%d ~~ 0*RIy%d", 1:k, 1:k)
+      ),
+      "# Within: a factor per wave",
+      sprintf("wx%d =~ %s", 1:T, vapply(1:T, function(t) load(x, t, "lx"), "")),
+      sprintf("wy%d =~ %s", 1:T, vapply(1:T, function(t) load(y, t, "ly"), "")),
+      if (strong) c(
+        "# Strong invariance: each indicator intercept equal over waves, the factor means free from wave 2",
+        sprintf("%s ~ ix%d*1", apply(x, 1, paste, collapse = " + "), 1:k),
+        sprintf("%s ~ iy%d*1", apply(y, 1, paste, collapse = " + "), 1:k),
+        sprintf("%s ~ 1", paste(c(sprintf("wx%d", 2:T), sprintf("wy%d", 2:T)), collapse = " + "))
+      ),
+      sprintf("wx%d ~ %swx%d + %swy%d", 2:T, lag("a"), 1:(T - 1), lag("b"), 1:(T - 1)),
+      sprintf("wy%d ~ %swx%d + %swy%d", 2:T, lag("c"), 1:(T - 1), lag("d"), 1:(T - 1)),
+      sprintf("wx%d ~~ wy%d", 1:T, 1:T),
+      sprintf(
+        "%s ~~ 0*wx1 + 0*wy1",
+        paste(c(if (step == "latent") c("RIx", "RIy"), sprintf("RIx%d", 1:k), sprintf("RIy%d", 1:k)), collapse = " + ")
+      )
+    )
+  }
+  call <- function(name, model) {
+    sprintf(
+      "%s <- cfa(%s, data = data, meanstructure = TRUE, estimator = \"%s\"%s%s)",
+      name, model, o$est, ps_lavaan_missing(req$missing), o$extra
+    )
+  }
+  labels <- c(
+    configural = "Configural: loadings free over waves",
+    weak = "Weak: loadings equal over waves",
+    strong = "Strong: and intercepts equal over waves",
+    latent = "Strong, one random intercept per variable at the latent level"
+  )
+  body <- c(
+    "suppressPackageStartupMessages(library(lavaan))",
+    if (!o$fiml) ps_cb_missing_code(req$missing),
+    "# The multiple-indicator RI-CLPM (Mulder & Hamaker 2021, Extension 3), fitted at each step of measurement",
+    "# invariance over time; each step is nested in the one before.",
+    unlist(lapply(levels, function(l) c(sprintf("%s <- '", l), paste0("  ", spec(l)), "'"))),
+    vapply(levels, function(l) call(paste0("fit_", l), l), ""),
+    ps_converged_code(sprintf("list(%s)", paste(sprintf("`%s` = fit_%s", levels, levels), collapse = ", "))),
+    sprintf("fit <- fit_%s", level),
+    sprintf("test_%s <- lavTestLRT(fit_%s, fit_%s)", levels[-1], levels[-4], levels[-1])
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    return(ps_script(
+      "Multiple-indicator RI-CLPM (lavaan)", "lavaan", inputs, body,
+      c("summary(fit, fit.measures = TRUE, standardized = TRUE)", sprintf("test_%s", levels[-1]))
+    ))
+  }
+  env <- ps_run(body, inputs)
+  lvs <- c(
+    if (level == "latent") c("RIx", "RIy"), sprintf("RIx%d", 1:k), sprintf("RIy%d", 1:k),
+    sprintf("wx%d", 1:T), sprintf("wy%d", 1:T)
+  )
+  steps <- lapply(seq_along(levels), function(i) {
+    l <- levels[i]
+    t <- if (i > 1) env[[paste0("test_", l)]]
+    c(
+      list(level = l, label = unname(labels[l]), fit = ps_long_fit(env[[paste0("fit_", l)]])),
+      if (!is.null(t)) list(
+        chisqDiff = unname(t[["Chisq diff"]][2]),
+        dfDiff = unname(t[["Df diff"]][2]),
+        p = unname(t[["Pr(>Chisq)"]][2])
+      )
+    )
+  })
+  ps_json(list(
+    n = lavaan::lavInspect(env$fit, "nobs"),
+    waves = T,
+    indicators = k,
+    invariance = level,
+    equal = equal,
+    between = "intercepts",
+    fit = ps_long_fit(env$fit),
+    steps = steps,
+    estimates = ps_long_estimates(env$fit, fr$back, lvs),
+    warnings = env$.warnings,
+    engine = ps_engine("lavaan")
+  ))
+}
+
 ps_riclpm <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
+  k <- req$indicators %||% 1
+  if (!is.numeric(k) || length(k) != 1 || k != round(k) || k < 1 || k > 10) {
+    stop("Invalid number of indicators per wave in the request.")
+  }
+  if (k > 1) return(ps_riclpm_mi(req, export, as.integer(k)))
   xs <- unlist(req$x)
   ys <- unlist(req$y)
   T <- length(xs)

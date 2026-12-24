@@ -2713,7 +2713,7 @@ export const VERIFIED: Record<string, Tick> = {
     verified: [
       {
         citation:
-          'Mulder & Hamaker (2021), Structural Equation Modeling 28, 638–648, on the paper’s simulated data: the basic RI-CLPM χ²(21) = 25.81, the twelve standardised lagged effects and the random intercepts’ correlation .59; equal over time χ²(33) = 90.97, Δχ²(12) = 65.16; Extension 1, a time-invariant predictor’s effects equal over waves Δχ²(8) = 8.91, p = .350, on the random intercepts .27 and .24; Extension 2, two groups χ²(42) = 45.64, lagged effects equal across them χ²(58) = 54.80, Δχ²(16) = 9.162, p = .907. The time-invariant outcome (not printed) against the tutorial’s lavaan code',
+          'Mulder & Hamaker (2021), Structural Equation Modeling 28, 638–648, on the paper’s simulated data: the basic RI-CLPM χ²(21) = 25.81, the twelve standardised lagged effects and the random intercepts’ correlation .59; equal over time χ²(33) = 90.97, Δχ²(12) = 65.16; Extension 1, a time-invariant predictor’s effects equal over waves Δχ²(8) = 8.91, p = .350, on the random intercepts .27 and .24; Extension 2, two groups χ²(42) = 45.64, lagged effects equal across them χ²(58) = 54.80, Δχ²(16) = 9.162, p = .907; Extension 3, three indicators per wave, weak invariance Δχ²(16) = 10.12, p = .861, strong Δχ²(16) = 21.64, p = .155, random intercepts at the latent level Δχ²(18) = 17.23, p = .508. The time-invariant outcome (not printed) against the tutorial’s lavaan code',
         test: 'src/rengine/mulderHamaker2021.webr.test.ts',
       },
     ],

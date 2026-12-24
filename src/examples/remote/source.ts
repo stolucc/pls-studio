@@ -148,8 +148,24 @@ export const RICLPM_MG_DATA: RemoteData = {
   page: 'https://github.com/JeroenDMulder/RI-CLPM',
 };
 
+/** Extension 3: three indicators of X and of Y at each of five waves (x11, x12, x13, x21, …). */
+export const RICLPM_MI_DATA: RemoteData = {
+  kind: 'url',
+  url: `${RICLPM_REPO}RICLPM-MI.dat`,
+  names: [1, 2, 3, 4, 5]
+    .flatMap((t) => [1, 2, 3].map((j) => `x${t}${j}`))
+    .concat([1, 2, 3, 4, 5].flatMap((t) => [1, 2, 3].map((j) => `y${t}${j}`))),
+  file: 'riclpm/RICLPM-MI.csv',
+  page: 'https://github.com/JeroenDMulder/RI-CLPM',
+};
+
 /** Every remote source that is not an Mplus example (those the cache script finds as mplusData('...') in src/examples). */
-export const URL_SOURCES: RemoteData[] = [RICLPM_DATA, RICLPM_Z_DATA, RICLPM_MG_DATA];
+export const URL_SOURCES: RemoteData[] = [
+  RICLPM_DATA,
+  RICLPM_Z_DATA,
+  RICLPM_MG_DATA,
+  RICLPM_MI_DATA,
+];
 
 /**
  * Burgoyne, Hambrick & Altmann (2019), placekeeping ability and fluid intelligence: OSF project ndquz states no
