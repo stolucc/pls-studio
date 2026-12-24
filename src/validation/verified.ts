@@ -2213,6 +2213,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, chapter 9 (hormone data, Tables 9.1–9.3): least-squares fits 34.17, −.0574 (se .87, .0045) and with lots 32.13/36.11/35.60, −.0601; bootstrapping pairs (B = 800) se .77, .0045 (eq. 9.33) within Monte Carlo error; resampling residuals reaches the ideal se-hat with divisor n, .83, .0043 (eq. 9.30) (added 2026-12-24)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Cases resampled (pairs, the default; valid without assuming the model’s errors, Efron & Tibshirani §9.5) or residuals resampled with the predictors fixed (§9.4); percentile and BCa intervals.',
+  },
   'meta:bias:egger:lm': {
     verified: [
       {

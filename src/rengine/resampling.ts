@@ -18,6 +18,11 @@ export interface ResamplingOptions {
    * Carlo resamples: small samples, t-test card only. Absent: Monte Carlo.
    */
   exact?: boolean;
+  /**
+   * Regression card: resample the residuals (the predictors held fixed, y* = fitted + resampled residual; Efron &
+   * Tibshirani 1993, §9.4) instead of the cases (pairs, §9.5). Absent: cases.
+   */
+  residuals?: boolean;
 }
 export const RESAMPLING_DEFAULTS: ResamplingOptions = {
   trimmed: false,

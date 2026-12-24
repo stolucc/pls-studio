@@ -379,6 +379,15 @@ describe('every card option reaches R', () => {
     ],
     ['negbin', { outcome: 'ycount', family: 'negbin', link: 'log' }, [{ se: 'HC0' }]],
     [
+      'gaussian bootstrap',
+      { resampling: { ...RESAMPLING_DEFAULTS, bootstrap: true, resamples: 200 }, seed: 7 },
+      [
+        {
+          resampling: { ...RESAMPLING_DEFAULTS, bootstrap: true, resamples: 200, residuals: true },
+        },
+      ],
+    ],
+    [
       'gamma',
       { outcome: 'yg', family: 'gamma', link: 'inverse' },
       [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],

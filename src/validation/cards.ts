@@ -444,8 +444,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch4-collinearity'],
   },
   'regression:bootstrap': {
-    title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
-    features: ['rengine/robust::bootstrap intervals of the coefficients'],
+    title:
+      'Bootstrap intervals of linear regression coefficients (boot, cases or residuals resampled)',
+    features: [
+      'rengine/robust::bootstrap intervals of the coefficients',
+      'rengine/efronTibshirani::chapter 9',
+    ],
   },
   'regression:gaussian': {
     title: 'Linear (OLS)',

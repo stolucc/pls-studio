@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { cite, near } from '../validation/record';
 import type { ResamplingOptions } from './resampling';
+import { regressionR } from './regression';
 import { correlationR, ttestR, type TTestInput } from './tests';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -130,5 +131,90 @@ describe('Efron & Tibshirani (1993): bootstrap of the law school correlation (Ta
     // Table 6.1's estimates settle between .131 and .133 from B = 800 on; the card's 20,000 resamples have a Monte
     // Carlo SD of about .001 for the SE, the book's 3200 about .002: 3 SD of both ≈ .007.
     near('bootstrap SE (Table 6.1, B = 3200)', b.se, 0.132, 0.007, { monteCarlo: true });
+  }, 600_000);
+});
+
+// Chapter 9: the hormone data (Table 9.1), amount of hormone left in 27 devices after hrs of wear, three lots.
+// Tables 9.2 and 9.3 print the least-squares fits with both standard errors (divisor n and n − p); bootstrapping
+// pairs (the cases) with B = 800 gave 0.77 and 0.0045 (eq. 9.33). Resampling the residuals has the ideal standard
+// error se-hat with divisor n (eq. 9.30: 0.83 and 0.0043), which 20,000 resamples reach within their Monte Carlo
+// error; the book's pairs values are its own 800 draws, so they are matched within theirs (about 3%).
+const HRS = [
+  99, 152, 293, 155, 196, 53, 184, 171, 52, 376, 385, 402, 29, 76, 296, 151, 177, 209, 119, 188,
+  115, 88, 58, 49, 150, 107, 125,
+];
+const AMOUNT = [
+  25.8, 20.5, 14.3, 23.2, 20.6, 31.1, 20.9, 20.9, 30.4, 16.3, 11.6, 11.8, 32.5, 32.0, 18.0, 24.1,
+  26.5, 25.8, 28.8, 22.0, 29.7, 28.9, 32.8, 32.5, 25.4, 31.7, 28.5,
+];
+const hormone: Dataset = {
+  names: ['hrs', 'amount', 'lot'],
+  cols: [
+    Float64Array.from(HRS),
+    Float64Array.from(AMOUNT),
+    Float64Array.from(HRS, (_, i) => Math.floor(i / 9) + 1),
+  ],
+  categories: { lot: ['A', 'B', 'C'] },
+};
+const hormoneFit = (predictors: string[], resampling?: ResamplingOptions) =>
+  regressionR(hormone, {
+    outcome: 'amount',
+    predictors,
+    categorical: predictors.includes('lot') ? ['lot'] : [],
+    interactions: [],
+    family: 'gaussian',
+    link: 'logit',
+    trials: '',
+    weights: '',
+    se: 'model',
+    cluster: '',
+    confidence: 0.95,
+    ...(resampling ? { resampling, seed: 1993 } : {}),
+  });
+
+describe('Efron & Tibshirani (1993), chapter 9: bootstrapping the hormone regression', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Efron, B., & Tibshirani, R. J. (1993). An Introduction to the Bootstrap, chapter 9 (the hormone data, Tables 9.1–9.3, eqs. 9.30 and 9.33)',
+      url: 'https://doi.org/10.1201/9780429246593',
+    }),
+  );
+
+  it('Tables 9.2 and 9.3: the least-squares fits', async () => {
+    const r = await hormoneFit(['hrs']);
+    const [b0, b1] = r.coefficients;
+    near('β0', b0.est, 34.17, 0.005);
+    near('β1', b1.est, -0.0574, 0.00005);
+    near('se β0 (n − p)', b0.se, 0.87, 0.005);
+    near('se β1 (n − p)', b1.se, 0.0045, 0.00005);
+    const lots = await hormoneFit(['hrs', 'lot']);
+    const at = (t: string) => lots.coefficients.find((c) => c.term === t)!;
+    const a = at('(Intercept)').est;
+    near('β_A', a, 32.13, 0.005);
+    near('β_B', a + lots.coefficients.find((c) => /lot.*B/.test(c.term))!.est, 36.11, 0.005);
+    near('β_C', a + lots.coefficients.find((c) => /lot.*C/.test(c.term))!.est, 35.6, 0.005);
+    near('β1 with lots', at('hrs').est, -0.0601, 0.00005);
+    near('se β1 with lots (n − p)', at('hrs').se, 0.0035, 0.00005);
+  }, 600_000);
+
+  it('bootstrapping pairs (eq. 9.33) and residuals (eq. 9.30)', async () => {
+    const pairs = await hormoneFit(['hrs'], RESAMPLING);
+    near('pairs: se β0', pairs.bootstrap!.rows[0].se, 0.77, 0.04);
+    near('pairs: se β1', pairs.bootstrap!.rows[1].se, 0.0045, 0.0003);
+    const res = await hormoneFit(['hrs'], { ...RESAMPLING, residuals: true });
+    // eq. 9.30: the ideal bootstrap SE is se-hat with the divisor n, sqrt((n − p)/n) times the usual one
+    const shrink = Math.sqrt(25 / 27);
+    const usual = (await hormoneFit(['hrs'])).coefficients;
+    near('residuals: se β0', res.bootstrap!.rows[0].se, usual[0].se * shrink, 0.012);
+    near('residuals: se β1', res.bootstrap!.rows[1].se, usual[1].se * shrink, 0.00007);
+    near('residuals: se β0 as printed', res.bootstrap!.rows[0].se, 0.83, 0.015);
+    // (the pairs and residual SEs differ here by more than either's Monte Carlo error)
+    near(
+      'residuals vs pairs differ',
+      res.bootstrap!.rows[0].se - pairs.bootstrap!.rows[0].se,
+      0.09,
+      0.03,
+    );
   }, 600_000);
 });

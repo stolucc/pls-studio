@@ -715,7 +715,8 @@ function RegressionOptionsForm({
           set={(r) => set(withResampling(o, r))}
           offer={['bootstrap']}
           labels={{ bootstrap: 'Bootstrap intervals of the coefficients' }}
-          hint="The cases resampled and the model refitted each time (boot); percentile and BCa intervals."
+          residualsOption
+          hint="The model refitted on each resample (boot); percentile and BCa intervals. Cases: the rows resampled, valid without assuming the model's errors (Efron & Tibshirani 1993, §9.5). Residuals: the fitted values plus resampled residuals, the predictors fixed (§9.4)."
         />
       )}
     </fieldset>
@@ -1183,7 +1184,12 @@ function RegressionView({
           file="regression-bootstrap"
           columns={['Term', ...bootColumns(r.input.confidence).slice(1)]}
           rows={r.bootstrap.rows.map((b) => bootRow(b.term, b))}
-          note={resampleNote(r.bootstrap, 'boot, cases resampled and the model refitted')}
+          note={resampleNote(
+            r.bootstrap,
+            r.bootstrap.residuals
+              ? 'boot, residuals resampled onto the fitted values, the predictors fixed, and the model refitted'
+              : 'boot, cases resampled and the model refitted',
+          )}
         />
       )}
       {zero.length > 0 && (

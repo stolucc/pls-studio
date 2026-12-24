@@ -31,6 +31,8 @@ ps_rs_options <- function(req, allow) {
   }
   # The permutation p-value by enumerating every arrangement instead of Monte Carlo (t-test card only).
   out$exact <- out$permutation && isTRUE(o[["exact", exact = TRUE]]) && "exact" %in% allow
+  # Regression: resample the residuals instead of the cases (Efron & Tibshirani 1993, sec. 9.4).
+  out$residuals <- out$bootstrap && isTRUE(o[["residuals", exact = TRUE]]) && "residuals" %in% allow
   trim <- ps_number(o$trim %||% 0.2, "trimming proportion")
   if (trim < 0 || trim >= 0.5) stop("The trimming proportion must be at least 0 and below 0.5.")
   resamples <- ps_number(o$resamples %||% 5000, "number of resamples")
@@ -347,18 +349,39 @@ ps_rs_cor_lines <- function(o, method, conf, alt = "two.sided") {
 
 #' Script lines of the regression card's bootstrap: every coefficient of the linear model
 #' `fml` refitted on resampled cases (percentile and BCa intervals).
-ps_rs_regression_lines <- function(o, fml, conf) {
+ps_rs_regression_lines <- function(o, fml, conf, yv = NULL) {
   if (is.null(o) || !o$bootstrap) {
     return(character(0))
   }
+  residuals <- isTRUE(o$residuals) && !is.null(yv)
   c(
-    sprintf("# Bootstrap intervals of the coefficients (%d resamples of the cases; percentile and BCa)", o$resamples),
+    sprintf(
+      "# Bootstrap intervals of the coefficients (%d resamples of the %s; percentile and BCa)",
+      o$resamples, if (residuals) "residuals, the predictors fixed" else "cases"
+    ),
     sprintf("set.seed(%d)", o$seed),
+    if (residuals) {
+      c(
+        "# (Efron & Tibshirani 1993, sec. 9.4: y* = fitted value + a residual drawn with replacement, refitted on the",
+        "# same predictors; the rows the model used)",
+        sprintf("fit0 <- lm(%s, data = data)", fml),
+        "data <- data[rownames(model.frame(fit0)), , drop = FALSE]",
+        "fitted0 <- fitted(fit0)",
+        "resid0 <- residuals(fit0)"
+      )
+    },
     "# (a resample without some level of a categorical predictor has no coefficient for it: NA there, so every",
     "# resample returns the full model's coefficients in their order; boot.ci uses the resamples that have it)",
     sprintf("full_terms <- names(coef(lm(%s, data = data)))", fml),
     "boot_coef <- function(d, i) {",
-    sprintf("  b <- coef(lm(%s, data = d[i, ]))", fml),
+    if (residuals) {
+      c(
+        sprintf("  d$%s <- fitted0 + resid0[i]", yv),
+        sprintf("  b <- coef(lm(%s, data = d))", fml)
+      )
+    } else {
+      sprintf("  b <- coef(lm(%s, data = d[i, ]))", fml)
+    },
     "  unname(b[full_terms])",
     "}",
     sprintf("bt <- boot::boot(data, boot_coef, R = %d)", o$resamples),
