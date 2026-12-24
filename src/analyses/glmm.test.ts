@@ -182,7 +182,13 @@ describe('the GLMM card', () => {
     expect(glmm.blocked(wide, ctx)).toContain('correlated');
   });
   it('lme4’s glmer: quadrature points kept from 2 to 25, sent only to glmer, refused with random slopes', () => {
-    const raw = { outcome: 'y', cluster: 'g', predictors: ['x'], family: 'binomial', engine: 'glmer' };
+    const raw = {
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x'],
+      family: 'binomial',
+      engine: 'glmer',
+    };
     expect(glmm.parseOptions(raw)).not.toHaveProperty('glmerPoints');
     const o5 = glmm.parseOptions({ ...raw, glmerPoints: 5 })!;
     expect(o5.glmerPoints).toBe(5);
@@ -193,9 +199,9 @@ describe('the GLMM card', () => {
       'glmerPoints',
     );
     // other engines never get it
-    expect(
-      glmm.parseOptions({ ...raw, engine: undefined, glmerPoints: 5 }),
-    ).not.toHaveProperty('glmerPoints');
+    expect(glmm.parseOptions({ ...raw, engine: undefined, glmerPoints: 5 })).not.toHaveProperty(
+      'glmerPoints',
+    );
     expect(glmm.blocked({ ...o5, slopes: ['x'] }, ctx)).toMatch(/random intercept only/);
     expect(glmm.blocked({ ...o5, slopes: [] }, ctx)).toBeNull();
     // the points are part of the card's fingerprint

@@ -77,7 +77,7 @@ describe('SAS PROC NLMIXED: logistic-normal model with binomial data (Beitler & 
   it('equals glmer(nAGQ = 5) called directly, and both engines agree on the maximum with many points', async () => {
     const r = await glmmR(infection, input({ engine: 'glmer', glmerPoints: 5 }));
     const direct = JSON.parse(
-      await withR(['lme4'], {}, async (webR) =>
+      await withR(['jsonlite', 'lme4'], {}, async (webR) =>
         webR.evalRString(`
           suppressPackageStartupMessages(library(lme4))
           d <- data.frame(clinic = rep(1:8, each = 2), t = rep(c(1, 0), 8),
@@ -91,7 +91,8 @@ describe('SAS PROC NLMIXED: logistic-normal model with binomial data (Beitler & 
     near('logLik', r.logLik, direct.ll, 1e-8);
     r.fixed.forEach((c, i) => {
       near(`${c.term}`, c.est, direct.b[i], 1e-7);
-      near(`SE ${c.term}`, c.se, direct.se[i], 1e-7);
+      // the direct call runs in browser R; under PS_NATIVE_R the card runs in desktop R, whose SEs differ in the 7th digit
+      near(`SE ${c.term}`, c.se, direct.se[i], 1e-6);
     });
     near('σ²u', r.random.find((x) => !x.b && !x.zeroA)!.est, direct.v, 1e-7);
     // the converged maximum (NLMIXED's 5 points stop 0.003 short of it): GLMMadaptive with 21 points and glmer
