@@ -53,7 +53,7 @@ export interface AlignedFactor {
   rbar: { lambda: number; nu: number };
   fopt: number;
   converged: boolean;
-  /** The first group's SD fixed at 1 (sirt's choice for few groups); otherwise the product of the SDs is 1. */
+  /** How the scale is set (sirt's documented rule): the first group's SD fixed at 1 for up to 6 groups; otherwise the product of the SDs is 1. */
   fixed: boolean;
   lambdaConstraints: AlignConstraints;
   nuConstraints: AlignConstraints;

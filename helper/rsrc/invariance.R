@@ -91,7 +91,11 @@ ps_alignment <- function(req_json, export = FALSE) {
       o$extra
     ),
     "est <- lavInspect(fit, \"est\"); N <- lavInspect(fit, \"nobs\"); groups <- lavInspect(fit, \"group.label\")",
-    "if (length(groups) < 2) stop(\"The grouping column has one group: alignment compares two or more.\")"
+    "if (length(groups) < 2) stop(\"The grouping column has one group: alignment compares two or more.\")",
+    "# How the factor's scale is set, as ?invariance.alignment documents it: for few groups (up to 6) the first",
+    "# group's SD is fixed at 1, otherwise the product of the groups' SDs is 1. (Left at NULL, sirt 4.2 takes the",
+    "# first for any number of groups, which can run away with many groups: github.com/alexanderrobitzsch/sirt/issues/30.)",
+    "fixed <- length(groups) <= 6"
   )
   for (k in seq_along(f$fv)) {
     s <- f$fv[k]
@@ -115,7 +119,7 @@ ps_alignment <- function(req_json, export = FALSE) {
         sprintf("wgt_%s <- NULL  # every group weighted equally", s)
       },
       sprintf(
-        "align_%s <- invariance.alignment(lambda_%s, nu_%s, wgt = wgt_%s, align.pow = c(%s, %s), align.scale = c(%s, %s))",
+        "align_%s <- invariance.alignment(lambda_%s, nu_%s, wgt = wgt_%s, align.pow = c(%s, %s), align.scale = c(%s, %s), fixed = fixed)",
         s,
         s,
         s,
@@ -124,6 +128,19 @@ ps_alignment <- function(req_json, export = FALSE) {
         pow[2],
         scl[1],
         scl[2]
+      ),
+      "# sirt reports neither of these itself:",
+      sprintf(
+        "if (!isTRUE(align_%s$res_optim$converged)) warning(paste0(%s, \": the alignment optimiser stopped before converging (\", align_%s$res_optim$message, \"), so the aligned values may be off.\"))",
+        s,
+        encodeString(paste("Factor", f$names[k]), quote = '"'),
+        s
+      ),
+      sprintf(
+        "if (max(align_%s$pars$psi0) > 10 * min(align_%s$pars$psi0)) warning(paste0(%s, \": the aligned factor SDs differ more than tenfold between groups; the alignment may have degenerated.\"))",
+        s,
+        s,
+        encodeString(paste("Factor", f$names[k]), quote = '"')
       ),
       sprintf("# Approximately invariant parameters: aligned values within the tolerance of a joint value"),
       sprintf(

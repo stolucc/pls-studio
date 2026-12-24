@@ -766,7 +766,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['strucchange-gratitude-agegroup'],
     note: 'The published example (Wang, Merkle & Zeileis) and strucchange along a continuous covariate (examples/cards/scoretest).',
   },
-  alignment: ex('sirt-inv4gr-alignment'),
+  alignment: {
+    examples: ['sirt-inv4gr-alignment'],
+    features: ['rengine/alignmentSirt'],
+  },
   mnlfa: ex('mnlfa-mnlfa01-dif'),
   mnlfacont: {
     examples: ['kolbe2024-ds14-mnlfa'],

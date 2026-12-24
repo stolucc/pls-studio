@@ -267,6 +267,16 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['lavaan', 'restriktor', 'bain'],
     script('hypotheses.R', 'direct restriktor::goric, semTools::goricaSEM and bain::bain calls'),
   ),
+  'rengine/alignmentSirt': native(
+    'Alignment with sirt and more than 6 groups: the scale set as ?invariance.alignment documents it (product of the SDs 1)',
+    'CB-SEM',
+    ['sirt', 'lavaan'],
+    {
+      label:
+        'sirt::invariance.alignment(fixed = FALSE) on lavaan configural estimates, called directly in the same R session (sirt issue #30)',
+      url: 'https://github.com/alexanderrobitzsch/sirt/issues/30',
+    },
+  ),
   'rengine/apim': native(
     'Dyadic APIM: distinguishable and indistinguishable dyads, k, tests of distinguishability and equal effects, multilevel',
     'CB-SEM',
