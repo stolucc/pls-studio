@@ -181,6 +181,32 @@ describe('the GLMM card', () => {
     });
     expect(glmm.blocked(wide, ctx)).toContain('correlated');
   });
+  it('lme4’s glmer: quadrature points kept from 2 to 25, sent only to glmer, refused with random slopes', () => {
+    const raw = {
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x'],
+      family: 'binomial',
+      engine: 'glmer',
+    };
+    expect(glmm.parseOptions(raw)).not.toHaveProperty('glmerPoints');
+    const o5 = glmm.parseOptions({ ...raw, glmerPoints: 5 })!;
+    expect(o5.glmerPoints).toBe(5);
+    expect(glmmRequest(data, o5)).toMatchObject({ engine: 'glmer', glmerPoints: 5 });
+    expect(glmm.parseOptions({ ...raw, glmerPoints: 99 })!.glmerPoints).toBe(25);
+    // a saved card without the option (or with 1 point) asks for the Laplace approximation, as before
+    expect(glmmRequest(data, glmm.parseOptions({ ...raw, glmerPoints: 1 })!)).not.toHaveProperty(
+      'glmerPoints',
+    );
+    // other engines never get it
+    expect(glmm.parseOptions({ ...raw, engine: undefined, glmerPoints: 5 })).not.toHaveProperty(
+      'glmerPoints',
+    );
+    expect(glmm.blocked({ ...o5, slopes: ['x'] }, ctx)).toMatch(/random intercept only/);
+    expect(glmm.blocked({ ...o5, slopes: [] }, ctx)).toBeNull();
+    // the points are part of the card's fingerprint
+    expect(glmm.fingerprint!(o5, ctx)).not.toBe(glmm.fingerprint!({ ...o5, glmerPoints: 7 }, ctx));
+  });
   it('fits by lme4’s Laplace approximation only for binomial and Poisson outcomes in long data, without robust SEs', () => {
     const o = glmm.parseOptions({
       outcome: 'y',

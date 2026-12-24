@@ -2019,6 +2019,14 @@ describe('every card option reaches R', () => {
     const t5 = await fit({ family: 'binomial', trials: 'n5' }, withTrials);
     const t9 = await fit({ family: 'binomial', trials: 'n9' }, withTrials);
     expect(t5.fixed[0].est).not.toBeCloseTo(t9.fixed[0].est, 3);
+    // lme4's glmer: Laplace (1 point) against adaptive quadrature (5 points)
+    const g1 = await fit({ family: 'binomial', trials: 'n5', engine: 'glmer' }, withTrials);
+    const g5 = await fit(
+      { family: 'binomial', trials: 'n5', engine: 'glmer', glmerPoints: 5 },
+      withTrials,
+    );
+    expect(g5.quadrature).toBe(5);
+    expect(g5.logLik).not.toBeCloseTo(g1.logLik, 6);
     // wide data: each person's 8 occasions as columns, at times 0–7, equal the long data with those times
     const ids = col('id');
     const occ = Array.from(ids, (_, r) => r - ids.indexOf(ids[r]));

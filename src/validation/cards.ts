@@ -1662,7 +1662,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'GLMMadaptive::mixed_model(family = zi.negative.binomial()) on its vignette’s simulated data (scripts/validation/glmm.R).',
   },
-  'glmm:binomial': { title: 'Binomial', examples: ['glmmadaptive-cbpp'] },
+  'glmm:binomial': {
+    title: 'Binomial',
+    examples: ['glmmadaptive-cbpp'],
+    features: ['rengine/sasNlmixed'],
+  },
   'glmm:nbinom1': {
     title: 'Negative binomial with linear variance (nbinom1, glmmTMB)',
     features: ['rengine/glmm::the other families equal glmmTMB'],

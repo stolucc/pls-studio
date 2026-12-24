@@ -2761,20 +2761,22 @@
       }
     },
     "lme4": {
-      "version": "2.0-6",
-      "md5": "afc1ea9855ba8a887a57e9d244efebb9",
-      "license": "GPL (>= 2)",
+      "version": "2.1-0",
+      "md5": "55b108db3f3441804fc1040a9d1f1f65",
+      "vendored": true,
       "stanza": {
         "Package": "lme4",
-        "Version": "2.0-6",
+        "Version": "2.1-0",
+        "NeedsCompilation": "yes",
+        "Built": "R 4.6.0; emscripten; 2026-12-22 12:45:40 UTC; unix",
+        "Filesize": "5898014",
+        "SHA256": "9807149a53f9464df1e09ab8e63a82388c4662faa8d6d6014e189ac91b2a5c3e",
         "Depends": "R (>= 3.6), Matrix, methods, stats",
-        "Imports": "MASS, Rdpack, boot, graphics, grid, lattice, minqa (>= 1.1.15), nlme (>= 3.1-123), nloptr (>= 1.0.4), parallel, reformulas (>= 0.4.3.1), splines, utils",
         "LinkingTo": "Matrix (>= 1.5-0), Rcpp (>= 1.1.1-1.1), RcppEigen (>= 0.3.3.9.4)",
+        "Imports": "MASS, Rdpack, boot, graphics, grid, lattice, minqa (>= 1.1.15), nlme (>= 3.1-123), nloptr (>= 1.0.4), parallel, reformulas (>= 0.4.3.1), splines, utils",
         "Suggests": "DHARMa, HSAUR3, MEMSS, car, dfoptim, future.apply, gamm4, ggplot2, glmmTMB, gridExtra, knitr, merDeriv, mgcv, mlmRev, numDeriv, optimx (>= 2013.8.6), pbkrtest, performance, rmarkdown, rr2, see, semEff, statmod, testthat (>= 0.8.1), tibble",
-        "License": "GPL (>= 2)",
-        "MD5sum": "afc1ea9855ba8a887a57e9d244efebb9",
-        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-10-10 08:17:10 UTC; unix",
-        "File": "lme4_2.0-6.tgz"
+        "Path": "lme4_2.1-0.tgz?sha256=9807149a53f9464df1e09ab8e63a82388c4662faa8d6d6014e189ac91b2a5c3e&file=",
+        "MD5sum": "55b108db3f3441804fc1040a9d1f1f65"
       }
     },
     "lmerTest": {

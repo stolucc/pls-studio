@@ -186,6 +186,9 @@ const ROOTS = [
  * patch (the webR repository's build imports cubature, which does not load).
  * TMB (needed by glmmTMB, which requires TMB >= 1.9.23; the webR repository has 1.9.11): r-universe's build of
  * 1.9.27 (cran.r-universe.dev, 2026-12-10), SHA-256 as published there.
+ * lme4 2.1-0 (the webR repository has 2.0-6, whose log-likelihood and deviance leave out the normalizing constants
+ * with nAGQ > 1, fixed in 2.1-0; desktop R has 2.1-0 from CRAN): r-universe's build (cran.r-universe.dev,
+ * 2026-12-22), SHA-256 as published there.
  * Their SHA-256s are those of the files in vendor/.
  * The server caches every <name>_<version>.tgz for a year (server/src/staticCache.ts): a binary rebuilt at the same
  * version reaches browsers that cached the old file only under a new file name.

@@ -664,11 +664,32 @@ table.grid tbody tr:hover td { background: var(--surface-2); }
 .recent-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .recent-time { font-size: 11.5px; color: var(--text-3); }
-.example-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-.example-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 16px; display: grid; gap: 10px; align-content: start; }
+.example-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+/* Every card the same size, about square: the start of its text; clicking it opens the whole in the panel on the right. */
+.example-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; height: 320px; overflow: hidden; cursor: pointer; }
+.example-card:hover { border-color: var(--border-strong); }
+.example-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.example-title { border: none; background: none; padding: 0; margin: 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.example-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.example-card .example-tags { flex: none; flex-wrap: nowrap; overflow: hidden; margin: 0; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+.example-card .example-body { flex: 1 1 0; min-height: 2.6em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.example-card .example-shows { flex: none; }
+.example-shows-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.example-card .example-tags .chip { flex: none; }
+.example-detail .chip { max-width: none; }
+.example-foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: default; }
+.example-foot .btn { flex: none; }
+/* The chosen example in full: a panel on the right; on wide screens the cards make room for it. */
+.example-detail { position: fixed; top: 52px; right: 0; bottom: 0; width: min(440px, 92vw); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12); padding: 18px 20px 28px; display: grid; gap: 10px; align-content: start; z-index: 40; }
+.example-detail p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.example-detail .example-shows { margin: 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.example-detail .example-shows b { color: var(--accent-strong); font-weight: 600; }
+.example-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.example-detail-head h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.example-detail-close { flex: none; font-size: 18px; line-height: 1; padding: 4px 10px; }
+@media (min-width: 1100px) { .home.with-detail .home-body { margin-right: calc(min(440px, 92vw) + 8px); } }
 .example-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .example-card p { margin: 0; color: var(--text-2); font-size: 12.5px; line-height: 1.55; }
-.example-card .btn { justify-self: start; }
 .example-card .example-shows { margin: 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; color: var(--text-2); font-size: 12.5px; line-height: 1.55; }
 .example-card .example-shows b { color: var(--accent-strong); font-weight: 600; }
 

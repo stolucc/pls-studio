@@ -1105,17 +1105,179 @@ export function ExampleTags({ tags }: { tags: string[] }) {
   );
 }
 
+/** One example, built-in or from an R package's documentation, as the home screen shows it. */
+export interface ExampleItem {
+  id: string;
+  title: string;
+  /** The chip beside the title: the R package, or the example's first topic. */
+  chip: string;
+  tags: string[];
+  authors: string[];
+  body: string;
+  shows?: string;
+  /** The source line (package examples): its studies get DOI links. */
+  source?: string;
+  links: { label: string; url: string }[];
+  open: () => void;
+  /** Data PLS Studio does not distribute: open the example from files the person downloaded. */
+  importFiles?: () => void;
+}
+
+/** A card of the same size as every other: the start of the text; the whole of it in the details panel. */
+function ExampleCard({
+  item,
+  selected,
+  onSelect,
+  onEvidence,
+}: {
+  item: ExampleItem;
+  selected: boolean;
+  onSelect: (item: ExampleItem) => void;
+  onEvidence: (id: string) => void;
+}) {
+  return (
+    <div
+      className={`example-card${selected ? ' selected' : ''}`}
+      onClick={() => onSelect(item)}
+      title="Show the details"
+    >
+      <div className="example-top">
+        {/* (the title is the keyboard's way to the details; the whole card is the mouse's) */}
+        <button
+          className="example-title"
+          aria-expanded={selected}
+          aria-controls="example-detail"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(item);
+          }}
+        >
+          {item.title}
+        </button>
+        <span className="chip accent">{item.chip}</span>
+      </div>
+      <ExampleTags tags={item.tags} />
+      <ExampleAuthors authors={item.authors} />
+      <p className="example-body">{item.body}</p>
+      {item.shows && (
+        <p className="example-shows">
+          {/* (clipped inside the box, so no part of a fourth line shows in its padding) */}
+          <span className="example-shows-clamp">
+            <b>What it shows:</b> {item.shows}
+          </span>
+        </p>
+      )}
+      <div className="example-foot" onClick={(e) => e.stopPropagation()}>
+        <EvidenceBadge id={item.id} onOpen={onEvidence} />
+        <button className="btn" onClick={item.open}>
+          Open example
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The chosen example in full, in a panel on the right (Escape or × closes it). */
+export function ExampleDetail({
+  item,
+  onClose,
+  onEvidence,
+}: {
+  item: ExampleItem;
+  onClose: () => void;
+  onEvidence: (id: string) => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <aside id="example-detail" className="example-detail" aria-label={`Example: ${item.title}`}>
+      <div className="example-detail-head">
+        <h3>{item.title}</h3>
+        <button
+          className="btn ghost example-detail-close"
+          aria-label="Close the details"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+      <div>
+        <span className="chip accent">{item.chip}</span>
+      </div>
+      <ExampleTags tags={item.tags} />
+      <ExampleAuthors authors={item.authors} />
+      <p>{item.body}</p>
+      {item.shows && (
+        <p className="example-shows">
+          <b>What it shows:</b> {item.shows}
+        </p>
+      )}
+      {item.source && <span className="hint">{item.source}</span>}
+      <SourceLinks links={item.links} source={item.source} />
+      <div className="example-evidence">
+        <EvidenceBadge id={item.id} onOpen={onEvidence} />
+      </div>
+      <div className="example-actions">
+        <button className="btn" onClick={item.open}>
+          Open example
+        </button>
+        {item.importFiles && (
+          <button
+            className="btn ghost"
+            title="Open the example with its data files downloaded from the source yourself (for Mplus: the example’s .inp and .dat, or the chapter’s zip)"
+            onClick={item.importFiles}
+          >
+            Import downloaded files…
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** A package example as a home-screen item. */
+function packageItem(e: (typeof PACKAGE_EXAMPLES)[number]): ExampleItem {
+  return {
+    id: e.id,
+    title: e.title,
+    chip: e.package,
+    tags: exampleTags(e),
+    authors: exampleAuthors(e),
+    body: e.description,
+    shows: e.shows,
+    source: e.source,
+    links: e.links,
+    open: () => void loadPackageExample(e.id),
+    // (data PLS Studio does not distribute: downloaded on opening, or from files the person downloaded)
+    importFiles: e.data.remote
+      ? () =>
+          void pickFiles(EXAMPLE_FILES_ACCEPT).then((files) => {
+            if (files) void loadPackageExample(e.id, { files });
+          })
+      : undefined,
+  };
+}
+
 /** Examples from the R packages' documentation, filtered by the package, topic and author chosen at the top of the examples. */
 function PackageExamples({
   query,
   topic,
   pkg,
   onEvidence,
+  selected,
+  onSelect,
 }: {
   query: string;
   topic: string;
   pkg: ExamplePackage | 'all';
   onEvidence: (id: string) => void;
+  selected: string | null;
+  onSelect: (item: ExampleItem) => void;
 }) {
   const shown = PACKAGE_EXAMPLES.filter(
     (e) =>
@@ -1146,44 +1308,13 @@ function PackageExamples({
       )}
       <div className="example-grid">
         {shown.map((e) => (
-          <div key={e.id} className="example-card">
-            <div className="example-top">
-              <b>{e.title}</b>
-              <span className="chip accent">{e.package}</span>
-            </div>
-            <ExampleTags tags={exampleTags(e)} />
-            <ExampleAuthors authors={exampleAuthors(e)} />
-            <p>{e.description}</p>
-            {e.shows && (
-              <p className="example-shows">
-                <b>What it shows:</b> {e.shows}
-              </p>
-            )}
-            <span className="hint">{e.source}</span>
-            <SourceLinks links={e.links} source={e.source} />
-            <div className="example-evidence">
-              <EvidenceBadge id={e.id} onOpen={onEvidence} />
-            </div>
-            <div className="example-actions">
-              <button className="btn" onClick={() => void loadPackageExample(e.id)}>
-                Open example
-              </button>
-              {/* (data PLS Studio does not distribute: downloaded on opening, or from files the person downloaded) */}
-              {e.data.remote && (
-                <button
-                  className="btn ghost"
-                  title="Open the example with its data files downloaded from the source yourself (for Mplus: the example’s .inp and .dat, or the chapter’s zip)"
-                  onClick={() =>
-                    void pickFiles(EXAMPLE_FILES_ACCEPT).then((files) => {
-                      if (files) void loadPackageExample(e.id, { files });
-                    })
-                  }
-                >
-                  Import downloaded files…
-                </button>
-              )}
-            </div>
-          </div>
+          <ExampleCard
+            key={e.id}
+            item={packageItem(e)}
+            selected={selected === e.id}
+            onSelect={onSelect}
+            onEvidence={onEvidence}
+          />
         ))}
       </div>
     </section>
@@ -1204,6 +1335,9 @@ export function HomeScreen() {
   const [topic, setTopic] = useState('all');
   // The R package filter sits with the topics and authors; choosing a package shows that package's examples only.
   const [pkg, setPkg] = useState<ExamplePackage | 'all'>('all');
+  // The example whose details are open in the panel on the right (clicking its card again closes them).
+  const [detail, setDetail] = useState<ExampleItem | null>(null);
+  const select = (item: ExampleItem) => setDetail((d) => (d?.id === item.id ? null : item));
   const topics = useMemo(() => {
     return sortTopics([
       ...EXAMPLES.flatMap((e) => e.tags),
@@ -1252,7 +1386,7 @@ export function HomeScreen() {
     matchesQuery(query, [r.name, r.method, r.dataLabel]),
   );
   return (
-    <div className="home">
+    <div className={`home${detail ? ' with-detail' : ''}`}>
       <header className="home-head">
         <div className="brand">
           <span className="brand-mark">
@@ -1490,31 +1624,39 @@ export function HomeScreen() {
           )}
           <div className="example-grid">
             {builtins.map((e) => (
-              <div key={e.id} className="example-card">
-                <div className="example-top">
-                  <b>{e.title}</b>
-                  <span className="chip accent">{e.tags[0]}</span>
-                </div>
-                <ExampleTags tags={e.tags} />
-                <ExampleAuthors authors={e.authors} />
-                <p>{e.body}</p>
-                <p className="example-shows">
-                  <b>What it shows:</b> {e.shows}
-                </p>
-                <SourceLinks links={e.links} />
-                <div className="example-evidence">
-                  <EvidenceBadge id={e.id} onOpen={openValidation} />
-                </div>
-                <button className="btn" onClick={() => void loadSample(e.id)}>
-                  Open example
-                </button>
-              </div>
+              <ExampleCard
+                key={e.id}
+                item={{
+                  id: e.id,
+                  title: e.title,
+                  chip: e.tags[0],
+                  tags: e.tags,
+                  authors: e.authors,
+                  body: e.body,
+                  shows: e.shows,
+                  links: e.links,
+                  open: () => void loadSample(e.id),
+                }}
+                selected={detail?.id === e.id}
+                onSelect={select}
+                onEvidence={openValidation}
+              />
             ))}
           </div>
         </section>
 
-        <PackageExamples query={query} topic={topic} pkg={pkg} onEvidence={openValidation} />
+        <PackageExamples
+          query={query}
+          topic={topic}
+          pkg={pkg}
+          onEvidence={openValidation}
+          selected={detail?.id ?? null}
+          onSelect={select}
+        />
       </main>
+      {detail && (
+        <ExampleDetail item={detail} onClose={() => setDetail(null)} onEvidence={openValidation} />
+      )}
       {about && <AboutDialog onClose={() => setAbout(false)} />}
     </div>
   );
