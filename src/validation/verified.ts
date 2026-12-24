@@ -942,6 +942,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'glmm:negbin': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2), 378–400: the AICtab of the salamander models fitted by the card’s glmmTMB engine: df 8, 16, 17 and 30 of pm0 (Poisson), nbm2 (negative binomial, species × mining), nbdm2 (with a dispersion model) and zinbm3 (zero-inflated, species × mining in both parts), and their AIC differences (nbm2 0.48, nbdm2 1.99, zinbm3 6.80, pm0 330 against the best model) (added 2026-12-24)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'nbinom2 (variance μ + μ²/θ, glmmTMB and GLMMadaptive) is the card’s negative binomial; Brooks et al.’s best model, Conway–Maxwell–Poisson, and nbinom1 are not offered.',
+  },
   'glmm:zinb': {
     verified: [
       {

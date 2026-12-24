@@ -139,7 +139,7 @@ describe('the GLMM card', () => {
     expect(w).not.toHaveProperty('outcome');
     expect(glmm.fingerprint(long(), ctx)).not.toBe(glmm.fingerprint(long({ predictors: [] }), ctx));
   });
-  it('keeps interaction terms of numeric predictors and the uncorrelated option, and sends them to R', () => {
+  it('keeps interaction terms of predictors (categorical ones too) and the uncorrelated option, and sends them to R', () => {
     const o = glmm.parseOptions({
       outcome: 'y',
       cluster: 'g',
@@ -149,7 +149,10 @@ describe('the GLMM card', () => {
       interactions: [['x', 'u1'], ['x', 'u2'], ['x'], ['x', 'x'], ['x', 'zz'], 'x'],
       uncorrelated: true,
     })!;
-    expect(o.interactions).toEqual([['x', 'u1']]);
+    expect(o.interactions).toEqual([
+      ['x', 'u1'],
+      ['x', 'u2'],
+    ]);
     expect(o.uncorrelated).toBe(true);
     expect(glmm.parseOptions({ outcome: 'y', cluster: 'g', predictors: ['x'] })).not.toHaveProperty(
       'interactions',
@@ -158,7 +161,10 @@ describe('the GLMM card', () => {
       glmm.parseOptions({ layout: 'wide', predictors: ['x', 'u1'], interactions: [['x', 'u1']] }),
     ).not.toHaveProperty('interactions');
     expect(glmmRequest(data, o)).toMatchObject({
-      interactions: [['x', 'u1']],
+      interactions: [
+        ['x', 'u1'],
+        ['x', 'u2'],
+      ],
       uncorrelated: true,
     });
     const plain = glmmRequest(data, long());
@@ -232,5 +238,25 @@ describe('the GLMM card', () => {
       'glmmTMB is available with long data',
     );
     expect(glmm.fingerprint(o, ctx)).not.toBe(glmm.fingerprint({ ...o, engine: undefined }, ctx));
+  });
+});
+
+describe('the GLMM card’s zero-part interactions', () => {
+  it('keeps terms of the zero part’s predictors, only for zero-inflated families in long data, and sends them', () => {
+    const raw = {
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x', 'u1', 'u2'],
+      categorical: ['u2'],
+      family: 'zinb',
+      ziPredictors: ['x', 'u2'],
+      ziInteractions: [['x', 'u2'], ['x', 'u1'], ['x'], ['u2', 'u2']],
+    };
+    const o = glmm.parseOptions(raw)!;
+    expect(o.ziInteractions).toEqual([['x', 'u2']]);
+    expect(glmmRequest(data, o)).toMatchObject({ ziInteractions: [['x', 'u2']] });
+    expect(glmm.parseOptions({ ...raw, family: 'poisson' })).not.toHaveProperty('ziInteractions');
+    expect(glmm.parseOptions({ ...raw, layout: 'wide' })).not.toHaveProperty('ziInteractions');
+    expect(glmmRequest(data, { ...o, family: 'negbin' })).not.toHaveProperty('ziInteractions');
   });
 });

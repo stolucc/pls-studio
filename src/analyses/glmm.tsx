@@ -198,9 +198,66 @@ function Checks({
   );
 }
 
+/** Interaction terms: the chosen terms with a Remove button each, and checkboxes to add a new one. */
+function TermPicker({
+  label,
+  items,
+  terms,
+  onChange,
+  hint,
+}: {
+  label: string;
+  items: string[];
+  terms: string[][];
+  onChange: (t: string[][]) => void;
+  hint: string;
+}) {
+  const [ia, setIa] = useState<string[]>([]);
+  const dup = terms.some((t) => t.length === ia.length && t.every((x) => ia.includes(x)));
+  return (
+    <div className="field">
+      <label>{label}</label>
+      {terms.map((t, i) => (
+        <div key={i} className="chips" style={{ alignItems: 'center' }}>
+          <span>{t.join(' × ')}</span>
+          <button
+            className="btn sm ghost"
+            onClick={() => onChange(terms.filter((_, k) => k !== i))}
+            aria-label={`Remove ${t.join(' × ')}`}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <div className="chips" style={{ alignItems: 'center' }}>
+        {items.map((n) => (
+          <label key={n} className="check">
+            <input
+              type="checkbox"
+              checked={ia.includes(n)}
+              onChange={(e) => setIa(e.target.checked ? [...ia, n] : ia.filter((x) => x !== n))}
+            />{' '}
+            {n}
+          </label>
+        ))}
+        <button
+          className="btn sm"
+          disabled={ia.length < 2 || dup}
+          onClick={() => {
+            onChange([...terms, items.filter((n) => ia.includes(n))]);
+            setIa([]);
+          }}
+        >
+          Add term
+        </button>
+      </div>
+      <div className="hint">{hint}</div>
+    </div>
+  );
+}
+
 function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOptions>) {
   const columns = rawData(ctx)?.names ?? [];
-  const [ia, setIa] = useState<string[]>([]);
   if (!columns.length)
     return (
       <div className="empty-results">
@@ -313,6 +370,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
             interactions: interactions.filter((t) => t.every((x) => predictors.includes(x))),
             slopes: o.slopes.filter((x) => x === 'time' || predictors.includes(x)),
             ziPredictors: o.ziPredictors.filter((x) => x === 'time' || predictors.includes(x)),
+            ziInteractions: o.ziInteractions?.filter((t) => t.every((x) => predictors.includes(x))),
           })
         }
       />
@@ -326,60 +384,19 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
               ...o,
               categorical,
               slopes: o.slopes.filter((x) => !categorical.includes(x)),
-              interactions: interactions.filter((t) => !t.some((x) => categorical.includes(x))),
             })
           }
           hint="Entered as dummies against the first category."
         />
       )}
-      {!wide && numeric.length >= 2 && (
-        <div className="field">
-          <label>Interaction terms</label>
-          {interactions.map((t, i) => (
-            <div key={i} className="chips" style={{ alignItems: 'center' }}>
-              <span>{t.join(' × ')}</span>
-              <button
-                className="btn sm ghost"
-                onClick={() => set({ ...o, interactions: interactions.filter((_, k) => k !== i) })}
-                aria-label={`Remove ${t.join(' × ')}`}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          <div className="chips" style={{ alignItems: 'center' }}>
-            {numeric.map((n) => (
-              <label key={n} className="check">
-                <input
-                  type="checkbox"
-                  checked={ia.includes(n)}
-                  onChange={(e) => setIa(e.target.checked ? [...ia, n] : ia.filter((x) => x !== n))}
-                />{' '}
-                {n}
-              </label>
-            ))}
-            <button
-              className="btn sm"
-              disabled={
-                ia.length < 2 ||
-                interactions.some((t) => t.length === ia.length && t.every((x) => ia.includes(x)))
-              }
-              onClick={() => {
-                set({
-                  ...o,
-                  interactions: [...interactions, numeric.filter((n) => ia.includes(n))],
-                });
-                setIa([]);
-              }}
-            >
-              Add term
-            </button>
-          </div>
-          <div className="hint">
-            Tick two or more numeric predictors and add their product (a:b in R), for example a
-            cross-level interaction of a person’s and a cluster’s variable.
-          </div>
-        </div>
+      {!wide && o.predictors.length >= 2 && (
+        <TermPicker
+          label="Interaction terms"
+          items={o.predictors}
+          terms={interactions}
+          onChange={(t) => set({ ...o, interactions: t.length ? t : undefined })}
+          hint="Tick two or more predictors and add their interaction (a:b in R): the product of numeric ones, or one per dummy of a categorical one; for example a cross-level interaction of a person’s and a cluster’s variable."
+        />
       )}
       <Checks
         label="Random slopes"
@@ -407,8 +424,25 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
             label="Predictors of the zero part"
             items={fixed}
             value={o.ziPredictors}
-            onChange={(ziPredictors) => set({ ...o, ziPredictors })}
+            onChange={(ziPredictors) =>
+              set({
+                ...o,
+                ziPredictors,
+                ziInteractions: o.ziInteractions?.filter((t) =>
+                  t.every((x) => ziPredictors.includes(x)),
+                ),
+              })
+            }
           />
+          {!wide && o.ziPredictors.length >= 2 && (
+            <TermPicker
+              label="Interaction terms of the zero part"
+              items={o.ziPredictors}
+              terms={o.ziInteractions ?? []}
+              onChange={(t) => set({ ...o, ziInteractions: t.length ? t : undefined })}
+              hint="Tick two or more predictors of the zero part and add their interaction (a:b in R)."
+            />
+          )}
           <label className="check">
             <input
               type="checkbox"
@@ -575,16 +609,23 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       );
       if (disp.length && (o.family === 'negbin' || o.family === 'zinb')) o.dispPredictors = disp;
     }
-    if (Array.isArray(raw.interactions) && layout === 'long') {
-      const numeric = predictors.filter((p) => !o.categorical.includes(p));
-      const terms = raw.interactions
-        .slice(0, 50)
-        .map((t) => names(t))
-        .filter(
-          (t) =>
-            t.length >= 2 && new Set(t).size === t.length && t.every((x) => numeric.includes(x)),
-        );
-      if (terms.length) o.interactions = terms;
+    const terms = (raw: unknown, allowed: string[]) =>
+      Array.isArray(raw)
+        ? raw
+            .slice(0, 50)
+            .map((t) => names(t))
+            .filter(
+              (t) =>
+                t.length >= 2 &&
+                new Set(t).size === t.length &&
+                t.every((x) => allowed.includes(x)),
+            )
+        : [];
+    if (layout === 'long') {
+      const ints = terms(raw.interactions, predictors);
+      if (ints.length) o.interactions = ints;
+      const zints = zeroInflated(o.family) ? terms(raw.ziInteractions, o.ziPredictors) : [];
+      if (zints.length) o.ziInteractions = zints;
     }
     if (raw.trials !== undefined && name(raw.trials)) o.trials = name(raw.trials);
     return o;

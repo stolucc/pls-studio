@@ -42,9 +42,12 @@ ps_glmm <- function(req_json, export = FALSE) {
   slopes <- unlist(req$slopes) %||% character(0)
   zif <- unlist(req$ziPredictors) %||% character(0)
   zir <- isTRUE(req$ziRandom)
-  # Interaction terms of predictors (long data): each a set of two or more numeric predictors, entered as their product.
+  # Interaction terms of predictors (long data): each a set of two or more predictors, entered as a:b in R (the product
+  # of numeric ones; with a categorical one, a product per dummy).
   # (terms of equal length arrive from JSON as a matrix, one row per term; otherwise as a list)
   ints <- ps_string_rows(req$interactions)
+  # Interaction terms of the zero part's predictors (long data, zero-inflated families).
+  zints <- ps_string_rows(req[["ziInteractions", exact = TRUE]])
   # Uncorrelated random effects: a diagonal covariance matrix (GLMMadaptive's ||), only variances estimated.
   uncorrelated <- isTRUE(req$uncorrelated)
   # The engine: GLMMadaptive (adaptive quadrature), or lme4's glmer (the Laplace approximation) for binary, binomial
@@ -66,7 +69,7 @@ ps_glmm <- function(req_json, export = FALSE) {
   if (length(dispersion) && !(tmb && family %in% c("negbin", "zinb"))) {
     stop("A model for the dispersion is available with glmmTMB and a negative binomial family.")
   }
-  if (!zi && (length(zif) || zir)) stop("Zero-part effects need a zero-inflated family.")
+  if (!zi && (length(zif) || zir || length(zints))) stop("Zero-part effects need a zero-inflated family.")
   k <- req$quadrature %||% 11
   if (!(is.numeric(k) && length(k) == 1 && k == round(k) && k >= 1 && k <= 51)) {
     stop("Choose between 1 and 51 quadrature points.")
@@ -83,7 +86,7 @@ ps_glmm <- function(req_json, export = FALSE) {
       stop("Give at least two occasions, each with a time score.")
     }
     if (length(categorical)) stop("Categorical covariates are available with long data.")
-    if (length(ints)) stop("Interaction terms are available with long data.")
+    if (length(ints) || length(zints)) stop("Interaction terms are available with long data.")
     fr <- ps_long_frame(req, c(occ, predictors))
     vo <- unname(fr$v[occ])
     vp <- unname(fr$v[predictors])
@@ -117,8 +120,13 @@ ps_glmm <- function(req_json, export = FALSE) {
       stop("Invalid predictors in the request.")
     }
     for (t in ints) {
-      if (length(t) < 2 || !all(t %in% setdiff(predictors, categorical)) || anyDuplicated(t)) {
-        stop("An interaction term combines two or more different numeric predictors.")
+      if (length(t) < 2 || !all(t %in% predictors) || anyDuplicated(t)) {
+        stop("An interaction term combines two or more different predictors.")
+      }
+    }
+    for (t in zints) {
+      if (length(t) < 2 || !all(t %in% zif) || anyDuplicated(t)) {
+        stop("An interaction term of the zero part combines two or more different predictors of the zero part.")
       }
     }
     if (any(dispersion %in% c(outcome, cluster, categorical)) || anyDuplicated(dispersion)) {
@@ -130,7 +138,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     vp <- unname(fr$v[predictors])
     fixed <- c(vp, vapply(ints, function(t) paste(fr$v[t], collapse = ":"), ""))
     rs <- unname(fr$v[slopes])
-    zf <- unname(fr$v[zif])
+    zf <- c(unname(fr$v[zif]), vapply(zints, function(t) paste(fr$v[t], collapse = ":"), ""))
     dv <- unname(fr$v[dispersion])
     prep <- c(
       if (length(categorical)) {
@@ -277,14 +285,7 @@ ps_glmm <- function(req_json, export = FALSE) {
   env <- ps_run(body, inputs)
   fit <- env$fit
   V <- env$V
-  term <- function(x) {
-    b <- sub("^zi_", "", x)
-    if (grepl(":", b, fixed = TRUE)) {
-      # (an interaction: its variables' names, joined by ×)
-      parts <- strsplit(b, ":", fixed = TRUE)[[1]]
-      named <- ifelse(parts %in% names(fr$back), fr$back[parts], parts)
-      return(paste(named, collapse = " × "))
-    }
+  one <- function(b) {
     if (b == "(Intercept)") {
       "Intercept"
     } else if (b %in% names(fr$back)) {
@@ -293,6 +294,11 @@ ps_glmm <- function(req_json, export = FALSE) {
       d <- ps_dummy_term(b, env$d)
       if (is.null(d)) b else paste0(fr$back[[d$variable]], " = ", d$level)
     }
+  }
+  # (an interaction: its parts' names, a dummy as "variable = level", joined by ×)
+  term <- function(x) {
+    parts <- strsplit(sub("^zi_", "", x), ":", fixed = TRUE)[[1]]
+    paste(vapply(parts, one, "", USE.NAMES = FALSE), collapse = " × ")
   }
   tab <- function(beta, at) {
     lapply(seq_along(beta), function(i) {

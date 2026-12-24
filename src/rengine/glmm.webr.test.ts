@@ -355,3 +355,64 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
     expect(pois.dispersion).toBeUndefined();
   }, 900_000);
 });
+
+describe('Brooks et al. (2017): the AIC table of the salamander models', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Brooks, M. E., Kristensen, K., van Benthem, K. J., Magnusson, A., Berg, C. W., Nielsen, A., Skaug, H. J., Mächler, M., & Bolker, B. M. (2017). glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. The R Journal, 9(2), 378-400: the AICtab of the species × mining models (pm0, nbm2, nbdm2, zinbm3)',
+      url: 'https://dx.doi.org/10.32614/RJ-2017-066',
+    }),
+  );
+
+  it('Poisson, negative binomial, with a dispersion model and zero-inflated with interactions in both parts', async () => {
+    const d = await salamanders();
+    const both = { predictors: ['spp', 'mined'], categorical: ['spp', 'mined'] };
+    const sxm = [['spp', 'mined']];
+    // pm0: count ~ spp + (1|site), poisson
+    const pm0 = await glmmR(
+      d,
+      tmbInput({ family: 'poisson', predictors: ['spp'], categorical: ['spp'], ziPredictors: [] }),
+    );
+    // nbm2: count ~ spp * mined + (1|site), nbinom2
+    const nbm2 = await glmmR(
+      d,
+      tmbInput({ family: 'negbin', ...both, interactions: sxm, ziPredictors: [] }),
+    );
+    // nbdm2: as nbm2 with disp = ~DOY
+    const nbdm2 = await glmmR(
+      d,
+      tmbInput({
+        family: 'negbin',
+        ...both,
+        interactions: sxm,
+        ziPredictors: [],
+        dispPredictors: ['DOY'],
+      }),
+    );
+    // zinbm3: count ~ spp * mined + (1|site), zi = ~spp * mined, nbinom2
+    const zinbm3 = await glmmR(
+      d,
+      tmbInput({
+        family: 'zinb',
+        ...both,
+        interactions: sxm,
+        ziPredictors: ['spp', 'mined'],
+        ziInteractions: sxm,
+      }),
+    );
+    // df as printed: 8, 16, 17, 30
+    same('df of pm0', pm0.npar, 8);
+    same('df of nbm2', nbm2.npar, 16);
+    same('df of nbdm2', nbdm2.npar, 17);
+    same('df of zinbm3', zinbm3.npar, 30);
+    // dAIC as printed against the best model (cmpm2): nbm2 0.48, nbdm2 1.99, zinbm3 6.80, pm0 330 (to the unit);
+    // the card has no Conway-Maxwell-Poisson family, so the differences to nbm2 are compared
+    near('AIC nbdm2 − nbm2', nbdm2.aic - nbm2.aic, 1.99 - 0.48, 0.01);
+    near('AIC zinbm3 − nbm2', zinbm3.aic - nbm2.aic, 6.8 - 0.48, 0.01);
+    near('AIC pm0 − nbm2', pm0.aic - nbm2.aic, 330 - 0.48, 0.5);
+    // the interaction's coefficients are labelled by their dummies, in both parts
+    expect(nbm2.fixed.some((c) => /^spp = \S+ × mined = no$/.test(c.term))).toBe(true);
+    expect(zinbm3.zero!.some((c) => /^spp = \S+ × mined = no$/.test(c.term))).toBe(true);
+  }, 1_800_000);
+});

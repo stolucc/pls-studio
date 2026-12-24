@@ -1645,7 +1645,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'glmm:poisson': { title: 'Poisson', examples: ['mplus-ex6.6'] },
   'glmm:negbin': {
     title: 'Negative binomial',
-    features: ['rengine/glmm::negative binomial'],
+    features: ['rengine/glmm::negative binomial', 'rengine/glmm::the AIC table'],
     note: 'GLMMadaptive::mixed_model(family = negative.binomial()) on its help page’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:zip': { title: 'Zero-inflated Poisson', examples: ['mplus-ex6.7'] },
