@@ -19,6 +19,7 @@ import {
   type MetaInput,
   type MetaSeType,
   type MetaPredictionInterval,
+  type MetaSubgroupTau2,
   type MetaSmdVariance,
   type MetaTrimfillEstimator,
   type MetaMeasure,
@@ -71,6 +72,8 @@ export interface MetaOptions {
   smdVariance: MetaSmdVariance;
   /** Two-level random effects: metafor's prediction interval or Riley et al.'s (t, k − 2 df). */
   predictionInterval: MetaPredictionInterval;
+  /** One categorical moderator: τ² pooled over the subgroups (meta-regression) or one per subgroup. */
+  subgroupTau2: MetaSubgroupTau2;
   influence: boolean;
 }
 type Result = MetaResult & { input: MetaInput };
@@ -89,6 +92,7 @@ export const META_MODES = [
   'ttest',
   'moderators',
   'categorical',
+  'subgroupTau2:separate',
   'threelevel',
   'threelevel:fullse',
   'fullse',
@@ -329,6 +333,19 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           {m} is categorical (dummy-coded, first category as reference)
         </label>
       ))}
+      {subgroupModel(o) && o.method !== 'FE' && (
+        <Choice
+          label="Subgroups: τ²"
+          value={o.subgroupTau2}
+          onChange={(subgroupTau2) => set({ ...o, subgroupTau2 })}
+          options={
+            [
+              ['pooled', 'One τ² for all subgroups (meta-regression)'],
+              ['separate', 'A separate τ² in each subgroup (Borenstein et al. 2021, ch. 21)'],
+            ] as const
+          }
+        />
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -398,6 +415,11 @@ function StatCards({ items }: { items: [string, string][] }) {
   );
 }
 
+/** One categorical moderator in a two-level model: a subgroup analysis. */
+function subgroupModel(o: MetaOptions): boolean {
+  return !o.cluster && o.moderators.length === 1 && o.categorical.includes(o.moderators[0]);
+}
+
 /** The model as words, for the paragraph under the numbers. */
 function modelText(r: MetaResult): string {
   const method = META_METHODS.find(([id]) => id === r.method)?.[1] ?? r.method;
@@ -405,7 +427,11 @@ function modelText(r: MetaResult): string {
     r.method === 'FE'
       ? 'equal-effects model'
       : `random-effects model (τ² by ${method}${r.sjStart === 'HE' ? ', started from Hedges’ estimate' : ''})`;
-  const what = r.threeLevel ? `three-level ${model}` : model;
+  const what = r.threeLevel
+    ? `three-level ${model}`
+    : r.subgroups?.tau2 === 'separate'
+      ? `${model} in each subgroup with its own τ², the subgroup means compared by a fixed-effect meta-regression`
+      : model;
   const test = r.knha
     ? '; Knapp–Hartung t and F tests'
     : r.tTest
@@ -463,6 +489,85 @@ function heterogeneityRows(r: Result): Row[] {
   }
   rows.push(qRow);
   return rows;
+}
+
+function SubgroupTable({ r, pct }: { r: Result; pct: number }) {
+  const s = r.subgroups;
+  if (!s) return null;
+  const separate = s.tau2 === 'separate';
+  const rows: Row[] = s.rows.map((g) => [
+    c(g.level),
+    c(g.k, undefined, 0),
+    c(g.est),
+    c(g.se),
+    c(ci(g.ciLow, g.ciHigh)),
+    pCell(g.p),
+    c(g.Q ?? null),
+    c(g.Qdf ?? null, undefined, 0),
+    g.Qp === undefined ? c('') : pCell(g.Qp),
+    c(r.method === 'FE' ? null : (g.tau2 ?? null), undefined, 4),
+    c(g.I2 ?? null, undefined, 1),
+  ]);
+  const o = s.overall;
+  if (o) {
+    rows.push([
+      c('Combined'),
+      c(r.k, undefined, 0),
+      c(o.est),
+      c(o.se),
+      c(ci(o.ciLow, o.ciHigh)),
+      c(''),
+      c(''),
+      c(''),
+      c(''),
+      c(''),
+      c(''),
+    ]);
+  }
+  const tests: Row[] = [
+    [c('Between subgroups'), c(s.Qbetween), c(s.QbetweenDf, undefined, 0), pCell(s.QbetweenP)],
+    [c('Within subgroups'), c(s.Qwithin), c(s.QwithinDf, undefined, 0), pCell(s.QwithinP)],
+  ];
+  const means =
+    r.method === 'FE'
+      ? 'fixed-effect means'
+      : separate
+        ? 'each subgroup’s random-effects mean with its own τ²'
+        : 'random-effects means with the model’s common τ²';
+  return (
+    <>
+      <Table
+        title="Subgroups"
+        file="meta-subgroups"
+        columns={[
+          'Subgroup',
+          'k',
+          'Mean',
+          'Std. error',
+          `${pct}% CI`,
+          'p',
+          'Q',
+          'df',
+          'p (Q)',
+          'Own τ²',
+          'I² (%)',
+        ]}
+        rows={rows}
+        note={`Means: ${means}. Q, τ² and I² of each subgroup on its own (Q with fixed-effect weights). Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, ch. 21.${o ? ' Combined: the subgroup means pooled with fixed-effect weights.' : ''}`}
+      />
+      <Table
+        title="Comparing the subgroups"
+        file="meta-subgroup-tests"
+        columns={['Test', 'Q', 'df', 'p']}
+        rows={tests}
+        note={
+          separate
+            ? 'Between: the subgroup means (each with its own τ²) compared by a fixed-effect meta-regression on them. Within: the subgroups’ own Q statistics summed.'
+            : 'Between: the test of the moderator (Q_M). Within: the residual heterogeneity (Q_E).'
+        }
+      />
+    </>
+  );
 }
 
 function BiasTables({ r }: { r: MetaResult }) {
@@ -653,17 +758,20 @@ function MetaView({ r }: { r: Result }) {
           c(ci(k.ciLow, k.ciHigh)),
         ])}
       />
-      <Table
-        title="Heterogeneity"
-        file="meta-heterogeneity"
-        columns={['Statistic', 'Estimate', `${pct}% CI`, 'p']}
-        rows={heterogeneityRows(r)}
-        note={
-          r.threeLevel
-            ? 'Variance components of the three-level model and the share of the total variance at each level (multilevel I², Cheung 2014).'
-            : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : r.heterogeneityCi === 'SATT' ? 'Satterthwaite’s approximation from τ²’s standard error, as SAS PROC MIXED (Konstantopoulos 2011)' : r.heterogeneityCi === 'SJ' ? 'Sidik & Jonkman’s (2005) (k − p) τ̂² / χ²(k − p)' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
-        }
-      />
+      <SubgroupTable r={r} pct={pct} />
+      {r.subgroups?.tau2 !== 'separate' && (
+        <Table
+          title="Heterogeneity"
+          file="meta-heterogeneity"
+          columns={['Statistic', 'Estimate', `${pct}% CI`, 'p']}
+          rows={heterogeneityRows(r)}
+          note={
+            r.threeLevel
+              ? 'Variance components of the three-level model and the share of the total variance at each level (multilevel I², Cheung 2014).'
+              : `τ²: the variance of the true effects; I²: the share of the observed variance that is heterogeneity, not sampling error; H²: total over sampling variance. Confidence intervals by ${r.heterogeneityCi === 'PL' ? 'profile likelihood (confint, type = "PL"), as metaSEM’s likelihood-based intervals' : r.heterogeneityCi === 'SATT' ? 'Satterthwaite’s approximation from τ²’s standard error, as SAS PROC MIXED (Konstantopoulos 2011)' : r.heterogeneityCi === 'SJ' ? 'Sidik & Jonkman’s (2005) (k − p) τ̂² / χ²(k − p)' : 'the Q-profile method (confint)'}.${r.seType === 'full' && r.heterogeneity.tau2se !== undefined ? ` Standard error of τ² from the full observed information: ${fmt(r.heterogeneity.tau2se, 5)}.` : ''}`
+          }
+        />
+      )}
       {!moderated && <FunnelPlot r={r} pct={pct} />}
       <BiasTables r={r} />
       <InfluenceTables r={r} />
@@ -693,8 +801,13 @@ export function termLabel(term: string, categories?: Record<string, string[]>): 
   return `${column} = ${level}`;
 }
 
+/** A separate τ² per subgroup applies: one categorical moderator, two levels, random effects. */
+const separateTau2 = (o: MetaOptions) =>
+  o.subgroupTau2 === 'separate' && subgroupModel(o) && o.method !== 'FE';
+
 export const metaInput = (o: MetaOptions, ctx: Pick<AnalysisCtx, 'settings'>): MetaInput => ({
   ...o,
+  subgroupTau2: separateTau2(o) ? 'separate' : 'pooled',
   confidence: ctx.settings.confidence,
 });
 
@@ -723,6 +836,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     trimfillEstimator: 'L0',
     smdVariance: 'LS',
     predictionInterval: 'default',
+    subgroupTau2: 'pooled',
     influence: false,
   }),
   parseOptions: (raw) => {
@@ -760,6 +874,7 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
         ['default', 'riley', 'simple'] as const,
         'default',
       ),
+      subgroupTau2: oneOf(raw.subgroupTau2, ['pooled', 'separate'] as const, 'pooled'),
       influence: flag(raw.influence),
     };
   },
@@ -808,6 +923,14 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     }
     if (o.knha && o.tTest)
       return 'Choose either the Knapp–Hartung adjustment or t tests without it.';
+    if (separateTau2(o)) {
+      if (o.knha || o.tTest || o.seType === 'full') {
+        return 'With a separate τ² per subgroup the subgroups are compared by z tests: turn the Knapp–Hartung adjustment, t tests and full-information standard errors off.';
+      }
+      if (o.influence) {
+        return 'Influence diagnostics are for one model of all studies: turn them off, or use one τ² for all subgroups.';
+      }
+    }
     if (o.cluster && o.knha) {
       return 'The Knapp–Hartung adjustment is not available for three-level models (experimental in metafor): choose t tests.';
     }
@@ -829,7 +952,15 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     const r = await (await import('../rengine/meta')).metaR(rawData(ctx)!, input);
     const categories = rawData(ctx)?.categories;
     const coefs = r.coefs.map((k) => ({ ...k, term: termLabel(k.term, categories) }));
-    return { ...r, coefs, input };
+    const column = input.moderators[0];
+    const subgroups = r.subgroups && {
+      ...r.subgroups,
+      rows: r.subgroups.rows.map((g) => ({
+        ...g,
+        level: termLabel(`factor(${column})${g.level}`, categories),
+      })),
+    };
+    return { ...r, coefs, ...(subgroups ? { subgroups } : {}), input };
   },
   script: async (o, ctx) =>
     (await import('../rengine/meta')).metaScriptR(rawData(ctx)!, metaInput(o, ctx)),

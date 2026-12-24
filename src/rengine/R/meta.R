@@ -187,6 +187,28 @@ ps_meta <- function(req_json, export = FALSE) {
     stop("Invalid trim-and-fill estimator in the request.")
   }
   influence <- isTRUE(req$influence) && !three_level
+  # Subgroups: one categorical moderator in a two-level model (Borenstein et al. 2021, ch. 21). With "pooled" the
+  # subgroups share the model's tau² (the meta-regression); with "separate" each subgroup is fitted on its own, with
+  # its own tau², and the subgroup means are then compared by a fixed-effect meta-regression on them.
+  subgroup_tau2 <- req$subgroupTau2 %||% "pooled"
+  if (!(is.character(subgroup_tau2) && length(subgroup_tau2) == 1 && subgroup_tau2 %in% c("pooled", "separate"))) {
+    stop("Invalid subgroup tau² in the request.")
+  }
+  subgroup_col <- NULL
+  if (!three_level && length(moderators) == 1 && moderators %in% categorical) subgroup_col <- moderators
+  separate <- subgroup_tau2 == "separate"
+  if (separate) {
+    if (is.null(subgroup_col)) {
+      stop("A separate tau² per subgroup needs exactly one moderator, categorical, and no cluster.")
+    }
+    if (method == "FE") stop("A separate tau² per subgroup is for a random-effects estimator: choose one.")
+    if (knha || t_test || full_se) {
+      stop("With a separate tau² per subgroup the subgroups are compared by z tests: turn the Knapp-Hartung adjustment, t tests and full-information standard errors off.")
+    }
+    if (influence) {
+      stop("Influence diagnostics are for one model of all studies: turn them off, or pool tau² over the subgroups.")
+    }
+  }
 
   fr <- ps_long_frame(req, unique(c(role_cols, moderators, cluster)))
   v <- fr$v
@@ -218,6 +240,26 @@ ps_meta <- function(req_json, export = FALSE) {
       method,
       if (t_test) ", test = \"t\"" else "",
       level
+    )
+  } else if (separate) {
+    g <- v[[subgroup_col]]
+    fit_line <- c(
+      sprintf("groups <- split(dat, factor(dat[[%s]]))  # the subgroups", ps_q(g)),
+      "if (any(vapply(groups, nrow, 1L) < 2)) stop(\"Each subgroup needs at least two studies for its own tau².\")",
+      sprintf(
+        "own <- lapply(groups, function(d) rma(yi, vi, data = d, method = \"%s\", level = %s))  # each with its own tau²",
+        method,
+        level
+      ),
+      "summ <- data.frame(",
+      sprintf("  %s = names(own),", g),
+      "  est = vapply(own, function(f) as.numeric(stats::coef(f)), 0),",
+      "  se = vapply(own, function(f) f$se, 0)",
+      ")",
+      "# The subgroup means compared: a fixed-effect meta-regression on them (Q between, and z tests of the differences)",
+      sprintf("res <- rma(est, sei = se, mods = ~ factor(%s), data = summ, method = \"FE\", level = %s)", g, level),
+      "# The combined effect: the subgroup means pooled with fixed-effect weights",
+      sprintf("overall <- rma(est, sei = se, data = summ, method = \"FE\", level = %s)", level)
     )
   } else {
     fit_line <- sprintf(
@@ -259,6 +301,8 @@ ps_meta <- function(req_json, export = FALSE) {
         "# Three-level model: effect sizes (.effect) nested in %s",
         ps_comment(cluster)
       )
+    } else if (separate) {
+      "# Subgroups, each with its own tau² (Borenstein et al. 2021, ch. 21, \"separate estimates of tau²\")"
     } else if (length(moderators)) {
       "# Meta-regression (mixed-effects model) on the moderators"
     } else {
@@ -344,7 +388,7 @@ ps_meta <- function(req_json, export = FALSE) {
         }
       )
     },
-    if (!three_level && method != "FE") {
+    if (!three_level && method != "FE" && !separate) {
       if (het_ci == "PL") {
         "heterogeneity <- confint(res, type = \"PL\")  # confidence intervals of tau², tau, I² and H² (profile likelihood)"
       } else if (het_ci == "SATT") {
@@ -389,6 +433,21 @@ ps_meta <- function(req_json, export = FALSE) {
       "peese <- regtest(res, model = \"lm\", predictor = \"vi\")  # PEESE (weighted least squares)"
     )
   }
+  subgroup_lines <- if (!is.null(subgroup_col) && !separate) {
+    c(
+      "# Each subgroup: its mean with the model's tau², its own Q (fixed-effect weights) and tau²",
+      "# (Borenstein et al. 2021, ch. 21)",
+      sprintf("groups <- split(dat, factor(dat[[%s]]))", ps_q(v[[subgroup_col]])),
+      if (method == "FE") {
+        sprintf("common <- lapply(groups, function(d) rma(yi, vi, data = d, method = \"FE\", level = %s))", level)
+      } else {
+        sprintf("common <- lapply(groups, function(d) rma(yi, vi, data = d, tau2 = res$tau2, level = %s))", level)
+      },
+      "own <- lapply(groups, function(d) {",
+      sprintf("  if (nrow(d) > 1) rma(yi, vi, data = d, method = \"%s\", level = %s)", method, level),
+      "})"
+    )
+  }
   influence_lines <- if (influence) {
     c(
       "# Influence diagnostics",
@@ -399,7 +458,8 @@ ps_meta <- function(req_json, export = FALSE) {
   report <- c(
     "summary(res)",
     if (!length(moderators)) c("pooled", if (nzchar(tf)) "pooled_back"),
-    if (!three_level && method != "FE") "heterogeneity",
+    if (!three_level && method != "FE" && !separate) "heterogeneity",
+    if (!is.null(subgroup_col)) if (separate) c("own", "overall") else c("common", "own"),
     "forest(res)",
     if (bias) c("egger", "rank", "filled", "funnel(filled)", "pet", "peese"),
     if (influence) c("inf", if (!length(moderators)) "loo")
@@ -410,7 +470,7 @@ ps_meta <- function(req_json, export = FALSE) {
       "Meta-analysis (metafor)",
       "metafor",
       inputs,
-      c(body, bias_lines, influence_lines),
+      c(body, subgroup_lines, bias_lines, influence_lines),
       report
     ))
   }
@@ -422,6 +482,7 @@ ps_meta <- function(req_json, export = FALSE) {
     }
     ps_try(eval(parse(text = paste(lines, collapse = "\n")), envir = env), what)
   }
+  more(subgroup_lines, "Subgroups")
   more(bias_lines, "Publication bias")
   more(influence_lines, "Influence diagnostics")
 
@@ -431,7 +492,14 @@ ps_meta <- function(req_json, export = FALSE) {
   yi <- as.numeric(dat$yi)
   vi <- as.numeric(dat$vi)
   study_labels <- if (is.null(labels)) rownames(dat) else as.character(dat$.label)
-  w <- as.numeric(stats::weights(res))
+  w <- if (separate) {
+    # each study's weight with its own subgroup's tau², as a share of all studies
+    tau2_g <- vapply(env$own, function(f) f$tau2, 0)
+    raw <- 1 / (vi + tau2_g[as.character(factor(dat[[v[[subgroup_col]]]]))])
+    100 * raw / sum(raw)
+  } else {
+    as.numeric(stats::weights(res))
+  }
   studies <- lapply(seq_along(yi), function(i) {
     list(
       label = study_labels[i],
@@ -468,6 +536,8 @@ ps_meta <- function(req_json, export = FALSE) {
       levels = I(c(cluster, "effect size")),
       clusters = res$s.nlevels[1]
     )
+  } else if (separate) {
+    structure(list(), names = character(0))  # each subgroup has its own: see the subgroups
   } else {
     ci <- env$heterogeneity$random
     row <- function(r) {
@@ -487,13 +557,54 @@ ps_meta <- function(req_json, export = FALSE) {
   }
   fit_col <- if (method == "REML") "REML" else "ML"
   fs <- res$fit.stats[, fit_col]
+  subgroups <- NULL
+  if (!is.null(subgroup_col) && !is.null(env$own)) {
+    means <- if (separate) env$own else env$common
+    rows <- lapply(names(means), function(lev) {
+      m <- means[[lev]]
+      o <- env$own[[lev]]
+      list(
+        level = lev,
+        k = m$k,
+        est = as.numeric(stats::coef(m)),
+        se = m$se,
+        z = m$zval,
+        p = m$pval,
+        ciLow = m$ci.lb,
+        ciHigh = m$ci.ub,
+        Q = if (is.null(o)) NULL else o$QE,
+        Qdf = if (is.null(o)) NULL else o$k - 1,
+        Qp = if (is.null(o)) NULL else o$QEp,
+        tau2 = if (is.null(o) || method == "FE") NULL else o$tau2,
+        I2 = if (is.null(o)) NULL else o$I2
+      )
+    })
+    q_within <- if (separate) sum(vapply(env$own, function(f) f$QE, 0)) else res$QE
+    df_within <- if (separate) sum(vapply(env$own, function(f) f$k - 1, 0)) else res$k - res$p
+    ov <- env$overall
+    subgroups <- list(
+      tau2 = subgroup_tau2,
+      rows = rows,
+      Qwithin = q_within,
+      QwithinDf = df_within,
+      QwithinP = stats::pchisq(q_within, df_within, lower.tail = FALSE),
+      Qbetween = res$QM,
+      QbetweenDf = res$QMdf[1],
+      QbetweenP = res$QMp,
+      overall = if (is.null(ov)) {
+        NULL
+      } else {
+        list(est = as.numeric(stats::coef(ov)), se = ov$se, ciLow = ov$ci.lb, ciHigh = ov$ci.ub)
+      }
+    )
+  }
   out <- list(
     measure = measure,
     method = method,
     knha = knha,
     tTest = t_test,
     threeLevel = three_level,
-    k = res$k,
+    k = if (separate) nrow(dat) else res$k,
     studies = studies,
     coefs = ps_meta_coefs(if (full_se) env$full$coefs else stats::coef(summary(res)), fr$back),
     seType = if (three_level || full_se) se_type else NULL,
@@ -503,14 +614,15 @@ ps_meta <- function(req_json, export = FALSE) {
     predictionInterval = if (pi_type != "default") pi_type else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
-    Q = res$QE,
-    Qdf = res$k - res$p,
-    Qp = res$QEp,
+    Q = if (separate) subgroups$Qwithin else res$QE,
+    Qdf = if (separate) subgroups$QwithinDf else res$k - res$p,
+    Qp = if (separate) subgroups$QwithinP else res$QEp,
     QM = if (length(moderators)) res$QM else NULL,
     QMdf = if (length(moderators)) I(res$QMdf[!is.na(res$QMdf)]) else NULL,
     QMp = if (length(moderators)) res$QMp else NULL,
     heterogeneity = het,
-    fit = list(logLik = fs[1], deviance = fs[2], AIC = fs[3], BIC = fs[4], AICc = fs[5]),
+    subgroups = subgroups,
+    fit = if (separate) NULL else list(logLik = fs[1], deviance = fs[2], AIC = fs[3], BIC = fs[4], AICc = fs[5]),
     warnings = env$.warnings,
     engine = ps_engine("metafor")
   )

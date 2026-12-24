@@ -110,6 +110,12 @@ export interface MetaInput {
   smdVariance?: MetaSmdVariance;
   /** Two-level random effects: metafor's prediction interval or Riley et al.'s (t, k − 2 df). */
   predictionInterval?: MetaPredictionInterval;
+  /**
+   * One categorical moderator: the subgroups share the model's τ² ('pooled', the meta-regression) or each has its
+   * own, the subgroup means then compared by a fixed-effect meta-regression ('separate'; Borenstein et al. 2021,
+   * ch. 21).
+   */
+  subgroupTau2?: MetaSubgroupTau2;
   influence: boolean;
   confidence: number;
 }
@@ -117,6 +123,23 @@ export type MetaEggerModel = 'rma' | 'lm';
 export type MetaTrimfillEstimator = 'L0' | 'R0' | 'Q0';
 export type MetaSmdVariance = 'LS' | 'LS2';
 export type MetaPredictionInterval = 'default' | 'riley' | 'simple';
+export type MetaSubgroupTau2 = 'pooled' | 'separate';
+/** One subgroup: its mean (with the model's τ², or its own), its own Q (fixed-effect weights), τ² and I². */
+export interface MetaSubgroup {
+  level: string;
+  k: number;
+  est: number;
+  se: number;
+  z: number;
+  p: number;
+  ciLow: number;
+  ciHigh: number;
+  Q?: number;
+  Qdf?: number;
+  Qp?: number;
+  tau2?: number;
+  I2?: number;
+}
 
 export interface MetaCoef {
   term: string;
@@ -196,7 +219,21 @@ export interface MetaResult {
     levels?: string[];
     clusters?: number;
   };
-  fit: { logLik: number; deviance: number; AIC: number; BIC: number; AICc: number };
+  /** Separate τ² per subgroup: no likelihood of one model. */
+  fit: { logLik: number; deviance: number; AIC: number; BIC: number; AICc: number } | null;
+  /** One categorical moderator in a two-level model: the subgroups (Borenstein et al. 2021, ch. 21). */
+  subgroups?: {
+    tau2: MetaSubgroupTau2;
+    rows: MetaSubgroup[];
+    Qwithin: number;
+    QwithinDf: number;
+    QwithinP: number;
+    Qbetween: number;
+    QbetweenDf: number;
+    QbetweenP: number;
+    /** Separate τ²: the subgroup means pooled with fixed-effect weights. */
+    overall?: { est: number; se: number; ciLow: number; ciHigh: number } | null;
+  };
   bias?: {
     egger: MetaRegtest & { model?: MetaEggerModel };
     rank: { tau: number; p: number };
@@ -303,6 +340,7 @@ export function metaRequest(data: Dataset, i: MetaInput) {
     i.predictionInterval !== 'default'
       ? { predictionInterval: i.predictionInterval }
       : {}),
+    ...(i.subgroupTau2 === 'separate' ? { subgroupTau2: 'separate' } : {}),
     ...(labels ? { labels } : {}),
     bias: i.bias,
     ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),
@@ -343,6 +381,8 @@ export async function metaR(data: Dataset, input: MetaInput): Promise<MetaResult
         : {}),
     },
     ...(bias ? { bias } : {}),
+    fit: raw.fit ?? null,
+    ...(raw.subgroups ? { subgroups: { ...raw.subgroups, rows: rList(raw.subgroups.rows) } } : {}),
     ...(raw.influence ? { influence: rList(raw.influence) } : {}),
     ...(raw.leaveOneOut ? { leaveOneOut: rList(raw.leaveOneOut) } : {}),
     warnings: rStrings(raw.warnings),

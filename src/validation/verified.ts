@@ -2029,6 +2029,44 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'builtin:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the built-in engine’s bootstrap of the extended corporate reputation model (10,000 samples, mean replacement) gives the 13 path coefficients and 7 total effects as printed, and their t values and 95% percentile limits within the Monte Carlo error of both runs (added 2026-12-23)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'model:bootInterval:percentile': {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle & Sarstedt (2022), A Primer on PLS-SEM, 3rd ed. (SmartPLS 4), Exhibits 6.18 and 6.19: the extended corporate reputation model (N = 344, mean replacement), 10,000 bootstrap samples, percentile intervals: the card (seminr) and the built-in engine, each with its own draws, give all 13 path coefficients and 7 total effects as printed, and their t values and 95% percentile limits within the Monte Carlo error of both runs (desktop R and the browser’s R) (added 2026-12-23)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  'correlation:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, law school data (Table 3.1, n = 15): the card gives r = .776 with bootstrap SE .1326 from 20,000 resampled pairs, against Table 6.1’s .132 (B = 3200), within the Monte Carlo error of both (desktop R and the browser’s R) (added 2026-12-23)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+  },
+  'ttest:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, mouse data (Table 2.1): with 20,000 resamples the card gives the difference of the means 30.63 with bootstrap SE 26.97 (book, eq. 8.11, B = 1400: 26.85; ideal bootstrap SE 26.90), resampling the two groups separately as the book does, and for the treated mice the mean 86.86 with percentile limits 44.1 / 134.4 (95%) and 50.1 / 126.7 (90%) against Table 13.1’s 45.9 / 135.4 and 49.7 / 126.7 from 1000 resamples: within the Monte Carlo error of both (desktop R and the browser’s R) (added 2026-12-23)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'BCa’s acceleration: the card (boot::boot.ci) estimates it from regression on the resamples; Efron & Tibshirani (eq. 14.15, bcanon) use the jackknife. On their spatial-test example the two give a = 0.0606 and 0.0612, a negligible difference in the limits.',
+  },
   'dynamicfit:DDDFI': {
     verified: [
       {
@@ -2836,6 +2874,35 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives: 'The app’s default is Hedges’ large-sample variance (metafor’s default).',
+  },
+  'meta:categorical': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21, the tutoring studies (Tables 21.2–21.4, 21.9–21.11): fixed effect, subgroup means 0.3241 and 0.6111, Z for B − A 3.6691, Q between 13.4626, Q within 12.9745 (df 8); τ² pooled over the subgroups (DerSimonian–Laird) 0.0097, means 0.3247 and 0.6083, Z* 2.7986, Q* between 7.8324, R² 67%, to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'τ² pooled over the subgroups (the meta-regression, metafor’s default and Borenstein et al.’s recommendation with few studies per subgroup) or a separate τ² in each subgroup (Borenstein et al. 2021, ch. 21): both offered.',
+  },
+  'meta:subgroupTau2:separate': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21, Tables 21.5–21.7: τ² 0.0164 and 0.0022, subgroup means 0.3245 (SE 0.0799) and 0.6100 (0.0611), Z* for B − A 2.8381 (p 0.0045), Q* between 8.0547, combined 0.5047 (SE 0.0485), each study weighted with its subgroup’s τ², to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
+  },
+  'meta:measure:GEN:sei': {
+    verified: [
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., ch. 21: the tutoring studies entered as Hedges’ g with the standard error √V (Figure 21.1), reproducing the book’s fixed-effect and random-effects subgroup results to 1e-4',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
+    ],
   },
   'meta:measure:ZCOR': {
     verified: [

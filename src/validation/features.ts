@@ -959,7 +959,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/borenstein': {
     title:
-      'Borenstein et al. (2009), chapter 4: mean differences and Hedges’ g by the textbook formulas',
+      'Borenstein et al. (2009, 2021): Hedges’ g by the textbook formulas (ch. 4), the worked examples (ch. 14) and subgroup analyses under three models (ch. 21)',
     method: 'Meta-analysis',
     level: 'published',
     packages: ['metafor'],
@@ -1648,6 +1648,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Shipley (2009), Ecology 90(2): the null probabilities of the normal d-separation claims in Tables 2 and 3 (piecewiseSEM’s shipley data)',
         url: 'https://dx.doi.org/10.1890/08-1034.1',
+      },
+    ],
+  },
+  'rengine/efronTibshirani': {
+    title:
+      'Bootstrap intervals of the t-test and correlation cards against Efron & Tibshirani (1993)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['boot'],
+    sources: [
+      {
+        label:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap: the mouse data of Table 2.1 (bootstrap SE of eq. 8.11, percentiles of Table 13.1) and the law school correlation of Tables 3.1 and 6.1',
+        url: 'https://dx.doi.org/10.1201/9780429246593',
       },
     ],
   },

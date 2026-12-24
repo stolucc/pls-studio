@@ -212,3 +212,129 @@ describe('Borenstein et al. (2021), chapter 14: the worked examples of Part 1', 
     near('PI high, r', pi.pooledBack!.piHigh, 0.8865, BOOK);
   }, 300_000);
 });
+
+// Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis (2nd ed.), chapter 21, "Subgroup
+// analyses": the tutoring studies (Hedges' g and its variance, Figure 21.1), subgroups A and B, under the book's three
+// models: fixed effect (Tables 21.2–21.3), random effects with a separate τ² per subgroup (Tables 21.5–21.7) and with
+// τ² pooled over the subgroups (Tables 21.9–21.11). The book carries 4 decimals.
+// Book slips (the printed results are right): p. 182 says subgroup B's τ² is 0.0122 where its own computation gives 0.0022;
+// p. 183 prints the pooled τ² as 0.00974 where (12.9745 − 8) / 511.5079 = 0.009725; p. 186 gives the Excel check of
+// Z* = 2.7986 as 0.0045 where its text (and Φ) give 0.0051.
+const TUTORING: [string, number, number, number][] = [
+  ['Thornhill', 0.11, 0.01, 1],
+  ['Kendall', 0.224, 0.03, 1],
+  ['Vandamm', 0.338, 0.02, 1],
+  ['Leonard', 0.451, 0.015, 1],
+  ['Professor', 0.48, 0.01, 1],
+  ['Jeffries', 0.44, 0.015, 2],
+  ['Fremont', 0.492, 0.02, 2],
+  ['Doyle', 0.651, 0.015, 2],
+  ['Stella', 0.71, 0.025, 2],
+  ['Thorwald', 0.74, 0.012, 2],
+];
+
+describe('Borenstein et al. (2021), chapter 21: subgroup analyses of the tutoring studies', () => {
+  const data = frame(
+    ['g', 'se', 'protocol'],
+    TUTORING.map(([, g, v, p]) => [g, Math.sqrt(v), p]),
+  );
+  const input: MetaInput = {
+    ...BASE,
+    measure: 'GEN',
+    varType: 'sei',
+    columns: { yi: 'g', sei: 'se' },
+    moderators: ['protocol'],
+    categorical: ['protocol'],
+  };
+
+  it('fixed effect: A 0.3241, B 0.6111, Z for the difference 3.6691, Q between 13.4626, Q within 12.9745', async () => {
+    const r = await metaR(data, input);
+    const s = r.subgroups!;
+    expect(s.tau2).toBe('pooled');
+    near('M_A', s.rows[0].est, 0.3241, 1e-4);
+    near('SE_A', s.rows[0].se, 0.0535, 1e-4);
+    near('LL_A', s.rows[0].ciLow, 0.2193, 1e-4);
+    near('M_B', s.rows[1].est, 0.6111, 1e-4);
+    near('SE_B', s.rows[1].se, 0.0571, 1e-4);
+    near('Z_B', s.rows[1].z, 10.7013, 1e-3);
+    near('Q_A', s.rows[0].Q!, 8.4316, 1e-4);
+    near('p(Q_A)', s.rows[0].Qp!, 0.077, 1e-4);
+    near('I²_A', s.rows[0].I2!, 52.5594, 1e-3);
+    near('Q_B', s.rows[1].Q!, 4.5429, 1e-4);
+    near('I²_B', s.rows[1].I2!, 11.9506, 1e-3);
+    // Method 1: the Z test of B − A is the dummy's coefficient
+    near('Diff', r.coefs[1].est, 0.287, 1e-4);
+    near('SE_Diff', r.coefs[1].se, 0.0782, 1e-4);
+    near('Z_Diff', r.coefs[1].stat, 3.6691, 1e-3);
+    near('CI_Diff low', r.coefs[1].ciLow, 0.1337, 1e-4);
+    // Methods 2 and 3: Q between and Q within
+    near('Q between', s.Qbetween, 13.4626, 1e-4);
+    near('p (between)', s.QbetweenP, 0.0002, 1e-4);
+    near('Q within', s.Qwithin, 12.9745, 1e-4);
+    expect(s.QwithinDf).toBe(8);
+    near('p (within)', s.QwithinP, 0.1127, 1e-4);
+    // the subgroups' own τ² (Table 21.2) is not shown for a fixed-effect model, but is computed
+    expect(s.overall ?? null, 'no combined effect over the subgroups').toBeNull();
+  }, 300_000);
+
+  it('random effects, a separate τ² per subgroup: A 0.3245, B 0.6100, Z* 2.8381, Q* between 8.0547, combined 0.5047', async () => {
+    const r = await metaR(data, { ...input, method: 'DL', subgroupTau2: 'separate' });
+    const s = r.subgroups!;
+    expect(s.tau2).toBe('separate');
+    near('τ²_A', s.rows[0].tau2!, 0.0164, 1e-4);
+    near('τ²_B', s.rows[1].tau2!, 0.0022, 1e-4);
+    near('M*_A', s.rows[0].est, 0.3245, 1e-4);
+    near('SE*_A', s.rows[0].se, 0.0799, 1e-4);
+    near('LL*_A', s.rows[0].ciLow, 0.1678, 1e-4);
+    near('UL*_A', s.rows[0].ciHigh, 0.4812, 1e-4);
+    near('Z*_A', s.rows[0].z, 4.0595, 1e-3);
+    near('M*_B', s.rows[1].est, 0.61, 1e-4);
+    near('SE*_B', s.rows[1].se, 0.0611, 1e-4);
+    near('Z*_B', s.rows[1].z, 9.9833, 2e-3);
+    near('Diff*', r.coefs[1].est, 0.2856, 1e-4);
+    near('SE*_Diff', r.coefs[1].se, 0.1006, 1e-4);
+    near('Z*_Diff', r.coefs[1].stat, 2.8381, 1e-3);
+    near('p*_Diff', r.coefs[1].p, 0.0045, 1e-4);
+    near('Q* between', s.Qbetween, 8.0547, 1e-3);
+    near('M* combined', s.overall!.est, 0.5047, 1e-4);
+    near('SE* combined', s.overall!.se, 0.0485, 1e-4);
+    near('LL* combined', s.overall!.ciLow, 0.4096, 1e-4);
+    // the residual Q is the subgroups' fixed-effect Q summed, as in the book's Method 2
+    near('Q within', r.Q, 12.9745, 1e-4);
+    expect(r.Qdf).toBe(8);
+    expect(r.fit).toBeNull();
+    // each study weighted with its own subgroup's τ² (Table 21.5: Thornhill 37.846 of 424.323)
+    near('Thornhill weight (%)', r.studies[0].weight, (100 * 37.846) / 424.323, 1e-3);
+  }, 300_000);
+
+  it('random effects, τ² pooled over the subgroups: τ² 0.0097, A 0.3247, B 0.6083, Z* 2.7986, Q* between 7.8324, R² 67%', async () => {
+    const r = await metaR(data, { ...input, method: 'DL' });
+    const s = r.subgroups!;
+    near('τ² within', r.heterogeneity.tau2!, 0.009725, 1e-5);
+    near('M*_A', s.rows[0].est, 0.3247, 1e-4);
+    near('SE*_A', s.rows[0].se, 0.0706, 1e-4);
+    near('LL*_A', s.rows[0].ciLow, 0.1864, 1e-4);
+    near('M*_B', s.rows[1].est, 0.6083, 1e-4);
+    near('SE*_B', s.rows[1].se, 0.0727, 1e-4);
+    near('Z*_B', s.rows[1].z, 8.3705, 1e-3);
+    near('Diff*', r.coefs[1].est, 0.2835, 1e-4);
+    near('SE*_Diff', r.coefs[1].se, 0.1013, 1e-4);
+    near('Z*_Diff', r.coefs[1].stat, 2.7986, 1e-3);
+    near('p*_Diff', r.coefs[1].p, 0.0051, 1e-4);
+    near('Q* between', s.Qbetween, 7.8324, 1e-3);
+    // the proportion of variance explained: 1 − 0.0097 / 0.0299 (p. 189; the book rounds to 67%)
+    near('R² (%)', r.heterogeneity.R2!, 100 * (1 - 0.009725 / 0.0299), 0.1);
+  }, 300_000);
+
+  it('the separate-τ² model refuses what it cannot give', async () => {
+    await expect(metaR(data, { ...input, method: 'FE', subgroupTau2: 'separate' })).rejects.toThrow(
+      /random-effects estimator/,
+    );
+    await expect(
+      metaR(data, { ...input, method: 'DL', knha: true, subgroupTau2: 'separate' }),
+    ).rejects.toThrow(/z tests/);
+    await expect(
+      metaR(data, { ...input, method: 'DL', categorical: [], subgroupTau2: 'separate' }),
+    ).rejects.toThrow(/categorical/);
+  }, 300_000);
+});

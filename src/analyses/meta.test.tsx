@@ -210,10 +210,151 @@ describe('the Meta-analysis card', () => {
     expect(measureTransf('SMD', 'exp')).toBe('none');
   });
 
+  it('offers a separate τ² per subgroup for one categorical moderator, and sends it only then', () => {
+    expect(meta.parseOptions({ subgroupTau2: 'separate' })).toMatchObject({
+      subgroupTau2: 'separate',
+    });
+    expect(meta.parseOptions({ subgroupTau2: 'x' })).toMatchObject({ subgroupTau2: 'pooled' });
+    expect(meta.parseOptions({})).toMatchObject({ subgroupTau2: 'pooled' });
+    const sub: MetaOptions = {
+      ...rr,
+      method: 'DL',
+      moderators: ['alloc'],
+      categorical: ['alloc'],
+      subgroupTau2: 'separate',
+    };
+    expect(meta.blocked(sub, ctx)).toBeNull();
+    expect(metaRequest(data, metaInput(sub, ctx)).subgroupTau2).toBe('separate');
+    // it applies only to one categorical moderator, two levels, random effects: otherwise τ² is pooled
+    for (const o of [
+      { ...sub, categorical: [] },
+      { ...sub, moderators: ['alloc', 'ablat'] },
+      { ...sub, cluster: 'study', method: 'REML' as const },
+      { ...sub, method: 'FE' as const },
+    ]) {
+      expect(metaRequest(data, metaInput(o, ctx))).not.toHaveProperty('subgroupTau2');
+    }
+    // the subgroups are compared by z tests, and one model of all studies is not there to diagnose
+    expect(meta.blocked({ ...sub, knha: true }, ctx)).toContain('z tests');
+    expect(meta.blocked({ ...sub, tTest: true }, ctx)).toContain('z tests');
+    expect(meta.blocked({ ...sub, influence: true }, ctx)).toContain('Influence diagnostics');
+    expect(meta.blocked({ ...sub, subgroupTau2: 'pooled', influence: true }, ctx)).toBeNull();
+  });
+
   it('labels factor terms by their categories', () => {
     expect(termLabel('factor(alloc)2', data.categories)).toBe('alloc: random');
     expect(termLabel('factor(year)1980')).toBe('year = 1980');
     expect(termLabel('ablat')).toBe('ablat');
+  });
+
+  it('shows the subgroups and the tests between and within them', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const row = (level: string, est: number, tau2: number) => ({
+      level,
+      k: 5,
+      est,
+      se: 0.08,
+      z: 4,
+      p: 0.0001,
+      ciLow: est - 0.16,
+      ciHigh: est + 0.16,
+      Q: 8.4316,
+      Qdf: 4,
+      Qp: 0.077,
+      tau2,
+      I2: 52.56,
+    });
+    const r: MetaResult & { input: ReturnType<typeof metaInput> } = {
+      measure: 'GEN',
+      method: 'DL',
+      knha: false,
+      threeLevel: false,
+      k: 10,
+      studies: [],
+      coefs: [
+        {
+          term: 'intrcpt',
+          est: 0.3245,
+          se: 0.0799,
+          stat: 4.06,
+          df: null,
+          p: 0,
+          ciLow: 0.17,
+          ciHigh: 0.48,
+        },
+        {
+          term: 'alloc: random',
+          est: 0.2856,
+          se: 0.1006,
+          stat: 2.8381,
+          df: null,
+          p: 0.0045,
+          ciLow: 0.09,
+          ciHigh: 0.48,
+        },
+      ],
+      pooled: null,
+      pooledBack: null,
+      Q: 12.9745,
+      Qdf: 8,
+      Qp: 0.1127,
+      QM: 8.0547,
+      QMdf: [1],
+      QMp: 0.0045,
+      heterogeneity: {},
+      fit: null,
+      subgroups: {
+        tau2: 'separate',
+        rows: [row('alloc: alternate', 0.3245, 0.0164), row('alloc: random', 0.61, 0.0022)],
+        Qwithin: 12.9745,
+        QwithinDf: 8,
+        QwithinP: 0.1127,
+        Qbetween: 8.0547,
+        QbetweenDf: 1,
+        QbetweenP: 0.0045,
+        overall: { est: 0.5047, se: 0.0485, ciLow: 0.4096, ciHigh: 0.5999 },
+      },
+      warnings: [],
+      engine: { package: 'metafor', version: '5.2.1' },
+      input: metaInput(
+        {
+          ...rr,
+          method: 'DL',
+          moderators: ['alloc'],
+          categorical: ['alloc'],
+          subgroupTau2: 'separate',
+        },
+        ctx,
+      ),
+    };
+    const html = renderToStaticMarkup(<meta.View result={r} options={rr} current />);
+    expect(html).toContain('Subgroups');
+    expect(html).toContain('alloc: alternate');
+    expect(html).toContain('0.0164');
+    expect(html).toContain('Combined');
+    expect(html).toContain('0.505');
+    expect(html).toContain('Comparing the subgroups');
+    expect(html).toContain('Between subgroups');
+    expect(html).toContain('8.055');
+    expect(html).toContain('with its own τ²');
+    // each subgroup has its own τ²: no single heterogeneity table
+    expect(html).not.toContain('<h3>Heterogeneity</h3>');
+    // with τ² pooled, both tables are there
+    const pooled = renderToStaticMarkup(
+      <meta.View
+        result={{
+          ...r,
+          heterogeneity: { tau2: 0.0097, I2: 38.3, H2: 1.6 },
+          subgroups: { ...r.subgroups!, tau2: 'pooled', overall: null },
+        }}
+        options={rr}
+        current
+      />,
+    );
+    expect(pooled).toContain('Comparing the subgroups');
+    expect(pooled).toContain('<h3>Heterogeneity</h3>');
+    expect(pooled).toContain('Q_M');
+    expect(pooled).not.toContain('Combined');
   });
 
   it('chooses round axis ticks', () => {

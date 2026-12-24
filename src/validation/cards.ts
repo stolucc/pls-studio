@@ -151,7 +151,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'ttest:bootstrap': {
     title: 'Bootstrap intervals of the mean (difference), percentile and BCa (boot)',
-    features: ['rengine/robust::robust and resampling t-tests'],
+    features: ['rengine/robust::robust and resampling t-tests', 'rengine/efronTibshirani'],
   },
   'ttest:permutation': {
     title: 'Permutation tests: two-sample and sign-flip (Monte Carlo with coin, or exact)',
@@ -235,7 +235,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   correlation: { features: ['rengine/anscombe::Pearson'] },
   'correlation:bootstrap': {
     title: 'Bootstrap intervals of correlations, percentile and BCa (boot)',
-    features: ['rengine/robust::bootstrap interval and permutation test of every pair'],
+    features: [
+      'rengine/robust::bootstrap interval and permutation test of every pair',
+      'rengine/efronTibshirani',
+    ],
   },
   'correlation:permutation': {
     title: 'Permutation tests of Pearson and Spearman correlations (coin)',
@@ -840,7 +843,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:GEN:sei': {
     title: 'Effect sizes given with their standard errors',
-    features: ['rengine/meta::standard errors, odds ratios'],
+    features: ['rengine/meta::standard errors, odds ratios', 'rengine/borenstein::chapter 21'],
   },
   'meta:measure:SMD': {
     title: 'Standardised mean differences (Hedges’ g)',
@@ -965,7 +968,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:categorical': {
     title: 'Categorical moderators (factor dummies)',
-    features: ['rengine/meta::categorical moderator'],
+    features: ['rengine/meta::categorical moderator', 'rengine/borenstein::chapter 21'],
+  },
+  'meta:subgroupTau2:separate': {
+    title: 'Subgroups, each with its own τ² (Borenstein et al. 2021, ch. 21)',
+    features: ['rengine/borenstein::chapter 21'],
   },
   'meta:threelevel': {
     title: 'Three-level model (rma.mv)',
@@ -1343,8 +1350,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-hs-cfahb'],
     features: ['rengine/textbook::McNeish & Wolf (2023)'],
   },
-  'dynamicfit:catOne': { title: 'catOne', examples: ['dynamic-example-catone'] },
-  'dynamicfit:catHB': { title: 'catHB', examples: ['dynamic-example-cathb'] },
+  'dynamicfit:catOne': {
+    title: 'catOne',
+    examples: ['dynamic-example-catone'],
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+  },
+  'dynamicfit:catHB': {
+    title: 'catHB',
+    examples: ['dynamic-example-cathb'],
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+  },
   'dynamicfit:likertOne': { title: 'likertOne', examples: ['dynamic-example-likertone'] },
   'dynamicfit:likertHB': { title: 'likertHB', examples: ['dynamic-example-likerthb'] },
   'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
@@ -1767,7 +1782,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:bootInterval:percentile': {
     title: 'Bootstrap, percentile intervals',
-    features: ['rengine/bca::boot_summary', 'rengine/analyses::bootstrap agrees'],
+    features: [
+      'rengine/bca::boot_summary',
+      'rengine/analyses::bootstrap agrees',
+      'rengine/published::Exhibits 6.18 and 6.19',
+    ],
   },
   'model:bootInterval:bca': { title: 'Bootstrap, BCa intervals', features: ['rengine/bca'] },
   'model:bootInadmissible:drop': {
@@ -2137,7 +2156,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:bootstrap': {
     title: 'Built-in bootstrap (percentile)',
-    features: ['rengine/bca::boot_summary', 'rengine/analyses::bootstrap agrees'],
+    features: [
+      'rengine/bca::boot_summary',
+      'rengine/analyses::bootstrap agrees',
+      'rengine/published::Exhibits 6.18 and 6.19',
+    ],
   },
   'builtin:fit': {
     title: 'Built-in PLS fit test',
