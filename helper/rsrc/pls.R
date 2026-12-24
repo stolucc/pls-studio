@@ -92,6 +92,17 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
     if (hoc_approach == "embedded" && pkg != "cSEM") {
       stop("The embedded two-stage approach is cSEM's (.approach_2ndorder = \"mixed\"); choose cSEM, or the two-stage or repeated-indicators approach.")
     }
+    # cSEM's two-stage and embedded approaches weight a composite second-order construct by Mode B in the second
+    # stage, whatever its mode: its .PLS_modes cannot name it. A Mode A (or sum-score) one would silently come out
+    # as Mode B (Sarstedt et al. 2019, reputation: COMP .381, LIKE .703 instead of seminr's Mode A .904, .923 loadings).
+    mode_a_hoc <- n$cname[hoc & type == "composite" & mode != "B"]
+    if (pkg == "cSEM" && !repeated && length(mode_a_hoc)) {
+      stop(sprintf(
+        "cSEM's two-stage approach weights a composite second-order construct by Mode B; %s is set to %s. Choose seminr for it, the repeated-indicators approach, or Mode B.",
+        paste0("\"", mode_a_hoc, "\"", collapse = ", "),
+        if (all(mode[hoc & type == "composite" & mode != "B"] == "unit")) "sum scores" else "Mode A"
+      ))
+    }
     if (pkg == "seminr" && isTRUE(o$consistent)) {
       stop("Second-order constructs with consistent PLS are estimated with cSEM; choose cSEM, or turn off PLSc for seminr.")
     }

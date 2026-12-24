@@ -98,3 +98,36 @@ it('refuses the embedded approach for seminr and names the alternative', async (
     ),
   ).rejects.toThrow(/embedded two-stage approach is cSEM's/);
 }, 600_000);
+
+it('refuses a Mode A composite second-order construct in cSEM two-stage, which cSEM would weight by Mode B', async () => {
+  const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-hoc')!;
+  const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+    'ps_dataset',
+    { package: 'seminr', name: 'mobi', na: [] },
+    'seminr',
+  );
+  const data = {
+    names: raw.names,
+    cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+  };
+  const spec = toSpec(exampleModel(ex)); // Satisfaction: composite, Mode A
+  const options = {
+    scheme: 'path' as const,
+    consistent: false,
+    missing: 'mean' as const,
+    tolerance: 1e-7,
+    maxIter: 300,
+  };
+  for (const hocApproach of ['two_stage', 'embedded'] as const) {
+    await expect(estimatePlsR(data, spec, { ...options, hocApproach }, 'cSEM')).rejects.toThrow(
+      /cSEM's two-stage approach weights a composite second-order construct by Mode B; "Satisfaction" is set to Mode A/,
+    );
+  }
+  // seminr estimates it by Mode A, and cSEM with repeated indicators honours the mode.
+  await expect(
+    estimatePlsR(data, spec, { ...options, hocApproach: 'two_stage' }, 'seminr'),
+  ).resolves.toBeTruthy();
+  await expect(
+    estimatePlsR(data, spec, { ...options, hocApproach: 'repeated' }, 'cSEM'),
+  ).resolves.toBeTruthy();
+}, 600_000);
