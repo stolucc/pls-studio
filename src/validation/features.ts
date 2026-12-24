@@ -984,6 +984,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/rosseelLoh2024': {
+    title:
+      'Rosseel & Loh (2024), Appendix C: full SEM, local and global structural after measurement on the five-factor model',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Rosseel, Y., & Loh, W. W. (2024). A structural after measurement approach to structural equation modeling. Psychological Methods 29, 561–588, Appendix C',
+        url: 'https://doi.org/10.1037/met0000503',
+      },
+    ],
+  },
+  'rengine/wagenmakers2018': {
+    title:
+      'Wagenmakers et al. (2018), JASP Part II: the Bayesian correlation, t test, one- and two-way ANOVA and repeated-measures ANOVA examples',
+    method: 'Bayesian',
+    level: 'published',
+    packages: ['BayesFactor'],
+    sources: [
+      {
+        label:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018). Bayesian inference for psychology. Part II: Example applications with JASP. Psychonomic Bulletin & Review 25, 58–76 (data and .jasp results: https://osf.io/m6bi8/)',
+        url: 'https://doi.org/10.3758/s13423-017-1323-7',
+      },
+    ],
+  },
   'rengine/dominance': {
     title:
       'Azen & Budescu (2003), Tables 1–3: general, conditional and complete dominance of the four-predictor example',

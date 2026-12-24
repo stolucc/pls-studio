@@ -2709,6 +2709,60 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  cbsam: {
+    verified: [
+      {
+        citation:
+          'Rosseel & Loh (2024), Psychological Methods 29, 561–588, Appendix C (the five-factor model with the observed covariate Age, data simulated to the population exactly): the five regressions and their standard errors by full SEM, local SAM and global SAM to the printed three decimals; global SAM’s SE of M ~ X2 is 0.176 in lavaan 0.7-3 where lavaan 0.6-9 printed 0.177',
+        test: 'src/rengine/rosseelLoh2024.webr.test.ts',
+      },
+    ],
+  },
+  bttest: {
+    verified: [
+      {
+        citation:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018), Psychonomic Bulletin & Review 25, 58–76, example 2 (kitchen rolls, N = 54 + 48): BF01 3.710 with r = √2/2; one-sided BF0+ 7.73, 10.75 and 15.04 at r = √2/2, 1 and √2',
+        test: 'src/rengine/wagenmakers2018.webr.test.ts',
+      },
+    ],
+  },
+  'bttest:independent': {
+    verified: [
+      {
+        citation:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018), Psychonomic Bulletin & Review 25, 58–76, example 2 (kitchen rolls): BF01 3.710 (r = √2/2), and the one-sided robustness values BF0+ 7.73, 10.75, 15.04, to the printed digits',
+        test: 'src/rengine/wagenmakers2018.webr.test.ts',
+      },
+    ],
+  },
+  banova: {
+    verified: [
+      {
+        citation:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018), Psychonomic Bulletin & Review 25, 58–76, examples 3 and 4: pain thresholds by hair colour, BF10 11.969, P(M|data) 0.923; singers 2 × 4, Gender 3.807e+37 exactly, Gender + Pitch 8.192e+39, with the interaction 8.864e+38 and the interaction against the main effects 0.108 within Monte Carlo error (log within 0.1)',
+        test: 'src/rengine/wagenmakers2018.webr.test.ts',
+      },
+    ],
+  },
+  brmanova: {
+    verified: [
+      {
+        citation:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018), Psychonomic Bulletin & Review 25, 58–76, example 5 (arthropods, 2 × 2 within, 88 complete participants; the authors’ .jasp result table): Disgust 20.458, Fright 6.408e+7, Disgust + Fright 3.240e+9, with the interaction 1.245e+9, against subjects only, within Monte Carlo error (log within 0.1)',
+        test: 'src/rengine/wagenmakers2018.webr.test.ts',
+      },
+    ],
+  },
+  bcorrelation: {
+    verified: [
+      {
+        citation:
+          'Wagenmakers, Love, Marsman, Jamil, Ly et al. (2018), Psychonomic Bulletin & Review 25, 58–76, example 1 (presidents, n = 46): r 0.393, BF10 6.332 with the stretched beta prior of width 1; the posterior of ρ against its exact integral (median 0.3751 [0.1034, 0.5946]); JASP 2017 printed an approximation, 0.373 [0.110, 0.601]',
+        test: 'src/rengine/wagenmakers2018.webr.test.ts',
+      },
+    ],
+  },
   'bttest:one': {
     verified: [
       {

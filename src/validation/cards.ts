@@ -368,11 +368,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Bland–Altman limits of agreement',
     features: ['rengine/tests::Bland', 'rengine/textbook::Bland–Altman limits at 2 SD'],
   },
-  bttest: {},
+  bttest: { features: ['rengine/wagenmakers2018::kitchen rolls'] },
   'bttest:independent': {
     title: 'Bayesian independent-samples t-test',
     examples: ['bayesfactor-chickwts'],
-    features: ['rengine/bayes::independent samples'],
+    features: ['rengine/bayes::independent samples', 'rengine/wagenmakers2018::kitchen rolls'],
   },
   'bttest:paired': {
     title: 'Bayesian paired-samples t-test',
@@ -390,17 +390,26 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   banova: {
     examples: ['bayesfactor-toothgrowth', 'bayesfactor-toothgrowth-ancova'],
-    features: ['rengine/bayes::ANOVA', 'rengine/bayes::ANCOVA'],
+    features: [
+      'rengine/bayes::ANOVA',
+      'rengine/bayes::ANCOVA',
+      'rengine/wagenmakers2018::pain thresholds',
+      'rengine/wagenmakers2018::singers',
+    ],
   },
   brmanova: {
     examples: ['bayesfactor-sleep-rm', 'bayesfactor-puzzles-rm'],
-    features: ['rengine/bayes::repeated-measures'],
+    features: ['rengine/bayes::repeated-measures', 'rengine/wagenmakers2018::arthropods'],
   },
   bregression: {
     examples: ['bayesfactor-attitude'],
     features: ['rengine/bayes::linear regression', 'rengine/bayes::Rouder & Morey (2012)'],
   },
-  bcorrelation: ft('rengine/bayes::Pearson correlations', 'rengine/bayes::correlationBF'),
+  bcorrelation: ft(
+    'rengine/bayes::Pearson correlations',
+    'rengine/bayes::correlationBF',
+    'rengine/wagenmakers2018::presidents',
+  ),
   'bcorrelation:prior:jzs': {
     title: 'Bayesian correlation, JZS prior on the slope (Wetzels & Wagenmakers 2012)',
     features: ['rengine/bayes::Wetzels & Wagenmakers (2012)'],
@@ -1240,7 +1249,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cbExtras::Bollen'],
   },
   cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
-  cbsam: { examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'] },
+  cbsam: {
+    examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'],
+    features: ['rengine/rosseelLoh2024::Appendix C'],
+  },
   cbcomposites: {
     examples: ['burgoyne-composites'],
     note: 'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), Tables 1 and 2: every estimate, standard error and fit measure against the same specifications in desktop lavaan (scripts/validation/composites.R), and the paper’s printed values.',
