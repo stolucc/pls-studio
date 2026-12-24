@@ -505,6 +505,10 @@ describe.each(PACKAGE_EXAMPLES.map((e) => [e.id, e] as const))(
               expect(r.att.se, 'SE of the ATT').toBeCloseTo(0.013, 2);
               expect(r.groupTime!.length).toBeGreaterThanOrEqual(12);
             } // ?aggte: ATT -0.04 (0.013)
+            else if (ex.id === 'cs2021-minwage') {
+              expect(r.units, 'counties').toBe(2284);
+              expect(r.att.est, 'simple ATT').toBeCloseTo(-0.052, 2);
+            } // Callaway & Sant'Anna (2021), Table 3(a): simple ATT -0.052
             else {
               expect(r.units).toBe(new Set(data.cols[data.names.indexOf('id')]).size);
               expect(r.periods).toBe(10);
