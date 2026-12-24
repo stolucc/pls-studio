@@ -221,7 +221,7 @@ export async function pinnedFileFromBytes(
 export function pinnedFileCsv(text: string, r: PinnedFile): { csv: string; rows: number } {
   return r.format
     ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], r.member)
-    : freeFormatCsv(text, r.names, r.missing ?? [], r.member);
+    : freeFormatCsv(text, r.names, r.missing ?? [], r.member, r.missingIn);
 }
 
 /** A pinned data file's text as the example's dataset, reshaped. */

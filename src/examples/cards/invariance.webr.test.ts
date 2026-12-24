@@ -22,6 +22,7 @@ import type {
 } from '../../rengine/invariance';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, cleanRun, example, near, same } from '../../validation/record';
+import { remoteTestData } from '../testData';
 import {
   exampleModel,
   examplePanels,
@@ -68,6 +69,8 @@ const ex = (id: string) => {
 };
 
 async function load(e: PackageExample): Promise<Dataset> {
+  // (data downloaded from its source by npm run data:fetch, as the app downloads it when the example opens)
+  if (e.data.remote) return remoteTestData(e.data.remote);
   const raw = await rCall<{
     names: string[];
     cols: (number | null)[][];
@@ -97,7 +100,14 @@ async function runPanel<R>(
   cleanRun(r.warnings.length);
   expect(r.warnings, `${id} warned`).toEqual([]);
   const script = await t.script!(o, ctx);
-  expect(script).toContain(p.kind === 'alignment' ? 'invariance.alignment(' : 'mod <- mnlfa(');
+  const method = (o as { method?: string }).method;
+  expect(script).toContain(
+    p.kind !== 'alignment'
+      ? 'mod <- mnlfa('
+      : method === 'mplus'
+        ? 'align_mplus('
+        : 'invariance.alignment(',
+  );
   return r;
 }
 
@@ -105,6 +115,43 @@ const rowsNear = (what: string, got: number[][], want: number[][], tol: number) 
   want.forEach((row, g) =>
     row.forEach((v, j) => near(`${what} [${g + 1}, ${j + 1}]`, got[g][j], v, tol)),
   );
+
+it('am2014-ess-alignment: the paper’s 26 countries, ALIGNMENT = FIXED(25), as the authors’ Mplus output gives it', async () => {
+  const e = ex('am2014-ess-alignment');
+  example(e.id, { title: e.title, method: 'CB-SEM', packages: ['lavaan', 'sirt'], definition: e });
+  const data = await load(e);
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: exampleSettings(DEFAULT_SETTINGS, e.settings),
+    pls: null,
+    projectName: e.title,
+    model: exampleModel(e),
+  };
+  const [panel] = examplePanels(e);
+  against({
+    label:
+      'Asparouhov & Muthén (2014), Multiple-group factor analysis alignment, SEM 21(4), 495–508: the authors’ Mplus output (web note 18, “7.11 schmidt 26 ml fixed-22 reordered.out”)',
+    level: 'published',
+    url: 'https://doi.org/10.1080/10705511.2014.919210',
+  });
+  const r = await runPanel<AlignmentResult>(e.id, ctx, panel);
+  const f = r.factors[0];
+  same('groups', r.groups.length, 26);
+  same(
+    'N',
+    r.n.reduce((a, b) => a + b, 0),
+    49894,
+  );
+  same('reference group', r.reference ?? '', '25');
+  near('loss (Mplus −1115.7328)', f.fopt, 1115.7328, 2e-3);
+  near('country 26: mean', f.mean[r.groups.indexOf('26')], 0.916, 6e-4);
+  near('country 5: mean', f.mean[r.groups.indexOf('5')], -0.472, 6e-4);
+  near('country 28: variance', f.sd[r.groups.indexOf('28')] ** 2, 0.714, 6e-4);
+  near('country 17: variance', f.sd[r.groups.indexOf('17')] ** 2, 1.628, 6e-4);
+  near('ipbhprp: share of the loss, loadings', f.contribution!.lambda[3], 33.941, 5e-3);
+  near('ipbhprp: share of the loss, intercepts', f.contribution!.nu[3], 32.836, 5e-3);
+}, 1_800_000);
 
 it('sirt-inv4gr-alignment: the help page’s alignment of data.inv4gr, as sirt’s documented workflow gives it', async () => {
   const e = ex('sirt-inv4gr-alignment');

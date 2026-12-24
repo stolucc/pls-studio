@@ -69,6 +69,12 @@ export const PINNED_FILES: Record<string, { url: string; bytes: number; sha256: 
     bytes: 105681,
     sha256: '9d3c2904bcbfb8784ffb99a1d58eb1b17bbba7a41dd73982dbbd703b8fbd15e0',
   },
+  // Asparouhov & Muthen (2014): the alignment data and Mplus files of web note 18 (26 ESS countries)
+  'mplus-webnote18': {
+    url: 'https://www.statmodel.com/examples/webnote18data.zip',
+    bytes: 243825,
+    sha256: 'bd1b0ffad320839110599560f067eb1d9f448b24e071ae28a1e8dcd3ab5b01a7',
+  },
   // Keith, Multiple Regression and Beyond (3rd ed.): the author's archive of the data for the appendices
   'keith-appendices': {
     url: 'https://tzkeith.com/wp-content/uploads/2019/01/Data-for-appendices.zip',

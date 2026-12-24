@@ -11,10 +11,14 @@ PS_GLMM_FAMILIES <- c(
   zinb = "zi.negative.binomial()", binomial = "binomial()"
 )
 
-# glmmTMB's families (zero inflation is its ziformula; nbinom2: variance mu + mu^2 / theta, as GLMMadaptive's).
+# glmmTMB's families (zero inflation is its ziformula; nbinom2: variance mu + mu^2 / theta, as GLMMadaptive's;
+# nbinom1: variance mu (1 + alpha); compois: Conway-Maxwell-Poisson, dispersion 1 / nu; these two glmmTMB only).
 PS_GLMM_TMB_FAMILIES <- c(
-  poisson = "poisson()", negbin = "nbinom2()", zip = "poisson()", zinb = "nbinom2()", binomial = "binomial()"
+  poisson = "poisson()", negbin = "nbinom2()", zip = "poisson()", zinb = "nbinom2()", binomial = "binomial()",
+  nbinom1 = "nbinom1()", compois = "compois()"
 )
+# The families with a dispersion parameter glmmTMB models on the log scale (its dispformula).
+PS_GLMM_DISP <- c("negbin", "zinb", "nbinom1", "compois")
 
 PS_GLMM_DELTA <- c(
   "# Variances and covariances of the random effects with standard errors by the delta method: GLMMadaptive",
@@ -33,7 +37,7 @@ PS_GLMM_DELTA <- c(
 ps_glmm <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   family <- req$family %||% "poisson"
-  if (!family %in% names(PS_GLMM_FAMILIES)) stop("Invalid family in the request.")
+  if (!family %in% names(PS_GLMM_TMB_FAMILIES)) stop("Invalid family in the request.")
   zi <- family %in% c("zip", "zinb")
   layout <- req$layout %||% "long"
   if (!layout %in% c("long", "wide")) stop("Invalid data layout in the request.")
@@ -42,9 +46,12 @@ ps_glmm <- function(req_json, export = FALSE) {
   slopes <- unlist(req$slopes) %||% character(0)
   zif <- unlist(req$ziPredictors) %||% character(0)
   zir <- isTRUE(req$ziRandom)
-  # Interaction terms of predictors (long data): each a set of two or more numeric predictors, entered as their product.
+  # Interaction terms of predictors (long data): each a set of two or more predictors, entered as a:b in R (the product
+  # of numeric ones; with a categorical one, a product per dummy).
   # (terms of equal length arrive from JSON as a matrix, one row per term; otherwise as a list)
   ints <- ps_string_rows(req$interactions)
+  # Interaction terms of the zero part's predictors (long data, zero-inflated families).
+  zints <- ps_string_rows(req[["ziInteractions", exact = TRUE]])
   # Uncorrelated random effects: a diagonal covariance matrix (GLMMadaptive's ||), only variances estimated.
   uncorrelated <- isTRUE(req$uncorrelated)
   # The engine: GLMMadaptive (adaptive quadrature), or lme4's glmer (the Laplace approximation) for binary, binomial
@@ -58,15 +65,18 @@ ps_glmm <- function(req_json, export = FALSE) {
   if (glmer && (!family %in% c("binomial", "poisson") || layout != "long" || isTRUE(req$robust))) {
     stop("lme4's Laplace approximation is available for binomial and Poisson outcomes in long data, without robust standard errors.")
   }
+  if (family %in% c("nbinom1", "compois") && !tmb) {
+    stop("The nbinom1 and Conway-Maxwell-Poisson families are available with glmmTMB.")
+  }
   if (tmb && (layout != "long" || isTRUE(req$robust))) {
     stop("glmmTMB is available with long data, without robust standard errors.")
   }
   # glmmTMB: predictors of the negative binomial's dispersion (log theta; glmmTMB's dispformula).
   dispersion <- unlist(req[["dispPredictors", exact = TRUE]]) %||% character(0)
-  if (length(dispersion) && !(tmb && family %in% c("negbin", "zinb"))) {
-    stop("A model for the dispersion is available with glmmTMB and a negative binomial family.")
+  if (length(dispersion) && !(tmb && family %in% PS_GLMM_DISP)) {
+    stop("A model for the dispersion is available with glmmTMB and a negative binomial or Conway-Maxwell-Poisson family.")
   }
-  if (!zi && (length(zif) || zir)) stop("Zero-part effects need a zero-inflated family.")
+  if (!zi && (length(zif) || zir || length(zints))) stop("Zero-part effects need a zero-inflated family.")
   k <- req$quadrature %||% 11
   if (!(is.numeric(k) && length(k) == 1 && k == round(k) && k >= 1 && k <= 51)) {
     stop("Choose between 1 and 51 quadrature points.")
@@ -83,7 +93,7 @@ ps_glmm <- function(req_json, export = FALSE) {
       stop("Give at least two occasions, each with a time score.")
     }
     if (length(categorical)) stop("Categorical covariates are available with long data.")
-    if (length(ints)) stop("Interaction terms are available with long data.")
+    if (length(ints) || length(zints)) stop("Interaction terms are available with long data.")
     fr <- ps_long_frame(req, c(occ, predictors))
     vo <- unname(fr$v[occ])
     vp <- unname(fr$v[predictors])
@@ -117,8 +127,13 @@ ps_glmm <- function(req_json, export = FALSE) {
       stop("Invalid predictors in the request.")
     }
     for (t in ints) {
-      if (length(t) < 2 || !all(t %in% setdiff(predictors, categorical)) || anyDuplicated(t)) {
-        stop("An interaction term combines two or more different numeric predictors.")
+      if (length(t) < 2 || !all(t %in% predictors) || anyDuplicated(t)) {
+        stop("An interaction term combines two or more different predictors.")
+      }
+    }
+    for (t in zints) {
+      if (length(t) < 2 || !all(t %in% zif) || anyDuplicated(t)) {
+        stop("An interaction term of the zero part combines two or more different predictors of the zero part.")
       }
     }
     if (any(dispersion %in% c(outcome, cluster, categorical)) || anyDuplicated(dispersion)) {
@@ -130,7 +145,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     vp <- unname(fr$v[predictors])
     fixed <- c(vp, vapply(ints, function(t) paste(fr$v[t], collapse = ":"), ""))
     rs <- unname(fr$v[slopes])
-    zf <- unname(fr$v[zif])
+    zf <- c(unname(fr$v[zif]), vapply(zints, function(t) paste(fr$v[t], collapse = ":"), ""))
     dv <- unname(fr$v[dispersion])
     prep <- c(
       if (length(categorical)) {
@@ -151,7 +166,7 @@ ps_glmm <- function(req_json, export = FALSE) {
       idv
     )
   )
-  if (family %in% c("poisson", "negbin", "zip", "zinb")) {
+  if (family %in% c("poisson", "negbin", "zip", "zinb", "nbinom1", "compois")) {
     prep <- c(
       prep,
       sprintf(
@@ -175,7 +190,7 @@ ps_glmm <- function(req_json, export = FALSE) {
   }
   lhs <- if (!is.null(trials)) sprintf("cbind(%s, %s - %s)", yv, fr$v[[trials]], yv) else yv
   rhs <- function(v) if (length(v)) paste(v, collapse = " + ") else "1"
-  call <- sprintf(
+  call <- if (family %in% names(PS_GLMM_FAMILIES)) sprintf(
     "fit <- mixed_model(fixed = %s ~ %s, random = ~ %s %s %s, data = d, family = %s%s, nAGQ = %d, control = list(tol1 = 1e-8, tol2 = 1e-8, tol3 = 1e-12))",
     lhs,
     rhs(fixed),
@@ -185,7 +200,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     PS_GLMM_FAMILIES[[family]],
     if (zi) sprintf(", zi_fixed = ~ %s%s", rhs(zf), if (zir) sprintf(", zi_random = ~ 1 | %s", idv) else "") else "",
     as.integer(k)
-  )
+  ) else ""
   # (lme4's random-effect terms, glmmTMB's too: one term with the intercept and the slopes, or one each when uncorrelated)
   rand <- if (uncorrelated && length(rs)) {
     paste(c(sprintf("(1 | %s)", idv), sprintf("(0 + %s | %s)", rs, idv)), collapse = " + ")
@@ -277,14 +292,7 @@ ps_glmm <- function(req_json, export = FALSE) {
   env <- ps_run(body, inputs)
   fit <- env$fit
   V <- env$V
-  term <- function(x) {
-    b <- sub("^zi_", "", x)
-    if (grepl(":", b, fixed = TRUE)) {
-      # (an interaction: its variables' names, joined by ×)
-      parts <- strsplit(b, ":", fixed = TRUE)[[1]]
-      named <- ifelse(parts %in% names(fr$back), fr$back[parts], parts)
-      return(paste(named, collapse = " × "))
-    }
+  one <- function(b) {
     if (b == "(Intercept)") {
       "Intercept"
     } else if (b %in% names(fr$back)) {
@@ -293,6 +301,11 @@ ps_glmm <- function(req_json, export = FALSE) {
       d <- ps_dummy_term(b, env$d)
       if (is.null(d)) b else paste0(fr$back[[d$variable]], " = ", d$level)
     }
+  }
+  # (an interaction: its parts' names, a dummy as "variable = level", joined by ×)
+  term <- function(x) {
+    parts <- strsplit(sub("^zi_", "", x), ":", fixed = TRUE)[[1]]
+    paste(vapply(parts, one, "", USE.NAMES = FALSE), collapse = " × ")
   }
   tab <- function(beta, at) {
     lapply(seq_along(beta), function(i) {
@@ -331,8 +344,9 @@ ps_glmm <- function(req_json, export = FALSE) {
     )
   })
   phi <- if (tmb) {
-    # (nbinom2 without a dispersion model: one log theta, the dispersion model's intercept)
-    if (family %in% c("negbin", "zinb") && !length(dispersion)) {
+    # (without a dispersion model: one log dispersion, the dispersion model's intercept: log theta for nbinom2,
+    # log alpha for nbinom1, log (1 / nu) for compois)
+    if (family %in% PS_GLMM_DISP && !length(dispersion)) {
       at <- "disp~(Intercept)"
       list(est = unname(glmmTMB::fixef(fit)$disp[1]), se = sqrt(max(V[at, at], 0)))
     } else {

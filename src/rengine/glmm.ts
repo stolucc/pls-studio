@@ -7,14 +7,21 @@ import { rCall, rScript, rStrings } from './bridge';
 import { rColumns, rList } from './rjson';
 import type { REngineInfo } from './lavaan';
 
-export type GlmmFamily = 'poisson' | 'negbin' | 'zip' | 'zinb' | 'binomial';
+export type GlmmFamily = 'poisson' | 'negbin' | 'zip' | 'zinb' | 'binomial' | 'nbinom1' | 'compois';
 export const GLMM_FAMILIES: readonly GlmmFamily[] = [
   'poisson',
   'negbin',
   'zip',
   'zinb',
   'binomial',
+  'nbinom1',
+  'compois',
 ];
+/** Families only glmmTMB fits. */
+export const TMB_ONLY: readonly GlmmFamily[] = ['nbinom1', 'compois'];
+/** Families with a dispersion parameter (glmmTMB can model it). */
+export const hasDispersion = (f: GlmmFamily) =>
+  f === 'negbin' || f === 'zinb' || f === 'nbinom1' || f === 'compois';
 export const zeroInflated = (f: GlmmFamily) => f === 'zip' || f === 'zinb';
 /** The card's modes beside its families (the verification ledger): the glmmTMB engine and its dispersion model. */
 export const GLMM_EXTRA_MODES = ['glmmTMB', 'dispersion'] as const;
@@ -35,8 +42,10 @@ export interface GlmmInput {
   categorical: string[];
   /** Predictors with a random slope (wide data: "time" for a random slope of time). */
   slopes: string[];
-  /** Long data: interaction terms, each two or more numeric predictors entered as their product. */
+  /** Long data: interaction terms, each two or more predictors entered as a:b (with a categorical one: per dummy). */
   interactions?: string[][];
+  /** Long data, zero-inflated families: interaction terms of the zero part's predictors. */
+  ziInteractions?: string[][];
   /** The random effects uncorrelated (a diagonal covariance matrix: GLMMadaptive's ||). */
   uncorrelated?: boolean;
   /**
@@ -125,7 +134,7 @@ export const glmmColumns = (o: GlmmInput) =>
 /** The dispersion's predictors the request sends: glmmTMB with a negative binomial family, long data. */
 function dispersionColumns(o: GlmmInput): string[] {
   if (o.engine !== 'glmmTMB' || o.layout !== 'long') return [];
-  if (o.family !== 'negbin' && o.family !== 'zinb') return [];
+  if (!hasDispersion(o.family)) return [];
   return (o.dispPredictors ?? []).filter(
     (x) => x !== o.outcome && x !== o.cluster && !o.categorical.includes(x),
   );
@@ -163,6 +172,13 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
           ...(o.family === 'binomial' && o.trials ? { trials: o.trials } : {}),
         }),
     ...(zi ? { ziPredictors: o.ziPredictors, ziRandom: o.ziRandom } : {}),
+    ...(zi && o.layout === 'long' && o.ziInteractions?.length
+      ? {
+          ziInteractions: o.ziInteractions.filter((t) =>
+            t.every((x) => o.ziPredictors.includes(x)),
+          ),
+        }
+      : {}),
     data: rColumns(data, glmmColumns(o)),
   };
 }

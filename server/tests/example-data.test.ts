@@ -470,10 +470,11 @@ describe('pinned example files', () => {
     expect(f.sha256).toBe('27612fe55dae21849b3b4253b038098a0974d492eee2237a80811f095dab4051');
   });
 
-  it('pins the book archives at their hosts: Byrne’s at Routledge, Tabachnick & Fidell’s at Dropbox’s content host, Keith’s at his site', () => {
+  it('pins the book archives at their hosts: Byrne’s at Routledge, Tabachnick & Fidell’s at Dropbox’s content host, Keith’s at his site, web note 18 at statmodel.com', () => {
     expect(Object.keys(PINNED_FILES).sort()).toEqual([
       'byrne-mplus',
       'keith-appendices',
+      'mplus-webnote18',
       'snijders-religion',
       'tabachnick-spss',
     ]);
@@ -491,5 +492,10 @@ describe('pinned example files', () => {
     expect(PINNED_FILES['keith-appendices'].url).toBe(
       'https://tzkeith.com/wp-content/uploads/2019/01/Data-for-appendices.zip',
     );
+    // (Asparouhov & Muthén's web note 18 data: statmodel.com's examples folder, the file itself, no redirect)
+    expect(PINNED_FILES['mplus-webnote18'].url).toBe(
+      'https://www.statmodel.com/examples/webnote18data.zip',
+    );
+    expect(PINNED_FILES['mplus-webnote18'].bytes).toBe(243825);
   });
 });

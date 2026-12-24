@@ -24,6 +24,15 @@ const SYN1_INP =
   'VARIABLE:\tNAMES ARE y1-y3 A31-a32\r\n  y1a-y1c X;\r\n\tMISSING = ALL (999, -1.5) u (9);\r\nMODEL:\tf BY y1-y3;\r\n';
 
 describe('the free-format converter (a port of mplus_data.py)', () => {
+  it('applies the missing codes only to the columns named, as MISSING = x-y (codes)', () => {
+    const dat = '7 1 7\n8 9 2\n';
+    expect(freeFormatCsv(dat, ['country', 'a', 'b'], [7, 8, 9]).csv).toBe(
+      'country,a,b\n,1,\n,,2\n',
+    );
+    expect(freeFormatCsv(dat, ['country', 'a', 'b'], [7, 8, 9], 'x', ['a', 'b']).csv).toBe(
+      'country,a,b\n7,1,\n8,,2\n',
+    );
+  });
   it('expands Mplus list notation as the Python script does, in lower case', () => {
     // (A31-a32: the prefixes differ in case, so the token stays; q5-q3 runs backwards and gives nothing)
     expect(expandNames('y1-y3 A31-a32 y1a-y1c X q5-q3 b2-c4')).toEqual([

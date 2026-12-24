@@ -766,7 +766,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['strucchange-gratitude-agegroup'],
     note: 'The published example (Wang, Merkle & Zeileis) and strucchange along a continuous covariate (examples/cards/scoretest).',
   },
-  alignment: ex('sirt-inv4gr-alignment'),
+  alignment: {
+    examples: ['sirt-inv4gr-alignment', 'am2014-ess-alignment'],
+    features: ['rengine/alignmentSirt', 'rengine/asparouhovMuthen2014'],
+    note: 'Two methods: Asparouhov & Muthén’s alignment as Mplus computes it (FIXED and FREE), against the authors’ Mplus output for 26 ESS countries; and sirt’s invariance.alignment, against its help page and against sirt called directly for many groups (sirt’s own default identification runs away there: github.com/alexanderrobitzsch/sirt/issues/30).',
+  },
   mnlfa: ex('mnlfa-mnlfa01-dif'),
   mnlfacont: {
     examples: ['kolbe2024-ds14-mnlfa'],
@@ -1645,7 +1649,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'glmm:poisson': { title: 'Poisson', examples: ['mplus-ex6.6'] },
   'glmm:negbin': {
     title: 'Negative binomial',
-    features: ['rengine/glmm::negative binomial'],
+    features: ['rengine/glmm::negative binomial', 'rengine/glmm::the AIC table'],
     note: 'GLMMadaptive::mixed_model(family = negative.binomial()) on its help page’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:zip': { title: 'Zero-inflated Poisson', examples: ['mplus-ex6.7'] },
@@ -1659,6 +1663,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'GLMMadaptive::mixed_model(family = zi.negative.binomial()) on its vignette’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:binomial': { title: 'Binomial', examples: ['glmmadaptive-cbpp'] },
+  'glmm:nbinom1': {
+    title: 'Negative binomial with linear variance (nbinom1, glmmTMB)',
+    features: ['rengine/glmm::the other families equal glmmTMB'],
+    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data.',
+  },
+  'glmm:compois': {
+    title: 'Conway–Maxwell–Poisson (glmmTMB)',
+    features: ['rengine/glmm::the other families equal glmmTMB', 'rengine/glmm::the AIC table'],
+    note: 'Against glmmTMB(family = compois()) called directly on its Salamanders data.',
+  },
   'glmm:glmmTMB': {
     title: 'Laplace approximation by glmmTMB (every family, long data)',
     examples: ['glmmtmb-salamanders'],

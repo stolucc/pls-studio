@@ -118,7 +118,17 @@ describe('alignment card', () => {
         scaleLambda: 'x',
         tolLambda: 99,
       }),
-    ).toEqual({ ...d, constructs: ['A'], group: '', powerLambda: 2, powerNu: 0, tolLambda: 10 });
+    ).toEqual({
+      ...d,
+      constructs: ['A'],
+      group: '',
+      powerLambda: 2,
+      powerNu: 0,
+      tolLambda: 10,
+      // a saved card without a method keeps sirt
+      method: 'sirt',
+    });
+    expect(d.method).toBe('mplus');
   });
   it('offers the diagram’s factors with two or more indicators in the data', () => {
     expect(modelFactors(ctx).map((f) => f.name)).toEqual(['A', 'B']);
@@ -138,6 +148,10 @@ describe('alignment card', () => {
       /Not a factor.*S/,
     );
     expect(alignmentAnalysis.blocked({ ...d, group: 'gone' }, ctx)).toMatch(/gone/);
+    expect(alignmentAnalysis.blocked({ ...d, group: 'g', reference: 'nowhere' }, ctx)).toMatch(
+      /nowhere is not a group of g/,
+    );
+    expect(alignmentAnalysis.blocked({ ...d, group: 'g', reference: 'south' }, ctx)).toBeNull();
     expect(alignmentAnalysis.blocked({ ...d, group: 'g' }, ctx)).toBeNull();
     const shared = {
       ...model,
@@ -153,8 +167,11 @@ describe('alignment card', () => {
       constructs: ['B'],
       group: 'g',
       powerLambda: 0.25,
+      method: 'sirt' as const,
     };
     const i = alignmentInput(o, ctx);
+    expect(i.method).toBeUndefined();
+    expect(i.reference).toBeUndefined();
     expect(i).toMatchObject({
       factors: [{ name: 'B', indicators: ['b1', 'b2'] }],
       group: 'g',
@@ -179,13 +196,48 @@ describe('alignment card', () => {
       alignmentRequest({ names: [], cols: [], moments: { n: 10, names: [], cov: [] } } as never, i),
     ).toThrow(/raw data/);
   });
+  it('sends Mplus’s method with its fixed loss, and the reference group by its code (FIXED) or none (FREE)', () => {
+    const o = { ...alignmentAnalysis.defaults(ctx), group: 'g', powerLambda: 0.25, scaleNu: 3 };
+    const free = alignmentInput(o, ctx);
+    expect(free).toMatchObject({
+      method: 'mplus',
+      power: { lambda: 0.5, nu: 0.5 },
+      scale: { lambda: 1, nu: 1 },
+    });
+    expect('reference' in free).toBe(false);
+    // "south" is the second category: R sees the code 2
+    expect(alignmentInput({ ...o, reference: 'south' }, ctx).reference).toBe('2');
+    expect(alignmentAnalysis.summary({ ...o, reference: 'south' })).toBe(
+      'all factors · by g · FIXED south',
+    );
+    expect(alignmentAnalysis.summary({ ...o, method: 'sirt' })).toBe('all factors · by g · sirt');
+  });
+  it('offers the method, and for Mplus the reference group among the column’s groups instead of the loss options', () => {
+    const o = { ...alignmentAnalysis.defaults(ctx), group: 'g' };
+    const form = (x: typeof o) =>
+      renderToStaticMarkup(
+        <alignmentAnalysis.Options options={x} set={() => {}} ctx={ctx} disabled={false} />,
+      );
+    const mplus = form(o);
+    expect(mplus).toContain('Asparouhov &amp; Muthén (Mplus)');
+    expect(mplus).toContain('None: every mean estimated (FREE)');
+    expect(mplus).toContain('south: its mean 0 (FIXED)');
+    expect(mplus).not.toContain('Power, loadings');
+    const sirt = form({ ...o, method: 'sirt' });
+    expect(sirt).toContain('Power, loadings');
+    expect(sirt).not.toContain('Reference group');
+  });
   it('changes its fingerprint with the options and the data it reads', () => {
     const o = { ...alignmentAnalysis.defaults(ctx), group: 'g' };
     const f = alignmentAnalysis.fingerprint(o, ctx)!;
     expect(f).toBeTruthy();
     expect(alignmentAnalysis.fingerprint({ ...o, tolNu: 0.3 }, ctx)).not.toBe(f);
     expect(alignmentAnalysis.fingerprint({ ...o, constructs: ['A'] }, ctx)).not.toBe(f);
-    expect(alignmentAnalysis.summary(o)).toBe('all factors · by g');
+    expect(alignmentAnalysis.fingerprint({ ...o, reference: 'south' }, ctx)).not.toBe(f);
+    expect(alignmentAnalysis.fingerprint({ ...o, method: 'sirt' }, ctx)).not.toBe(f);
+    // Mplus's loss is fixed: the power does not change what is run
+    expect(alignmentAnalysis.fingerprint({ ...o, powerNu: 1 }, ctx)).toBe(f);
+    expect(alignmentAnalysis.summary(o)).toBe('all factors · by g · FREE');
   });
   it('reads one-element rows from R', () => {
     expect(rows([[1, 2], 3, null])).toEqual([[1, 2], [3], []]);
@@ -206,6 +258,8 @@ describe('alignment card', () => {
       power: [0.5, 0.5],
       scale: [1, 1],
       weights: 'sqrtN',
+      method: 'sirt',
+      reference: null,
       factors: [
         {
           name: 'A',
@@ -263,6 +317,32 @@ describe('alignment card', () => {
     ])
       expect(html).toContain(s);
     expect(html).toMatch(/class="num warn"[^>]*>0\.710/);
+    const m: AlignmentResult = {
+      ...r,
+      method: 'mplus',
+      reference: 'south',
+      factors: [
+        {
+          ...r.factors[0],
+          fixed: true,
+          contribution: { lambda: [12.5, 3.25], nu: [20.75, 1.5] },
+          startsAtBest: 4,
+          starts: 30,
+        },
+      ],
+    };
+    const mh = renderToStaticMarkup(
+      <alignmentAnalysis.View result={m} options={alignmentAnalysis.defaults(ctx)} current />,
+    );
+    for (const s of [
+      'as Mplus computes it',
+      'south’s mean is 0 (FIXED)',
+      '4 of 30 starting values',
+      'Each item’s share of the loss',
+      '20.750',
+    ])
+      expect(mh).toContain(s);
+    expect(mh).not.toContain('its SD 1');
   });
 });
 

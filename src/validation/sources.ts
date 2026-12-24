@@ -85,6 +85,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Wetzels & Wagenmakers \(2012\)/, doi: '10.3758/s13423-012-0295-x' },
   { match: /^Rosseel & Loh \(2024\)/, doi: '10.1037/met0000503' },
   { match: /^Mulder & Hamaker \(2021\)/, doi: '10.1080/10705511.2020.1784738' },
+  { match: /^Asparouhov & Muthén \(2014\)/, doi: '10.1080/10705511.2014.919210' },
   {
     match: /^Wagenmakers, Love, Marsman, Jamil, Ly et al. \(2018\)/,
     doi: '10.3758/s13423-017-1323-7',

@@ -267,6 +267,16 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['lavaan', 'restriktor', 'bain'],
     script('hypotheses.R', 'direct restriktor::goric, semTools::goricaSEM and bain::bain calls'),
   ),
+  'rengine/alignmentSirt': native(
+    'Alignment with sirt and more than 6 groups: the scale set as ?invariance.alignment documents it (product of the SDs 1)',
+    'CB-SEM',
+    ['sirt', 'lavaan'],
+    {
+      label:
+        'sirt::invariance.alignment(fixed = FALSE) on lavaan configural estimates, called directly in the same R session (sirt issue #30)',
+      url: 'https://github.com/alexanderrobitzsch/sirt/issues/30',
+    },
+  ),
   'rengine/apim': native(
     'Dyadic APIM: distinguishable and indistinguishable dyads, k, tests of distinguishability and equal effects, multilevel',
     'CB-SEM',
@@ -1009,6 +1019,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Sarstedt, M., Hair, J. F., Cheah, J.-H., Becker, J.-M., & Ringle, C. M. (2019). How to specify, estimate, and validate higher-order constructs in PLS-SEM. Australasian Marketing Journal 27(3), 197–211',
         url: 'https://doi.org/10.1016/j.ausmj.2019.05.003',
+      },
+    ],
+  },
+  'rengine/asparouhovMuthen2014': {
+    title:
+      'Asparouhov & Muthén (2014): alignment of 26 ESS countries, ALIGNMENT = FIXED and FREE, against the authors’ Mplus output',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'sirt'],
+    sources: [
+      {
+        label:
+          'Asparouhov, T., & Muthén, B. (2014). Multiple-group factor analysis alignment. Structural Equation Modeling 21(4), 495–508; the authors’ Mplus output of web note 18',
+        url: 'https://doi.org/10.1080/10705511.2014.919210',
       },
     ],
   },

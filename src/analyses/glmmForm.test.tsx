@@ -43,3 +43,50 @@ describe('the GLMM form', () => {
     act(() => root.unmount());
   });
 });
+
+describe('the GLMM form’s interaction terms', () => {
+  it('offers categorical predictors, and a zero-part picker that adds a term of its predictors', () => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const ctx: AnalysisCtx = {
+      ...base,
+      data: {
+        names: ['y', 'g', 'x', 'u'],
+        cols: [col(0, 1, 0), col(1, 1, 2), col(0.5, 1, 2), col(1, 2, 1)],
+      },
+    };
+    const options = {
+      ...glmm.defaults(ctx),
+      outcome: 'y',
+      cluster: 'g',
+      predictors: ['x', 'u'],
+      categorical: ['u'],
+      family: 'zinb' as const,
+      ziPredictors: ['x', 'u'],
+    };
+    let got: typeof options | null = null;
+    act(() =>
+      root.render(
+        <glmm.Options
+          options={options}
+          set={(o) => (got = o as typeof options)}
+          ctx={ctx}
+          disabled={false}
+        />,
+      ),
+    );
+    expect(host.textContent).toContain('Interaction terms');
+    expect(host.textContent).toContain('Interaction terms of the zero part');
+    const fields = [...host.querySelectorAll('.field')].filter((f) =>
+      f.querySelector('label')?.textContent?.startsWith('Interaction terms of the zero part'),
+    );
+    const zero = fields[0];
+    const boxes = [...zero.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    expect(boxes.length).toBe(2);
+    act(() => boxes.forEach((b) => b.click()));
+    const add = [...zero.querySelectorAll('button')].find((b) => b.textContent === 'Add term')!;
+    act(() => add.click());
+    expect(got!.ziInteractions).toEqual([['x', 'u']]);
+    act(() => root.unmount());
+  });
+});

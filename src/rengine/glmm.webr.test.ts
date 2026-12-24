@@ -291,6 +291,7 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
     ['negbin', 'nbinom2', '', 'count ~ mined + cover + (1 | site)'],
     ['zip', 'poisson', 'mined', 'count ~ mined + cover + (1 + cover | site)'],
     ['poisson', 'poisson', '', 'count ~ mined + cover + (1 | site) + (0 + cover | site)'],
+    ['nbinom1', 'nbinom1', '', 'count ~ mined + cover + (1 | site)'],
   ] as const)(
     '%s',
     async (family, fam, zi, formula) => {
@@ -300,7 +301,7 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
         tmbInput({
           family,
           predictors: ['mined', 'cover'],
-          slopes: family === 'negbin' ? [] : ['cover'],
+          slopes: family === 'zip' || family === 'poisson' ? ['cover'] : [],
           uncorrelated: family === 'poisson' || undefined,
           ziPredictors: zi ? [zi] : [],
         }),
@@ -313,7 +314,7 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
            f <- glmmTMB(${formula}, data = Salamanders, family = ${fam}()${zi ? `, ziformula = ~ ${zi}` : ''})
            as.character(jsonlite::toJSON(list(b = unname(fixef(f)$cond), zi = unname(fixef(f)$zi),
              se = unname(sqrt(diag(vcov(f)$cond))), ll = as.numeric(logLik(f)),
-             disp = if (${fam === 'nbinom2' ? 'TRUE' : 'FALSE'}) unname(fixef(f)$disp) else NULL), digits = NA))`,
+             disp = if (${fam === 'poisson' ? 'FALSE' : 'TRUE'}) unname(fixef(f)$disp) else NULL), digits = NA))`,
           ),
         ),
       ) as { b: number[]; zi: number[]; se: number[]; ll: number; disp?: number[] };
@@ -325,12 +326,47 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
       });
       if (zi) r.zero!.forEach((c, i) => expect(c.est, `zero ${c.term}`).toBeCloseTo(ref.zi[i], 6));
       expect(r.logLik).toBeCloseTo(ref.ll, 6);
-      if (family === 'negbin') expect(r.logPhi!.est).toBeCloseTo(ref.disp![0], 6);
+      if (family !== 'zip' && family !== 'poisson') {
+        expect(r.logPhi!.est).toBeCloseTo(ref.disp![0], 6);
+      }
       // (uncorrelated: two variances, no covariance)
       expect(r.random.some((x) => x.b)).toBe(family === 'zip');
     },
     900_000,
   );
+
+  // (Conway–Maxwell–Poisson is slow to fit; its fastest salamander model here is species × mining)
+  it('compois', async () => {
+    const d = await salamanders();
+    const r = await glmmR(
+      d,
+      tmbInput({
+        family: 'compois',
+        predictors: ['spp', 'mined'],
+        categorical: ['spp', 'mined'],
+        interactions: [['spp', 'mined']],
+        ziPredictors: [],
+      }),
+    );
+    const ref = JSON.parse(
+      await withR(['jsonlite', 'glmmTMB'], {}, async (webR) =>
+        webR.evalRString(
+          `suppressPackageStartupMessages(library(glmmTMB))
+           data(Salamanders, package = "glmmTMB")
+           f <- glmmTMB(count ~ spp * mined + (1 | site), data = Salamanders, family = compois())
+           as.character(jsonlite::toJSON(list(b = unname(fixef(f)$cond), se = unname(sqrt(diag(vcov(f)$cond))),
+             ll = as.numeric(logLik(f)), disp = unname(fixef(f)$disp)), digits = NA))`,
+        ),
+      ),
+    ) as { b: number[]; se: number[]; ll: number; disp: number[] };
+    expect(r.fixed.length).toBe(ref.b.length);
+    r.fixed.forEach((c, i) => {
+      expect(c.est, c.term).toBeCloseTo(ref.b[i], 5);
+      expect(c.se, `SE of ${c.term}`).toBeCloseTo(ref.se[i], 4);
+    });
+    expect(r.logLik).toBeCloseTo(ref.ll, 5);
+    expect(r.logPhi!.est).toBeCloseTo(ref.disp[0], 5);
+  }, 1_800_000);
 
   it('refuses glmmTMB with wide data or robust standard errors, and a dispersion model elsewhere', async () => {
     const d = await salamanders();
@@ -354,4 +390,70 @@ describe('GLMM card (glmmTMB): the other families equal glmmTMB’s own call', (
     );
     expect(pois.dispersion).toBeUndefined();
   }, 900_000);
+});
+
+describe('Brooks et al. (2017): the AIC table of the salamander models', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Brooks, M. E., Kristensen, K., van Benthem, K. J., Magnusson, A., Berg, C. W., Nielsen, A., Skaug, H. J., Mächler, M., & Bolker, B. M. (2017). glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. The R Journal, 9(2), 378-400: the AICtab of the species × mining models (cmpm2, nbm2, nbdm2, zinbm3, pm0)',
+      url: 'https://dx.doi.org/10.32614/RJ-2017-066',
+    }),
+  );
+
+  it('Conway–Maxwell–Poisson, Poisson, negative binomial, with a dispersion model and zero-inflated with interactions in both parts', async () => {
+    const d = await salamanders();
+    const both = { predictors: ['spp', 'mined'], categorical: ['spp', 'mined'] };
+    const sxm = [['spp', 'mined']];
+    // pm0: count ~ spp + (1|site), poisson
+    const pm0 = await glmmR(
+      d,
+      tmbInput({ family: 'poisson', predictors: ['spp'], categorical: ['spp'], ziPredictors: [] }),
+    );
+    // nbm2: count ~ spp * mined + (1|site), nbinom2
+    const nbm2 = await glmmR(
+      d,
+      tmbInput({ family: 'negbin', ...both, interactions: sxm, ziPredictors: [] }),
+    );
+    // nbdm2: as nbm2 with disp = ~DOY
+    const nbdm2 = await glmmR(
+      d,
+      tmbInput({
+        family: 'negbin',
+        ...both,
+        interactions: sxm,
+        ziPredictors: [],
+        dispPredictors: ['DOY'],
+      }),
+    );
+    // zinbm3: count ~ spp * mined + (1|site), zi = ~spp * mined, nbinom2
+    const zinbm3 = await glmmR(
+      d,
+      tmbInput({
+        family: 'zinb',
+        ...both,
+        interactions: sxm,
+        ziPredictors: ['spp', 'mined'],
+        ziInteractions: sxm,
+      }),
+    );
+    // cmpm2: count ~ spp * mined + (1|site), compois (the best model)
+    const cmpm2 = await glmmR(
+      d,
+      tmbInput({ family: 'compois', ...both, interactions: sxm, ziPredictors: [] }),
+    );
+    same('df of cmpm2', cmpm2.npar, 16);
+    near('dAIC nbm2', nbm2.aic - cmpm2.aic, 0.48, 0.005);
+    near('dAIC nbdm2', nbdm2.aic - cmpm2.aic, 1.99, 0.005);
+    near('dAIC zinbm3', zinbm3.aic - cmpm2.aic, 6.8, 0.005);
+    near('dAIC pm0', pm0.aic - cmpm2.aic, 330, 0.5);
+    // df as printed: 8, 16, 17, 30
+    same('df of pm0', pm0.npar, 8);
+    same('df of nbm2', nbm2.npar, 16);
+    same('df of nbdm2', nbdm2.npar, 17);
+    same('df of zinbm3', zinbm3.npar, 30);
+    // the interaction's coefficients are labelled by their dummies, in both parts
+    expect(nbm2.fixed.some((c) => /^spp = \S+ × mined = no$/.test(c.term))).toBe(true);
+    expect(zinbm3.zero!.some((c) => /^spp = \S+ × mined = no$/.test(c.term))).toBe(true);
+  }, 1_800_000);
 });
