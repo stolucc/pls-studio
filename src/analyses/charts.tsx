@@ -66,6 +66,17 @@ const KINDS: readonly (readonly [ChartKind, string])[] = [
   ['box', 'Box plot'],
   ['bar', 'Bar chart'],
 ];
+/** The chart kinds the data can draw (the chosen kind stays listed, so a saved card keeps its choice). */
+export function chartKindsFor(numeric: number, counted: number, current: ChartKind) {
+  const can: Record<ChartKind, boolean> = {
+    histogram: numeric >= 1,
+    box: numeric >= 1,
+    scatter: numeric >= 2,
+    bar: counted >= 1,
+  };
+  return KINDS.filter(([k]) => can[k] || k === current);
+}
+
 const KIND_NAME: Record<ChartKind, string> = {
   histogram: 'Histogram',
   scatter: 'Scatterplot',
@@ -88,14 +99,15 @@ function ChartOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Chart
   const d = rawData(ctx);
   const columns = d?.names ?? [];
   // (scanning every column for distinct values once per dataset, not per keystroke)
-  const { numeric, groups } = useMemo(
+  const { numeric, groups, counted } = useMemo(
     () =>
       d
         ? {
             numeric: d.names.filter((n) => !isText(d, n)),
             groups: d.names.filter((n) => groupable(d, n)),
+            counted: d.names.filter((n) => countable(d, n)),
           }
-        : { numeric: [], groups: [] },
+        : { numeric: [], groups: [], counted: [] },
     [d],
   );
   if (!d || !columns.length) return <div className="empty-results">Import raw data first.</div>;
@@ -105,14 +117,19 @@ function ChartOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Chart
         label="Chart"
         value={o.kind}
         onChange={(kind) => set({ ...o, kind })}
-        options={KINDS}
+        options={chartKindsFor(numeric.length, counted.length, o.kind)}
+        hint={
+          !counted.length && o.kind !== 'bar'
+            ? 'No bar chart: no column has few enough distinct values to count (text with at most 30 categories, or numbers with 2 to 12 values).'
+            : undefined
+        }
       />
       {o.kind === 'bar' ? (
         <ColumnSelect
           id="chart-x"
           label="Variable (categories)"
           value={o.x}
-          columns={groups}
+          columns={counted}
           onChange={(x) => set({ ...o, x })}
         />
       ) : (

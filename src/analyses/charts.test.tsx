@@ -18,7 +18,15 @@ import {
   qqPlot,
 } from './chartStats';
 import { quantileSorted } from '../engine/stats';
-import { chartAnalysis, chartColumns, chartResult, MAX_POINTS, type ChartOptions } from './charts';
+import {
+  chartAnalysis,
+  chartColumns,
+  chartKindsFor,
+  chartResult,
+  MAX_POINTS,
+  type ChartKind,
+  type ChartOptions,
+} from './charts';
 import type { Dataset } from '../engine/types';
 import type { AnalysisCtx } from './types';
 import { parseCsv } from '../engine/dataset';
@@ -237,6 +245,14 @@ describe('chart card', () => {
       (e) => e.options(chartAnalysis.defaults(ctx())).kind,
     );
     expect(entries).toEqual(['histogram', 'scatter', 'box', 'bar']);
+    // Old Faithful: two continuous columns, nothing to count, so no bar chart on offer
+    const kinds = (n: number, c: number, cur: ChartKind) =>
+      chartKindsFor(n, c, cur).map(([k]) => k);
+    expect(kinds(2, 0, 'histogram')).toEqual(['histogram', 'scatter', 'box']);
+    expect(kinds(1, 0, 'histogram')).toEqual(['histogram', 'box']);
+    expect(kinds(0, 2, 'bar')).toEqual(['bar']);
+    // a saved card keeps the kind it was made with
+    expect(kinds(2, 0, 'bar')).toEqual(['histogram', 'scatter', 'box', 'bar']);
     expect(chartAnalysis.parseOptions({ kind: 'pie', x: 'x', bins: 999, fit: 'yes' })).toEqual({
       kind: 'histogram',
       x: 'x',
@@ -317,5 +333,34 @@ describe('chart card', () => {
     };
     const r = chartResult(o({ kind: 'scatter', x: 'a', y: 'b', fit: false }), big);
     expect(r).toMatchObject({ kind: 'scatter', n, omitted: 7, fit: null });
+  });
+});
+
+describe('the chart kinds on offer follow the data', () => {
+  it('offers no bar chart for Old Faithful (two continuous columns), with the reason', () => {
+    const faithful = parseCsv(
+      'eruptions,waiting\n' +
+        Array.from({ length: 40 }, (_, i) => `${(1.5 + i * 0.09).toFixed(3)},${45 + i}`).join('\n'),
+    ).dataset;
+    const form = (k: ChartKind) =>
+      renderToStaticMarkup(
+        <chartAnalysis.Options
+          options={o({ kind: k })}
+          set={() => {}}
+          ctx={ctx(faithful)}
+          disabled={false}
+        />,
+      );
+    const html = form('histogram');
+    expect(html).toContain('Scatterplot');
+    expect(html).not.toContain('>Bar chart<');
+    expect(html).toContain('No bar chart: no column has few enough distinct values');
+    // a categorical column brings it back, without the hint
+    const withCat = parseCsv('x,g\n1,a\n2,b\n3,a\n4,b\n').dataset;
+    const html2 = renderToStaticMarkup(
+      <chartAnalysis.Options options={o({})} set={() => {}} ctx={ctx(withCat)} disabled={false} />,
+    );
+    expect(html2).toContain('>Bar chart<');
+    expect(html2).not.toContain('No bar chart');
   });
 });
