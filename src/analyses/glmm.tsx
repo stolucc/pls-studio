@@ -9,6 +9,8 @@ import {
   GLMM_FAMILIES,
   glmmColumns,
   zeroInflated,
+  hasDispersion,
+  TMB_ONLY,
   type GlmmCoef,
   type GlmmFamily,
   type GlmmInput,
@@ -54,12 +56,37 @@ const FAMILIES: { id: GlmmFamily; label: string; hint: string }[] = [
     label: 'Binomial (binary or successes of trials)',
     hint: 'A binary outcome, or the number of successes out of a trials column, with a logit link.',
   },
+  {
+    id: 'nbinom1',
+    label: 'Negative binomial, linear variance (nbinom1, glmmTMB)',
+    hint: 'Overdispersed counts whose variance grows linearly with the mean: μ(1 + α). Fitted by glmmTMB.',
+  },
+  {
+    id: 'compois',
+    label: 'Conway–Maxwell–Poisson (glmmTMB)',
+    hint: 'Counts over- or underdispersed relative to the Poisson, by a dispersion 1/ν (1: Poisson). Fitted by glmmTMB.',
+  },
 ];
+
+/** The dispersion parameter's name and definition, by family. */
+const DISPERSION: Partial<Record<GlmmFamily, { name: string; note: string }>> = {
+  negbin: {
+    name: 'θ',
+    note: 'Negative binomial: variance μ + μ²/θ; a large θ is close to Poisson.',
+  },
+  zinb: { name: 'θ', note: 'Negative binomial: variance μ + μ²/θ; a large θ is close to Poisson.' },
+  nbinom1: { name: 'α', note: 'nbinom1: variance μ(1 + α); α near 0 is close to Poisson.' },
+  compois: {
+    name: '1/ν',
+    note: 'Conway–Maxwell–Poisson: glmmTMB’s dispersion 1/ν; 1 is the Poisson, above 1 overdispersion, below 1 underdispersion.',
+  },
+};
 
 const coefRows = (rows: GlmmCoef[]) =>
   rows.map((f) => [c(f.term), c(f.est), c(f.se), c(f.z, undefined, 2), pCell(f.p)]);
 
 export function GlmmView({ r }: { r: GlmmResult }) {
+  const disp = DISPERSION[r.family] ?? DISPERSION.negbin!;
   const lab = (x: string, zero: boolean) => `${x}${zero ? ' (zero part)' : ''}`;
   const link = r.family === 'binomial' ? 'logit' : 'log';
   return (
@@ -118,19 +145,19 @@ export function GlmmView({ r }: { r: GlmmResult }) {
           file="glmm-dispersion"
           columns={['Parameter', 'Estimate', 'Std. error']}
           rows={[
-            [c('log θ'), c(r.logPhi.est), c(r.logPhi.se)],
-            [c('θ'), c(Math.exp(r.logPhi.est)), c(null)],
+            [c(`log ${disp.name}`), c(r.logPhi.est), c(r.logPhi.se)],
+            [c(disp.name), c(Math.exp(r.logPhi.est)), c(null)],
           ]}
-          note="Negative binomial: variance μ + μ²/θ; a large θ is close to Poisson."
+          note={disp.note}
         />
       )}
       {r.dispersion && (
         <Table
-          title="Dispersion model (log θ)"
+          title={`Dispersion model (log ${disp.name})`}
           file="glmm-dispersion-model"
           columns={['Term', 'Estimate', 'Std. error', 'z', 'p']}
           rows={coefRows(r.dispersion)}
-          note="Negative binomial: log θ by the predictors (glmmTMB’s dispformula), variance μ + μ²/θ; a negative slope means more overdispersion as the predictor grows."
+          note={`log ${disp.name} by the predictors (glmmTMB’s dispformula). ${disp.note}`}
         />
       )}
       <div className="hint">
@@ -287,7 +314,18 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           id="glmm-family"
           className="select"
           value={o.family}
-          onChange={(e) => set({ ...o, family: e.target.value as GlmmFamily })}
+          onChange={(e) => {
+            const family = e.target.value as GlmmFamily;
+            // (nbinom1 and Conway–Maxwell–Poisson: glmmTMB in long data only)
+            const tmb = TMB_ONLY.includes(family);
+            set({
+              ...o,
+              family,
+              ...(tmb
+                ? { engine: 'glmmTMB' as const, robust: false, layout: 'long' as const }
+                : {}),
+            });
+          }}
         >
           {FAMILIES.map((f) => (
             <option key={f.id} value={f.id}>
@@ -482,9 +520,9 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           </div>
         </div>
       )}
-      {o.engine === 'glmmTMB' && (o.family === 'negbin' || o.family === 'zinb') && (
+      {o.engine === 'glmmTMB' && hasDispersion(o.family) && (
         <Checks
-          label="Predictors of the dispersion (log θ)"
+          label={`Predictors of the dispersion (log ${DISPERSION[o.family]!.name})`}
           items={columns.filter(
             (x) =>
               x !== o.outcome &&
@@ -492,7 +530,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
               !o.categorical.includes(x) &&
               !rawData(ctx)?.categories?.[x],
           )}
-          hint="Numeric columns, in the count part or not (glmmTMB’s dispformula); none: one θ."
+          hint={`Numeric columns, in the count part or not (glmmTMB’s dispformula); none: one ${DISPERSION[o.family]!.name}.`}
           value={o.dispPredictors ?? []}
           onChange={(dispPredictors) =>
             set({ ...o, dispPredictors: dispPredictors.length ? dispPredictors : undefined })
@@ -607,8 +645,11 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       const disp = names(raw.dispPredictors).filter(
         (x) => x !== o.outcome && x !== o.cluster && !o.categorical.includes(x),
       );
-      if (disp.length && (o.family === 'negbin' || o.family === 'zinb')) o.dispPredictors = disp;
+      if (disp.length && hasDispersion(o.family)) o.dispPredictors = disp;
     }
+    // (nbinom1 and Conway–Maxwell–Poisson: glmmTMB in long data only)
+    if (TMB_ONLY.includes(o.family) && (layout !== 'long' || o.engine !== 'glmmTMB'))
+      o.family = 'poisson';
     const terms = (raw: unknown, allowed: string[]) =>
       Array.isArray(raw)
         ? raw
@@ -658,6 +699,8 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
         return 'lme4’s Laplace approximation is available for binomial and Poisson outcomes in long data.';
       if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';
     }
+    if (TMB_ONLY.includes(o.family) && o.engine !== 'glmmTMB')
+      return 'The nbinom1 and Conway–Maxwell–Poisson families are fitted by glmmTMB: choose it under Estimation.';
     if (o.engine === 'glmmTMB') {
       if (o.layout !== 'long') return 'glmmTMB is available with long data.';
       if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';

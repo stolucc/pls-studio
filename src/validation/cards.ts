@@ -1659,6 +1659,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'GLMMadaptive::mixed_model(family = zi.negative.binomial()) on its vignette’s simulated data (scripts/validation/glmm.R).',
   },
   'glmm:binomial': { title: 'Binomial', examples: ['glmmadaptive-cbpp'] },
+  'glmm:nbinom1': {
+    title: 'Negative binomial with linear variance (nbinom1, glmmTMB)',
+    features: ['rengine/glmm::the other families equal glmmTMB'],
+    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data.',
+  },
+  'glmm:compois': {
+    title: 'Conway–Maxwell–Poisson (glmmTMB)',
+    features: ['rengine/glmm::the other families equal glmmTMB', 'rengine/glmm::the AIC table'],
+    note: 'Against glmmTMB(family = compois()) called directly on its Salamanders data.',
+  },
   'glmm:glmmTMB': {
     title: 'Laplace approximation by glmmTMB (every family, long data)',
     examples: ['glmmtmb-salamanders'],

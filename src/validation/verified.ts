@@ -951,7 +951,16 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
     alternatives:
-      'nbinom2 (variance μ + μ²/θ, glmmTMB and GLMMadaptive) is the card’s negative binomial; Brooks et al.’s best model, Conway–Maxwell–Poisson, and nbinom1 are not offered.',
+      'nbinom2 (variance μ + μ²/θ; glmmTMB, GLMMadaptive) or nbinom1 (variance μ(1 + α); glmmTMB only).',
+  },
+  'glmm:compois': {
+    verified: [
+      {
+        citation:
+          'Brooks et al. (2017), The R Journal 9(2), 378–400: cmpm2, glmmTMB(count ~ spp * mined + (1|site), family = compois), the best model of their AICtab (16 df), fitted by the card’s glmmTMB engine, with the other models’ AIC differences against it (nbm2 0.48, nbdm2 1.99, zinbm3 6.80, pm0 330) (added 2026-12-24)',
+        test: 'src/rengine/glmm.webr.test.ts',
+      },
+    ],
   },
   'glmm:zinb': {
     verified: [

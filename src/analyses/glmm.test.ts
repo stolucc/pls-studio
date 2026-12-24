@@ -260,3 +260,20 @@ describe('the GLMM card’s zero-part interactions', () => {
     expect(glmmRequest(data, { ...o, family: 'negbin' })).not.toHaveProperty('ziInteractions');
   });
 });
+
+describe('the GLMM card’s glmmTMB-only families', () => {
+  it('nbinom1 and Conway–Maxwell–Poisson need glmmTMB: kept with it, Poisson otherwise; blocked with another engine', () => {
+    const raw = { outcome: 'y', cluster: 'g', predictors: ['x'], family: 'compois' };
+    expect(glmm.parseOptions({ ...raw, engine: 'glmmTMB' })!.family).toBe('compois');
+    expect(glmm.parseOptions({ ...raw, family: 'nbinom1', engine: 'glmmTMB' })!.family).toBe(
+      'nbinom1',
+    );
+    expect(glmm.parseOptions(raw)!.family).toBe('poisson');
+    const o = glmm.parseOptions({ ...raw, engine: 'glmmTMB' })!;
+    expect(glmm.blocked!({ ...o, engine: undefined }, ctx)).toMatch(/fitted by glmmTMB/);
+    expect(glmmRequest(data, { ...o, dispPredictors: ['x'] })).toMatchObject({
+      family: 'compois',
+      dispPredictors: ['x'],
+    });
+  });
+});
