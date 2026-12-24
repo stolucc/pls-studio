@@ -1036,6 +1036,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/christensenClm': {
+    title:
+      'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['MASS'],
+    sources: [
+      {
+        label:
+          'Christensen, R. H. B. (2019). Cumulative link models for ordinal regression with the R package ordinal (the package’s article)',
+        url: 'https://cran.r-project.org/package=ordinal/vignettes/clm_article.pdf',
+      },
+    ],
+  },
+  'rengine/lenth2016': {
+    title:
+      'Lenth (2016): marginal means of a split plot (nlme’s Oats) with an interaction of two factors and nested random intercepts, their polynomial contrasts with Kenward–Roger df',
+    method: 'Regression',
+    level: 'published',
+    packages: ['lme4', 'emmeans', 'pbkrtest'],
+    sources: [
+      {
+        label:
+          'Lenth, R. V. (2016). Least-squares means: The R package lsmeans. Journal of Statistical Software 69(1), 1–33',
+        url: 'https://doi.org/10.18637/jss.v069.i01',
+      },
+    ],
+  },
+  'rengine/callawaySantAnna2021': {
+    title:
+      'Callaway & Sant’Anna (2021): staggered adoption, the simple ATT and its aggregations by group, event time, calendar time and on a balanced set of groups, beside two-way fixed effects (Table 3a)',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['did', 'fixest'],
+    sources: [
+      {
+        label:
+          'Callaway, B., & Sant’Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. Journal of Econometrics 225(2), 200–230',
+        url: 'https://doi.org/10.1016/j.jeconom.2020.12.001',
+      },
+    ],
+  },
   'rengine/mulderHamaker2021': {
     title:
       'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',

@@ -193,8 +193,10 @@ describe('the cards carry the section', () => {
     })!;
     expect(o.factors).toEqual(['a']);
     expect(lmmAnalysis.blocked!(o, ctx)).toBeNull();
+    // interaction terms are allowed with categorical predictors, but only without centring
     const ext = { ...o, interactions: [['a', 'b']] };
-    expect(lmmAnalysis.blocked!(ext, ctx)).toMatch(/one cluster level/);
+    expect(lmmAnalysis.blocked!({ ...ext, center: 'grand' }, ctx)).toMatch(/choose no centring/);
+    expect(lmmAnalysis.blocked!({ ...ext, center: 'none' }, ctx)).toBeNull();
     expect(lmmAnalysis.blocked!({ ...o, slopes: ['a'] }, ctx)).toMatch(/numeric predictors/);
     const req = lmmRequest(data, { ...o, center: 'none', estimation: 'REML' });
     expect(req.emm).toBeTruthy();

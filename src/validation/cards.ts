@@ -526,7 +526,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'regression:ordinal:cloglog': {
     title: 'Ordinal, complementary log-log link',
-    features: ['rengine/regression::ordinal'],
+    features: ['rengine/regression::ordinal', 'rengine/christensenClm'],
     note: 'MASS::polr(method = "cloglog") on ?housing (scripts/validation/regression_links.R).',
   },
   'regression:multinomial': {
@@ -654,8 +654,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'did:staggered': {
     title: 'Staggered adoption (Callaway & Sant’Anna, did)',
-    examples: ['did-mpdta'],
-    features: ['rengine/did::staggered adoption'],
+    examples: ['did-mpdta', 'cs2021-minwage'],
+    features: ['rengine/did::staggered adoption', 'rengine/callawaySantAnna2021'],
   },
   medsens: ex('mediation-jobs-medsens'),
   efa: {},
@@ -1417,7 +1417,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'metasem:FEM': {
     title: 'Fixed-effects TSSEM',
     features: ['rengine/metasem::fixed effects', 'rengine/cheung::Cheung (2015): Digman97'],
-    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is between metaSEM versions.',
+    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is not between metaSEM versions (0.9.6, 1.2.0 and 1.5.0 all give 1505.44). The printed χ² is the Wishart likelihood’s (N − 1 per study): computed by hand, and by lavaan with likelihood = "wishart", it is 1499.735; metaSEM with each N reduced by 1 gives the printed pooled correlations to 4 decimals and stage 2 χ² 65.0601 (printed 65.06), but stage 1 χ² 1499.50.',
   },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
   bsem: {},
@@ -1642,8 +1642,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'lmm:emmeans': {
     title: 'Categorical predictors and their estimated marginal means (emmeans on lmer)',
-    features: ['rengine/emm::marginal means after a multilevel regression'],
-    note: 'Kenward–Roger, Satterthwaite and asymptotic df against emmeans on lmerTest::lmer (scripts/validation/emm.R).',
+    features: ['rengine/emm::marginal means after a multilevel regression', 'rengine/lenth2016'],
+    note: 'Kenward–Roger, Satterthwaite and asymptotic df against emmeans on lmerTest::lmer (scripts/validation/emm.R); with interaction terms of factors and a second cluster level against Lenth (2016).',
   },
   glmm: {},
   'glmm:poisson': { title: 'Poisson', examples: ['mplus-ex6.6'] },

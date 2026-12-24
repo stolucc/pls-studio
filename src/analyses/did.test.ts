@@ -73,6 +73,12 @@ describe('difference-in-differences card', () => {
       covariates: ['x'],
       control: 'notyettreated',
       eventStudy: true,
+      estMethod: 'dr',
+      basePeriod: 'varying',
+      byGroup: false,
+      byCalendar: false,
+      balanceE: null,
+      twfeCompare: false,
     });
     expect(didAnalysis.summary(o({ design: 'staggered', outcome: 'y', treated: 'g' }))).toBe(
       'staggered (Callaway & Sant’Anna) · y on g · event study',
@@ -112,5 +118,58 @@ describe('difference-in-differences card', () => {
     expect(() =>
       didRequest({ names: ['a'], cols: [], moments: { S: [[1]], n: 5 } }, didInput(o({}), ctx())),
     ).toThrow(/covariance matrix/);
+  });
+
+  it('sends the staggered options, the balanced event study only with the event study, and reads saved cards', () => {
+    const st = o({
+      design: 'staggered',
+      outcome: 'y',
+      unit: 'id',
+      time: 't',
+      treated: 'g',
+      estMethod: 'ipw',
+      basePeriod: 'universal',
+      byGroup: true,
+      byCalendar: true,
+      balanceE: 2,
+      twfeCompare: true,
+    });
+    const r = didRequest(data, didInput(st, ctx()));
+    expect(r).toMatchObject({
+      estMethod: 'ipw',
+      basePeriod: 'universal',
+      byGroup: true,
+      byCalendar: true,
+      balanceE: 2,
+      twfeCompare: true,
+    });
+    expect(
+      didRequest(data, didInput({ ...st, eventStudy: false }, ctx())).balanceE,
+    ).toBeUndefined();
+    expect(
+      didRequest(data, didInput({ ...st, design: 'twfe', post: 'post' }, ctx())).balanceE,
+    ).toBeUndefined();
+    const fp = (p: Partial<DidOptions>) => didAnalysis.fingerprint({ ...st, ...p }, ctx());
+    for (const p of [
+      { estMethod: 'reg' as const },
+      { basePeriod: 'varying' as const },
+      { byGroup: false },
+      { byCalendar: false },
+      { balanceE: 1 },
+      { twfeCompare: false },
+    ])
+      expect(fp(p)).not.toBe(fp({}));
+    // (a saved card without them: did's defaults, nothing extra)
+    expect(didAnalysis.parseOptions({ design: 'staggered' })).toMatchObject({
+      estMethod: 'dr',
+      basePeriod: 'varying',
+      byGroup: false,
+      byCalendar: false,
+      balanceE: null,
+      twfeCompare: false,
+    });
+    expect(
+      didAnalysis.parseOptions({ estMethod: 'x', basePeriod: 'y', balanceE: 1.6 }),
+    ).toMatchObject({ estMethod: 'dr', basePeriod: 'varying', balanceE: 2 });
   });
 });

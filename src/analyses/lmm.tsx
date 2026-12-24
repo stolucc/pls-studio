@@ -535,7 +535,18 @@ function withFactors(o: LmmInput, factors: string[]): LmmInput {
   return rest;
 }
 
-/** Categorical predictors and their marginal means (the basic model). */
+/** Where categorical predictors and marginal means can go: lme4's fit, also with interaction terms and further
+ *  cluster levels, but one row per observation and one outcome, without uncorrelated slopes, robust standard errors
+ *  or Wald tests of the variances. */
+export const factorsAllowed = (o: LmmInput): boolean =>
+  !o.repeated &&
+  !o.outcomes?.length &&
+  !o.independent?.length &&
+  !o.residuals &&
+  !o.se &&
+  !o.varianceTests;
+
+/** Categorical predictors and their marginal means. */
 function CategoricalFields({ o, set }: { o: LmmInput; set: (o: LmmInput) => void }) {
   if (!o.predictors.length) return null;
   const factors = o.factors ?? [];
@@ -576,8 +587,10 @@ function CategoricalFields({ o, set }: { o: LmmInput; set: (o: LmmInput) => void
 function lmmEmmBlocked(o: LmmInput, ctx: AnalysisCtx): string | null {
   const factors = o.factors ?? [];
   if (!factors.length && !o.emm) return null;
-  if (!basicModel(o))
-    return 'Categorical predictors and marginal means are for one row per observation and one cluster level, without interaction terms, uncorrelated slopes, robust standard errors or Wald tests of the variances.';
+  if (!factorsAllowed(o))
+    return 'Categorical predictors and marginal means are for one row per observation and one outcome, without uncorrelated slopes, robust standard errors or Wald tests of the variances.';
+  if (factors.length && o.center !== 'none' && !basicModel(o))
+    return 'With categorical predictors and interaction terms or further levels, choose no centring (centre numeric predictors as computed columns).';
   if (factors.some((f) => !o.predictors.includes(f)))
     return 'A categorical predictor must be one of the predictors.';
   if (factors.some((f) => o.slopes.includes(f)))
@@ -952,7 +965,7 @@ function LmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LmmInpu
           </div>
         </div>
       )}
-      {basicModel(o) && <CategoricalFields o={o} set={set} />}
+      {factorsAllowed(o) && <CategoricalFields o={o} set={set} />}
       <SlopeChecks
         label={`Random slopes across ${first}s`}
         predictors={o.predictors.filter((p) => !(o.factors ?? []).includes(p))}

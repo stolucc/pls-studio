@@ -35,8 +35,12 @@ ps_lmm <- function(req_json, export = FALSE) {
   needs_general <- !is.null(req$repeated) || length(req$outcomes) || length(req$levels) || length(req$independent) ||
     length(req$interactions) || !is.null(req$residuals) || !is.null(req$se) || isTRUE(req$varianceTests)
   if (needs_general) {
-    if (length(req$factors) || !is.null(req$emm)) {
-      stop("Categorical predictors and marginal means are for one cluster level, one row per observation, without interaction terms, uncorrelated slopes, robust standard errors or Wald tests of the variances.")
+    # Categorical predictors and marginal means go with interaction terms and further cluster levels (lme4's
+    # fit), not with the options nlme or the sandwich fit.
+    ext_lmer <- is.null(req$repeated) && !length(req$outcomes) && !length(req$independent) &&
+      is.null(req$residuals) && is.null(req$se) && !isTRUE(req$varianceTests)
+    if ((length(req$factors) || !is.null(req$emm)) && !ext_lmer) {
+      stop("Categorical predictors and marginal means are for one row per observation and one outcome, without uncorrelated slopes, robust standard errors or Wald tests of the variances.")
     }
     return(ps_lmm_ext(req, export))
   }
@@ -435,6 +439,24 @@ ps_lmm_ext <- function(req, export) {
     stop("The outcome, predictors and cluster columns must be different columns.")
   }
   fr <- ps_long_frame(req, cols)
+  # Categorical predictors (factors, dummy-coded against their first level), also in interaction terms, and their
+  # marginal means (ps_lmm has checked that the fit is lme4's).
+  factors <- as.character(unlist(req$factors))
+  if (!all(factors %in% xs)) stop("Categorical predictors must be predictors in the model.")
+  if (any(factors %in% c(slopes, unlist(lapply(lv, `[[`, "slopes"))))) {
+    stop("Random slopes are for numeric predictors, not categorical ones.")
+  }
+  if (length(factors) && center != "none") {
+    stop("With categorical predictors and interaction terms or further levels, choose no centring (centre numeric predictors as computed columns).")
+  }
+  fac_levels <- setNames(lapply(factors, function(n) ps_bt_labels(req, fr, n)), factors)
+  emm <- ps_emm_options(req, fac_levels, lmer = TRUE)
+  emm_rn <- setNames(unname(fr$v[factors]), factors)
+  emm_conf <- ps_bt_conf(req)
+  dummies <- unlist(lapply(factors, function(n) {
+    lvn <- fac_levels[[n]][-1]
+    setNames(sprintf("%s [%s]", n, lvn), paste0(fr$v[[n]], lvn))
+  }))
   id_of <- c(fr$v)
   fresh <- function(x) {
     v <- ps_ident(c(unname(id_of), x))[length(id_of) + seq_along(x)]
@@ -624,6 +646,12 @@ ps_lmm_ext <- function(req, export) {
       "suppressPackageStartupMessages(library(lmerTest))  # lme4 with Satterthwaite degrees of freedom"
     },
     PS_LMM_FUNCTIONS,
+    if (length(factors)) {
+      c(
+        "# Categorical predictors: factors, dummy-coded against their first level.",
+        vapply(factors, function(n) ps_bt_factor_line(req, fr, n), "", USE.NAMES = FALSE)
+      )
+    },
     prep,
     "# Rows complete on the model's variables.",
     sprintf("long <- long[complete.cases(long[, %s]), ]", ps_q(model_vars)),
@@ -668,18 +696,27 @@ ps_lmm_ext <- function(req, export) {
         "blocks <- mlr$blocks"
       )
     },
-    if (!stacked) "r2 <- lmm_r2(X, beta, blocks)"
+    if (!stacked) "r2 <- lmm_r2(X, beta, blocks)",
+    ps_emm_lines(emm, "fit", emm_rn, emm_conf, data = "long")
   )
   inputs <- list(data = fr$data)
   pkg <- if (nlme) "nlme" else "lme4"
   if (export) {
     return(ps_script(
-      sprintf("Multilevel regression (%s)", pkg), if (nlme) "nlme" else c("lme4", "lmerTest"), inputs, body,
+      sprintf("Multilevel regression (%s)", pkg),
+      c(
+        if (nlme) "nlme" else c("lme4", "lmerTest"),
+        if (!is.null(emm)) "emmeans",
+        if (identical(emm$df, "kenward-roger")) "pbkrtest"
+      ),
+      inputs,
+      body,
       c(
         "summary(fit)",
         if (robust) "data.frame(estimate = mlr$est, se_model = mlr$model, se_mlr = mlr$robust)  # every parameter, Mplus's MLR standard errors",
         if (vt && !robust) "data.frame(estimate = mlr$est, se = mlr$model, z = mlr$est / mlr$model)  # Wald tests of every parameter",
-        if (!stacked) "r2"
+        if (!stacked) "r2",
+        ps_emm_report(emm)
       )
     ))
   }
@@ -700,8 +737,14 @@ ps_lmm_ext <- function(req, export) {
         occ_name[match(v, occ)]
       } else if (v %in% cm) {
         paste0(back[[xs[match(v, cm)]]] %||% v, " (cluster mean)")
+      } else if (v %in% names(dummies)) {
+        dummies[[v]]
       } else if (grepl(":", v, fixed = TRUE)) {
-        ps_back_term(v, back)
+        parts <- strsplit(v, ":", fixed = TRUE)[[1]]
+        hit <- parts %in% names(dummies)
+        parts[hit] <- unname(dummies[parts[hit]])
+        parts[!hit] <- ps_back(parts[!hit], back)
+        paste(parts, collapse = " \u00d7 ")
       } else {
         ps_back(v, back)
       }
@@ -837,6 +880,7 @@ ps_lmm_ext <- function(req, export) {
     singular = if (nlme) FALSE else lme4::isSingular(fit),
     slopeTest = NULL,
     lines = NULL,
+    emm = ps_emm_result(env, emm, emm_rn, emm_conf),
     warnings = env$.warnings,
     engine = ps_engine(pkg)
   ))

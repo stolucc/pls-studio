@@ -24,6 +24,25 @@ ps_did <- function(req_json, export = FALSE) {
     stop("Invalid control group in the request.")
   }
   event <- isTRUE(req$eventStudy)
+  # Staggered adoption: did's estimator for each ATT(g, t), the base period of
+  # the pre-treatment cells, and which aggregations to report (Callaway &
+  # Sant'Anna 2021, Table 3: simple, by group, event study, by calendar time,
+  # event study on a balanced set of groups, and the two-way fixed effects
+  # coefficient beside them).
+  est_method <- req$estMethod %||% "dr"
+  if (!est_method %in% c("dr", "ipw", "reg")) stop("Invalid estimation method in the request.")
+  base_period <- req$basePeriod %||% "varying"
+  if (!base_period %in% c("varying", "universal")) stop("Invalid base period in the request.")
+  by_group <- isTRUE(req$byGroup)
+  by_calendar <- isTRUE(req$byCalendar)
+  balance_e <- req$balanceE
+  if (!is.null(balance_e)) {
+    balance_e <- ps_number(balance_e, "balanced event-study length")
+    if (balance_e < 0 || balance_e != round(balance_e)) {
+      stop("The balanced event study needs a whole number of periods since treatment (0 or more).")
+    }
+  }
+  twfe_compare <- isTRUE(req$twfeCompare)
   seed <- as.integer(req$seed %||% 1)
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   cols <- unique(c(y, id, tm, tr, if (nzchar(post)) post, covs))
@@ -151,21 +170,48 @@ ps_did <- function(req_json, export = FALSE) {
       sprintf("set.seed(%d)  # (did bootstraps its standard errors)", seed),
       "# Group-time average treatment effects (Callaway & Sant'Anna 2021), then aggregated.",
       sprintf(
-        "out <- att_gt(yname = \"%s\", tname = \"%s\", idname = \"%s\", gname = \"%s\", xformla = %s, data = data, control_group = \"%s\", alp = %s)",
+        "out <- att_gt(yname = \"%s\", tname = \"%s\", idname = \"%s\", gname = \"%s\", xformla = %s, data = data, control_group = \"%s\", est_method = \"%s\", base_period = \"%s\", alp = %s)",
         Y,
         TM,
         ID,
         TR,
         if (is.null(xs)) "NULL" else paste0("~", xs),
         control,
+        est_method,
+        base_period,
         ps_num(1 - conf)
       ),
       "overall <- aggte(out, type = \"simple\")   # one ATT over all treated groups and periods",
-      if (event) "dynamic <- aggte(out, type = \"dynamic\")  # by length of exposure (event study)"
+      if (event) "dynamic <- aggte(out, type = \"dynamic\")  # by length of exposure (event study)",
+      if (by_group) "group <- aggte(out, type = \"group\")  # by the period a group was first treated",
+      if (by_calendar) "calendar <- aggte(out, type = \"calendar\")  # by calendar period",
+      if (!is.null(balance_e)) {
+        sprintf(
+          "balanced <- aggte(out, type = \"dynamic\", balance_e = %d)  # event study on the groups observed for %d period(s) after treatment",
+          as.integer(balance_e),
+          as.integer(balance_e)
+        )
+      },
+      if (twfe_compare) {
+        c(
+          "# For comparison: two-way fixed effects with one post-treatment dummy (biased under staggered adoption with changing effects).",
+          sprintf("data$treated_post <- as.integer(data$%s > 0 & data$%s >= data$%s)", TR, TM, TR),
+          sprintf("twfe <- fixest::feols(%s ~ treated_post | %s + %s, data = data, cluster = ~%s)", Y, ID, TM, ID)
+        )
+      }
     )
     inputs <- list(data = fr$data)
     if (export) {
-      return(ps_script("Difference-in-differences with staggered adoption (did, Callaway & Sant'Anna)", "did", inputs, body, c("summary(out)", "summary(overall)", if (event) c("summary(dynamic)", "ggdid(dynamic)"))))
+      shown <- c(
+        "summary(out)",
+        "summary(overall)",
+        if (event) c("summary(dynamic)", "ggdid(dynamic)"),
+        if (by_group) "summary(group)",
+        if (by_calendar) "summary(calendar)",
+        if (!is.null(balance_e)) "summary(balanced)",
+        if (twfe_compare) "summary(twfe)"
+      )
+      return(ps_script("Difference-in-differences with staggered adoption (did, Callaway & Sant'Anna)", "did", inputs, body, shown))
     }
     env <- ps_run(body, inputs)
     out <- env$out
@@ -182,14 +228,35 @@ ps_did <- function(req_json, export = FALSE) {
       seq_along(out$att),
       function(i) list(group = out$group[i], time = out$t[i], est = out$att[i], se = out$se[i])
     )
+    # An aggregation's effects (with did's simultaneous critical value when it
+    # has one) and its overall effect (pointwise, as did reports it).
+    effect <- function(est, se) {
+      list(est = est, se = se, t = est / se, p = 2 * pnorm(-abs(est / se)), ciLow = est - z * se, ciHigh = est + z * se)
+    }
+    rows_of <- function(ag, key) {
+      cv <- if (!is.null(ag$crit.val.egt) && is.finite(ag$crit.val.egt)) ag$crit.val.egt else z
+      lapply(seq_along(ag$egt), function(i) {
+        r <- list(est = ag$att.egt[i], se = ag$se.egt[i], ciLow = ag$att.egt[i] - cv * ag$se.egt[i], ciHigh = ag$att.egt[i] + cv * ag$se.egt[i])
+        r[[key]] <- ag$egt[i]
+        r
+      })
+    }
     ev <- NULL
+    dyn_overall <- NULL
     if (event) {
       dy <- env$dynamic
-      cv <- if (is.finite(dy$crit.val.egt)) dy$crit.val.egt else z
-      ev <- lapply(
-        seq_along(dy$egt),
-        function(i) list(time = NA, rel = dy$egt[i], est = dy$att.egt[i], se = dy$se.egt[i], ciLow = dy$att.egt[i] - cv * dy$se.egt[i], ciHigh = dy$att.egt[i] + cv * dy$se.egt[i])
-      )
+      ev <- lapply(rows_of(dy, "rel"), function(r) c(list(time = NA), r))
+      dyn_overall <- effect(dy$overall.att, dy$overall.se)
+    }
+    agg <- function(ag, key) list(rows = rows_of(ag, key), overall = effect(ag$overall.att, ag$overall.se))
+    grp <- if (by_group) agg(env$group, "group") else NULL
+    cal <- if (by_calendar) agg(env$calendar, "time") else NULL
+    bal <- if (!is.null(balance_e)) c(agg(env$balanced, "rel"), list(length = as.integer(balance_e))) else NULL
+    tw <- NULL
+    if (twfe_compare) {
+      ct <- fixest::coeftable(env$twfe)
+      ci <- stats::confint(env$twfe, level = conf)
+      tw <- list(est = ct[1, 1], se = ct[1, 2], t = ct[1, 3], p = ct[1, 4], ciLow = ci[1, 1], ciHigh = ci[1, 2])
     }
     pt <- if (!is.null(out$Wpval) && is.finite(out$Wpval)) {
       list(stat = unname(out$W), p = unname(out$Wpval))
@@ -208,6 +275,13 @@ ps_did <- function(req_json, export = FALSE) {
       periods = length(unique(d[[TM]])),
       treatedUnits = length(unique(d[[ID]][d[[TR]] > 0])),
       control = control,
+      estMethod = est_method,
+      basePeriod = base_period,
+      eventOverall = dyn_overall,
+      byGroup = grp,
+      byCalendar = cal,
+      balanced = bal,
+      twfe = tw,
       warnings = env$.warnings,
       engine = ps_engine("did")
     ))

@@ -2772,6 +2772,39 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'regression:ordinal:cloglog': {
+    verified: [
+      {
+        citation:
+          'Christensen (2019), the ordinal package’s article “Cumulative link models for ordinal regression with the R package ordinal”, section 4.4: the soup data’s sureness (1–6, n = 1,847) on the product with a complementary log-log link, 10 parameters, log-likelihood −2677.4 and AIC 5374.8, fitted there by ordinal::clm and here by MASS::polr (an independent implementation)',
+        test: 'src/rengine/christensenClm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Logistic, probit or complementary log-log cumulative links (MASS::polr). Not offered: the log-log and Cauchy links, scale effects and nominal effects (ordinal::clm).',
+  },
+  'lmm:emmeans': {
+    verified: [
+      {
+        citation:
+          'Lenth (2016), Journal of Statistical Software 69(1), section 5, on nlme’s Oats (a split plot): log(yield) ~ Variety × factor(nitro) with random intercepts for blocks and plots, the polynomial contrasts of the nitrogen levels’ marginal means, linear 1.50565129 (SE 0.1440469), quadratic −0.14510997 (0.0644197), cubic 0.00273198, Kenward–Roger df 45, to the printed digits',
+        test: 'src/rengine/lenth2016.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Kenward–Roger (pbkrtest), Satterthwaite or asymptotic df; post hoc comparisons with Tukey, Bonferroni, Holm, Scheffé or no adjustment; deviation, simple, Helmert, polynomial or custom contrasts; simple effects. Categorical predictors go with interaction terms and further cluster levels (lme4), not with several outcomes, uncorrelated slopes, robust standard errors or Wald tests of the variances (nlme or the sandwich fit).',
+  },
+  'did:staggered': {
+    verified: [
+      {
+        citation:
+          'Callaway & Sant’Anna (2021), Journal of Econometrics 225, 200–230, Table 3(a), on the authors’ county panel (2,284 counties, 2001–2007; replication repository, MIT): with never-treated controls and unconditional parallel trends, the simple ATT −0.052; by group −0.091, −0.047, −0.028 (overall −0.039); the event study −0.027, −0.071, −0.125, −0.136 (overall −0.090); by calendar year −0.034, −0.071, −0.055, −0.050 (overall −0.052); balanced on e ≤ 1 −0.027, −0.071 (overall −0.049); and two-way fixed effects −0.037 (0.006), all to the printed 3 decimals. The estimator, base period and not-yet-treated controls against att_gt and aggte called directly',
+        test: 'src/rengine/callawaySantAnna2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'did’s estimators of each ATT(g, t) with covariates (doubly robust, the paper’s; inverse probability weighting; outcome regression), varying or universal base period, never- or not-yet-treated controls, and the aggregations simple, by group, event study, calendar time and balanced event study, with the two-way fixed effects coefficient for comparison. Not reproduced: Table 3(b), conditional on region and the other covariates: did 2.5.1 with DRDID 1.4.0 refuses the propensity score of the 2004 group (all its counties are in one region: “the propensity score design matrix is singular”), while did 2.1.2 with DRDID 1.0.7 gives the printed simple, group, event-study and balanced values (calendar 2006–2007 and its overall differ). The bootstrap standard errors depend on the draws. Not offered: anticipation periods, the paper’s TWFE with covariates.',
+  },
   alignment: {
     verified: [
       {
