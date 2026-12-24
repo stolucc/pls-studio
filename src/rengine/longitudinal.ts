@@ -58,15 +58,48 @@ export interface GrowthResult {
  * person on each variable (the latent curve model with structured residuals, LCM-SR; Curran et al. 2014).
  */
 export type PanelBetween = 'intercepts' | 'growth';
+/** Where time-invariant predictors act (Mulder & Hamaker 2021): on each wave's observed scores, free or equal over
+ * waves, or on the random intercepts. */
+export type RiclpmPredictorOn = 'observed' | 'observedEqual' | 'intercepts';
+/** Where time-invariant outcomes are predicted from: the random intercepts or every wave's within-person part. */
+export type RiclpmOutcomeOn = 'intercepts' | 'within';
 export interface RiclpmInput {
   x: string[];
   y: string[];
   equal: boolean;
   /** Absent: random intercepts. */
   between?: PanelBetween;
+  predictors?: string[];
+  predictorOn?: RiclpmPredictorOn;
+  outcomes?: string[];
+  outcomeOn?: RiclpmOutcomeOn;
+  /** A grouping column: one model per group; `groupEqual` holds the lagged effects equal across the groups. */
+  group?: string;
+  groupEqual?: boolean;
+  /** Several indicators per wave (Extension 3): `x` and `y` list them wave by wave; `invariance` the reported step. */
+  indicators?: number;
+  invariance?: RiclpmInvariance;
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
   information?: 'observed' | 'expected';
+}
+export type RiclpmInvariance = 'configural' | 'weak' | 'strong' | 'latent';
+/** One step of measurement invariance over time, compared with the step before (absent for the first). */
+export interface RiclpmStep {
+  level: RiclpmInvariance;
+  label: string;
+  fit: Partial<CbFit>;
+  chisqDiff?: number;
+  dfDiff?: number;
+  p?: number;
+}
+export interface RiclpmTest {
+  key: 'predictor' | 'group';
+  label: string;
+  fit: Partial<CbFit>;
+  chisqDiff: number;
+  dfDiff: number;
+  p: number;
 }
 export interface RiclpmResult {
   n: number;
@@ -79,6 +112,15 @@ export interface RiclpmResult {
   comparison?: { chisqDiff: number; dfDiff: number; p: number };
   /** Growth (LCM-SR): the RI-CLPM on the same data, compared by information criteria (the two are not nested). */
   riclpmFit?: Partial<CbFit>;
+  /** The nested tests of the extensions: the predictors' effects equal over waves, the lagged effects across groups. */
+  tests?: RiclpmTest[];
+  /** Several groups: their labels, in the order of the estimates' group numbers; rows without a group dropped. */
+  groups?: string[];
+  groupDropped?: number;
+  /** Several indicators per wave: every step of invariance over time. */
+  indicators?: number;
+  invariance?: RiclpmInvariance;
+  steps?: RiclpmStep[];
   estimates: LongEstimate[];
   warnings: string[];
   engine: REngineInfo;
@@ -125,7 +167,13 @@ export const growthRequest = (data: Dataset, i: GrowthInput) => ({
 export const riclpmRequest = (data: Dataset, i: RiclpmInput) => ({
   kind: 'riclpm',
   ...i,
-  data: rColumns(data, [...i.x, ...i.y]),
+  data: rColumns(data, [
+    ...i.x,
+    ...i.y,
+    ...(i.predictors ?? []),
+    ...(i.outcomes ?? []),
+    ...(i.group ? [i.group] : []),
+  ]),
 });
 
 export async function growthR(data: Dataset, input: GrowthInput): Promise<GrowthResult> {
@@ -154,6 +202,13 @@ export async function riclpmR(data: Dataset, input: RiclpmInput): Promise<Riclpm
     fit: fitOf(raw.fit ?? {}),
     ...(raw.clpmFit ? { clpmFit: fitOf(raw.clpmFit) } : {}),
     ...(raw.riclpmFit ? { riclpmFit: fitOf(raw.riclpmFit) } : {}),
+    ...(rList<any>(raw.tests).length
+      ? { tests: rList<any>(raw.tests).map((t) => ({ ...t, fit: fitOf(t.fit ?? {}) })) }
+      : {}),
+    ...(rList<string>(raw.groups).length ? { groups: rList<string>(raw.groups).map(String) } : {}),
+    ...(rList<any>(raw.steps).length
+      ? { steps: rList<any>(raw.steps).map((t) => ({ ...t, fit: fitOf(t.fit ?? {}) })) }
+      : {}),
     estimates: estimates(raw.estimates),
     warnings: rStrings(raw.warnings),
   } as RiclpmResult;

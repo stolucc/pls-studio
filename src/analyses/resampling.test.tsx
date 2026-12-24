@@ -269,6 +269,33 @@ describe('the forms and tables render', () => {
     });
   });
 
+  it('the residual-bootstrap choice: offered only where asked, only with the bootstrap, kept from a project file', () => {
+    const boot = { ...RESAMPLING_DEFAULTS, bootstrap: true };
+    expect(
+      renderToStaticMarkup(<ResamplingFields value={boot} set={() => {}} offer={['bootstrap']} />),
+    ).not.toContain('Residuals (predictors fixed)');
+    const offered = renderToStaticMarkup(
+      <ResamplingFields value={boot} set={() => {}} offer={['bootstrap']} residualsOption />,
+    );
+    expect(offered).toContain('Cases (pairs)');
+    expect(offered).toContain('Residuals (predictors fixed)');
+    expect(
+      renderToStaticMarkup(
+        <ResamplingFields
+          value={RESAMPLING_DEFAULTS}
+          set={() => {}}
+          offer={['bootstrap']}
+          residualsOption
+        />,
+      ),
+    ).not.toContain('Cases (pairs)');
+    expect(parseResampling({ bootstrap: true, residuals: true })!.residuals).toBe(true);
+    expect(parseResampling({ bootstrap: true, residuals: 1 })).not.toHaveProperty('residuals');
+    expect(resamplingField({ ...boot, residuals: true }, 3).resampling).toMatchObject({
+      residuals: true,
+    });
+  });
+
   it('the t-test permutation note names the method and the side', () => {
     const base = { type: 'independent', alternative: 'less' } as Parameters<
       typeof permutationNote

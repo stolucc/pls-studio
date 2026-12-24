@@ -1538,9 +1538,36 @@ export const VERIFIED: Record<string, Tick> = {
           'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: corporate reputation (REPU) as a reflective-reflective higher-order construct of COMP and LIKE by repeated indicators, REPU → LIKE .914 and → COMP .891, QUAL → REPU .444, REPU → CUSA .527, R² REPU .715, CUSL .543; and as a formed construct by the extended repeated-indicators approach, total effects COMP .522, LIKE .583, VIFs COMP 2.719, LIKE 2.296 (seminr and cSEM) (added 2026-12-21)',
         test: 'src/rengine/published.webr.test.ts',
       },
+      {
+        citation:
+          'Sarstedt, Hair, Cheah, Becker & Ringle (2019), Australasian Marketing Journal 27(3), 197–211: the reputation model on the Malaysian sample (N = 347), reflective-reflective by repeated indicators (Fig. 6, Tables 3–4, A2: paths, R², REPU loadings .897/.927, eq. 7 weights .503/.592, REPU α .799, ρA .814, ρC .908, AVE .832 and HTMT .613/.722 from the dimensions’ scores) and reflective-formative by extended repeated indicators (Fig. 8, Table A2: weights LIKE .867, COMP .157, total effects, REPU → CUSL .355; the text’s .320 is a slip), seminr and cSEM (added 2026-12-24)',
+        test: 'src/rengine/sarstedt2019.webr.test.ts',
+      },
     ],
     alternatives:
       'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
+  },
+  'guidedinvariance:continuous': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research (2nd ed.), ch. 7, Table 7.11: DSM-5 major depression in women and men (n = 375 each), one factor of nine items with the M1–M2 residual covariance, ML with the Wishart likelihood: configural χ²(52) 98.91, RMSEA .049 (.034–.064), close-fit p .52, CFI .96, TLI .95; metric 102.84 (Δχ²(8) 3.93); scalar 115.31 (Δ 12.47); strict 125.02 (Δχ²(9) 9.71); equal factor variances 116.44 (Δ 1.13) and latent means 118.35 (Δ 1.91), on data rebuilt to the book’s moments (added 2026-12-24)',
+        test: 'src/rengine/brownInvariance.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'χ² from N (lavaan’s default) or from N − 1 (the Wishart likelihood, as LISREL, EQS and Amos, and Brown’s printed values); population heterogeneity (equal factor variances, then equal latent means) on the scalar model, or latent means compared by Wald tests only. The scalar model’s printed RMSEA (.046) does not follow from its own χ²(68) 115.31 (it gives .043). SRMR is not compared: Mplus defines the multigroup SRMR differently from lavaan.',
+  },
+  'model:hocApproach:two_stage': {
+    verified: [
+      {
+        citation:
+          'Sarstedt, Hair, Cheah, Becker & Ringle (2019), Australasian Marketing Journal 27(3), 197–211: the disjoint two-stage approach (Figs. 7 and 9, Table A2): reflective-reflective REPU loadings .904/.923, α .802, ρA .808, ρC .910, AVE .834 and the structural estimates; reflective-formative weights COMP .386, LIKE .700 and the structural estimates (seminr) (added 2026-12-24)',
+        test: 'src/rengine/sarstedt2019.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Disjoint two-stage (seminr, cSEM), embedded two-stage (cSEM) or repeated indicators. cSEM weights a composite second-order construct by Mode B in its second stage whatever its mode, so a Mode A or sum-score one is refused there (choose seminr). Under repeated indicators a reflective second-order construct’s reliability, AVE and HTMT come from its dimensions’ scores (Sarstedt et al. 2019), not from the repeated items.',
   },
   'model:ipma': {
     verified: [
@@ -2190,7 +2217,23 @@ export const VERIFIED: Record<string, Tick> = {
           'Duval & Tweedie (2000), Biometrics 56, Example 1 (teacher expectancy, DerSimonian–Laird): random-effects estimate 0.089 (−0.020, 0.199), L0 = 3 missing studies on the left (SE 2.9), filled estimate 0.027 (−0.100, 0.155), Begg’s p .07, as printed (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., chapter 35 (passive smoking and lung cancer, 37 studies, random effects): mean 0.213 (risk ratio 1.238), rank correlation 0.14 with one-tailed p 0.107, Egger one-tailed p 0.012, trim-and-fill 0.173 (1.189); Egger’s intercept 0.902 against the printed 0.89 (added 2026-12-24)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
+  },
+  'regression:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, chapter 9 (hormone data, Tables 9.1–9.3): least-squares fits 34.17, −.0574 (se .87, .0045) and with lots 32.13/36.11/35.60, −.0601; bootstrapping pairs (B = 800) se .77, .0045 (eq. 9.33) within Monte Carlo error; resampling residuals reaches the ideal se-hat with divisor n, .83, .0043 (eq. 9.30) (added 2026-12-24)',
+        test: 'src/rengine/efronTibshirani.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Cases resampled (pairs, the default; valid without assuming the model’s errors, Efron & Tibshirani §9.5) or residuals resampled with the predictors fixed (§9.4); percentile and BCa intervals.',
   },
   'meta:bias:egger:lm': {
     verified: [
@@ -2708,6 +2751,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
+  },
+  riclpm: {
+    verified: [
+      {
+        citation:
+          'Mulder & Hamaker (2021), Structural Equation Modeling 28, 638–648, on the paper’s simulated data: the basic RI-CLPM χ²(21) = 25.81, the twelve standardised lagged effects and the random intercepts’ correlation .59; equal over time χ²(33) = 90.97, Δχ²(12) = 65.16; Extension 1, a time-invariant predictor’s effects equal over waves Δχ²(8) = 8.91, p = .350, on the random intercepts .27 and .24; Extension 2, two groups χ²(42) = 45.64, lagged effects equal across them χ²(58) = 54.80, Δχ²(16) = 9.162, p = .907; Extension 3, three indicators per wave, weak invariance Δχ²(16) = 10.12, p = .861, strong Δχ²(16) = 21.64, p = .155, random intercepts at the latent level Δχ²(18) = 17.23, p = .508. The time-invariant outcome (not printed) against the tutorial’s lavaan code',
+        test: 'src/rengine/mulderHamaker2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'A time-invariant predictor on each wave’s scores (free or equal over waves) or on the random intercepts; an outcome predicted from the random intercepts or from the within-person parts (Mulder & Hamaker 2021, Extension 1). All are offered.',
   },
   cbsam: {
     verified: [

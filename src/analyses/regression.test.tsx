@@ -765,6 +765,59 @@ describe('regression with a random slope (one level, Mplus TYPE = RANDOM)', () =
     expect(html).toContain('Random slope of a: variances and covariance');
     expect(html).toContain('Variance of the slope of a');
   });
+
+  it('the bootstrap note names what was resampled', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const row = (term: string) => ({
+      term,
+      part: null,
+      est: 1,
+      se: 0.1,
+      stat: 10,
+      p: 0,
+      ciLow: 0.8,
+      ciHigh: 1.2,
+    });
+    const rs = o({ outcome: 'y', predictors: ['a'] });
+    const boot = (residuals: boolean) => ({
+      family: 'gaussian',
+      link: 'identity',
+      formula: 'y ~ a',
+      se: 'model',
+      coefficients: [row('a')],
+      thresholds: [],
+      levels: null,
+      fit: { n: 10, logLik: -5, aic: 14, bic: 15, npar: 3 },
+      lrt: null,
+      diagnostics: {},
+      curves: [],
+      bootstrap: {
+        resamples: 200,
+        seed: 1,
+        ...(residuals ? { residuals: true } : {}),
+        rows: [
+          {
+            term: 'a',
+            estimate: 1,
+            se: 0.1,
+            percLow: 0.8,
+            percHigh: 1.2,
+            bcaLow: 0.8,
+            bcaHigh: 1.2,
+          },
+        ],
+      },
+      warnings: [],
+      engine: { package: 'stats', version: '4.6' },
+      input: regressionInput(rs, ctx()),
+    });
+    const html = (x: boolean) =>
+      renderToStaticMarkup(
+        <regressionAnalysis.View result={boot(x) as never} options={rs} current />,
+      );
+    expect(html(false)).toContain('cases resampled');
+    expect(html(true)).toContain('residuals resampled onto the fitted values');
+  });
 });
 
 describe('zero-inflated and hurdle count models (pscl)', () => {

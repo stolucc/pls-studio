@@ -6,6 +6,7 @@ import {
   growthAnalysis as growth,
   growthInput,
   riclpmAnalysis as ri,
+  riclpmInput,
 } from './longitudinal';
 import type { AnalysisCtx } from './types';
 
@@ -107,6 +108,70 @@ describe('RI-CLPM card', () => {
     expect(ri.parseOptions({ ...three, between: 'intercepts' })).toEqual(three);
     expect(ri.parseOptions({ ...three, between: 'other' })).toEqual(three);
     expect(ri.summary!({ ...three, between: 'growth' })).toContain('LCM-SR');
+  });
+});
+
+describe('RI-CLPM card: Mulder & Hamaker (2021)’s extensions', () => {
+  const three = { x: ['t1', 't2', 't3'], y: ['t4', 'c', 'id'], equal: false };
+  const d2 = {
+    names: [...data.names, 'z', 'o', 'g'],
+    cols: [...data.cols, col(0, 1), col(2, 3), col(1, 2)],
+  };
+  const c2 = () => ctx({ data: d2 });
+  it('keeps predictors, outcomes and groups in the options, drops them with linear growth', () => {
+    const o = {
+      ...three,
+      predictors: ['z'],
+      predictorOn: 'intercepts' as const,
+      outcomes: ['o'],
+      outcomeOn: 'within' as const,
+      group: 'g',
+      groupEqual: true,
+    };
+    expect(ri.parseOptions(o)).toEqual(o);
+    expect(ri.parseOptions({ ...o, predictorOn: 'bad', outcomeOn: 'bad' })).toEqual({
+      ...o,
+      predictorOn: 'observed',
+      outcomeOn: 'intercepts',
+    });
+    expect(ri.parseOptions({ ...o, between: 'growth' })).toEqual({ ...three, between: 'growth' });
+    expect(ri.parseOptions({ ...three, predictors: [], predictorOn: 'intercepts' })).toEqual(three);
+    expect(ri.summary!(o)).toBe(
+      '3 waves · 1 predictor · 1 outcome · groups by g, lagged effects equal',
+    );
+  });
+  it('sends them to R, refuses a column in two roles, and is stale when one changes', () => {
+    const o = { ...three, predictors: ['z'], predictorOn: 'observed' as const, group: 'g' };
+    expect(riclpmInput(o, c2())).toMatchObject({
+      predictors: ['z'],
+      predictorOn: 'observed',
+      group: 'g',
+    });
+    expect(ri.blocked(o, c2())).toBeNull();
+    expect(ri.blocked({ ...o, outcomes: ['z'] }, c2())).toContain('only one role');
+    expect(ri.blocked({ ...o, group: 't1' }, c2())).toContain('only one role');
+    expect(ri.blocked({ ...o, predictors: ['nope'] }, c2())).not.toBeNull();
+    expect(ri.fingerprint!(o, c2())).not.toBe(ri.fingerprint!({ ...three, group: 'g' }, c2()));
+  });
+});
+
+describe('RI-CLPM card: several indicators per wave (Extension 3)', () => {
+  const six = ['t1', 't2', 't3', 't4', 'c', 'id'];
+  it('keeps the indicators and invariance level, drops the other extensions, checks the counts', () => {
+    const o = { x: six, y: six, equal: false, indicators: 2, invariance: 'weak' as const };
+    expect(ri.parseOptions({ ...o, predictors: ['z'], group: 'g', between: 'growth' })).toEqual(o);
+    expect(ri.parseOptions({ ...o, invariance: 'bad' })).toEqual({ ...o, invariance: 'strong' });
+    expect(ri.parseOptions({ ...o, indicators: 1 })).toEqual({ x: six, y: six, equal: false });
+    expect(ri.blocked({ ...o, x: six.slice(0, 5) }, ctx())).toContain(
+      '2 indicators at three or more waves',
+    );
+    expect(ri.blocked({ ...o, x: six.slice(0, 4), y: six.slice(0, 4) }, ctx())).toContain(
+      'three or more',
+    );
+    expect(ri.blocked({ ...o, y: six.slice(0, 4) }, ctx())).toContain('same waves');
+    expect(ri.blocked(o, ctx())).toBeNull();
+    expect(ri.summary!(o)).toBe('3 waves · 2 indicators per wave, weak invariance');
+    expect(riclpmInput(o, ctx())).toMatchObject({ indicators: 2, invariance: 'weak' });
   });
 });
 

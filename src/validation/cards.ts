@@ -444,8 +444,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch4-collinearity'],
   },
   'regression:bootstrap': {
-    title: 'Bootstrap intervals of linear regression coefficients (boot, cases resampled)',
-    features: ['rengine/robust::bootstrap intervals of the coefficients'],
+    title:
+      'Bootstrap intervals of linear regression coefficients (boot, cases or residuals resampled)',
+    features: [
+      'rengine/robust::bootstrap intervals of the coefficients',
+      'rengine/efronTibshirani::chapter 9',
+    ],
   },
   'regression:gaussian': {
     title: 'Linear (OLS)',
@@ -778,7 +782,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',
     examples: ['lavaan-hs-guided-means', 'beribisky-hancock-rmsead'],
-    features: ['rengine/guidedInvariance::continuous items'],
+    features: ['rengine/guidedInvariance::continuous items', 'rengine/brownInvariance'],
     note: 'Fit, scaled difference tests, score tests, latent means with Hancock’s d and the N for 80% power, and dMACS against plain lavaan group.equal / group.partial on Holzinger & Swineford by school (scripts/validation/guided_invariance.R); RMSEA_D against lavTestLRT on the population of Beribisky & Hancock (2024) (scripts/validation/rmseaD.R).',
   },
   'guidedinvariance:delta': {
@@ -996,6 +1000,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/meta::random-effects model of dat.bcg',
       'rengine/textbook::Duval & Tweedie (2000)',
+      'rengine/borenstein::chapter 35',
     ],
   },
   'meta:fullse': {
@@ -1684,7 +1689,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   longinvariance: ft('rengine/invariance::longitudinal invariance'),
   riclpm: {
     examples: ['mulder-riclpm', 'nls-riclpm', 'nls-lcmsr'],
-    features: ['rengine/longitudinal::equal lagged effects'],
+    features: [
+      'rengine/longitudinal::equal lagged effects',
+      'rengine/mulderHamaker2021::basic',
+      'rengine/mulderHamaker2021::Extension 1',
+      'rengine/mulderHamaker2021::Extension 2',
+      'rengine/mulderHamaker2021::Extension 3',
+    ],
   },
   dpm: {
     examples: ['dpm-wages'],
@@ -1739,6 +1750,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:two_stage': {
     title: 'Higher-order constructs: two-stage',
     examples: ['csem-2ndorder'],
+    features: ['rengine/sarstedt2019::disjoint two-stage'],
   },
   'model:hocApproach:embedded': {
     title: 'Higher-order constructs: embedded two-stage',
@@ -1747,7 +1759,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
     examples: ['csem-2ndorder-repeated', 'seminr-hoc'],
-    features: ['rengine/hoc::repeated indicators', 'rengine/published::higher-order REPU'],
+    features: [
+      'rengine/hoc::repeated indicators',
+      'rengine/published::higher-order REPU',
+      'rengine/sarstedt2019::repeated indicators',
+    ],
   },
   'model:hocCheck': {
     title:

@@ -589,7 +589,10 @@ function BiasTables({ r }: { r: MetaResult }) {
               ? 'Egger’s regression test (weighted regression)'
               : 'Egger’s regression test',
           ),
-          c(`${statName(b.egger)} = ${fmt(b.egger.stat)}`),
+          c(
+            `${statName(b.egger)} = ${fmt(b.egger.stat)}` +
+              (b.egger.slope !== undefined ? `; bias ${fmt(b.egger.slope)}` : ''),
+          ),
           pCell(b.egger.p),
           c(b.egger.est),
           c(ci(b.egger.ciLow, b.egger.ciHigh)),
@@ -629,7 +632,9 @@ function BiasTables({ r }: { r: MetaResult }) {
         (b.egger.model === 'lm'
           ? 'Egger’s test (as Egger et al. 1997 ran it: weighted least squares of the effects on their standard errors) and the rank '
           : 'Egger’s test (metafor’s regtest: the standard error as a moderator of the model) and the rank ') +
-        'correlation test small-study effects (funnel asymmetry); a small p suggests bias. Trim-and-fill ' +
+        'correlation test small-study effects (funnel asymmetry); a small p suggests bias. Egger’s bias is the ' +
+        'coefficient of the standard error (Egger et al.’s intercept in the regression of z on precision); ' +
+        'the p values are two-sided. Trim-and-fill ' +
         '(Duval & Tweedie) adds the studies the asymmetry suggests are missing and re-estimates. PET and ' +
         'PEESE (Stanley & Doucouliagos 2014; weighted least squares on the standard error or the variance) ' +
         `give the effect of a study with no sampling error. PET’s intercept p = ${fmtP(b.pet.estP)}: ` +

@@ -241,6 +241,8 @@ export interface RegressionResult {
   bootstrap?: {
     resamples: number;
     seed: number;
+    /** The residuals were resampled (the predictors fixed) rather than the cases. */
+    residuals?: boolean;
     rows: (BootInterval & { term: string })[];
   } | null;
   warnings: string[];
@@ -385,6 +387,7 @@ export async function regressionR(
       ? {
           resamples: raw.bootstrap.resamples,
           seed: raw.bootstrap.seed,
+          ...(raw.bootstrap.residuals === true ? { residuals: true } : {}),
           rows: rList<BootInterval & { term: string }>(raw.bootstrap.rows),
         }
       : null,

@@ -379,6 +379,15 @@ describe('every card option reaches R', () => {
     ],
     ['negbin', { outcome: 'ycount', family: 'negbin', link: 'log' }, [{ se: 'HC0' }]],
     [
+      'gaussian bootstrap',
+      { resampling: { ...RESAMPLING_DEFAULTS, bootstrap: true, resamples: 200 }, seed: 7 },
+      [
+        {
+          resampling: { ...RESAMPLING_DEFAULTS, bootstrap: true, resamples: 200, residuals: true },
+        },
+      ],
+    ],
+    [
       'gamma',
       { outcome: 'yg', family: 'gamma', link: 'inverse' },
       [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],
@@ -1038,13 +1047,23 @@ describe('every card option reaches R', () => {
       const mean = result(await run(holed, {}));
       expect(mean, `${pkg}: holes change the mean-replaced result`).not.toBe(b);
       expect(result(await run(holed, { missing: 'casewise' })), `${pkg}: casewise`).not.toBe(mean);
-      // second-order approach
-      const hb = result(await run(full, {}, hoc));
+      // second-order approach (cSEM weights a composite second-order construct by Mode B in its two-stage and
+      // embedded approaches and refuses Mode A, so it gets the Mode B version of the same model)
+      const hocSpec =
+        pkg === 'cSEM'
+          ? {
+              ...hoc,
+              constructs: hoc.constructs.map((k) =>
+                k.name === 'Satisfaction' ? { ...k, mode: 'B' as const } : k,
+              ),
+            }
+          : hoc;
+      const hb = result(await run(full, {}, hocSpec));
       const approaches =
         pkg === 'cSEM' ? (['embedded', 'repeated'] as const) : (['repeated'] as const);
       for (const hocApproach of approaches)
         expect(
-          result(await run(full, { hocApproach }, hoc)),
+          result(await run(full, { hocApproach }, hocSpec)),
           `${pkg}: second order ${hocApproach}`,
         ).not.toBe(hb);
     }

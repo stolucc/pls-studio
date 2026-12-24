@@ -984,6 +984,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brownInvariance': {
+    title:
+      'Brown (2015), Table 7.11: measurement invariance and population heterogeneity of DSM-5 major depression in women and men, with a residual covariance and the Wishart (N − 1) likelihood',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Tables 7.11–7.15',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
+  'rengine/sarstedt2019': {
+    title:
+      'Sarstedt et al. (2019): higher-order constructs by repeated indicators and the disjoint two-stage approach, reflective-reflective and reflective-formative, with the second-order construct’s reliability and HTMT from its dimensions',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['seminr', 'cSEM'],
+    sources: [
+      {
+        label:
+          'Sarstedt, M., Hair, J. F., Cheah, J.-H., Becker, J.-M., & Ringle, C. M. (2019). How to specify, estimate, and validate higher-order constructs in PLS-SEM. Australasian Marketing Journal 27(3), 197–211',
+        url: 'https://doi.org/10.1016/j.ausmj.2019.05.003',
+      },
+    ],
+  },
+  'rengine/mulderHamaker2021': {
+    title:
+      'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Mulder, J. D., & Hamaker, E. L. (2021). Three extensions of the random intercept cross-lagged panel model. Structural Equation Modeling 28(4), 638–648',
+        url: 'https://doi.org/10.1080/10705511.2020.1784738',
+      },
+    ],
+  },
   'rengine/rosseelLoh2024': {
     title:
       'Rosseel & Loh (2024), Appendix C: full SEM, local and global structural after measurement on the five-factor model',

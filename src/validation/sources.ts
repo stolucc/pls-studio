@@ -46,6 +46,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Hanley & McNeil \(1982\)/, doi: '10.1148/radiology.143.1.7063747' },
   { match: /^Bollen & Stine \(1992\)/, doi: '10.1177/0049124192021002004' },
   { match: /^Franke & Sarstedt \(2019\)/, doi: '10.1108/IntR-12-2017-0515' },
+  { match: /^Sarstedt, Hair, Cheah, Becker & Ringle \(2019\)/, doi: '10.1016/j.ausmj.2019.05.003' },
   { match: /^Monecke & Leisch \(2012\)/, doi: '10.18637/jss.v048.i03' },
   { match: /^Bland & Altman \(1986\)/, doi: '10.1016/S0140-6736(86)90837-8' },
   {
@@ -83,6 +84,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Rouder & Morey \(2012\)/, doi: '10.1080/00273171.2012.734737' },
   { match: /^Wetzels & Wagenmakers \(2012\)/, doi: '10.3758/s13423-012-0295-x' },
   { match: /^Rosseel & Loh \(2024\)/, doi: '10.1037/met0000503' },
+  { match: /^Mulder & Hamaker \(2021\)/, doi: '10.1080/10705511.2020.1784738' },
   {
     match: /^Wagenmakers, Love, Marsman, Jamil, Ly et al. \(2018\)/,
     doi: '10.3758/s13423-017-1323-7',

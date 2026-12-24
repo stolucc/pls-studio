@@ -456,7 +456,7 @@ describe('the Meta-analysis card', () => {
           ...r,
           bias: {
             ...r.bias!,
-            egger: { ...r.bias!.egger, df: 11, model: 'lm' },
+            egger: { ...r.bias!.egger, df: 11, model: 'lm', slope: 0.9019, slopeSe: 0.38 },
             trimfill: { ...r.bias!.trimfill, estimator: 'R0', k0Se: 2.449 },
           },
         }}
@@ -465,7 +465,8 @@ describe('the Meta-analysis card', () => {
       />,
     );
     expect(lm).toContain('Egger’s regression test (weighted regression)');
-    expect(lm).toContain('t(11) = -0.800');
+    expect(lm).toContain('t(11) = -0.800; bias 0.902');
+    expect(html).not.toContain('; bias'); // (a saved result without the coefficient)
     expect(lm).toContain('Trim-and-fill (R0: 1 added on the right, SE 2.45)');
     expect(lm).toContain('Egger et al. 1997');
     expect(html).toContain('PET is the corrected estimate');

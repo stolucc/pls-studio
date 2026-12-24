@@ -257,7 +257,7 @@ ps_regression <- function(req_json, export = FALSE) {
   w <- if (nzchar(wcol)) sprintf(", weights = %s", v[[wcol]]) else ""
   piecewise <- family == "survival" && length(cuts) > 0
   # Bootstrap intervals of a linear model's coefficients, cases resampled (R/robust.R).
-  rs <- ps_rs_options(req, "bootstrap")
+  rs <- ps_rs_options(req, c("bootstrap", "residuals"))
   if (!is.null(rs) && (family != "gaussian" || own || zmod || nzchar(wcol))) {
     stop("Bootstrap intervals are for linear (gaussian) regression without weights.")
   }
@@ -451,7 +451,7 @@ ps_regression <- function(req_json, export = FALSE) {
     if (case_diag) PS_CASE_LINES,
     if (common) PS_COMMONALITY_LINES,
     if (collin) PS_COLLINEARITY_LINES,
-    ps_rs_regression_lines(rs, fml, conf)
+    ps_rs_regression_lines(rs, fml, conf, yv)
   )
   inputs <- list(data = fr$data)
   title <- if (nzchar(slope)) {
@@ -945,6 +945,7 @@ ps_regression <- function(req_json, export = FALSE) {
     } else {
       c(
         rs[c("resamples", "seed")],
+        list(residuals = isTRUE(rs$residuals)),
         list(rows = lapply(names(env$boots), function(t) {
           c(list(term = nm(t)), ps_rs_boot_out(env$boots[[t]]))
         }))

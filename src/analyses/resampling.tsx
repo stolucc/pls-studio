@@ -31,6 +31,7 @@ export function parseResampling(raw: unknown): ResamplingOptions | null {
     permutation: raw.permutation === true,
     resamples: clampNum(raw.resamples, 100, 100000, RESAMPLING_DEFAULTS.resamples, true),
     ...(raw.exact === true ? { exact: true } : {}),
+    ...(raw.residuals === true ? { residuals: true } : {}),
   };
   return o.trimmed || o.bootstrap || o.permutation ? o : null;
 }
@@ -74,6 +75,7 @@ export function ResamplingFields({
   labels = {},
   hint,
   exactOption = false,
+  residualsOption = false,
   title = 'Robust and resampling alternatives (two-sided)',
 }: {
   value: ResamplingOptions | null | undefined;
@@ -83,6 +85,8 @@ export function ResamplingFields({
   hint?: string;
   /** Offer the exact permutation p-value (every arrangement) besides Monte Carlo. */
   exactOption?: boolean;
+  /** Offer resampling the residuals instead of the cases (regression). */
+  residualsOption?: boolean;
   title?: string;
 }) {
   const o = value ?? RESAMPLING_DEFAULTS;
@@ -140,6 +144,29 @@ export function ResamplingFields({
             />{' '}
             Exact permutation p (every arrangement; small samples)
           </label>
+        </div>
+      )}
+      {residualsOption && o.bootstrap && (
+        <div className="chips" role="radiogroup" aria-label="What is resampled">
+          {(
+            [
+              [false, 'Cases (pairs)'],
+              [true, 'Residuals (predictors fixed)'],
+            ] as const
+          ).map(([r, label]) => (
+            <label className="check" key={label}>
+              <input
+                type="radio"
+                name="rs-residuals"
+                checked={(o.residuals === true) === r}
+                onChange={() => {
+                  const { residuals: _r, ...rest } = o;
+                  set(r ? { ...rest, residuals: true } : rest);
+                }}
+              />{' '}
+              {label}
+            </label>
+          ))}
         </div>
       )}
       {hint && <div className="hint">{hint}</div>}

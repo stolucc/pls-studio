@@ -44,9 +44,9 @@ ps_meta_regtest <- function(r) {
   fit <- r$fit
   intercept <- if (inherits(fit, "lm")) {
     cs <- stats::coef(summary(fit))
-    list(se = cs[1, 2], p = cs[1, 4])
+    list(se = cs[1, 2], p = cs[1, 4], b = cs[2, 1], b_se = cs[2, 2])
   } else {
-    list(se = fit$se[1], p = fit$pval[1])
+    list(se = fit$se[1], p = fit$pval[1], b = fit$beta[2], b_se = fit$se[2])
   }
   list(
     stat = r$zval,
@@ -55,6 +55,10 @@ ps_meta_regtest <- function(r) {
     est = unname(r$est),
     estSe = intercept$se,
     estP = intercept$p,
+    # The coefficient of the predictor (Egger's test: of the standard error), the asymmetry that the test tests:
+    # "Egger's intercept" in the classic regression of z on precision (Egger et al. 1997; Borenstein et al. 2021, ch. 35).
+    slope = unname(intercept$b),
+    slopeSe = unname(intercept$b_se),
     ciLow = unname(r$ci.lb),
     ciHigh = unname(r$ci.ub)
   )

@@ -14,6 +14,7 @@ import {
   type GuidedFreed,
   type GuidedInvarianceInput,
   type GuidedInvarianceResult,
+  type GuidedHeterogeneity,
   type GuidedStep,
 } from '../rengine/invariance';
 import {
@@ -60,6 +61,10 @@ export interface GuidedInvarianceOptions {
   parameterization: 'delta' | 'theta';
   strict: boolean;
   free: GuidedFreedOption[];
+  /** ML on continuous items: χ² from the Wishart likelihood, (N − 1)·F, as LISREL, EQS and Amos (Brown 2015). */
+  wishart?: boolean;
+  /** Population heterogeneity on the scalar model: equal factor variances, then equal latent means. */
+  heterogeneity?: boolean;
 }
 
 const STEPS = ['thresholds', 'metric', 'scalar', 'strict'] as const;
@@ -150,6 +155,7 @@ export function guidedInput(o: GuidedInvarianceOptions, ctx: AnalysisCtx): Guide
     .filter((f) => items.has(f.item))
     .map(({ why: _why, ...rest }) => rest)
     .filter((f) => ordinal || f.kind !== 'threshold');
+  const residualCovariances = drawnResidualCovariances(ctx, items);
   return {
     factors,
     group: o.group,
@@ -163,7 +169,25 @@ export function guidedInput(o: GuidedInvarianceOptions, ctx: AnalysisCtx): Guide
     parameterization: ordinal ? o.parameterization : 'delta',
     strict: o.strict,
     free,
+    ...(residualCovariances.length ? { residualCovariances } : {}),
+    ...(!ordinal && lav.estimator === 'ML' && o.wishart ? { likelihood: 'wishart' as const } : {}),
+    ...(o.heterogeneity ? { heterogeneity: true } : {}),
   };
+}
+
+/** The item residual covariances drawn on the diagram between items of the chosen factors. */
+export function drawnResidualCovariances(ctx: AnalysisCtx, items: Set<string>): [string, string][] {
+  const out: [string, string][] = [];
+  const seen = new Set<string>();
+  for (const k of ctx.model?.correlations ?? []) {
+    if (k.kind !== 'indicator' || k.a === k.b) continue;
+    if (!items.has(k.a) || !items.has(k.b)) continue;
+    const key = [k.a, k.b].sort().join('\u0000');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([k.a, k.b]);
+  }
+  return out;
 }
 
 function GuidedForm({ options: o, set, ctx, disabled }: OptionsProps<GuidedInvarianceOptions>) {
@@ -173,6 +197,7 @@ function GuidedForm({ options: o, set, ctx, disabled }: OptionsProps<GuidedInvar
   const ordered = orderedOf(factors, ctx);
   const ordinal = ordered.length > 0;
   const lav = invLavaan(ctx);
+  const resid = drawnResidualCovariances(ctx, new Set(factors.flatMap((f) => f.indicators)));
   return (
     <fieldset className="card-options" disabled={disabled}>
       <p className="hint" style={{ marginTop: 0 }}>
@@ -226,6 +251,32 @@ function GuidedForm({ options: o, set, ctx, disabled }: OptionsProps<GuidedInvar
         />
         <span>Also test equal residual variances (strict invariance)</span>
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!o.heterogeneity}
+          onChange={(e) => set({ ...o, heterogeneity: e.target.checked })}
+        />
+        <span>
+          Then test population heterogeneity: equal factor variances, then equal latent means
+        </span>
+      </label>
+      {!ordinal && lav.estimator === 'ML' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!o.wishart}
+            onChange={(e) => set({ ...o, wishart: e.target.checked })}
+          />
+          <span>χ² from N − 1 (Wishart likelihood, as LISREL, EQS and Amos)</span>
+        </label>
+      )}
+      {resid.length > 0 && (
+        <p className="hint">
+          Residual covariances drawn on the diagram, estimated in every group:{' '}
+          {resid.map(([a, b]) => `${a} with ${b}`).join(', ')}.
+        </p>
+      )}
       {o.free.length > 0 && (
         <div className="field">
           <label>Freed parameters (partial invariance)</label>
@@ -272,7 +323,10 @@ function stepRow(s: GuidedStep, ordinal: boolean, n: number[]): Row {
     d(s.chisq),
     d(s.df, 0),
     d(s.cfi),
+    d(s.tli),
     d(s.rmsea),
+    rmseaCi(s),
+    d(s.rmseaP),
     d(s.srmr),
     d(s.chisqDiff),
     d(s.dfDiff, 0),
@@ -285,6 +339,48 @@ function stepRow(s: GuidedStep, ordinal: boolean, n: number[]): Row {
     d(rmseaD(s, n)),
     c(VERDICT_TEXT[v][0], v === 'fails' ? 'bad' : v === 'mixed' ? 'warn' : ''),
   ];
+}
+
+/** The RMSEA's 90% confidence interval, as lower–upper. */
+function rmseaCi(s: { rmseaLow?: number; rmseaHigh?: number }) {
+  if (s.rmseaLow === undefined || s.rmseaHigh === undefined) return c(null);
+  return c(`${s.rmseaLow.toFixed(3)}–${s.rmseaHigh.toFixed(3)}`);
+}
+
+const HETERO_TITLE: Record<GuidedHeterogeneity['step'], string> = {
+  variances: 'Equal factor variances',
+  means: 'Equal factor variances and latent means',
+};
+
+/** Population heterogeneity (Brown 2015, ch. 7): equal factor variances, then means, on the scalar model. */
+function HeterogeneityTable({ r }: { r: GuidedInvarianceResult }) {
+  if (!r.heterogeneity?.length) return null;
+  const d = (x: number | undefined, digits = 3) => (x === undefined ? c(null) : c(x, '', digits));
+  return (
+    <Table
+      title="Population heterogeneity"
+      file="guided-invariance-heterogeneity"
+      columns={['Model', 'χ²', 'df', 'CFI', 'TLI', 'RMSEA', 'Δχ²', 'Δdf', 'p']}
+      rows={r.heterogeneity.map((h) => [
+        c(HETERO_TITLE[h.step]),
+        d(h.chisq),
+        d(h.df, 0),
+        d(h.cfi),
+        d(h.tli),
+        d(h.rmsea),
+        d(h.chisqDiff),
+        d(h.dfDiff, 0),
+        h.p === undefined
+          ? c(null)
+          : { v: `${fmtP(h.p)} ${stars(h.p)}`, cls: h.p < 0.05 ? 'bad' : 'dim' },
+      ])}
+      note={
+        'Structural parameters compared across groups once the measurement is invariant (scalar model, ' +
+        'with the parameters freed above): equal factor variances against the scalar model, then equal ' +
+        'latent means against that (Brown 2015, ch. 7). A significant Δχ² means the groups differ.'
+      }
+    />
+  );
 }
 
 /** Which difference test lavTestLRT ran, in words. */
@@ -591,7 +687,10 @@ function GuidedView({ r, o }: { r: GuidedInvarianceResult; o: GuidedInvarianceOp
           'χ²',
           'df',
           `CFI${KIND_NOTE[kind] ? ` (${KIND_NOTE[kind]})` : ''}`,
+          'TLI',
           'RMSEA',
+          'RMSEA 90% CI',
+          'p (RMSEA ≤ .05)',
           'SRMR',
           'Δχ²',
           'Δdf',
@@ -624,6 +723,13 @@ function GuidedView({ r, o }: { r: GuidedInvarianceResult; o: GuidedInvarianceOp
           {n}
         </p>
       ))}
+      {r.wishart && (
+        <p className="hint">
+          χ² from the Wishart likelihood: (N − 1) times the fit function, as LISREL, EQS and Amos
+          (lavaan likelihood = &quot;wishart&quot;); lavaan’s default uses N.
+        </p>
+      )}
+      <HeterogeneityTable r={r} />
       {shownCandidates.map((s) => (
         <CandidateTable key={s.step} r={r} s={s} stuck={r.steps.indexOf(s) === stuck} />
       ))}
@@ -679,6 +785,8 @@ export const guidedInvarianceAnalysis: AnalysisType<
           parameterization: oneOf(raw.parameterization, ['delta', 'theta'] as const, 'delta'),
           strict: flag(raw.strict),
           free: parseFreedList(raw.free),
+          ...(flag(raw.wishart) ? { wishart: true } : {}),
+          ...(flag(raw.heterogeneity) ? { heterogeneity: true } : {}),
         }
       : null,
   Options: GuidedForm,

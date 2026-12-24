@@ -180,3 +180,121 @@ describe('the growth mixture card’s tables', () => {
       expect(renderToStaticMarkup(<GmmView r={r} />)).not.toContain('could not be estimated');
   });
 });
+
+describe('the RI-CLPM card’s extensions', () => {
+  it('shows the predictors’, outcomes’ and nested tests’ tables, and each row’s group', async () => {
+    const { riclpmAnalysis } = await import('./longitudinal');
+    const e = (lhs: string, op: string, rhs: string, group?: number) => ({
+      lhs,
+      op,
+      rhs,
+      est: 0.1,
+      se: 0.01,
+      z: 10,
+      p: 0.001,
+      std: 0.2,
+      ...(group ? { group } : {}),
+    });
+    const input = {
+      x: ['x1', 'x2', 'x3'],
+      y: ['y1', 'y2', 'y3'],
+      equal: false,
+      predictors: ['z'],
+      predictorOn: 'observed' as const,
+      outcomes: ['o'],
+      outcomeOn: 'within' as const,
+      group: 'G',
+      estimator: 'ML' as const,
+      missing: 'fiml' as const,
+    };
+    const result = {
+      n: 10,
+      waves: 3,
+      equal: false,
+      between: 'intercepts' as const,
+      fit: { chisq: 1, df: 2 },
+      groups: ['1', '2'],
+      groupDropped: 3,
+      tests: [
+        {
+          key: 'predictor' as const,
+          label: 'Predictor effects equal over waves',
+          fit: { chisq: 2, df: 4 },
+          chisqDiff: 1,
+          dfDiff: 2,
+          p: 0.6,
+        },
+      ],
+      estimates: [
+        e('wx2', '~', 'wx1', 2),
+        e('x1', '~', 'z', 1),
+        e('o', '~', 'wy3', 1),
+        e('RIx', '~~', 'RIy', 2),
+      ],
+      warnings: [],
+      engine,
+      input,
+    };
+    const html = renderToStaticMarkup(
+      <riclpmAnalysis.View result={result} options={input} current />,
+    );
+    expect(html).toContain('Time-invariant predictors');
+    expect(html).toContain('z → x1');
+    expect(html).toContain('Time-invariant outcomes');
+    expect(html).toContain('y(3), within → o');
+    expect(html).toContain('Nested tests');
+    expect(html).toContain('Predictor effects equal over waves');
+    expect(html).toContain('G = 2: x(1) → x(2), autoregressive');
+    expect(html).toContain('G = 2: RIx ↔ RIy');
+    expect(html).toContain('3 rows without a value of G left out');
+    // No CLPM in the result: no comparison table.
+    expect(html).not.toContain('traditional cross-lagged');
+  });
+});
+
+describe('the multiple-indicator RI-CLPM', () => {
+  it('shows every step of invariance, marks the one shown, names the indicator-specific intercepts', async () => {
+    const { riclpmAnalysis } = await import('./longitudinal');
+    const input = {
+      x: ['x11', 'x12', 'x21', 'x22', 'x31', 'x32'],
+      y: ['y11', 'y12', 'y21', 'y22', 'y31', 'y32'],
+      equal: false,
+      indicators: 2,
+      invariance: 'weak' as const,
+      estimator: 'ML' as const,
+      missing: 'fiml' as const,
+    };
+    const step = (level: 'configural' | 'weak', label: string, d?: number) => ({
+      level,
+      label,
+      fit: { chisq: 10, df: 20 },
+      ...(d ? { chisqDiff: d, dfDiff: 2, p: 0.5 } : {}),
+    });
+    const result = {
+      n: 10,
+      waves: 3,
+      equal: false,
+      between: 'intercepts' as const,
+      indicators: 2,
+      invariance: 'weak' as const,
+      fit: { chisq: 10, df: 20 },
+      steps: [
+        step('configural', 'Configural: loadings free over waves'),
+        step('weak', 'Weak: loadings equal over waves', 1.5),
+      ],
+      estimates: [
+        { lhs: 'RIx1', op: '~~', rhs: 'RIy2', est: 0.1, se: 0.01, z: 10, p: 0.001, std: 0.2 },
+      ],
+      warnings: [],
+      engine,
+      input,
+    };
+    const html = renderToStaticMarkup(
+      <riclpmAnalysis.View result={result} options={input} current />,
+    );
+    expect(html).toContain('Measurement invariance over time');
+    expect(html).toContain('Weak: loadings equal over waves (shown)');
+    expect(html).not.toContain('Configural: loadings free over waves (shown)');
+    expect(html).toContain('RIx, indicator 1 ↔ RIy, indicator 2');
+  });
+});
