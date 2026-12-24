@@ -79,6 +79,8 @@ export type RemoteData =
       spss?: true;
       format?: string;
       missing?: number[];
+      /** The columns `missing` applies to (free format only), as Mplus's MISSING = x-y (codes); absent: all. */
+      missingIn?: string[];
       /** One file per group (Mplus FILE (g) IS …): these members, `member` first, stacked with `column` the group's code. */
       groups?: { column: string; members: { member: string; value: number }[] };
       file: string;
@@ -539,6 +541,25 @@ export const KEITH_OPTIMISM = keithData('nels optimism partial 11 item.sav');
 
 export const KEITH_SOURCES: RemoteData[] = [KEITH_OPTIMISM];
 
+/**
+ * Asparouhov & Muthén (2014), Multiple-group factor analysis alignment: the authors' data and Mplus files for the
+ * 26 ESS countries (Mplus web note 18, statmodel.com). Not redistributed: downloaded when needed, pinned.
+ */
+export const ALIGNMENT_ESS = {
+  kind: 'pinnedFile',
+  key: 'mplus-webnote18',
+  url: 'https://www.statmodel.com/examples/webnote18data.zip',
+  bytes: 243825,
+  sha256: 'bd1b0ffad320839110599560f067eb1d9f448b24e071ae28a1e8dcd3ab5b01a7',
+  member: 'ess05Traco.dat',
+  names: ['country', 'essround', 'ipfrule', 'ipmodst', 'ipbhprp', 'imptrad'],
+  // MISSING = ipfrule-imptrad (7-9): the country codes 7, 8 and 9 are countries
+  missing: [7, 8, 9],
+  missingIn: ['ipfrule', 'ipmodst', 'ipbhprp', 'imptrad'],
+  file: 'mplus/webnote18-ess05traco.csv',
+  page: 'https://www.statmodel.com/Alignment.shtml',
+} as const satisfies RemoteData;
+
 /** The Byrne data files the examples use (each from the one pinned archive). */
 /** Chapter 5: the Chinese Beck Depression Inventory II of 486 Hong Kong adolescents (free format, ordinal 0–3). */
 export const BYRNE_BDI = byrneData('bdihk2c2.dat', [
@@ -574,4 +595,5 @@ export const PINNED_SOURCES: RemoteData[] = [
   ...BYRNE_SOURCES,
   ...TABACHNICK_SOURCES,
   ...KEITH_SOURCES,
+  ALIGNMENT_ESS,
 ];

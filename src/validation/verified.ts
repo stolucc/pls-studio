@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  alignment: {
+    verified: [
+      {
+        citation:
+          'Asparouhov & Muthén (2014), Structural Equation Modeling 21, 495–508, on the authors’ data for 26 ESS countries (tradition–conformity, N = 49,894; Mplus web note 18): against their Mplus output, ALIGNMENT = FIXED(22) and FREE, all 26 aligned factor means and variances to the printed 3 decimals, the best loss (1115.733 and 1115.502) and the 8 item contributions',
+        test: 'src/rengine/asparouhovMuthen2014.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Asparouhov & Muthén’s alignment as Mplus computes it (FIXED with a chosen reference group, or FREE) or sirt’s invariance.alignment (its own loss: power and scale; the scale set by the first group’s SD for up to 6 groups, the product of the SDs otherwise, as sirt documents it). Not offered: Mplus’s final MODEL RESULTS, which refit the model with the approximately invariant parameters held equal (standard errors, and means that can differ in the second decimal), and Mplus’s significance-based list of invariant groups per parameter; the card uses sirt’s tolerances for that list.',
+  },
   riclpm: {
     verified: [
       {

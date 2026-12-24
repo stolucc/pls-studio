@@ -134,6 +134,8 @@ export function freeFormatCsv(
   names: string[],
   missing: number[] = [],
   what = 'The data',
+  /** The columns the missing codes apply to (Mplus's MISSING = x-y (codes)); absent: every column. */
+  missingIn?: string[],
 ): { csv: string; rows: number } {
   const text = universal(dat).replace(/\0/g, '').replace(/,/g, ' ');
   const lines = pySplitLines(text)
@@ -150,10 +152,11 @@ export function freeFormatCsv(
       `${what}: ${values.length} values do not divide into records of ${names.length}`,
     );
   const codes = new Set(missing);
-  const cell = (v: string) => {
+  const coded = names.map((n) => !missingIn || missingIn.includes(n));
+  const cell = (v: string, j: number) => {
     if (v === '*' || v === '.') return '';
     const x = pyFloat(v);
-    return x !== undefined && codes.has(x) ? '' : v;
+    return x !== undefined && coded[j] && codes.has(x) ? '' : v;
   };
   const out: string[] = [names.join(',') + '\n'];
   for (let i = 0; i < values.length; i += names.length)

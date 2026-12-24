@@ -41,6 +41,119 @@ ps_inv_fit <- function(fit) {
   )
 }
 
+#' Alignment as Asparouhov & Muthen (2014) define it and Mplus computes it (ALIGNMENT = FIXED or FREE), written out
+#' so the exported script runs it as the card does. Checked against the authors' Mplus output for the 26 ESS
+#' countries (Mplus web note 18): loss, means, variances and each item's contribution.
+PS_ALIGN_FUNCTIONS <- strsplit(r"---(# Alignment (Asparouhov & Muthen 2014), as Mplus computes it:
+#  - each item's configural loadings and intercepts are divided by the item's mean loading;
+#  - the loss of a difference x between two groups is sqrt(sqrt(x^2 + 0.0001));
+#  - each pair of groups weighs sqrt(N1 * N2), divided by the mean of these weights;
+#  - the groups' factor variances multiply to 1;
+#  - FIXED (ref = a group's number): that group's factor mean is 0; FREE (ref = NULL): every mean is estimated.
+# The loss is minimised from 30 starting values (the first at 0), with its analytic gradient.
+align_mplus <- function(lambda, nu, N, ref = NULL, weights = "sqrtN", starts = 30, seed = 1) {
+  G <- nrow(lambda)
+  P <- ncol(lambda)
+  eps <- 1e-4
+  item_scale <- colMeans(lambda)
+  l0 <- sweep(lambda, 2, item_scale, "/")
+  n0 <- sweep(nu, 2, item_scale, "/")
+  pairs <- t(utils::combn(G, 2))
+  first <- pairs[, 1]
+  second <- pairs[, 2]
+  w <- if (weights == "sqrtN") sqrt(N[first] * N[second]) else rep(1, nrow(pairs))
+  w <- w / mean(w)
+  free_means <- if (is.null(ref)) seq_len(G) else setdiff(seq_len(G), ref)
+  n_means <- length(free_means)
+
+  # Parameters: the free means, then G - 1 log variances (the last makes them sum to 0, the variances' product 1)
+  unpack <- function(theta) {
+    alpha <- numeric(G)
+    alpha[free_means] <- theta[seq_len(n_means)]
+    log_var <- theta[n_means + seq_len(G - 1)]
+    list(alpha = alpha, log_var = c(log_var, -sum(log_var)))
+  }
+  aligned <- function(p) {
+    sd <- exp(p$log_var / 2)
+    L <- l0 / sd
+    list(L = L, V = n0 - p$alpha * L)
+  }
+  f <- function(x) sqrt(sqrt(x^2 + eps))
+  f_slope <- function(x) 0.5 * x * (x^2 + eps)^(-3 / 4)
+
+  loss <- function(theta) {
+    m <- aligned(unpack(theta))
+    sum(w * (f(m$L[first, , drop = FALSE] - m$L[second, , drop = FALSE]) +
+      f(m$V[first, , drop = FALSE] - m$V[second, , drop = FALSE])))
+  }
+  gradient <- function(theta) {
+    p <- unpack(theta)
+    m <- aligned(p)
+    dL <- w * f_slope(m$L[first, , drop = FALSE] - m$L[second, , drop = FALSE])
+    dV <- w * f_slope(m$V[first, , drop = FALSE] - m$V[second, , drop = FALSE])
+    # Each group's share: its differences as the first of a pair, minus those as the second
+    gL <- matrix(0, G, P)
+    gV <- matrix(0, G, P)
+    as_first <- sort(unique(first))
+    as_second <- sort(unique(second))
+    gL[as_first, ] <- rowsum(dL, first)
+    gV[as_first, ] <- rowsum(dV, first)
+    gL[as_second, ] <- gL[as_second, ] - rowsum(dL, second)
+    gV[as_second, ] <- gV[as_second, ] - rowsum(dV, second)
+    g_alpha <- -rowSums(gV * m$L)
+    g_log_var <- rowSums(-gL * m$L / 2 + gV * p$alpha * m$L / 2)
+    c(g_alpha[free_means], g_log_var[-G] - g_log_var[G])
+  }
+
+  set.seed(seed)
+  runs <- lapply(seq_len(starts), function(r) {
+    theta0 <- if (r == 1) {
+      numeric(n_means + G - 1)
+    } else {
+      c(stats::rnorm(n_means, 0, 0.5), stats::rnorm(G - 1, 0, 0.3))
+    }
+    stats::optim(theta0, loss, gradient, method = "BFGS", control = list(maxit = 5000, reltol = 1e-14))
+  })
+  values <- vapply(runs, function(o) o$value, 0)
+  best <- runs[[which.min(values)]]
+  p <- unpack(best$par)
+  m <- aligned(p)
+  sd <- exp(p$log_var / 2)
+
+  # Aligned parameters on the items' own scale, and sirt's effect sizes (R2, sqrt(1 - R2), rbar) from them
+  lambda.aligned <- lambda / sd
+  nu.aligned <- nu - p$alpha * lambda / sd
+  dimnames(lambda.aligned) <- dimnames(lambda)
+  dimnames(nu.aligned) <- dimnames(nu)
+  M_lambda <- matrix(colMeans(lambda.aligned), G, P, byrow = TRUE)
+  M_nu <- matrix(colMeans(nu.aligned), G, P, byrow = TRUE)
+  r2 <- function(x, explained) 1 - sum((x - explained)^2) / sum(x^2)
+  rbar <- function(x) {
+    k <- ncol(x)
+    (sum(stats::cor(x)) - k) / (k^2 - k)
+  }
+  R2 <- c(loadings = r2(lambda, sd * M_lambda), intercepts = r2(nu, M_nu + p$alpha * M_lambda))
+  es <- rbind(R2 = R2, sqrtU2 = sqrt(1 - R2), rbar = c(rbar(t(lambda.aligned)), rbar(t(nu.aligned))))
+  contribution <- function(M) colSums(w * f(M[first, , drop = FALSE] - M[second, , drop = FALSE]))
+  wgt <- matrix(sqrt(N), G, P)
+  list(
+    lambda = lambda,
+    nu = nu,
+    lambda.aligned = lambda.aligned,
+    nu.aligned = nu.aligned,
+    pars = data.frame(alpha0 = p$alpha, psi0 = sd, row.names = rownames(lambda)),
+    es.invariance = es,
+    fopt = best$value,
+    values = sort(values),
+    contribution = list(lambda = contribution(m$L), nu = contribution(m$V)),
+    res_optim = list(converged = best$convergence == 0, message = paste("optim code", best$convergence)),
+    wgt = wgt / mean(wgt),
+    miss_items = matrix(1, G, P),
+    fixed = !is.null(ref)
+  )
+}
+)---", "\n")[[1]]
+
 #' Alignment optimisation (Asparouhov & Muthen 2014) with sirt::invariance.alignment, following sirt's
 #' documented workflow (?invariance.alignment, example 2): the configural model is fitted in every group by
 #' lavaan with the factors standardised (std.lv = TRUE: mean 0, variance 1 in each group), each chosen factor's
@@ -75,11 +188,29 @@ ps_alignment <- function(req_json, export = FALSE) {
   )
   weights <- req$weights %||% "sqrtN"
   if (!weights %in% c("sqrtN", "equal")) stop("Invalid group weights in the request.")
+  # sirt (saved cards) or Asparouhov & Muthen as Mplus computes it; for the latter a reference group (FIXED) or none (FREE)
+  method <- req$method %||% "sirt"
+  if (!method %in% c("sirt", "mplus")) stop("Invalid alignment method in the request.")
+  if (method == "mplus") {
+    # Mplus's loss is fixed: power 0.5 (sqrt(sqrt(x^2 + 0.0001))), each item on the scale of its mean loading
+    pow <- c("0.5", "0.5")
+    scl <- c("1", "1")
+  }
+  reference <- req$reference
+  if (!is.null(reference) && !(is.character(reference) && length(reference) == 1 && nzchar(reference))) {
+    stop("Invalid reference group in the request.")
+  }
   gv <- unname(f$fr$v[group])
   body <- c(
     "suppressPackageStartupMessages({ library(lavaan); library(sirt) })",
     if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf("data <- data[!is.na(data$%s), , drop = FALSE]  # (cases without a group are left out)", gv),
+    if (o$fiml) {
+      sprintf(
+        "data <- data[rowSums(!is.na(data[%s])) > 0, , drop = FALSE]  # (cases without any item answered are left out, as Mplus does)",
+        ps_q(unique(unlist(f$iv)))
+      )
+    },
     "model <- '", f$lines, "'",
     "# Configural model: loadings and intercepts free in every group, each factor standardised within each group",
     "# (std.lv = TRUE: mean 0 and variance 1), as the alignment takes them (sirt, ?invariance.alignment, example 2).",
@@ -91,12 +222,30 @@ ps_alignment <- function(req_json, export = FALSE) {
       o$extra
     ),
     "est <- lavInspect(fit, \"est\"); N <- lavInspect(fit, \"nobs\"); groups <- lavInspect(fit, \"group.label\")",
-    "if (length(groups) < 2) stop(\"The grouping column has one group: alignment compares two or more.\")",
-    "# How the factor's scale is set, as ?invariance.alignment documents it: for few groups (up to 6) the first",
-    "# group's SD is fixed at 1, otherwise the product of the groups' SDs is 1. (Left at NULL, sirt 4.2 takes the",
-    "# first for any number of groups, which can run away with many groups: github.com/alexanderrobitzsch/sirt/issues/30.)",
-    "fixed <- length(groups) <= 6"
+    "if (length(groups) < 2) stop(\"The grouping column has one group: alignment compares two or more.\")"
   )
+  if (method == "sirt") {
+    body <- c(
+      body,
+      "# How the factor's scale is set, as ?invariance.alignment documents it: for few groups (up to 6) the first",
+      "# group's SD is fixed at 1, otherwise the product of the groups' SDs is 1. (Left at NULL, sirt 4.2 takes the",
+      "# first for any number of groups, which can run away with many groups: github.com/alexanderrobitzsch/sirt/issues/30.)",
+      "fixed <- length(groups) <= 6"
+    )
+  } else {
+    body <- c(
+      body, "",
+      PS_ALIGN_FUNCTIONS,
+      if (is.null(reference)) {
+        "ref <- NULL  # ALIGNMENT = FREE: every group's factor mean estimated"
+      } else {
+        c(
+          sprintf("ref <- match(%s, groups)  # ALIGNMENT = FIXED: this group's factor mean is 0", encodeString(reference, quote = '"')),
+          "if (is.na(ref)) stop(\"The reference group is not one of the groups.\")"
+        )
+      }
+    )
+  }
   for (k in seq_along(f$fv)) {
     s <- f$fv[k]
     items <- ps_q(f$iv[[k]])
@@ -109,7 +258,9 @@ ps_alignment <- function(req_json, export = FALSE) {
       sprintf("lambda_%s <- do.call(rbind, lapply(est, function(g) g$lambda[%s, \"%s\"]))", s, items, s),
       sprintf("nu_%s <- do.call(rbind, lapply(est, function(g) g$nu[%s, 1]))", s, items),
       sprintf("rownames(lambda_%s) <- rownames(nu_%s) <- groups", s, s),
-      if (weights == "sqrtN") {
+      if (method == "mplus") {
+        NULL
+      } else if (weights == "sqrtN") {
         sprintf(
           "wgt_%s <- matrix(sqrt(N), length(N), ncol(nu_%s))  # each pair of groups weighted by sqrt(N1 * N2) (Asparouhov & Muthen 2014)",
           s,
@@ -118,17 +269,27 @@ ps_alignment <- function(req_json, export = FALSE) {
       } else {
         sprintf("wgt_%s <- NULL  # every group weighted equally", s)
       },
-      sprintf(
-        "align_%s <- invariance.alignment(lambda_%s, nu_%s, wgt = wgt_%s, align.pow = c(%s, %s), align.scale = c(%s, %s), fixed = fixed)",
-        s,
-        s,
-        s,
-        s,
-        pow[1],
-        pow[2],
-        scl[1],
-        scl[2]
-      ),
+      if (method == "sirt") {
+        sprintf(
+          "align_%s <- invariance.alignment(lambda_%s, nu_%s, wgt = wgt_%s, align.pow = c(%s, %s), align.scale = c(%s, %s), fixed = fixed)",
+          s,
+          s,
+          s,
+          s,
+          pow[1],
+          pow[2],
+          scl[1],
+          scl[2]
+        )
+      } else {
+        sprintf(
+          "align_%s <- align_mplus(lambda_%s, nu_%s, N, ref = ref, weights = \"%s\")",
+          s,
+          s,
+          s,
+          weights
+        )
+      },
       "# sirt reports neither of these itself:",
       sprintf(
         "if (!isTRUE(align_%s$res_optim$converged)) warning(paste0(%s, \": the alignment optimiser stopped before converging (\", align_%s$res_optim$message, \"), so the aligned values may be off.\"))",
@@ -154,9 +315,21 @@ ps_alignment <- function(req_json, export = FALSE) {
   }
   inputs <- list(data = f$fr$data)
   if (export) {
+    shown <- function(s) {
+      if (method == "sirt") {
+        sprintf("summary(align_%s)", s)
+      } else {
+        c(
+          sprintf("align_%s$pars  # aligned factor means (alpha0) and SDs (psi0)", s),
+          sprintf("align_%s$fopt  # the loss at its minimum", s),
+          sprintf("align_%s$contribution  # each item's share of the loss", s)
+        )
+      }
+    }
+    title <- if (method == "sirt") "Alignment optimisation (sirt)" else "Alignment optimisation (Asparouhov & Muthen, as Mplus computes it)"
     return(ps_script(
-      "Alignment optimisation (sirt)", c("lavaan", "sirt"), inputs, body,
-      unlist(lapply(f$fv, function(s) c(sprintf("summary(align_%s)", s), sprintf("summary(cons_%s)", s))))
+      title, c("lavaan", "sirt"), inputs, body,
+      unlist(lapply(f$fv, function(s) c(shown(s), sprintf("summary(cons_%s)", s))))
     ))
   }
   env <- ps_run(body, inputs)
@@ -191,6 +364,11 @@ ps_alignment <- function(req_json, export = FALSE) {
       fopt = a$fopt,
       converged = isTRUE(a$res_optim$converged),
       fixed = isTRUE(a$fixed),
+      contribution = if (method == "mplus") {
+        list(lambda = I(unname(a$contribution$lambda)), nu = I(unname(a$contribution$nu)))
+      },
+      startsAtBest = if (method == "mplus") sum(abs(a$values - a$fopt) < 1e-6 * max(1, a$fopt)),
+      starts = if (method == "mplus") length(a$values),
       lambdaConstraints = side(cons$lambda_list),
       nuConstraints = side(cons$nu_list)
     )
@@ -198,6 +376,7 @@ ps_alignment <- function(req_json, export = FALSE) {
   ps_json(list(
     groups = I(as.character(env$groups)), n = I(unname(as.numeric(env$N))), fit = ps_inv_fit(fit), factors = factors,
     power = as.numeric(pow), scale = as.numeric(scl), weights = weights, warnings = env$.warnings,
+    method = method, reference = reference,
     engine = ps_engine("sirt", lavaan = "lavaan")
   ))
 }

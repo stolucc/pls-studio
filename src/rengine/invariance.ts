@@ -27,6 +27,10 @@ export interface AlignmentInput {
   weights: 'sqrtN' | 'equal';
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
+  /** sirt::invariance.alignment (absent: saved cards), or Asparouhov & Muthén's alignment as Mplus computes it. */
+  method?: 'sirt' | 'mplus';
+  /** mplus: the reference group as R labels it (ALIGNMENT = FIXED, its mean 0); absent: FREE. */
+  reference?: string;
 }
 /** One side (loadings or intercepts) of invariance_alignment_constraints(). */
 export interface AlignConstraints {
@@ -55,6 +59,11 @@ export interface AlignedFactor {
   converged: boolean;
   /** How the scale is set (sirt's documented rule): the first group's SD fixed at 1 for up to 6 groups; otherwise the product of the SDs is 1. */
   fixed: boolean;
+  /** mplus: each item's share of the loss (Mplus's "fit function contribution by variable"). */
+  contribution?: { lambda: number[]; nu: number[] };
+  /** mplus: how many of the starting values reached the lowest loss, of how many. */
+  startsAtBest?: number;
+  starts?: number;
   lambdaConstraints: AlignConstraints;
   nuConstraints: AlignConstraints;
 }
@@ -66,6 +75,9 @@ export interface AlignmentResult {
   power: number[];
   scale: number[];
   weights: AlignmentInput['weights'];
+  method: 'sirt' | 'mplus';
+  /** The FIXED reference group's name; null: FREE (or sirt). */
+  reference: string | null;
   warnings: string[];
   engine: REngineInfo & { lavaan?: string };
 }
@@ -121,9 +133,16 @@ export async function alignmentR(data: Dataset, i: AlignmentInput): Promise<Alig
       sd: rList<number>(f.sd),
       converged: f.converged === true,
       fixed: f.fixed === true,
+      contribution: f.contribution
+        ? { lambda: rList<number>(f.contribution.lambda), nu: rList<number>(f.contribution.nu) }
+        : undefined,
+      startsAtBest: typeof f.startsAtBest === 'number' ? f.startsAtBest : undefined,
+      starts: typeof f.starts === 'number' ? f.starts : undefined,
       lambdaConstraints: constraints(f.lambdaConstraints),
       nuConstraints: constraints(f.nuConstraints),
     })),
+    method: r.method === 'mplus' ? 'mplus' : 'sirt',
+    reference: typeof r.reference === 'string' ? groupNames(data, i.group, [r.reference])[0] : null,
     warnings: rStrings(r.warnings),
   } as AlignmentResult;
 }

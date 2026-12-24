@@ -23,7 +23,12 @@ import { rocR, type RocInput } from './roc';
 import { efaR } from './efa';
 import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
 import { growthR, riclpmR, type RiclpmInput, type RiclpmResult } from './longitudinal';
-import { longInvarianceR, type LongInvarianceInput } from './invariance';
+import {
+  alignmentR,
+  longInvarianceR,
+  type AlignmentInput,
+  type LongInvarianceInput,
+} from './invariance';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -2110,6 +2115,60 @@ describe('every card option reaches R', () => {
     // 3 items × 1 pair of non-adjacent occasions (1–3): 3 more degrees of freedom with adjacent only
     expect(adj.levels[0].df - all.levels[0].df).toBe(3);
     expect(all.lag).toBe('all');
+  }, 1_200_000);
+
+  it('alignment: method (Mplus or sirt), FIXED or FREE, the reference group, the weights and the tolerances', async () => {
+    // 8 groups of 150 to 500 (so that √N and equal weights differ), one factor with 4 items; the groups' means and SDs differ, one intercept is non-invariant
+    const z = normal(uniform(30));
+    const G = 8;
+    const lam = [0.8, 0.7, 0.9, 0.6];
+    const nu = [0, 0.2, -0.1, 0.3];
+    const d: Dataset = { names: ['g', 'y1', 'y2', 'y3', 'y4'], cols: [] };
+    const rows: number[][] = [[], [], [], [], []];
+    for (let g = 1; g <= G; g++)
+      for (let i = 0; i < 100 + 50 * g; i++) {
+        const eta = (g - 4.5) / 8 + Math.exp((g - 4.5) / 12) * z();
+        rows[0].push(g);
+        lam.forEach((l, j) =>
+          rows[j + 1].push(l * eta + nu[j] + (j === 1 && g % 3 === 0 ? 0.5 : 0) + 0.6 * z()),
+        );
+      }
+    d.cols = rows.map((r) => Float64Array.from(r));
+    const base: AlignmentInput = {
+      factors: [{ name: 'F', indicators: ['y1', 'y2', 'y3', 'y4'] }],
+      group: 'g',
+      power: { lambda: 0.5, nu: 0.5 },
+      scale: { lambda: 1, nu: 1 },
+      tolerance: { lambda: 0.2, nu: 0.4 },
+      weights: 'sqrtN',
+      estimator: 'ML',
+      missing: 'casewise',
+      method: 'mplus',
+    };
+    const al = (over: Partial<AlignmentInput>) =>
+      labelled(over, alignmentR(d, { ...base, ...over }));
+    const means = (r: Awaited<ReturnType<typeof alignmentR>>) => JSON.stringify(r.factors[0].mean);
+    const free = await al({});
+    expect(free.method).toBe('mplus');
+    expect(free.reference).toBeNull();
+    const fixed3 = await al({ reference: '3' });
+    expect(fixed3.reference).toBe('3');
+    expect(fixed3.factors[0].mean[fixed3.groups.indexOf('3')]).toBe(0);
+    expect(means(fixed3)).not.toBe(means(free));
+    const fixed5 = await al({ reference: '5' });
+    expect(means(fixed5)).not.toBe(means(fixed3));
+    const sirt = await al({ method: undefined });
+    expect(sirt.method).toBe('sirt');
+    expect(means(sirt)).not.toBe(means(free));
+    const equal = await al({ weights: 'equal' });
+    expect(means(equal)).not.toBe(means(free));
+    const tight = await al({ tolerance: { lambda: 0.2, nu: 0.05 } });
+    expect(tight.factors[0].nuConstraints.noninvariant).toBeGreaterThan(
+      free.factors[0].nuConstraints.noninvariant,
+    );
+    // sirt's own loss options reach sirt
+    const pow = await al({ method: undefined, power: { lambda: 0.5, nu: 1 } });
+    expect(means(pow)).not.toBe(means(sirt));
   }, 1_200_000);
 
   it('Bayesian binomial and ANCOVA: the logistic prior’s scale, its draws, and the factor × covariate interactions', async () => {

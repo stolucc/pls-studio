@@ -767,8 +767,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'The published example (Wang, Merkle & Zeileis) and strucchange along a continuous covariate (examples/cards/scoretest).',
   },
   alignment: {
-    examples: ['sirt-inv4gr-alignment'],
-    features: ['rengine/alignmentSirt'],
+    examples: ['sirt-inv4gr-alignment', 'am2014-ess-alignment'],
+    features: ['rengine/alignmentSirt', 'rengine/asparouhovMuthen2014'],
+    note: 'Two methods: Asparouhov & Muthén’s alignment as Mplus computes it (FIXED and FREE), against the authors’ Mplus output for 26 ESS countries; and sirt’s invariance.alignment, against its help page and against sirt called directly for many groups (sirt’s own default identification runs away there: github.com/alexanderrobitzsch/sirt/issues/30).',
   },
   mnlfa: ex('mnlfa-mnlfa01-dif'),
   mnlfacont: {

@@ -5,6 +5,7 @@
 
 import { CB, f, type ExConstruct } from '../define';
 import type { PackageExample } from '../packages';
+import { ALIGNMENT_ESS } from '../remote/source';
 
 const I11 = Array.from({ length: 11 }, (_, i) => `I${String(i + 1).padStart(2, '0')}`);
 const INV4GR: ExConstruct[] = [f('F', I11)];
@@ -44,6 +45,9 @@ export const CARD_INVARIANCE: PackageExample[] = [
       kind: 'alignment',
       constructs: ['F'],
       group: 'group',
+      // sirt's own help-page example: sirt's alignment, not the Mplus method
+      method: 'sirt',
+      reference: '',
       groupWeights: 'equal',
       powerLambda: 0.5,
       powerNu: 0.5,
@@ -53,6 +57,46 @@ export const CARD_INVARIANCE: PackageExample[] = [
       tolNu: 0.4,
     },
     settings: CB('ML'),
+  },
+  {
+    id: 'am2014-ess-alignment',
+    package: 'sirt',
+    title: 'Alignment in 26 countries: tradition and conformity (Asparouhov & Muthén 2014)',
+    source:
+      'Asparouhov & Muthén (2014), Multiple-group factor analysis alignment: the European Social Survey example (Mplus web note 18)',
+    links: [
+      AM2014,
+      {
+        label: 'Mplus web note 18: data and outputs',
+        url: 'https://www.statmodel.com/Alignment.shtml',
+      },
+    ],
+    description:
+      'The paper’s example: four items on tradition and conformity (modesty, tradition, following rules, proper behaviour) answered by 49,894 people in 26 countries of the European Social Survey. Scalar invariance fails across so many countries, so the factor means are compared by alignment: the configural model is fitted in each country (FIML, as Mplus fits it), and the means and variances are chosen so that the loadings and intercepts are as nearly equal as possible. The card uses Asparouhov & Muthén’s method as Mplus computes it, ALIGNMENT = FIXED with country 25 as the reference, as in the authors’ input. The data are the authors’, downloaded from statmodel.com when the example opens. Opens its card on the Analyses tab.',
+    shows:
+      'Country 26 has the highest mean (0.92 above the reference) and country 5 the lowest (−0.47); the variances range from 0.71 to 1.63. The loss is 1115.73, as Mplus prints it. Among the items, proper behaviour (ipbhprp) is the most nearly invariant: its share of the loss is about a fifth of each other item’s. Change the reference group, or choose None for ALIGNMENT = FREE (loss 1115.50), to compare with Mplus’s second output.',
+    data: {
+      package: 'sirt',
+      name: 'ESS tradition–conformity (Asparouhov & Muthén 2014)',
+      remote: ALIGNMENT_ESS,
+    },
+    constructs: [f('traco', ['ipmodst', 'imptrad', 'ipfrule', 'ipbhprp'])],
+    paths: [],
+    panel: {
+      kind: 'alignment',
+      constructs: ['traco'],
+      group: 'country',
+      method: 'mplus',
+      reference: '25',
+      groupWeights: 'sqrtN',
+      powerLambda: 0.5,
+      powerNu: 0.5,
+      scaleLambda: 1,
+      scaleNu: 1,
+      tolLambda: 0.2,
+      tolNu: 0.4,
+    },
+    settings: { ...CB('ML'), missing: 'fiml' },
   },
   {
     id: 'mnlfa-mnlfa01-dif',

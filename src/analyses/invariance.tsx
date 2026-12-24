@@ -177,8 +177,14 @@ export interface AlignmentOptions {
   scaleNu: number;
   tolLambda: number;
   tolNu: number;
+  /** mplus: Asparouhov & Muthén's alignment as Mplus computes it; sirt: sirt::invariance.alignment (saved cards). */
+  method: 'mplus' | 'sirt';
+  /** mplus: the FIXED reference group as the data shows it (a category name or a value); empty: FREE. */
+  reference: string;
 }
 const ALIGN_DEFAULTS: Omit<AlignmentOptions, 'constructs' | 'group'> = {
+  method: 'mplus',
+  reference: '',
   groupWeights: 'sqrtN',
   powerLambda: 0.5,
   powerNu: 0.5,
@@ -188,20 +194,35 @@ const ALIGN_DEFAULTS: Omit<AlignmentOptions, 'constructs' | 'group'> = {
   tolNu: 0.4,
 };
 
-export const alignmentInput = (o: AlignmentOptions, ctx: AnalysisCtx): AlignmentInput => ({
-  factors: chosen(o.constructs, ctx),
-  group: o.group,
-  weights: o.groupWeights,
-  power: { lambda: o.powerLambda, nu: o.powerNu },
-  scale: { lambda: o.scaleLambda, nu: o.scaleNu },
-  tolerance: { lambda: o.tolLambda, nu: o.tolNu },
-  ...invLavaan(ctx),
-});
+export function alignmentInput(o: AlignmentOptions, ctx: AnalysisCtx): AlignmentInput {
+  const mplus = o.method === 'mplus';
+  const reference = mplus
+    ? columnGroups(ctx, o.group).find((g) => g.name === o.reference)?.label
+    : undefined;
+  return {
+    factors: chosen(o.constructs, ctx),
+    group: o.group,
+    weights: o.groupWeights,
+    // Mplus's loss is fixed (power 0.5, scale 1): the fields are sent as such so that changing them does not refit
+    power: mplus ? { lambda: 0.5, nu: 0.5 } : { lambda: o.powerLambda, nu: o.powerNu },
+    scale: mplus ? { lambda: 1, nu: 1 } : { lambda: o.scaleLambda, nu: o.scaleNu },
+    tolerance: { lambda: o.tolLambda, nu: o.tolNu },
+    ...invLavaan(ctx),
+    ...(mplus ? { method: 'mplus' as const } : {}),
+    ...(reference !== undefined ? { reference } : {}),
+  };
+}
+
+const ALIGN_METHODS = [
+  ['mplus', 'Asparouhov & Muthén (Mplus)'],
+  ['sirt', 'sirt'],
+] as const;
 
 function AlignmentForm({ options: o, set, ctx, disabled }: OptionsProps<AlignmentOptions>) {
   const d = rawData(ctx);
   if (!d) return <div className="empty-results">Import raw data first.</div>;
   const inds = chosen(o.constructs, ctx).flatMap((f) => f.indicators);
+  const groups = columnGroups(ctx, o.group);
   const num = (k: keyof AlignmentOptions, label: string, lo: number, hi: number, step: number) => (
     <NumField
       id={`align-${k}`}
@@ -219,8 +240,27 @@ function AlignmentForm({ options: o, set, ctx, disabled }: OptionsProps<Alignmen
         Compares many groups without scalar invariance: the configural model is fitted in every
         group (factors standardised in each), then each factor’s group means and SDs are chosen so
         that as many loadings and intercepts as possible are nearly equal across groups (Asparouhov
-        &amp; Muthén 2014; sirt::invariance.alignment). {lavaanHint(ctx)}
+        &amp; Muthén 2014). {lavaanHint(ctx)}
       </p>
+      <div className="field">
+        <label>Method</label>
+        <div className="segmented">
+          {ALIGN_METHODS.map(([v, label]) => (
+            <button
+              key={v}
+              className={o.method === v ? 'on' : ''}
+              onClick={() => set({ ...o, method: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="hint">
+          {o.method === 'mplus'
+            ? 'Asparouhov & Muthén’s (2014) alignment as Mplus computes it (ALIGNMENT = FIXED or FREE): each item on the scale of its mean loading, the loss √√(x² + 0.0001), the factor variances multiplying to 1, 30 starting values. It reproduces the authors’ Mplus output to three decimals.'
+            : 'sirt::invariance.alignment (Robitzsch): a free choice of the loss (power and scale); for more than 6 groups the product of the SDs is 1, otherwise the first group’s SD is 1. sirt’s optimiser can stop early with many groups (the card then warns).'}
+        </div>
+      </div>
       <FactorPicker
         value={o.constructs}
         onChange={(constructs) => set({ ...o, constructs })}
@@ -232,22 +272,48 @@ function AlignmentForm({ options: o, set, ctx, disabled }: OptionsProps<Alignmen
         value={o.group}
         columns={d.names}
         exclude={inds}
-        onChange={(group) => set({ ...o, group })}
+        onChange={(group) => set({ ...o, group, reference: '' })}
       />
-      <div className="row2">
-        {num('powerLambda', 'Power, loadings', 0, 2, 0.05)}
-        {num('powerNu', 'Power, intercepts', 0, 2, 0.05)}
-      </div>
-      <div className="row2">
-        {num('scaleLambda', 'Scale, loadings', 0.01, 10, 0.05)}
-        {num('scaleNu', 'Scale, intercepts', 0.01, 10, 0.05)}
-      </div>
-      <div className="hint">
-        The loss of a difference x between two groups’ aligned parameters is |x / scale|^power:
-        power 0.5 and scale 1 are Asparouhov &amp; Muthén’s choice (sirt’s default), favouring a few
-        large differences over many small ones; power 2 is least squares, 0 counts the differing
-        parameters.
-      </div>
+      {o.method === 'mplus' ? (
+        <div className="field">
+          <label htmlFor="align-reference">Reference group</label>
+          <select
+            id="align-reference"
+            className="select"
+            value={o.reference}
+            onChange={(e) => set({ ...o, reference: e.target.value })}
+          >
+            <option value="">None: every mean estimated (FREE)</option>
+            {groups.map((g) => (
+              <option key={g.label} value={g.name}>
+                {g.name}: its mean 0 (FIXED)
+              </option>
+            ))}
+          </select>
+          <div className="hint">
+            FREE estimates every group’s mean; FIXED holds one group’s mean at 0, which Asparouhov
+            &amp; Muthén advise when FREE is poorly identified (nearly invariant parameters). The
+            other means are relative to it.
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="row2">
+            {num('powerLambda', 'Power, loadings', 0, 2, 0.05)}
+            {num('powerNu', 'Power, intercepts', 0, 2, 0.05)}
+          </div>
+          <div className="row2">
+            {num('scaleLambda', 'Scale, loadings', 0.01, 10, 0.05)}
+            {num('scaleNu', 'Scale, intercepts', 0.01, 10, 0.05)}
+          </div>
+          <div className="hint">
+            The loss of a difference x between two groups’ aligned parameters is |x / scale|^power:
+            power 0.5 and scale 1 are Asparouhov &amp; Muthén’s choice (sirt’s default), favouring a
+            few large differences over many small ones; power 2 is least squares, 0 counts the
+            differing parameters.
+          </div>
+        </>
+      )}
       <div className="row2">
         {num('tolLambda', 'Tolerance, loadings', 0.001, 10, 0.01)}
         {num('tolNu', 'Tolerance, intercepts', 0.001, 10, 0.01)}
@@ -302,7 +368,20 @@ function alignedRows(r: AlignmentResult, f: AlignedFactor, which: 'lambda' | 'nu
 }
 
 /** How the alignment was identified and whether it converged. */
-function alignmentNote(f: AlignedFactor): string {
+function alignmentNote(r: AlignmentResult, f: AlignedFactor): string {
+  if (r.method === 'mplus') {
+    const identification = r.reference
+      ? `${r.reference}’s mean is 0 (FIXED)`
+      : 'every mean is estimated (FREE)';
+    const starts =
+      f.startsAtBest !== undefined && f.starts !== undefined
+        ? ` ${f.startsAtBest} of ${f.starts} starting values reached it.`
+        : '';
+    const converged = f.converged
+      ? `The lowest loss is ${fmt(f.fopt, 3)}.${starts}`
+      : `The alignment did NOT converge (loss ${fmt(f.fopt, 3)}): read with care.`;
+    return `The factor variances multiply to 1 and ${identification}, as Mplus identifies the alignment. The means are comparable across groups although scalar invariance is not assumed. ${converged} These are the aligned values; Mplus’s final MODEL RESULTS refit the model with the approximately invariant parameters held equal and can differ in the second decimal. No standard errors (they need that refit).`;
+  }
   const identification = f.fixed ? 'its SD 1' : 'the product of the SDs 1';
   const groups = f.fixed ? ' for few groups' : ' for many groups';
   const converged = f.converged
@@ -346,8 +425,23 @@ function AlignedFactorView({ r, f }: { r: AlignmentResult; f: AlignedFactor }) {
             c((f.sd[i] ?? NaN) ** 2),
           ],
         )}
-        note={alignmentNote(f)}
+        note={alignmentNote(r, f)}
       />
+      {f.contribution && (
+        <Table
+          title={t('Each item’s share of the loss')}
+          file={`alignment-contribution-${f.name}`}
+          columns={['Item', 'Loadings', 'Intercepts']}
+          rows={f.items.map(
+            (it, j): Row => [
+              c(it),
+              c(f.contribution!.lambda[j] ?? null),
+              c(f.contribution!.nu[j] ?? null),
+            ],
+          )}
+          note="Mplus’s “fit function contribution by variable” (with its sign reversed): a large share marks an item whose loadings or intercepts differ most across groups."
+        />
+      )}
       <Table
         title={t('Effect sizes of approximate invariance')}
         file={`alignment-effects-${f.name}`}
@@ -405,8 +499,12 @@ function AlignmentView({ r }: { r: AlignmentResult }) {
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        sirt {r.engine.version} on the configural fit of lavaan {r.engine.lavaan ?? ''}: χ² ={' '}
-        {fmt(r.fit.chisq, 2)}, df = {fmt(r.fit.df, 0)}, CFI = {fmt(r.fit.cfi, 3)}, RMSEA ={' '}
+        {r.method === 'mplus'
+          ? 'Asparouhov & Muthén’s alignment as Mplus computes it (tolerances: sirt '
+          : 'sirt '}
+        {r.engine.version}
+        {r.method === 'mplus' ? ')' : ''} on the configural fit of lavaan {r.engine.lavaan ?? ''}:
+        χ² = {fmt(r.fit.chisq, 2)}, df = {fmt(r.fit.df, 0)}, CFI = {fmt(r.fit.cfi, 3)}, RMSEA ={' '}
         {fmt(r.fit.rmsea, 3)}, SRMR = {fmt(r.fit.srmr, 3)}; {r.groups.length} groups, N ={' '}
         {r.n.reduce((a, b) => a + b, 0)}. Power {r.power.join(' / ')}, scale {r.scale.join(' / ')},{' '}
         {r.weights === 'sqrtN' ? '√N weights' : 'equal weights'}.
@@ -421,7 +519,7 @@ function AlignmentView({ r }: { r: AlignmentResult }) {
 export const alignmentAnalysis: AnalysisType<AlignmentOptions, AlignmentResult> = {
   id: 'alignment',
   title: 'Alignment optimisation',
-  sub: 'approximate invariance across many groups: aligned means and SDs (sirt; Asparouhov & Muthén 2014)',
+  sub: 'approximate invariance across many groups: aligned means and SDs (Asparouhov & Muthén 2014; Mplus or sirt)',
   group: 'Measurement',
   defaults: () => ({ constructs: [], group: '', ...ALIGN_DEFAULTS }),
   parseOptions: (raw) =>
@@ -436,6 +534,9 @@ export const alignmentAnalysis: AnalysisType<AlignmentOptions, AlignmentResult> 
           scaleNu: clampNum(raw.scaleNu, 0.01, 10, 1),
           tolLambda: clampNum(raw.tolLambda, 0.001, 10, 0.2),
           tolNu: clampNum(raw.tolNu, 0.001, 10, 0.4),
+          // Saved cards from before the Mplus method keep sirt, and so their results
+          method: oneOf(raw.method, ['mplus', 'sirt'] as const, 'sirt'),
+          reference: name(raw.reference),
         }
       : null,
   Options: AlignmentForm,
@@ -447,6 +548,12 @@ export const alignmentAnalysis: AnalysisType<AlignmentOptions, AlignmentResult> 
     if (!o.group) return 'Choose a grouping column.';
     if (fs.some((f) => f.indicators.includes(o.group)))
       return 'The grouping column is an indicator of a chosen factor.';
+    if (
+      o.method === 'mplus' &&
+      o.reference &&
+      !columnGroups(ctx, o.group).some((g) => g.name === o.reference)
+    )
+      return `${o.reference} is not a group of ${o.group}.`;
     return missingColumns(ctx, [o.group], 'Alignment');
   },
   fingerprint: (o, ctx) => {
@@ -461,7 +568,9 @@ export const alignmentAnalysis: AnalysisType<AlignmentOptions, AlignmentResult> 
   script: async (o, ctx) =>
     (await engine()).alignmentScriptR(rawData(ctx)!, alignmentInput(o, ctx)),
   summary: (o) =>
-    `${o.constructs.length ? o.constructs.join(', ') : 'all factors'} · by ${o.group || '…'}`,
+    `${o.constructs.length ? o.constructs.join(', ') : 'all factors'} · by ${o.group || '…'} · ${
+      o.method === 'mplus' ? (o.reference ? `FIXED ${o.reference}` : 'FREE') : 'sirt'
+    }`,
 };
 
 // ---------------------------------------------------------------- moderated nonlinear factor analysis
@@ -1323,8 +1432,12 @@ export interface ModelGroup {
 
 /** The grouping column's groups in order of appearance (lavaan's order). */
 export function modelGroups(ctx: AnalysisCtx): ModelGroup[] {
+  return columnGroups(ctx, ctx.model?.multigroup?.column ?? '');
+}
+
+/** A column's groups in order of appearance (lavaan's order). */
+export function columnGroups(ctx: AnalysisCtx, column: string): ModelGroup[] {
   const ds = rawData(ctx);
-  const column = ctx.model?.multigroup?.column ?? '';
   const k = ds ? ds.names.indexOf(column) : -1;
   if (!ds || k < 0) return [];
   const categories = ds.categories?.[column];

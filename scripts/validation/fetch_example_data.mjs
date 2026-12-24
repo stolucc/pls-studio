@@ -236,7 +236,7 @@ async function pinnedFileSource(r) {
   const text = latin1(await zipEntry(bytes, entry[1]));
   const { csv, rows } = r.format
     ? fixedFormatCsv(text, r.format, r.names, r.missing ?? [], r.member)
-    : freeFormatCsv(text, r.names, r.missing ?? [], r.member);
+    : freeFormatCsv(text, r.names, r.missing ?? [], r.member, r.missingIn);
   return write(
     out,
     csv,

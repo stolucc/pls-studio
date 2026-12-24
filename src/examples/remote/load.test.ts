@@ -17,6 +17,7 @@ import {
   BYRNE_ZIP,
   TABACHNICK_SOURCES,
   KEITH_SOURCES,
+  ALIGNMENT_ESS,
   KEITH_OPTIMISM,
   TABACHNICK_WISC,
   TABACHNICK_ZIP,
@@ -470,7 +471,10 @@ describe('a pinned zip archive of two tables', () => {
       ...BYRNE_SOURCES,
       ...TABACHNICK_SOURCES,
       ...KEITH_SOURCES,
+      ALIGNMENT_ESS,
     ]);
+    // (the web note's missing codes 7-9 are the items' only: 7, 8 and 9 are also country codes)
+    expect(ALIGNMENT_ESS.missingIn).not.toContain('country');
     const server = readFileSync(
       join(__dirname, '..', '..', '..', 'server', 'src', 'routes', 'exampleData.ts'),
       'utf8',

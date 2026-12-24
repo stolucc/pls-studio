@@ -1022,6 +1022,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/asparouhovMuthen2014': {
+    title:
+      'Asparouhov & Muthén (2014): alignment of 26 ESS countries, ALIGNMENT = FIXED and FREE, against the authors’ Mplus output',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'sirt'],
+    sources: [
+      {
+        label:
+          'Asparouhov, T., & Muthén, B. (2014). Multiple-group factor analysis alignment. Structural Equation Modeling 21(4), 495–508; the authors’ Mplus output of web note 18',
+        url: 'https://doi.org/10.1080/10705511.2014.919210',
+      },
+    ],
+  },
   'rengine/mulderHamaker2021': {
     title:
       'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',
