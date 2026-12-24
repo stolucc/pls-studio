@@ -1547,6 +1547,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
   },
+  'guidedinvariance:continuous': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research (2nd ed.), ch. 7, Table 7.11: DSM-5 major depression in women and men (n = 375 each), one factor of nine items with the M1–M2 residual covariance, ML with the Wishart likelihood: configural χ²(52) 98.91, RMSEA .049 (.034–.064), close-fit p .52, CFI .96, TLI .95; metric 102.84 (Δχ²(8) 3.93); scalar 115.31 (Δ 12.47); strict 125.02 (Δχ²(9) 9.71); equal factor variances 116.44 (Δ 1.13) and latent means 118.35 (Δ 1.91), on data rebuilt to the book’s moments (added 2026-12-24)',
+        test: 'src/rengine/brownInvariance.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'χ² from N (lavaan’s default) or from N − 1 (the Wishart likelihood, as LISREL, EQS and Amos, and Brown’s printed values); population heterogeneity (equal factor variances, then equal latent means) on the scalar model, or latent means compared by Wald tests only. The scalar model’s printed RMSEA (.046) does not follow from its own χ²(68) 115.31 (it gives .043). SRMR is not compared: Mplus defines the multigroup SRMR differently from lavaan.',
+  },
   'model:hocApproach:two_stage': {
     verified: [
       {

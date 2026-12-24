@@ -964,10 +964,35 @@ ps_guided_fits <- function(fits) {
       df = unname(m["df"]),
       pvalue = unname(if (scaled) m["pvalue.scaled"] else m["pvalue"]),
       cfi = at(m, "cfi", ck),
+      tli = at(m, "tli", ck),
       rmsea = at(m, "rmsea", rk),
+      # (the RMSEA's 90% interval and its test of close fit, P(RMSEA <= .05): Brown 2015, Table 7.11's "CFit")
+      rmseaLow = at(m, "rmsea.ci.lower", rk),
+      rmseaHigh = at(m, "rmsea.ci.upper", rk),
+      rmseaP = at(m, "rmsea.pvalue", rk),
       srmr = unname(m["srmr"]),
       cfiKind = ck,
       rmseaKind = rk
+    )
+  })
+}
+
+#' The population-heterogeneity tests (equal factor variances, then equal latent means) with their fit measures.
+ps_guided_hetero <- function(env, scalar) {
+  hf <- env$hfits
+  ok <- vapply(c(list(scalar), hf), function(x) isTRUE(lavaan::lavInspect(x, "converged")), TRUE)
+  if (!all(ok)) {
+    return(list(list(step = "variances", converged = FALSE), list(step = "means", converged = FALSE)))
+  }
+  fms <- ps_guided_fits(c(list(scalar = scalar), hf))
+  lapply(c("variances", "means"), function(s) {
+    lr <- env$hlrt[[s]]
+    c(
+      list(step = s, converged = TRUE), fms[[s]],
+      list(
+        chisqDiff = unname(lr[["Chisq diff"]][2]), dfDiff = unname(lr[["Df diff"]][2]),
+        p = unname(lr[["Pr(>Chisq)"]][2]), method = as.character(attr(lr, "method") %||% "standard")
+      )
     )
   })
 }
@@ -1048,8 +1073,27 @@ ps_guided_invariance <- function(req_json, export = FALSE) {
   ov <- unname(f$fr$v[ordered])
   ordinal <- length(ov) > 0
   est <- req$estimator %||% if (ordinal) "WLSMV" else "ML"
+  # Residual covariances between indicators, free in every group (Brown 2015, ch. 7: M1 WITH M2)
+  rc <- req$residualCovariances %||% list()
+  # (pairs arrive as a two-column matrix from the JSON)
+  if (is.matrix(rc)) rc <- lapply(seq_len(nrow(rc)), function(i) rc[i, ])
+  if (length(rc) > 50) stop("Too many residual covariances in the request.")
+  rc_lines <- unique(vapply(rc, function(p) {
+    p <- as.character(unlist(p))
+    if (length(p) != 2 || !all(p %in% all_items) || p[1] == p[2]) {
+      stop("A residual covariance in the request is not between two different indicators of the factors.")
+    }
+    sprintf("  %s ~~ %s", f$fr$v[[p[1]]], f$fr$v[[p[2]]])
+  }, ""))
+  f$lines <- c(f$lines, rc_lines)
+  # The Wishart likelihood: chi-square (N - 1) F, as LISREL, EQS and Brown (2015) report it
+  if (!is.null(req$likelihood) && !identical(req$likelihood, "wishart")) stop("Invalid likelihood in the request.")
+  wishart <- identical(req$likelihood, "wishart")
+  # Population heterogeneity (Brown 2015, ch. 7): equal factor variances, then equal latent means, on the scalar model
+  hetero <- isTRUE(req$heterogeneity)
   if (ordinal && !identical(est, "WLSMV")) stop("Ordinal indicators are estimated with WLSMV.")
   if (!ordinal && !est %in% c("ML", "MLR")) stop("Continuous indicators use the ML or MLR estimator.")
+  if (wishart && !identical(est, "ML")) stop("The Wishart likelihood (N - 1) applies to the ML estimator.")
   missing <- req$missing %||% "casewise"
   if (ordinal && !missing %in% c("casewise", "pairwise")) {
     stop("With ordinal indicators (WLSMV) choose casewise or pairwise deletion for the missing values.")
@@ -1123,7 +1167,10 @@ ps_guided_invariance <- function(req_json, export = FALSE) {
     gv,
     if (ordinal) sprintf(", ordered = ordered, parameterization = \"%s\"", param) else ", meanstructure = TRUE"
   )
-  fit_args <- sprintf("%s, estimator = \"%s\"%s", common, est, ps_lavaan_missing(missing))
+  fit_args <- sprintf(
+    "%s, estimator = \"%s\"%s%s", common, est, ps_lavaan_missing(missing),
+    if (wishart) ", likelihood = \"wishart\"" else ""
+  )
   binary_fix <- if (length(binary)) {
     op <- if (param == "theta") "~~" else "~*~"
     c(
@@ -1180,7 +1227,27 @@ ps_guided_invariance <- function(req_json, export = FALSE) {
     "  # (binary and three-category items: equal thresholds alone are equivalent to the configural model, same df)",
     "  if (fitMeasures(fits[[i]], \"df\") == fitMeasures(fits[[i - 1]], \"df\")) next",
     "  lrt[[names(fits)[i]]] <- lavTestLRT(fits[[i - 1]], fits[[i]])",
-    "}"
+    "}",
+    if (hetero) {
+      c(
+        "# Population heterogeneity (Brown 2015, ch. 7): the factor variances held equal on top of the (partial) scalar",
+        "# model, then the latent means too, each tested against the model before",
+        "hetero <- list(variances = c(equal$scalar, \"lv.variances\"), means = c(equal$scalar, \"lv.variances\", \"means\"))",
+        "hfits <- list()",
+        "for (s in names(hetero)) {",
+        sprintf(
+          "  ms <- measEq.syntax(configural.model = model, data = data, %s, ID.fac = \"std.lv\", ID.cat = \"Wu.Estabrook.2016\", group.equal = hetero[[s]], group.partial = partial$scalar)",
+          common
+        ),
+        if (length(binary)) "  hs <- hold_binary(as.character(ms))" else "  hs <- as.character(ms)",
+        sprintf("  hfits[[s]] <- cfa(hs, data = data, %s)", fit_args),
+        "}",
+        "hlrt <- list(",
+        "  variances = lavTestLRT(fits$scalar, hfits$variances),",
+        "  means = lavTestLRT(hfits$variances, hfits$means)",
+        ")"
+      )
+    }
   )
   if (export) {
     report <- c(
@@ -1309,6 +1376,7 @@ ps_guided_invariance <- function(req_json, export = FALSE) {
     groups = I(groups), n = I(unname(as.numeric(lavaan::lavInspect(fits[[1]], "nobs")))),
     factors = lapply(seq_along(f$names), function(k) list(name = f$names[k], indicators = I(f$inds[[k]]))),
     steps = out_steps, means = means, wald = wald, dmacs = dmacs,
+    heterogeneity = if (hetero) ps_guided_hetero(env, fits$scalar), wishart = wishart,
     warnings = env$.warnings, engine = ps_engine("semTools", lavaan = "lavaan")
   ))
 }

@@ -573,6 +573,12 @@ export interface GuidedInvarianceInput {
   /** Add the strict step (equal residual variances; for ordinal items only with theta). */
   strict: boolean;
   free: GuidedFreed[];
+  /** Residual covariances between indicators, free in every group (pairs of item names). */
+  residualCovariances?: [string, string][];
+  /** χ² as (N − 1)·F (LISREL, EQS; Brown 2015) instead of N·F; ML only. */
+  likelihood?: 'wishart';
+  /** Population heterogeneity: equal factor variances, then equal latent means, on the scalar model. */
+  heterogeneity?: boolean;
 }
 
 /** A candidate parameter to free at a step: its score test (lavTestScore; `mi`: a modification index). */
@@ -600,7 +606,12 @@ export interface GuidedStep {
   df?: number;
   pvalue?: number;
   cfi?: number;
+  tli?: number;
   rmsea?: number;
+  /** The RMSEA's 90% interval and its test of close fit, P(RMSEA ≤ .05). */
+  rmseaLow?: number;
+  rmseaHigh?: number;
+  rmseaP?: number;
   srmr?: number;
   cfiKind?: FitKind;
   rmseaKind?: FitKind;
@@ -656,8 +667,17 @@ export interface GuidedInvarianceResult {
   means: GuidedMean[];
   wald: { factor: string; x2: number; df: number; p: number }[];
   dmacs: GuidedDmacs[];
+  /** Equal factor variances (on the scalar model), then equal latent means, each against the model before. */
+  heterogeneity?: GuidedHeterogeneity[];
+  /** χ² as (N − 1)·F. */
+  wishart?: boolean;
   warnings: string[];
   engine: REngineInfo & { lavaan?: string };
+}
+
+export interface GuidedHeterogeneity
+  extends Omit<GuidedStep, 'step' | 'freed' | 'candidates' | 'syntax'> {
+  step: 'variances' | 'means';
 }
 
 const guidedCols = (i: GuidedInvarianceInput) => [
@@ -692,7 +712,11 @@ function guidedStep(s: Record<string, any>): GuidedStep {
     'df',
     'pvalue',
     'cfi',
+    'tli',
     'rmsea',
+    'rmseaLow',
+    'rmseaHigh',
+    'rmseaP',
     'srmr',
     'chisqDiff',
     'dfDiff',
@@ -757,6 +781,22 @@ export async function guidedInvarianceR(
       p: num(w.p),
     })),
     dmacs: rList<any>(r.dmacs).map((d) => ({ ...d, focal: groupName(d.focal) })),
+    ...(Array.isArray(r.heterogeneity) && r.heterogeneity.length
+      ? {
+          heterogeneity: (r.heterogeneity as any[]).map((h) => {
+            const {
+              freed: _f,
+              candidates: _c,
+              ...rest
+            } = guidedStep({ ...h, candidates: [], freed: [] });
+            return {
+              ...rest,
+              step: h.step === 'means' ? 'means' : 'variances',
+            } as GuidedHeterogeneity;
+          }),
+        }
+      : {}),
+    ...(r.wishart === true ? { wishart: true } : {}),
     warnings: rStrings(r.warnings),
     engine: r.engine,
   };

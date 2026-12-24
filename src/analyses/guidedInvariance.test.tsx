@@ -296,3 +296,107 @@ describe('view', () => {
     expect(html).not.toContain('Latent mean differences');
   });
 });
+
+describe('Brown (2015) options: residual covariances, Wishart χ², population heterogeneity', () => {
+  const withResid = (over: Partial<AnalysisCtx['settings']> = {}): AnalysisCtx => {
+    const base = ctx([], over);
+    return {
+      ...base,
+      model: {
+        ...base.model!,
+        correlations: [
+          { id: 'r1', kind: 'indicator', a: 'a1', b: 'a2' },
+          { id: 'r2', kind: 'indicator', a: 'a2', b: 'a1' },
+          { id: 'r3', kind: 'indicator', a: 'a1', b: 'zz' },
+          { id: 'r4', kind: 'construct', a: 'A', b: 'B' },
+        ],
+      } as ModelState,
+    };
+  };
+  it('sends the drawn item covariances once, Wishart only under ML, heterogeneity when asked', () => {
+    const o: GuidedInvarianceOptions = {
+      ...guidedInvarianceAnalysis.defaults(ctx()),
+      wishart: true,
+      heterogeneity: true,
+    };
+    const ml = guidedInput(o, withResid({ estimator: 'ML' }));
+    expect(ml.residualCovariances).toEqual([['a1', 'a2']]);
+    expect(ml.likelihood).toBe('wishart');
+    expect(ml.heterogeneity).toBe(true);
+    const mlr = guidedInput(o, withResid());
+    expect(mlr.likelihood).toBeUndefined();
+    const plain = guidedInput(guidedInvarianceAnalysis.defaults(ctx()), ctx());
+    expect(plain).not.toHaveProperty('residualCovariances');
+    expect(plain).not.toHaveProperty('likelihood');
+    expect(plain).not.toHaveProperty('heterogeneity');
+  });
+  it('keeps both flags through a project file and drops junk', () => {
+    const raw = { constructs: [], group: 'g', strict: true, wishart: true, heterogeneity: true };
+    expect(guidedInvarianceAnalysis.parseOptions!(raw)).toMatchObject({
+      wishart: true,
+      heterogeneity: true,
+    });
+    const off = guidedInvarianceAnalysis.parseOptions!({
+      ...raw,
+      wishart: 'yes',
+      heterogeneity: 1,
+    });
+    expect(off).not.toHaveProperty('wishart');
+    expect(off).not.toHaveProperty('heterogeneity');
+  });
+  it('shows TLI, the RMSEA interval and close-fit p, the Wishart note and the heterogeneity table', () => {
+    const r: GuidedInvarianceResult = {
+      ...result({ tli: 0.95, rmseaLow: 0.034, rmseaHigh: 0.064, rmseaP: 0.52 }),
+      ordinal: false,
+      estimator: 'ML',
+      wishart: true,
+      heterogeneity: [
+        {
+          step: 'variances',
+          converged: true,
+          chisq: 116.44,
+          df: 69,
+          cfi: 0.96,
+          tli: 0.95,
+          rmsea: 0.043,
+          srmr: 0.05,
+          chisqDiff: 1.13,
+          dfDiff: 1,
+          p: 0.288,
+        },
+        {
+          step: 'means',
+          converged: true,
+          chisq: 118.35,
+          df: 70,
+          cfi: 0.96,
+          tli: 0.95,
+          rmsea: 0.043,
+          srmr: 0.05,
+          chisqDiff: 1.91,
+          dfDiff: 1,
+          p: 0.167,
+        },
+      ],
+    };
+    const o: GuidedInvarianceOptions = {
+      constructs: [],
+      group: 'g',
+      parameterization: 'delta',
+      strict: false,
+      free: [],
+    };
+    const html = renderToStaticMarkup(
+      <guidedInvarianceAnalysis.View result={r} options={o} current />,
+    );
+    expect(html).toContain('>TLI<');
+    expect(html).toContain('RMSEA 90% CI');
+    expect(html).toContain('0.034–0.064');
+    expect(html).toContain('p (RMSEA ≤ .05)');
+    expect(html).toContain('Wishart likelihood');
+    expect(html).toContain('Population heterogeneity');
+    expect(html).toContain('Equal factor variances and latent means');
+    expect(html).toContain('116.440');
+    expect(html).toContain('Brown 2015');
+  });
+});

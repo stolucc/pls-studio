@@ -984,6 +984,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brownInvariance': {
+    title:
+      'Brown (2015), Table 7.11: measurement invariance and population heterogeneity of DSM-5 major depression in women and men, with a residual covariance and the Wishart (N − 1) likelihood',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Tables 7.11–7.15',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
   'rengine/sarstedt2019': {
     title:
       'Sarstedt et al. (2019): higher-order constructs by repeated indicators and the disjoint two-stage approach, reflective-reflective and reflective-formative, with the second-order construct’s reliability and HTMT from its dimensions',

@@ -782,7 +782,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',
     examples: ['lavaan-hs-guided-means', 'beribisky-hancock-rmsead'],
-    features: ['rengine/guidedInvariance::continuous items'],
+    features: ['rengine/guidedInvariance::continuous items', 'rengine/brownInvariance'],
     note: 'Fit, scaled difference tests, score tests, latent means with Hancock’s d and the N for 80% power, and dMACS against plain lavaan group.equal / group.partial on Holzinger & Swineford by school (scripts/validation/guided_invariance.R); RMSEA_D against lavTestLRT on the population of Beribisky & Hancock (2024) (scripts/validation/rmseaD.R).',
   },
   'guidedinvariance:delta': {
