@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'lmm:emmeans': {
+    verified: [
+      {
+        citation:
+          'Lenth (2016), Journal of Statistical Software 69(1), section 5, on nlme’s Oats (a split plot): log(yield) ~ Variety × factor(nitro) with random intercepts for blocks and plots, the polynomial contrasts of the nitrogen levels’ marginal means, linear 1.50565129 (SE 0.1440469), quadratic −0.14510997 (0.0644197), cubic 0.00273198, Kenward–Roger df 45, to the printed digits',
+        test: 'src/rengine/lenth2016.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Kenward–Roger (pbkrtest), Satterthwaite or asymptotic df; post hoc comparisons with Tukey, Bonferroni, Holm, Scheffé or no adjustment; deviation, simple, Helmert, polynomial or custom contrasts; simple effects. Categorical predictors go with interaction terms and further cluster levels (lme4), not with several outcomes, uncorrelated slopes, robust standard errors or Wald tests of the variances (nlme or the sandwich fit).',
+  },
   'did:staggered': {
     verified: [
       {

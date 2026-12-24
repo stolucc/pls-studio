@@ -514,4 +514,24 @@ describe('multilevel regression card', () => {
     expect(back).toEqual(o);
     expect('deff' in back).toBe(false);
   });
+
+  it('takes categorical predictors with interaction terms and further levels, not with the nlme or sandwich options', () => {
+    const ok = {
+      ...o,
+      predictors: ['x', 'w'],
+      slopes: [],
+      factors: ['x'],
+      interactions: [['x', 'w']],
+    };
+    expect(t.blocked(ok, ctx())).toBeNull();
+    expect(t.blocked({ ...ok, se: 'robust' as const, estimation: 'ML' as const }, ctx())).toContain(
+      'without uncorrelated slopes, robust standard errors or Wald tests',
+    );
+    expect(t.blocked({ ...ok, independent: ['w'] }, ctx())).toContain(
+      'without uncorrelated slopes',
+    );
+    expect(t.blocked({ ...ok, center: 'grand' as const }, ctx())).toContain('choose no centring');
+    expect(t.blocked({ ...ok, interactions: [], center: 'grand' as const }, ctx())).toBeNull();
+    expect(lmmRequest(data, ok).factors).toEqual(['x']);
+  });
 });
