@@ -1098,8 +1098,8 @@
   },
   "sources": {
     "src/rengine/R/common.R": "ab5b2d316ad6125f136dc1521de4f770",
-    "src/rengine/R/longitudinal.R": "4b897882422c36063a2cd2600aabfed3",
-    "src/rengine/R/regression.R": "1b84aeb85c3650898f275c880abbc9fb",
+    "src/rengine/R/longitudinal.R": "2e16b46650762603c80671e4e2a38488",
+    "src/rengine/R/regression.R": "5ef9c8a931e1db03716240bd8a87e0a7",
     "src/rengine/R/tests.R": "f19814663d56bb10234951967055c87e",
     "src/rengine/R/lavaan.R": "c1f58e0973260aeb9e240999bfa1a58d",
     "src/rengine/R/bayes.R": "a506051a1ff2eb4d2af42b7903c9e71d"
