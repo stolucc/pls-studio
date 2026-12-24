@@ -2709,6 +2709,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  cbsam: {
+    verified: [
+      {
+        citation:
+          'Rosseel & Loh (2024), Psychological Methods 29, 561–588, Appendix C (the five-factor model with the observed covariate Age, data simulated to the population exactly): the five regressions and their standard errors by full SEM, local SAM and global SAM to the printed three decimals; global SAM’s SE of M ~ X2 is 0.176 in lavaan 0.7-3 where lavaan 0.6-9 printed 0.177',
+        test: 'src/rengine/rosseelLoh2024.webr.test.ts',
+      },
+    ],
+  },
   bttest: {
     verified: [
       {

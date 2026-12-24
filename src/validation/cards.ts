@@ -1249,7 +1249,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cbExtras::Bollen'],
   },
   cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
-  cbsam: { examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'] },
+  cbsam: {
+    examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'],
+    features: ['rengine/rosseelLoh2024::Appendix C'],
+  },
   cbcomposites: {
     examples: ['burgoyne-composites'],
     note: 'Henseler, Yu, Schamberger, Hancock & Schuberth (2025), Tables 1 and 2: every estimate, standard error and fit measure against the same specifications in desktop lavaan (scripts/validation/composites.R), and the paper’s printed values.',

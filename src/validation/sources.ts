@@ -82,6 +82,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Rouder, Speckman, Sun, Morey & Iverson \(2009\)/, doi: '10.3758/PBR.16.2.225' },
   { match: /^Rouder & Morey \(2012\)/, doi: '10.1080/00273171.2012.734737' },
   { match: /^Wetzels & Wagenmakers \(2012\)/, doi: '10.3758/s13423-012-0295-x' },
+  { match: /^Rosseel & Loh \(2024\)/, doi: '10.1037/met0000503' },
   {
     match: /^Wagenmakers, Love, Marsman, Jamil, Ly et al. \(2018\)/,
     doi: '10.3758/s13423-017-1323-7',
