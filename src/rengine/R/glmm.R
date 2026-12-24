@@ -81,6 +81,16 @@ ps_glmm <- function(req_json, export = FALSE) {
   if (!(is.numeric(k) && length(k) == 1 && k == round(k) && k >= 1 && k <= 51)) {
     stop("Choose between 1 and 51 quadrature points.")
   }
+  # glmer: lme4's nAGQ, 1 (the Laplace approximation) or adaptive Gauss-Hermite points, which lme4 allows for one
+  # random intercept only (SAS PROC NLMIXED's adaptive quadrature gives the same values at the same points).
+  gq <- req[["glmerPoints", exact = TRUE]] %||% 1
+  if (!(is.numeric(gq) && length(gq) == 1 && gq == round(gq) && gq >= 1 && gq <= 25)) {
+    stop("Choose between 1 and 25 quadrature points for lme4's glmer.")
+  }
+  if (gq > 1 && !glmer) stop("Quadrature points for glmer apply to the glmer engine.")
+  if (gq > 1 && length(unlist(req$slopes))) {
+    stop("lme4's adaptive quadrature (more than 1 point) is for a random intercept only; with random slopes choose 1 point (Laplace) or GLMMadaptive.")
+  }
   robust <- isTRUE(req$robust)
   trials <- req$trials
   if (!is.null(trials) && (family != "binomial" || layout != "long")) {
@@ -220,11 +230,12 @@ ps_glmm <- function(req_json, export = FALSE) {
   }
   if (glmer) {
     call <- sprintf(
-      "fit <- glmer(%s ~ %s + %s, data = d, family = %s, nAGQ = 1, control = glmerControl(optimizer = \"bobyqa\", optCtrl = list(maxfun = 1e5, rhoend = 1e-10)))",
+      "fit <- glmer(%s ~ %s + %s, data = d, family = %s, nAGQ = %d, control = glmerControl(optimizer = \"bobyqa\", optCtrl = list(maxfun = 1e5, rhoend = 1e-10)))",
       lhs,
       rhs(fixed),
       rand,
-      family
+      family,
+      as.integer(gq)
     )
   }
   body <- if (tmb) {
@@ -251,7 +262,11 @@ ps_glmm <- function(req_json, export = FALSE) {
   } else if (glmer) {
     c(
       "suppressPackageStartupMessages(library(lme4))", prep,
-      "# Maximum likelihood with the Laplace approximation (lme4's glmer, nAGQ = 1; the bobyqa optimizer).",
+      if (gq == 1) {
+        "# Maximum likelihood with the Laplace approximation (lme4's glmer, nAGQ = 1; the bobyqa optimizer)."
+      } else {
+        sprintf("# Maximum likelihood by adaptive Gauss-Hermite quadrature, %d points (lme4's glmer, nAGQ; the bobyqa optimizer).", as.integer(gq))
+      },
       call,
       "V <- as.matrix(vcov(fit))  # standard errors from the inverse Hessian",
       "# The random effects' variances (and covariances): lme4 gives no standard errors for them.",
@@ -365,7 +380,7 @@ ps_glmm <- function(req_json, export = FALSE) {
     layout = layout,
     n = nrow(env$d),
     clusters = length(unique(env$d[[idv]])),
-    quadrature = if (glmer || tmb) 1L else as.integer(k),
+    quadrature = if (glmer) as.integer(gq) else if (tmb) 1L else as.integer(k),
     robust = robust,
     laplace = glmer || tmb,
     tmb = tmb,

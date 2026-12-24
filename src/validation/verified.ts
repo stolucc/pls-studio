@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'glmm:binomial': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 14.1 User’s Guide, PROC NLMIXED, “Logistic-Normal Model with Binomial Data” (Beitler & Landis 1985: cures out of patients in 8 clinics, treatment fixed, clinic random): with lme4’s glmer and 5 adaptive Gauss-Hermite points, NLMIXED’s choice, −log-likelihood 37.0222466, β0 −1.1974 (SE .5561), β1 0.7385 (.3004), σ²u 1.9591, as printed',
+        test: 'src/rengine/sasNlmixed.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Adaptive Gauss-Hermite quadrature (GLMMadaptive, any number of points), lme4’s glmer with the Laplace approximation or with adaptive quadrature for one random intercept (nAGQ), or glmmTMB’s Laplace approximation. NLMIXED’s 5 points stop 0.003 short of the maximum (−log-likelihood 37.0191 with 21 or more points, which GLMMadaptive and glmer agree on).',
+  },
   'regression:ordinal:cloglog': {
     verified: [
       {

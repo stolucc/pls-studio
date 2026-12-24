@@ -66,6 +66,8 @@ export interface GlmmInput {
   trials?: string;
   /** Quadrature points per random effect (GLMMadaptive's nAGQ). */
   quadrature: number;
+  /** lme4's glmer: its nAGQ (absent or 1: the Laplace approximation; more: adaptive quadrature, one random intercept). */
+  glmerPoints?: number;
   /** Robust (sandwich) standard errors, as Mplus's MLR. */
   robust: boolean;
   /** 'mplus': Mplus's integration rule (adaptive rectangular, `quadrature` points per dimension) by the integration card's engine (rengine/glmmMplus.ts), wide data only; absent: GLMMadaptive. */
@@ -152,6 +154,7 @@ export function glmmRequest(data: Dataset, o: GlmmInput) {
     robust: o.robust,
     ...(o.uncorrelated ? { uncorrelated: true } : {}),
     ...(o.engine ? { engine: o.engine } : {}),
+    ...(o.engine === 'glmer' && (o.glmerPoints ?? 1) > 1 ? { glmerPoints: o.glmerPoints } : {}),
     ...(dispersionColumns(o).length ? { dispPredictors: dispersionColumns(o) } : {}),
     ...(o.layout === 'wide'
       ? {

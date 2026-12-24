@@ -172,6 +172,11 @@ export function GlmmView({ r }: { r: GlmmResult }) {
             Maximum likelihood with the Laplace approximation (glmmTMB: TMB’s automatic
             differentiation, nlminb).
           </>
+        ) : r.laplace && r.quadrature > 1 ? (
+          <>
+            Maximum likelihood by adaptive Gauss-Hermite quadrature, {r.quadrature} points (lme4’s
+            glmer, the bobyqa optimizer).
+          </>
         ) : r.laplace ? (
           <>
             Maximum likelihood with the Laplace approximation (lme4’s glmer, the bobyqa optimizer).
@@ -508,7 +513,7 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           >
             <option value="GLMMadaptive">Adaptive quadrature (GLMMadaptive)</option>
             {(o.family === 'binomial' || o.family === 'poisson' || o.engine === 'glmer') && (
-              <option value="glmer">Laplace approximation (lme4’s glmer)</option>
+              <option value="glmer">lme4’s glmer (Laplace, or quadrature for one intercept)</option>
             )}
             <option value="glmmTMB">Laplace approximation (glmmTMB)</option>
           </select>
@@ -536,6 +541,27 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
             set({ ...o, dispPredictors: dispPredictors.length ? dispPredictors : undefined })
           }
         />
+      )}
+      {o.engine === 'glmer' && (
+        <div className="field">
+          <label htmlFor="glmm-glmer-quad">Quadrature points (lme4’s nAGQ)</label>
+          <input
+            id="glmm-glmer-quad"
+            className="input num"
+            type="number"
+            min={1}
+            max={25}
+            value={o.glmerPoints ?? 1}
+            onChange={(e) => {
+              const k = Math.max(1, Math.min(25, Math.round(Number(e.target.value)) || 1));
+              set({ ...o, glmerPoints: k > 1 ? k : undefined });
+            }}
+          />
+          <div className="hint">
+            1 is the Laplace approximation (lme4’s default). More points: adaptive Gauss-Hermite
+            quadrature, for one random intercept (no slopes), as SAS PROC NLMIXED computes it.
+          </div>
+        </div>
       )}
       {!o.engine && (
         <div className="field">
@@ -639,6 +665,10 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       (o.family === 'binomial' || o.family === 'poisson')
     )
       o.engine = 'glmer';
+    if (o.engine === 'glmer') {
+      const k = clampNum(raw.glmerPoints, 1, 25, 1, true);
+      if (k > 1) o.glmerPoints = k;
+    }
     if (raw.engine === 'glmmTMB' && layout === 'long') {
       o.engine = 'glmmTMB';
       o.robust = false;
@@ -698,6 +728,8 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
       if (o.layout !== 'long' || !['binomial', 'poisson'].includes(o.family))
         return 'lme4’s Laplace approximation is available for binomial and Poisson outcomes in long data.';
       if (o.robust) return 'Robust standard errors are available with GLMMadaptive.';
+      if ((o.glmerPoints ?? 1) > 1 && o.slopes.length)
+        return 'lme4’s adaptive quadrature is for a random intercept only: remove the random slopes, choose 1 point (Laplace), or use GLMMadaptive.';
     }
     if (TMB_ONLY.includes(o.family) && o.engine !== 'glmmTMB')
       return 'The nbinom1 and Conway–Maxwell–Poisson families are fitted by glmmTMB: choose it under Estimation.';
@@ -715,7 +747,13 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
     columnsFingerprint(
       ctx,
       glmmColumns(o),
-      o.integration ? [o.integration] : o.engine ? [o.engine] : undefined,
+      o.integration
+        ? [o.integration]
+        : o.engine === 'glmer' && (o.glmerPoints ?? 1) > 1
+          ? [o.engine, o.glmerPoints!]
+          : o.engine
+            ? [o.engine]
+            : undefined,
     ),
   run: async (o, ctx) =>
     o.integration === 'mplus'

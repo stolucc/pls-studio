@@ -1036,6 +1036,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/sasNlmixed': {
+    title:
+      'SAS PROC NLMIXED: the logistic-normal model of Beitler & Landis’s (1985) clinical trial, binomial counts with a random clinic intercept (lme4::glmer with adaptive quadrature; GLMMadaptive at the maximum)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['lme4', 'GLMMadaptive'],
+    sources: [
+      {
+        label:
+          'SAS/STAT 14.1 User’s Guide, PROC NLMIXED, Logistic-Normal Model with Binomial Data (Figures 82.9–82.10)',
+        url: 'https://support.sas.com/documentation/onlinedoc/stat/141/nlmixed.pdf',
+      },
+    ],
+  },
   'rengine/christensenClm': {
     title:
       'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',
