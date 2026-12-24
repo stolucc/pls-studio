@@ -2206,6 +2206,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Duval & Tweedie (2000), Biometrics 56, Example 1 (teacher expectancy, DerSimonian–Laird): random-effects estimate 0.089 (−0.020, 0.199), L0 = 3 missing studies on the left (SE 2.9), filled estimate 0.027 (−0.100, 0.155), Begg’s p .07, as printed (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Borenstein, Hedges, Higgins & Rothstein (2021), Introduction to Meta-Analysis, 2nd ed., chapter 35 (passive smoking and lung cancer, 37 studies, random effects): mean 0.213 (risk ratio 1.238), rank correlation 0.14 with one-tailed p 0.107, Egger one-tailed p 0.012, trim-and-fill 0.173 (1.189); Egger’s intercept 0.902 against the printed 0.89 (added 2026-12-24)',
+        test: 'src/rengine/borenstein.webr.test.ts',
+      },
     ],
   },
   'meta:bias:egger:lm': {

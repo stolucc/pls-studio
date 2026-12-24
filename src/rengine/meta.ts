@@ -175,6 +175,9 @@ export interface MetaRegtest {
   est: number;
   estSe: number;
   estP: number;
+  /** The coefficient of the predictor (Egger: of the standard error, the classic "Egger's intercept") and its SE. */
+  slope?: number;
+  slopeSe?: number;
   ciLow: number;
   ciHigh: number;
 }

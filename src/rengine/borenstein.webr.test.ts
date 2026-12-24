@@ -12,6 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { near } from '../validation/record';
+import { rCall } from './bridge';
 import { metaR, type MetaInput } from './meta';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -336,5 +337,44 @@ describe('Borenstein et al. (2021), chapter 21: subgroup analyses of the tutorin
     await expect(
       metaR(data, { ...input, method: 'DL', categorical: [], subgroupTau2: 'separate' }),
     ).rejects.toThrow(/categorical/);
+  }, 300_000);
+});
+
+// Borenstein et al. (2021), chapter 35: publication bias in Hackshaw et al.'s (1997) 37 studies of passive smoking
+// and lung cancer (metadat's dat.hackshaw1998, log odds ratios), random effects (DerSimonian–Laird). The book prints
+// the mean 0.213 (risk ratio 1.238), Begg and Mazumdar's rank correlation 0.14 with one-tailed p 0.107, Egger's
+// intercept 0.89 with one-tailed p 0.012, and after trim-and-fill 0.173 (1.189). (Egger's intercept: metafor gives
+// 0.902 on these data; the book's software presumably worked from rounded effects and limits.)
+describe('Borenstein et al. (2021), chapter 35: publication bias, passive smoking', () => {
+  it('rank correlation, Egger’s test and trim-and-fill', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'metadat', name: 'dat.hackshaw1998', na: [] },
+      'metadat',
+    );
+    const d: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const input: MetaInput = {
+      ...BASE,
+      measure: 'GEN',
+      columns: { yi: 'yi', vi: 'vi' },
+      method: 'DL',
+      bias: true,
+      eggerModel: 'lm',
+      trimfillEstimator: 'L0',
+    };
+    const r = await metaR(d, input);
+    expect(r.studies.length).toBe(37);
+    near('M (log)', r.coefs[0].est, 0.213, 1e-3);
+    const b = r.bias!;
+    near('rank correlation', b.rank.tau, 0.14, 5e-3);
+    near('rank, one-tailed p', b.rank.p / 2, 0.107, 1e-3);
+    near('Egger, one-tailed p', b.egger.p / 2, 0.012, 1e-3);
+    near('Egger intercept', b.egger.slope!, 0.89, 0.015);
+    expect(b.trimfill.side).toBe('left');
+    near('trim-and-fill estimate (log)', b.trimfill.est, 0.173, 1e-3);
+    near('trim-and-fill risk ratio', Math.exp(b.trimfill.est), 1.189, 1.5e-3);
   }, 300_000);
 });

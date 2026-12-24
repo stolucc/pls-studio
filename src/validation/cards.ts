@@ -996,6 +996,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/meta::random-effects model of dat.bcg',
       'rengine/textbook::Duval & Tweedie (2000)',
+      'rengine/borenstein::chapter 35',
     ],
   },
   'meta:fullse': {
