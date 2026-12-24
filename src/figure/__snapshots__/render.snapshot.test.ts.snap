@@ -28,18 +28,18 @@ exports[`the figure SVG of a rich model > is unchanged in full for the default s
 <path d="M 204.93565793427143 156.1414536642068 L 207.24998546255645 146.3387046573301 L 213.77252556682296 151.30825902248554 Z" fill="#8b5cf6"/>
 <text x="166.72" y="39" font-size="9.35" font-style="italic" font-weight="bold" text-anchor="middle" fill="#8b5cf6">Trust &lt;&amp;&gt;²</text>
 <circle cx="204.94" cy="156.14" r="3" fill="#8b5cf6"/>
-<path d="M 60 0 Q 211 54.36 362 0" fill="none" stroke="#3b4252" stroke-width="3.25"/>
-<path d="M 362 0 L 352.1896304049201 9.640859318957624 L 348.29571139765665 -1.1755823678852622 Z" fill="#3b4252"/>
-<line x1="478" y1="0" x2="782" y2="0" stroke="#3b4252" stroke-width="3.41" stroke-dasharray="7 4"/>
-<path d="M 782 0 L 769.184 5.9079999999999995 L 769.184 -5.9079999999999995 Z" fill="#3b4252"/>
-<line x1="27" y1="262" x2="381.33" y2="25.78" stroke="#3b4252" stroke-width="4.34"/>
-<path d="M 381.3333333333333 25.77777777777778 L 372.9174219562042 39.60423486888784 L 365.3335608734128 28.22844324470084 Z" fill="#3b4252"/>
-<line x1="37.12" y1="28.28" x2="372.75" y2="284" stroke="#3b4252" stroke-width="3.15" stroke-dasharray="1.5 4"/>
-<path d="M 372.75 284 L 359.53765186405445 281.03902436102953 L 366.3883643693858 272.0474641977821 Z" fill="#3b4252"/>
-<line x1="475.73" y1="295.14" x2="811.51" y2="39.31" stroke="#3b4252" stroke-width="2.42"/>
-<path d="M 811.5106382678368 39.306685410621256 L 805.873830322677 49.78168785402828 L 799.9152134302127 41.96100318266875 Z" fill="#3b4252"/>
-<line x1="794.54" y1="17.03" x2="458.77" y2="272.86" stroke="#3b4252" stroke-width="3.38"/>
-<path d="M 458.76539498632 272.863955919545 L 465.3476303472899 260.4617360516021 L 472.46985021305903 269.80964962542396 Z" fill="#3b4252"/>
+<path d="M 60 0 Q 211 54.36 362 0" fill="none" stroke="#3b4252" stroke-width="1.6"/>
+<path d="M 362 0 L 354.73258563072596 6.973857496771004 L 351.9550859908895 -0.7414192805525563 Z" fill="#3b4252"/>
+<line x1="478" y1="0" x2="782" y2="0" stroke="#3b4252" stroke-width="1.6" stroke-dasharray="7 4"/>
+<path d="M 782 0 L 772.8 4.1 L 772.8 -4.1 Z" fill="#3b4252"/>
+<line x1="27" y1="262" x2="381.33" y2="25.78" stroke="#3b4252" stroke-width="1.6"/>
+<path d="M 381.3333333333333 25.77777777777778 L 375.9527414299486 34.29242578983504 L 371.40419982090174 27.469613376264725 Z" fill="#3b4252"/>
+<line x1="37.12" y1="28.28" x2="372.75" y2="284" stroke="#3b4252" stroke-width="1.6" stroke-dasharray="1.5 4"/>
+<path d="M 372.75 284 L 362.9472509931233 281.68567247171495 L 367.91680535827874 275.1631323674485 Z" fill="#3b4252"/>
+<line x1="475.73" y1="295.14" x2="811.51" y2="39.31" stroke="#3b4252" stroke-width="1.6"/>
+<path d="M 811.5106382678368 39.306685410621256 L 806.6774436261155 48.14355304317277 L 801.7078892609602 41.62101293890629 Z" fill="#3b4252"/>
+<line x1="794.54" y1="17.03" x2="458.77" y2="272.86" stroke="#3b4252" stroke-width="1.6"/>
+<path d="M 458.76539498632 272.863955919545 L 463.5985896280413 264.0270882869935 L 468.5681439931967 270.54962839125994 Z" fill="#3b4252"/>
 <line x1="383.37" y1="-292.09" x2="37.12" y2="-28.28" stroke="#3b4252" stroke-width="1.44"/>
 <path d="M 37.121315868542865 -28.282907328413607 L 41.7969392742958 -36.79857205687581 L 46.57255981056711 -30.530570103019723 Z" fill="#3b4252"/>
 <line x1="456.63" y1="-292.09" x2="803.03" y2="-28.17" stroke="#3b4252" stroke-width="1.44"/>
@@ -269,29 +269,29 @@ exports[`the figure SVG of a rich model > is unchanged under every style 1`] = `
 {
   "cbsem/circles/amos": "a0530338e1375e9c",
   "cbsem/circles/classic": "b977e8b8940294ce",
-  "cbsem/circles/default": "569d0711eba537b1",
-  "cbsem/circles/greyscale": "5531cd2fb195035e",
+  "cbsem/circles/default": "bcd0e6cd5c341ce8",
+  "cbsem/circles/greyscale": "e42cc9dceb4ab5c6",
   "cbsem/circles/pls": "1146a9a1f8a76703",
   "cbsem/circles/publication": "11b4ca9fece6082a",
   "cbsem/circles/semplot": "06b01a3c9e45ca99",
   "cbsem/ellipses/amos": "40a88fae68f02c7a",
   "cbsem/ellipses/classic": "d4095392bf0124a0",
-  "cbsem/ellipses/default": "ebf67af0b8b93f36",
-  "cbsem/ellipses/greyscale": "164578f1bb40b592",
+  "cbsem/ellipses/default": "9bb3bfc161bbe2fa",
+  "cbsem/ellipses/greyscale": "2782c820aaaf730a",
   "cbsem/ellipses/pls": "93210463c7cfce81",
   "cbsem/ellipses/publication": "9378696c6b9f432e",
   "cbsem/ellipses/semplot": "c0815058f5d3eef0",
   "pls/circles/amos": "bf5bd3ce8142e3b4",
   "pls/circles/classic": "4546f7d8e8499bc5",
-  "pls/circles/default": "beb60ef43d5a2bed",
-  "pls/circles/greyscale": "954568b5b853741a",
+  "pls/circles/default": "c47cebdc137ad11a",
+  "pls/circles/greyscale": "0ab3fcf42ccf33ff",
   "pls/circles/pls": "24f1efd6bf539b9e",
   "pls/circles/publication": "649a5edcafe5c15a",
   "pls/circles/semplot": "f6e9d5973eaec518",
   "pls/ellipses/amos": "48ea298407f02c0b",
   "pls/ellipses/classic": "2f2cd3e0f8d63585",
-  "pls/ellipses/default": "262b731fbbed96e1",
-  "pls/ellipses/greyscale": "c77cecbeebdc29ae",
+  "pls/ellipses/default": "bd39faa0ca154a61",
+  "pls/ellipses/greyscale": "407aa4553fddd6d8",
   "pls/ellipses/pls": "8ed58b953e91c326",
   "pls/ellipses/publication": "a4d9fc4c4bba53f4",
   "pls/ellipses/semplot": "4ed341962bf264df",

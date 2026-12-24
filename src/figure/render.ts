@@ -162,7 +162,7 @@ interface Pen {
   out: string[];
   xs: number[];
   ys: number[];
-  /** Set for the estimates on the arrows (PLS style: bold in a PLS model). */
+  /** Set for the estimates on the arrows (Smart style: bold in a PLS model). */
   labelWeight: string;
   ink: (c: string) => string;
   extend: (x: number, y: number) => void;
@@ -656,7 +656,7 @@ function drawConstruct(
 function drawEstimates(pen: Pen, f: FigureInput) {
   const { style, small, plsStyle, semplot, ink, labelText, label, labelOn, tone } = pen;
   if (!style.showEstimates) return;
-  // PLS style: structural estimates bold in a PLS model.
+  // Smart style: structural estimates bold in a PLS model.
   pen.labelWeight = plsStyle && f.method !== 'cbsem' ? ' font-weight="bold"' : '';
   // Labels never overlap: each sits where the placement pass put it (its preferred point on the arrow when free).
   const size = (l: FigureLabel) => ({ w: textWidth(labelText(l), small) + 8, h: small + 6 });

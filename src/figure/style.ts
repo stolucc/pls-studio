@@ -34,7 +34,7 @@ export interface FigureStyle {
   indicatorArrowWidth: number;
   pathColor: string;
   pathWidth: number;
-  /** Paths thicker for larger |β|. */
+  /** Paths thicker for larger |β| (off unless chosen). */
   pathWidthByEffect: boolean;
   correlationColor: string;
   moderationColor: string;
@@ -67,7 +67,7 @@ export const DEFAULT_FIGURE_STYLE: FigureStyle = {
   copulaArrow: '#b45309',
   pathColor: '#3b4252',
   pathWidth: 1.6,
-  pathWidthByEffect: true,
+  pathWidthByEffect: false,
   correlationColor: '#0e7490',
   moderationColor: '#8b5cf6',
   labelSignificant: '#08603c',
@@ -103,7 +103,7 @@ const CLASSIC_FIGURE_STYLE: FigureStyle = {
   labelBoxes: false,
 };
 
-/** Error terms in the PLS style (CB-SEM). */
+/** Error terms in the Smart style (CB-SEM). */
 export const PLS_STYLE_ERROR = '#855dc2';
 const PLS_STYLE_INDICATOR = '#ffff00';
 
@@ -128,7 +128,7 @@ export const FIGURE_PRESETS: Record<string, { label: string; style: FigureStyle 
     },
   },
   pls: {
-    label: 'PLS',
+    label: 'Smart',
     // Adapts to CB-SEM (figureForMethod).
     style: {
       ...DEFAULT_FIGURE_STYLE,
@@ -274,6 +274,10 @@ export function parseFigureStyle(raw: unknown): FigureStyle {
         : 'standard',
   };
   for (const k of COLOR_KEYS) out[k] = color(r[k], d[k]);
+  // Projects saved before 2026-12-24 carry the old default, which thickened paths with the
+  // estimate: they get today's default, with even widths. A width rule chosen by hand stays.
+  if (out.pathWidthByEffect && matchPreset({ ...out, pathWidthByEffect: false }) === 'default')
+    return { ...out, pathWidthByEffect: false };
   return out;
 }
 
@@ -306,7 +310,7 @@ export function isPlainFigure(style: FigureStyle): boolean {
   );
 }
 
-/** The style as this kind of model draws it: in the PLS style, a CB-SEM model has white, outlined indicators (unless the fill was changed by hand). */
+/** The style as this kind of model draws it: in the Smart style, a CB-SEM model has white, outlined indicators (unless the fill was changed by hand). */
 export function figureForMethod(style: FigureStyle, method?: string): FigureStyle {
   if (style.notation !== 'pls' || method !== 'cbsem') return style;
   return {
