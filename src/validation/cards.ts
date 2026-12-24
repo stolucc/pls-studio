@@ -654,8 +654,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'did:staggered': {
     title: 'Staggered adoption (Callaway & Sant’Anna, did)',
-    examples: ['did-mpdta'],
-    features: ['rengine/did::staggered adoption'],
+    examples: ['did-mpdta', 'cs2021-minwage'],
+    features: ['rengine/did::staggered adoption', 'rengine/callawaySantAnna2021'],
   },
   medsens: ex('mediation-jobs-medsens'),
   efa: {},

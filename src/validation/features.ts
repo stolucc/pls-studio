@@ -1036,6 +1036,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/callawaySantAnna2021': {
+    title:
+      'Callaway & Sant’Anna (2021): staggered adoption, the simple ATT and its aggregations by group, event time, calendar time and on a balanced set of groups, beside two-way fixed effects (Table 3a)',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['did', 'fixest'],
+    sources: [
+      {
+        label:
+          'Callaway, B., & Sant’Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. Journal of Econometrics 225(2), 200–230',
+        url: 'https://doi.org/10.1016/j.jeconom.2020.12.001',
+      },
+    ],
+  },
   'rengine/mulderHamaker2021': {
     title:
       'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',

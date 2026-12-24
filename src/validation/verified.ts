@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'did:staggered': {
+    verified: [
+      {
+        citation:
+          'Callaway & Sant’Anna (2021), Journal of Econometrics 225, 200–230, Table 3(a), on the authors’ county panel (2,284 counties, 2001–2007; replication repository, MIT): with never-treated controls and unconditional parallel trends, the simple ATT −0.052; by group −0.091, −0.047, −0.028 (overall −0.039); the event study −0.027, −0.071, −0.125, −0.136 (overall −0.090); by calendar year −0.034, −0.071, −0.055, −0.050 (overall −0.052); balanced on e ≤ 1 −0.027, −0.071 (overall −0.049); and two-way fixed effects −0.037 (0.006), all to the printed 3 decimals. The estimator, base period and not-yet-treated controls against att_gt and aggte called directly',
+        test: 'src/rengine/callawaySantAnna2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'did’s estimators of each ATT(g, t) with covariates (doubly robust, the paper’s; inverse probability weighting; outcome regression), varying or universal base period, never- or not-yet-treated controls, and the aggregations simple, by group, event study, calendar time and balanced event study, with the two-way fixed effects coefficient for comparison. Not reproduced: Table 3(b), conditional on region and the other covariates: did 2.5.1 with DRDID 1.4.0 refuses the propensity score of the 2004 group (all its counties are in one region: “the propensity score design matrix is singular”), while did 2.1.2 with DRDID 1.0.7 gives the printed simple, group, event-study and balanced values (calendar 2006–2007 and its overall differ). The bootstrap standard errors depend on the draws. Not offered: anticipation periods, the paper’s TWFE with covariates.',
+  },
   alignment: {
     verified: [
       {

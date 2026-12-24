@@ -34,6 +34,13 @@ export interface DidOptions {
   covariates: string[];
   control: DidInput['control'];
   eventStudy: boolean;
+  /** Staggered adoption only (Callaway & Sant’Anna 2021): see DidInput. */
+  estMethod: NonNullable<DidInput['estMethod']>;
+  basePeriod: NonNullable<DidInput['basePeriod']>;
+  byGroup: boolean;
+  byCalendar: boolean;
+  balanceE: number | null;
+  twfeCompare: boolean;
 }
 type Result = DidResult & { input: DidInput };
 
@@ -153,6 +160,97 @@ function DidOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<DidOpti
         />{' '}
         Event study (effect by period, with a pre-trend test)
       </label>
+      {o.design === 'staggered' && (
+        <>
+          <Choice
+            label="Estimator of each ATT(g, t)"
+            value={o.estMethod}
+            onChange={(estMethod) => set({ ...o, estMethod })}
+            options={
+              [
+                ['dr', 'Doubly robust'],
+                ['ipw', 'Inverse probability weighting'],
+                ['reg', 'Outcome regression'],
+              ] as const
+            }
+            hint={
+              o.covariates.length
+                ? 'How the covariates enter: doubly robust (Sant’Anna & Zhao 2020) is did’s default and Callaway & Sant’Anna’s choice.'
+                : 'Matters only with covariates: without them the three give the same effects.'
+            }
+          />
+          <Choice
+            label="Base period"
+            value={o.basePeriod}
+            onChange={(basePeriod) => set({ ...o, basePeriod })}
+            options={
+              [
+                ['varying', 'Varying'],
+                ['universal', 'Universal'],
+              ] as const
+            }
+            hint={
+              o.basePeriod === 'varying'
+                ? 'Each pre-treatment cell against the period just before it (did’s default); post-treatment cells against the last period before treatment.'
+                : 'Every cell against the last period before treatment, as a two-way fixed effects event study (the reference period is 0).'
+            }
+          />
+          <div className="field">
+            <span className="label">Also aggregate</span>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={o.byGroup}
+                onChange={(e) => set({ ...o, byGroup: e.target.checked })}
+              />{' '}
+              By group (the period first treated)
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={o.byCalendar}
+                onChange={(e) => set({ ...o, byCalendar: e.target.checked })}
+              />{' '}
+              By calendar period
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={o.twfeCompare}
+                onChange={(e) => set({ ...o, twfeCompare: e.target.checked })}
+              />{' '}
+              Two-way fixed effects, for comparison
+            </label>
+          </div>
+          {o.eventStudy && (
+            <div className="field">
+              <label htmlFor="did-balance">Balanced event study (optional)</label>
+              <input
+                id="did-balance"
+                className="input num"
+                type="number"
+                min={0}
+                step={1}
+                value={o.balanceE ?? ''}
+                placeholder="periods after treatment"
+                onChange={(e) =>
+                  set({
+                    ...o,
+                    balanceE:
+                      e.target.value.trim() === ''
+                        ? null
+                        : Math.max(0, Math.round(Number(e.target.value))),
+                  })
+                }
+              />
+              <span className="hint">
+                Only the groups observed for this many periods after treatment, so the event study’s
+                lengths compare the same groups (did’s balance_e).
+              </span>
+            </div>
+          )}
+        </>
+      )}
     </fieldset>
   );
 }
@@ -344,6 +442,49 @@ function DidView({ r }: { r: Result }) {
           ])}
         />
       )}
+      {r.design === 'staggered' && <AggregationsTable r={r} pct={pct} />}
+      {r.byGroup && (
+        <Table
+          title="Effect by group"
+          file="did-by-group"
+          columns={['First treated in', 'ATT', 'Std. error', `${pct}% CI`]}
+          rows={r.byGroup.rows.map((g) => [
+            c(String(g.group)),
+            c(g.est),
+            c(g.se),
+            c(`[${fmt(g.ciLow)}, ${fmt(g.ciHigh)}]`),
+          ])}
+          note="Each group’s average effect over its post-treatment periods; intervals simultaneous over the groups (did’s bootstrap)."
+        />
+      )}
+      {r.byCalendar && (
+        <Table
+          title="Effect by calendar period"
+          file="did-by-calendar"
+          columns={['Period', 'ATT', 'Std. error', `${pct}% CI`]}
+          rows={r.byCalendar.rows.map((g) => [
+            c(String(g.time)),
+            c(g.est),
+            c(g.se),
+            c(`[${fmt(g.ciLow)}, ${fmt(g.ciHigh)}]`),
+          ])}
+          note="The average effect in each period over the groups treated by then; intervals simultaneous over the periods."
+        />
+      )}
+      {r.balanced && (
+        <Table
+          title={`Balanced event study (groups observed ${r.balanced.length} period${r.balanced.length === 1 ? '' : 's'} after treatment)`}
+          file="did-balanced"
+          columns={['Periods since treatment', 'Effect', 'Std. error', `${pct}% CI`]}
+          rows={r.balanced.rows.map((e) => [
+            c(String(e.rel)),
+            c(e.est),
+            c(e.se),
+            c(`[${fmt(e.ciLow)}, ${fmt(e.ciHigh)}]`),
+          ])}
+          note="As the event study, but only the groups seen for every length shown, so a change between lengths is not a change of groups."
+        />
+      )}
       {r.groupTime && r.groupTime.length > 0 && (
         <Table
           title="Group-time effects ATT(g, t)"
@@ -363,10 +504,40 @@ function DidView({ r }: { r: Result }) {
   );
 }
 
+/** The overall effects side by side, as Callaway & Sant’Anna’s (2021) Table 3: each aggregation’s average. */
+function AggregationsTable({ r, pct }: { r: DidResult; pct: number }) {
+  const rows: [string, { est: number; se: number; ciLow: number; ciHigh: number }][] = [
+    ['Simple (all post-treatment cells, by group size)', r.att],
+  ];
+  if (r.byGroup) rows.push(['By group', r.byGroup.overall]);
+  if (r.eventOverall) rows.push(['Event study (average over lengths)', r.eventOverall]);
+  if (r.byCalendar) rows.push(['By calendar period', r.byCalendar.overall]);
+  if (r.balanced)
+    rows.push([`Balanced event study (e ≤ ${r.balanced.length})`, r.balanced.overall]);
+  if (r.twfe) rows.push(['Two-way fixed effects (one post dummy)', r.twfe]);
+  if (rows.length < 2) return null;
+  return (
+    <Table
+      title="Overall effects"
+      file="did-overall"
+      columns={['Aggregation', 'ATT', 'Std. error', `${pct}% CI`]}
+      rows={rows.map(([k, e]) => [
+        c(k),
+        c(e.est),
+        c(e.se),
+        c(`[${fmt(e.ciLow)}, ${fmt(e.ciHigh)}]`),
+      ])}
+      note={`Callaway & Sant’Anna (2021) aggregations of the same ATT(g, t) (${r.estMethod === 'ipw' ? 'inverse probability weighting' : r.estMethod === 'reg' ? 'outcome regression' : 'doubly robust'}, ${r.basePeriod ?? 'varying'} base period).${r.twfe ? ' The two-way fixed effects row is not one of them: under staggered adoption with effects that change over time it mixes in comparisons of later- with earlier-treated units.' : ''}`}
+    />
+  );
+}
+
 /** Two-way fixed effects (fixest) or staggered adoption (did). */
 export const DID_DESIGNS = ['twfe', 'staggered'] as const;
 export const didInput = (o: DidOptions, ctx: Pick<AnalysisCtx, 'settings'>): DidInput => ({
   ...o,
+  // (the balanced event study is a variant of the event study)
+  balanceE: o.design === 'staggered' && o.eventStudy ? o.balanceE : null,
   seed: ctx.settings.seed,
   confidence: ctx.settings.confidence,
 });
@@ -396,6 +567,12 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
     covariates: [],
     control: 'nevertreated',
     eventStudy: true,
+    estMethod: 'dr',
+    basePeriod: 'varying',
+    byGroup: false,
+    byCalendar: false,
+    balanceE: null,
+    twfeCompare: false,
   }),
   parseOptions: (raw) =>
     isObj(raw)
@@ -415,6 +592,17 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
           covariates: names(raw.covariates),
           control: oneOf(raw.control, ['nevertreated', 'notyettreated'] as const, 'nevertreated'),
           eventStudy: flag(raw.eventStudy),
+          estMethod: oneOf(raw.estMethod, ['dr', 'ipw', 'reg'] as const, 'dr'),
+          basePeriod: oneOf(raw.basePeriod, ['varying', 'universal'] as const, 'varying'),
+          byGroup: flag(raw.byGroup),
+          byCalendar: flag(raw.byCalendar),
+          balanceE:
+            raw.balanceE === null ||
+            raw.balanceE === undefined ||
+            !Number.isFinite(Number(raw.balanceE))
+              ? null
+              : Math.round(clampNum(raw.balanceE, 0, 1e6, 0)),
+          twfeCompare: flag(raw.twfeCompare),
         }
       : null,
   Options: DidOptionsForm,
@@ -434,6 +622,16 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
       o.firstPeriod,
       o.control,
       o.eventStudy ? 1 : 0,
+      ...(o.design === 'staggered'
+        ? [
+            o.estMethod,
+            o.basePeriod,
+            o.byGroup ? 1 : 0,
+            o.byCalendar ? 1 : 0,
+            o.eventStudy ? o.balanceE : null,
+            o.twfeCompare ? 1 : 0,
+          ]
+        : []),
       ctx.settings.seed,
       ctx.settings.confidence,
     ]),

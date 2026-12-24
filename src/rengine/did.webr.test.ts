@@ -65,7 +65,7 @@ it('staggered adoption (did, Callaway & Sant’Anna) reproduces the help-page AT
   expect(r.preTrend?.p).toBeCloseTo(ref.mpdta.Wpval, 1);
   const script = await didScriptR(d, input);
   expect(script).toMatch(
-    /att_gt\(yname = "lemp", tname = "year", idname = "countyreal", gname = "\w+", xformla = NULL, data = data, control_group = "nevertreated", alp = 0\.05\)/,
+    /att_gt\(yname = "lemp", tname = "year", idname = "countyreal", gname = "\w+", xformla = NULL, data = data, control_group = "nevertreated", est_method = "dr", base_period = "varying", alp = 0\.05\)/,
   ); // (first.treat under a safe name)
   expect(script).toContain('aggte(out, type = "dynamic")');
 }, 900_000);

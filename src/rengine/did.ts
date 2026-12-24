@@ -19,6 +19,19 @@ export interface DidInput {
   covariates: string[];
   control: 'nevertreated' | 'notyettreated';
   eventStudy: boolean;
+  /** Staggered: did's estimator of each ATT(g, t) with covariates (doubly robust, inverse probability weighting,
+   *  outcome regression). */
+  estMethod?: 'dr' | 'ipw' | 'reg';
+  /** Staggered: pre-treatment cells against the period before each (varying) or all against the last
+   *  pre-treatment period (universal). */
+  basePeriod?: 'varying' | 'universal';
+  /** Staggered: also aggregate by group (first treated period) and by calendar period. */
+  byGroup?: boolean;
+  byCalendar?: boolean;
+  /** Staggered: an event study on the groups observed for this many periods after treatment (did's balance_e). */
+  balanceE?: number | null;
+  /** Staggered: the two-way fixed effects coefficient on one post-treatment dummy, for comparison. */
+  twfeCompare?: boolean;
   seed: number;
   confidence: number;
 }
@@ -29,6 +42,11 @@ export interface DidEffect {
   p: number;
   ciLow: number;
   ciHigh: number;
+}
+/** One aggregation of the ATT(g, t): its effects (simultaneous intervals where did gives them) and overall effect. */
+export interface DidAggregation<K extends string> {
+  rows: ({ [key in K]: number } & { est: number; se: number; ciLow: number; ciHigh: number })[];
+  overall: DidEffect;
 }
 export interface DidResult {
   design: 'twfe' | 'staggered';
@@ -43,6 +61,14 @@ export interface DidResult {
     ciHigh: number;
   }[];
   groupTime?: { group: number; time: number; est: number; se: number }[];
+  /** Staggered: the event study's overall effect (the average over post-treatment lengths). */
+  eventOverall?: DidEffect | null;
+  byGroup?: DidAggregation<'group'> | null;
+  byCalendar?: DidAggregation<'time'> | null;
+  balanced?: (DidAggregation<'rel'> & { length: number }) | null;
+  twfe?: DidEffect | null;
+  estMethod?: string;
+  basePeriod?: string;
   preTrend: { stat: number; p: number; df1?: number; df2?: number } | null;
   n: number;
   units: number;
@@ -67,6 +93,7 @@ export function didRequest(data: Dataset, i: DidInput) {
     ...i,
     post,
     firstPeriod: i.firstPeriod ?? undefined,
+    balanceE: i.balanceE ?? undefined,
     data: rColumns(data, names),
   };
 }
@@ -77,6 +104,11 @@ export async function didR(data: Dataset, input: DidInput): Promise<DidResult> {
     ...raw,
     event: rList(raw.event),
     ...(raw.groupTime ? { groupTime: rList(raw.groupTime) } : {}),
+    eventOverall: raw.eventOverall ?? null,
+    byGroup: raw.byGroup ? { ...raw.byGroup, rows: rList(raw.byGroup.rows) } : null,
+    byCalendar: raw.byCalendar ? { ...raw.byCalendar, rows: rList(raw.byCalendar.rows) } : null,
+    balanced: raw.balanced ? { ...raw.balanced, rows: rList(raw.balanced.rows) } : null,
+    twfe: raw.twfe ?? null,
     preTrend: raw.preTrend ?? null,
     warnings: rStrings(raw.warnings),
   } as DidResult;
