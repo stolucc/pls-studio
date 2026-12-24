@@ -984,6 +984,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/sarstedt2019': {
+    title:
+      'Sarstedt et al. (2019): higher-order constructs by repeated indicators and the disjoint two-stage approach, reflective-reflective and reflective-formative, with the second-order construct’s reliability and HTMT from its dimensions',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['seminr', 'cSEM'],
+    sources: [
+      {
+        label:
+          'Sarstedt, M., Hair, J. F., Cheah, J.-H., Becker, J.-M., & Ringle, C. M. (2019). How to specify, estimate, and validate higher-order constructs in PLS-SEM. Australasian Marketing Journal 27(3), 197–211',
+        url: 'https://doi.org/10.1016/j.ausmj.2019.05.003',
+      },
+    ],
+  },
   'rengine/mulderHamaker2021': {
     title:
       'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',

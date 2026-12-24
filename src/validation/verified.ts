@@ -1538,9 +1538,25 @@ export const VERIFIED: Record<string, Tick> = {
           'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2: corporate reputation (REPU) as a reflective-reflective higher-order construct of COMP and LIKE by repeated indicators, REPU → LIKE .914 and → COMP .891, QUAL → REPU .444, REPU → CUSA .527, R² REPU .715, CUSL .543; and as a formed construct by the extended repeated-indicators approach, total effects COMP .522, LIKE .583, VIFs COMP 2.719, LIKE 2.296 (seminr and cSEM) (added 2026-12-21)',
         test: 'src/rengine/published.webr.test.ts',
       },
+      {
+        citation:
+          'Sarstedt, Hair, Cheah, Becker & Ringle (2019), Australasian Marketing Journal 27(3), 197–211: the reputation model on the Malaysian sample (N = 347), reflective-reflective by repeated indicators (Fig. 6, Tables 3–4, A2: paths, R², REPU loadings .897/.927, eq. 7 weights .503/.592, REPU α .799, ρA .814, ρC .908, AVE .832 and HTMT .613/.722 from the dimensions’ scores) and reflective-formative by extended repeated indicators (Fig. 8, Table A2: weights LIKE .867, COMP .157, total effects, REPU → CUSL .355; the text’s .320 is a slip), seminr and cSEM (added 2026-12-24)',
+        test: 'src/rengine/sarstedt2019.webr.test.ts',
+      },
     ],
     alternatives:
       'The construct either forms from its dimensions (dimensions → construct, the default) or is reflected in them (construct → dimensions); the inspector offers both under repeated indicators. Paths into the dimensions (the extended approach) are allowed; dimensions as predictors of other constructs are refused. The two-stage approaches (disjoint, embedded) are separate options.',
+  },
+  'model:hocApproach:two_stage': {
+    verified: [
+      {
+        citation:
+          'Sarstedt, Hair, Cheah, Becker & Ringle (2019), Australasian Marketing Journal 27(3), 197–211: the disjoint two-stage approach (Figs. 7 and 9, Table A2): reflective-reflective REPU loadings .904/.923, α .802, ρA .808, ρC .910, AVE .834 and the structural estimates; reflective-formative weights COMP .386, LIKE .700 and the structural estimates (seminr) (added 2026-12-24)',
+        test: 'src/rengine/sarstedt2019.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Disjoint two-stage (seminr, cSEM), embedded two-stage (cSEM) or repeated indicators. cSEM weights a composite second-order construct by Mode B in its second stage whatever its mode, so a Mode A or sum-score one is refused there (choose seminr). Under repeated indicators a reflective second-order construct’s reliability, AVE and HTMT come from its dimensions’ scores (Sarstedt et al. 2019), not from the repeated items.',
   },
   'model:ipma': {
     verified: [

@@ -1745,6 +1745,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:two_stage': {
     title: 'Higher-order constructs: two-stage',
     examples: ['csem-2ndorder'],
+    features: ['rengine/sarstedt2019::disjoint two-stage'],
   },
   'model:hocApproach:embedded': {
     title: 'Higher-order constructs: embedded two-stage',
@@ -1753,7 +1754,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
     examples: ['csem-2ndorder-repeated', 'seminr-hoc'],
-    features: ['rengine/hoc::repeated indicators', 'rengine/published::higher-order REPU'],
+    features: [
+      'rengine/hoc::repeated indicators',
+      'rengine/published::higher-order REPU',
+      'rengine/sarstedt2019::repeated indicators',
+    ],
   },
   'model:hocCheck': {
     title:

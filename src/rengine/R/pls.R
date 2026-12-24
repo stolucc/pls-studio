@@ -814,6 +814,57 @@ ps_pls_out <- function(req, b, env) {
   r2av <- lapply(seq_len(K), function(j) if (endo[j] && all_l[j] %in% names(r2a)) unname(r2a[[all_l[j]]]) else NULL)
   fsq[!has] <- NA
   vif[!has] <- NA
+  # Repeated indicators, reflective second-order construct: its reliability, AVE and HTMT from its dimensions' scores
+  # (Sarstedt, Hair, Cheah, Becker & Ringle 2019, eqs. 1-9), not from the repeated items, which the packages treat as
+  # its own indicators. Loadings l = the dimensions' correlations with its scores; AVE = mean l^2; rho_C =
+  # (sum l)^2 / ((sum l)^2 + sum(1 - l^2)); alpha from the mean correlation between the dimensions; rho_A (Dijkstra &
+  # Henseler 2015) with the weights of eq. 7 (the regression of its scores on theirs) and their correlations; HTMT with
+  # another construct: the mean |correlation| of its items with the dimensions' scores over the root of the dimensions'
+  # mean correlation times its items' (1 for one item).
+  hoc_refl <- if (isTRUE(b$repeated)) which(b$hoc & b$refl) else integer(0)
+  if (length(hoc_refl)) {
+    dat <- env$data
+    for (j in hoc_refl) {
+      ks <- match(b$comps[[j]], n$cname)
+      X <- scores[, ks, drop = FALSE]
+      l <- as.numeric(stats::cor(X, scores[, j]))
+      Rk <- stats::cor(X)
+      rbar <- mean(Rk[upper.tri(Rk)])
+      M <- length(ks)
+      w <- stats::coef(stats::lm(scale(scores[, j]) ~ scale(X)))[-1]
+      ww <- tcrossprod(w)
+      ave[j] <- mean(l^2)
+      rhoC[j] <- sum(l)^2 / (sum(l)^2 + sum(1 - l^2))
+      alpha[j] <- M * rbar / (1 + (M - 1) * rbar)
+      rhoA[j] <- sum(w^2)^2 * as.numeric(t(w) %*% (Rk - diag(diag(Rk))) %*% w) /
+        as.numeric(t(w) %*% (ww - diag(diag(ww))) %*% w)
+      # (not with its own dimensions, whose discriminant validity from it is not at issue; Sarstedt et al. 2019, p. 7)
+      for (k in ks) {
+        htmt1[max(k, j), min(k, j)] <- NA_real_
+        htmt2[max(k, j), min(k, j)] <- NA_real_
+      }
+      # HTMT with the other constructs that have items (not its own dimensions), from the raw items
+      if (is.data.frame(dat) && nrow(dat) == nrow(X)) {
+        mono_geo <- exp(mean(log(abs(Rk[upper.tri(Rk)]))))
+        for (i in setdiff(seq_len(k0), c(j, ks, which(b$hoc)))) {
+          it <- intersect(unname(n$iv[n$inds[[i]]]), names(dat))
+          if (!length(it)) next
+          Y <- as.matrix(dat[, it, drop = FALSE])
+          v <- abs(stats::cor(Y, X, use = "pairwise.complete.obs"))
+          Ry <- if (length(it) > 1) abs(stats::cor(Y, use = "pairwise.complete.obs")) else NULL
+          my <- if (is.null(Ry)) 1 else mean(Ry[upper.tri(Ry)])
+          my_geo <- if (is.null(Ry)) 1 else exp(mean(log(Ry[upper.tri(Ry)])))
+          lo <- c(max(i, j), min(i, j))
+          htmt1[lo[1], lo[2]] <- mean(v) / sqrt(abs(rbar) * my)
+          htmt2[lo[1], lo[2]] <- exp(mean(log(v))) / sqrt(mono_geo * my_geo)
+        }
+      }
+    }
+    ps_note(sprintf(
+      "Reliability, AVE and HTMT of %s are computed from its dimensions' scores (Sarstedt et al. 2019), not from the repeated items.",
+      paste(n$cname[hoc_refl], collapse = ", ")
+    ))
+  }
   # Interaction terms: reliabilities are not defined.
   q4 <- function(v) c(v, nas(length(terms)))
 

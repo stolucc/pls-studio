@@ -46,6 +46,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Hanley & McNeil \(1982\)/, doi: '10.1148/radiology.143.1.7063747' },
   { match: /^Bollen & Stine \(1992\)/, doi: '10.1177/0049124192021002004' },
   { match: /^Franke & Sarstedt \(2019\)/, doi: '10.1108/IntR-12-2017-0515' },
+  { match: /^Sarstedt, Hair, Cheah, Becker & Ringle \(2019\)/, doi: '10.1016/j.ausmj.2019.05.003' },
   { match: /^Monecke & Leisch \(2012\)/, doi: '10.18637/jss.v048.i03' },
   { match: /^Bland & Altman \(1986\)/, doi: '10.1016/S0140-6736(86)90837-8' },
   {
