@@ -82,12 +82,22 @@ describe('figure style', () => {
     );
   });
   it('scales path width with the effect only when asked', () => {
-    expect(pathStrokeWidth({ ...DEFAULT_FIGURE_STYLE, pathWidthByEffect: false }, 0.9)).toBe(
-      DEFAULT_FIGURE_STYLE.pathWidth,
-    );
-    expect(pathStrokeWidth(DEFAULT_FIGURE_STYLE, 0.9)).toBeGreaterThan(
-      pathStrokeWidth(DEFAULT_FIGURE_STYLE, 0.1),
-    );
+    // off by default: every path has the same width, whatever its estimate
+    expect(DEFAULT_FIGURE_STYLE.pathWidthByEffect).toBe(false);
+    expect(pathStrokeWidth(DEFAULT_FIGURE_STYLE, 0.9)).toBe(DEFAULT_FIGURE_STYLE.pathWidth);
+    expect(pathStrokeWidth(DEFAULT_FIGURE_STYLE, 0.1)).toBe(DEFAULT_FIGURE_STYLE.pathWidth);
+    for (const k of Object.keys(FIGURE_PRESETS).filter((k) => k !== 'semplot'))
+      expect(FIGURE_PRESETS[k].style.pathWidthByEffect, k).toBe(false);
+    const on = { ...DEFAULT_FIGURE_STYLE, pathWidthByEffect: true };
+    expect(pathStrokeWidth(on, 0.9)).toBeGreaterThan(pathStrokeWidth(on, 0.1));
+  });
+  it('a project saved with the old default (thick paths) opens with even widths', () => {
+    const old = { ...DEFAULT_FIGURE_STYLE, pathWidthByEffect: true };
+    expect(parseFigureStyle(old)).toEqual(DEFAULT_FIGURE_STYLE);
+    expect(matchPreset(parseFigureStyle(old))).toBe('default');
+    // a width rule chosen together with other changes is the user's: kept
+    const mine = { ...DEFAULT_FIGURE_STYLE, pathWidthByEffect: true, pathColor: '#123456' };
+    expect(parseFigureStyle(mine).pathWidthByEffect).toBe(true);
   });
 });
 
@@ -340,7 +350,7 @@ describe('built-in styles', () => {
   });
 });
 
-describe('PLS style', () => {
+describe('Smart style', () => {
   const style = FIGURE_PRESETS.pls.style;
   const circled = (): FigureInput => {
     const f = input();
@@ -362,8 +372,8 @@ describe('PLS style', () => {
     return f;
   };
 
-  it('is a valid preset named PLS, and leaves the other styles alone', () => {
-    expect(FIGURE_PRESETS.pls.label).toBe('PLS');
+  it('is a valid preset named Smart, and leaves the other styles alone', () => {
+    expect(FIGURE_PRESETS.pls.label).toBe('Smart');
     expect(style.notation).toBe('pls');
     expect(parseFigureStyle({ notation: 'pls' }).notation).toBe('pls');
     expect(parseFigureStyle(style)).toEqual(style);
