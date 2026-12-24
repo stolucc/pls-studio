@@ -67,11 +67,16 @@ ps_long_estimates <- function(fit, back, lvs, also = NULL) {
   keep <- pe$op %in% c("~1", "~~", "~", "=~") & pe$lhs %in% lvs
   for (a in also) keep <- keep | (pe$op == a$op & pe$lhs %in% a$lhs & (a$op != "~~" | pe$lhs == pe$rhs))
   pe <- pe[keep, ]
+  # (several groups: each row gives its group's number, 1, 2, … in the order of lavaan's group labels)
+  several <- lavaan::lavInspect(fit, "ngroups") > 1
   lapply(seq_len(nrow(pe)), function(i) {
-    list(
-      lhs = ps_back(pe$lhs[i], back), op = pe$op[i], rhs = ps_back(pe$rhs[i], back), est = pe$est[i],
-      se = if (is.na(pe$se[i]) || pe$se[i] == 0) NULL else pe$se[i], z = if (is.na(pe$z[i])) NULL else pe$z[i],
-      p = if (is.na(pe$pvalue[i])) NULL else pe$pvalue[i], std = pe$std.all[i]
+    c(
+      list(
+        lhs = ps_back(pe$lhs[i], back), op = pe$op[i], rhs = ps_back(pe$rhs[i], back), est = pe$est[i],
+        se = if (is.na(pe$se[i]) || pe$se[i] == 0) NULL else pe$se[i], z = if (is.na(pe$z[i])) NULL else pe$z[i],
+        p = if (is.na(pe$pvalue[i])) NULL else pe$pvalue[i], std = pe$std.all[i]
+      ),
+      if (several) list(group = pe$group[i])
     )
   })
 }
@@ -379,11 +384,72 @@ ps_riclpm <- function(req_json, export = FALSE) {
   if (growth && T < 4) {
     stop("The latent curve model with structured residuals needs both variables at four or more waves.")
   }
-  fr <- ps_long_frame(req, c(xs, ys))
+  # Mulder & Hamaker (2021)'s extensions: time-invariant predictors and outcomes, and groups
+  zs <- unlist(req$predictors %||% list())
+  zs_on <- req$predictorOn %||% "observed"
+  if (!zs_on %in% c("observed", "observedEqual", "intercepts")) stop("Invalid predictor placement in the request.")
+  os <- unlist(req$outcomes %||% list())
+  os_on <- req$outcomeOn %||% "intercepts"
+  if (!os_on %in% c("intercepts", "within")) stop("Invalid outcome placement in the request.")
+  gcol <- req$group %||% NULL
+  if (!is.null(gcol) && (!is.character(gcol) || length(gcol) != 1)) stop("Invalid group in the request.")
+  group_equal <- isTRUE(req$groupEqual)
+  extended <- length(zs) || length(os) || !is.null(gcol)
+  if (growth && extended) {
+    stop("Predictors, outcomes and groups are for the RI-CLPM (random intercepts), not the LCM-SR.")
+  }
+  used <- c(xs, ys, zs, os, gcol)
+  if (anyDuplicated(used)) stop("A column can play only one role: repeated measure, predictor, outcome or group.")
+  fr <- ps_long_frame(req, used)
   o <- ps_long_options(req)
   x <- unname(fr$v[xs])
   y <- unname(fr$v[ys])
+  z <- unname(fr$v[zs])
+  out <- unname(fr$v[os])
+  g <- if (!is.null(gcol)) unname(fr$v[[gcol]]) else NULL
+  dropped <- 0L
+  if (!is.null(g)) {
+    keep <- !is.na(fr$data[[g]])
+    dropped <- sum(!keep)
+    fr$data <- fr$data[keep, , drop = FALSE]
+    G <- length(unique(fr$data[[g]]))
+    if (G < 2) stop("The grouping column needs two or more groups.")
+  }
+  if (length(z) && anyNA(fr$data[z])) {
+    stop("The time-invariant predictors have missing values: they are conditioned on, so give them complete.")
+  }
   equal <- isTRUE(req$equal)
+  # Labels: one per group (c(a.g1, a.g2)) where the groups are to differ, one shared label where equal.
+  per_group <- function(name) sprintf("c(%s)*", paste0(name, ".g", seq_len(G), collapse = ", "))
+  lag_lab <- function(par, t) {
+    name <- if (equal) par else paste0(par, t)
+    if (is.null(g)) return(if (equal) paste0(name, "*") else "")
+    if (group_equal) return(paste0(name, "*"))
+    if (equal) per_group(name) else ""
+  }
+  eq_lab <- function(name) if (is.null(g)) paste0(name, "*") else per_group(name)
+  extras <- function(random) {
+    zl <- if (!length(z)) NULL else if (zs_on == "intercepts") {
+      if (random) sprintf("%s ~ %s", c("RIx", "RIy"), paste(z, collapse = " + "))
+    } else if (zs_on == "observedEqual") {
+      c(
+        sprintf("%s ~ %s", paste(x, collapse = " + "), paste0(eq_lab(paste0("zx", seq_along(z))), z, collapse = " + ")),
+        sprintf("%s ~ %s", paste(y, collapse = " + "), paste0(eq_lab(paste0("zy", seq_along(z))), z, collapse = " + "))
+      )
+    } else {
+      sprintf("%s ~ %s", c(x, y), paste(z, collapse = " + "))
+    }
+    ol <- if (!length(out)) NULL else if (os_on == "intercepts") {
+      if (random) c(sprintf("%s ~ RIx + RIy", out), sprintf("%s ~~ %s", out, out))
+    } else {
+      c(
+        sprintf("%s ~ %s", out, paste(c(sprintf("wx%d", 1:T), sprintf("wy%d", 1:T)), collapse = " + ")),
+        sprintf("%s ~~ %s", out, out)
+      )
+    }
+    if (length(out) > 1) ol <- c(ol, unlist(lapply(seq_along(out)[-1], function(i) sprintf("%s ~~ %s", out[i], out[1:(i - 1)]))))
+    c(zl, ol)
+  }
   factors <- c("Ix", "Sx", "Iy", "Sy")
   trajectories <- c(
     sprintf("Ix =~ %s", paste0("1*", x, collapse = " + ")),
@@ -400,20 +466,45 @@ ps_riclpm <- function(req_json, export = FALSE) {
       if (random) c(sprintf("RIx =~ %s", paste0("1*", x, collapse = " + ")), sprintf("RIy =~ %s", paste0("1*", y, collapse = " + "))),
       sprintf("wx%d =~ 1*%s", 1:T, x),
       sprintf("wy%d =~ 1*%s", 1:T, y),
-      sprintf("wx%d ~ %swx%d + %swy%d", 2:T, if (equal) "a*" else "", 1:(T - 1), if (equal) "b*" else "", 1:(T - 1)),
-      sprintf("wy%d ~ %swx%d + %swy%d", 2:T, if (equal) "c*" else "", 1:(T - 1), if (equal) "d*" else "", 1:(T - 1)),
+      sprintf("wx%d ~ %swx%d + %swy%d", 2:T, vapply(1:(T - 1), function(t) lag_lab("a", t), ""), 1:(T - 1), vapply(1:(T - 1), function(t) lag_lab("b", t), ""), 1:(T - 1)),
+      sprintf("wy%d ~ %swx%d + %swy%d", 2:T, vapply(1:(T - 1), function(t) lag_lab("c", t), ""), 1:(T - 1), vapply(1:(T - 1), function(t) lag_lab("d", t), ""), 1:(T - 1)),
       sprintf("wx%d ~~ wy%d", 1:T, 1:T),
       sprintf("wx%d ~~ wx%d", 1:T, 1:T),
       sprintf("wy%d ~~ wy%d", 1:T, 1:T),
       if (random) c("RIx ~~ RIx", "RIy ~~ RIy", "RIx ~~ RIy", "RIx ~~ 0*wx1", "RIx ~~ 0*wy1", "RIy ~~ 0*wx1", "RIy ~~ 0*wy1"),
-      sprintf("%s ~~ 0*%s", c(x, y), c(x, y))
+      sprintf("%s ~~ 0*%s", c(x, y), c(x, y)),
+      extras(random)
     )
   }
   call <- function(name, model, intercepts = TRUE) {
     sprintf(
-      "%s <- lavaan(%s, data = data, meanstructure = TRUE, int.ov.free = %s, estimator = \"%s\"%s%s)",
-      name, model, intercepts, o$est, ps_lavaan_missing(req$missing), o$extra
+      "%s <- lavaan(%s, data = data, meanstructure = TRUE, int.ov.free = %s, estimator = \"%s\"%s%s%s)",
+      name, model, intercepts, o$est, ps_lavaan_missing(req$missing), o$extra,
+      if (is.null(g)) "" else sprintf(", group = %s", encodeString(g, quote = '"'))
     )
+  }
+  # The CLPM has no random intercepts, so no comparison when a predictor or an outcome works through them.
+  clpm_ok <- !(length(z) && zs_on == "intercepts") && !(length(out) && os_on == "intercepts")
+  # Nested tests of the paper: the predictor's effects equal over waves; the lagged effects equal across groups.
+  # (spec() reads the settings when called, so each alternative sets one, writes its model, and restores it)
+  alts <- list()
+  if (length(z) && zs_on == "observed") {
+    zs_on <- "observedEqual"
+    alts$predictor <- list(
+      name = "fit_zequal", model = "riclpm_zequal", spec = spec(TRUE),
+      label = "Predictor effects equal over waves",
+      comment = "# The predictors' effects held equal over waves (the same as their effects on the random intercepts)."
+    )
+    zs_on <- "observed"
+  }
+  if (!is.null(g)) {
+    group_equal <- !group_equal
+    alts$group <- list(
+      name = "fit_groups", model = "riclpm_groups", spec = spec(TRUE),
+      label = if (group_equal) "Lagged effects equal across groups" else "Lagged effects free across groups",
+      comment = "# The lagged effects held equal across groups, or left free: the other model of the comparison."
+    )
+    group_equal <- !group_equal
   }
   ri_lines <- c(
     "# RI-CLPM: stable between-person differences (random intercepts RIx, RIy) separated from",
@@ -438,24 +529,51 @@ ps_riclpm <- function(req_json, export = FALSE) {
       "suppressPackageStartupMessages(library(lavaan))",
       if (!o$fiml) ps_cb_missing_code(req$missing),
       ri_lines,
-      "# The traditional cross-lagged panel model: the same without random intercepts.",
-      "clpm <- '", paste0("  ", spec(FALSE)), "'",
-      call("fit", "riclpm"), call("fit_clpm", "clpm"),
-      ps_converged_code("list(`RI-CLPM` = fit, CLPM = fit_clpm)"),
-      "# Do the random intercepts improve fit? (Their variances lie on the boundary: conservative test.)",
-      "compare <- lavTestLRT(fit_clpm, fit)"
+      if (clpm_ok) c(
+        "# The traditional cross-lagged panel model: the same without random intercepts.",
+        "clpm <- '", paste0("  ", spec(FALSE)), "'"
+      ),
+      unlist(lapply(alts, function(a) c(a$comment, sprintf("%s <- '", a$model), paste0("  ", a$spec), "'"))),
+      call("fit", "riclpm"),
+      if (clpm_ok) call("fit_clpm", "clpm"),
+      unlist(lapply(alts, function(a) call(a$name, a$model))),
+      ps_converged_code(sprintf(
+        "list(%s)",
+        paste(c("`RI-CLPM` = fit", if (clpm_ok) "CLPM = fit_clpm", vapply(alts, function(a) sprintf("`%s` = %s", a$label, a$name), "")), collapse = ", ")
+      )),
+      if (clpm_ok) c(
+        "# Do the random intercepts improve fit? (Their variances lie on the boundary: conservative test.)",
+        "compare <- lavTestLRT(fit_clpm, fit)"
+      ),
+      unlist(lapply(names(alts), function(k) sprintf("test_%s <- lavTestLRT(fit, %s)", k, alts[[k]]$name)))
     )
   }
   inputs <- list(data = fr$data)
   if (export) {
     return(ps_script(
       if (growth) "LCM-SR (lavaan)" else "RI-CLPM (lavaan)", "lavaan", inputs, body,
-      c("summary(fit, fit.measures = TRUE, standardized = TRUE)", "compare")
+      c(
+        "summary(fit, fit.measures = TRUE, standardized = TRUE)",
+        if (growth || clpm_ok) "compare",
+        sprintf("test_%s", names(alts))
+      )
     ))
   }
   env <- ps_run(body, inputs)
-  lvs <- c(if (growth) factors else c("RIx", "RIy"), sprintf("wx%d", 1:T), sprintf("wy%d", 1:T))
+  lvs <- c(if (growth) factors else c("RIx", "RIy"), sprintf("wx%d", 1:T), sprintf("wy%d", 1:T), out)
+  also <- if (length(z) && zs_on != "intercepts") list(list(op = "~", lhs = c(x, y)))
   cmp <- env$compare
+  lrt <- function(t) {
+    list(
+      chisqDiff = unname(t[["Chisq diff"]][2]),
+      dfDiff = unname(t[["Df diff"]][2]),
+      p = unname(t[["Pr(>Chisq)"]][2])
+    )
+  }
+  tests <- lapply(names(alts), function(k) {
+    other <- env[[alts[[k]]$name]]
+    c(list(key = k, label = alts[[k]]$label, fit = ps_long_fit(other)), lrt(env[[paste0("test_", k)]]))
+  })
   ps_json(c(
     list(
       n = lavaan::lavInspect(env$fit, "nobs"),
@@ -463,19 +581,14 @@ ps_riclpm <- function(req_json, export = FALSE) {
       equal = equal,
       between = between,
       fit = ps_long_fit(env$fit),
-      estimates = ps_long_estimates(env$fit, fr$back, lvs)
+      estimates = ps_long_estimates(env$fit, fr$back, lvs, also)
     ),
+    if (length(tests)) list(tests = tests),
+    if (!is.null(g)) list(groups = as.character(lavaan::lavInspect(env$fit, "group.label")), groupDropped = dropped),
     if (growth) {
       list(riclpmFit = ps_long_fit(env$fit_riclpm))
-    } else {
-      list(
-        clpmFit = ps_long_fit(env$fit_clpm),
-        comparison = list(
-          chisqDiff = unname(cmp[["Chisq diff"]][2]),
-          dfDiff = unname(cmp[["Df diff"]][2]),
-          p = unname(cmp[["Pr(>Chisq)"]][2])
-        )
-      )
+    } else if (clpm_ok) {
+      list(clpmFit = ps_long_fit(env$fit_clpm), comparison = lrt(cmp))
     },
     list(warnings = env$.warnings, engine = ps_engine("lavaan"))
   ))

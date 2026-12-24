@@ -1684,7 +1684,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   longinvariance: ft('rengine/invariance::longitudinal invariance'),
   riclpm: {
     examples: ['mulder-riclpm', 'nls-riclpm', 'nls-lcmsr'],
-    features: ['rengine/longitudinal::equal lagged effects'],
+    features: [
+      'rengine/longitudinal::equal lagged effects',
+      'rengine/mulderHamaker2021::basic',
+      'rengine/mulderHamaker2021::Extension 1',
+      'rengine/mulderHamaker2021::Extension 2',
+    ],
   },
   dpm: {
     examples: ['dpm-wages'],

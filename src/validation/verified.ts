@@ -2709,6 +2709,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  riclpm: {
+    verified: [
+      {
+        citation:
+          'Mulder & Hamaker (2021), Structural Equation Modeling 28, 638–648, on the paper’s simulated data: the basic RI-CLPM χ²(21) = 25.81, the twelve standardised lagged effects and the random intercepts’ correlation .59; equal over time χ²(33) = 90.97, Δχ²(12) = 65.16; Extension 1, a time-invariant predictor’s effects equal over waves Δχ²(8) = 8.91, p = .350, on the random intercepts .27 and .24; Extension 2, two groups χ²(42) = 45.64, lagged effects equal across them χ²(58) = 54.80, Δχ²(16) = 9.162, p = .907. The time-invariant outcome (not printed) against the tutorial’s lavaan code',
+        test: 'src/rengine/mulderHamaker2021.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'A time-invariant predictor on each wave’s scores (free or equal over waves) or on the random intercepts; an outcome predicted from the random intercepts or from the within-person parts (Mulder & Hamaker 2021, Extension 1). All are offered.',
+  },
   cbsam: {
     verified: [
       {

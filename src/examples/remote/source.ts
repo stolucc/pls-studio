@@ -128,8 +128,28 @@ export const RICLPM_DATA: RemoteData = {
   page: 'https://github.com/JeroenDMulder/RI-CLPM',
 };
 
+const RICLPM_REPO =
+  'https://raw.githubusercontent.com/JeroenDMulder/RI-CLPM/170dd576247c63f628af56a01828bdd92e417139/data/';
+const WAVES = ['x1', 'x2', 'x3', 'x4', 'x5', 'y1', 'y2', 'y3', 'y4', 'y5'];
+/** The same tutorial's data for its Extension 1 (a time-invariant predictor z1 and outcome z2; col.names as there). */
+export const RICLPM_Z_DATA: RemoteData = {
+  kind: 'url',
+  url: `${RICLPM_REPO}RICLPM-Z.dat`,
+  names: [...WAVES, 'z2', 'z1'],
+  file: 'riclpm/RICLPM-Z.csv',
+  page: 'https://github.com/JeroenDMulder/RI-CLPM',
+};
+/** Extension 2: two groups (G). */
+export const RICLPM_MG_DATA: RemoteData = {
+  kind: 'url',
+  url: `${RICLPM_REPO}RICLPM-MG.dat`,
+  names: [...WAVES, 'G'],
+  file: 'riclpm/RICLPM-MG.csv',
+  page: 'https://github.com/JeroenDMulder/RI-CLPM',
+};
+
 /** Every remote source that is not an Mplus example (those the cache script finds as mplusData('...') in src/examples). */
-export const URL_SOURCES: RemoteData[] = [RICLPM_DATA];
+export const URL_SOURCES: RemoteData[] = [RICLPM_DATA, RICLPM_Z_DATA, RICLPM_MG_DATA];
 
 /**
  * Burgoyne, Hambrick & Altmann (2019), placekeeping ability and fluid intelligence: OSF project ndquz states no

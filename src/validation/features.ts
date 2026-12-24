@@ -984,6 +984,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mulderHamaker2021': {
+    title:
+      'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1) and multiple groups (Extension 2)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Mulder, J. D., & Hamaker, E. L. (2021). Three extensions of the random intercept cross-lagged panel model. Structural Equation Modeling 28(4), 638–648',
+        url: 'https://doi.org/10.1080/10705511.2020.1784738',
+      },
+    ],
+  },
   'rengine/rosseelLoh2024': {
     title:
       'Rosseel & Loh (2024), Appendix C: full SEM, local and global structural after measurement on the five-factor model',
