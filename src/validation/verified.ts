@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'regression:ordinal:cloglog': {
+    verified: [
+      {
+        citation:
+          'Christensen (2019), the ordinal package’s article “Cumulative link models for ordinal regression with the R package ordinal”, section 4.4: the soup data’s sureness (1–6, n = 1,847) on the product with a complementary log-log link, 10 parameters, log-likelihood −2677.4 and AIC 5374.8, fitted there by ordinal::clm and here by MASS::polr (an independent implementation)',
+        test: 'src/rengine/christensenClm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Logistic, probit or complementary log-log cumulative links (MASS::polr). Not offered: the log-log and Cauchy links, scale effects and nominal effects (ordinal::clm).',
+  },
   'lmm:emmeans': {
     verified: [
       {

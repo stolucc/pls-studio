@@ -526,7 +526,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'regression:ordinal:cloglog': {
     title: 'Ordinal, complementary log-log link',
-    features: ['rengine/regression::ordinal'],
+    features: ['rengine/regression::ordinal', 'rengine/christensenClm'],
     note: 'MASS::polr(method = "cloglog") on ?housing (scripts/validation/regression_links.R).',
   },
   'regression:multinomial': {

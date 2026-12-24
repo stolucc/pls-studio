@@ -1036,6 +1036,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/christensenClm': {
+    title:
+      'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['MASS'],
+    sources: [
+      {
+        label:
+          'Christensen, R. H. B. (2019). Cumulative link models for ordinal regression with the R package ordinal (the package’s article)',
+        url: 'https://cran.r-project.org/package=ordinal/vignettes/clm_article.pdf',
+      },
+    ],
+  },
   'rengine/lenth2016': {
     title:
       'Lenth (2016): marginal means of a split plot (nlme’s Oats) with an interaction of two factors and nested random intercepts, their polynomial contrasts with Kenward–Roger df',
