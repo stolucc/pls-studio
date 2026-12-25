@@ -14,6 +14,8 @@ export interface RocInput {
   source: 'column' | 'logistic';
   predictor: string;
   predictors: string[];
+  /** Interaction terms of the logistic regression: products of two or more of its predictors. */
+  interactions?: string[][];
   /** Which values mark cases: auto (pROC decides by the medians), higher (<) or lower (>). */
   direction: 'auto' | '<' | '>';
   ciMethod: 'delong' | 'bootstrap' | 'hanley';
@@ -104,6 +106,7 @@ export function rocRequest(data: Dataset, i: RocInput) {
     source: i.source,
     predictor: i.source === 'column' ? i.predictor : '',
     predictors: i.source === 'logistic' ? i.predictors : [],
+    ...(i.source === 'logistic' && i.interactions?.length ? { interactions: i.interactions } : {}),
     direction: i.direction,
     ciMethod: i.ciMethod,
     bootN: i.bootN,

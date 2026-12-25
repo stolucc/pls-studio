@@ -137,6 +137,26 @@ describe('the ROC card', () => {
     expect(boot.compareMethod).toBe('bootstrap');
   });
 
+  it('sends the logistic regression’s interaction terms whose predictors are all kept', () => {
+    const parsed = roc.parseOptions({
+      ...base,
+      source: 'logistic',
+      predictors: ['age', 's100b', 'wfns'],
+      interactions: [['age', 's100b'], ['age'], ['wfns', 'wfns'], 'x', ['s100b', 'wfns']],
+    })!;
+    expect(parsed.interactions).toEqual([
+      ['age', 's100b'],
+      ['s100b', 'wfns'],
+    ]);
+    // a term whose predictor was removed is not sent
+    const dropped = rocRequest(data, rocInput({ ...parsed, predictors: ['age', 's100b'] }, ctx));
+    expect(dropped.interactions).toEqual([['age', 's100b']]);
+    // none with a data column as the predictor
+    const column = rocRequest(data, rocInput({ ...parsed, source: 'column' }, ctx));
+    expect(column).not.toHaveProperty('interactions');
+    expect(roc.parseOptions({ ...base })!.interactions).toEqual([]);
+  });
+
   it('shows the AUC, the curve, the cut-point and the comparison', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const points = { fpr: [0, 0.2, 1], tpr: [0, 0.6, 1] };

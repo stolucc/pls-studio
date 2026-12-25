@@ -494,6 +494,7 @@ describe('every card option reaches R', () => {
       { compare: 'paired', predictor2: 'x2' },
       { compare: 'groups', group: 'status' },
       { source: 'logistic', predictors: ['x1', 'x2'] },
+      { source: 'logistic', predictors: ['x1', 'x2'], interactions: [['x1', 'x2']] },
       { pauc: { focus: 'specificity', from: 0.8, to: 1, correct: false } },
       { confidence: 0.9 },
     ];

@@ -1050,6 +1050,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/hosmerLemeshow2013': {
+    title:
+      'ROC curve of a logistic regression with interaction terms against Hosmer, Lemeshow & Sturdivant (2013), the GLOW model of Table 4.16 (pROC)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.): Table 4.16 and section 5.2.4 (GLOW Study, area under the ROC curve 0.7286)',
+        url: 'https://dx.doi.org/10.1002/9781118548387',
+      },
+    ],
+  },
+  'rengine/marcoulidesYuan2017': {
+    title:
+      'Equivalence testing (T-size RMSEA and CFI, adjusted cutoffs) against Marcoulides & Yuan (2017), one- and two-factor CFAs (dynamic::equivTest)',
+    method: 'Model fit',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Marcoulides & Yuan (2017), Structural Equation Modeling 24(1), 148–153: the illustrative example (Tables 1–3 and the R output)',
+        url: 'https://dx.doi.org/10.1080/10705511.2016.1225260',
+      },
+    ],
+  },
+  'rengine/stijnen2010': {
+    title:
+      'Stijnen, Hamza & Özdemir (2010), Table II: random-effects meta-analysis of logit proportions (normal-normal model, REML) in each arm of 18 catheter trials, back-transformed (metafor)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Stijnen, Hamza & Özdemir (2010), Statistics in Medicine 29, 3046–3067: Table II, normal-normal model of the logit proportions (Niel-Weise et al. 2007 catheter trials)',
+        url: 'https://doi.org/10.1002/sim.4040',
+      },
+    ],
+  },
   'rengine/christensenClm': {
     title:
       'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',
@@ -1747,6 +1789,38 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         url: 'https://doi.org/10.1177/1094428109351241',
       },
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
+    ],
+  },
+  'engine/hayesJohnsonNeyman': {
+    title:
+      'Johnson–Neyman regions of a moderation model against Hayes (2022), Figure 7.6 (PROCESS model 1, disaster data)',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hayes (2022), Introduction to Mediation, Moderation, and Conditional Process Analysis (3rd ed.), section 7.4, Figure 7.6 (PROCESS model 1; Chapman & Lickel 2016)',
+        url: 'https://www.afhayes.com/introduction-to-mediation-moderation-and-conditional-process-analysis.html',
+      },
+    ],
+  },
+  'engine/fleishmanValeMaurelli': {
+    title:
+      'Non-normal data generation against Fleishman (1978), Table 1, and Vale & Maurelli’s (1983) numerical example',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label: 'Fleishman (1978), Psychometrika 43(4), 521–532: Table 1 (power method weights)',
+        url: 'https://dx.doi.org/10.1007/BF02293811',
+      },
+      {
+        label:
+          'Vale & Maurelli (1983), Psychometrika 48(3), 465–471: the numerical example, Tables 1–3',
+        url: 'https://dx.doi.org/10.1007/BF02293687',
+      },
     ],
   },
   'engine/preacherSelig': {

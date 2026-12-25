@@ -903,7 +903,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:PLO': {
     title: 'Proportions (logit, back-transformed)',
-    features: ['rengine/meta::proportions, logit and raw'],
+    features: ['rengine/meta::proportions, logit and raw', 'rengine/stijnen2010'],
   },
   'meta:measure:PR': {
     title: 'Proportions (raw)',
@@ -1066,7 +1066,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:source:logistic': {
     title: 'Predictor: fitted probabilities of a logistic regression',
-    features: ['rengine/roc::logistic regression'],
+    features: ['rengine/roc::logistic regression', 'rengine/hosmerLemeshow2013'],
   },
   'roc:direction': {
     title: 'Low predictor values marking cases (direction)',
@@ -1381,8 +1381,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-example-cathb'],
     note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
   },
-  'dynamicfit:likertOne': { title: 'likertOne', examples: ['dynamic-example-likertone'] },
-  'dynamicfit:likertHB': { title: 'likertHB', examples: ['dynamic-example-likerthb'] },
+  'dynamicfit:likertOne': {
+    title: 'likertOne',
+    examples: ['dynamic-example-likertone'],
+    note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
+  },
+  'dynamicfit:likertHB': {
+    title: 'likertHB',
+    examples: ['dynamic-example-likerthb'],
+    note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
+  },
   'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
   'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
   'dynamicfit:hier1HB': {
@@ -1396,7 +1404,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'As hier1HB: large models and samples run in desktop R.',
   },
   'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
-  'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },
+  'dynamicfit:equivTest': {
+    title: 'equivTest',
+    examples: ['dynamic-hs-equivtest'],
+    features: ['rengine/marcoulidesYuan2017'],
+  },
   'dynamicfit:DDDFI': {
     title: 'DDDFI',
     examples: ['dynamic-holzinger-dddfi'],
@@ -2197,7 +2209,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:jn': {
     title: 'Built-in Johnson–Neyman (conditional effects)',
-    features: ['engine/validation::cbmod_'],
+    features: ['engine/validation::cbmod_', 'engine/hayesJohnsonNeyman'],
     note: 'Conditional effects and SEs against lavaan’s defined parameters (cbmod cases).',
   },
   'builtin:bootstrap': {
@@ -2245,7 +2257,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/mc'],
     note: 'R and built-in simulations agree within Monte Carlo error.',
   },
-  'builtin:nonnormal': { title: 'Non-normal data (Vale–Maurelli)', features: ['engine/nonnormal'] },
+  'builtin:nonnormal': {
+    title: 'Non-normal data (Vale–Maurelli)',
+    features: ['engine/nonnormal', 'engine/fleishmanValeMaurelli'],
+  },
   'builtin:stats': {
     title: 'Distributions (t, χ²)',
     features: ['engine/stats', 'engine/statsTables'],

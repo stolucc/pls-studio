@@ -2772,6 +2772,66 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'roc:source:logistic': {
+    verified: [
+      {
+        citation:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.), the GLOW Study (n = 500): the logistic regression of Table 4.16 (six predictors and the interactions age × prior fracture and mother’s fracture × arm assistance), its coefficients and standard errors as printed, and the area under its ROC curve, 0.7286 (section 5.2.4)',
+        test: 'src/rengine/hosmerLemeshow2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The fitted probabilities of the same data are optimistic about discrimination in new cases; Hosmer et al. (section 5.2.4) and the cross-validated or bootstrap-corrected AUC address that.',
+  },
+  'dynamicfit:equivTest': {
+    verified: [
+      {
+        citation:
+          'Marcoulides & Yuan (2017), Structural Equation Modeling 24, the illustrative example (Table 1’s covariance matrix, N = 600): one-factor T-size RMSEA .062 and CFI .900 (printed .06215945, .8995516), two-factor .030 and .975 (.02979863, .9749579), and both models’ adjusted RMSEA and CFI cutoffs, to the 3 decimals the card reports',
+        test: 'src/rengine/marcoulidesYuan2017.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The T-size indices answer how large the misfit could be (95% confidence); conventional RMSEA and CFI with fixed cutoffs, and the dynamic fit cutoffs of the other functions, answer different questions.',
+  },
+  'meta:measure:PLO': {
+    verified: [
+      {
+        citation:
+          'Stijnen, Hamza & Özdemir (2010), Statistics in Medicine 29, Table II: the normal-normal random-effects model (REML) of the logit infection proportions in each arm of Niel-Weise et al.’s (2007) 18 catheter trials; standard arm −3.302 (SE .238), τ² .663, Q(17) 72.166, proportion .036 [.023, .055], prediction interval [.007, .163]; anti-infective arm −4.260 (.259), τ² .393, proportion .014 [.008, .023], all to the 3 decimals of the metafor project’s reproduction',
+        test: 'src/rengine/stijnen2010.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Stijnen et al. prefer the exact binomial-normal likelihood for sparse data (metafor’s rma.glmm), which gives smaller proportions here (.029 and .008); the card fits the normal-normal model of the logits, with zero counts corrected by 0.5 (escalc’s default).',
+  },
+  'builtin:jn': {
+    verified: [
+      {
+        citation:
+          'Hayes (2022), Introduction to Mediation, Moderation, and Conditional Process Analysis (3rd ed.), Figure 7.6: PROCESS model 1 on the disaster data (N = 211), frame × skeptic .2012 (SE .0553), Johnson–Neyman boundaries 1.1713 and 3.9339, conditional effects −.2422 (.1495), .0008 (.1166) and .4837 (.1505) at skeptic 1.592, 2.8 and 5.2; the built-in engine’s ML standard errors times sqrt(n / (n − 4)) and t(207) in place of z, PROCESS’s regression conventions, give them all to 4 decimals',
+        test: 'src/engine/hayesJohnsonNeyman.test.ts',
+      },
+    ],
+    alternatives:
+      'The built-in engine uses the SEM conventions (ML standard errors, the normal critical value), which put the boundaries slightly further apart than PROCESS’s regression ones (OLS standard errors, t on n − k df); for observed variables the regression-based conditional process card gives Hayes’s.',
+  },
+  'builtin:nonnormal': {
+    verified: [
+      {
+        citation:
+          'Fleishman (1978), Psychometrika 43, Table 1: the power method weights b, c, d of all 106 rows that satisfy Fleishman’s own moment equations, to 1e-8 (the row skewness 1.75, kurtosis 3.75, whose printed weights give kurtosis 3.7499995, to 1e-6)',
+        test: 'src/engine/fleishmanValeMaurelli.test.ts',
+      },
+      {
+        citation:
+          'Vale & Maurelli (1983), Psychometrika 48, the numerical example: the three word-analogy tests’ power constants (Table 2, e.g. easy a .1148, b 1.0899, c −.1148, d −.0357) and intermediate correlations .8279, .6802, .7212 (Table 3), to 4 decimals',
+        test: 'src/engine/fleishmanValeMaurelli.test.ts',
+      },
+    ],
+    alternatives:
+      'Vale & Maurelli’s method controls skewness, kurtosis and correlations, not the whole distribution: other generators with the same moments (e.g. Headrick’s fifth-order polynomials, or copulas) give different shapes.',
+  },
   'glmm:binomial': {
     verified: [
       {

@@ -2,6 +2,7 @@
 // separates the two values of a binary outcome: the ROC curve, AUC with DeLong or bootstrap intervals, the optimal
 // cut-point with sensitivity, specificity, PPV and NPV, the partial AUC, and DeLong's test comparing two curves (pROC).
 
+import { useState } from 'react';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { WarningList } from '../components/results/Admissibility';
@@ -37,6 +38,8 @@ export interface RocOptions {
   source: RocInput['source'];
   predictor: string;
   predictors: string[];
+  /** Interaction terms of the logistic regression (products of its predictors). */
+  interactions: string[][];
   direction: RocInput['direction'];
   ciMethod: RocInput['ciMethod'];
   bootN: number;
@@ -189,12 +192,15 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
           </div>
         </div>
       ) : (
-        <OrderedPicker
-          label="Predictors of the logistic regression"
-          columns={columns.filter((n) => n !== o.response && n !== o.group)}
-          value={o.predictors}
-          onChange={(predictors) => set({ ...o, predictors })}
-        />
+        <>
+          <OrderedPicker
+            label="Predictors of the logistic regression"
+            columns={columns.filter((n) => n !== o.response && n !== o.group)}
+            value={o.predictors}
+            onChange={(predictors) => set({ ...o, predictors })}
+          />
+          {o.predictors.length >= 2 && <RocInteractions o={o} set={set} />}
+        </>
       )}
       <div className="row2">
         <Choice
@@ -581,12 +587,71 @@ function RocView({ r }: { r: Result }) {
 
 const DIRECTIONS = ['auto', '<', '>'] as const;
 
+/** The interaction terms whose predictors are all among the logistic regression's. */
+export const liveInteractions = (o: Pick<RocOptions, 'predictors' | 'interactions'>) =>
+  o.interactions.filter((t) => t.every((x) => o.predictors.includes(x)));
+
+/** Interaction terms of the logistic regression: tick two or more predictors and add their product. */
+function RocInteractions({ o, set }: { o: RocOptions; set: (o: RocOptions) => void }) {
+  const [ia, setIa] = useState<string[]>([]);
+  const terms = liveInteractions(o);
+  const pick = ia.filter((x) => o.predictors.includes(x));
+  return (
+    <div className="field">
+      <label>Interaction terms</label>
+      {terms.map((t) => (
+        <div key={t.join('×')} className="chips" style={{ alignItems: 'center' }}>
+          <span>{t.join(' × ')}</span>
+          <button
+            className="btn sm ghost"
+            onClick={() => set({ ...o, interactions: o.interactions.filter((u) => u !== t) })}
+            aria-label={`Remove ${t.join(' × ')}`}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <div className="chips" style={{ alignItems: 'center' }}>
+        {o.predictors.map((n) => (
+          <label key={n} className="check">
+            <input
+              type="checkbox"
+              checked={pick.includes(n)}
+              onChange={(e) => setIa(e.target.checked ? [...pick, n] : pick.filter((x) => x !== n))}
+            />{' '}
+            {n}
+          </label>
+        ))}
+        <button
+          className="btn sm"
+          disabled={
+            pick.length < 2 ||
+            terms.some((t) => t.length === pick.length && t.every((x) => pick.includes(x)))
+          }
+          onClick={() => {
+            set({ ...o, interactions: [...terms, o.predictors.filter((n) => pick.includes(n))] });
+            setIa([]);
+          }}
+        >
+          Add term
+        </button>
+      </div>
+      <div className="hint">
+        Tick two or more predictors and add their product (a:b in R), as Hosmer, Lemeshow &amp;
+        Sturdivant’s models with interactions.
+      </div>
+    </div>
+  );
+}
+
 export const rocInput = (o: RocOptions, ctx: Pick<AnalysisCtx, 'settings'>): RocInput => ({
   response: o.response,
   positive: o.positive,
   source: o.source,
   predictor: o.predictor,
   predictors: o.predictors,
+  // (terms whose predictors were all kept)
+  interactions: o.source === 'logistic' ? liveInteractions(o) : [],
   direction: o.direction,
   ciMethod: o.ciMethod,
   bootN: o.bootN,
@@ -613,6 +678,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
     source: 'column',
     predictor: '',
     predictors: [],
+    interactions: [],
     direction: 'auto',
     ciMethod: 'delong',
     bootN: 2000,
@@ -637,6 +703,9 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
       source: oneOf(raw.source, ['column', 'logistic'] as const, 'column'),
       predictor: name(raw.predictor),
       predictors: names(raw.predictors),
+      interactions: (Array.isArray(raw.interactions) ? raw.interactions.slice(0, 50) : [])
+        .map((t) => names(t))
+        .filter((t) => t.length >= 2 && new Set(t).size === t.length),
       direction: oneOf(raw.direction, DIRECTIONS, 'auto'),
       ciMethod: oneOf(raw.ciMethod, ['delong', 'bootstrap', 'hanley'] as const, 'delong'),
       bootN: clampNum(raw.bootN, 100, 100000, 2000, true),
