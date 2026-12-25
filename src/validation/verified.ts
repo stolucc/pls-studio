@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'dynamicfit:equivTest': {
+    verified: [
+      {
+        citation:
+          'Marcoulides & Yuan (2017), Structural Equation Modeling 24, the illustrative example (Table 1’s covariance matrix, N = 600): one-factor T-size RMSEA .062 and CFI .900 (printed .06215945, .8995516), two-factor .030 and .975 (.02979863, .9749579), and both models’ adjusted RMSEA and CFI cutoffs, to the 3 decimals the card reports',
+        test: 'src/rengine/marcoulidesYuan2017.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The T-size indices answer how large the misfit could be (95% confidence); conventional RMSEA and CFI with fixed cutoffs, and the dynamic fit cutoffs of the other functions, answer different questions.',
+  },
   'meta:measure:PLO': {
     verified: [
       {

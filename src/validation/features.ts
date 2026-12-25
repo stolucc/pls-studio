@@ -1050,6 +1050,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/marcoulidesYuan2017': {
+    title:
+      'Equivalence testing (T-size RMSEA and CFI, adjusted cutoffs) against Marcoulides & Yuan (2017), one- and two-factor CFAs (dynamic::equivTest)',
+    method: 'Model fit',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Marcoulides & Yuan (2017), Structural Equation Modeling 24(1), 148–153: the illustrative example (Tables 1–3 and the R output)',
+        url: 'https://dx.doi.org/10.1080/10705511.2016.1225260',
+      },
+    ],
+  },
   'rengine/stijnen2010': {
     title:
       'Stijnen, Hamza & Özdemir (2010), Table II: random-effects meta-analysis of logit proportions (normal-normal model, REML) in each arm of 18 catheter trials, back-transformed (metafor)',

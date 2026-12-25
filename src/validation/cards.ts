@@ -1404,7 +1404,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'As hier1HB: large models and samples run in desktop R.',
   },
   'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
-  'dynamicfit:equivTest': { title: 'equivTest', examples: ['dynamic-hs-equivtest'] },
+  'dynamicfit:equivTest': {
+    title: 'equivTest',
+    examples: ['dynamic-hs-equivtest'],
+    features: ['rengine/marcoulidesYuan2017'],
+  },
   'dynamicfit:DDDFI': {
     title: 'DDDFI',
     examples: ['dynamic-holzinger-dddfi'],
