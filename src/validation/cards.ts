@@ -1381,8 +1381,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-example-cathb'],
     note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
   },
-  'dynamicfit:likertOne': { title: 'likertOne', examples: ['dynamic-example-likertone'] },
-  'dynamicfit:likertHB': { title: 'likertHB', examples: ['dynamic-example-likerthb'] },
+  'dynamicfit:likertOne': {
+    title: 'likertOne',
+    examples: ['dynamic-example-likertone'],
+    note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
+  },
+  'dynamicfit:likertHB': {
+    title: 'likertHB',
+    examples: ['dynamic-example-likerthb'],
+    note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
+  },
   'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
   'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
   'dynamicfit:hier1HB': {
