@@ -16,7 +16,7 @@ import { rCall, type RPackage } from '../../rengine/bridge';
 import type { HypResult } from '../../rengine/hypotheses';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { exampleModel, exampleSettings, PACKAGE_EXAMPLES, panelPreset } from '../packages';
-import { against, example as exampleCheck, near, same } from '../../validation/record';
+import { against, cite, example as exampleCheck, near, same } from '../../validation/record';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
@@ -27,7 +27,7 @@ const REF = JSON.parse(
   readFileSync(join(__dirname, '..', '..', 'engine', '__fixtures__', 'hypotheses.json'), 'utf8'),
 );
 
-async function open(id: string, packages: string[]) {
+async function open(id: string, packages: string[], seed?: number) {
   const ex = PACKAGE_EXAMPLES.find((e) => e.id === id)!;
   exampleCheck(id, { title: ex.title, method: 'CB-SEM', packages, definition: ex });
   const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
@@ -42,7 +42,10 @@ async function open(id: string, packages: string[]) {
   const ctx: AnalysisCtx = {
     data,
     info: null,
-    settings: exampleSettings(DEFAULT_SETTINGS, ex.settings),
+    settings: {
+      ...exampleSettings(DEFAULT_SETTINGS, ex.settings),
+      ...(seed === undefined ? {} : { seed }),
+    },
     pls: null,
     projectName: ex.title,
     model: exampleModel(ex),
@@ -101,4 +104,35 @@ it('bain-sesame-latent: the vignette’s three hypotheses on the standardised la
   near('BF H1 vs H2', b.matrix[0][1]!, ref.matrix[0][1], tol(ref.matrix[0][1]));
   near('BF vs unconstrained (H1), as the vignette prints it', b.bfu[0]!, 150.871, 0.0005);
   expect(r.gorica).toBeNull();
+}, 600_000);
+
+// Van Lissa, Gu, Mulder, Rosseel, Van Zundert & Hoijtink (2021), Structural Equation Modeling 28(2), 292–301 (open
+// access), Example 2, Table 3: the same latent regression and hypotheses with set.seed(748). H1 has only equality
+// constraints, so its fit, complexity and Bayes factor are exact: 69.90, .46, 150.87. H2 and H3 have inequalities,
+// which bain evaluates from random draws: bain's sampler has changed since, so set.seed(748) no longer gives the
+// printed draws. Across 60 seeds natively (bain 0.2.11) the 95% ranges are H2 fit [2.65, 3.03], BF.u [30.58, 37.28];
+// H3 BF.c [4.70, 6.61]; the printed 2.96, 33.16 and 6.01 lie inside them, and so must the card's values at seed 748.
+it('bain-sesame-latent reproduces Van Lissa et al. (2021), Table 3 (exact for H1, within Monte Carlo error for H2–H3)', async () => {
+  cite({
+    label:
+      'Van Lissa, Gu, Mulder, Rosseel, Van Zundert & Hoijtink (2021), Teacher’s corner: evaluating informative hypotheses using the Bayes factor in structural equation models, SEM 28(2), Example 2, Table 3',
+    url: 'https://doi.org/10.1080/10705511.2020.1745644',
+  });
+  const { run } = await open('bain-sesame-latent', ['lavaan', 'bain'], 748);
+  const b = (await run()).bain!;
+  near('fit (H1)', b.fit[0]!, 69.9, 0.005);
+  near('complexity (H1)', b.com[0]!, 0.46, 0.005);
+  near('BF vs unconstrained (H1)', b.bfu[0]!, 150.87, 0.005);
+  near('BF vs complement (H1)', b.bfc[0]!, 150.87, 0.005);
+  const inside = (what: string, x: number, lo: number, hi: number) => {
+    expect(x, `${what} ${x} in [${lo}, ${hi}]`).toBeGreaterThanOrEqual(lo);
+    expect(x, `${what} ${x} in [${lo}, ${hi}]`).toBeLessThanOrEqual(hi);
+  };
+  inside('fit (H2)', b.fit[1]!, 2.65, 3.03);
+  inside('BF vs unconstrained (H2)', b.bfu[1]!, 30.58, 37.28);
+  inside('BF vs complement (H3)', b.bfc[2]!, 4.7, 6.61);
+  // (and the printed values in the same ranges)
+  inside('printed fit (H2)', 2.96, 2.65, 3.03);
+  inside('printed BF (H2)', 33.16, 30.58, 37.28);
+  inside('printed BF.c (H3)', 6.01, 4.7, 6.61);
 }, 600_000);

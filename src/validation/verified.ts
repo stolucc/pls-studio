@@ -361,6 +361,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
   },
+  'hypotheses:bain': {
+    verified: [
+      {
+        citation:
+          'Van Lissa et al. (2021), Structural Equation Modeling 28(2), Example 2, Table 3 (sesamesim latent regression, set.seed(748)): H1 (equalities only, exact) fit 69.90, complexity .46, BF 150.87; H2 and H3 (inequalities, from random draws) within the 95% range of 60 seeds, as are the printed 2.96, 33.16 and 6.01 (added 2026-12-25)',
+        test: 'src/examples/cards/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Inequality hypotheses are evaluated from random draws: the printed values of 2021 come from an older sampler and are matched within Monte Carlo error, not digit for digit.',
+  },
   'efa:minres': {
     verified: [
       {
