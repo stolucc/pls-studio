@@ -793,7 +793,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'guidedinvariance:delta': {
     title: 'Ordinal items, delta parameterization (WLSMV)',
-    features: ['rengine/guidedInvariance::ordinal items'],
+    features: ['rengine/guidedInvariance::ordinal items', 'rengine/svetina2020'],
     note: 'semTools’ own ?measEq.syntax example (datCat), Wu & Estabrook identification: fit, lavTestLRT (satorra.2000), score tests, modification indices and latent means.',
   },
   'guidedinvariance:theta': {

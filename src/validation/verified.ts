@@ -2794,6 +2794,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The T-size indices answer how large the misfit could be (95% confidence); conventional RMSEA and CFI with fixed cutoffs, and the dynamic fit cutoffs of the other functions, answer different questions.',
   },
+  'guidedinvariance:delta': {
+    verified: [
+      {
+        citation:
+          'Svetina, Rutkowski & Rutkowski (2020), Structural Equation Modeling 27(1), Table 3 and the authors’ Mplus 7.2 outputs: TIMSS 2011 bullying items in three countries (N 12,785), WLSMV, delta, Wu & Estabrook identification; baseline, equal thresholds and equal thresholds and loadings: scaled χ² 50.956, 107.868, 186.588 (df 6, 14, 20) to 0.06, RMSEA, CFI and TLI to their 3 decimals, DIFFTEST 61.030 (8) and 73.724 (6) to 0.06 (added 2026-12-25)',
+        test: 'src/rengine/svetina2020.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper’s lavaan column (χ² 111.98 and 210.64) came from an older lavaan/semTools: today’s give Mplus’s values (107.84 and 186.54). Mplus and lavaan adjust the WLSMV statistic slightly differently (0.05 here). The theta parameterization has no printed source yet.',
+  },
   'reliability:scale:bayes': {
     verified: [
       {
