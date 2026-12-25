@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'roc:source:logistic': {
+    verified: [
+      {
+        citation:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.), the GLOW Study (n = 500): the logistic regression of Table 4.16 (six predictors and the interactions age × prior fracture and mother’s fracture × arm assistance), its coefficients and standard errors as printed, and the area under its ROC curve, 0.7286 (section 5.2.4)',
+        test: 'src/rengine/hosmerLemeshow2013.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The fitted probabilities of the same data are optimistic about discrimination in new cases; Hosmer et al. (section 5.2.4) and the cross-validated or bootstrap-corrected AUC address that.',
+  },
   'dynamicfit:equivTest': {
     verified: [
       {

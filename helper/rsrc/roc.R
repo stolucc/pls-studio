@@ -41,6 +41,17 @@ ps_roc <- function(req_json, export = FALSE) {
   if (source == "logistic" && !length(predictors)) {
     stop("Choose the predictors of the logistic regression.")
   }
+  # Interaction terms of the logistic regression: products of two or more of its predictors (a:b in R)
+  # (terms of equal length arrive from JSON as a matrix, one row per term)
+  interactions <- ps_string_rows(req$interactions %||% list())
+  if (length(interactions) && source != "logistic") {
+    stop("Interaction terms are for the logistic regression's predictors.")
+  }
+  for (t in interactions) {
+    if (length(t) < 2 || anyDuplicated(t) || !all(t %in% predictors)) {
+      stop("Each interaction term needs two or more different predictors of the logistic regression.")
+    }
+  }
   direction <- req$direction %||% "auto"
   if (!direction %in% c("auto", "<", ">")) stop("Invalid direction in the request.")
   ci_method <- req$ciMethod %||% "delong"
@@ -221,7 +232,10 @@ ps_roc <- function(req_json, export = FALSE) {
         sprintf(
           "fit <- glm(I(%s == lv[2]) ~ %s, family = binomial, data = data)",
           y,
-          paste(unname(v[predictors]), collapse = " + ")
+          paste(c(
+            unname(v[predictors]),
+            vapply(interactions, function(t) paste(unname(v[t]), collapse = ":"), "")
+          ), collapse = " + ")
         ),
         "data$.predicted <- fitted(fit)"
       )

@@ -1050,6 +1050,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/hosmerLemeshow2013': {
+    title:
+      'ROC curve of a logistic regression with interaction terms against Hosmer, Lemeshow & Sturdivant (2013), the GLOW model of Table 4.16 (pROC)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.): Table 4.16 and section 5.2.4 (GLOW Study, area under the ROC curve 0.7286)',
+        url: 'https://dx.doi.org/10.1002/9781118548387',
+      },
+    ],
+  },
   'rengine/marcoulidesYuan2017': {
     title:
       'Equivalence testing (T-size RMSEA and CFI, adjusted cutoffs) against Marcoulides & Yuan (2017), one- and two-factor CFAs (dynamic::equivTest)',

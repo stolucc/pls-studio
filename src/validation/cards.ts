@@ -1066,7 +1066,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:source:logistic': {
     title: 'Predictor: fitted probabilities of a logistic regression',
-    features: ['rengine/roc::logistic regression'],
+    features: ['rengine/roc::logistic regression', 'rengine/hosmerLemeshow2013'],
   },
   'roc:direction': {
     title: 'Low predictor values marking cases (direction)',
