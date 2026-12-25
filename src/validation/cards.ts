@@ -519,7 +519,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:ordinal': {
     title: 'Ordinal (proportional odds, logit)',
     examples: ['mass-housing'],
-    features: ['rengine/textbook::Example 72.3'],
+    features: ['rengine/textbook::Example 72.3', 'rengine/agresti2010'],
+  },
+  'regression:ordinal:profile': {
+    title: 'Ordinal, profile-likelihood intervals of the coefficients',
+    features: ['rengine/agresti2010'],
+  },
+  'regression:ordinal:termLR': {
+    title: 'Ordinal, likelihood-ratio test of each term',
+    features: ['rengine/agresti2010'],
+  },
+  'regression:ordinal:equalSlopes': {
+    title: 'Ordinal, score test of equal slopes (proportional odds)',
+    features: ['rengine/agresti2010', 'rengine/textbook::Example 72.3'],
   },
   'regression:ordinal:probit': {
     title: 'Ordinal, probit link',

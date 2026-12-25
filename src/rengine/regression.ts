@@ -50,6 +50,8 @@ export interface RegressionInput {
   se: 'model' | 'HC0' | 'HC3' | 'cluster' | 'observed' | 'expected';
   cluster: string;
   confidence: number;
+  /** ordinal: profile-likelihood intervals of the coefficients (SAS's CLPARM=PL; absent: Wald). */
+  ciMethod?: 'profile';
   /** censored: censored from below (at the lowest value) or above (at the highest). */
   censoring?: 'below' | 'above';
   /** poisson: zero-inflated; censored: censored-inflated (a logistic model for the extra values at the limit). */
@@ -180,6 +182,12 @@ export interface RegressionResult {
   coefficients: Coefficient[];
   thresholds: Coefficient[];
   levels: { reference: string; others: string[] } | null;
+  /** ordinal: the coefficients' intervals (absent in results from before the choice: Wald). */
+  ciMethod?: 'wald' | 'profile' | null;
+  /** ordinal: the likelihood-ratio test of each term (the model refitted without it). */
+  termTests?: { term: string; df: number; stat: number; p: number }[];
+  /** ordinal: the score test of equal slopes (the proportional-odds assumption, as SAS prints it). */
+  equalSlopes?: { stat: number; df: number; p: number } | null;
   fit: {
     n: number;
     /** NaN under quasi-likelihood, which has no likelihood (and so no AIC or BIC). */
@@ -360,6 +368,8 @@ export async function regressionR(
     },
     coefficients: rList(raw.coefficients),
     thresholds: rList(raw.thresholds),
+    ...(raw.termTests ? { termTests: rList(raw.termTests) } : {}),
+    equalSlopes: raw.equalSlopes && !Array.isArray(raw.equalSlopes) ? raw.equalSlopes : null,
     levels:
       raw.levels && !Array.isArray(raw.levels)
         ? { reference: String(raw.levels.reference), others: rList<string>(raw.levels.others) }

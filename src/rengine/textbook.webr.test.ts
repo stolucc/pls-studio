@@ -22,7 +22,7 @@ import { DEFAULT_SETTINGS, makeCovariancesExplicit, toSpec } from '../model/proj
 import { parseLavaanSyntax } from '../model/syntax';
 import { estimateMiiv } from '../engine/miiv';
 import { miivR } from './analyses';
-import { near } from '../validation/record';
+import { near, same } from '../validation/record';
 import { rCall } from './bridge';
 import { endoR, type EndoInput } from './endo';
 import { regressionR, regressionScriptR, type RegressionInput } from './regression';
@@ -332,6 +332,11 @@ it('ordinal logit with expected-information standard errors reproduces SAS PROC 
   // −2 log L 711.348, AIC 733.348
   near('-2 log L', -2 * r.fit.logLik, 711.348, 0.0005);
   near('AIC', r.fit.aic, 733.348, 0.0005);
+  // Score Test for the Proportional Odds Assumption: χ² 17.2866 on 21 df, p .6936 (17.2869 here: polr and SAS stop at
+  // slightly different estimates; four of the cumulative-specific slopes have no data and drop out, as in SAS)
+  near('score test of proportional odds', r.equalSlopes!.stat, 17.2866, 6e-4);
+  same('its df', r.equalSlopes!.df, 21);
+  near('its p', r.equalSlopes!.p, 0.6936, 6e-4);
   // polr's own (observed-information) errors differ: additive 1 .3805.
   const model = await regressionR(cheese, { ...input, se: 'model' });
   near(

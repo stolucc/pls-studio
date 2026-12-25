@@ -25,6 +25,10 @@ ps_regression <- function(req_json, export = FALSE) {
     if (link == "logit") link <- "inverse"
     if (!link %in% c("inverse", "log", "identity")) stop("Invalid link in the request.")
   }
+  # Ordinal models: Wald intervals (the default) or profile-likelihood ones for the coefficients, as SAS's CLPARM=PL
+  ci_method <- req$ciMethod %||% "wald"
+  if (!ci_method %in% c("wald", "profile")) stop("Invalid interval method in the request.")
+  if (ci_method == "profile" && family != "ordinal") stop("Profile-likelihood intervals are offered for ordinal models.")
   dispersion <- req$dispersion %||% "pearson"
   if (!dispersion %in% c("pearson", "ml")) stop("Invalid dispersion choice in the request.")
   if (dispersion == "ml" && family != "gamma") {
@@ -443,6 +447,7 @@ ps_regression <- function(req_json, export = FALSE) {
     if (se == "cluster") sprintf("# Standard errors clustered by %s.\nvc <- vcovCL(fit, cluster = ~%s); ct <- coeftest(fit, vcov. = vc)", ps_comment(cluster), v[[cluster]]),
     if (se == "observed") ps_observed_info_lines(link),
     if (se == "expected") ps_ordinal_expected_lines(link),
+    if (family == "ordinal") ps_ordinal_tests_lines(link, ci_method == "profile", conf),
     if (dispersion == "ml") ps_gamma_ml_lines(se == "model"),
     if (durbin) PS_DURBIN_WATSON_LINES,
     if (length(blocks)) ps_block_lines(c(rhs_first, block_rhs), lhs, w),
@@ -660,14 +665,17 @@ ps_regression <- function(req_json, export = FALSE) {
     k <- length(coef(fit))
     for (i in seq_len(nrow(s))) {
       p <- 2 * pnorm(-abs(s[i, 3]))
+      ci <- c(s[i, 1] - z * s[i, 2], s[i, 1] + z * s[i, 2])
+      # (profile limits for the coefficients; polr profiles no thresholds, which keep Wald limits)
+      if (ci_method == "profile" && i <= k) ci <- unname(env$ci_profile[rownames(s)[i], ])
       row <- list(
         term = nm(rownames(s)[i]),
         est = s[i, 1],
         se = s[i, 2],
         stat = s[i, 3],
         p = p,
-        ciLow = s[i, 1] - z * s[i, 2],
-        ciHigh = s[i, 1] + z * s[i, 2],
+        ciLow = ci[1],
+        ciHigh = ci[2],
         ratio = if (ratio && i <= k) exp(s[i, 1]) else NULL
       )
       if (i <= k) coefs[[length(coefs) + 1]] <- row else thresholds[[length(thresholds) + 1]] <- row
@@ -935,6 +943,14 @@ ps_regression <- function(req_json, export = FALSE) {
     coefficients = coefs,
     thresholds = thresholds,
     levels = levels_out,
+    ciMethod = if (family == "ordinal") ci_method else NULL,
+    termTests = if (family == "ordinal" && !is.null(env$lr_terms)) {
+      lt <- env$lr_terms[-1, , drop = FALSE]
+      lapply(seq_len(nrow(lt)), function(i) {
+        list(term = nm(rownames(lt)[i]), df = lt$Df[i], stat = lt$LRT[i], p = lt[["Pr(>Chi)"]][i])
+      })
+    },
+    equalSlopes = if (family == "ordinal") env$equal_slopes else NULL,
     fit = fitv,
     lrt = lrt,
     vuong = vuong,
@@ -1221,6 +1237,74 @@ ps_gamma_ml_lines <- function(model_se) {
 ps_gamma_ml_loglik <- function(f) {
   a <- MASS::gamma.shape(f)$alpha
   sum(f$prior.weights * dgamma(f$y, shape = a, rate = a / fitted(f), log = TRUE))
+}
+
+#' Ordinal (polr) models: a likelihood-ratio test of each term (drop1), the score test of equal slopes (the
+#' proportional-odds assumption, as SAS PROC LOGISTIC prints it) and, when chosen, profile-likelihood intervals of
+#' the coefficients (MASS's confint).
+#'
+#' The score test takes the model with a separate slope vector for each cumulative probability, evaluated at the
+#' proportional-odds estimates: its score U and observed information I there give U' I^-1 U on (J - 1) p df, J the
+#' thresholds and p the coefficients (Peterson & Harrell 1990; Agresti 2010, Section 3.5.5).
+ps_ordinal_tests_lines <- function(link, profile, conf) {
+  fns <- switch(link,
+    logistic = c("plogis", "dlogis", "function(u) dlogis(u) * (1 - 2 * plogis(u))"),
+    probit = c("pnorm", "dnorm", "function(u) -u * dnorm(u)"),
+    cloglog = c("function(u) 1 - exp(-exp(u))", "function(u) exp(u - exp(u))", "function(u) exp(u - exp(u)) * (1 - exp(u))"),
+    stop("Invalid link in the request.")
+  )
+  c(
+    "# Likelihood-ratio test of each term (the model without it, refitted)",
+    "lr_terms <- drop1(fit, test = \"Chisq\")",
+    "# Score test of equal slopes (the proportional-odds assumption, as SAS PROC LOGISTIC prints it): the model with",
+    "# separate slopes for each cumulative probability, its score and observed information at polr's estimates.",
+    "equal_slopes <- tryCatch({",
+    sprintf("  cdf <- %s", fns[1]),
+    sprintf("  pdf <- %s", fns[2]),
+    sprintf("  dpdf <- %s", fns[3]),
+    "  mf <- model.frame(fit)",
+    "  X <- model.matrix(delete.response(terms(fit)), mf)[, -1, drop = FALSE]",
+    "  y <- as.integer(model.response(mf))",
+    "  w <- model.weights(mf)",
+    "  if (is.null(w)) w <- rep(1, nrow(X))",
+    "  J <- length(fit$zeta)",
+    "  p <- ncol(X)",
+    "  k <- J * (1 + p)",
+    "  # parameters: the J thresholds, then each cumulative probability's slope vector",
+    "  cols <- function(j) c(j, J + (j - 1) * p + seq_len(p))",
+    "  U <- numeric(k)",
+    "  info <- matrix(0, k, k)",
+    "  for (i in seq_len(nrow(X))) {",
+    "    u <- fit$zeta - sum(X[i, ] * coef(fit))",
+    "    g <- numeric(k)",
+    "    H <- matrix(0, k, k)",
+    "    # P(Y = y) = F(u_y) - F(u_(y-1)), with F = 0 below the first threshold and 1 above the last",
+    "    pr <- (if (y[i] <= J) cdf(u[y[i]]) else 1) - (if (y[i] > 1) cdf(u[y[i] - 1]) else 0)",
+    "    for (j in c(y[i], y[i] - 1)) {",
+    "      if (j < 1 || j > J) next",
+    "      sgn <- if (j == y[i]) 1 else -1",
+    "      zj <- numeric(k)",
+    "      zj[cols(j)] <- c(1, X[i, ])",
+    "      g <- g + sgn * pdf(u[j]) * zj",
+    "      H <- H + sgn * dpdf(u[j]) * tcrossprod(zj)",
+    "    }",
+    "    U <- U + w[i] * g / pr",
+    "    info <- info + w[i] * (tcrossprod(g) / pr^2 - H / pr)",
+    "  }",
+    "  # (a generalised inverse: a slope that no row informs, such as one for a cumulative probability a group never",
+    "  # reaches, has zero score and zero information; SAS still counts it in the df)",
+    "  stat <- drop(crossprod(U, MASS::ginv(info) %*% U))",
+    "  df <- (J - 1) * p",
+    "  list(stat = stat, df = df, p = pchisq(stat, df, lower.tail = FALSE))",
+    "}, error = function(e) NULL)",
+    "equal_slopes",
+    if (profile) c(
+      sprintf("# Profile-likelihood intervals of the coefficients (%s%%)", format(100 * conf)),
+      sprintf("ci_profile <- suppressMessages(confint(fit, level = %s))", format(conf, digits = 15)),
+      "if (!is.matrix(ci_profile)) ci_profile <- matrix(ci_profile, 1, dimnames = list(names(coef(fit)), NULL))",
+      "ci_profile"
+    )
+  )
 }
 
 #' Standard errors of an ordinal (polr) model from the expected (Fisher) information, as SAS PROC LOGISTIC reports

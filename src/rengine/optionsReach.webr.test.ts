@@ -317,6 +317,7 @@ describe('every card option reaches R', () => {
     ...over,
   });
   const regEchoed = [
+    'ciMethod',
     'family',
     'link',
     'dispersion',
@@ -400,7 +401,7 @@ describe('every card option reaches R', () => {
     [
       'ordinal',
       { outcome: 'yo', family: 'ordinal', link: 'logistic', categorical: ['cat'] },
-      [{ link: 'probit' }, { link: 'cloglog' }, { se: 'expected' }],
+      [{ link: 'probit' }, { link: 'cloglog' }, { se: 'expected' }, { ciMethod: 'profile' }],
     ],
     [
       'multinomial',

@@ -499,6 +499,68 @@ describe('censored, inflated, multinomial (reference level) and survival models'
     expect(surv).toContain('[0, 1)');
     expect(surv).toContain('Events');
   });
+
+  it('ordinal models: profile-likelihood intervals when chosen, the term tests and the score test of equal slopes', async () => {
+    // the option: kept only for 'profile', sent as set, part of the fingerprint only then
+    expect(
+      regressionAnalysis.parseOptions({ family: 'ordinal', ciMethod: 'profile' })?.ciMethod,
+    ).toBe('profile');
+    expect(
+      regressionAnalysis.parseOptions({ family: 'ordinal', ciMethod: 'x' })?.ciMethod,
+    ).toBeUndefined();
+    const ord = o({ outcome: 'y', predictors: ['a'], family: 'ordinal', link: 'logistic' });
+    expect(regressionInput({ ...ord, ciMethod: 'profile' }, ctx()).ciMethod).toBe('profile');
+    expect(regressionAnalysis.fingerprint(ord, ctx())).not.toBe(
+      regressionAnalysis.fingerprint({ ...ord, ciMethod: 'profile' }, ctx()),
+    );
+    const lin = o({ outcome: 'y', predictors: ['a'] });
+    expect(regressionAnalysis.fingerprint(lin, ctx())).toBe(
+      regressionAnalysis.fingerprint({ ...lin, ciMethod: 'profile' }, ctx()),
+    );
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const row = (term: string) => ({
+      term,
+      part: null,
+      est: 0.3,
+      se: 0.1,
+      stat: 3,
+      p: 0.01,
+      ciLow: 0.1,
+      ciHigh: 0.6,
+    });
+    const result = (extra: object) => ({
+      family: 'ordinal',
+      link: 'logistic',
+      formula: 'y ~ a',
+      se: 'model',
+      coefficients: [row('a')],
+      thresholds: [row('1|2'), row('2|3')],
+      levels: null,
+      fit: { n: 40, logLik: -50, aic: 109, bic: 115, npar: 5 },
+      lrt: null,
+      diagnostics: {},
+      curves: [],
+      warnings: [],
+      engine: { package: 'MASS', version: '7.3' },
+      input: regressionInput(ord, ctx()),
+      ...extra,
+    });
+    const html = (r: unknown) =>
+      renderToStaticMarkup(<regressionAnalysis.View result={r as never} options={ord} current />);
+    const now = html(
+      result({
+        ciMethod: 'profile',
+        termTests: [{ term: 'a', df: 1, stat: 7.7765, p: 0.0053 }],
+        equalSlopes: { stat: 2.3256, df: 4, p: 0.6761 },
+      }),
+    );
+    expect(now).toContain('Likelihood-ratio and score tests');
+    expect(now).toContain('Equal slopes (proportional odds), score test');
+    expect(now).toContain('2.3256');
+    expect(now).toContain('Wald intervals: polr profiles the coefficients only.');
+    // a result from before the tests: no table
+    expect(html(result({}))).not.toContain('Likelihood-ratio and score tests');
+  });
 });
 
 describe('regression view', () => {

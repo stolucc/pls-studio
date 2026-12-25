@@ -90,6 +90,10 @@ const CARD_MODES: Record<string, readonly string[]> = {
     'bootstrap',
     'commonality',
     'collinearity',
+    // (the ordinal model's interval choice and its tests)
+    'ordinal:profile',
+    'ordinal:termLR',
+    'ordinal:equalSlopes',
   ],
   customml: CUSTOMML_TYPES,
   did: DID_DESIGNS,
