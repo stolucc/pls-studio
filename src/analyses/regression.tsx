@@ -84,6 +84,7 @@ export interface RegressionOptions
     | 'caseDiagnostics'
     | 'commonality'
     | 'collinearity'
+    | 'ciMethod'
   > {
   outcome: string;
   predictors: string[];
@@ -694,6 +695,25 @@ function RegressionOptionsForm({
           onChange={(cluster) => set({ ...o, cluster })}
         />
       )}
+      {o.family === 'ordinal' && (
+        <Choice
+          label="Confidence intervals"
+          value={o.ciMethod ?? 'wald'}
+          options={[
+            ['wald', 'Wald'],
+            ['profile', 'Profile likelihood'],
+          ]}
+          onChange={(v) => {
+            const { ciMethod: _c, ...rest } = o;
+            set(v === 'profile' ? { ...rest, ciMethod: 'profile' } : rest);
+          }}
+          hint={
+            o.ciMethod === 'profile'
+              ? 'The coefficients’ intervals from the profile likelihood (MASS’s confint; SAS’s CLPARM=PL). polr profiles no thresholds: theirs stay Wald.'
+              : 'Estimate ± z × SE.'
+          }
+        />
+      )}
       {o.predictors.filter((n) => !text(n) && !o.categorical.includes(n)).length > 1 && (
         <ColumnSelect
           id="reg-plot"
@@ -1266,6 +1286,32 @@ function RegressionView({
           file="regression-thresholds"
           columns={cols.slice(0, 6)}
           rows={r.thresholds.map((e) => coefRow(e, false))}
+          {...(r.ciMethod === 'profile'
+            ? { note: 'Wald intervals: polr profiles the coefficients only.' }
+            : {})}
+        />
+      )}
+      {(r.termTests?.length || r.equalSlopes) && (
+        <Table
+          title="Likelihood-ratio and score tests"
+          file="regression-ordinal-tests"
+          columns={['Test', 'df', 'χ²', 'p']}
+          rows={[
+            ...(r.termTests ?? []).map(
+              (t): Row => [c(`Term ${t.term}`), c(t.df), c(fmt(t.stat, 4)), c(fmtP(t.p))],
+            ),
+            ...(r.equalSlopes
+              ? [
+                  [
+                    c('Equal slopes (proportional odds), score test'),
+                    c(r.equalSlopes.df),
+                    c(fmt(r.equalSlopes.stat, 4)),
+                    c(fmtP(r.equalSlopes.p)),
+                  ] as Row,
+                ]
+              : []),
+          ]}
+          note="Each term: the model refitted without it (drop1). Equal slopes: the score test of one slope vector for all cumulative probabilities against a separate one for each, as SAS PROC LOGISTIC prints it; a small p questions the proportional-odds assumption."
         />
       )}
       {dg.vif?.length || dg.auc !== undefined || dg.hosmerLemeshow || dg.durbinWatson ? (
@@ -1432,6 +1478,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
           ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
           ...(raw.dispersion === 'ml' ? { dispersion: 'ml' as const } : {}),
           ...(raw.quasi === true ? { quasi: true } : {}),
+          ...(raw.ciMethod === 'profile' ? { ciMethod: 'profile' as const } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
             ? {
@@ -1547,6 +1594,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
       ...(o.family === 'gamma' && o.dispersion === 'ml' ? ['dispersion:ml'] : []),
       ...((o.family === 'poisson' || o.family === 'binomial') && o.quasi ? ['quasi'] : []),
+      ...(o.family === 'ordinal' && o.ciMethod === 'profile' ? ['ci:profile'] : []),
       ...(isZeroModel(o)
         ? [`zero:${o.zeroModel}:${o.zeroPart ?? 'same'}:${zeroPreds(o).join(',')}`]
         : []),

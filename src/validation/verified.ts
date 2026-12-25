@@ -361,6 +361,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
   },
+  'efa:minres': {
+    verified: [
+      {
+        citation:
+          'Harman & Jones (1966), Psychometrika 31, Tables 1–2 (eight physical variables, N = 305, two factors): the minimised sum of squared off-diagonal residuals .01205390, all 28 residuals of Table 1, and the loadings, communalities and factor variances 4.449 and 1.510 of Table 2 (added 2026-12-25)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'efa:matrix': {
     verified: [
       {
@@ -1689,9 +1698,50 @@ export const VERIFIED: Record<string, Tick> = {
           'SAS/STAT 14.1 User’s Guide, PROC LOGISTIC, Example 72.3 (cheese tasting; McCullagh & Nelder 1989, p. 175): with expected-information standard errors, the three additive effects (1.6128, 4.9645, 3.3227, signs turned as polr writes the model) and their SEs (.3778, .4741, .4251), all eight intercepts and SEs, −2 log L 711.348 and AIC 733.348 (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Agresti (2010), Analysis of Ordinal Categorical Data, 2nd ed., Tables 3.3–3.4 (mental impairment, N = 40, SAS PROC LOGISTIC): the coefficients of life events and SES (−0.3189, 1.1112, signs turned as polr writes the model), all five standard errors and the three intercepts to 4 decimals (added 2026-12-25)',
+        test: 'src/rengine/agresti2010.webr.test.ts',
+      },
     ],
     alternatives:
-      'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Not offered: SAS’s score test of the proportional-odds assumption (17.287 on 21 df in this example).',
+      'Standard errors from the observed information (polr’s Hessian, the default) or the expected (“Expected information (as SAS)”; SAS PROC LOGISTIC’s Fisher scoring): .3805 against .3778 for additive 1 here. Wald or profile-likelihood intervals (the thresholds keep Wald ones: polr profiles the coefficients only).',
+  },
+  'regression:ordinal:profile': {
+    verified: [
+      {
+        citation:
+          'Agresti (2010), Table 3.4: the profile-likelihood 95% limits of the life-events and SES coefficients (−0.5718, −0.0920; −0.0641, 2.3471, signs turned), from MASS’s confint (added 2026-12-25)',
+        test: 'src/rengine/agresti2010.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'SAS also profiles the intercepts (−1.5615 … 3.7123 in Table 3.4); polr does not, so the card’s thresholds keep Wald limits and say so.',
+  },
+  'regression:ordinal:termLR': {
+    verified: [
+      {
+        citation:
+          'Agresti (2010), Table 3.4, LR Statistics: life events χ²(1) 7.78, p .0053; SES 3.43, p .0641 (each term dropped and the model refitted) (added 2026-12-25)',
+        test: 'src/rengine/agresti2010.webr.test.ts',
+      },
+    ],
+  },
+  'regression:ordinal:equalSlopes': {
+    verified: [
+      {
+        citation:
+          'Agresti (2010), Table 3.4: Score Test for the Proportional Odds Assumption χ²(4) = 2.3255, p .6761 (added 2026-12-25)',
+        test: 'src/rengine/agresti2010.webr.test.ts',
+      },
+      {
+        citation:
+          'SAS/STAT User’s Guide, PROC LOGISTIC, Example 72.3 (cheese tasting): χ²(21) = 17.2866, p .6936; 17.2869 here, with four cumulative-specific slopes that no rating informs (a generalised inverse, as SAS counts them in the df) (added 2026-12-25)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The score test uses the observed information of the separate-slopes model at the proportional-odds estimates, which gives SAS’s value (the expected information gives 1.955 in Agresti’s example, not the printed 2.3255). Not offered: Brant’s Wald test and the likelihood-ratio test against a fitted separate-slopes model.',
   },
   pcor: {
     verified: [

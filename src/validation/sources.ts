@@ -14,6 +14,8 @@ const HANCOCK_MUELLER =
 
 export const SOURCE_LINKS: SourceLink[] = [
   // ---- journal articles and software papers
+  { match: /^Agresti \(2010\)/, doi: '10.1002/9780470594001' },
+  { match: /^Harman & Jones \(1966\)/, doi: '10.1007/BF02289468' },
   { match: /^Cohen \(1992\)/, doi: '10.1037/0033-2909.112.1.155' },
   { match: /^Preacher & Selig \(2012\)/, doi: '10.1080/19312458.2012.679848' },
   { match: /^Hwang & Takane \(2014\)/, doi: '10.1201/b17872' },

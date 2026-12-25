@@ -1092,6 +1092,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/agresti2010': {
+    title:
+      'Agresti (2010), Tables 3.3–3.4: a cumulative logit model for mental impairment, with profile-likelihood limits, each term’s likelihood-ratio test and the score test of proportional odds (MASS::polr)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['MASS'],
+    sources: [
+      {
+        label:
+          'Agresti, A. (2010). Analysis of Ordinal Categorical Data (2nd ed.), Section 3.4.4, Tables 3.3–3.4',
+        url: 'https://dx.doi.org/10.1002/9780470594001',
+      },
+    ],
+  },
   'rengine/pfadt2022': {
     title:
       'Pfadt et al. (2022), Appendix D: scale reliability of the Cavalini data, frequentist (α, exact glb) and Bayesian (α, λ2, ω, glb with credible intervals; Bayesrel)',
