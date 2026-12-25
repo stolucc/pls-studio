@@ -26,6 +26,7 @@
     "src/engine/rmseaSmallDf.test.ts",
     "src/engine/statsTables.test.ts",
     "src/engine/preacherSelig.test.ts",
+    "src/engine/hayesJohnsonNeyman.test.ts",
     "src/examples/mplus/bsem.test.ts",
     "src/examples/mplus/dsem.test.ts",
     "src/measurement/htmtBootstrap.test.ts",

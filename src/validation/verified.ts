@@ -2783,6 +2783,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Stijnen et al. prefer the exact binomial-normal likelihood for sparse data (metafor’s rma.glmm), which gives smaller proportions here (.029 and .008); the card fits the normal-normal model of the logits, with zero counts corrected by 0.5 (escalc’s default).',
   },
+  'builtin:jn': {
+    verified: [
+      {
+        citation:
+          'Hayes (2022), Introduction to Mediation, Moderation, and Conditional Process Analysis (3rd ed.), Figure 7.6: PROCESS model 1 on the disaster data (N = 211), frame × skeptic .2012 (SE .0553), Johnson–Neyman boundaries 1.1713 and 3.9339, conditional effects −.2422 (.1495), .0008 (.1166) and .4837 (.1505) at skeptic 1.592, 2.8 and 5.2; the built-in engine’s ML standard errors times sqrt(n / (n − 4)) and t(207) in place of z, PROCESS’s regression conventions, give them all to 4 decimals',
+        test: 'src/engine/hayesJohnsonNeyman.test.ts',
+      },
+    ],
+    alternatives:
+      'The built-in engine uses the SEM conventions (ML standard errors, the normal critical value), which put the boundaries slightly further apart than PROCESS’s regression ones (OLS standard errors, t on n − k df); for observed variables the regression-based conditional process card gives Hayes’s.',
+  },
   'glmm:binomial': {
     verified: [
       {

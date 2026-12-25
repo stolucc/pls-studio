@@ -2205,7 +2205,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:jn': {
     title: 'Built-in Johnson–Neyman (conditional effects)',
-    features: ['engine/validation::cbmod_'],
+    features: ['engine/validation::cbmod_', 'engine/hayesJohnsonNeyman'],
     note: 'Conditional effects and SEs against lavaan’s defined parameters (cbmod cases).',
   },
   'builtin:bootstrap': {

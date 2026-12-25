@@ -1763,6 +1763,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('siemsen2010.R', 'the paper’s model simulated with 2,000,000 cases a case'),
     ],
   },
+  'engine/hayesJohnsonNeyman': {
+    title:
+      'Johnson–Neyman regions of a moderation model against Hayes (2022), Figure 7.6 (PROCESS model 1, disaster data)',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hayes (2022), Introduction to Mediation, Moderation, and Conditional Process Analysis (3rd ed.), section 7.4, Figure 7.6 (PROCESS model 1; Chapman & Lickel 2016)',
+        url: 'https://www.afhayes.com/introduction-to-mediation-moderation-and-conditional-process-analysis.html',
+      },
+    ],
+  },
   'engine/preacherSelig': {
     title: 'Monte Carlo CIs of indirect effects against Preacher & Selig (2012)',
     method: 'Built-in engine',
