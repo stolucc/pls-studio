@@ -1042,6 +1042,95 @@ it('principal components reproduce SAS PROC FACTOR’s Example 34.1 (Harman’s 
   near('variance of component 2', r.ssLoadings[1], 1.7966601, 5e-7);
 }, 300_000);
 
+// Harman & Jones (1966), Psychometrika 31, 351–368, Tables 1–2: minres on Harman’s eight physical variables
+// (N = 305; R’s datasets::Harman23.cor is the same matrix), two factors, unrotated. The minimised sum of squared
+// off-diagonal residuals .01205390 (8 decimals, printed), every residual in Table 1 (3 decimals) and the
+// loadings and communalities of Table 2 to the paper’s “couple of units in the third decimal place” between methods.
+it('minres reproduces Harman & Jones’s (1966) eight physical variables', async () => {
+  const names = [
+    'height',
+    'arm.span',
+    'forearm',
+    'lower.leg',
+    'weight',
+    'bitro.diameter',
+    'chest.girth',
+    'chest.width',
+  ];
+  const S = [
+    [1, 0.846, 0.805, 0.859, 0.473, 0.398, 0.301, 0.382],
+    [0.846, 1, 0.881, 0.826, 0.376, 0.326, 0.277, 0.415],
+    [0.805, 0.881, 1, 0.801, 0.38, 0.319, 0.237, 0.345],
+    [0.859, 0.826, 0.801, 1, 0.436, 0.329, 0.327, 0.365],
+    [0.473, 0.376, 0.38, 0.436, 1, 0.762, 0.73, 0.629],
+    [0.398, 0.326, 0.319, 0.329, 0.762, 1, 0.583, 0.577],
+    [0.301, 0.277, 0.237, 0.327, 0.73, 0.583, 1, 0.539],
+    [0.382, 0.415, 0.345, 0.365, 0.629, 0.577, 0.539, 1],
+  ];
+  const r = await efaR(
+    { names, cols: [], moments: { S, n: 305 } },
+    {
+      ...DEFAULT_EFA,
+      vars: names,
+      method: 'minres',
+      criterion: 'fixed',
+      nfactors: 2,
+      rotation: 'none',
+      parallel: 0,
+      threshold: 0,
+    },
+    1,
+  );
+  // Table 2 (each factor’s sign as printed)
+  const table2: [number, number, number][] = [
+    [0.856, -0.324, 0.838],
+    [0.848, -0.412, 0.889],
+    [0.808, -0.409, 0.821],
+    [0.831, -0.342, 0.808],
+    [0.75, 0.571, 0.889],
+    [0.631, 0.492, 0.64],
+    [0.569, 0.51, 0.583],
+    [0.607, 0.351, 0.492],
+  ];
+  const sign = [0, 1].map((j) =>
+    Math.sign(table2.reduce((a, row, i) => a + row[j] * r.loadings[i][j], 0)),
+  );
+  table2.forEach(([f1, f2, h2], i) => {
+    near(`${names[i]} on F1`, sign[0] * r.loadings[i][0], f1, 1.5e-3);
+    near(`${names[i]} on F2`, sign[1] * r.loadings[i][1], f2, 1.5e-3);
+    near(`${names[i]} communality`, r.communality[i], h2, 1.5e-3);
+  });
+  near('variance of F1', r.ssLoadings[0], 4.449, 5e-4);
+  near('variance of F2', r.ssLoadings[1], 1.51, 5e-4);
+  // Table 1, lower triangle: residual correlations ×1000
+  const table1 = [
+    [-14],
+    [-20, 27],
+    [37, -20, -11],
+    [16, -25, 7, 8],
+    [18, -6, 11, -27, 8],
+    [-21, 4, -14, 29, 12, -26],
+    [-24, 44, -2, -20, -27, 21, 15],
+  ];
+  let f = 0;
+  table1.forEach((row, k) =>
+    row.forEach((x, j) => {
+      const res = r.residuals[k + 1][j];
+      near(`residual ${names[k + 1]}–${names[j]}`, res * 1000, x, 0.6);
+      f += res * res;
+    }),
+  );
+  // the objective, from the unrounded loadings
+  let g = 0;
+  for (let i = 1; i < 8; i++)
+    for (let j = 0; j < i; j++) {
+      const e = S[i][j] - r.loadings[i][0] * r.loadings[j][0] - r.loadings[i][1] * r.loadings[j][1];
+      g += e * e;
+    }
+  near('sum of squared off-diagonal residuals', g, 0.0120539, 5e-9);
+  expect(f).toBeGreaterThan(0.012);
+}, 300_000);
+
 // SAS/ETS 14.1 User’s Guide, PROC COUNTREG, Example 12.2 (Long 1997: articles of 915 biochemistry PhD students;
 // pscl’s bioChemists is the same data): the zero-inflated Poisson and negative binomial models, every predictor in
 // both parts. ZIP to every printed digit (1.5e-6: the last digit of a few rows). SAS stops the ZINB fit with a

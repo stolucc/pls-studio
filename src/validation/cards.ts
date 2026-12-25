@@ -661,7 +661,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   medsens: ex('mediation-jobs-medsens'),
   efa: {},
-  'efa:minres': { title: 'Minimum residual factoring (psych)', features: ['rengine/efa::minres'] },
+  'efa:minres': {
+    title: 'Minimum residual factoring (psych)',
+    features: ['rengine/efa::minres', 'rengine/textbook'],
+  },
   'efa:ml': {
     title: 'Maximum likelihood factoring (psych)',
     features: ['rengine/efa::ML + varimax', 'examples/brownEfa'],

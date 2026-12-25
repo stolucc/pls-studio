@@ -361,6 +361,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
   },
+  'efa:minres': {
+    verified: [
+      {
+        citation:
+          'Harman & Jones (1966), Psychometrika 31, Tables 1–2 (eight physical variables, N = 305, two factors): the minimised sum of squared off-diagonal residuals .01205390, all 28 residuals of Table 1, and the loadings, communalities and factor variances 4.449 and 1.510 of Table 2 (added 2026-12-25)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'efa:matrix': {
     verified: [
       {
