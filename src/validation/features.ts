@@ -1050,6 +1050,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/stijnen2010': {
+    title:
+      'Stijnen, Hamza & Özdemir (2010), Table II: random-effects meta-analysis of logit proportions (normal-normal model, REML) in each arm of 18 catheter trials, back-transformed (metafor)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Stijnen, Hamza & Özdemir (2010), Statistics in Medicine 29, 3046–3067: Table II, normal-normal model of the logit proportions (Niel-Weise et al. 2007 catheter trials)',
+        url: 'https://doi.org/10.1002/sim.4040',
+      },
+    ],
+  },
   'rengine/christensenClm': {
     title:
       'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',

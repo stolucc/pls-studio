@@ -2772,6 +2772,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'metafor’s default uses the normal quantile; Raudenbush’s range μ ± 1.96τ leaves out the uncertainty of μ. All three are offered.',
   },
+  'meta:measure:PLO': {
+    verified: [
+      {
+        citation:
+          'Stijnen, Hamza & Özdemir (2010), Statistics in Medicine 29, Table II: the normal-normal random-effects model (REML) of the logit infection proportions in each arm of Niel-Weise et al.’s (2007) 18 catheter trials; standard arm −3.302 (SE .238), τ² .663, Q(17) 72.166, proportion .036 [.023, .055], prediction interval [.007, .163]; anti-infective arm −4.260 (.259), τ² .393, proportion .014 [.008, .023], all to the 3 decimals of the metafor project’s reproduction',
+        test: 'src/rengine/stijnen2010.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Stijnen et al. prefer the exact binomial-normal likelihood for sparse data (metafor’s rma.glmm), which gives smaller proportions here (.029 and .008); the card fits the normal-normal model of the logits, with zero counts corrected by 0.5 (escalc’s default).',
+  },
   'glmm:binomial': {
     verified: [
       {

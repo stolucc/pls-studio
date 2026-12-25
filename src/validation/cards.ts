@@ -903,7 +903,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:PLO': {
     title: 'Proportions (logit, back-transformed)',
-    features: ['rengine/meta::proportions, logit and raw'],
+    features: ['rengine/meta::proportions, logit and raw', 'rengine/stijnen2010'],
   },
   'meta:measure:PR': {
     title: 'Proportions (raw)',
