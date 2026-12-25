@@ -86,6 +86,10 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Rosseel & Loh \(2024\)/, doi: '10.1037/met0000503' },
   { match: /^Mulder & Hamaker \(2021\)/, doi: '10.1080/10705511.2020.1784738' },
   { match: /^Stijnen, Hamza & Özdemir \(2010\)/, doi: '10.1002/sim.4040' },
+  {
+    match: /^Pfadt, van den Bergh, Sijtsma, Moshagen & Wagenmakers \(2022\)/,
+    doi: '10.1080/00273171.2021.1891855',
+  },
   { match: /^Fleishman \(1978\)/, doi: '10.1007/BF02293811' },
   { match: /^Marcoulides & Yuan \(2017\)/, doi: '10.1080/10705511.2016.1225260' },
   { match: /^Hosmer, Lemeshow & Sturdivant \(2013\)/, doi: '10.1002/9781118548387' },

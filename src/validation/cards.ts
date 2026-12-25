@@ -185,6 +185,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'anova:permutation': {
     title: 'k-sample permutation test (coin::oneway_test)',
     features: ['rengine/robust::permutation'],
+    note: 'Good (2005), Permutation, Parametric and Bootstrap Tests, 3rd ed., works no k-sample F example to a result (checked 2026-12-25).',
   },
   'anova:emmeans': {
     title: 'Estimated marginal means, post hoc tests, simple effects and contrasts (emmeans)',
@@ -308,6 +309,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/tests::scale reliability',
       'rengine/agreement::scale reliability',
       'examples/raykov2006',
+      'rengine/pfadt2022',
     ],
     note: 'The standard errors of measurement: rengine/agreement (scripts/validation/agreement.R).',
   },
@@ -324,7 +326,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'reliability:scale:bayes': {
     title: 'Bayesian scale reliability: α, λ2, ω, glb with credible intervals (Bayesrel)',
     examples: ['bayesrel-asrm'],
-    features: ['rengine/tests::Bayesian with the glb'],
+    features: ['rengine/tests::Bayesian with the glb', 'rengine/pfadt2022'],
     note: 'Bayesrel::strel with the same seed (scripts/validation/bayesrel.R).',
   },
   'reliability:fleiss': {
@@ -801,7 +803,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'guidedinvariance:binary': {
     title: 'Binary items (scale held at 1 in the scalar model)',
     features: ['rengine/guidedInvariance::binary items'],
-    note: 'The scalar model against lavaan’s own categorical group.equal (thresholds, loadings and intercepts equal; scale factors 1).',
+    note: 'The scalar model against lavaan’s own categorical group.equal (thresholds, loadings and intercepts equal; scale factors 1). Wu & Estabrook (2016) illustrate with an unpublished simulated sample (checked 2026-12-25).',
   },
   mimicdif: ft('rengine/invariance::DIF by MIMIC'),
   irt: {},

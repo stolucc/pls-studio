@@ -372,6 +372,21 @@ describe('Bayesian scale reliability (Bayesrel)', () => {
     expect(['bayes', 'seed', 'iterations'].filter((k) => k in icc)).toEqual([]);
   });
 
+  it('computes the glb exactly on new cards; saved cards without the choice keep psych’s estimate', () => {
+    expect(t.defaults(ctx)).toMatchObject({ type: 'scale', glbMethod: 'exact' });
+    const saved = t.parseOptions({ type: 'scale', vars: ['y', 'x', 'h'] })!;
+    expect('glbMethod' in saved).toBe(false);
+    expect(t.parseOptions({ ...saved, glbMethod: 'exact' })).toMatchObject({ glbMethod: 'exact' });
+    expect('glbMethod' in t.parseOptions({ ...saved, glbMethod: 'nonsense' })!).toBe(false);
+    // the request carries the choice for the scale analysis only, and only when exact
+    expect(relInput({ ...saved, glbMethod: 'exact' }, ctx)).toMatchObject({ glbMethod: 'exact' });
+    expect('glbMethod' in relInput(saved, ctx)).toBe(false);
+    expect('glbMethod' in relInput({ ...saved, type: 'icc', glbMethod: 'exact' }, ctx)).toBe(false);
+    // a saved card's fingerprint is unchanged; choosing the exact glb makes it stale
+    const f = t.fingerprint(saved, ctx);
+    expect(t.fingerprint({ ...saved, glbMethod: 'exact' }, ctx)).not.toBe(f);
+  });
+
   it('needs three items, and a new seed or more iterations make the result stale', () => {
     expect(t.blocked({ ...o, vars: ['y', 'x'] }, ctx)).toMatch(/at least three items/);
     expect(t.blocked(o, ctx)).toBeNull();

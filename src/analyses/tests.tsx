@@ -3221,7 +3221,7 @@ const BAYESREL_SOURCE =
   'https://doi.org/10.1080/00273171.2021.1891855';
 
 /** Bayesrel's posterior summaries, with the chains' convergence. */
-function BayesReliabilityTable({ b }: { b: BayesReliabilityResult }) {
+function BayesReliabilityTable({ b, exactGlb }: { b: BayesReliabilityResult; exactGlb: boolean }) {
   const level = pct(b.interval);
   const rows: Row[] = b.estimates.map((e) => [
     c(BAYES_NAME[e.estimate] ?? e.estimate),
@@ -3245,7 +3245,13 @@ function BayesReliabilityTable({ b }: { b: BayesReliabilityResult }) {
       note={
         `Bayesrel ${b.version} (strel): ${b.chains} chains of ${b.iterations.toLocaleString('en')} ` +
         `iterations, the first ${b.burnin} discarded, seed ${b.seed}. α, λ2 and the glb from the posterior of the ` +
-        'covariance matrix (inverse Wishart), ω from a Bayesian one-factor model. An R-hat above 1.01 (red) means the ' +
+        'covariance matrix (inverse Wishart), ω from a Bayesian one-factor model' +
+        (b.estimates.some((e) => e.estimate === 'glb')
+          ? exactGlb
+            ? '; the glb solved exactly for each draw (its interval the highest-density one, as Bayesrel’s)'
+            : '; the glb as Bayesrel computes it (psych’s glb.fa estimate for each draw)'
+          : '') +
+        '. An R-hat above 1.01 (red) means the ' +
         `chains have not mixed: raise the iterations. Source: ${BAYESREL_SOURCE}.`
       }
     />
@@ -3462,6 +3468,25 @@ function ReliabilityForm({ options: o, set, ctx, disabled }: OptionsProps<Reliab
           hint="1.96 SD as Bland & Altman (1999); 2 SD as their 1986 Lancet paper, which also notes 1.96 is the more precise."
         />
       )}
+      {o.type === 'scale' && (
+        <Choice
+          label="Greatest lower bound"
+          value={o.glbMethod ?? 'fa'}
+          onChange={(m) => {
+            const { glbMethod: _m, ...rest } = o;
+            set(m === 'exact' ? { ...rest, glbMethod: 'exact' } : rest);
+          }}
+          options={[
+            ['exact', 'Exact'],
+            ['fa', 'psych’s estimate'],
+          ]}
+          hint={
+            o.glbMethod === 'exact'
+              ? 'The glb of the covariance matrix, solved exactly (Woodhouse & Jackson 1977; ten Berge & Sočan 2004), as Sijtsma (2009) and Pfadt et al. (2022) report it.'
+              : 'psych’s factor-analytic estimate (glb.fa) of the correlation matrix; also what Bayesrel 0.8 computes for each posterior draw. It can exceed the exact glb.'
+          }
+        />
+      )}
       {o.type === 'scale' && <BayesReliabilityFields o={o} set={set} />}
       {o.type === 'kripp' && <KrippFields o={o} set={set} />}
       {o.type === 'gwet' && (
@@ -3606,10 +3631,13 @@ const ICC_NAME: Record<string, string> = {
   ICC3k: 'ICC(3,k): mean of k raters, consistency',
 };
 
-const SCALE_NOTE =
+const scaleNote = (r: ReliabilityResult) =>
   'α assumes equal loadings (tau-equivalence); ω total uses a one-factor model’s loadings; the glb is the ' +
-  'largest reliability consistent with the inter-item correlations (psych’s factor-analytic estimate, ' +
-  'glb.fa). psych::alpha, omega and glb.fa.';
+  (r.glbMethod === 'exact'
+    ? 'largest reliability consistent with the item covariances, solved exactly (the largest error variances ' +
+      'that leave the covariance matrix positive semidefinite). psych::alpha and omega.'
+    : 'largest reliability consistent with the inter-item correlations (psych’s factor-analytic estimate, ' +
+      'glb.fa). psych::alpha, omega and glb.fa.');
 const ICC_NOTE =
   'Absolute agreement counts systematic differences between raters against agreement; consistency ' +
   'ignores them. Use the k-rater forms when the mean of the raters is what is used.';
@@ -3656,7 +3684,7 @@ function ReliabilityView({ r }: { r: ReliabilityResult }) {
               [c('Greatest lower bound (glb)'), c(r.glb ?? null), c(r.sem?.glb ?? null)],
               [c('Average inter-item correlation'), c(r.averageR ?? null), c(null)],
             ]}
-            note={SCALE_NOTE + scaleSemNote(r)}
+            note={scaleNote(r) + scaleSemNote(r)}
           />
           <Table
             title="Items"
@@ -3667,7 +3695,7 @@ function ReliabilityView({ r }: { r: ReliabilityResult }) {
             )}
             note="A negative item–rest correlation usually means the item needs reverse coding."
           />
-          {r.bayes && <BayesReliabilityTable b={r.bayes} />}
+          {r.bayes && <BayesReliabilityTable b={r.bayes} exactGlb={r.glbMethod === 'exact'} />}
         </>
       )}
       {r.type === 'icc' && (
@@ -3900,6 +3928,7 @@ export const relInput = (
   const {
     bayes,
     bayesGlb,
+    glbMethod,
     iterations,
     krippLevel,
     bootstrap,
@@ -3917,6 +3946,7 @@ export const relInput = (
           seed: ctx.settings.seed,
         }
       : {};
+  const glb = o.type === 'scale' && glbMethod === 'exact' ? { glbMethod } : {};
   const bayesian =
     o.type === 'scale' && bayes
       ? {
@@ -3928,6 +3958,7 @@ export const relInput = (
       : {};
   return {
     ...plain,
+    ...glb,
     ...bayesian,
     ...kripp,
     ...(o.type === 'gwet' && gwetWeights ? { gwetWeights } : {}),
@@ -4013,7 +4044,8 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
     },
   ],
   cardTitle: (o) => REL_NAME[o.type],
-  defaults: () => ({ type: 'scale', vars: [] }),
+  // (new cards compute the glb exactly; saved cards without the choice keep psych's estimate)
+  defaults: () => ({ type: 'scale', vars: [], glbMethod: 'exact' }),
   // (the kappa fields only when set: earlier options, and their fingerprints, are unchanged)
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
@@ -4046,6 +4078,7 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
       ...(w === 'custom' ? { weightMatrix: m } : {}),
       ...(raw.bayes === true ? { bayes: true as const } : {}),
       ...(raw.bayesGlb === true ? { bayesGlb: true as const } : {}),
+      ...(raw.glbMethod === 'exact' ? { glbMethod: 'exact' as const } : {}),
       ...(raw.iterations !== undefined
         ? { iterations: clampStrict(raw.iterations, 100, 20000, BAYESREL_ITERATIONS, true) }
         : {}),
@@ -4079,6 +4112,7 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
       o.type,
       ctx.settings.confidence,
       ...(o.type === 'kappa' ? kappaParts(o) : []),
+      ...(o.type === 'scale' && o.glbMethod === 'exact' ? ['glb-exact'] : []),
       ...(o.type === 'scale' && o.bayes ? bayesParts(o, ctx.settings.seed) : []),
       ...(o.type === 'kripp' ? krippParts(o, ctx.settings.seed) : []),
       ...(o.type === 'gwet'
