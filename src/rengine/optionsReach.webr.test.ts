@@ -886,10 +886,13 @@ describe('every card option reaches R', () => {
 
   it('reliability: each coefficient’s options', async () => {
     const d = ratingsData();
-    const echoed = ['type', 'confidence', 'kappaWeights', 'krippLevel', 'gwetWeights'];
+    const echoed = ['type', 'confidence', 'kappaWeights', 'krippLevel', 'gwetWeights', 'glbMethod'];
     const cases: [Partial<ReliabilityInput>, Partial<ReliabilityInput>[]][] = [
       // (the frequentist scale coefficients have no interval: the level reaches the Bayesian ones)
-      [{ type: 'scale', vars: ['r1', 'r2', 'r3', 'y'] }, [{ vars: ['r1', 'r2', 'r3'] }]],
+      [
+        { type: 'scale', vars: ['r1', 'r2', 'r3', 'y'] },
+        [{ vars: ['r1', 'r2', 'r3'] }, { glbMethod: 'exact' }],
+      ],
       [{ type: 'icc', vars: ['r1', 'r2', 'r3'] }, [{ confidence: 0.9 }]],
       [
         { type: 'kappa', vars: ['r1', 'r2'] },

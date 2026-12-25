@@ -920,6 +920,11 @@ export interface ReliabilityInput {
   bayes?: true;
   /** Scale, Bayesian: also the greatest lower bound (slow: one glb per posterior draw). */
   bayesGlb?: true;
+  /**
+   * Scale: the glb exact, of the covariance matrix (the solution of its semidefinite problem; Bayesian: of each
+   * posterior draw). Absent: psych's factor-analytic estimate (glb.fa, of the correlation matrix; Bayesrel's own).
+   */
+  glbMethod?: 'exact';
   /** Scale, Bayesian: iterations per chain (absent: Bayesrel's 1000) and the seed. */
   iterations?: number;
   seed?: number;
@@ -1029,6 +1034,8 @@ export interface ReliabilityResult {
   /** Scale: the SD of the scale score (the item mean) and the standard error of measurement, SD * sqrt(1 - reliability). */
   scoreSd?: number;
   sem?: { alpha: number; omega: number; glb: number };
+  /** Scale: how the glb was computed (absent in results from before the choice: psych's estimate). */
+  glbMethod?: 'exact' | 'fa';
   items?: { item: string; alphaIfDropped: number; itemRest: number; mean: number; sd: number }[];
   icc?: {
     type: string;

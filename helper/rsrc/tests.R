@@ -1914,10 +1914,66 @@ ps_kappa_table <- function(req, export) {
   ))
 }
 
+#' The exact glb as a script function (psych's glb.algebraic needs Rcsdp, which is not built for the browser).
+PS_GLB_FUNCTIONS <- strsplit(r"---(# Exact greatest lower bound (Woodhouse & Jackson 1977; ten Berge & Socan 2004): the largest total error
+# variance sum(theta) with theta >= 0 and S - diag(theta) positive semidefinite; glb = 1 - sum(theta) / sum(S).
+# The problem is convex: a log-barrier (interior-point) Newton method solves it, optionally warm-started from
+# a nearby solution (the previous posterior draw's). Agrees with psych::glb.algebraic (Rcsdp) to about 1e-8.
+glb_exact <- function(S, start = NULL, tol = 1e-11) {
+  S <- (S + t(S)) / 2
+  p <- nrow(S)
+  total <- sum(S)
+  lmin <- min(eigen(S, symmetric = TRUE, only.values = TRUE)$values)
+  if (!(lmin > 0)) stop("The covariance matrix must be positive definite for the glb.")
+  cholOf <- function(th) {
+    if (any(th <= 0)) return(NULL)
+    tryCatch(chol(S - diag(th, p)), error = function(e) NULL)
+  }
+  # the barrier function: -t * sum(theta) - log det(S - Theta) - sum(log theta)
+  phi <- function(th, ch, tt) -tt * sum(th) - 2 * sum(log(diag(ch))) - sum(log(th))
+  th <- rep(lmin / 2, p)
+  tt <- p / sum(diag(S))
+  if (!is.null(start)) {
+    for (shrink in c(0.99, 0.95, 0.8, 0.5)) {
+      cand <- pmax(start * shrink, lmin * 1e-4)
+      if (!is.null(cholOf(cand))) { th <- cand; tt <- 1e3 * p / sum(diag(S)); break }
+    }
+  }
+  repeat {
+    for (k in 1:100) {
+      ch <- cholOf(th)
+      W <- chol2inv(ch)
+      g <- -tt + diag(W) - 1 / th
+      # Newton step in theta-scaled variables (keeps the system well conditioned near the boundary)
+      Hs <- (W * W) * tcrossprod(th) + diag(p)
+      z <- tryCatch(solve(Hs, -th * g), error = function(e) NULL)
+      if (is.null(z)) break
+      step <- th * z
+      dec <- sum(z * (Hs %*% z))
+      if (dec < 1e-14) break
+      f0 <- phi(th, ch, tt)
+      s <- 1
+      moved <- FALSE
+      while (s > 1e-12) {
+        cand <- th + s * step
+        ch2 <- cholOf(cand)
+        if (!is.null(ch2) && phi(cand, ch2, tt) <= f0 - 0.25 * s * dec) { th <- cand; moved <- TRUE; break }
+        s <- s / 2
+      }
+      if (!moved) break
+    }
+    if (2 * p / (tt * total) < tol) break  # the duality gap, relative to the total variance
+    tt <- tt * 20
+  }
+  list(glb = 1 - sum(th) / total, errors = th)
+}
+)---", "\n")[[1]]
+
 #' Reliability and agreement (psych; Bland-Altman in base R):
 #' - scale: Cronbach's alpha with item statistics (psych::alpha), McDonald's
 #'   omega total of a one-factor model (psych::omega) and the greatest lower
-#'   bound (psych::glb.fa, of the correlation matrix);
+#'   bound: exact, of the covariance matrix (as Bayesrel and Sijtsma 2009), or psych's factor-analytic
+#'   estimate (psych::glb.fa, of the correlation matrix; saved cards);
 #' - icc: the six intraclass correlations of Shrout & Fleiss (psych::ICC);
 #' - kappa: Cohen's kappa, unweighted and weighted, of two raters (psych::cohen.kappa);
 #' - blandaltman: the mean difference of two methods and its limits of agreement.
@@ -1945,6 +2001,9 @@ ps_reliability <- function(req_json, export = FALSE) {
   if (!is.numeric(ba_mult) || length(ba_mult) != 1 || !ba_mult %in% c(1.96, 2)) {
     stop("Invalid limit multiplier in the request.")
   }
+  # the glb: exact (the solution of its semidefinite problem) or psych's factor-analytic estimate (glb.fa)
+  glb_method <- req$glbMethod %||% "fa"
+  if (!glb_method %in% c("exact", "fa")) stop("Invalid glb method in the request.")
   bayes <- if (type == "scale" && isTRUE(req$bayes)) {
     ps_bayesrel_options(req, length(vars))
   } else {
@@ -1959,11 +2018,15 @@ ps_reliability <- function(req_json, export = FALSE) {
       "a <- psych::alpha(X, check.keys = FALSE)  # Cronbach's alpha, item statistics, alpha if an item is dropped",
       "# Omega total of one factor (omega hierarchical is not reported: its one-factor warnings do not concern omega total).",
       "o <- suppressWarnings(suppressMessages(psych::omega(X, nfactors = 1, plot = FALSE)))",
-      "g <- glb.fa(cor(X))  # greatest lower bound (psych's factor-analytic estimate)",
+      if (glb_method == "exact") {
+        c(PS_GLB_FUNCTIONS, "g <- glb_exact(cov(X))  # greatest lower bound, exact, of the covariance matrix")
+      } else {
+        "g <- glb.fa(cor(X))  # greatest lower bound (psych's factor-analytic estimate)"
+      },
       "# Standard error of measurement of the scale score (the item mean, as psych scores it): SD * sqrt(1 - reliability).",
       "scoreSd <- sd(rowMeans(X))",
       "sem <- scoreSd * sqrt(1 - c(alpha = a$total$raw_alpha, omega = o$omega.tot, glb = g$glb))",
-      if (!is.null(bayes)) ps_bayesrel_lines(bayes, conf)
+      if (!is.null(bayes)) ps_bayesrel_lines(bayes, conf, glb_method)
     ),
     icc = c(
       "suppressPackageStartupMessages(library(psych))",
@@ -2025,6 +2088,7 @@ ps_reliability <- function(req_json, export = FALSE) {
         averageR = tot$average_r,
         omegaTotal = env$o$omega.tot,
         glb = env$g$glb,
+        glbMethod = glb_method,
         mean = tot$mean,
         sd = tot$sd,
         scoreSd = env$scoreSd,
@@ -2105,15 +2169,32 @@ ps_bayesrel_options <- function(req, items) {
 }
 
 #' The script lines: strel with a seed, then the convergence diagnostics of each estimate's chains.
-ps_bayesrel_lines <- function(b, conf) {
+ps_bayesrel_lines <- function(b, conf, glb_method = "fa") {
+  exact <- glb_method == "exact" && "glb" %in% b$estimates
+  est <- if (exact) setdiff(b$estimates, "glb") else b$estimates
   c(
     "# Bayesian reliability (Bayesrel::strel): posterior means and credible intervals.",
     "suppressPackageStartupMessages(library(Bayesrel))",
     sprintf("set.seed(%d)", b$seed),
     sprintf(
       "br <- strel(X, estimates = %s, interval = %s, n.iter = %d, n.burnin = %d, n.chains = %d, freq = FALSE)",
-      ps_q(b$estimates), format(conf, digits = 15), b$iter, PS_BAYESREL_BURNIN, PS_BAYESREL_CHAINS
+      ps_q(est), format(conf, digits = 15), b$iter, PS_BAYESREL_BURNIN, PS_BAYESREL_CHAINS
     ),
+    if (exact) {
+      c(
+        "# The exact glb of each posterior draw of the covariance matrix (Bayesrel's own glb is psych::glb.fa's",
+        "# factor-analytic estimate), its posterior mean and highest-density interval, as Bayesrel summarises.",
+        "C <- br$Bayes$covsamp  # chains x draws x items x items",
+        "glbSamp <- matrix(NA_real_, dim(C)[1], dim(C)[2]); prev <- NULL",
+        "for (i in seq_len(dim(C)[1])) for (j in seq_len(dim(C)[2])) {",
+        "  e <- glb_exact(C[i, j, , ], start = prev); prev <- e$errors; glbSamp[i, j] <- e$glb",
+        "}",
+        "br$Bayes$samp$Bayes_glb <- coda::mcmc(glbSamp)",
+        "br$Bayes$est$Bayes_glb <- mean(glbSamp)",
+        sprintf("hpd <- coda::HPDinterval(coda::mcmc(as.vector(glbSamp)), prob = %s)", format(conf, digits = 15)),
+        "br$Bayes$cred$low$Bayes_glb <- hpd[1]; br$Bayes$cred$up$Bayes_glb <- hpd[2]"
+      )
+    },
     "# Convergence: the chains of each estimate (Bayesrel keeps them as chains x draws, or draws x chains).",
     sprintf("chains <- function(s) { s <- unclass(s); if (nrow(s) != %dL) s <- t(s);", PS_BAYESREL_CHAINS),
     "  coda::mcmc.list(lapply(seq_len(nrow(s)), function(i) coda::mcmc(s[i, ]))) }",

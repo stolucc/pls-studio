@@ -2794,6 +2794,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The T-size indices answer how large the misfit could be (95% confidence); conventional RMSEA and CFI with fixed cutoffs, and the dynamic fit cutoffs of the other functions, answer different questions.',
   },
+  'reliability:scale:bayes': {
+    verified: [
+      {
+        citation:
+          'Pfadt, van den Bergh, Sijtsma, Moshagen & Wagenmakers (2022), Multivariate Behavioral Research 57(4), Appendix D: strel(cavalini) with set.seed(1234); posterior means of α .7774, λ2 .7843, glb .8473 and ω .7803 to 5e-4, their 95% credible limits to 1e-3 (ω 2e-3: Bayesrel 0.8’s factor-model sampler differs from the paper’s 0.7), with the exact glb of each posterior draw (added 2026-12-25)',
+        test: 'src/rengine/pfadt2022.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Bayesrel 0.8 computes the glb of each draw with psych::glb.fa, which overestimates it (posterior mean about .865 against the paper’s .847 here); the card’s “psych’s estimate” choice reproduces that, “Exact” the paper.',
+  },
   'meta:measure:PLO': {
     verified: [
       {
@@ -3487,9 +3498,14 @@ export const VERIFIED: Record<string, Tick> = {
           'Raykov & Marcoulides (2006), A First Course in SEM, 2nd ed., ch. 4 EQS output: Cronbach’s α .835 of the eight items (from 250 cases built to have the printed covariance matrix exactly; α depends on that matrix alone) (added 2026-12-21)',
         test: 'src/examples/raykov2006.webr.test.ts',
       },
+      {
+        citation:
+          'Pfadt, van den Bergh, Sijtsma, Moshagen & Wagenmakers (2022), Multivariate Behavioral Research 57(4), Appendix D: the Cavalini (1992) eight items, n = 828; frequentist α .7783201 and the exact glb .8448238 of the covariance matrix, both to 6e-8 (added 2026-12-25)',
+        test: 'src/rengine/pfadt2022.webr.test.ts',
+      },
     ],
     alternatives:
-      'ω and the glb are not checked against a book: EQS’s “GLB for an optimal short scale” is a different quantity.',
+      'ω is not checked against a book (EQS’s “GLB for an optimal short scale” is a different quantity). The glb is exact by default (the largest error variances that leave the covariance matrix positive semidefinite, solved by an interior-point method and checked against psych::glb.algebraic with Rcsdp to 3e-8 over 300 random matrices); psych’s factor-analytic glb.fa of the correlation matrix, which saved cards keep, can exceed it: .8656 for the Cavalini data.',
   },
   'model:cbsem:eqsIc': {
     verified: [

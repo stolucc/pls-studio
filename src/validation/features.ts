@@ -1078,6 +1078,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/pfadt2022': {
+    title:
+      'Pfadt et al. (2022), Appendix D: scale reliability of the Cavalini data, frequentist (α, exact glb) and Bayesian (α, λ2, ω, glb with credible intervals; Bayesrel)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['psych', 'Bayesrel'],
+    sources: [
+      {
+        label: 'Pfadt et al. (2022), Appendix D',
+        url: 'https://doi.org/10.1080/00273171.2021.1891855',
+      },
+    ],
+  },
   'rengine/stijnen2010': {
     title:
       'Stijnen, Hamza & Özdemir (2010), Table II: random-effects meta-analysis of logit proportions (normal-normal model, REML) in each arm of 18 catheter trials, back-transformed (metafor)',
