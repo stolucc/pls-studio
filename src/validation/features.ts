@@ -1777,6 +1777,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'engine/fleishmanValeMaurelli': {
+    title:
+      'Non-normal data generation against Fleishman (1978), Table 1, and Vale & Maurelli’s (1983) numerical example',
+    method: 'Built-in engine',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label: 'Fleishman (1978), Psychometrika 43(4), 521–532: Table 1 (power method weights)',
+        url: 'https://dx.doi.org/10.1007/BF02293811',
+      },
+      {
+        label:
+          'Vale & Maurelli (1983), Psychometrika 48(3), 465–471: the numerical example, Tables 1–3',
+        url: 'https://dx.doi.org/10.1007/BF02293687',
+      },
+    ],
+  },
   'engine/preacherSelig': {
     title: 'Monte Carlo CIs of indirect effects against Preacher & Selig (2012)',
     method: 'Built-in engine',

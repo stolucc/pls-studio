@@ -13,6 +13,7 @@
     "src/engine/studentized.test.ts",
     "src/engine/bootstrapOptions.test.ts",
     "src/engine/nonnormal.test.ts",
+    "src/engine/fleishmanValeMaurelli.test.ts",
     "src/engine/stats.test.ts",
     "src/engine/quadratic.test.ts",
     "src/engine/miivVariance.test.ts",

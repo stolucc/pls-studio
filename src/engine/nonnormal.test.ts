@@ -26,9 +26,9 @@ describe('Fleishman coefficients vs high-precision R solutions', () => {
     expect(f.c).toBeCloseTo(c, 9);
     expect(f.d).toBeCloseTo(d, 9);
   });
-  it('matches Fleishman’s (1978) table for skewness 2, kurtosis 7', () => {
+  it('skewness 2, kurtosis 7 (beyond Fleishman’s Table 1, which stops at skewness 1.75)', () => {
     const f = fleishman(2, 7);
-    // The published table has six decimals.
+    // the values usually quoted for this case, to six decimals
     expect(f.b).toBeCloseTo(0.761585, 5);
     expect(f.c).toBeCloseTo(0.260022, 5);
     expect(f.d).toBeCloseTo(0.053072, 5);

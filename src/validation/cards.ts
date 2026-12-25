@@ -2253,7 +2253,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/mc'],
     note: 'R and built-in simulations agree within Monte Carlo error.',
   },
-  'builtin:nonnormal': { title: 'Non-normal data (Vale–Maurelli)', features: ['engine/nonnormal'] },
+  'builtin:nonnormal': {
+    title: 'Non-normal data (Vale–Maurelli)',
+    features: ['engine/nonnormal', 'engine/fleishmanValeMaurelli'],
+  },
   'builtin:stats': {
     title: 'Distributions (t, χ²)',
     features: ['engine/stats', 'engine/statsTables'],

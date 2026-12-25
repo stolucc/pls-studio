@@ -2794,6 +2794,22 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The built-in engine uses the SEM conventions (ML standard errors, the normal critical value), which put the boundaries slightly further apart than PROCESS’s regression ones (OLS standard errors, t on n − k df); for observed variables the regression-based conditional process card gives Hayes’s.',
   },
+  'builtin:nonnormal': {
+    verified: [
+      {
+        citation:
+          'Fleishman (1978), Psychometrika 43, Table 1: the power method weights b, c, d of all 106 rows that satisfy Fleishman’s own moment equations, to 1e-8 (the row skewness 1.75, kurtosis 3.75, whose printed weights give kurtosis 3.7499995, to 1e-6)',
+        test: 'src/engine/fleishmanValeMaurelli.test.ts',
+      },
+      {
+        citation:
+          'Vale & Maurelli (1983), Psychometrika 48, the numerical example: the three word-analogy tests’ power constants (Table 2, e.g. easy a .1148, b 1.0899, c −.1148, d −.0357) and intermediate correlations .8279, .6802, .7212 (Table 3), to 4 decimals',
+        test: 'src/engine/fleishmanValeMaurelli.test.ts',
+      },
+    ],
+    alternatives:
+      'Vale & Maurelli’s method controls skewness, kurtosis and correlations, not the whole distribution: other generators with the same moments (e.g. Headrick’s fifth-order polynomials, or copulas) give different shapes.',
+  },
   'glmm:binomial': {
     verified: [
       {
