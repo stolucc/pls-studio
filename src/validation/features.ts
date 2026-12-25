@@ -1078,6 +1078,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/svetina2020': {
+    title:
+      'Svetina, Rutkowski & Rutkowski (2020), Table 3: invariance of four ordinal TIMSS bullying items across three countries (WLSMV, delta, Wu & Estabrook steps; lavaan/semTools against Mplus 7.2)',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Svetina, Rutkowski & Rutkowski (2020), Structural Equation Modeling 27(1), 111–130: Table 3 (Mplus 7.2) and the authors’ Mplus outputs',
+        url: 'https://doi.org/10.1080/10705511.2019.1602776',
+      },
+    ],
+  },
   'rengine/pfadt2022': {
     title:
       'Pfadt et al. (2022), Appendix D: scale reliability of the Cavalini data, frequentist (α, exact glb) and Bayesian (α, λ2, ω, glb with credible intervals; Bayesrel)',
