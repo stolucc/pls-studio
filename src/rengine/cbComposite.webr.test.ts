@@ -121,6 +121,51 @@ describe('composites in CB-SEM (lavaan)', () => {
     expect(script).toContain('visual <~ 1*x1 + x2 + x3');
   }, 600_000);
 
+  it('a composite of common factors (one-step approach): equals the direct lavaan call', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'lavaan', name: 'HolzingerSwineford1939', na: [] },
+      'lavaan',
+    );
+    const data: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const hoc: ModelState = {
+      constructs: [
+        C('visual', ['x1', 'x2', 'x3']),
+        C('textual', ['x4', 'x5', 'x6']),
+        C('speed', ['x7', 'x8', 'x9']),
+        { ...C('ability', [], 'composite'), components: ['visual', 'textual'] },
+      ],
+      paths: [{ id: 'p1', from: 'ability', to: 'speed' }],
+      moderations: [],
+      correlations: [],
+    };
+    const r = await estimateCbLavaan(data, toSpec(hoc), 'casewise', 'ML');
+    const want = ref.hoc;
+    for (const x of ['visual', 'textual']) {
+      // its weights, reported as a composite's (<~), the first fixed at 1 for its scale
+      const w = r.estimates.find((e) => e.op === '<~' && e.lhs === 'ability' && e.rhs === x)!;
+      expect(w.kind).toBe(x === 'visual' ? 'fixed-weight' : 'weight');
+      expect(w.est).toBeCloseTo(want.weights[x], 6);
+      expect(w.std).toBeCloseTo(want.weightStd[x], 6);
+      if (x !== 'visual') expect(w.se!).toBeCloseTo(want.weightSe[x], 6);
+    }
+    // the weights are not structural paths
+    expect(r.estimates.some((e) => e.op === '~' && e.lhs === 'ability')).toBe(false);
+    const p = r.estimates.find((e) => e.op === '~' && e.lhs === 'speed' && e.rhs === 'ability')!;
+    expect(p.est).toBeCloseTo(want.path, 6);
+    expect(p.se!).toBeCloseTo(want.pathSe, 6);
+    expect(p.std).toBeCloseTo(want.pathStd, 6);
+    expect(r.fit.chisq).toBeCloseTo(want.chisq, 4);
+    expect(r.fit.df).toBe(want.df);
+    expect(r.fit.cfi).toBeCloseTo(want.cfi, 6);
+    const script = await cbScriptLavaan(data, toSpec(hoc), 'casewise', 'ML');
+    expect(script).toContain('ability ~ 1*visual + textual');
+    expect(script).toContain('ability ~~ 0*ability');
+  }, 600_000);
+
   it('refuses composites in multiple-group models (R-side guard)', async () => {
     const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
       'ps_dataset',

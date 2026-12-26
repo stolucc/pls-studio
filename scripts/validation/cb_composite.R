@@ -40,7 +40,34 @@ fm <- pick(fiml, dm)
 S <- lavInspect(fiml, "cov.ov")[c("x1", "x2", "x3"), c("x1", "x2", "x3")]
 wv <- unlist(fm$weights)
 fm$loadings <- as.list(setNames(as.vector(S %*% wv) / sqrt(diag(S) * as.numeric(t(wv) %*% S %*% wv)), c("x1", "x2", "x3")))
-write(toJSON(list(lavaan = as.character(packageVersion("lavaan")), ml = ml, fiml = fm, missing = list(x2 = seq(1, 301, 10), x5 = seq(5, 301, 12))),
+# A composite of common factors (Yu, Schuberth & Henseler 2023: the one-step approach, the same estimates and fit as
+# the Henseler-Ogasawara specifications): ability, a composite of the visual and textual factors, predicts speed.
+hoc_model <- paste(
+  "visual =~ 1*x1 + x2 + x3",
+  "textual =~ 1*x4 + x5 + x6",
+  "speed =~ 1*x7 + x8 + x9",
+  "ability =~ 0",
+  "ability ~ 1*visual + textual",
+  "ability ~~ 0*ability",
+  "speed ~ ability",
+  sep = "\n"
+)
+hf <- sem(hoc_model, d)
+hpe <- parameterEstimates(hf, standardized = TRUE)
+hw <- hpe[hpe$op == "~" & hpe$lhs == "ability", ]
+hp <- hpe[hpe$op == "~" & hpe$lhs == "speed", ]
+hoc <- list(
+  weights = setNames(as.list(hw$est), hw$rhs),
+  weightSe = setNames(as.list(hw$se), hw$rhs),
+  weightStd = setNames(as.list(hw$std.all), hw$rhs),
+  path = hp$est,
+  pathSe = hp$se,
+  pathStd = hp$std.all,
+  chisq = unname(fitMeasures(hf, "chisq")),
+  df = unname(fitMeasures(hf, "df")),
+  cfi = unname(fitMeasures(hf, "cfi"))
+)
+write(toJSON(list(lavaan = as.character(packageVersion("lavaan")), ml = ml, fiml = fm, hoc = hoc, missing = list(x2 = seq(1, 301, 10), x5 = seq(5, 301, 12))),
   auto_unbox = TRUE, digits = NA, pretty = TRUE
 ), "src/engine/__fixtures__/cb_composite.json")
 cat("written\n")
