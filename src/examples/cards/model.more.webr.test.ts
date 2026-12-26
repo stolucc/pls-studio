@@ -52,23 +52,26 @@ slowIt(
   async () => {
     const source = {
       label:
-        'The Monte Carlo SD of the estimates (the precision the bootstrap estimates); outside the card at N = 100: cSEM 1.15, seminr 1.14, matrixpls 1.14, plspm 1.24, sum scores 1.02',
+        'The Monte Carlo SD of the estimates (the precision the bootstrap estimates); outside the card at N = 100: cSEM, 3,000 samples (scripts/validation/pls_bootstrap_se.R), A → C 1.14, B → C 1.07; 200 samples, A → C: cSEM 1.15, seminr 1.14, matrixpls 1.14, plspm 1.24, sum scores 1.02',
       level: 'recovery',
     } as const;
     const run = await mcCardRun('pls-bootstrap-se', true, [100, 500]);
     against(source);
     const ratio = (key: string, n: number) => run.row('PLS', key, n).seRatio!;
-    // against cSEM's 1.15 outside the card (200 samples; the card 500): the SD of k estimates has relative Monte
-    // Carlo SE 1/√(2(k − 1)), so the two ratios differ by familyZ(2) (2.24) SEs of 1.15·√(1/398 + 1/998) at most
-    // (mcTolerance.ts). The earlier 1.2 ± .08 was this card's own figure at the old random numbers.
-    near(
-      'A → C at N = 100',
-      ratio('path:A:C', 100),
-      1.15,
-      familyZ(2) * 1.15 * Math.sqrt(1 / 398 + 1 / 998),
-    );
+    // Against an independent run outside the card (cSEM, the same population, 3,000 samples of 100, 300 bootstrap
+    // samples each; bootstrap 95% intervals over those samples): A → C 1.140 [1.100, 1.183], B → C 1.068 [1.035,
+    // 1.101], their difference .072 [.019, .124]. The card's own Monte Carlo SD, measured over 15 seeds of its code
+    // (2026 to 2040, desktop R), is .044 for A → C and .056 for B → C: its 500 samples cannot order the two paths
+    // (the order reverses in 3 of the 15 seeds, at 2026 among them), so the order is the independent run's finding,
+    // and the card's ratios are compared with that run within familyZ(3) SDs of the two Monte Carlo errors.
+    const z = familyZ(3);
+    near('A → C at N = 100', ratio('path:A:C', 100), 1.14, z * Math.hypot(0.044, 0.0213), {
+      monteCarlo: true,
+    });
+    near('B → C at N = 100', ratio('path:B:C', 100), 1.068, z * Math.hypot(0.056, 0.0168), {
+      monteCarlo: true,
+    });
     expect(ratio('path:A:C', 500), 'smaller at N = 500').toBeLessThan(ratio('path:A:C', 100));
-    expect(ratio('path:A:C', 100), 'the weaker path more').toBeGreaterThan(ratio('path:B:C', 100));
     near('coverage of A → C at N = 100', run.row('PLS', 'path:A:C', 100).coverage!, 0.94, 0.03);
   },
   3_600_000,

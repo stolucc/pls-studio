@@ -167,13 +167,15 @@ export function dumpMcRows(id: string, design: McDesign, rows: ReturnType<typeof
   );
 }
 
-export async function mcCardRun(id: string, boot = false, sizes?: number[]) {
+export async function mcCardRun(id: string, boot = false, sizes?: number[], seed?: number) {
   const { options } = await open(id, 'Simulation', ['cSEM', 'lavaan']);
   const card = options as McDesign;
   const design: McDesign = {
     ...card,
     bootSamples: boot ? card.bootSamples : 0,
     sampleSizes: sizes ?? card.sampleSizes,
+    // another seed than the card's: how far its figures move with the random numbers
+    ...(seed === undefined ? {} : { seed }),
   };
   const parts = await runMcChunks(design);
   const rows = summariseMc(design, parts);
