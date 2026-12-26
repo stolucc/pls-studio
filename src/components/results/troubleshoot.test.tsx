@@ -8,6 +8,7 @@ import type { Dataset } from '../../engine/types';
 import type { Construct } from '../../model/project';
 import { useStore } from '../../store';
 import { ResultsPanel } from '../ResultsPanel';
+import { tryRemedy } from './Troubleshoot';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,6 +75,21 @@ describe('the Troubleshoot tab', () => {
       quiet.querySelector('[data-testid="trouble-missing"], [data-testid="trouble-coverage"]'),
     ).not.toBeNull();
     unmount();
+  });
+
+  it('rescales every indicator at once: a computed column each, and the model measured by them', () => {
+    useStore.setState({ dataInfo: { fileName: 'x.csv', rows: 200, missingCells: 0, excluded: [] } });
+    tryRemedy({
+      remedy: { kind: 'rescale-all', variables: ['x1', 'x2'], divisor: 10 },
+      label: 'Rescale the indicators ÷10',
+      detail: '',
+    });
+    const s = useStore.getState();
+    expect(s.data!.names).toEqual(['x1', 'x2', 'x3', 'x1_div10', 'x2_div10']);
+    const x1 = s.data!.cols[0],
+      x1d = s.data!.cols[3];
+    expect(x1d[5]).toBeCloseTo(x1[5] / 10, 12);
+    expect(s.model.constructs[0].indicators).toEqual(['x1_div10', 'x2_div10', 'x3']);
   });
 
   it('is not offered for PLS-SEM', () => {

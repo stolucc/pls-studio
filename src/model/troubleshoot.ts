@@ -39,6 +39,7 @@ export interface TroubleCheck {
 /** A change to the model, the settings or the data that may help the estimation converge. */
 export type Remedy =
   | { kind: 'rescale'; variable: string; divisor: number; name: string }
+  | { kind: 'rescale-all'; variables: string[]; divisor: number }
   | { kind: 'drop-indicator'; constructId: string; indicator: string }
   | { kind: 'start-simple' }
   | { kind: 'optimizer' }
@@ -60,6 +61,12 @@ type TroubleSettings = Settings;
 
 /** Variances further apart than this slow lavaan down; from this ratio lavaan itself warns. */
 export const VARIANCE_RATIO = { check: 10, problem: 1000 };
+/**
+ * The median indicator variance from which the variables count as on a large scale. On Yu, Schuberth & Henseler's
+ * (2023) service-quality items, recoded 0 to 100 (variances 268 to 562), lavaan reported convergence at χ² 967.6
+ * where the minimum is 963.4 (reached with the items divided by any of 2 to 100).
+ */
+export const LARGE_VARIANCE = 100;
 /** The smallest eigenvalue of the indicators' correlation matrix below which it counts as singular. */
 const SINGULAR = 1e-8;
 /** Correlations at or above this count as near-duplicate indicators, from the second as duplicates. */
@@ -258,6 +265,38 @@ function scaleCheck(s: Summary): TroubleCheck {
       status === 'clear'
         ? undefined
         : 'Rescale the variables with the largest variances (divide by 10, 100, …: a linear transformation changes no standardised estimate and no fit index) on the Data tab.',
+    sources,
+  };
+}
+
+/** The indicators' common scale: variances in the hundreds or more, all of them, which no ratio reveals. */
+function largeScaleCheck(s: Summary): TroubleCheck {
+  const sources = ['Kline (2016)'];
+  const v = s.variances.filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
+  if (!v.length)
+    return {
+      id: 'large-scale',
+      title: 'Variables on a large scale',
+      status: 'skipped',
+      finding: 'No indicator with a variance.',
+      sources,
+    };
+  const median = v[Math.floor(v.length / 2)];
+  const large = s.names.filter((_, i) => s.variances[i] >= LARGE_VARIANCE);
+  const status = median >= LARGE_VARIANCE ? 'check' : 'clear';
+  return {
+    id: 'large-scale',
+    title: 'Variables on a large scale',
+    status,
+    finding:
+      status === 'clear'
+        ? `The indicators’ median variance is ${fmt(median, 3)}.`
+        : `The indicators’ median variance is ${fmt(median, 1)} (${large.length} of ${s.names.length} at ${LARGE_VARIANCE} or more). On such a scale lavaan can report convergence before it reaches the minimum: on items recoded 0 to 100 (variances 268 to 562) it stopped at χ² 967.6, where the minimum, reached with the items divided by 10, is 963.4.`,
+    variables: status === 'clear' ? undefined : large,
+    advice:
+      status === 'clear'
+        ? undefined
+        : 'Divide the indicators by a power of ten (a linear transformation: at the minimum no standardised estimate and no fit index changes) and calculate again; if χ² goes down, the first solution had stopped early.',
     sources,
   };
 }
@@ -648,6 +687,7 @@ export function troubleshoot(
   return withRemedies(model, data, settings, s, [
     ...spec,
     scaleCheck(s),
+    largeScaleCheck(s),
     constantCheck(s, data),
     collinearityCheck(s),
     sampleSizeCheck(model, s, settings),
@@ -778,6 +818,28 @@ function withRemedies(
         });
         return add(c, out);
       }
+      case 'large-scale': {
+        if (!s.raw && !data.moments) return c;
+        // (every indicator in the model that is a column, by one power of ten that brings the median variance near 1)
+        const ok = s.variances.filter((x) => x > 0).sort((a, b) => a - b);
+        const divisor = rescaleDivisor(ok[Math.floor(ok.length / 2)], 1);
+        const variables = s.names.filter(
+          (v, i) =>
+            s.variances[i] > 0 &&
+            constructOf(model, v) &&
+            !data.names.includes(`${v}_div${divisor}`),
+        );
+        if (!divisor || !variables.length) return c;
+        return add(c, [
+          {
+            remedy: { kind: 'rescale-all', variables, divisor },
+            label: `Rescale the indicators ÷${divisor}`,
+            detail: s.raw
+              ? `Adds a computed column v_div${divisor} = v / ${divisor} for each of the ${variables.length} indicators (Data tab) and measures the constructs by them instead.`
+              : `Adds v_div${divisor} = v / ${divisor} for each of the ${variables.length} indicators to the covariance matrix${data.moments?.nacov ? ' and its NACOV' : ''} and measures the constructs by them instead.`,
+          },
+        ]);
+      }
       case 'collinearity': {
         const out: RemedyOption[] = [];
         // (of each duplicated pair, the second indicator)
@@ -890,8 +952,11 @@ export function swapRescaled(model: ModelState, from: string, to: string): Model
 }
 
 /** A remedy applied to the model and settings (rescaling, which adds a column, is applied by the caller with the data). */
+/** The remedies that change only the model and settings (rescaling adds columns to the data as well). */
+export type ModelRemedy = Exclude<Remedy, { kind: 'rescale' } | { kind: 'rescale-all' }>;
+
 export function applyRemedy(
-  remedy: Exclude<Remedy, { kind: 'rescale' }>,
+  remedy: ModelRemedy,
   model: ModelState,
 ): { model: ModelState; settings?: Partial<Settings> } {
   switch (remedy.kind) {

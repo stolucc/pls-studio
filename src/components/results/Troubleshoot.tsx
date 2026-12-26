@@ -53,24 +53,34 @@ export function useTroubleshoot(
 export function tryRemedy(option: RemedyOption) {
   const s = useStore.getState();
   const r = option.remedy;
-  if (r.kind === 'rescale') {
+  if (r.kind === 'rescale' || r.kind === 'rescale-all') {
     if (!s.data || !s.dataInfo) return;
+    const jobs =
+      r.kind === 'rescale'
+        ? [{ variable: r.variable, name: r.name }]
+        : r.variables.map((v) => ({ variable: v, name: `${v}_div${r.divisor}` }));
     try {
-      // (a covariance matrix: the variable rescaled in place, under its new name)
-      if (!s.data.cols.length && s.data.moments) {
-        s.setData(rescaleMoments(s.data, r.variable, r.divisor, r.name), s.dataInfo);
-      } else {
-        // (over every case, as the Compute dialog: the filter applies afterwards)
-        const next = transformData(s.data, s.dataInfo, (d, i) =>
-          computeColumn(d, i, r.name, `\`${r.variable}\` / ${r.divisor}`),
-        );
-        s.setData(next.data, next.info);
+      let data = s.data,
+        info = s.dataInfo;
+      for (const j of jobs) {
+        // (a covariance matrix: the variable rescaled in place, under its new name)
+        if (!data.cols.length && data.moments) {
+          data = rescaleMoments(data, j.variable, r.divisor, j.name);
+        } else {
+          // (over every case, as the Compute dialog: the filter applies afterwards)
+          const next = transformData(data, info, (d, i) =>
+            computeColumn(d, i, j.name, `\`${j.variable}\` / ${r.divisor}`),
+          );
+          data = next.data;
+          info = next.info;
+        }
       }
+      s.setData(data, info);
     } catch (e) {
       s.toast('error', (e as Error).message);
       return;
     }
-    s.commit((m) => swapRescaled(m, r.variable, r.name));
+    s.commit((m) => jobs.reduce((acc, j) => swapRescaled(acc, j.variable, j.name), m));
   } else {
     const out = applyRemedy(r, s.model);
     if (out.settings) s.commitWithSettings(() => out.model, out.settings);

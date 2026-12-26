@@ -2208,8 +2208,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },
   'model:cbsem:composites:ofFactors': {
     title: 'A composite of common factors in CB-SEM (one-step approach)',
-    features: ['rengine/cbComposite::a composite of common factors'],
-    note: 'Yu, Schuberth & Henseler (2023), Table 2 (service quality, a composite of five factors) is the published example; the public SQ.xlsx gives the same 216 df but χ² 967.6 against the printed 1035.0, so the paper’s data differ from the file (download list row 43). Checked against the direct lavaan call meanwhile.',
+    features: [
+      'rengine/cbComposite::a composite of common factors',
+      'rengine/cbComposite::Yu et al. (2023) service quality',
+    ],
+    note: 'Yu, Schuberth & Henseler (2023), Table 2 (service quality, a composite of five factors) is the published example, with its data and code (Data S1). Its χ² 1035.049 is not the minimum for those data: the one-step approach here and the paper’s own refined H–O code both reach 963.359 (216 df, CFI .907, SRMR .059, SQ → SAT .911) on the 6-point scale or the items divided by 2 to 100; on the 0–100 file lavaan stops early (967.635 and 965.029, reported as converged). So the entry is checked against the direct lavaan call and the minimum, not ticked against the printed table.',
   },
   'model:cbsem:tech4': { title: 'Implied latent moments (TECH4)', features: ['rengine/tech4'] },
   'model:cbsem:reliability': {
