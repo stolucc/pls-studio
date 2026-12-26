@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
+import { proportionTolerance } from './mcTolerance';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -70,7 +71,17 @@ slowIt(
       [1000, 0.06],
     ] as const) {
       near(`close: HTMT.90 at N = ${n}, about half`, fail(close, 'htmt90:A:B', n), 0.5, tol);
-      expect(fail(close, 'fl:A', n)).toBe(0);
+      // Figure 5 shows Fornell–Larcker's line at 0, which, read by eye, does not tell 0 from one sample in 1,000:
+      // compared within the floored proportion tolerance of mcTolerance.ts (1,000 samples on both sides; 14 comparisons in this test)
+      near(
+        `close: Fornell–Larcker at N = ${n}, never`,
+        fail(close, 'fl:A', n),
+        0,
+        proportionTolerance(0, 1000, 1000, 14),
+        {
+          monteCarlo: true,
+        },
+      );
     }
     expect(fail(close, 'htmt:A:B', 1000)).toBeGreaterThan(0.95);
     expect(fail(close, 'htmtci:A:B', 100)).toBeGreaterThan(0.4);

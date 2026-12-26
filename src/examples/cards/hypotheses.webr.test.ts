@@ -16,7 +16,7 @@ import { rCall, type RPackage } from '../../rengine/bridge';
 import type { HypResult } from '../../rengine/hypotheses';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { exampleModel, exampleSettings, PACKAGE_EXAMPLES, panelPreset } from '../packages';
-import { against, cite, example as exampleCheck, near, same } from '../../validation/record';
+import { against, example as exampleCheck, near, same } from '../../validation/record';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
@@ -113,12 +113,15 @@ it('bain-sesame-latent: the vignette’s three hypotheses on the standardised la
 // printed draws. Across 60 seeds natively (bain 0.2.11) the 95% ranges are H2 fit [2.65, 3.03], BF.u [30.58, 37.28];
 // H3 BF.c [4.70, 6.61]; the printed 2.96, 33.16 and 6.01 lie inside them, and so must the card's values at seed 748.
 it('bain-sesame-latent reproduces Van Lissa et al. (2021), Table 3 (exact for H1, within Monte Carlo error for H2–H3)', async () => {
-  cite({
+  const { run } = await open('bain-sesame-latent', ['lavaan', 'bain'], 748);
+  // against(), not cite(): in an example's test the published source belongs on the example's check (cite() writes
+  // to a feature check, which example tests do not open, so the citation was dropped from the evidence)
+  against({
     label:
       'Van Lissa, Gu, Mulder, Rosseel, Van Zundert & Hoijtink (2021), Teacher’s corner: evaluating informative hypotheses using the Bayes factor in structural equation models, SEM 28(2), Example 2, Table 3',
+    level: 'published',
     url: 'https://doi.org/10.1080/10705511.2020.1745644',
   });
-  const { run } = await open('bain-sesame-latent', ['lavaan', 'bain'], 748);
   const b = (await run()).bain!;
   near('fit (H1)', b.fit[0]!, 69.9, 0.005);
   near('complexity (H1)', b.com[0]!, 0.46, 0.005);

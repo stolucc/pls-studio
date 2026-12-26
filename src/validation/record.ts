@@ -203,6 +203,16 @@ export function recordComparison(
  * its comparisons; it records nothing outside an evidence run.
  */
 export function cite(source: EvidenceSource) {
+  // cite() writes to the test's feature check. An example's test records an example check instead, and a file with
+  // no entry in features.ts records none, so in both the citation was dropped without a word: refuse them.
+  if (current.example)
+    throw new Error(
+      'cite() in an example’s test: give the published source with against({ label, level: "published", url })',
+    );
+  if (!FEATURES[fileName()])
+    throw new Error(
+      `cite(): ${fileName()} has no entry in src/validation/features.ts to record the citation under`,
+    );
   citeCheck(featureCheck(), source);
 }
 

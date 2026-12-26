@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { current, endTest, evidenceFile } from './collector';
 import {
   against,
+  cite,
   citeCheck,
   definitionHash,
   example,
@@ -180,5 +181,16 @@ describe('cite', () => {
 
   it('does nothing outside an evidence run', () => {
     expect(() => citeCheck(null, { label: 'x' })).not.toThrow();
+  });
+
+  it('refuses a citation it would drop: in an example’s test, or in a file without a feature entry', () => {
+    current.example = check();
+    try {
+      expect(() => cite({ label: 'x' })).toThrow(/against\(/);
+    } finally {
+      current.example = null;
+    }
+    // (this file, validation/record, has no entry in features.ts)
+    expect(() => cite({ label: 'x' })).toThrow(/no entry in src\/validation\/features\.ts/);
   });
 });
