@@ -361,6 +361,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
   },
+  'hypotheses:gorica': {
+    verified: [
+      {
+        citation:
+          'Altinisik, Van Lissa, Hoijtink, Oldehinkel & Kuiper (2021), Psychological Methods, Example 3, Tables 11–13 (the real Sesame Street data of Stevens 1999, N = 240): standardised effects .29 / .59 / .18 / .51, loadings .79 … .86, log likelihoods 9.209 / 0.470 / 9.209, penalties 3.186 / 3.185 / 4.000, GORICA −12.047 / 5.429 / −10.419, weights .693 / .000 / .307',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The penalty of an order-restricted hypothesis is a Monte Carlo estimate (H2: 3.186 here, 3.185 printed). The paper fitted lavaan’s sem(), which frees the factors’ residual covariance by default; on the canvas it is drawn (pre ~~ post), otherwise the effects differ in the third decimal (.585 for .586). The data come on the disc of Stevens’s book and are not in this repository (the check runs when they are in .cache/stevens/sesame.csv); bain’s sesamesim is simulated and gives other numbers.',
+  },
   'hypotheses:bain': {
     verified: [
       {

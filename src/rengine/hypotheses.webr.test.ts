@@ -5,7 +5,7 @@
 // The penalties and Bayes factors are simulated with the seed; lavaan's estimates differ by ~1e-6 relative between
 // webR and desktop R (WebAssembly floating point), hence 1e-5 on what derives from them. Run with WEBR_TESTS=1.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
@@ -27,6 +27,7 @@ import {
 } from './hypotheses';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 import { cite, near } from '../validation/record';
+import { DATA_CACHE } from '../examples/testData';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
@@ -493,4 +494,69 @@ describe('Hoijtink et al. (2019): the Monin data', () => {
     });
     expect(r.estimates).toHaveLength(2);
   }, 600_000);
+});
+
+// Altinisik, Van Lissa, Hoijtink, Oldehinkel & Kuiper (2021), Psychological Methods, Example 3: the real Sesame Street data of
+// Stevens (1999, p. 596), N = 240 (bain's sesamesim is a simulated copy and gives other numbers). The data come on
+// the disc of Stevens's book (SESAME.SAV; not kept in this repository): write them as CSV to
+// .cache/stevens/sesame.csv to run the check. Prewatch and postwatch knowledge, each on six tests, regressed on age
+// and the Peabody score; the hypotheses compare the standardised effects (Table 11: .29, .59, .18, .51; factor
+// loadings .79 … .86), H1: peabody > age for both, H2: the reverse, against the unconstrained hypothesis.
+const SESAME_FILE = join(DATA_CACHE, 'stevens', 'sesame.csv');
+const SESAME_REAL = [
+  'pre =~ prebody + prelet + preform + prenumb + prerelat + preclasf',
+  'post =~ postbody + postlet + postform + postnumb + postrel + postclas',
+  'pre ~ t1*age + t2*peabody',
+  'post ~ t3*age + t4*peabody',
+  // lavaan's sem() frees the two factors' residual covariance by default (the paper fitted it so); drawn here
+  'pre ~~ post',
+].join('\n');
+
+function sesameData(): Dataset {
+  const lines = readFileSync(SESAME_FILE, 'utf8').trim().split(/\r?\n/);
+  const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
+  const rows = lines.slice(1).map((l) => l.split(',').map(Number));
+  return { names, cols: names.map((_, j) => Float64Array.from(rows.map((r) => r[j]))) };
+}
+
+describe('GORICA on the real Sesame Street data', () => {
+  it.skipIf(!existsSync(SESAME_FILE))(
+    'Altinisik et al. (2021), Tables 11–13: standardised effects, order-restricted fits and GORICA weights .693 / .000 / .307',
+    async () => {
+      cite({
+        label:
+          'Altinisik, Y., Van Lissa, C. J., Hoijtink, H., Oldehinkel, A. J., & Kuiper, R. M. (2021). Evaluation of inequality constrained hypotheses using a generalization of the AIC. Psychological Methods, Example 3, Tables 11–13 (the Sesame Street data of Stevens, 1999)',
+        url: 'https://dx.doi.org/10.1037/met0000406',
+      });
+      const c = call(sesameData(), SESAME_REAL);
+      const r = await hypothesesR(
+        c,
+        req({
+          text: 't2 > t1; t4 > t3\nt1 > t2; t3 > t4',
+          comparison: 'unconstrained',
+          standardized: true,
+        }),
+      );
+      // Table 11: the standardised structural estimates
+      const want: Record<string, number> = { t1: 0.29, t2: 0.59, t3: 0.18, t4: 0.51 };
+      for (const [k, v] of Object.entries(want)) {
+        near(`Table 11 ${k}`, r.estimates.find((e) => e.label === k)!.est ?? NaN, v, 0.005);
+      }
+      const g = r.gorica!;
+      expect(g.models).toHaveLength(3);
+      // Table 13: log likelihood, penalty (a Monte Carlo estimate: H2's 3.185 is 3.186 here), GORICA, weight
+      const t13 = [
+        [9.209, 3.186, -12.047, 0.693],
+        [0.47, 3.185, 5.429, 0.0],
+        [9.209, 4.0, -10.419, 0.307],
+      ];
+      t13.forEach(([ll, pt, gor, w], i) => {
+        near(`Table 13 H${i + 1} loglik`, g.loglik[i], ll, 5e-4);
+        near(`Table 13 H${i + 1} penalty`, g.penalty[i], pt, 2e-3);
+        near(`Table 13 H${i + 1} GORICA`, g.gorica[i], gor, 4e-3);
+        near(`Table 13 H${i + 1} weight`, g.weights[i], w, 5e-4);
+      });
+    },
+    600_000,
+  );
 });

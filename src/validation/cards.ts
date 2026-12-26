@@ -1339,7 +1339,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'hypotheses:gorica': {
     title: 'GORICA (restriktor::goric)',
     examples: ['restriktor-poldem-gorica'],
-    features: ['rengine/hypotheses::GORICA'],
+    features: ['rengine/hypotheses::GORICA', 'rengine/hypotheses::Altinisik et al. (2021)'],
   },
   'hypotheses:bain': {
     title: 'Bayes factors (bain)',
