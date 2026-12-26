@@ -1203,6 +1203,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/cardKrueger1994': {
+    title:
+      'Card & Krueger (1994): the New Jersey minimum-wage rise, the balanced-sample difference in differences of FTE employment (Table 3, row 4) by two-way fixed effects',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['fixest'],
+    sources: [
+      {
+        label:
+          'Card, D., & Krueger, A. B. (1994). Minimum wages and employment: A case study of the fast-food industry in New Jersey and Pennsylvania. American Economic Review 84(4), 772–793',
+        url: 'https://www.jstor.org/stable/2118030',
+      },
+    ],
+  },
   'rengine/mulderHamaker2021': {
     title:
       'Mulder & Hamaker (2021): the basic RI-CLPM, time-invariant predictors and outcomes (Extension 1), multiple groups (Extension 2) and several indicators per wave with measurement invariance over time (Extension 3)',

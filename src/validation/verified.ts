@@ -3024,6 +3024,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Kenward–Roger (pbkrtest), Satterthwaite or asymptotic df; post hoc comparisons with Tukey, Bonferroni, Holm, Scheffé or no adjustment; deviation, simple, Helmert, polynomial or custom contrasts; simple effects. Categorical predictors go with interaction terms and further cluster levels (lme4), not with several outcomes, uncorrelated slopes, robust standard errors or Wald tests of the variances (nlme or the sandwich fit).',
   },
+  'did:twfe': {
+    verified: [
+      {
+        citation:
+          'Card & Krueger (1994), American Economic Review 84(4), 772–793, Table 3 row 4, on the authors’ public data (public.dat; 384 stores with FTE employment in both waves): the difference in differences 2.75 (standard error 1.34) as the two-way fixed effects coefficient with its standard error clustered by store',
+        test: 'src/rengine/cardKrueger1994.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The clustered standard error (1.338) equals the paper’s two-sample one to the printed 2 decimals; the ordinary (i.i.d.) one would be 1.15. Sheet number 407 is used by two stores in the public file: as the unit it would give them one shared effect (2.76).',
+  },
   'did:staggered': {
     verified: [
       {

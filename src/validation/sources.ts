@@ -105,6 +105,7 @@ export const SOURCE_LINKS: SourceLink[] = [
   { match: /^Vale & Maurelli \(1983\)/, doi: '10.1007/BF02293687' },
   { match: /^Asparouhov & Muthén \(2014\)/, doi: '10.1080/10705511.2014.919210' },
   { match: /^Callaway & Sant’Anna \(2021\)/, doi: '10.1016/j.jeconom.2020.12.001' },
+  { match: /^Card & Krueger \(1994\)/, url: 'https://www.jstor.org/stable/2118030' },
   { match: /^Lenth \(2016\)/, doi: '10.18637/jss.v069.i01' },
   {
     match: /^Wagenmakers, Love, Marsman, Jamil, Ly et al. \(2018\)/,

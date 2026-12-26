@@ -675,7 +675,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   did: {},
   'did:twfe': {
     title: 'Two-way fixed effects, event study (fixest)',
-    features: ['rengine/did::two-way fixed effects'],
+    features: [
+      'rengine/did::two-way fixed effects',
+      'rengine/cardKrueger1994::Card & Krueger (1994)',
+    ],
   },
   'did:staggered': {
     title: 'Staggered adoption (Callaway & Sant’Anna, did)',
