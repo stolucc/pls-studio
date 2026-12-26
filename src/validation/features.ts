@@ -1133,6 +1133,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/zhou1999': {
+    title:
+      'Zhou, Brizendine & Pritz (1999), Table IV: the weighted average of 14 studies’ success rates, raw proportions weighted by sample size without zero-cell correction (metafor)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566: Table IV, weighted average (hyperdynamic therapy, 14 studies)',
+        url: 'https://doi.org/10.1002/(SICI)1097-0258(19990315)18:5<557::AID-SIM53>3.0.CO;2-F',
+      },
+    ],
+  },
   'rengine/christensenClm': {
     title:
       'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',

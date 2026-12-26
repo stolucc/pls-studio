@@ -924,7 +924,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:PR': {
     title: 'Proportions (raw)',
-    features: ['rengine/meta::proportions, logit and raw'],
+    features: ['rengine/meta::proportions, logit and raw', 'rengine/zhou1999'],
+  },
+  'meta:weights:n': {
+    title: 'Sample-size weights (Zhou et al.’s weighted average)',
+    features: ['rengine/zhou1999'],
+  },
+  'meta:zerocells:none': {
+    title: 'No correction for zero cells',
+    features: ['rengine/zhou1999'],
   },
   'meta:method:FE': {
     title: 'Equal-effects (fixed-effect) model',

@@ -67,6 +67,14 @@ describe('the Meta-analysis card', () => {
     expect(meta.parseOptions({ smdVariance: 'LS2' })).toMatchObject({ smdVariance: 'LS2' });
     expect(meta.parseOptions({ smdVariance: 'UB' })).toMatchObject({ smdVariance: 'LS' });
     expect(meta.parseOptions({})).toMatchObject({ smdVariance: 'LS' });
+    expect(meta.parseOptions({ weighting: 'n', zeroCells: 'none' })).toMatchObject({
+      weighting: 'n',
+      zeroCells: 'none',
+    });
+    expect(meta.parseOptions({ weighting: 'sqrt', zeroCells: 'one' })).toMatchObject({
+      weighting: 'inverse',
+      zeroCells: 'half',
+    });
     expect(meta.parseOptions({ predictionInterval: 'riley' })).toMatchObject({
       predictionInterval: 'riley',
     });
@@ -153,6 +161,25 @@ describe('the Meta-analysis card', () => {
     expect(meta.summary({ ...rr, moderators: ['ablat'], cluster: 'study' })).toBe(
       'Log risk ratio · random effects (REML) · moderators: ablat · three-level by study',
     );
+  });
+
+  it('sends sample-size weights and the zero-cell correction only where they apply', () => {
+    const counts = metaRequest(data, metaInput({ ...rr, zeroCells: 'none', weighting: 'n' }, ctx));
+    // risk ratios: counts, so the correction travels; no sample sizes, so no weights
+    expect(counts).toMatchObject({ zeroCells: 'none', bias: true });
+    expect(counts).not.toHaveProperty('weighting');
+    expect(metaRequest(data, metaInput(rr, ctx))).not.toHaveProperty('zeroCells');
+    const pr: MetaOptions = { ...rr, measure: 'PR', columns: { xi: 'tpos', ni: 'tneg' } };
+    // proportions weighted by sample size: the bias tests (inverse-variance weights) are not sent
+    const weighted = metaRequest(data, metaInput({ ...pr, weighting: 'n' }, ctx));
+    expect(weighted).toMatchObject({ weighting: 'n', bias: false });
+    expect(weighted).not.toHaveProperty('eggerModel');
+    expect(metaRequest(data, metaInput(pr, ctx))).toMatchObject({ bias: true });
+    expect(metaRequest(data, metaInput(pr, ctx))).not.toHaveProperty('weighting');
+    // three levels: no sample-size weights
+    expect(
+      metaRequest(data, metaInput({ ...pr, weighting: 'n', cluster: 'study' }, ctx)),
+    ).not.toHaveProperty('weighting');
   });
 
   it('sends the roles of the measure, the labels as text and the implied back-transformation', () => {

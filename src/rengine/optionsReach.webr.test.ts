@@ -1434,6 +1434,28 @@ describe('every card option reaches R', () => {
       sjQp.heterogeneity.tau2!,
       6,
     );
+    // proportions (Zhou et al. 1999): sample-size weights, and no correction for the study with 12 of 12
+    const pz: Dataset = {
+      names: ['xi', 'ni'],
+      cols: [
+        Float64Array.from([16, 10, 4, 43, 10, 25, 13, 12, 22, 4, 5, 18, 58, 6]),
+        Float64Array.from([17, 12, 8, 58, 10, 42, 14, 12, 41, 5, 6, 23, 68, 10]),
+      ],
+    };
+    const prBase: MetaInput = { ...base, measure: 'PR', columns: { xi: 'xi', ni: 'ni' } };
+    const prInverse = await metaR(pz, prBase);
+    const prN = await metaR(pz, { ...prBase, weighting: 'n' });
+    expect(prN.weighting).toBe('n');
+    expect(prN.pooled!.est, 'sample-size weights move the estimate').not.toBeCloseTo(
+      prInverse.pooled!.est,
+      6,
+    );
+    const prRaw = await metaR(pz, { ...prBase, weighting: 'n', zeroCells: 'none' });
+    expect(prRaw.zeroCells).toBe('none');
+    expect(prRaw.pooled!.est, 'no zero-cell correction moves the estimate').not.toBeCloseTo(
+      prN.pooled!.est,
+      6,
+    );
     // other estimators: the card hides the choice and the bridge does not send it
     const notSj = await metaR(d, { ...base, sjStart: 'HE' });
     expect(notSj.sjStart ?? null, 'no SJ start without SJ').toBeNull();

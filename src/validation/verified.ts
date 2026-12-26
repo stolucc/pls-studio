@@ -2877,6 +2877,35 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Bayesrel 0.8 computes the glb of each draw with psych::glb.fa, which overestimates it (posterior mean about .865 against the paper’s .847 here); the card’s “psych’s estimate” choice reproduces that, “Exact” the paper.',
   },
+  'meta:measure:PR': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper truncates the estimate (.7546 printed .754) and prints the upper limit as .800 (.754 + 1.96 × .0224 = .798). Its GEE and CIHM estimates (.774, .775) are other models the card does not fit. With inverse-variance weights the study with 12 of 12 has a sampling variance of 0: the equal-effects model then stops with a message, and random-effects models fit without Q, I² or their intervals.',
+  },
+  'meta:weights:n': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+  },
+  'meta:zerocells:none': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8; with metafor’s ½ correction instead the average is .7518 (.0226)',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+  },
   'meta:measure:PLO': {
     verified: [
       {
