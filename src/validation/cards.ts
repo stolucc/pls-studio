@@ -208,9 +208,25 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Conover’s test after Friedman against PMCMRplus::frdAllPairsConoverTest (scripts/validation/nonparametric.R).',
   },
+  'rmanova:emmeans:univariate': {
+    title:
+      'Marginal means of repeated measures: the univariate error term (pooled, sphericity assumed)',
+    features: ['rengine/tabachnick::univariate error term'],
+  },
+  'rmanova:emmeans:contrastsBy': {
+    title: 'Planned contrasts at each level of another factor (simple contrasts)',
+    features: ['rengine/tabachnick::simple contrasts'],
+  },
+  'rmanova:emmeans:interaction': {
+    title: 'Interaction contrasts (one factor’s contrast crossed with another’s)',
+    features: ['rengine/tabachnick::interaction contrast'],
+  },
   'rmanova:emmeans': {
     title: 'Estimated marginal means of repeated measures (emmeans, multivariate model)',
-    features: ['rengine/emm::marginal means after repeated measures'],
+    features: [
+      'rengine/emm::marginal means after repeated measures',
+      'rengine/tabachnick::simple contrasts',
+    ],
     note: 'Against afex::aov_car with emmeans, afex’s default multivariate model (scripts/validation/emm.R).',
   },
   manova: {

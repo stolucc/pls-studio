@@ -124,7 +124,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   hypmeans: HYPMEANS_MODES,
   apim: APIM_MODES,
   anova: [...EMM_MODES, 'trimmed', 'permutation'],
-  rmanova: ['emmeans'],
+  rmanova: ['emmeans', 'emmeans:univariate', 'emmeans:contrastsBy', 'emmeans:interaction'],
   lmm: ['emmeans', 'waldVariances'],
   // MatchIt's methods (nearest, optimal, full, …) share one code path; weighting is WeightIt's.
   match: [...new Set(MATCH_METHODS.map((m) => (m === 'weighting' ? 'weighting' : 'matchit')))],

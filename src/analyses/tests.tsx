@@ -1568,7 +1568,12 @@ function RmForm({ options: o, set, ctx, disabled }: OptionsProps<RmAnovaOptions>
           </div>
         </>
       )}
-      <EmmFields value={o.emm} factors={rmFactors(o)} set={(emm) => set(withEmm(o, emm))} />
+      <EmmFields
+        value={o.emm}
+        factors={rmFactors(o)}
+        repeated
+        set={(emm) => set(withEmm(o, emm))}
+      />
     </fieldset>
   );
 }

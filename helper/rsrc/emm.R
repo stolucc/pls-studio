@@ -35,7 +35,7 @@ ps_emm_factor <- function(x, factors, what) {
 #' (`levels`: each factor's level names, named by the factor as the user names it). NULL when
 #' no marginal means were asked for. `games`: whether Games-Howell comparisons are possible
 #' (between-subjects factors of a fixed-effects model); `lmer`: whether the fit is a mixed model.
-ps_emm_options <- function(req, levels, games = FALSE, lmer = FALSE) {
+ps_emm_options <- function(req, levels, games = FALSE, lmer = FALSE, rm = FALSE) {
   e <- req$emm
   if (is.null(e)) {
     return(NULL)
@@ -64,6 +64,21 @@ ps_emm_options <- function(req, levels, games = FALSE, lmer = FALSE) {
     if (simple$factor == simple$by) stop("A simple effect needs two different factors.")
   }
   contrasts <- lapply(e$contrasts %||% list(), function(k) ps_emm_contrast(k, levels))
+  cf <- vapply(contrasts, function(k) k$factor, "")
+  if (anyDuplicated(cf)) stop("One planned contrast per factor in the marginal means options.")
+  for (k in contrasts) {
+    if (nzchar(k$with) && !k$with %in% cf) {
+      stop(sprintf("The interaction contrast of %s needs a planned contrast of %s too.", k$factor, k$with))
+    }
+    if (nzchar(k$with) && identical(contrasts[[match(k$with, cf)]]$with, k$factor)) {
+      stop("Give an interaction contrast on one of its two factors only.")
+    }
+  }
+  rm_error <- e$rmError %||% "multivariate"
+  if (!is.character(rm_error) || length(rm_error) != 1 || !rm_error %in% c("multivariate", "univariate")) {
+    stop("Invalid error term of the repeated measures in the marginal means options.")
+  }
+  if (rm_error != "multivariate" && !rm) stop("The univariate error term is for repeated measures.")
   plot <- NULL
   if (!is.null(e$plot)) {
     p <- e$plot
@@ -89,6 +104,7 @@ ps_emm_options <- function(req, levels, games = FALSE, lmer = FALSE) {
     contrasts = contrasts,
     plot = plot,
     df = if (lmer) df else NULL,
+    rmError = if (rm) rm_error else NULL,
     levels = levels
   )
 }
@@ -127,7 +143,15 @@ ps_emm_contrast <- function(k, levels) {
     }
     weights <- rows
   }
-  list(factor = f, type = type, reference = ref, weights = weights)
+  # At each level of another factor (`by`), or crossed with another factor's planned contrast (`with`: an
+  # interaction contrast); at most one of the two.
+  by <- k$by %||% ""
+  with <- k$with %||% ""
+  if (nzchar(by)) by <- ps_emm_factor(by, names(levels), "factor of a contrast's levels")
+  if (nzchar(with)) with <- ps_emm_factor(with, names(levels), "second factor of an interaction contrast")
+  if (nzchar(by) && nzchar(with)) stop("A contrast is either at each level of a factor or an interaction contrast.")
+  if (by == f || with == f) stop("A contrast's second factor must differ from its own.")
+  list(factor = f, type = type, reference = ref, weights = weights, by = by, with = with)
 }
 
 #' Helmert contrasts (SPSS's): each level against the mean of the levels after it.
@@ -172,6 +196,15 @@ ps_emm_method_code <- function(k, lv) {
       ps_emm_weights_code(rows)
     }
   )
+}
+
+#' A planned contrast as one object for emmeans::contrast's `interaction` list (R code): the method's name, or
+#' its coefficients where the method needs an argument (the reference level of a simple contrast).
+ps_emm_interaction_code <- function(k, lv) {
+  if (k$type == "simple") {
+    return(sprintf("as.list(trt.vs.ctrl.emmc(%s, ref = %d))", ps_q(lv), if (k$reference == "first") 1L else length(lv)))
+  }
+  ps_emm_method_code(k, lv)
 }
 
 #' The Games-Howell function as script lines (self-contained; no package).
@@ -222,7 +255,7 @@ ps_emm_call <- function(term, rn, extra, by = character(0)) {
 #' user's factor names to the fit's variable names; `extra`: further emmeans arguments (R code,
 #' e.g. the levels of a multivariate response); `y`, `data`: for Games-Howell, the outcome and
 #' the data frame (R code). The results are in `emm_out`, a list.
-ps_emm_lines <- function(o, fit, rn, conf, extra = "", y = NULL, data = "data") {
+ps_emm_lines <- function(o, fit, rn, conf, extra = "", y = NULL, data = "data", setup = character(0)) {
   if (is.null(o)) {
     return(character(0))
   }
@@ -235,6 +268,7 @@ ps_emm_lines <- function(o, fit, rn, conf, extra = "", y = NULL, data = "data") 
     "",
     "# ---- Estimated marginal means (emmeans) ----",
     "suppressPackageStartupMessages(library(emmeans))",
+    setup,
     sprintf("fit_emm <- %s", fit),
     "emm_out <- list(means = list(), posthoc = list(), gamesHowell = list(), contrasts = list())"
   )
@@ -304,12 +338,33 @@ ps_emm_lines <- function(o, fit, rn, conf, extra = "", y = NULL, data = "data") 
     )
   }
   for (k in o$contrasts) {
+    if (nzchar(k$with)) {
+      w <- o$contrasts[[which(vapply(o$contrasts, function(x) x$factor, "") == k$with)]]
+      out <- c(
+        out,
+        sprintf(
+          "# Interaction contrasts: %s's (%s) by %s's (%s) planned contrasts, unadjusted",
+          ps_comment(k$factor), k$type, ps_comment(w$factor), w$type
+        ),
+        sprintf(
+          "ic <- contrast(%s, interaction = list(%s = %s, %s = %s), adjust = \"none\")",
+          ps_emm_call(c(k$factor, w$factor), rn, extra),
+          rn[[k$factor]],
+          ps_emm_interaction_code(k, o$levels[[k$factor]]),
+          rn[[w$factor]],
+          ps_emm_interaction_code(w, o$levels[[w$factor]])
+        ),
+        sprintf("emm_out$contrasts <- c(emm_out$contrasts, list(as.data.frame(summary(ic, infer = TRUE, level = %s))))", lev)
+      )
+      next
+    }
+    at <- if (nzchar(k$by)) sprintf(" at each level of %s", ps_comment(k$by)) else ""
     out <- c(
       out,
-      sprintf("# Planned contrasts (%s) of %s, unadjusted", k$type, ps_comment(k$factor)),
+      sprintf("# Planned contrasts (%s) of %s%s, unadjusted", k$type, ps_comment(k$factor), at),
       sprintf(
         "emm_out$contrasts <- c(emm_out$contrasts, list(as.data.frame(summary(contrast(%s, method = %s, adjust = \"none\"), infer = TRUE, level = %s))))",
-        ps_emm_call(k$factor, rn, extra),
+        ps_emm_call(k$factor, rn, extra, if (nzchar(k$by)) k$by else character(0)),
         ps_emm_method_code(k, o$levels[[k$factor]]),
         lev
       )
@@ -405,7 +460,18 @@ ps_emm_result <- function(env, o, rn, conf) {
   }
   contrasts <- lapply(seq_along(o$contrasts), function(i) {
     k <- o$contrasts[[i]]
-    list(factor = k$factor, type = k$type, rows = ps_emm_contrast_rows(x$contrasts[[i]]))
+    d <- x$contrasts[[i]]
+    rows <- ps_emm_contrast_rows(d)
+    if (nzchar(k$with)) {
+      # (an interaction contrast's table names each factor's contrast in its first two columns)
+      for (j in seq_along(rows)) {
+        rows[[j]]$contrast <- paste(as.character(d[[1]][j]), "\u00d7", as.character(d[[2]][j]))
+      }
+    }
+    if (nzchar(k$by)) {
+      for (j in seq_along(rows)) rows[[j]]$at <- as.character(d[[rn[[k$by]]]][j])
+    }
+    list(factor = k$factor, type = k$type, by = k$by, with = k$with, rows = rows)
   })
   plot <- NULL
   if (!is.null(o$plot)) {
@@ -428,6 +494,7 @@ ps_emm_result <- function(env, o, rn, conf) {
   list(
     confidence = conf,
     df = o$df,
+    rmError = o$rmError,
     means = means,
     posthoc = posthoc,
     gamesHowell = games,

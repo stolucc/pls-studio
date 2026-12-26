@@ -1439,6 +1439,48 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Fitted to convergence only. SPSS HILOGLINEAR stops its iterative proportional fitting early by default (CONVERGE .25 and a cycle limit), so its printed tests of models without a closed form differ: by up to .006 in the small example, and in the large example for the four- and five-way rows and four-way partials (.295 printed against a converged .001), and in Table 16.17’s expected counts and Pearson χ² (22.014 printed, 21.987 converged); SPSS’s stopping rule could not be reproduced exactly, so no “as SPSS” option. Parameter coding: effect (HILOGLINEAR, LOGLINEAR) or dummy against the last category (GENLOG). Delta added to the cells for the saturated parameters: 0.5 (SPSS’s default) or any value 0–1. Not offered: stepwise backward elimination (T&F show it; the screening and partial tests give the same information), logit models with a response factor, structural zeros.',
   },
+  'rmanova:emmeans': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM): the single contrasts against their own error on 12 df, DANCE belly dancers against the others F 144.00 (SS 120.000, error MS .83333) and active against sedentary activities for belly dancers F 16.98, as SPSS MANOVA prints them',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The multivariate model (each contrast its own error) is afex’s default and SPSS MANOVA’s for single contrasts; the univariate model (pooled error, sphericity assumed) is offered as the error term. SPSS and SAS GLM fitted to one group at a time give the one-group values (simple effect F 7.66, contrast F 15.365), which the card does not offer: they discard the other groups’ information.',
+  },
+  'rmanova:emmeans:univariate': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), section 8.5.2.2: activity at each occupation against the pooled subject-by-activity error, belly dancers F 10.71 on 3 and 36 df (SPSS MANOVA’s averaged test)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The multivariate (Wald) test of the same simple effect is F 17.17 on 3 and 12 df; the book does not print it.',
+  },
+  'rmanova:emmeans:contrastsBy': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), sections 8.5.2.1–8.5.2.2: belly dancers against the others at each activity (DANCE: F 144.00, error MS .83333 on 12 df) and active against sedentary at each occupation (belly dancers: F 16.98 on 1 and 12 df)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+  },
+  'rmanova:emmeans:interaction': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), section 8.5.2.3 and Table 8.11: belly dancers against the others by active against sedentary, F 15.21 on 1 and 12 df (SPSS MANOVA)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book gives 15.37 for SPSS and SAS GLM, the value of the belly dancers’ one-group contrast (15.365) repeated: the interaction contrast of the multivariate model is t² = 3.900² = 15.21 in every program.',
+  },
   rmanova: {
     verified: [
       {

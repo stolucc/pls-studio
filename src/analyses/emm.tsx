@@ -15,6 +15,7 @@ import {
   EMM_ADJUST,
   EMM_CONTRASTS,
   EMM_DF,
+  EMM_RM_ERROR,
   type EmmAdjust,
   type EmmContrast,
   type EmmContrastRow,
@@ -42,6 +43,10 @@ const CONTRAST_NAME: Record<EmmContrastType, string> = {
   helmert: 'Helmert (each level against the mean of the later ones)',
   polynomial: 'Polynomial (linear, quadratic, …)',
   custom: 'Custom weights',
+};
+const RM_ERROR_NAME: Record<(typeof EMM_RM_ERROR)[number], string> = {
+  multivariate: 'Multivariate (each contrast its own error; afex’s default)',
+  univariate: 'Univariate (pooled error, sphericity assumed)',
 };
 const DF_NAME: Record<(typeof EMM_DF)[number], string> = {
   'kenward-roger': 'Kenward–Roger',
@@ -111,6 +116,9 @@ export function parseEmmOptions(raw: unknown): EmmOptions | null {
       type: oneOf(k.type, EMM_CONTRASTS, 'deviation'),
       reference: oneOf(k.reference, ['first', 'last'] as const, 'first'),
       weights: parseWeights(k.weights),
+      // (written only when set, so older projects keep their fingerprint)
+      ...(name(k.by) ? { by: name(k.by) } : {}),
+      ...(name(k.with) ? { with: name(k.with) } : {}),
     }))
     .filter((k) => k.factor);
   const simple = isObj(raw.simple)
@@ -126,6 +134,7 @@ export function parseEmmOptions(raw: unknown): EmmOptions | null {
     contrasts,
     plot: plot && plot.x ? plot : null,
     df: oneOf(raw.df, EMM_DF, 'kenward-roger'),
+    ...(raw.rmError === 'univariate' ? { rmError: 'univariate' as const } : {}),
   };
 }
 
@@ -159,6 +168,19 @@ export function emmBlocked(
   }
   for (const k of o.contrasts) {
     if (!known(k.factor)) return 'A contrast names a factor that is not in the model.';
+    if (k.by && k.with)
+      return `The contrast of ${k.factor} is either at each level of a factor or an interaction contrast.`;
+    if ((k.by && !known(k.by)) || (k.with && !known(k.with)))
+      return `The contrast of ${k.factor} names a factor that is not in the model.`;
+    if (k.by === k.factor || k.with === k.factor)
+      return `The contrast of ${k.factor} needs a second factor that differs from ${k.factor}.`;
+    if (k.with) {
+      const w = o.contrasts.find((x) => x.factor === k.with);
+      if (!w)
+        return `The interaction contrast of ${k.factor} needs a planned contrast of ${k.with} too.`;
+      if (w.with === k.factor)
+        return 'Give an interaction contrast on one of its two factors only.';
+    }
     if (k.type !== 'custom') continue;
     const n = levels?.(k.factor);
     if (!k.weights.length) return `Give the custom weights of ${k.factor}.`;
@@ -268,12 +290,15 @@ export function EmmFields({
   set,
   games = false,
   mixed = false,
+  repeated = false,
 }: {
   value: EmmOptions | null | undefined;
   factors: string[];
   set: (v: EmmOptions | null) => void;
   games?: boolean;
   mixed?: boolean;
+  /** Repeated measures: offer the error term (multivariate or univariate model). */
+  repeated?: boolean;
 }) {
   const o = value ?? null;
   const terms = emmTerms(factors);
@@ -429,6 +454,26 @@ export function EmmFields({
                     onChange={(weights) => setContrast(f, { ...k, weights })}
                   />
                 )}
+                {k && factors.length > 1 && (
+                  <ColumnSelect
+                    id={`${id}-by`}
+                    label="At each level of"
+                    value={k.by ?? ''}
+                    columns={factors.filter((x) => x !== f)}
+                    optional="Averaged over the other factors"
+                    onChange={(by) => setContrast(f, { ...k, by, with: by ? '' : k.with })}
+                  />
+                )}
+                {k && factors.length > 1 && (
+                  <ColumnSelect
+                    id={`${id}-with`}
+                    label="Interaction contrast with the contrasts of"
+                    value={k.with ?? ''}
+                    columns={factors.filter((x) => x !== f)}
+                    optional="None"
+                    onChange={(w) => setContrast(f, { ...k, with: w, by: w ? '' : k.by })}
+                  />
+                )}
               </div>
             );
           })}
@@ -452,6 +497,30 @@ export function EmmFields({
               />
             )}
           </div>
+          {repeated && (
+            <div className="field">
+              <label htmlFor="emm-rm-error">Error term of the repeated measures</label>
+              <select
+                id="emm-rm-error"
+                className="select"
+                value={o.rmError ?? 'multivariate'}
+                onChange={(e) =>
+                  set({ ...o, rmError: e.target.value as NonNullable<EmmOptions['rmError']> })
+                }
+              >
+                {EMM_RM_ERROR.map((m) => (
+                  <option key={m} value={m}>
+                    {RM_ERROR_NAME[m]}
+                  </option>
+                ))}
+              </select>
+              <div className="hint">
+                Multivariate: each contrast or test against its own error (SPSS MANOVA’s single
+                contrasts). Univariate: the within-subject tests against the pooled
+                subject-by-factor error (SPSS MANOVA’s averaged tests).
+              </div>
+            </div>
+          )}
           {mixed && (
             <div className="field">
               <label htmlFor="emm-df">Degrees of freedom</label>
@@ -499,7 +568,8 @@ function contrastRow(r: EmmContrastRow): Row {
 export function EmmView({ e, dependent }: { e: EmmResult; dependent: string }) {
   const level = pct(e.confidence);
   const dfNote = e.df ? ` Degrees of freedom: ${DF_NAME[e.df]}.` : '';
-  const source = `emmeans ${e.version}.${dfNote}`;
+  const rmNote = e.rmError ? ` Error term: ${RM_ERROR_NAME[e.rmError].toLowerCase()}.` : '';
+  const source = `emmeans ${e.version}.${dfNote}${rmNote}`;
   return (
     <>
       {e.means.map((m) => (
@@ -572,11 +642,24 @@ export function EmmView({ e, dependent }: { e: EmmResult; dependent: string }) {
       {e.contrasts.map((k) => (
         <Table
           key={`c${k.factor}`}
-          title={`Planned contrasts of ${k.factor}: ${CONTRAST_NAME[k.type]}`}
+          title={
+            k.with
+              ? `Interaction contrasts: ${k.factor} × ${k.with}`
+              : `Planned contrasts of ${k.factor}${k.by ? ` at each level of ${k.by}` : ''}: ${CONTRAST_NAME[k.type]}`
+          }
           file={`emm-contrasts-${k.factor}`}
-          columns={['Contrast', 'Estimate', 'SE', 'df', 't', 'p', `${level} CI`]}
-          rows={k.rows.map(contrastRow)}
-          note={`Unadjusted. ${source}`}
+          columns={[
+            ...(k.by ? [k.by] : []),
+            'Contrast',
+            'Estimate',
+            'SE',
+            'df',
+            't',
+            'p',
+            `${level} CI`,
+          ]}
+          rows={k.rows.map((r) => [...(k.by ? [c(r.at ?? '')] : []), ...contrastRow(r)])}
+          note={`${k.with ? `${k.factor}’s contrast crossed with ${k.with}’s. ` : ''}Unadjusted. ${source}`}
         />
       ))}
       {e.plot && <ProfilePlot e={e} dependent={dependent} />}

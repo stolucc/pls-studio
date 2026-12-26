@@ -1515,7 +1515,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM), 10.1 and 10.6 (SPSS LOGISTIC REGRESSION), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM) and section 8.5.2 (simple effects, simple and interaction contrasts), 10.1 and 10.6 (SPSS LOGISTIC REGRESSION), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
       },
     ],
   },

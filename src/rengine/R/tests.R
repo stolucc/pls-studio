@@ -720,9 +720,16 @@ ps_rm_emm <- function(req, fr, wnames, wlevels, betweens) {
     setNames(wlevels, wnames),
     setNames(lapply(betweens, function(b) ps_bt_labels(req, fr, b)), betweens)
   )
-  o <- ps_emm_options(req, levels)
+  o <- ps_emm_options(req, levels, rm = TRUE)
   rn <- c(setNames(wnames, wnames), setNames(bvars, betweens))
   k <- rev(seq_along(wnames))
+  if (identical(o$rmError, "univariate")) {
+    if (any(bvars %in% c(wnames, "subject", "y"))) {
+      stop("A between-subjects variable has the name of a within-subject factor (or subject, y).")
+    }
+    lines <- ps_emm_lines(o, "fit_uni", rn, ps_bt_conf(req), setup = ps_rm_uni_lines(wnames, wlevels, bvars))
+    return(list(o = o, rn = rn, lines = lines))
+  }
   mult <- sprintf(
     "list(%s)",
     paste(sprintf("%s = %s", wnames[k], vapply(wlevels[k], ps_q, "")), collapse = ", ")
@@ -731,6 +738,35 @@ ps_rm_emm <- function(req, fr, wnames, wlevels, betweens) {
   fit <- sprintf("lm(Y ~ %s, data = data)  # the multivariate model of the cells", rhs)
   lines <- ps_emm_lines(o, fit, rn, ps_bt_conf(req), extra = sprintf(", mult.levs = %s", mult))
   list(o = o, rn = rn, lines = lines)
+}
+
+#' Script lines of the univariate repeated-measures model for the marginal means (SPSS MANOVA's averaged tests,
+#' afex's model = "univariate"): the wide cells `Y` as long data, one row per subject and cell, and
+#' aov(y ~ between * within + Error(subject / within)) with sum-to-zero contrasts, so that the within-subject
+#' effects are tested against the pooled subject-by-factor error (sphericity assumed). The fit is `fit_uni`.
+ps_rm_uni_lines <- function(wnames, wlevels, bvars) {
+  k <- rev(seq_along(wnames))
+  cells <- sprintf(
+    "cells <- expand.grid(list(%s), stringsAsFactors = FALSE)  # (the last factor varies fastest, as the columns of Y)",
+    paste(sprintf("%s = %s", wnames[k], vapply(wlevels[k], ps_q, "")), collapse = ", ")
+  )
+  within_cols <- vapply(seq_along(wnames), function(i) {
+    sprintf("long$%s <- factor(rep(cells$%s, each = nrow(Y)), levels = %s)", wnames[i], wnames[i], ps_q(wlevels[[i]]))
+  }, "")
+  between_cols <- vapply(bvars, function(b) sprintf("long$%s <- data$%s[rep(seq_len(nrow(Y)), ncol(Y))]", b, b), "")
+  terms <- paste(c(bvars, wnames), collapse = " * ")
+  within <- if (length(wnames) > 1) sprintf("(%s)", paste(wnames, collapse = " * ")) else wnames
+  c(
+    "# The univariate model: one row per subject and cell, the within-subject effects against the pooled",
+    "# subject-by-factor error (sphericity assumed)",
+    cells,
+    "long <- data.frame(subject = factor(rep(seq_len(nrow(Y)), ncol(Y))), y = as.vector(Y))",
+    within_cols,
+    unname(between_cols),
+    "op <- options(contrasts = c(\"contr.sum\", \"contr.poly\"))",
+    sprintf("fit_uni <- aov(y ~ %s + Error(subject / %s), data = long)", terms, within),
+    "options(op)"
+  )
 }
 
 #' Several within-subject factors (SPSS's and JASP's "define factors"): `factors`, each

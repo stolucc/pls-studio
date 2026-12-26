@@ -684,8 +684,8 @@ export const ttestScriptR = (d: Dataset, i: TTestInput) =>
   rScript('ps_ttest', ttestRequest(d, i), ttestPackage(i));
 
 /** A request's `emm` field: present only when marginal means are asked for. */
-const emmField = (e: EmmOptions | null | undefined, mixed = false) =>
-  e ? { emm: emmRequest(e, mixed) } : {};
+const emmField = (e: EmmOptions | null | undefined, mixed = false, repeated = false) =>
+  e ? { emm: emmRequest(e, mixed, repeated) } : {};
 export const anovaRequest = (d: Dataset, i: AnovaInput) => {
   const { emm, ...rest } = withResampling(i);
   // (the seed also seeds the bootstrap interval of Kruskal-Wallis's epsilon-squared)
@@ -733,7 +733,7 @@ export const anovaScriptR = (d: Dataset, i: AnovaInput) =>
 
 export const rmAnovaRequest = (d: Dataset, i: RmAnovaInput) => {
   const { emm, ...rest } = i;
-  return testRequest(d, 'rmanova', rmColumns(i), { ...rest, ...emmField(emm) });
+  return testRequest(d, 'rmanova', rmColumns(i), { ...rest, ...emmField(emm, false, true) });
 };
 /** The R packages of a repeated-measures request: car for several between factors, emmeans for marginal means. */
 function rmPackage(i: RmAnovaInput) {

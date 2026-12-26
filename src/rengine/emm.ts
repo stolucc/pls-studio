@@ -19,7 +19,16 @@ export interface EmmContrast {
   type: EmmContrastType;
   reference: 'first' | 'last';
   weights: number[][];
+  /** At each level of this factor ('' or absent: averaged over the other factors). */
+  by?: string;
+  /** An interaction contrast: crossed with this factor's planned contrast ('' or absent: none). */
+  with?: string;
 }
+/** The error term of repeated measures' marginal means: the multivariate model of the cells (each contrast's own
+ *  error, afex's default and SPSS MANOVA's single contrasts) or the univariate model (the pooled subject-by-factor
+ *  error with sphericity assumed, SPSS MANOVA's averaged tests). */
+export const EMM_RM_ERROR = ['multivariate', 'univariate'] as const;
+export type EmmRmError = (typeof EMM_RM_ERROR)[number];
 
 /** What the marginal means section computes; terms are lists of factor names. */
 export interface EmmOptions {
@@ -35,6 +44,8 @@ export interface EmmOptions {
   plot: { x: string; lines: string } | null;
   /** Mixed models only. */
   df: EmmDf;
+  /** Repeated measures only (absent: multivariate). */
+  rmError?: EmmRmError;
 }
 
 export interface EmmMeanRow {
@@ -54,10 +65,13 @@ export interface EmmContrastRow {
   p?: number;
   lower: number;
   upper: number;
+  /** A contrast at each level of another factor: that level. */
+  at?: string;
 }
 export interface EmmResult {
   confidence: number;
   df: EmmDf | null;
+  rmError: EmmRmError | null;
   means: { term: string[]; rows: EmmMeanRow[] }[];
   posthoc: {
     term: string[];
@@ -70,7 +84,13 @@ export interface EmmResult {
     by: string;
     rows: { level: string; df1: number; df2: number | null; f: number; p: number }[];
   } | null;
-  contrasts: { factor: string; type: EmmContrastType; rows: EmmContrastRow[] }[];
+  contrasts: {
+    factor: string;
+    type: EmmContrastType;
+    by: string;
+    with: string;
+    rows: EmmContrastRow[];
+  }[];
   plot: {
     x: string;
     lines: string;
@@ -80,7 +100,11 @@ export interface EmmResult {
 }
 
 /** The request's `emm`: only what the R side reads (weights only for custom contrasts). */
-export function emmRequest(o: EmmOptions, mixed = false): Record<string, unknown> {
+export function emmRequest(
+  o: EmmOptions,
+  mixed = false,
+  repeated = false,
+): Record<string, unknown> {
   return {
     terms: o.terms,
     posthoc: o.posthoc,
@@ -88,11 +112,18 @@ export function emmRequest(o: EmmOptions, mixed = false): Record<string, unknown
     gamesHowell: o.gamesHowell,
     ...(o.simple ? { simple: o.simple } : {}),
     contrasts: o.contrasts.map((k) => {
-      const base = { factor: k.factor, type: k.type, reference: k.reference };
+      const base = {
+        factor: k.factor,
+        type: k.type,
+        reference: k.reference,
+        ...(k.by ? { by: k.by } : {}),
+        ...(k.with ? { with: k.with } : {}),
+      };
       return k.type === 'custom' ? { ...base, weights: k.weights } : base;
     }),
     ...(o.plot ? { plot: o.plot } : {}),
     ...(mixed ? { df: o.df } : {}),
+    ...(repeated && o.rmError === 'univariate' ? { rmError: 'univariate' } : {}),
   };
 }
 
@@ -105,6 +136,7 @@ export function parseEmm(v: unknown): EmmResult | null {
   return {
     confidence: r.confidence,
     df: r.df ?? null,
+    rmError: r.rmError ?? null,
     means: rList<any>(r.means).map((m) => ({
       term: rList<string>(m.term),
       rows: rList<any>(m.rows).map((row) => ({
@@ -136,6 +168,8 @@ export function parseEmm(v: unknown): EmmResult | null {
     contrasts: rList<any>(r.contrasts).map((k) => ({
       factor: String(k.factor),
       type: k.type,
+      by: typeof k.by === 'string' ? k.by : '',
+      with: typeof k.with === 'string' ? k.with : '',
       rows: contrastRows(k.rows),
     })),
     plot: r.plot

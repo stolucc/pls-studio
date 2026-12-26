@@ -1308,6 +1308,39 @@ describe('every card option reaches R', () => {
         res(await labelled(over, rmAnovaR(d, { ...mixed, ...over }))),
         JSON.stringify(over),
       ).not.toBe(eb);
+    // the error term reaches the simple effects; a contrast's second factor reaches the contrasts
+    const simple = { ...emm, simple: { factor: 'time', by: 'g' } };
+    const sm = res(await rmAnovaR(d, { ...mixed, emm: simple }));
+    expect(
+      res(await rmAnovaR(d, { ...mixed, emm: { ...simple, rmError: 'univariate' as const } })),
+      'univariate error term',
+    ).not.toBe(sm);
+    const poly = {
+      factor: 'time',
+      type: 'polynomial' as const,
+      reference: 'first' as const,
+      weights: [],
+    };
+    const plain = res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [poly] } }));
+    expect(
+      res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [{ ...poly, by: 'g' }] } })),
+      'contrast at each level of g',
+    ).not.toBe(plain);
+    const gDev = {
+      factor: 'g',
+      type: 'deviation' as const,
+      reference: 'first' as const,
+      weights: [],
+    };
+    expect(
+      res(
+        await rmAnovaR(d, {
+          ...mixed,
+          emm: { ...emm, contrasts: [{ ...poly, with: 'g' }, gDev] },
+        }),
+      ),
+      'interaction contrast with g',
+    ).not.toBe(res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [poly, gDev] } })));
   }, 900_000);
 
   it('meta-analysis: estimator, Knapp–Hartung, measure, moderators, three levels, bias, influence, level and given effect sizes', async () => {
