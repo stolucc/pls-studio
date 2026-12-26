@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near, same } from '../../validation/record';
+import { proportionTolerance } from './mcTolerance';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -97,19 +98,25 @@ slowIt(
       level: 'published',
       url: 'https://doi.org/10.1037/1082-989X.1.1.16',
     } as const;
+    // 200 replications per cell in the paper and on the cards; the seven proportions together within Monte Carlo
+    // error (mcTolerance.ts: familyZ(7), 2.69 SEs of the difference). The earlier hand-set tolerances (.04 to .10)
+    // were 1.4 to 2.4 SEs and failed by chance once the random numbers changed (ML power at N = 100: .46).
+    const tol = (p: number) => proportionTolerance(p, 200, 200, 7);
     const severe = await mcCardRun('curran-nonnormal');
     against(source);
     const chi = (e: string, n: number) => severe.row(e, 'fit:chisq', n).rejection!;
-    near('ML rejects at N = 1,000', chi('CB-ML', 1000), 0.48, 0.07);
-    near('ML rejects at N = 100', chi('CB-ML', 100), 0.3, 0.1);
-    near('SB rejects at N = 100', chi('CB-MLM', 100), 0.13, 0.05);
-    near('SB rejects at N = 1,000', chi('CB-MLM', 1000), 0.07, 0.04);
+    near('ML rejects at N = 1,000', chi('CB-ML', 1000), 0.48, tol(0.48));
+    near('ML rejects at N = 100', chi('CB-ML', 100), 0.3, tol(0.3));
+    near('SB rejects at N = 100', chi('CB-MLM', 100), 0.13, tol(0.13));
+    near('SB rejects at N = 1,000', chi('CB-MLM', 1000), 0.07, tol(0.07));
     const cross = await mcCardRun('curran-misspecified');
     against(source);
     const power = (e: string, n: number) => cross.row(e, 'fit:chisq', n).rejection!;
-    near('ML power at N = 100', power('CB-ML', 100), 0.543, 0.07);
-    near('ML power at N = 200', power('CB-ML', 200), 0.881, 0.06);
-    near('SB power at N = 200', power('CB-MLM', 200), 0.899, 0.07);
+    near('ML power at N = 100', power('CB-ML', 100), 0.543, tol(0.543));
+    near('ML power at N = 200', power('CB-ML', 200), 0.881, tol(0.881));
+    near('SB power at N = 200', power('CB-MLM', 200), 0.899, tol(0.899));
+    // the claims the card makes, beyond Monte Carlo error: ML rejects the correct model far more often than SB
+    expect(chi('CB-ML', 1000) - chi('CB-MLM', 1000)).toBeGreaterThan(0.25);
     same('ML power at N = 500', power('CB-ML', 500), 1);
   },
   7_200_000,

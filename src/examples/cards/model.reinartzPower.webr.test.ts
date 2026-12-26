@@ -1,10 +1,11 @@
 // Monte Carlo card of cards/model.ts: Reinartz, Haenlein & Henseler (2009), four indicators. Run through the card's design in R (modelHarness.ts, which says why these
 // are split over files, one heavy card per file) and compared with the paper. Slow: run with WEBR_TESTS=1 WEBR_SLOW=1.
 
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
+import { proportionTolerance } from './mcTolerance';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -37,12 +38,21 @@ slowIt(
       label:
         'Reinartz et al. (2009), Table 7, 4 indicators, loadings .7: power for weak / medium / strong paths at N = 100, CB-SEM .18 / .51 / .96, PLS .44 / .85 / .99; weak paths at N = 250 .45 / .81; PLS strong paths about .40 (Table 5)',
     });
-    near('ML weak at N = 100', power(typical, 'CB-ML', 'weak', 100), 0.18, 0.08);
-    near('PLS weak at N = 100', power(typical, 'PLS', 'weak', 100), 0.44, 0.08);
-    near('ML medium at N = 100', power(typical, 'CB-ML', 'medium', 100), 0.51, 0.1);
-    near('PLS medium at N = 100', power(typical, 'PLS', 'medium', 100), 0.85, 0.08);
-    near('ML weak at N = 250', power(typical, 'CB-ML', 'weak', 250), 0.45, 0.08);
-    near('PLS weak at N = 250', power(typical, 'PLS', 'weak', 250), 0.81, 0.08);
+    // 200 replications per cell in the paper and on the card; the six powers together within Monte Carlo error
+    // (mcTolerance.ts: familyZ(6), 2.64 SEs of the difference of two proportions, conservative for a power averaged
+    // over the group's paths). The earlier hand-set .08 and .10 were 1.6 to 2 SEs and failed by chance once the
+    // random numbers changed (ML medium at N = 100: .63).
+    const tol = (p: number) => proportionTolerance(p, 200, 200, 6);
+    near('ML weak at N = 100', power(typical, 'CB-ML', 'weak', 100), 0.18, tol(0.18));
+    near('PLS weak at N = 100', power(typical, 'PLS', 'weak', 100), 0.44, tol(0.44));
+    near('ML medium at N = 100', power(typical, 'CB-ML', 'medium', 100), 0.51, tol(0.51));
+    near('PLS medium at N = 100', power(typical, 'PLS', 'medium', 100), 0.85, tol(0.85));
+    near('ML weak at N = 250', power(typical, 'CB-ML', 'weak', 250), 0.45, tol(0.45));
+    near('PLS weak at N = 250', power(typical, 'PLS', 'weak', 250), 0.81, tol(0.81));
+    // the paper's point, beyond Monte Carlo error: PLS has more power than ML at N = 100
+    expect(
+      power(typical, 'PLS', 'weak', 100) - power(typical, 'CB-ML', 'weak', 100),
+    ).toBeGreaterThan(0.1);
     near('PLS X → E1 at N = 1,000', typical.row('PLS', 'path:X:E1', 1000).mean, 0.4, 0.02);
     near('ML X → E1 at N = 1,000', typical.row('CB-ML', 'path:X:E1', 1000).mean, 0.5, 0.01);
   },

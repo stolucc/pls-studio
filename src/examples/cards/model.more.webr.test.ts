@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect } from 'vitest';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
+import { familyZ } from './mcTolerance';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -57,7 +58,15 @@ slowIt(
     const run = await mcCardRun('pls-bootstrap-se', true, [100, 500]);
     against(source);
     const ratio = (key: string, n: number) => run.row('PLS', key, n).seRatio!;
-    near('A → C at N = 100', ratio('path:A:C', 100), 1.2, 0.08);
+    // against cSEM's 1.15 outside the card (200 samples; the card 500): the SD of k estimates has relative Monte
+    // Carlo SE 1/√(2(k − 1)), so the two ratios differ by familyZ(2) (2.24) SEs of 1.15·√(1/398 + 1/998) at most
+    // (mcTolerance.ts). The earlier 1.2 ± .08 was this card's own figure at the old random numbers.
+    near(
+      'A → C at N = 100',
+      ratio('path:A:C', 100),
+      1.15,
+      familyZ(2) * 1.15 * Math.sqrt(1 / 398 + 1 / 998),
+    );
     expect(ratio('path:A:C', 500), 'smaller at N = 500').toBeLessThan(ratio('path:A:C', 100));
     expect(ratio('path:A:C', 100), 'the weaker path more').toBeGreaterThan(ratio('path:B:C', 100));
     near('coverage of A → C at N = 100', run.row('PLS', 'path:A:C', 100).coverage!, 0.94, 0.03);

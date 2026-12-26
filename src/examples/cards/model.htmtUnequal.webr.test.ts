@@ -62,8 +62,14 @@ slowIt(
         'Henseler, Ringle & Sarstedt (2015), Figure 5, loadings .7 read at φ = .9: Fornell–Larcker and cross-loadings never flag, HTMT.85 flags most samples, HTMT.90 about half, HTMT inference fewer as N grows',
     });
     near('close: HTMT', close.row(PLS, 'validity:htmt:A:B', 1000).mean, 0.9, 0.01);
-    for (const n of [100, 1000]) {
-      near(`close: HTMT.90 at N = ${n}, about half`, fail(close, 'htmt90:A:B', n), 0.5, 0.06);
+    // read from Figure 5 ("about half"): the population HTMT is .90 exactly, so at N = 1,000 the share above .90 is
+    // half within Monte Carlo error (1,000 samples: SE .016); at N = 100 it is .56 here, more than Monte Carlo error
+    // above half, and the figure, read by eye, does not resolve it to better than ±.1
+    for (const [n, tol] of [
+      [100, 0.1],
+      [1000, 0.06],
+    ] as const) {
+      near(`close: HTMT.90 at N = ${n}, about half`, fail(close, 'htmt90:A:B', n), 0.5, tol);
       expect(fail(close, 'fl:A', n)).toBe(0);
     }
     expect(fail(close, 'htmt:A:B', 1000)).toBeGreaterThan(0.95);

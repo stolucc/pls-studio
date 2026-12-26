@@ -236,15 +236,18 @@ export function near(
   tolerance: number,
   options: { monteCarlo?: boolean } = {},
 ) {
+  // A difference exactly at the tolerance passes even where floating point puts it a hair above
+  // (.83 − .88 is 0.05000000000000004).
+  const bound = tolerance + 1e-12 * Math.max(1, Math.abs(want));
   recordComparison(
     quantity,
     got,
     want,
     tolerance,
-    Math.abs(got - want) <= tolerance,
+    Math.abs(got - want) <= bound,
     !!options.monteCarlo,
   );
-  expect(Math.abs(got - want), `${quantity}: |${got} − ${want}|`).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs(got - want), `${quantity}: |${got} − ${want}|`).toBeLessThanOrEqual(bound);
 }
 
 /** The run's own check: no unexpected R warnings or notes (the "runs" evidence every example has). */

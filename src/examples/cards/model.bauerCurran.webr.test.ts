@@ -10,6 +10,7 @@ import { IC_LABEL, type IcKey } from '../../engine/classEnum';
 import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, example, near } from '../../validation/record';
+import { familyZ } from './mcTolerance';
 import { examplePanels, panelPreset } from '../packages';
 import { CARD_CLASS_ENUM } from './classEnum';
 
@@ -78,9 +79,15 @@ const NOT_REPRODUCED: Record<string, string> = {
     'ICL-BIC favours two classes in 53% here, 70% there: their larger log-likelihood gain',
 };
 
-/** Three standard errors of the difference of two independent proportions (theirs of `m`, ours of `n`), and .02. */
+/** About 80 comparisons with Tables 1 to 3 in this file: the tolerances keep them together within Monte Carlo error. */
+const TABLE_COMPARISONS = 80;
+
+/**
+ * familyZ(80) (3.42) standard errors of the difference of two independent proportions (theirs of `m`, ours of
+ * `n`; mcTolerance.ts), and .02.
+ */
 const tol = (p: number, m: number, n: number) =>
-  3 * Math.sqrt(Math.max(p * (1 - p), 0.01) * (1 / m + 1 / n)) + 0.02;
+  familyZ(TABLE_COMPARISONS) * Math.sqrt(Math.max(p * (1 - p), 0.01) * (1 / m + 1 / n)) + 0.02;
 
 for (const e of CARD_CLASS_ENUM.filter((x) => x.id.startsWith('bauer-curran2003-'))) {
   const key = e.id.replace('bauer-curran2003-', '');

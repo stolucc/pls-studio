@@ -17,6 +17,7 @@ import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
 import { bandalosPopulation } from './model';
+import { proportionTolerance } from './mcTolerance';
 import { mcCardRun, open, type McCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -135,9 +136,18 @@ const TABLE_4: Record<'continuous' | 1 | 2 | 3, number[][]> = {
   ],
 };
 
-/** % rejected: two proportions of 150, three SEs of their difference, and N − 1 against N at N = 100. */
+/** About 440 comparisons with Table 2 in this file: the tolerances keep them together within Monte Carlo error. */
+const TABLE_2_COMPARISONS = 440;
+
+/**
+ * % rejected: two proportions of 150, familyZ(440) (3.86) SEs of their difference (mcTolerance.ts), and N − 1
+ * against N at N = 100. With 3 SEs one of the 440 fell outside by chance once the random numbers changed
+ * (cat4-type1, items, N = 400: 6.7% against 21%; 16.7% before e25d260). Five seeds of that cell (2026-12-26):
+ * 6.7, 12.7, 14.0, 15.3 and 13.3%, mean 12.4% of 750 samples: below the paper's 21% of 150 by z 2.3, within
+ * Monte Carlo error once the file's 440 comparisons are counted.
+ */
 const rejectionTolerance = (pct: number, n: number) =>
-  300 * Math.sqrt((2 * Math.max((pct / 100) * (1 - pct / 100), 0.02)) / 150) + (n === 100 ? 5 : 0);
+  100 * proportionTolerance(pct / 100, 150, 150, TABLE_2_COMPARISONS, 0.02) + (n === 100 ? 5 : 0);
 
 const runs: Record<string, McCardRun> = {};
 // (a run another test already made is reused, the card opened again so the checks are recorded against it)

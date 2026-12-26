@@ -1,7 +1,11 @@
 // The session pool the Monte Carlo card tests run their chunks on (modelHarness.ts growingMap): it starts small, takes a
 // session more when cores are free, keeps each lane on its own session and returns the results in order.
-import { describe, expect, it } from 'vitest';
-import { growingMap } from './modelHarness';
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { McDesign } from '../../engine/montecarlo';
+import { dumpMcRows, growingMap } from './modelHarness';
 
 const tick = () => new Promise((r) => setTimeout(r, 1));
 
@@ -56,5 +60,39 @@ describe('growingMap', () => {
       ),
     ).rejects.toThrow('chunk failed');
     expect(started).toBeLessThan(5);
+  });
+});
+
+describe('PS_MC_DUMP', () => {
+  const saved = process.env.PS_MC_DUMP;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PS_MC_DUMP;
+    else process.env.PS_MC_DUMP = saved;
+  });
+
+  it('saves a card run’s summary rows when set, nothing when not', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcdump-'));
+    try {
+      const design = { seed: 7, bootSamples: 0, sampleSizes: [100, 500] } as unknown as McDesign;
+      const rows = [{ estimator: 'PLS', n: 100, param: { key: 'path:A:B' }, mean: 0.3 }] as never;
+      delete process.env.PS_MC_DUMP;
+      dumpMcRows('card-a', design, rows);
+      expect(readdirSync(dir)).toEqual([]);
+      process.env.PS_MC_DUMP = dir;
+      dumpMcRows('card-a', design, rows);
+      dumpMcRows('card-a', { ...design, bootSamples: 200 } as McDesign, rows);
+      expect(readdirSync(dir).sort()).toEqual([
+        'card-a.boot.n100-500.json',
+        'card-a.n100-500.json',
+      ]);
+      const saved = JSON.parse(readFileSync(join(dir, 'card-a.n100-500.json'), 'utf8'));
+      expect(saved).toMatchObject({
+        id: 'card-a',
+        seed: 7,
+        rows: [{ estimator: 'PLS', mean: 0.3 }],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

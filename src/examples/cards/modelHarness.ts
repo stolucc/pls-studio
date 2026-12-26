@@ -20,7 +20,9 @@ import { analysisType } from '../../analyses/registry';
 import type { AnalysisCtx } from '../../analyses/types';
 import { rCall, type RPackage } from '../../rengine/bridge';
 import { runMcChunkR } from '../../rengine/mc';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
+import { join } from 'node:path';
 import {
   exampleModel,
   exampleSettings,
@@ -150,6 +152,21 @@ export function runMcChunks(design: McDesign): Promise<McPart[]> {
  * A Monte Carlo card's design run in R, all its replications, without the bootstrap unless `boot`, at the
  * card's sample sizes or `sizes`.
  */
+/**
+ * PS_MC_DUMP=<dir>: each card run's summary rows saved as <dir>/<id>[.boot][.sizes].json, the figures a card's
+ * description quotes, to bring them up to date when the random numbers change (as they did in e25d260).
+ */
+export function dumpMcRows(id: string, design: McDesign, rows: ReturnType<typeof summariseMc>) {
+  const dir = process.env.PS_MC_DUMP;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const suffix = `${design.bootSamples ? '.boot' : ''}.n${design.sampleSizes.join('-')}`;
+  writeFileSync(
+    join(dir, `${id}${suffix}.json`),
+    JSON.stringify({ id, seed: design.seed, rows }, null, 1),
+  );
+}
+
 export async function mcCardRun(id: string, boot = false, sizes?: number[]) {
   const { options } = await open(id, 'Simulation', ['cSEM', 'lavaan']);
   const card = options as McDesign;
@@ -160,6 +177,7 @@ export async function mcCardRun(id: string, boot = false, sizes?: number[]) {
   };
   const parts = await runMcChunks(design);
   const rows = summariseMc(design, parts);
+  dumpMcRows(id, design, rows);
   const row = (estimator: string, key: string, n: number) =>
     rows.find((x) => x.estimator === estimator && x.n === n && x.param.key === key)!;
   // Unimodal: more estimates within ±.05 of their mean than between .10 and .15 from it (a bimodal

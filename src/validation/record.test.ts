@@ -87,6 +87,14 @@ describe('the level an example’s comparisons give it', () => {
     expect(c.level).toBe('native');
   });
 
+  it('passes a difference exactly at the tolerance despite floating point', () => {
+    start('test-float-edge');
+    against({ label: 'a paper', level: 'published' });
+    expect(Math.abs(0.83 - 0.88)).toBeGreaterThan(0.05);
+    near('share', 0.83, 0.88, 0.05);
+    expect(() => near('share', 0.8299, 0.88, 0.05)).toThrow();
+  });
+
   it('records a bound that is Monte Carlo error as such', () => {
     const c = start('test-monte-carlo');
     against({ label: 'Mplus (its own imputations)', level: 'published' });
