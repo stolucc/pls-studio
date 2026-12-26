@@ -501,7 +501,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:gamma': {
     title: 'Gamma',
     examples: ['stats-clotting'],
-    features: ['rengine/textbook::PROC GENMOD (life data)'],
+    features: ['rengine/textbook::PROC GENMOD (life data)', 'rengine/mccullagh1989::Table 8.3'],
   },
   'regression:gamma:log': {
     title: 'Gamma, log link',
@@ -513,8 +513,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'regression:gamma:identity': {
     title: 'Gamma, identity link',
-    features: ['rengine/regression::on ?glm’s clotting times'],
+    features: [
+      'rengine/regression::on ?glm’s clotting times',
+      'rengine/mccullagh1989::the identity is preferred',
+    ],
     note: 'glm(Gamma(link = "identity")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
+  'regression:gamma:dispersion:ml': {
+    title: 'Gamma, the dispersion by maximum likelihood (as SAS PROC GENMOD)',
+    features: ['rengine/textbook::PROC GENMOD (life data)'],
+  },
+  'regression:gamma:dispersion:deviance': {
+    title: 'Gamma, the dispersion from the deviance (deviance / df, SAS’s SCALE=DEVIANCE)',
+    features: ['rengine/mccullagh1989::with the dispersion from the deviance'],
   },
   'regression:ordinal': {
     title: 'Ordinal (proportional odds, logit)',

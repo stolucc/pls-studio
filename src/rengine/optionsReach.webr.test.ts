@@ -396,7 +396,7 @@ describe('every card option reaches R', () => {
     [
       'gamma',
       { outcome: 'yg', family: 'gamma', link: 'inverse' },
-      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],
+      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }, { dispersion: 'deviance' }],
     ],
     [
       'ordinal',

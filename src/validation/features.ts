@@ -1133,6 +1133,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mccullagh1989': {
+    title:
+      'McCullagh & Nelder (1989), Chapter 8: gamma regression on the car insurance claims (Tables 8.2, 8.3), the clotting times (both lots, the dispersion from the deviance) and Drosophila’s embryonic period (reciprocal, log and identity links)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Chapman & Hall, Chapter 8',
+        url: 'https://doi.org/10.1007/978-1-4899-3242-6',
+      },
+    ],
+  },
   'rengine/zhou1999': {
     title:
       'Zhou, Brizendine & Pritz (1999), Table IV: the weighted average of 14 studies’ success rates, raw proportions weighted by sample size without zero-cell correction (metafor)',

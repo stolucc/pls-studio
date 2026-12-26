@@ -87,6 +87,9 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
     'quasi',
+    // (the gamma model's dispersion: glm's Pearson estimate is the default)
+    'gamma:dispersion:ml',
+    'gamma:dispersion:deviance',
     'bootstrap',
     'commonality',
     'collinearity',

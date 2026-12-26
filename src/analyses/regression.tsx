@@ -301,8 +301,9 @@ function RegressionOptionsForm({
           options={[
             ['pearson', 'Pearson (glm)'],
             ['ml', 'Maximum likelihood (as SAS)'],
+            ['deviance', 'Deviance / df (McCullagh & Nelder)'],
           ]}
-          hint="glm estimates the dispersion from the Pearson residuals; SAS PROC GENMOD by maximum likelihood (the shape). The coefficients are the same; the standard errors and the log-likelihood differ."
+          hint="glm estimates the dispersion from the Pearson residuals (McCullagh & Nelder’s preferred estimator, 1989, Section 8.3.6); SAS PROC GENMOD by maximum likelihood (the shape), or from the deviance with SCALE=DEVIANCE, as McCullagh & Nelder’s worked examples do. The coefficients are the same; the model-based standard errors differ (and with maximum likelihood, the log-likelihood)."
         />
       )}
       <ColumnSelect
@@ -1082,6 +1083,16 @@ function RegressionView({
     ...(f.dispersion !== undefined && f.dispersion !== null
       ? ([['Dispersion', fmt(f.dispersion, 2)]] as [string, string][])
       : []),
+    ...(typeof f.gammaDispersion === 'number'
+      ? ([
+          [
+            f.gammaDispersionFrom === 'deviance'
+              ? 'Dispersion (deviance / df)'
+              : 'Dispersion (Pearson)',
+            fmt(f.gammaDispersion, 4),
+          ],
+        ] as [string, string][])
+      : []),
     ...(typeof f.quasiDispersion === 'number'
       ? ([['Quasi dispersion (Pearson)', fmt(f.quasiDispersion, 3)]] as [string, string][])
       : []),
@@ -1476,7 +1487,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
             ? { cuts: parseCuts(raw.cuts.filter((x) => typeof x === 'number').join(',')) }
             : {}),
           ...(raw.ties === 'breslow' || raw.ties === 'exact' ? { ties: raw.ties } : {}),
-          ...(raw.dispersion === 'ml' ? { dispersion: 'ml' as const } : {}),
+          ...(raw.dispersion === 'ml' || raw.dispersion === 'deviance'
+            ? { dispersion: raw.dispersion }
+            : {}),
           ...(raw.quasi === true ? { quasi: true } : {}),
           ...(raw.ciMethod === 'profile' ? { ciMethod: 'profile' as const } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
@@ -1516,6 +1529,8 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       return 'Observed-information standard errors are offered for binomial models.';
     if (o.dispersion === 'ml' && o.family !== 'gamma')
       return 'The dispersion by maximum likelihood is offered for gamma models.';
+    if (o.dispersion === 'deviance' && o.family !== 'gamma')
+      return 'The dispersion from the deviance is offered for gamma models.';
     if (o.quasi && o.family !== 'poisson' && o.family !== 'binomial')
       return 'Quasi-likelihood is offered for Poisson and binomial models.';
     if (o.quasi && (isZeroModel(o) || o.inflated))
@@ -1592,7 +1607,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         ? [`ties:${o.ties}`]
         : []),
       ...(o.family === 'gaussian' && o.randomSlope ? [`slope:${o.randomSlope}`] : []),
-      ...(o.family === 'gamma' && o.dispersion === 'ml' ? ['dispersion:ml'] : []),
+      ...(o.family === 'gamma' && o.dispersion && o.dispersion !== 'pearson'
+        ? [`dispersion:${o.dispersion}`]
+        : []),
       ...((o.family === 'poisson' || o.family === 'binomial') && o.quasi ? ['quasi'] : []),
       ...(o.family === 'ordinal' && o.ciMethod === 'profile' ? ['ci:profile'] : []),
       ...(isZeroModel(o)

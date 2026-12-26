@@ -1821,9 +1821,14 @@ export const VERIFIED: Record<string, Tick> = {
           'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (201 machine-part lifetimes, two manufacturers, log link): with the dispersion by maximum likelihood, both estimates, SEs, Wald limits and p (.8985), the scale .8275 (.0714), log-likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453, deviance 287.0591 and the likelihood-ratio p (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.1, car insurance claims (Baxter et al. 1980; 123 cells weighted by the number of claims, reciprocal link): Table 8.2’s deviances of all seven models (649.9 to 65.6) and Table 8.3’s 14 main-effect estimates and 13 standard errors (x 10^6) with the Pearson dispersion 1.21; Section 8.4.2, the clotting times’ deviances 7.709, 1.018, 0.300 and 0.0294 (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
     ],
     alternatives:
-      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
+      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default, and McCullagh & Nelder’s preferred estimator, Section 8.3.6), by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here, or from the deviance (“Deviance / df”, SAS’s SCALE=DEVIANCE), which the book’s clotting and Drosophila examples use. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762); the bias-corrected ML dispersion of McCullagh & Nelder’s (8.2). Book slips: Table 8.3 prints 336 for vehicle age 4–7, where the data that reproduce all seven deviances give 366; the fused model (PA 1–4, 6–8; CG A–B) gives 129.0 on 115 df, the book 129.8 on 116.',
   },
   'regression:ordinal:probit': {
     verified: [
@@ -1874,6 +1879,37 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
+  },
+  'regression:gamma:identity': {
+    verified: [
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.4, Drosophila’s embryonic period (Powsner 1935, Table 8.8; 23 batches weighted by batch size): the rational model b0 + b1 T + b−1 / T has deviance 0.473 under the identity link against 2.77 (log) and 5.97 (reciprocal; 5.9649 here); the log-rational model at delta = 58.644: 3.201, −0.265, −217.08, deviance 0.32, minimum at 30.01 °C (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book also estimates delta (the temperature origin) by maximum likelihood, with standard errors that include it; the card fits a fixed delta (a computed column), so those standard errors are not reproduced.',
+  },
+  'regression:gamma:dispersion:ml': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data”: the scale .8275 (.0714), the standard errors and the log-likelihood −1432.4177 with the dispersion by maximum likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:gamma:dispersion:deviance': {
+    verified: [
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.2, clotting times of blood (Hurn et al. 1945, Table 8.4; inverse link on log u, two lots): both lots’ intercepts and slopes and their standard errors .00086, .00038, .00143 and .00062 with the dispersion from the deviance (mean deviance 0.0294 / 14, square root 0.0458); glm’s Pearson dispersion gives .00087, .00039, .00144 and .00063 (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Book slip: it prints the standard errors of lot 1’s slope (.00038) and lot 2’s intercept (.00143) under each other’s coefficients. The card tests by t on the residual df, as glm’s Pearson-scaled standard errors; SAS’s SCALE=DEVIANCE prints Wald chi-squares.',
   },
   'regression:gamma:log': {
     verified: [

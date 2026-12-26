@@ -153,6 +153,19 @@ describe('regression card', () => {
       'ml',
     );
     expect(regressionAnalysis.parseOptions({ family: 'gamma' })?.dispersion).toBeUndefined();
+    // ... and from the deviance (SAS's SCALE=DEVIANCE; McCullagh & Nelder's worked examples)
+    expect(
+      regressionAnalysis.parseOptions({ family: 'gamma', dispersion: 'deviance' })?.dispersion,
+    ).toBe('deviance');
+    expect(
+      regressionAnalysis.parseOptions({ family: 'gamma', dispersion: 'mean' })?.dispersion,
+    ).toBeUndefined();
+    expect(
+      regressionAnalysis.blocked(
+        o({ outcome: 'y', predictors: ['a'], family: 'gaussian', dispersion: 'deviance' }),
+        ctx(),
+      ),
+    ).toMatch(/from the deviance is offered for gamma models/);
     expect(
       regressionAnalysis.blocked(
         o({ outcome: 'y', predictors: ['a'], family: 'poisson', dispersion: 'ml' }),
@@ -167,6 +180,9 @@ describe('regression card', () => {
     ).toBeNull();
     const gamma = o({ outcome: 'y', predictors: ['a'], family: 'gamma', link: 'log' });
     expect(regressionAnalysis.fingerprint(gamma, ctx())).not.toBe(
+      regressionAnalysis.fingerprint({ ...gamma, dispersion: 'ml' }, ctx()),
+    );
+    expect(regressionAnalysis.fingerprint({ ...gamma, dispersion: 'deviance' }, ctx())).not.toBe(
       regressionAnalysis.fingerprint({ ...gamma, dispersion: 'ml' }, ctx()),
     );
     // Quasi-likelihood (quasipoisson, quasibinomial): Poisson and binomial, model-based SEs only.
