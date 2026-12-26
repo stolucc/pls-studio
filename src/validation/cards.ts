@@ -1802,6 +1802,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:embedded': {
     title: 'Higher-order constructs: embedded two-stage',
     examples: ['csem-2ndorder-embedded'],
+    note: 'No published worked example found: Sarstedt et al. (2019) describe the embedded two-stage approach but print results only for repeated indicators and the disjoint two-stage approach (Table A2), saying the two two-stage approaches give very similar results; Hair et al. (2018, ch. 2) run only repeated indicators (checked 2026-12-26).',
   },
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
