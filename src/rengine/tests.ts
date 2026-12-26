@@ -922,9 +922,10 @@ export interface ReliabilityInput {
   bayesGlb?: true;
   /**
    * Scale: the glb exact, of the covariance matrix (the solution of its semidefinite problem; Bayesian: of each
-   * posterior draw). Absent: psych's factor-analytic estimate (glb.fa, of the correlation matrix; Bayesrel's own).
+   * posterior draw). 'fa' or absent: psych's factor-analytic estimate (glb.fa, of the correlation matrix; Bayesrel's
+   * own). New cards choose 'exact'; cards saved before the choice have none and keep psych's.
    */
-  glbMethod?: 'exact';
+  glbMethod?: 'exact' | 'fa';
   /** Scale, Bayesian: iterations per chain (absent: Bayesrel's 1000) and the seed. */
   iterations?: number;
   seed?: number;
