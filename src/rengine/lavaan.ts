@@ -421,8 +421,9 @@ const cbPackage = (
   return lavaanPackage(spec);
 };
 
-/** lavaan, with the survey package when the model has a stratified survey design. */
-export const lavaanPackage = (spec: ModelSpec) => (spec.strata ? 'survey' : 'lavaan');
+/** lavaan, with the survey package when the model is fitted to design-based moments (strata, or designBased). */
+export const lavaanPackage = (spec: ModelSpec) =>
+  spec.strata || spec.designBased ? 'survey' : 'lavaan';
 
 /** Estimate a CB-SEM model with lavaan (latent interactions by LMS / QML: modsem). */
 export async function estimateCbLavaan(

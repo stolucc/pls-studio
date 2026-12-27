@@ -253,6 +253,8 @@ export interface State {
   /** CB-SEM: the sampling clusters of a complex design (cluster-robust standard errors); null removes them. */
   setCluster: (column: string | null) => void;
   setStrata: (column: string | null) => void;
+  /** CB-SEM sampling clusters and weights without strata: design-based moments (true) or lavaan's own (false). */
+  setDesignBased: (on: boolean) => void;
   /** CB-SEM survey design with strata: lavaan.survey's variance, estimator and Gamma options (undefined: the default). */
   setSurveyOptions: (o: {
     surveyVariance?: 'jackknife' | undefined;
@@ -1246,17 +1248,27 @@ export function parameterSlice(_set: SetState, get: GetState) {
       }),
     setStrata: (column) =>
       get().commit((m) => {
-        // (without strata the survey options mean nothing: they go too)
+        // (without strata the survey options mean nothing unless the clusters and weights are fitted
+        // design-based: then they stay)
         const { strata: _s, surveyVariance: _v, surveyEstimator: _e, surveyGamma: _g, ...rest } = m;
-        return column
+        return column || m.designBased
           ? {
               ...rest,
-              strata: column,
+              ...(column ? { strata: column } : {}),
               ...(m.surveyVariance ? { surveyVariance: m.surveyVariance } : {}),
               ...(m.surveyEstimator ? { surveyEstimator: m.surveyEstimator } : {}),
               ...(m.surveyGamma ? { surveyGamma: m.surveyGamma } : {}),
             }
           : rest;
+      }),
+    setDesignBased: (on) =>
+      get().commit((m) => {
+        if (on) return { ...m, designBased: true };
+        const { designBased: _d, ...rest } = m;
+        if (rest.strata) return rest;
+        // (back to lavaan's cluster = and sampling.weights: the survey options mean nothing then)
+        const { surveyVariance: _v, surveyEstimator: _e, surveyGamma: _g, ...plain } = rest;
+        return plain;
       }),
     setSurveyOptions: (o) =>
       get().commit((m) => {

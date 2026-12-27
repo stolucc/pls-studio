@@ -2188,8 +2188,20 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:complex': {
     title: 'Cluster-robust standard errors (COMPLEX)',
     features: ['rengine/complex'],
+    note: 'Oberski (2014) prints clusters without strata only for the design-based fit (model:cbsem:designBased, ticked). lavaan’s own cluster = (the sandwich, MLR’s scaled test) gives the same estimates but χ² 4.157 (scaling 1.419) on Cardinale’s streams against the design-based 3.88 (1.52): a different method, so not his numbers. Still needs an Mplus TYPE = COMPLEX example with printed output (Keith 2019, ch. 22, data not available).',
   },
-  'model:cbsem:weights': { title: 'Sampling weights', features: ['rengine/weights'] },
+  'model:cbsem:designBased': {
+    title:
+      'CB-SEM, sampling clusters and weights without strata fitted to design-based moments (lavaan.survey)',
+    features: [
+      'rengine/survey',
+      'rengine/textbook::Oberski (2014), sections 4.3 and 4.4: clusters without strata',
+    ],
+  },
+  'model:cbsem:weights': {
+    title: 'Sampling weights',
+    features: ['rengine/weights', 'rengine/textbook::Oberski (2014): lavaan.survey’s Table 3'],
+  },
   'model:cbsem:means': {
     title: 'Mean structures',
     examples: ['lavaan-hs-means', 'mplus-ex3.11', 'mplus-ex5.1', 'byrne-ch3-asc'],

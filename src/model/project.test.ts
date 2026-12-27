@@ -1512,6 +1512,90 @@ describe('sampling clusters (cluster-robust standard errors, CB-SEM)', () => {
   });
 });
 
+describe('clusters and weights fitted to design-based moments without strata (lavaan.survey; Oberski 2014)', () => {
+  const C = (id: string, inds: string[]) => ({
+    id,
+    name: id,
+    type: 'factor' as const,
+    mode: 'A' as const,
+    indicators: inds,
+    x: 0,
+    y: 0,
+    side: 'left' as const,
+  });
+  const m: ModelState = {
+    constructs: [C('F', ['a1', 'a2', 'a3'])],
+    paths: [],
+    moderations: [],
+    cluster: 'school',
+    designBased: true,
+  };
+  const col = (f: (i: number) => number) => Float64Array.from({ length: 100 }, (_, i) => f(i));
+  const d = {
+    names: ['a1', 'a2', 'a3', 'school', 'w'],
+    cols: [
+      col((i) => i % 5),
+      col((i) => i % 7),
+      col((i) => i % 3),
+      col((i) => i % 10),
+      col((i) => 1 + (i % 4)),
+    ],
+  };
+  const errs = (model: ModelState, o: object = {}) =>
+    validateModel(model, d, { method: 'cbsem', consistent: false, estimator: 'ML', ...o })
+      .filter((i) => i.level === 'error')
+      .map((i) => i.message);
+
+  it('reaches the spec with the clusters or the weights, with the survey options, and survives the file', () => {
+    const o = { ...m, surveyVariance: 'jackknife' as const, surveyGamma: 'yuan-bentler' as const };
+    expect(toSpec(o)).toMatchObject({
+      cluster: 'school',
+      designBased: true,
+      surveyVariance: 'jackknife',
+      surveyGamma: 'yuan-bentler',
+    });
+    expect(toSpec({ ...m, cluster: undefined, weights: 'w' })).toMatchObject({ designBased: true });
+    expect(parseProject(serializeProject(o, DEFAULT_SETTINGS, null, null)).model).toMatchObject({
+      designBased: true,
+      surveyVariance: 'jackknife',
+    });
+    // without clusters or weights it means nothing; with strata the fit is design-based anyway
+    const none = toSpec({ ...o, cluster: undefined });
+    expect(none).not.toHaveProperty('designBased');
+    expect(none).not.toHaveProperty('surveyVariance');
+    expect(toSpec({ ...o, strata: 'region' })).not.toHaveProperty('designBased');
+    expect(toSpec({ ...o, strata: 'region' }).surveyVariance).toBe('jackknife');
+    // the default (lavaan's cluster =) keeps no survey options
+    const plain = toSpec({ ...o, designBased: undefined });
+    expect(plain).not.toHaveProperty('designBased');
+    expect(plain).not.toHaveProperty('surveyVariance');
+  });
+
+  it('follows the design-based rules: R, an ML-type estimator, casewise or mean, one group', () => {
+    expect(errs(m)).toEqual([]);
+    expect(errs(m, { estimator: 'MLMV' })).toEqual([]);
+    expect(
+      errs(m, { engine: 'builtin' }).some((e) =>
+        /design-based fit of the sampling clusters and weights is computed in R/.test(e),
+      ),
+    ).toBe(true);
+    expect(errs(m, { estimator: 'WLSMV' }).some((e) => /choose ML, MLR, MLM or MLMV/.test(e))).toBe(
+      true,
+    );
+    expect(errs(m, { missing: 'fiml' }).some((e) => /casewise deletion or mean/.test(e))).toBe(
+      true,
+    );
+    // weights alone: the design decides the estimator (MLMV, which lavaan's sampling.weights refuses)
+    expect(errs({ ...m, cluster: undefined, weights: 'w' }, { estimator: 'MLMV' })).toEqual([]);
+    expect(
+      errs(
+        { ...m, cluster: undefined, weights: 'w', designBased: undefined },
+        { estimator: 'MLMV' },
+      )[0],
+    ).toMatch(/With sampling weights choose ML, MLR or MLM/);
+  });
+});
+
 describe('stacked models: one covariance matrix per group, structural equalities across groups', () => {
   const C2 = (id: string, name: string, ind: string[]): Construct => ({
     id,

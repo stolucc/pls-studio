@@ -10,6 +10,7 @@ import {
   closesCycle,
   createsCycle,
   DEFAULT_SETTINGS,
+  designBasedFit,
   directItemCandidates,
   endogenousIds,
   INTERACTION_METHOD_NAMES,
@@ -309,6 +310,18 @@ function checkSingleIndicatorOptions(v: Ctx, c: Construct, err: Report) {
       err(`"${c.name}": a known reliability applies to a single-indicator factor only.`, c.id);
     else needsLavaanMl('a known reliability is', 'a known reliability is estimated');
   }
+  // A single indicator's error variance held or labelled as a parameter (lavaan x ~~ vare*x) is the error variance:
+  // a known reliability or an estimated error would give it a second time.
+  const heldError =
+    c.indicators.length === 1 &&
+    (model.parameters ?? []).some(
+      (t) => t.kind === 'variance' && t.indicator && t.target === c.indicators[0],
+    );
+  if (heldError && (c.reliability !== undefined || c.freeError))
+    err(
+      `"${c.name}": the error variance of ${c.indicators[0]} is held or labelled as a parameter; remove the known reliability or the estimated error.`,
+      c.id,
+    );
   if (c.freeError) {
     if (c.indicators.length !== 1 || c.covariate)
       err(
@@ -722,9 +735,9 @@ function checkEngineCombinations(v: Ctx): Issue[] {
     }
     if (model.weights) {
       if (model.multilevel) err('Sampling weights cannot be combined with a two-level model.');
-      // (with strata the survey design decides the estimator: checkSurveyStrata)
+      // (a design-based fit decides the estimator: checkSurveyStrata)
       const est = method.estimator;
-      if (!model.strata && est && !['ML', 'MLR', 'MLM', 'WLSMV'].includes(est))
+      if (!designBasedFit(model) && est && !['ML', 'MLR', 'MLM', 'WLSMV'].includes(est))
         err('With sampling weights choose ML, MLR or MLM (or WLSMV for ordinal indicators).');
     }
   }
@@ -1315,9 +1328,9 @@ function checkSamplingWeights(v: Ctx): Issue[] {
       if (engine === 'builtin')
         err('Sampling weights are estimated by lavaan: choose “R packages” under Calculated by.');
       const est = method.estimator ?? 'ML';
-      // (with strata the survey design decides the estimator: checkSurveyStrata)
+      // (a design-based fit decides the estimator: checkSurveyStrata)
       if (
-        !model.strata &&
+        !designBasedFit(model) &&
         !['ML', 'MLR', 'MLM'].includes(est) &&
         !(est === 'WLSMV' && ordered.length)
       )
@@ -1385,42 +1398,53 @@ function checkSamplingClusters(v: Ctx): Issue[] {
 }
 
 /**
+ * The rules of a fit to design-based moments (the survey package, as lavaan.survey): computed in R, an ML-type
+ * estimator, casewise deletion or mean replacement, continuous indicators, no LMS / QML. `what` names the design.
+ */
+function designBasedRules(v: Ctx, what: string): Issue[] {
+  const { issues, err } = sink();
+  const { model, method, engine, missingChoice, lmsQml, ordered } = v;
+  const lower = what.charAt(0).toLowerCase() + what.slice(1);
+  if (engine === 'builtin')
+    err(`${what} is computed in R (survey, lavaan): choose “R packages” under Calculated by.`);
+  const est = method.estimator ?? 'ML';
+  if (!['ML', 'MLR', 'MLM', 'MLMV'].includes(est))
+    err(`${what} is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.`);
+  if (missingChoice !== 'casewise' && missingChoice !== 'mean')
+    err(`With ${lower} choose casewise deletion or mean replacement under Missing values.`);
+  if (ordered.length)
+    err(`${what} is available for continuous indicators; this model has ordinal ones.`);
+  if (lmsQml)
+    err(`${what} cannot be combined with LMS / QML latent interactions; use product indicators.`);
+  if (!model.strata && model.multigroup)
+    err(`${what} cannot be combined with multiple groups here.`);
+  return issues;
+}
+
+/**
  * Strata of a complex survey design: CB-SEM fitted by lavaan to design-based moments (the survey package), so raw
  * continuous data in one group, casewise deletion or mean replacement, and an ML-type estimator.
  */
 function checkSurveyStrata(v: Ctx): Issue[] {
   const { issues, err, warn } = sink();
-  const { model, data, method, engine, assignedSet, missingChoice, lmsQml, ordered, other } = v;
+  const { model, data, method, assignedSet, other } = v;
   const scol = model.strata;
-  if (!scol) return issues;
+  if (!scol) {
+    // Sampling clusters and weights fitted design-based without strata: the same rules
+    if (designBasedFit(model) && method.method === 'cbsem')
+      issues.push(
+        ...designBasedRules(v, 'A design-based fit of the sampling clusters and weights'),
+      );
+    return issues;
+  }
   if (method.method !== 'cbsem') {
     warn(`The strata (${scol}) are used by CB-SEM only; ${other} ignores them.`);
     return issues;
   }
-  if (engine === 'builtin')
-    err(
-      'A stratified survey design is computed in R (survey, lavaan): choose “R packages” under Calculated by.',
-    );
-  const est = method.estimator ?? 'ML';
-  if (!['ML', 'MLR', 'MLM', 'MLMV'].includes(est))
-    err(
-      'A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.',
-    );
-  if (missingChoice !== 'casewise' && missingChoice !== 'mean')
-    err(
-      'With a stratified survey design choose casewise deletion or mean replacement under Missing values.',
-    );
+  issues.push(...designBasedRules(v, 'A stratified survey design'));
   if (model.multilevel) err('Strata of a survey design cannot be combined with a two-level model.');
   if (model.multigroup)
     err('Strata of a survey design cannot be combined with multiple groups here.');
-  if (ordered.length)
-    err(
-      'A stratified survey design is available for continuous indicators; this model has ordinal ones.',
-    );
-  if (lmsQml)
-    err(
-      'A stratified survey design cannot be combined with LMS / QML latent interactions; use product indicators.',
-    );
   if (
     assignedSet.has(scol) ||
     model.multigroup?.column === scol ||

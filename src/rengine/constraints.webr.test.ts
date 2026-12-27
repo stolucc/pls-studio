@@ -8,25 +8,22 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import { toSpec, type ModelState } from '../model/project';
 import { cbScriptLavaan, estimateCbLavaan } from './lavaan';
+import { withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
 afterAll(stopTestRuntime);
 
-const data = parseCsv(
-  readFileSync(
-    join(
-      __dirname,
-      '..',
-      'engine',
-      '__fixtures__',
-      'validation',
-      'data',
-      'holzinger_swineford.csv',
-    ),
-    'utf8',
-  ),
-).dataset;
+const HS_FILE = join(
+  __dirname,
+  '..',
+  'engine',
+  '__fixtures__',
+  'validation',
+  'data',
+  'holzinger_swineford.csv',
+);
+const data = parseCsv(readFileSync(HS_FILE, 'utf8')).dataset;
 const ref = JSON.parse(
   readFileSync(
     join(__dirname, '..', 'engine', '__fixtures__', 'categorical', 'hs_constraints.json'),
@@ -109,4 +106,85 @@ it('refuses code smuggled into a label or expression (project files are untruste
       'ML',
     ),
   ).rejects.toThrow(/Invalid expression/);
+}, 600_000);
+
+// A single indicator's error variance labelled as a parameter (lavaan x ~~ vare*x, a quasi-simplex with equal error
+// variances; Oberski 2014, section 4.3): the label is the error variance, not held at 0 beside the app's default
+// "no measurement error" line. Before the fix lavaan kept the 0 and the label held nothing (one df too many).
+it('a labelled error variance of a single indicator is estimated (quasi-simplex), as lavaan', async () => {
+  const single = (id: string, ind: string) => C(id, [ind]);
+  const simplex: ModelState = {
+    constructs: [single('t1', 'x1'), single('t2', 'x2'), single('t3', 'x3'), single('t4', 'x4')],
+    paths: [
+      { id: 'q1', from: 't1', to: 't2' },
+      { id: 'q2', from: 't2', to: 't3' },
+      { id: 'q3', from: 't3', to: 't4' },
+    ],
+    moderations: [],
+    parameters: ['x1', 'x2', 'x3', 'x4'].map((x) => ({
+      id: `e${x}`,
+      kind: 'variance' as const,
+      target: x,
+      indicator: true,
+      label: 'vare',
+    })),
+    defined: [{ id: 'r', name: 'rel', expr: 'vt / (vt + vare)' }],
+  };
+  const withT1 = {
+    ...simplex,
+    parameters: [
+      ...simplex.parameters!,
+      { id: 'vt1', kind: 'variance' as const, target: 't1', label: 'vt' },
+    ],
+  };
+  const r = await estimateCbLavaan(data, toSpec(withT1), 'casewise', 'ML');
+  const direct = await withR(['jsonlite', 'lavaan'], {}, async (webR) =>
+    webR.evalRString(`
+      d <- read.csv(text = ${JSON.stringify(readFileSync(HS_FILE, 'utf8'))})
+      m <- "t1 =~ 1*x1
+        t2 =~ 1*x2
+        t3 =~ 1*x3
+        t4 =~ 1*x4
+        t2 ~ t1
+        t3 ~ t2
+        t4 ~ t3
+        x1 ~~ vare*x1
+        x2 ~~ vare*x2
+        x3 ~~ vare*x3
+        x4 ~~ vare*x4
+        t1 ~~ vt*t1
+        rel := vt / (vt + vare)"
+      f <- lavaan::sem(m, data = d)
+      p <- lavaan::parameterEstimates(f)
+      as.character(jsonlite::toJSON(list(
+        chisq = lavaan::fitMeasures(f, "chisq")[[1]], df = lavaan::fitMeasures(f, "df")[[1]],
+        vare = p$est[p$label == "vare"][1], rel = p$est[p$lhs == "rel"]
+      ), auto_unbox = TRUE, digits = NA))`),
+  );
+  const ref = JSON.parse(direct) as { chisq: number; df: number; vare: number; rel: number };
+  expect(ref.df).toBe(2);
+  expect(r.fit.df).toBe(ref.df);
+  expect(r.fit.chisq).toBeCloseTo(ref.chisq, 6);
+  const vare = r.estimates.find((e) => e.op === '~~' && e.lhs === 'x1' && e.rhs === 'x1')!;
+  expect(vare.est).toBeCloseTo(ref.vare, 6);
+  expect(vare.est).toBeGreaterThan(0.1);
+  expect(r.estimates.find((e) => e.kind === 'defined' && e.lhs === 'rel')!.est).toBeCloseTo(
+    ref.rel,
+    6,
+  );
+  const script = await cbScriptLavaan(data, toSpec(withT1), 'casewise', 'ML');
+  expect(script).not.toContain('x1 ~~ 0*x1');
+  expect(script).toContain('x1 ~~ vare*x1');
+  // given twice (a known reliability as well): refused
+  await expect(
+    estimateCbLavaan(
+      data,
+      toSpec({
+        ...withT1,
+        constructs: [{ ...single('t1', 'x1'), reliability: 0.8 }, ...withT1.constructs.slice(1)],
+      }),
+      'casewise',
+      'ML',
+    ),
+  ).rejects.toThrow(/error variance is given twice/);
 }, 600_000);

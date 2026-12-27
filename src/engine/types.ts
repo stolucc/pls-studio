@@ -281,6 +281,13 @@ export interface ModelSpec {
    * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with
    * design-based standard errors; Gamma smoothed by the model (Yuan & Bentler). Absent: the defaults.
    */
+  /**
+   * CB-SEM sampling clusters and weights without strata: fitted to the design's design-based moments (the survey
+   * package; lavaan.survey's method, Oberski 2014, sections 4.3 and 4.4) instead of lavaan's cluster = and
+   * sampling.weights (Mplus TYPE = COMPLEX's MLR). With strata the fit is design-based anyway. The survey options
+   * below then apply as well.
+   */
+  designBased?: true;
   surveyVariance?: 'jackknife';
   surveyEstimator?: 'wls';
   surveyGamma?: 'yuan-bentler';

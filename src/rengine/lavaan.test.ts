@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { johnsonNeyman } from '../engine/jn';
 import { cases, checkCbResult, loadData, toSpec } from '../engine/validationHarness';
-import { cbRequest, parseCbOutput } from './lavaan';
+import { cbRequest, lavaanPackage, parseCbOutput } from './lavaan';
 
 const recorded = [
   'cov_lavaan_bollen_ml',
@@ -110,5 +110,15 @@ describe('one-element vectors from R (auto_unbox sends them as scalars)', () => 
     expect(res.stdLoadings).toEqual([0.7]);
     expect(res.reliability).toEqual([{ cr: 0.6, ave: 0.4 }]);
     expect(res.caseWeights).toEqual({ rows: [1], weights: [2] });
+  });
+});
+
+describe('the R packages of a design-based fit', () => {
+  it('loads the survey package with strata and with clusters or weights fitted design-based', () => {
+    const base = { constructs: [], paths: [] } as unknown as Parameters<typeof lavaanPackage>[0];
+    expect(lavaanPackage(base)).toBe('lavaan');
+    expect(lavaanPackage({ ...base, cluster: 'k' })).toBe('lavaan');
+    expect(lavaanPackage({ ...base, strata: 's' })).toBe('survey');
+    expect(lavaanPackage({ ...base, cluster: 'k', designBased: true })).toBe('survey');
   });
 });
