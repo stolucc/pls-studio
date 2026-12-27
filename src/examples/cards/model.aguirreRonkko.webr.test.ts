@@ -46,3 +46,32 @@ slowIt(
   },
   14_400_000,
 );
+
+// The paper's own condition: matrixpls keeps inadmissible bootstrap draws by default (dropInadmissible = FALSE), and
+// the paper's PLSc intervals over-cover at N = 50 (Figure C1: percentile about .99, normal about .998, read off).
+// The card with Inadmissible PLSc draws set to Keep (cSEM's .handle_inadmissibles = "ignore") should give the same.
+slowIt(
+  'aguirre-ronkko cards with inadmissible draws kept, as matrixpls: the paper’s over-coverage at N = 50',
+  async () => {
+    const g1 = 'path:K1:E1';
+    const source = {
+      label:
+        'Aguirre-Urreta & Rönkkö (2018), Figure C1 (read off): γ1 strong, N = 50, matrixpls keeping inadmissible draws: PLSc percentile ≈ .99, normal ≈ .998',
+      level: 'published',
+      url: 'https://doi.org/10.25300/MISQ/2018/13587',
+    } as const;
+    const percentile = await mcCardRun('aguirre-ronkko-percentile', true, [50], undefined, {
+      inadmissible: 'keep',
+    });
+    against(source);
+    const p = percentile.row('PLSc', g1, 50);
+    near('PLSc percentile γ1, N 50, kept', p.coverage!, 0.99, 0.015);
+    expect(p.thinBoot ?? 0, 'no thin bootstraps when every draw is kept').toBe(0);
+    const normal = await mcCardRun('aguirre-ronkko-normal', true, [50], undefined, {
+      inadmissible: 'keep',
+    });
+    against(source);
+    near('PLSc normal γ1, N 50, kept', normal.row('PLSc', g1, 50).coverage!, 0.998, 0.01);
+  },
+  14_400_000,
+);

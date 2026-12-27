@@ -13,6 +13,7 @@
 import { expect } from 'vitest';
 import type { Dataset, PlsResult } from '../../engine/types';
 import { designParameters, summariseMc, type McDesign, type McPart } from '../../engine/montecarlo';
+import type { McInference } from '../../engine/mcInference';
 import { buildPopulation } from '../../engine/population';
 import { categoriesOf } from '../../io';
 import { DEFAULT_SETTINGS } from '../../model/project';
@@ -167,7 +168,14 @@ export function dumpMcRows(id: string, design: McDesign, rows: ReturnType<typeof
   );
 }
 
-export async function mcCardRun(id: string, boot = false, sizes?: number[], seed?: number) {
+export async function mcCardRun(
+  id: string,
+  boot = false,
+  sizes?: number[],
+  seed?: number,
+  // the card's bootstrap inference with these settings changed (as a user would in the card)
+  inference?: Partial<McInference>,
+) {
   const { options } = await open(id, 'Simulation', ['cSEM', 'lavaan']);
   const card = options as McDesign;
   const design: McDesign = {
@@ -176,6 +184,7 @@ export async function mcCardRun(id: string, boot = false, sizes?: number[], seed
     sampleSizes: sizes ?? card.sampleSizes,
     // another seed than the card's: how far its figures move with the random numbers
     ...(seed === undefined ? {} : { seed }),
+    ...(inference ? { inference: { ...card.inference!, ...inference } } : {}),
   };
   const parts = await runMcChunks(design);
   const rows = summariseMc(design, parts);
