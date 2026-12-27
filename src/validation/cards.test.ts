@@ -110,6 +110,8 @@ const CARD_MODES: Record<string, readonly string[]> = {
   network: [
     ...NETWORK_ESTIMATORS.map((e) => `estimator:${e}`),
     ...NETWORK_COR_METHODS.map((c) => `cor:${c}`),
+    // (a correlation or covariance matrix with its N as the data)
+    'input:matrix',
   ],
   ega: EGA_MODELS,
   dynamicfit: DFI_FUNCTIONS,

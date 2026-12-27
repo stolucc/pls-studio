@@ -66,6 +66,42 @@ describe('network cards', () => {
     expect(net.blocked(net.defaults(ctx()), ctx({ data: null }))).toContain('needs raw data');
   });
 
+  it('take a correlation matrix with its N, without the bootstrap or several groups', () => {
+    const S = [
+      [1, 0.5, 0.4],
+      [0.5, 1, 0.3],
+      [0.4, 0.3, 1],
+    ];
+    const m = { names: ['a', 'b', 'c'], cols: [], moments: { S, n: 200 } };
+    const o = net.defaults(ctx({ data: m }));
+    expect(o.vars).toEqual(['a', 'b', 'c']);
+    expect(net.blocked(o, ctx({ data: m }))).toBeNull();
+    expect(net.blocked({ ...o, stability: 100 }, ctx({ data: m }))).toContain('needs the raw data');
+    expect(net.blocked({ ...o, vars: ['a', 'b', 'z'] }, ctx({ data: m }))).toBe(
+      'Not in the matrix: z.',
+    );
+    const groups = {
+      ...m,
+      moments: {
+        S,
+        n: 200,
+        groups: [
+          { label: 'x', S, n: 100 },
+          { label: 'y', S, n: 100 },
+        ],
+      },
+    };
+    expect(net.blocked(o, ctx({ data: groups }))).toContain('several groups');
+    // (a new N or matrix makes the result stale; the seed does not)
+    const n2 = { ...m, moments: { S, n: 300 } };
+    expect(net.fingerprint(o, ctx({ data: n2 }))).not.toBe(net.fingerprint(o, ctx({ data: m })));
+    expect(net.fingerprint(o, ctx({ data: m, settings: { ...DEFAULT_SETTINGS, seed: 9 } }))).toBe(
+      net.fingerprint(o, ctx({ data: m })),
+    );
+    // EGA still needs the scores
+    expect(ega.blocked(ega.defaults(ctx({ data: m })), ctx({ data: m }))).toContain('raw data');
+  });
+
   it('are stale when their columns change, or the seed when bootstrapping', () => {
     const o = net.defaults(ctx());
     expect(

@@ -1,7 +1,8 @@
 // Network psychometrics and EGA through webR against native R
 // (scripts/validation/network.R): bootnet's EBICglasso network of the 25 Big
 // Five items (Pearson and cor_auto), qgraph centrality; EGAnet's ?EGA example; the unregularised and correlation networks,
-// Spearman correlations and EGA's TMFG model (scripts/validation/network_modes.R).
+// Spearman correlations and EGA's TMFG model (scripts/validation/network_modes.R); a correlation matrix
+// with its N against the scores' own network.
 // glasso comes from the vendored r-universe build (scripts/webr/fetch.mjs;
 // repo.r-wasm.org's crashes, r-wasm/webr#633). Run with npm run test:webr.
 
@@ -146,6 +147,73 @@ describe('network analysis (bootnet, qgraph)', () => {
     }
     // (each setting changed the network)
     expect(new Set(seen).size).toBe(4);
+  }, 900_000);
+
+  it('a correlation matrix with its N gives the raw data’s network (EBICglasso at two gammas, pcor, cor)', async () => {
+    // The first 100 complete cases of the first ten items: their covariances and N, as a matrix dataset, against
+    // the network of the scores themselves (listwise, Pearson), for each estimator. (100 cases: on all of bfi the
+    // smallest penalty wins for every gamma, so gamma and N would change nothing.)
+    const all = await load('psych', 'bfi');
+    const vars = modes.names as string[];
+    const at = vars.map((v) => all.names.indexOf(v));
+    const rows = [...Array(all.cols[0].length).keys()]
+      .filter((i) => at.every((k) => !Number.isNaN(all.cols[k][i])))
+      .slice(0, 100);
+    const scores: Dataset = {
+      names: vars,
+      cols: at.map((k) => Float64Array.from(rows, (i) => all.cols[k][i])),
+    };
+    const x = scores.cols.map((c) => Array.from(c));
+    const n = rows.length;
+    const mean = x.map((c) => c.reduce((s, v) => s + v, 0) / n);
+    const cov = x.map((a, i) =>
+      x.map((b, j) => a.reduce((s, v, t) => s + (v - mean[i]) * (b[t] - mean[j]), 0) / (n - 1)),
+    );
+    // (a covariance matrix: R turns it into correlations)
+    const matrix: Dataset = { names: vars, cols: [], moments: { S: cov, n } };
+    const input = (estimator: 'EBICglasso' | 'pcor' | 'cor', gamma: number) => ({
+      vars,
+      estimator,
+      corMethod: 'cor' as const,
+      missing: 'listwise' as const,
+      gamma,
+      boot: { samples: 0, seed: 1 },
+    });
+    const key = (w: number[][]) => JSON.stringify(w.map((row) => row.map((v) => v.toFixed(6))));
+    const seen: string[] = [];
+    for (const [estimator, gamma] of [
+      ['EBICglasso', 0.5],
+      ['EBICglasso', 0.25],
+      ['pcor', 0.5],
+      ['cor', 0.5],
+    ] as const) {
+      const fromMatrix = await networkR(matrix, input(estimator, gamma));
+      const fromScores = await networkR(scores, input(estimator, gamma));
+      expect(fromMatrix.matrix, estimator).toBe(true);
+      expect(fromScores.matrix, estimator).toBe(false);
+      expect(fromMatrix.n).toBe(n);
+      expect(fromMatrix.names).toEqual(vars);
+      close(fromMatrix.weights, fromScores.weights, 8);
+      fromMatrix.centrality.strength.forEach((v, i) =>
+        expect(v, `${estimator} ${gamma} strength ${vars[i]}`).toBeCloseTo(
+          fromScores.centrality.strength[i],
+          8,
+        ),
+      );
+      seen.push(key(fromMatrix.weights));
+    }
+    // (each estimator and gamma changed the network; at gamma 0.5 these 100 cases give no edges)
+    expect(new Set(seen).size).toBe(4);
+    // (and so does the matrix's N: the EBIC penalises by log N)
+    const larger = await networkR(
+      { ...matrix, moments: { S: cov, n: 20 * n } },
+      input('EBICglasso', 0.5),
+    );
+    expect(key(larger.weights)).not.toBe(seen[0]);
+    // (the stability bootstrap resamples the cases: refused for a matrix)
+    await expect(
+      networkR(matrix, { ...input('EBICglasso', 0.5), boot: { samples: 10, seed: 1 } }),
+    ).rejects.toThrow(/needs the raw data/);
   }, 900_000);
 
   it('case-dropping stability gives CS coefficients', async () => {

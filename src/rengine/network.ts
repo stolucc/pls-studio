@@ -18,6 +18,9 @@ function columns(data: Dataset, vars: string[]) {
   };
 }
 
+/** A correlation or covariance matrix with its N (no raw scores). */
+export const isMatrixData = (data: Dataset): boolean => !!data.moments && data.cols.length === 0;
+
 export interface NetworkInput {
   vars: string[];
   estimator: 'EBICglasso' | 'pcor' | 'cor';
@@ -32,6 +35,8 @@ export interface NetworkResult {
   layout: number[][];
   n: number;
   nComplete: number;
+  /** Estimated from a correlation or covariance matrix and its N (not from raw scores). */
+  matrix?: boolean;
   centrality: {
     strength: number[];
     expectedInfluence: number[];
@@ -50,7 +55,10 @@ const netReq = (data: Dataset, i: NetworkInput) => ({
   netMissing: i.missing,
   gamma: i.gamma,
   boot: i.boot,
-  data: columns(data, i.vars),
+  // (a correlation or covariance matrix with its N: R estimates the network of its correlations)
+  data: isMatrixData(data)
+    ? { names: data.names, moments: { S: data.moments!.S, n: data.moments!.n } }
+    : columns(data, i.vars),
 });
 export async function networkR(data: Dataset, input: NetworkInput): Promise<NetworkResult> {
   const r = await rCall<Record<string, any>>('ps_network', netReq(data, input), 'bootnet');
@@ -61,6 +69,7 @@ export async function networkR(data: Dataset, input: NetworkInput): Promise<Netw
     layout: matrix(r.layout),
     n: r.n,
     nComplete: r.nComplete,
+    matrix: r.matrix === true,
     centrality: {
       strength: nums(c.strength),
       expectedInfluence: nums(c.expectedInfluence),

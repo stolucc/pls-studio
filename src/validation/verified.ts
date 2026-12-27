@@ -2150,6 +2150,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'network:estimator:EBICglasso': {
+    verified: [
+      {
+        citation:
+          'Fried et al. (2018), Clinical Psychological Science 6(3), supplementary R-files: the four PTSD samples’ EBICglasso networks (16 symptoms; N 526, 365, 926, 965; 77, 73, 77 and 77 edges), re-estimated from the published polychoric correlation matrices as the authors’ analysis.R (section 11) does, equal to the published networks (networks_individual.RData) edge for edge (to 1e-6, the same absent edges)',
+        test: 'src/rengine/fried2018.webr.test.ts',
+      },
+    ],
+  },
+  'network:input:matrix': {
+    verified: [
+      {
+        citation:
+          'Fried et al. (2018), Clinical Psychological Science 6(3), supplementary R-files: the four published PTSD networks from their correlation matrices and N (analysis.R, section 11), equal edge for edge',
+        test: 'src/rengine/fried2018.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:estimator:MLMV': {
     verified: [
       {
