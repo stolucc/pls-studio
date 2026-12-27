@@ -681,7 +681,7 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
     sprintf("items <- %s", ps_q(items)),
     sprintf("paths <- sprintf(\"%%s ~ %s\", items)  # each item's direct effect from the covariate (uniform DIF)", x),
     "# Score tests of the direct effects, from the model without them",
-    "score <- tryCatch(lavTestScore(fit0, add = paths)$uni, error = function(e) NULL)",
+    "score <- tryCatch(lavTestScore(fit0, add = paths)$uni, error = function(e) { warning(\"The score tests of the direct effects could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
     "# One model per item with its direct effect, tested against the model without it",
     sprintf("fits <- lapply(paths, function(p) %s)", call("paste(base, p, sep = \"\\n\")")),
     ps_converged_code("c(list(`without direct effects` = fit0), setNames(fits, sprintf(\"with %s\", paths)))"),

@@ -82,17 +82,17 @@ ps_cb_admissibility <- function(fit, back, labels) {
   nm <- function(x) ps_back(x, back, TRUE)
   nb <- fit@Model@nblocks
   per_block <- function(x) if (nb == 1) list(x) else x
-  inspect <- function(what) tryCatch(per_block(lavaan::lavInspect(fit, what)), error = function(e) NULL)
+  inspect <- function(what) {
+    ps_try(per_block(lavaan::lavInspect(fit, what)), sprintf("The admissibility check's lavInspect(fit, \"%s\")", what))
+  }
   implied <- inspect("cov.ov")
   latent <- inspect("cov.lv")
   theta <- inspect("theta")
   # (psi, the disturbance covariances, from the estimates: lavInspect has no "psi" of its own)
   psi <- lapply(inspect("est") %||% list(), function(x) x$psi)
-  sample <- tryCatch(
-    {
-      lapply(ps_lav_sampstat(fit), function(x) x[["cov"]])
-    },
-    error = function(e) NULL
+  sample <- ps_try(
+    lapply(ps_lav_sampstat(fit), function(x) x[["cov"]]),
+    "The admissibility check's sample covariance matrix"
   )
   blocks <- lapply(seq_len(nb), function(i) {
     one <- function(x, what) if (length(x) >= i) ps_adm_spectrum(x[[i]], what, nm)

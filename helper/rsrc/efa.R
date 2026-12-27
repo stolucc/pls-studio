@@ -423,7 +423,8 @@ ps_efa_lavaan <- function(env, back, method, rotation, criterion, correlation, p
   E <- R - stats::cov2cor(Sigma[ov, ov])
   diag(E) <- 0
   fm <- function(f, x) {
-    v <- suppressWarnings(lavaan::fitMeasures(f, x))
+    # (no suppressWarnings: lavaan warns of a name it does not know, and that warning must reach the results)
+    v <- lavaan::fitMeasures(f, x)
     v <- v[!is.na(v)]
     if (length(v)) unname(v[1]) else NULL
   }

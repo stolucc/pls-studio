@@ -2110,6 +2110,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/common': 'none',
   // (each card option flipped and the result required to change; no estimate to compare)
   'rengine/optionsReach': 'none',
+  // (every fit measure name the app reads is one lavaan or the app gives)
+  'rengine/fitMeasureNames': 'none',
   'rengine/lavSampstat': 'none',
   // (DDDFI's levels read and ordered, sets the package fails on refused; no estimate to compare)
   'rengine/dfi': 'none',

@@ -109,6 +109,61 @@ ps_cb_group_chisq <- function(fit, req) {
   list(standard = as.numeric(standard), scaled = if (!is.null(scaled)) as.numeric(scaled))
 }
 
+#' The fit measures the CB-SEM results read: lavaan's fitMeasures names, mapped to the app's in lavaan.ts
+#' (LAVAAN_FIT). A fit has only those its estimator gives (lavaan leaves out the others without a word), and the app
+#' computes PS_CB_FIT_ADDED itself. fitMeasureNames.webr.test.ts fits every estimator and checks that each name is one
+#' lavaan or the app gives: a misspelt or retired name fails that test instead of disappearing from the results.
+PS_CB_FIT_MEASURES <- c(
+  "npar",
+  "chisq",
+  "df",
+  "pvalue",
+  "chisq.scaled",
+  "df.scaled",
+  "pvalue.scaled",
+  "chisq.scaling.factor",
+  "chisq.shift.parameter",
+  "baseline.chisq",
+  "baseline.df",
+  "baseline.chisq.scaled",
+  "cfi",
+  "tli",
+  "cfi.scaled",
+  "tli.scaled",
+  "cfi.robust",
+  "tli.robust",
+  "rmsea",
+  "rmsea.ci.lower",
+  "rmsea.ci.upper",
+  "rmsea.pvalue",
+  "rmsea.scaled",
+  "rmsea.ci.lower.scaled",
+  "rmsea.ci.upper.scaled",
+  "rmsea.pvalue.scaled",
+  "rmsea.robust",
+  "srmr",
+  "srmr.nomean",
+  "rls.chisq",
+  "eqs.aic",
+  "eqs.caic",
+  "eqs.baseline.aic",
+  "eqs.baseline.caic",
+  "rls.pvalue",
+  "ts.res.chisq",
+  "ts.res.pvalue",
+  "rmr",
+  "logl",
+  "aic",
+  "bic"
+)
+PS_CB_FIT_ADDED <- c(
+  "chisq.shift.parameter", # ps_cb_shift (lavaan keeps it in lavInspect(fit, "test"))
+  "srmr.nomean", # ps_cb_srmr_nomean
+  "rls.chisq", "rls.pvalue", # ps_cb_rls
+  "ts.res.chisq", "ts.res.pvalue", # ps_cb_ts_residual
+  "eqs.aic", "eqs.caic", "eqs.baseline.aic", "eqs.baseline.caic" # ps_cb_eqs_ic
+)
+
 #' The shift parameter of the scaled-and-shifted test (MLMV, WLSMV; Asparouhov & Muthen 2010), from the test the fit
 #' measures report: fitMeasures has no entry for it (lavaan keeps it in lavInspect(fit, "test")). NULL when that
 #' test has no shift (the Satorra-Bentler or mean- and variance-adjusted statistics).
@@ -2898,49 +2953,7 @@ ps_cb <- function(req_json, export = FALSE) {
       shift <- ps_try(ps_cb_shift(fit, req), "The shift parameter of the scaled test")
       if (!is.null(shift)) fm["chisq.shift.parameter"] <- shift
     }
-    fmv <- as.list(fm[intersect(c(
-      "npar",
-      "chisq",
-      "df",
-      "pvalue",
-      "chisq.scaled",
-      "df.scaled",
-      "pvalue.scaled",
-      "chisq.scaling.factor",
-      "chisq.shift.parameter",
-      "baseline.chisq",
-      "baseline.df",
-      "baseline.chisq.scaled",
-      "cfi",
-      "tli",
-      "cfi.scaled",
-      "tli.scaled",
-      "cfi.robust",
-      "tli.robust",
-      "rmsea",
-      "rmsea.ci.lower",
-      "rmsea.ci.upper",
-      "rmsea.pvalue",
-      "rmsea.scaled",
-      "rmsea.ci.lower.scaled",
-      "rmsea.ci.upper.scaled",
-      "rmsea.pvalue.scaled",
-      "rmsea.robust",
-      "srmr",
-      "srmr.nomean",
-      "rls.chisq",
-      "eqs.aic",
-      "eqs.caic",
-      "eqs.baseline.aic",
-      "eqs.baseline.caic",
-      "rls.pvalue",
-      "ts.res.chisq",
-      "ts.res.pvalue",
-      "rmr",
-      "logl",
-      "aic",
-      "bic"
-    ), names(fm))])
+    fmv <- as.list(fm[intersect(PS_CB_FIT_MEASURES, names(fm))])
     vc <- if (isTRUE(b$robust)) {
       unname(env$robust_se$vcov[[1]])
     } else if (isTRUE(b$mi)) {

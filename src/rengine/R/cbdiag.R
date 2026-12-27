@@ -73,7 +73,7 @@ ps_cb_localfit <- function(req_json, export = FALSE) {
     "# metric, as the SRMR) with their standard errors and z-tests; the SRMR's tests (Maydeu-Olivares 2017).",
     "res <- lavResiduals(fit, type = \"cor.bentler\", se = TRUE, drop_list_single_group = FALSE)",
     "# Normalized residuals: each raw residual over its standard error under normality, ignoring that the model was estimated.",
-    "res_norm <- tryCatch(lavResiduals(fit, type = \"normalized\", zstat = FALSE, summary = FALSE, drop_list_single_group = FALSE), error = function(e) NULL)",
+    "res_norm <- tryCatch(lavResiduals(fit, type = \"normalized\", zstat = FALSE, summary = FALSE, drop_list_single_group = FALSE), error = function(e) { warning(\"Normalized residuals could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
     if (length(tests)) {
       c(
         "# Tests of exact fit (lavaan::lavTest), each on its own: one that does not apply to this model says why.",
@@ -232,6 +232,13 @@ ps_cb_discriminant <- function(req_json, export = FALSE) {
   ))
 }
 
+#' The fit measures of each model in the comparison of two models (fitMeasures names; the scaled and robust ones only
+#' under a robust estimator). Checked against lavaan's names in fitMeasureNames.webr.test.ts.
+PS_CB_COMPARE_MEASURES <- c(
+  "npar", "chisq", "df", "pvalue", "cfi", "rmsea", "srmr", "logl", "aic", "bic",
+  "chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "rmsea.robust"
+)
+
 #' Comparison of the model on the canvas (model 1) with a saved alternative (model 2), fitted to the same
 #' data: their fit, lavaan's nesting and equivalence test (lavTestNET; Bentler & Satorra 2010), the
 #' chi-square difference test (lavTestLRT, its own nesting check on), Vuong's tests (nonnest2::vuongtest;
@@ -365,11 +372,7 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
   # Under MLR or MLM also the scaled test and the robust CFI and RMSEA, as the Model tab shows them
   fm <- function(f) {
     all <- fitMeasures(f)
-    keys <- c(
-      "npar", "chisq", "df", "pvalue", "cfi", "rmsea", "srmr", "logl", "aic", "bic",
-      "chisq.scaled", "df.scaled", "pvalue.scaled", "cfi.robust", "rmsea.robust"
-    )
-    m <- all[intersect(keys, names(all))]
+    m <- all[intersect(PS_CB_COMPARE_MEASURES, names(all))]
     as.list(setNames(as.numeric(m), names(m)))
   }
   why <- function(x, notes) list(error = if (is.character(x)) ps_flat(paste(x, collapse = " ")) else NULL, notes = I(ps_flat(unique(notes))))

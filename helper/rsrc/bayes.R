@@ -1152,7 +1152,7 @@ ps_bsem <- function(req_json, export = FALSE) {
     "draws <- do.call(rbind, lapply(blavInspect(fit, \"mcmc\", add.defined = TRUE), as.matrix))",
     "rhat <- blavInspect(fit, \"rhat\"); neff <- blavInspect(fit, \"neff\")",
     "# (lavaan 0.7's fitMeasures generic does not reach blavaan's method: blavaan's own function)",
-    "fm <- tryCatch(blavaan:::blav_fit_measures(fit), error = function(e) NULL)",
+    "fm <- tryCatch(blavaan:::blav_fit_measures(fit), error = function(e) { warning(\"blavaan's fit measures could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
     if (!is.null(loop)) {
       c(
         sprintf(
@@ -1483,8 +1483,8 @@ ps_bsem_inla <- function(s, export) {
     "fm <- fitMeasures(fit)   # PPP, DIC, the marginal log-likelihood, Bayesian fit indices (against the independence model)",
     "dg <- diagnostics(fit); dgp <- diagnostics(fit, type = \"param\")",
     "# WAIC and leave-one-out from the single fit (INLAvaan's approximations; no refitting)",
-    "ic_waic <- tryCatch(INLAvaan::waic(fit), error = function(e) NULL)",
-    "ic_loo <- tryCatch(INLAvaan::loo(fit), error = function(e) NULL)",
+    "ic_waic <- tryCatch(INLAvaan::waic(fit), error = function(e) { warning(\"WAIC could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
+    "ic_loo <- tryCatch(INLAvaan::loo(fit), error = function(e) { warning(\"Leave-one-out (LOO) could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
     if (!marg || !is.null(loop)) {
       c(
         sprintf("set.seed(%d)", seed),
