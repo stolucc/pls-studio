@@ -292,7 +292,9 @@ describe('Tabachnick & Fidell (2013), chapter 8: profile analysis, Table 8.1', (
       ...RM,
       emm: { ...EMM, rmError: 'univariate', simple: { factor: 'activity', by: 'occupation' } },
     });
-    expect(script).toContain('aov(y ~ occupation * activity + Error(subject / activity), data = long)');
+    expect(script).toContain(
+      'aov(y ~ occupation * activity + Error(subject / activity), data = long)',
+    );
     const s = r.emm!.simple!.rows;
     expect(s.map((x) => x.level)).toEqual(['Belly dancer', 'Politician', 'Administrator']);
     near('belly dancers F', s[0].f, 10.71, printed(2));
