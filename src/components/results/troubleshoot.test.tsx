@@ -78,7 +78,9 @@ describe('the Troubleshoot tab', () => {
   });
 
   it('rescales every indicator at once: a computed column each, and the model measured by them', () => {
-    useStore.setState({ dataInfo: { fileName: 'x.csv', rows: 200, missingCells: 0, excluded: [] } });
+    useStore.setState({
+      dataInfo: { fileName: 'x.csv', rows: 200, missingCells: 0, excluded: [] },
+    });
     tryRemedy({
       remedy: { kind: 'rescale-all', variables: ['x1', 'x2'], divisor: 10 },
       label: 'Rescale the indicators ÷10',
