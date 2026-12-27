@@ -2235,6 +2235,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:bootInadmissible:keep': {
+    verified: [
+      {
+        citation:
+          'Aguirre-Urreta & Rönkkö (2018), MIS Quarterly 42(3), Figure C1 (read off): the simple model at N = 50, matrixpls keeping inadmissible bootstrap draws as it does by default; PLSc γ1 percentile coverage about .99 and normal about .998. The Aguirre-Urreta & Rönkkö cards with Inadmissible PLSc draws set to Keep give .990 and .994 (500 samples, 1,000 bootstrap draws each), in desktop R and the browser’s R (added 2026-12-27)',
+        test: 'src/examples/cards/model.aguirreRonkko.webr.test.ts',
+      },
+    ],
+  },
   'model:bootInterval:percentile': {
     verified: [
       {

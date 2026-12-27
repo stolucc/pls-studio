@@ -1379,7 +1379,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'GORIC (restriktor::goric)',
     examples: [],
     features: ['rengine/hypotheses::the GORIC on the same means'],
-    note: 'Only a smoke check (weights, type, complement): the tutorial prints no GORIC values.',
+    note: 'Only a smoke check (weights, type, complement): the tutorial prints no GORIC values. Altinisik et al. (2021), Tables 14–16 (PlantGrowth, a range restriction against its complement), not reproducible with restriktor 0.6-50: log-likelihoods as printed (−27.741 for −27.739, −26.810), but the range restriction’s penalty is 2.5 where the paper, following the software of the time, treats it like an equality (2.0), so the weights are .517 / .483 for .745 / .255.',
   },
   apim: {
     examples: ['lavaan-apim-commitment'],
@@ -1909,6 +1909,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:bootInadmissible:keep': {
     title: 'Bootstrap, inadmissible PLSc draws kept',
+    examples: ['aguirre-ronkko-percentile', 'aguirre-ronkko-normal'],
     features: ['engine/bootstrapOptions::inadmissible', 'rengine/bca::inadmissible'],
     note: 'Kept draws as matrixpls keeps them by default; cSEM with .handle_inadmissibles = "ignore". A negative ρA is taken as |ρA| in kept draws (built-in engine, as cSEM and matrixpls do).',
   },
