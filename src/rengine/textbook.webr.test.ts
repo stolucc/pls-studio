@@ -2801,13 +2801,23 @@ it('Gui et al. (2023): heteroskedastic-error instruments on REndo’s dataHetIV'
 // printed chi-squares.
 const ESS_FILE = join(DATA_CACHE, 'oberski', 'ess4gb.csv');
 
-function essData(): Dataset {
-  const lines = readFileSync(ESS_FILE, 'utf8').trim().split(/\r?\n/);
+function essData(file = ESS_FILE): Dataset {
+  const lines = readFileSync(file, 'utf8').trim().split(/\r?\n/);
   const names = lines[0].split(',').map((h) => h.replace(/"/g, ''));
   const rows = lines.slice(1).map((l) => l.split(','));
-  const cols = names.map((_, j) =>
-    Float64Array.from(rows.map((r) => (r[j] === '' || r[j] === 'NA' ? NaN : Number(r[j])))),
-  );
+  // (a quoted text column, such as Cardinale's stream names, as codes 1, 2, ... in order of appearance)
+  const cols = names.map((_, j) => {
+    const codes = new Map<string, number>();
+    return Float64Array.from(
+      rows.map((r) => {
+        const x = r[j];
+        if (x === '' || x === 'NA') return NaN;
+        if (!x.startsWith('"')) return Number(x);
+        if (!codes.has(x)) codes.set(x, codes.size + 1);
+        return codes.get(x)!;
+      }),
+    );
+  });
   return { names, cols };
 }
 
@@ -2854,6 +2864,19 @@ it.skipIf(!existsSync(ESS_FILE))(
     near('Taylor scaled chi-square', taylor.fit.chisqScaled!, 333.119, 5e-4);
     row('ML, Taylor', taylor, [1.893, 0.17, 0.186, 0.03, -0.115, 0.033]);
 
+    // The weights alone (lavaan's sampling.weights, no strata or PSUs): the design's estimates and ML chi-square,
+    // which depend on the weights only (Oberski's "survey ML" column); the standard errors are its own.
+    const weighted = await estimateCbLavaan(d, { ...base, weights: 'dweight' }, 'casewise', 'MLR');
+    near('weighted chi-square', weighted.fit.chisq!, 513.094, 5e-4);
+    const w3 = [
+      pick(weighted, 'range', 'range'),
+      pick(weighted, 'goals', 'goals'),
+      pick(weighted, 'range', 'goals'),
+    ];
+    [1.893, 0.186, -0.115].forEach((want, i) =>
+      near(`weighted estimate ${i + 1}`, w3[i].est, want, 5e-4),
+    );
+
     const jack = await estimateCbLavaan(
       d,
       { ...design, surveyVariance: 'jackknife' },
@@ -2889,6 +2912,128 @@ it.skipIf(!existsSync(ESS_FILE))(
     expect(script).toContain('design <- as.svrepdesign(design, type = "JKn")');
     expect(script).toContain('NACOV <- NACOV + (N / (N - 1)) * (r %*% t(r))');
     expect(script).toContain('WLS.V = MASS::ginv(NACOV)');
+  },
+  900_000,
+);
+
+// Oberski (2014), sections 4.3 and 4.4: sampling clusters without strata, fitted to design-based moments
+// (lavaan.survey's method; designBased in the app). LISS: internet use 2008-2011 of 7,369 panel members clustered in
+// households (nohouse_encr), a quasi-simplex with equal error variances and the reliability ratio as a defined
+// parameter. Cardinale et al. (2009): 127 algae patches in 20 streams, a path model. The data are lavaan.survey's
+// liss and cardinale (the archived CRAN package 1.1.3.1, data/*.rda; not kept in this repository): write them as CSV
+// to .cache/oberski/liss.csv and .cache/oberski/cardinale.csv to run the check.
+const LISS_FILE = join(DATA_CACHE, 'oberski', 'liss.csv');
+const CARDINALE_FILE = join(DATA_CACHE, 'oberski', 'cardinale.csv');
+
+it.skipIf(!existsSync(LISS_FILE) || !existsSync(CARDINALE_FILE))(
+  'Oberski (2014), sections 4.3 and 4.4: clusters without strata, design-based (LISS households, Cardinale’s streams)',
+  async () => {
+    const liss = essData(LISS_FILE);
+    expect(liss.cols[0].length).toBe(7369);
+    const lissSyntax = [
+      'cs08 =~ 1*cs08a247',
+      'cs09 =~ 1*cs09b247',
+      'cs10 =~ 1*cs10c247',
+      'cs11 =~ 1*cs11d247',
+      'cs09 ~ cs08',
+      'cs10 ~ cs09',
+      'cs11 ~ cs10',
+      'cs08a247 ~~ vare*cs08a247',
+      'cs09b247 ~~ vare*cs09b247',
+      'cs10c247 ~~ vare*cs10c247',
+      'cs11d247 ~~ vare*cs11d247',
+      'cs08 ~~ vart08*cs08',
+      'reliab_ratio := vart08/(vart08+vare)',
+    ].join('\n');
+    const lissModel = toSpec(
+      makeCovariancesExplicit({
+        ...parseLavaanSyntax(lissSyntax).model,
+        cluster: 'nohouse_encr',
+        designBased: true,
+      }),
+    );
+    expect(lissModel.designBased).toBe(true);
+    const l = await estimateCbLavaan(liss, lissModel, 'casewise', 'MLM');
+    // "Number of observations 3374"; ML 2.496 and robust 1.836 on 2 df, scaling 1.360
+    expect(l.n).toBe(3374);
+    expect(l.fit.df).toBe(2);
+    near('LISS chi-square', l.fit.chisq!, 2.496, 5e-4);
+    near('LISS scaled chi-square', l.fit.chisqScaled!, 1.836, 5e-4);
+    near('LISS scaling', l.fit.scalingFactor!, 1.36, 5e-4);
+    // parameterEstimates(fit.liss.surv)[24, ]: reliab.ratio 0.622 (0.017), 95% CI 0.589 to 0.654
+    const rel = l.estimates.find((e) => e.kind === 'defined' && e.lhs === 'reliab_ratio');
+    expect(rel).toBeTruthy();
+    near('reliability ratio', rel!.est, 0.622, 5e-4);
+    near('reliability ratio SE', rel!.se!, 0.017, 5e-4);
+    // (lavaan's Wald interval)
+    near('reliability ratio lower', rel!.est - 1.959964 * rel!.se!, 0.589, 5e-4);
+    near('reliability ratio upper', rel!.est + 1.959964 * rel!.se!, 0.654, 5e-4);
+
+    const card = essData(CARDINALE_FILE);
+    expect(card.cols[0].length).toBe(127);
+    const cardSyntax = [
+      'PatchDiversity ~ logNutrient + logNutrient2 + StreamDiversity',
+      'Biomass ~ PatchDiversity + logNutrient',
+      'O2Production ~ logNutrient + Biomass',
+      'logNutrient ~~ logNutrient2',
+    ].join('\n');
+    // Oberski fits it with fixed.x = FALSE: the observed exogenous variables are random. The importer reads
+    // StreamDiversity as an observed covariate (lavaan's default fixed.x = TRUE); as a single-indicator construct it is
+    // random, as the paper's (the app's choice between the two). Its covariances with the nutrient terms stay out, as
+    // lavaan leaves them with fixed.x = FALSE (only the stated logNutrient ~~ logNutrient2 is free).
+    const imported = parseLavaanSyntax(cardSyntax).model;
+    expect(imported.constructs.find((c) => c.name === 'StreamDiversity')?.covariate).toBe(true);
+    const cardModel = {
+      ...imported,
+      constructs: imported.constructs.map(({ covariate: _c, ...c }) => c),
+    };
+    const effect = (r: Awaited<ReturnType<typeof estimateCbLavaan>>) => {
+      const e = r.estimates.find(
+        (x) => x.op === '~' && x.lhs === 'PatchDiversity' && x.rhs === 'logNutrient2',
+      );
+      expect(e, 'PatchDiversity ~ logNutrient2').toBeTruthy();
+      return e!;
+    };
+    // The patches as independent: "Satorra-Bentler chi-square is 6.18 on 7 degrees of freedom with scaling factor
+    // 0.95 ... (p = 0.519)"; the nonlinear effect p = 0.051 in this robust iid analysis.
+    const iid = await estimateCbLavaan(card, toSpec(cardModel), 'casewise', 'MLM');
+    expect(iid.fit.df).toBe(7);
+    near('iid scaled chi-square', iid.fit.chisqScaled!, 6.18, 5e-3);
+    near('iid scaling', iid.fit.scalingFactor!, 0.95, 5e-3);
+    near('iid scaled p', iid.fit.pvalueScaled!, 0.519, 5e-4);
+    near('iid p of logNutrient2', effect(iid).p!, 0.051, 5e-3);
+    // The streams as clusters: "Satorra-Bentler chi-square of 3.88 on 7 degrees of freedom with scaling factor 1.52
+    // ... (p = 0.793)"; the nonlinear effect p = 0.005.
+    const design = await estimateCbLavaan(
+      card,
+      toSpec({ ...cardModel, cluster: 'Stream', designBased: true }),
+      'casewise',
+      'MLM',
+    );
+    expect(design.fit.df).toBe(7);
+    near('design scaled chi-square', design.fit.chisqScaled!, 3.88, 5e-3);
+    near('design scaling', design.fit.scalingFactor!, 1.52, 5e-3);
+    near('design scaled p', design.fit.pvalueScaled!, 0.793, 5e-4);
+    near('design p of logNutrient2', effect(design).p!, 0.005, 5e-4);
+    // lavaan's own cluster = (the default): the same estimates, its own (sandwich) standard errors and test
+    const sandwich = await estimateCbLavaan(
+      card,
+      toSpec({ ...cardModel, cluster: 'Stream' }),
+      'casewise',
+      'MLR',
+    );
+    near('same estimate', effect(sandwich).est, effect(design).est, 1e-6);
+    expect(Math.abs(sandwich.fit.chisqScaled! - design.fit.chisqScaled!)).toBeGreaterThan(0.1);
+
+    const script = await cbScriptLavaan(
+      card,
+      toSpec({ ...cardModel, cluster: 'Stream', designBased: true, surveyVariance: 'jackknife' }),
+      'casewise',
+      'MLM',
+    );
+    expect(script).toContain('design <- svydesign(ids = ~');
+    expect(script).not.toContain('strata = ~');
+    expect(script).toContain('as.svrepdesign(design, type = "JK1")');
   },
   900_000,
 );

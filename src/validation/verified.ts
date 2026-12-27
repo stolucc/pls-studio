@@ -2132,6 +2132,26 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Taylor linearisation or the stratified jackknife for the design variance; ML with design-based standard errors and the Satorra–Bentler test, or WLS with the inverse of Gamma (Oberski warns it is unstable); Gamma as estimated or smoothed by the model (Yuan & Bentler).',
   },
+  'model:cbsem:designBased': {
+    verified: [
+      {
+        citation:
+          'Oberski (2014), Journal of Statistical Software 57(1), sections 4.3 and 4.4 (lavaan.survey’s liss and cardinale): the LISS quasi-simplex clustered in households, N 3374, χ² 2.496 and 1.836 on 2 df (scaling 1.360), reliability ratio .622 (.017), 95% CI .589 to .654; Cardinale et al.’s streams as clusters, Satorra–Bentler χ² 3.88 on 7 df (scaling 1.52, p .793), the log(Nutrient)² effect p .005 (iid: 6.18, scaling .95, p .519; the effect p .051)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'lavaan’s cluster = and sampling.weights (the default; the sandwich and MLR’s scaled test, as Mplus TYPE = COMPLEX) or the design-based moments of the survey package (lavaan.survey): the same estimates, a little different standard errors and test.',
+  },
+  'model:cbsem:weights': {
+    verified: [
+      {
+        citation:
+          'Oberski (2014), Table 3 and section 4.2, the ESS 2008 UK factors with the design weights dweight alone: the design’s estimates (VAR(range) 1.893, VAR(goals) .186, COV −.115) and ML χ² 513.094, which depend on the weights only. The weights-only standard errors are not printed: lavaan’s sampling.weights (robust) gives its own.',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:amosCmin': {
     verified: [
       {

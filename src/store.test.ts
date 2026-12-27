@@ -592,4 +592,19 @@ describe('the survey design options in the store', () => {
     expect(st().model).not.toHaveProperty('surveyVariance');
     expect(st().model).not.toHaveProperty('surveyGamma');
   });
+
+  it('are kept without strata while the clusters and weights are fitted design-based, and go with it', () => {
+    const st = () => useStore.getState();
+    st().setCluster('school');
+    st().setDesignBased(true);
+    st().setSurveyOptions({ surveyVariance: 'jackknife' });
+    expect(st().model).toMatchObject({ designBased: true, surveyVariance: 'jackknife' });
+    st().setStrata('region');
+    st().setStrata(null);
+    expect(st().model).not.toHaveProperty('strata');
+    expect(st().model.surveyVariance).toBe('jackknife');
+    st().setDesignBased(false);
+    expect(st().model).not.toHaveProperty('designBased');
+    expect(st().model).not.toHaveProperty('surveyVariance');
+  });
 });

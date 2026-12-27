@@ -1148,8 +1148,8 @@ export function MissingValues() {
                 lavaan’s aux =: with FIML each auxiliary variable is correlated with every observed
                 variable of the model and with the others (saturated correlates, Graham 2003), which
                 makes missing at random more plausible without changing the model or its degrees of
-                freedom; with the two-stage approach they join the first-stage EM. Continuous
-                columns; no ordinal indicators or clusters.
+                freedom; with the two-stage approach, and with robust ML (rsem), they join the
+                first-stage EM. Continuous columns; no ordinal indicators or clusters.
               </div>
             </div>
           )}

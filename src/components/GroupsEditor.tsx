@@ -6,7 +6,7 @@ import {
   type InvarianceLevel,
   type StructuralEquality,
 } from '../engine/types';
-import type { BetweenStatement } from '../model/project';
+import { designBasedFit, type BetweenStatement } from '../model/project';
 import { useStore } from '../store';
 import { OrderedPicker } from './OrderedPicker';
 import { IconX } from './icons';
@@ -724,6 +724,7 @@ export function StrataEditor() {
   const readOnly = useStore((s) => s.cloud?.role === 'viewer');
   const setStrata = useStore((s) => s.setStrata);
   const setSurveyOptions = useStore((s) => s.setSurveyOptions);
+  const setDesignBased = useStore((s) => s.setDesignBased);
   const assigned = useMemo(
     () => new Set(model.constructs.flatMap((c) => c.indicators)),
     [model.constructs],
@@ -767,7 +768,32 @@ export function StrataEditor() {
       <div className="hint" style={{ marginTop: 6 }}>
         {hint}
       </div>
-      {model.strata && (
+      {!model.strata && (model.cluster || model.weights) && (
+        <>
+          <div className="hint" style={{ marginTop: 8 }}>
+            Without strata, the clusters and weights are used by
+          </div>
+          <select
+            aria-label="Clusters and weights without strata"
+            className="select"
+            value={model.designBased ? 'design' : 'lavaan'}
+            disabled={readOnly}
+            onChange={(e) => setDesignBased(e.target.value === 'design')}
+          >
+            <option value="lavaan">
+              lavaan’s cluster = and sampling.weights (default; Mplus TYPE = COMPLEX)
+            </option>
+            <option value="design">Design-based moments (survey package, as lavaan.survey)</option>
+          </select>
+          <div className="hint" style={{ marginTop: 6 }}>
+            Both give the same estimates. The default takes the sandwich over the clusters (MLR’s
+            scaled test); the design-based fit takes the covariance of the design-based means and
+            covariances, with a Satorra–Bentler scaled test, as in Oberski’s (2014) LISS and stream
+            examples. The standard errors and the test differ a little.
+          </div>
+        </>
+      )}
+      {designBasedFit(model) && (
         <>
           <div className="hint" style={{ marginTop: 8 }}>
             Design variance
@@ -784,7 +810,11 @@ export function StrataEditor() {
             }
           >
             <option value="taylor">Taylor linearisation (lavaan.survey default)</option>
-            <option value="jackknife">Stratified jackknife (survey JKn replicates)</option>
+            <option value="jackknife">
+              {model.strata
+                ? 'Stratified jackknife (survey JKn replicates)'
+                : 'Delete-one-cluster jackknife (survey JK1 replicates)'}
+            </option>
           </select>
           <div className="hint" style={{ marginTop: 8 }}>
             Survey estimator

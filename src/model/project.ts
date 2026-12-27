@@ -450,6 +450,13 @@ export interface ModelState {
    * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with
    * design-based standard errors; Gamma smoothed by the model (Yuan & Bentler). Absent: the defaults.
    */
+  /**
+   * CB-SEM sampling clusters and weights without strata: fitted to the design's design-based moments (the survey
+   * package; lavaan.survey's method, Oberski 2014, sections 4.3 and 4.4) instead of lavaan's cluster = and
+   * sampling.weights (Mplus TYPE = COMPLEX's MLR). With strata the fit is design-based anyway. The survey options
+   * below then apply as well.
+   */
+  designBased?: true;
   surveyVariance?: 'jackknife';
   surveyEstimator?: 'wls';
   surveyGamma?: 'yuan-bentler';
@@ -531,6 +538,17 @@ function parseCount(
 }
 
 /** Drop mean arrows whose construct is gone, and all of them without the constant. */
+/**
+ * CB-SEM: whether the model is fitted to design-based moments (the survey package, as lavaan.survey): always with
+ * strata; without strata when designBased asks for it and there are sampling clusters or weights.
+ */
+export function designBasedFit(
+  model: Pick<ModelState, 'strata' | 'designBased' | 'cluster' | 'weights'>,
+): boolean {
+  if (model.strata) return true;
+  return model.designBased === true && Boolean(model.cluster || model.weights);
+}
+
 export function pruneMeans(model: ModelState): ModelState {
   if (!model.means?.length) return model;
   if (!model.constant) {
@@ -1190,9 +1208,14 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.weights ? { weights: model.weights } : {}),
     ...(model.cluster ? { cluster: model.cluster } : {}),
     ...(model.strata ? { strata: model.strata } : {}),
-    ...(model.strata && model.surveyVariance ? { surveyVariance: model.surveyVariance } : {}),
-    ...(model.strata && model.surveyEstimator ? { surveyEstimator: model.surveyEstimator } : {}),
-    ...(model.strata && model.surveyGamma ? { surveyGamma: model.surveyGamma } : {}),
+    ...(!model.strata && designBasedFit(model) ? { designBased: true as const } : {}),
+    ...(designBasedFit(model) && model.surveyVariance
+      ? { surveyVariance: model.surveyVariance }
+      : {}),
+    ...(designBasedFit(model) && model.surveyEstimator
+      ? { surveyEstimator: model.surveyEstimator }
+      : {}),
+    ...(designBasedFit(model) && model.surveyGamma ? { surveyGamma: model.surveyGamma } : {}),
     ...(model.auxiliary?.length ? { auxiliary: model.auxiliary } : {}),
     ...(model.esem?.blocks.length
       ? {
@@ -2283,6 +2306,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(typeof m.weights === 'string' && m.weights ? { weights: str(m.weights) } : {}),
     ...(typeof m.cluster === 'string' && m.cluster ? { cluster: str(m.cluster) } : {}),
     ...(typeof m.strata === 'string' && m.strata ? { strata: str(m.strata) } : {}),
+    ...(m.designBased === true ? { designBased: true as const } : {}),
     ...(m.surveyVariance === 'jackknife' ? { surveyVariance: 'jackknife' as const } : {}),
     ...(m.surveyEstimator === 'wls' ? { surveyEstimator: 'wls' as const } : {}),
     ...(m.surveyGamma === 'yuan-bentler' ? { surveyGamma: 'yuan-bentler' as const } : {}),

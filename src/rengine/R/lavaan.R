@@ -375,8 +375,18 @@ ps_cb_srmr_nomean <- function(fm, fit, req) {
 #' the standard errors are design-based and the test is Satorra-Bentler scaled. The observed exogenous variables are
 #' random (fixed.x = FALSE), as in a survey sample; with lavaan's fixed.x = TRUE the standard errors of their
 #' effects would ignore that Gamma treats them as random (they then exceed svyglm's).
+#' Without strata (`strata` NULL; model$designBased) the same for sampling clusters and weights alone: Oberski's
+#' LISS and stream examples (sections 4.3 and 4.4), the clusters the primary sampling units of an unstratified design.
 #' `refuse`: named flags of model features the design cannot be combined with. `labels`: the columns' own names.
 ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, labels) {
+  stratified <- !is.null(strata)
+  # (the messages: a stratified design, or the design-based fit of clusters and weights without strata)
+  what <- if (stratified) {
+    "a stratified survey design"
+  } else {
+    "a design-based fit of the sampling clusters and weights"
+  }
+  What <- paste0(toupper(substr(what, 1, 1)), substring(what, 2))
   why <- c(
     groups = "multiple groups",
     ordinal = "ordinal indicators",
@@ -387,15 +397,16 @@ ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, l
   hit <- names(refuse)[refuse]
   if (length(hit)) {
     stop(sprintf(
-      "A stratified survey design cannot be combined with %s here.",
+      "%s cannot be combined with %s here.",
+      What,
       paste(why[hit], collapse = ", ")
     ))
   }
   if (!is.null(req$missing) && !req$missing %in% c("casewise", "mean")) {
-    stop("With a stratified survey design choose casewise deletion or mean replacement for missing values.")
+    stop(sprintf("With %s choose casewise deletion or mean replacement for missing values.", what))
   }
   if (!req$estimator %in% c("ML", "MLR", "MLM", "MLMV")) {
-    stop("A stratified survey design is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.")
+    stop(sprintf("%s is fitted by ML with design-based standard errors: choose ML, MLR, MLM or MLMV.", What))
   }
   estimator <- if (identical(req$estimator, "MLMV")) "MLMV" else "MLM"
   # lavaan.survey's options (Oberski 2014, Table 3): the design variance by Taylor linearisation (default) or the
@@ -415,23 +426,37 @@ ps_survey_call <- function(req, strata, cluster, weights, vars, extra, refuse, l
   ids <- if (is.null(cluster)) "~1" else paste0("~", cluster)
   design_weights <- if (is.null(weights)) "" else sprintf(", weights = ~%s", weights)
   parts <- c(
-    sprintf("strata: %s", ps_comment(labels[["strata"]])),
+    if (stratified) sprintf("strata: %s", ps_comment(labels[["strata"]])),
     if (!is.null(cluster)) sprintf("primary sampling units: %s", ps_comment(labels[["cluster"]])),
     if (!is.null(weights)) sprintf("weights: %s", ps_comment(labels[["weights"]]))
   )
   prepare <- c(
-    sprintf("# Complex survey design (%s; Mplus TYPE = COMPLEX with STRATIFICATION).", paste(parts, collapse = "; ")),
+    if (stratified) {
+      sprintf("# Complex survey design (%s; Mplus TYPE = COMPLEX with STRATIFICATION).", paste(parts, collapse = "; "))
+    } else {
+      sprintf("# Survey design without strata (%s), fitted to its design-based moments.", paste(parts, collapse = "; "))
+    },
     "# The model is fitted to design-based means and covariances, with their covariance matrix from the design",
     "# (NACOV): design-based standard errors and a Satorra-Bentler scaled test (Oberski 2014, lavaan.survey's method).",
     "# A stratum with a single primary sampling unit contributes around the grand mean (survey.lonely.psu = \"adjust\").",
     "options(survey.lonely.psu = \"adjust\")",
-    sprintf(
-      "design <- svydesign(ids = %s, strata = ~%s%s, nest = TRUE, data = data)",
-      ids,
-      strata,
-      design_weights
-    ),
-    if (identical(variance, "jackknife")) {
+    if (stratified) {
+      sprintf(
+        "design <- svydesign(ids = %s, strata = ~%s%s, nest = TRUE, data = data)",
+        ids,
+        strata,
+        design_weights
+      )
+    } else {
+      sprintf("design <- svydesign(ids = %s%s, data = data)", ids, design_weights)
+    },
+    if (identical(variance, "jackknife") && !stratified) {
+      c(
+        "# The design variance by the delete-one-cluster jackknife (survey's JK1 replicates) instead of Taylor linearisation",
+        "design <- as.svrepdesign(design, type = \"JK1\")"
+      )
+    },
+    if (identical(variance, "jackknife") && stratified) {
       c(
         "# The design variance by the stratified jackknife (survey's JKn replicates) instead of Taylor linearisation",
         "design <- as.svrepdesign(design, type = \"JKn\")"
@@ -816,6 +841,12 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     }
   }
 
+  # The design-based fit (the survey package's moments; lavaan.survey's method): always with strata; without strata
+  # when model$designBased asks for it for the sampling clusters and weights (Oberski 2014, sections 4.3 and 4.4).
+  # Otherwise clusters and weights go to lavaan's own cluster = and sampling.weights (Mplus TYPE = COMPLEX's MLR).
+  design_based <- !is.null(strata_var) ||
+    (isTRUE(req$model$designBased) && (!is.null(complex_var) || !is.null(weight_var)))
+
   lines <- character(0)
   # ESEM blocks: every factor of a block loads on all the block's indicators (lavaan efa()), rotated.
   esem <- req$model$esem
@@ -894,6 +925,12 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   theta <- identical(req$model$parameterization, "theta")
   var_set <- unlist(lapply(req$model$parameters, function(t) {
     if (identical(t$kind, "variance") && !isTRUE(t$indicator)) t$target
+  }))
+  # Indicators whose (error) variance the parameters hold or label (lavaan names; checked below with the rest)
+  ind_var_set <- unlist(lapply(req$model$parameters, function(t) {
+    if (identical(t$kind, "variance") && isTRUE(t$indicator) && t$target %in% n$all_inds) {
+      unname(n$iv[[t$target]])
+    }
   }))
   # Values per group (lavaan c(...)): a number holds the parameter, a name labels it, null (NA) leaves it free.
   n_groups <- if (matrix_groups) {
@@ -980,7 +1017,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     }
     v <- unname(n$iv[[n$inds[[j]][1]]])
     # ... whose indicator is ordinal and its own, with nothing given about its error or the construct's variance
-    error_given <- !is.null(cons[[j]]$reliability) || isTRUE(cons[[j]]$freeError)
+    error_given <- !is.null(cons[[j]]$reliability) || isTRUE(cons[[j]]$freeError) || v %in% ind_var_set
     if (!(v %in% ord_iv) || v %in% shared_iv || error_given || n$cname[j] %in% var_set) {
       return(FALSE)
     }
@@ -1138,7 +1175,16 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       }
       if (length(v) == 1 && !(v %in% shared_iv)) {
         rel <- cons[[j]]$reliability
-        if (isTRUE(cons[[j]]$freeError)) {
+        if (v %in% ind_var_set) {
+          # The error variance is held or labelled in the parameters (lavaan syntax x ~~ vare*x, as in a
+          # quasi-simplex with equal error variances): it is written there, not fixed at 0 here.
+          if (!is.null(rel) || isTRUE(cons[[j]]$freeError)) {
+            stop(sprintf(
+              "%s: its error variance is given twice, as a held or labelled parameter and as a reliability or estimated error.",
+              n$cname[j]
+            ))
+          }
+        } else if (isTRUE(cons[[j]]$freeError)) {
           free_err_inds <- c(free_err_inds, v)
           lines <- c(
             lines,
@@ -1624,7 +1670,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   if (!is.null(cluster_var)) extra <- paste0(extra, sprintf(", cluster = \"%s\"", cluster_var))
   # Sampling clusters: lavaan then reports cluster-robust (sandwich) standard errors and, with MLR, a scaled test (Mplus TYPE = COMPLEX).
   # (With strata the clusters are the primary sampling units of the survey design instead: below.)
-  if (!is.null(complex_var) && is.null(strata_var)) {
+  if (!is.null(complex_var) && !design_based) {
     if (!req$estimator %in% c("ML", "MLR", "MLM", "MLMV", "WLSMV", "ULS", "GLS")) {
       stop("Cluster-robust standard errors: choose ML or MLR.")
     }
@@ -1649,7 +1695,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   }
   # Variances kept non-negative (lavaan's bounds; a guard against Heywood cases).
   bounds <- if (isTRUE(req$model$positiveVariances)) ", bounds = \"pos.var\"" else ""
-  if (!is.null(weight_var) && is.null(strata_var)) {
+  if (!is.null(weight_var) && !design_based) {
     if (!is.null(cluster_var)) {
       stop("Sampling weights cannot be combined with a two-level model here.")
     }
@@ -1857,6 +1903,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   # Auxiliary variables of FIML or the two-stage approach (lavaan aux =): columns not in the model, saturated
   # correlates with FIML (Graham 2003), part of the first-stage EM with the two-stage approach; they travel with the data.
   aux_cols <- as.character(unlist(req$model$auxiliary))
+  # (their names in the script, for robust ML's first-stage EM)
+  em_aux <- character(0)
   if (length(aux_cols)) {
     if (!isTRUE(req$missing %in% c("fiml", "twostage", "robusttwostage"))) {
       stop("Auxiliary variables work with FIML or the two-stage approach to missing values.")
@@ -1880,6 +1928,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       aux_id[a] <- id
     }
     extra <- paste0(extra, sprintf(", aux = %s", ps_q(unname(aux_id))))
+    em_aux <- unname(aux_id)
   }
   # ULS as LISREL and EQS define it, F = 1/2 tr[(S - Sigma)^2], each covariance counted twice (Bollen 1989, p. 111);
   # lavaan's ULS weights the variances and the covariances alike. lavaan's ULS does not follow a WLS.V of its own
@@ -2105,7 +2154,10 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "# Robust ML (Yuan & Zhang 2012; rsem): Huber-type case weights (varphi = 0.1) give robust means and",
       "# covariances (by EM, so missing values are used); the model is fitted to them by ML (EQS conventions),",
       "# with robust standard errors and the rescaled test statistic TRML.",
-      sprintf("X <- data.matrix(data[, %s])", ps_q(vars)),
+      if (length(em_aux)) {
+        "# The auxiliary variables join the EM (and the case weights) but not the model (Yuan & Zhang 2012, section 4)."
+      },
+      sprintf("X <- data.matrix(data[, %s])", ps_q(c(vars, em_aux))),
       "pattern <- rsem.pattern(X)",
       "musig <- rsem.emmusig(pattern, varphi = 0.1)",
       "fit <- sem(model, sample.cov = musig$sigma, sample.mean = musig$mu, sample.nobs = nrow(X), mimic = \"EQS\")",
@@ -2117,7 +2169,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "case_row <- as.integer(rownames(data))"
     )
   }
-  survey <- !is.null(strata_var)
+  survey <- design_based
   survey_after_model <- NULL
   if (survey) {
     sv <- ps_survey_call(
@@ -2134,7 +2186,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
         robust = robust,
         matrix = matrix_input
       ),
-      labels = c(strata = scol, cluster = kcol %||% "", weights = wcol %||% "")
+      labels = c(strata = scol %||% "", cluster = kcol %||% "", weights = wcol %||% "")
     )
     body[1] <- "suppressPackageStartupMessages({ library(lavaan); library(survey) })"
     body <- c(body, sv$prepare)
