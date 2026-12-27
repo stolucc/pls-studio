@@ -1315,7 +1315,7 @@ ps_ordinal_tests_lines <- function(link, profile, conf) {
     "  stat <- drop(crossprod(U, MASS::ginv(info) %*% U))",
     "  df <- (J - 1) * p",
     "  list(stat = stat, df = df, p = pchisq(stat, df, lower.tail = FALSE))",
-    "}, error = function(e) NULL)",
+    "}, error = function(e) { warning(\"The score test of equal slopes could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
     "equal_slopes",
     if (profile) c(
       sprintf("# Profile-likelihood intervals of the coefficients (%s%%)", format(100 * conf)),

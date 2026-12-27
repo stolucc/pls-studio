@@ -1490,7 +1490,7 @@ ps_contingency <- function(req_json, export = FALSE) {
     "E <- chi$expected",
     "G2 <- 2 * sum(ifelse(tab > 0, tab * log(tab / E), 0)); pG2 <- pchisq(G2, chi$parameter, lower.tail = FALSE)  # likelihood ratio",
     sprintf(
-      "fisher <- tryCatch(fisher.test(tab, conf.level = %s, workspace = 2e7), error = function(e) NULL)  # (NULL when the table is too large for the exact test)",
+      "fisher <- tryCatch(fisher.test(tab, conf.level = %s, workspace = 2e7), error = function(e) { warning(\"Fisher's exact test could not be computed: \", conditionMessage(e), call. = FALSE); NULL })  # (NULL when the table is too large for the exact test)",
       format(conf)
     ),
     "cramerV <- sqrt(unname(chi$statistic) / (sum(tab) * (min(dim(tab)) - 1)))",

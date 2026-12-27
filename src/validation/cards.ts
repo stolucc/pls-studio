@@ -184,8 +184,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'anova:permutation': {
     title: 'k-sample permutation test (coin::oneway_test)',
-    features: ['rengine/robust::permutation'],
-    note: 'Good (2005), Permutation, Parametric and Bootstrap Tests, 3rd ed., works no k-sample F example to a result (checked 2026-12-25).',
+    features: [
+      'rengine/robust::permutation',
+      'rengine/manly::Example 7.1: one-factor ANOVA, Levene and the randomization test of F',
+    ],
+    note: 'Good (2005), Permutation, Parametric and Bootstrap Tests, 3rd ed., works no k-sample F example to a result (checked 2026-12-25). coin’s k-sample statistic is a monotone function of F (the total sum of squares is the same in every permutation), so its permutation p is the F test’s.',
   },
   'anova:emmeans': {
     title: 'Estimated marginal means, post hoc tests, simple effects and contrasts (emmeans)',
@@ -259,7 +262,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'correlation:permutation': {
     title: 'Permutation tests of Pearson and Spearman correlations (coin)',
-    features: ['rengine/robust::bootstrap interval and permutation test of every pair'],
+    features: [
+      'rengine/robust::bootstrap interval and permutation test of every pair',
+      'rengine/manly::Example 8.1: the randomization test of the regression',
+    ],
   },
   'correlation:pearson': {
     title: 'Pearson correlations',
@@ -1493,7 +1499,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex3.18', 'mplus-ex5.31', 'mplus-ex5.32', 'mplus-ex5.33', 'mplus-ex11.7'],
     note: 'The card’s run recorded in desktop R (bsem.native.test.ts) against the Mplus output, within Monte Carlo error.',
   },
-  'bsem:inlavaan': { title: 'INLA approximation (INLAvaan)', features: ['rengine/inlavaan'] },
+  'bsem:inlavaan': {
+    title: 'INLA approximation (INLAvaan)',
+    features: ['rengine/inlavaan'],
+    note: 'Not yet independently verified. Jamil (2026), Psychometrika (https://dx.doi.org/10.1017/psy.2026.10170), the method’s paper, benchmarks it on Bollen’s Political Democracy model but prints only the mean absolute errors against MCMC by parameter class (Table 2), no posterior summaries per parameter. A published example with them is still needed.',
+  },
   plspredict: { examples: ['seminr-corprep-predict'], features: ['rengine/plsx::PLSpredict'] },
   blindfold: {
     features: ['rengine/plsx::blindfolding'],
@@ -2034,7 +2044,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['tabachnick-ch14-wisc'],
     features: ['examples/tabachnick'],
   },
-  'model:cbsem:estimator:MLMV': { title: 'CB-SEM, MLMV', features: ['rengine/lavaan'] },
+  'model:cbsem:estimator:MLMV': {
+    title: 'CB-SEM, MLMV',
+    features: ['rengine/lavaan', 'rengine/savalei2018::Run 2, MLMV'],
+  },
   'model:cbsem:estimator:MLR': {
     title: 'CB-SEM, MLR',
     examples: ['mplus-ex9.1a', 'mplus-ex9.6'],
