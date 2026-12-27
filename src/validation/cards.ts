@@ -1493,7 +1493,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['mplus-ex3.18', 'mplus-ex5.31', 'mplus-ex5.32', 'mplus-ex5.33', 'mplus-ex11.7'],
     note: 'The card’s run recorded in desktop R (bsem.native.test.ts) against the Mplus output, within Monte Carlo error.',
   },
-  'bsem:inlavaan': { title: 'INLA approximation (INLAvaan)', features: ['rengine/inlavaan'] },
+  'bsem:inlavaan': {
+    title: 'INLA approximation (INLAvaan)',
+    features: ['rengine/inlavaan'],
+    note: 'Not yet independently verified. Jamil (2026), Psychometrika (https://dx.doi.org/10.1017/psy.2026.10170), the method’s paper, benchmarks it on Bollen’s Political Democracy model but prints only the mean absolute errors against MCMC by parameter class (Table 2), no posterior summaries per parameter. A published example with them is still needed.',
+  },
   plspredict: { examples: ['seminr-corprep-predict'], features: ['rengine/plsx::PLSpredict'] },
   blindfold: {
     features: ['rengine/plsx::blindfolding'],
