@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { toSpec, type ModelState } from '../model/project';
 import { rCall } from './bridge';
+import { cite } from '../validation/record';
 import { cbScoresR, estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -75,5 +76,78 @@ describe('robust ML (rsem)', () => {
     await expect(cbScoresR(data, toSpec(model), 'fiml', 'RML', 'regression')).rejects.toThrow(
       /not available with robust ML/,
     );
+  }, 600_000);
+
+  // Yuan & Zhang (2012), section 4 and Appendix B: Mardia's open/closed-book scores (rsem's mardiamv25), Vectors and
+  // Statistics missing for the 31 lowest Algebra scores; Algebra joins the robust EM as an auxiliary variable but not
+  // the model (13): marker loadings, free factor means, the indicators' intercepts fixed at 0. Appendix B prints rsem's
+  // estimates to seven digits. Their robust SEs and test statistics came from EQS 6.1 (Appendix C, case weights handed
+  // to EQS), not from rsem's own formula (11) that rsem 0.5 and the app use: the estimates are compared with the paper,
+  // the SEs and TRML with rsem.lavaan called directly (scripts/validation/rsem.R). For λ42 the paper's SE is .024, rsem's
+  // .054; FIML with Algebra as a saturated correlate and robust SEs gives .042, so the paper's EQS figures are not the
+  // reference here.
+  it('Yuan & Zhang (2012), Appendix B: the open/closed-book example with Algebra as an auxiliary variable', async () => {
+    cite({
+      label:
+        'Yuan, K.-H., & Zhang, Z. (2012). Robust structural equation modeling with missing data and auxiliary variables. Psychometrika, 77(4), 803–826: Table 1 and Appendix B (MH(0.10) estimates)',
+      url: 'https://doi.org/10.1007/s11336-012-9282-4',
+    });
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'rsem', name: 'mardiamv25', na: [] },
+      'rsem',
+    );
+    const data: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const intercept0 = (indicator: string) => ({
+      id: `i-${indicator}`,
+      kind: 'intercept' as const,
+      target: indicator,
+      indicator: true,
+      fixed: 0,
+    });
+    const m13: ModelState = {
+      constructs: [C('F1', ['Mechanics', 'Vectors']), C('F2', ['Analysis', 'Statistics'])],
+      paths: [],
+      moderations: [],
+      correlations: [{ id: 'f12', kind: 'construct', a: 'F1', b: 'F2' }],
+      constant: { x: 0, y: 0 },
+      means: [
+        { id: 'm1', target: 'F1' },
+        { id: 'm2', target: 'F2' },
+      ],
+      parameters: ['Mechanics', 'Vectors', 'Analysis', 'Statistics'].map(intercept0),
+      auxiliary: ['Algebra'],
+    };
+    const r = await estimateCbLavaan(data, toSpec(m13), 'fiml', 'RML');
+    expect(r.n).toBe(88);
+    const est = (op: string, lhs: string, rhs: string) =>
+      r.estimates.find((x) => x.op === op && x.lhs === lhs && x.rhs === rhs)!;
+    // Appendix B, lines 39–49 (rsem's output, seven digits)
+    const printed: [string, string, string, number][] = [
+      ['~~', 'Mechanics', 'Mechanics', 180.69596],
+      ['~~', 'Vectors', 'Vectors', 41.574476],
+      ['~~', 'Analysis', 'Analysis', 10.545946],
+      ['~~', 'Statistics', 'Statistics', 203.8073],
+      ['~~', 'F1', 'F1', 87.659986],
+      ['~~', 'F1', 'F2', 78.811905],
+      ['~~', 'F2', 'F2', 192.69418],
+      ['~1', 'F1', '', 39.447133],
+      ['~1', 'F2', '', 47.191823],
+      ['=~', 'F1', 'Vectors', 1.2892989],
+      ['=~', 'F2', 'Statistics', 0.8755553],
+    ];
+    for (const [op, lhs, rhs, v] of printed) {
+      const e = est(op, lhs, rhs);
+      expect(e, `${lhs} ${op} ${rhs}`).toBeDefined();
+      // (the EM's convergence: agreement to about one part in a million)
+      expect(Math.abs(e.est - v) / Math.abs(v), `${lhs} ${op} ${rhs}`).toBeLessThan(2e-6);
+      const key = `${lhs} ${op} ${rhs}`;
+      expect(Math.abs(e.se! / ref.yz2012.se[key] - 1), `${key} robust se`).toBeLessThan(1e-6);
+    }
+    expect(r.fit.chisqScaled).toBeCloseTo(ref.yz2012.trml.stat, 5);
+    expect(r.fit.df).toBe(3);
   }, 600_000);
 });

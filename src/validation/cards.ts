@@ -2104,7 +2104,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
     ],
   },
-  'model:cbsem:estimator:RML': { title: 'CB-SEM, robust ML (rsem)', features: ['rengine/rsem'] },
+  'model:cbsem:estimator:RML': {
+    title: 'CB-SEM, robust ML (rsem)',
+    features: ['rengine/rsem'],
+    note: 'Not ticked. Yuan & Zhang (2012), Appendix B (open/closed-book data, Algebra as an auxiliary variable): all 11 MH(0.10) estimates as printed to seven digits (within 2e-6). Their SEs and test statistics came from EQS 6.1 (Appendix C) and are smaller than rsem 0.5’s formula (11), which the app uses: λ21 .046 and λ42 .024 printed, .058 and .054 here, while normal-theory FIML with Algebra as a saturated correlate gives .056 and .042 on data that are almost exactly normal (Mardia’s kurtosis 0.057); TRML 1.365 for 1.376.',
+  },
   'model:missing:mean': {
     title: 'Missing values: mean replacement (PLS)',
     features: [

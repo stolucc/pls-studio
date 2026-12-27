@@ -1857,6 +1857,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   # Auxiliary variables of FIML or the two-stage approach (lavaan aux =): columns not in the model, saturated
   # correlates with FIML (Graham 2003), part of the first-stage EM with the two-stage approach; they travel with the data.
   aux_cols <- as.character(unlist(req$model$auxiliary))
+  # (their names in the script, for robust ML's first-stage EM)
+  em_aux <- character(0)
   if (length(aux_cols)) {
     if (!isTRUE(req$missing %in% c("fiml", "twostage", "robusttwostage"))) {
       stop("Auxiliary variables work with FIML or the two-stage approach to missing values.")
@@ -1880,6 +1882,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       aux_id[a] <- id
     }
     extra <- paste0(extra, sprintf(", aux = %s", ps_q(unname(aux_id))))
+    em_aux <- unname(aux_id)
   }
   # ULS as LISREL and EQS define it, F = 1/2 tr[(S - Sigma)^2], each covariance counted twice (Bollen 1989, p. 111);
   # lavaan's ULS weights the variances and the covariances alike. lavaan's ULS does not follow a WLS.V of its own
@@ -2105,7 +2108,10 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "# Robust ML (Yuan & Zhang 2012; rsem): Huber-type case weights (varphi = 0.1) give robust means and",
       "# covariances (by EM, so missing values are used); the model is fitted to them by ML (EQS conventions),",
       "# with robust standard errors and the rescaled test statistic TRML.",
-      sprintf("X <- data.matrix(data[, %s])", ps_q(vars)),
+      if (length(em_aux)) {
+        "# The auxiliary variables join the EM (and the case weights) but not the model (Yuan & Zhang 2012, section 4)."
+      },
+      sprintf("X <- data.matrix(data[, %s])", ps_q(c(vars, em_aux))),
       "pattern <- rsem.pattern(X)",
       "musig <- rsem.emmusig(pattern, varphi = 0.1)",
       "fit <- sem(model, sample.cov = musig$sigma, sample.mean = musig$mu, sample.nobs = nrow(X), mimic = \"EQS\")",

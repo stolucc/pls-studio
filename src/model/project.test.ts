@@ -611,6 +611,12 @@ describe('robust ML (rsem)', () => {
       errs({ ...m, ordered: ['a1'] }).some((x) => /one group of continuous indicators/.test(x)),
     ).toBe(true);
   });
+  it('takes auxiliary variables into its EM with FIML (Yuan & Zhang 2012, section 4)', () => {
+    expect(errs({ ...m, auxiliary: ['g'] }, { missing: 'fiml' })).toEqual([]);
+    expect(errs({ ...m, auxiliary: ['a1'] }, { missing: 'fiml' })[0]).toMatch(
+      /must not be indicators/,
+    );
+  });
   it('is kept when a project is saved and loaded', () => {
     const file = JSON.parse(
       serializeProject(m, { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'RML' }, null, null),

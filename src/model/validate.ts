@@ -1022,10 +1022,6 @@ function checkCbsemMissingData(v: Ctx): Issue[] {
         err(
           'Auxiliary variables are not available with clusters (two-level models or sampling clusters).',
         );
-      if (method.estimator === 'RML')
-        err(
-          'Robust ML (rsem) handles missing values itself: auxiliary variables are not available with it.',
-        );
       if (lmsQml)
         err(
           'Auxiliary variables cannot be combined with LMS / QML latent interactions; use product indicators.',
