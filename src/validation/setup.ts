@@ -50,4 +50,8 @@ if (process.env.PS_VALIDATION_DIR) {
       };
     },
   });
+} else {
+  // Not recording: still forget the example and source a test declared, so cite() in a later test of the file
+  // (a feature test after an example test) is not taken for a citation inside that example's test.
+  afterEach(() => endTest(false, false, null));
 }
