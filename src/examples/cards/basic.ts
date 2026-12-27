@@ -696,7 +696,13 @@ export const CARD_BASIC: PackageExample[] = [
     data: { package: 'psych', name: 'bfi' },
     constructs: [],
     paths: [],
-    panel: { kind: 'reliability', type: 'scale', vars: ['N1', 'N2', 'N3', 'N4', 'N5'] },
+    // (psych's own functions, so psych's factor-analytic glb rather than the card's exact default)
+    panel: {
+      kind: 'reliability',
+      type: 'scale',
+      vars: ['N1', 'N2', 'N3', 'N4', 'N5'],
+      glbMethod: 'fa',
+    },
     settings: CB('ML'),
   },
   {

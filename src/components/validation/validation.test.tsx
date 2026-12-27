@@ -275,7 +275,12 @@ describe('the Analyses tab', () => {
       mode: true,
       group: 'cards',
       checks: [],
-      pending: ['stats-clotting', 'rengine/textbook::PROC GENMOD (life data)'],
+      // with no record every example and reference of the entry is pending, in the manifest's order (taken from
+      // the manifest, so a reference added to the entry does not break this test)
+      pending: [
+        ...(CARD_EVIDENCE['regression:gamma'].examples ?? []),
+        ...(CARD_EVIDENCE['regression:gamma'].features ?? []),
+      ],
     });
     expect(rows.find((r) => r.key === 'builtin:stats')!.group).toBe('builtin');
   });

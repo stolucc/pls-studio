@@ -21,6 +21,10 @@ import {
   type MetaPredictionInterval,
   type MetaSubgroupTau2,
   type MetaSmdVariance,
+  type MetaWeighting,
+  type MetaZeroCells,
+  COUNT_MEASURES,
+  sampleSizeWeights,
   type MetaTrimfillEstimator,
   type MetaMeasure,
   type MetaMethod,
@@ -74,6 +78,10 @@ export interface MetaOptions {
   predictionInterval: MetaPredictionInterval;
   /** One categorical moderator: τ² pooled over the subgroups (meta-regression) or one per subgroup. */
   subgroupTau2: MetaSubgroupTau2;
+  /** Proportions and correlations: inverse-variance or sample-size weights (Zhou et al. 1999). */
+  weighting: MetaWeighting;
+  /** Counts: ½ added to a study with a zero cell (metafor) or the counts as they are. */
+  zeroCells: MetaZeroCells;
   influence: boolean;
 }
 type Result = MetaResult & { input: MetaInput };
@@ -101,6 +109,8 @@ export const META_MODES = [
   'hetci:SJ',
   'sjstart:HE',
   'smdvariance:LS2',
+  'weights:n',
+  'zerocells:none',
   'pi:riley',
   'pi:simple',
   'bias',
@@ -129,6 +139,10 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
     set({ ...o, categorical: on ? [...rest, m] : rest });
   };
   const twoLevel = !o.cluster;
+  const nWeights = sampleSizeWeights({
+    ...o,
+    subgroupTau2: separateTau2(o) ? 'separate' : 'pooled',
+  });
   return (
     <fieldset className="card-options" disabled={disabled}>
       <Hint>
@@ -346,17 +360,48 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
           }
         />
       )}
+      {COUNT_MEASURES.includes(o.measure) && (
+        <Choice
+          label="Studies with a zero cell"
+          value={o.zeroCells}
+          onChange={(zeroCells) => set({ ...o, zeroCells })}
+          options={
+            [
+              ['half', 'Add ½ to their cells (metafor)'],
+              ['none', 'No correction (counts as they are)'],
+            ] as const
+          }
+        />
+      )}
+      {(o.measure === 'PR' || o.measure === 'PLO' || o.measure === 'ZCOR') &&
+        twoLevel &&
+        o.seType !== 'full' &&
+        !separateTau2(o) && (
+          <Choice
+            label="Weights"
+            value={o.weighting}
+            onChange={(weighting) => set({ ...o, weighting })}
+            options={
+              [
+                ['inverse', 'Inverse variances (metafor)'],
+                ['n', 'Sample sizes, Zhou et al.’s (1999) weighted average'],
+              ] as const
+            }
+          />
+        )}
       <label className="check">
         <input
           type="checkbox"
-          checked={o.bias}
-          disabled={o.moderators.length > 0 || !twoLevel}
+          checked={o.bias && !nWeights}
+          disabled={o.moderators.length > 0 || !twoLevel || nWeights}
           onChange={(e) => set({ ...o, bias: e.target.checked })}
         />{' '}
         Publication bias: Egger’s test, rank correlation, trim-and-fill, PET-PEESE
-        {(o.moderators.length > 0 || !twoLevel) && ' (models without moderators, two levels)'}
+        {nWeights
+          ? ' (inverse-variance weights)'
+          : (o.moderators.length > 0 || !twoLevel) && ' (models without moderators, two levels)'}
       </label>
-      {o.bias && o.moderators.length === 0 && twoLevel && (
+      {o.bias && !nWeights && o.moderators.length === 0 && twoLevel && (
         <>
           <Choice
             label="Egger’s test"
@@ -714,6 +759,8 @@ function MetaView({ r }: { r: Result }) {
   const p = r.pooled;
   const back = r.pooledBack;
   const items: [string, string][] = [['Studies (k)', String(r.k)]];
+  if (r.weighting === 'n') items.push(['Weights', 'Sample sizes (Zhou et al. 1999)']);
+  if (r.zeroCells === 'none') items.push(['Zero cells', 'No correction']);
   if (p) {
     items.push(['Pooled estimate', fmt(p.est)]);
     items.push([`${pct}% CI`, ci(p.ciLow, p.ciHigh)]);
@@ -842,6 +889,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
     smdVariance: 'LS',
     predictionInterval: 'default',
     subgroupTau2: 'pooled',
+    weighting: 'inverse',
+    zeroCells: 'half',
     influence: false,
   }),
   parseOptions: (raw) => {
@@ -880,6 +929,8 @@ export const metaAnalysis: AnalysisType<MetaOptions, Result> = {
         'default',
       ),
       subgroupTau2: oneOf(raw.subgroupTau2, ['pooled', 'separate'] as const, 'pooled'),
+      weighting: oneOf(raw.weighting, ['inverse', 'n'] as const, 'inverse'),
+      zeroCells: oneOf(raw.zeroCells, ['half', 'none'] as const, 'half'),
       influence: flag(raw.influence),
     };
   },

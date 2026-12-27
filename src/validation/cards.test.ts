@@ -87,6 +87,9 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
     'quasi',
+    // (the gamma model's dispersion: glm's Pearson estimate is the default)
+    'gamma:dispersion:ml',
+    'gamma:dispersion:deviance',
     'bootstrap',
     'commonality',
     'collinearity',
@@ -121,7 +124,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   hypmeans: HYPMEANS_MODES,
   apim: APIM_MODES,
   anova: [...EMM_MODES, 'trimmed', 'permutation'],
-  rmanova: ['emmeans'],
+  rmanova: ['emmeans', 'emmeans:univariate', 'emmeans:contrastsBy', 'emmeans:interaction'],
   lmm: ['emmeans', 'waldVariances'],
   // MatchIt's methods (nearest, optimal, full, …) share one code path; weighting is WeightIt's.
   match: [...new Set(MATCH_METHODS.map((m) => (m === 'weighting' ? 'weighting' : 'matchit')))],

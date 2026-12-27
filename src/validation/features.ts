@@ -1133,6 +1133,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mccullagh1989': {
+    title:
+      'McCullagh & Nelder (1989), Chapter 8: gamma regression on the car insurance claims (Tables 8.2, 8.3), the clotting times (both lots, the dispersion from the deviance) and Drosophila’s embryonic period (reciprocal, log and identity links)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats'],
+    sources: [
+      {
+        label:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Chapman & Hall, Chapter 8',
+        url: 'https://doi.org/10.1007/978-1-4899-3242-6',
+      },
+    ],
+  },
+  'rengine/zhou1999': {
+    title:
+      'Zhou, Brizendine & Pritz (1999), Table IV: the weighted average of 14 studies’ success rates, raw proportions weighted by sample size without zero-cell correction (metafor)',
+    method: 'Meta-analysis',
+    level: 'published',
+    packages: ['metafor'],
+    sources: [
+      {
+        label:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566: Table IV, weighted average (hyperdynamic therapy, 14 studies)',
+        url: 'https://doi.org/10.1002/(SICI)1097-0258(19990315)18:5<557::AID-SIM53>3.0.CO;2-F',
+      },
+    ],
+  },
   'rengine/christensenClm': {
     title:
       'Christensen (2019): a cumulative link model with a complementary log-log link on the soup data, log-likelihood and AIC (ordinal::clm, against MASS::polr)',
@@ -1172,6 +1200,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Callaway, B., & Sant’Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. Journal of Econometrics 225(2), 200–230',
         url: 'https://doi.org/10.1016/j.jeconom.2020.12.001',
+      },
+    ],
+  },
+  'rengine/cardKrueger1994': {
+    title:
+      'Card & Krueger (1994): the New Jersey minimum-wage rise, the balanced-sample difference in differences of FTE employment (Table 3, row 4) by two-way fixed effects',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['fixest'],
+    sources: [
+      {
+        label:
+          'Card, D., & Krueger, A. B. (1994). Minimum wages and employment: A case study of the fast-food industry in New Jersey and Pennsylvania. American Economic Review 84(4), 772–793',
+        url: 'https://www.jstor.org/stable/2118030',
       },
     ],
   },
@@ -1473,7 +1515,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM), 10.1 and 10.6 (SPSS LOGISTIC REGRESSION), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
+          'Tabachnick, B. G., & Fidell, L. S. (2013). Using multivariate statistics (6th ed.). Pearson: Tables 6.1, 6.4 and 6.5 (ANCOVA, SPSS GLM type III), 7.1, 7.4 and 7.5 (MANOVA, SPSS GLM and SAS GLM), 8.1, 8.4 and 8.5 (profile analysis, SPSS MANOVA and GLM) and section 8.5.2 (simple effects, simple and interaction contrasts), 10.1 and 10.6 (SPSS LOGISTIC REGRESSION), 11.1, 11.5 and 11.6 (SPSS KM, SAS PHREG)',
       },
     ],
   },

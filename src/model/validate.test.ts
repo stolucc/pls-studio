@@ -648,3 +648,56 @@ describe('strict invariance with ordinal indicators', () => {
     expect(errors({ ...model, ordered: [] } as ModelState)).not.toMatch(msg);
   });
 });
+
+// A composite of common factors in CB-SEM (lavaan, one-step approach): allowed when made of factors only.
+describe('a composite of constructs in CB-SEM', () => {
+  const base = {
+    constructs: [
+      C('V', 'V', ['v1', 'v2', 'v3']),
+      C('T', 'T', ['t1', 't2', 't3']),
+      C('S', 'S', ['s1', 's2', 's3']),
+      C('G', 'G', [], { type: 'composite', mode: 'B', components: ['V', 'T'] }),
+    ],
+    paths: [{ id: 'p', from: 'G', to: 'S' }],
+    moderations: [],
+  } as unknown as ModelState;
+  const d = cols(
+    ['v1', 'v2', 'v3', 't1', 't2', 't3', 's1', 's2', 's3'],
+    60,
+    (k, i) => Math.sin(i * (k + 1.3)) + (i % (k + 3)),
+  );
+  const errs = (m: ModelState) =>
+    validateModel(m, d, { ...DEFAULT_SETTINGS, method: 'cbsem', engine: 'r' } as Settings)
+      .filter((i) => i.level === 'error')
+      .map((i) => i.message);
+  const withG = (g: Partial<Construct>, paths = base.paths) => ({
+    ...base,
+    constructs: base.constructs.map((c) => (c.id === 'G' ? { ...c, ...g } : c)),
+    paths,
+  });
+  it('allows a composite of common factors', () => {
+    expect(errs(base)).toEqual([]);
+  });
+  it('refuses own indicators, a single component, incoming paths, and composites as components', () => {
+    expect(errs(withG({ indicators: ['s1', 's2'] }))).toContain(
+      '"G" is a composite of constructs: it cannot also have indicators of its own.',
+    );
+    expect(errs(withG({ components: ['V'] }))).toContain(
+      '"G" is a composite of constructs and needs at least two components.',
+    );
+    expect(
+      errs(withG({}, [...base.paths, { id: 'q', from: 'S', to: 'G' }] as typeof base.paths)),
+    ).toContain(
+      '"G" is a composite of constructs: it is the weighted sum of its components and cannot have incoming paths.',
+    );
+    const compositeComponent = {
+      ...base,
+      constructs: base.constructs.map((c) =>
+        c.id === 'V' ? { ...c, type: 'composite' as const, mode: 'B' as const } : c,
+      ),
+    };
+    expect(errs(compositeComponent)).toContain(
+      '"V" is a composite: in CB-SEM composites cannot be components of a higher-order construct.',
+    );
+  });
+});

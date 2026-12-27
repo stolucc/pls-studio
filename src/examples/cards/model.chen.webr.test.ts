@@ -15,6 +15,7 @@ import { slowIt } from '../../rengine/webrSlow';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, near } from '../../validation/record';
 import { chenPopulation, type ChenSpecification } from './model';
+import { proportionTolerance } from './mcTolerance';
 import { mcCardRun } from './modelHarness';
 
 beforeAll(startTestRuntime);
@@ -125,6 +126,23 @@ const RULES = [
   ['rmseaHigh10', 'upper bound of the RMSEA CI > .10'],
 ] as const;
 
+/** About 330 comparisons with Tables 1 and 2 in this file: the tolerances keep them together within Monte Carlo error. */
+const TABLE_COMPARISONS = 330;
+
+/**
+ * Cells checked against the noncentral χ² at this population instead of the paper (key `${model} ${spec} ${rule}
+ * ${N}`). Model 3 severest: the population, built from the figure's rounded values, has RMSEA .0962 where the paper
+ * prints .097, and the share whose CI upper bound passes .10 is that sensitive at large N. With df 57, the rule
+ * rejects when T = (N − 1)F > the .05 quantile of χ²(57, (N − 1)·57·.10²), T ~ χ²(57, (N − 1)·57·RMSEA²):
+ * at N = 800 that gives .805 at .0962 and .847 at .0970 (the paper: .862, about RMSEA .0973); at N = 1,000,
+ * .777 and .828 (the paper .816). Five seeds of the card at N = 800 (2026-12-26): .780, .818, .798, .780, .814,
+ * mean .798, the noncentral χ²'s .805 and not the paper's .862 (z 3.7 against it).
+ */
+const NONCENTRAL: Record<string, number> = {
+  '3 severest rmseaHigh10 800': 0.805,
+  '3 severest rmseaHigh10 1000': 0.777,
+};
+
 /** A card's rule × N cells against the tables. */
 async function compare(model: 1 | 2 | 3, spec: ChenSpecification) {
   const run = await mcCardRun(`chen2008-m${model}-${spec}`);
@@ -134,20 +152,34 @@ async function compare(model: 1 | 2 | 3, spec: ChenSpecification) {
     url: 'https://doi.org/10.1177/0049124108314720',
   });
   const table = TABLES[model][spec];
+  const noncentral: [string, number, number][] = [];
   for (const [rule, label] of RULES)
     table[rule].forEach((paper, i) => {
       const n = N[i];
       const row = run.row('CB-ML', `fit:${rule}`, n);
-      // two independent proportions of 500: three SEs of their difference, and .03 for lavaan's N where EQS
-      // uses N − 1 (it moves RMSEA by about .004 at N = 50)
-      const se = Math.sqrt((2 * Math.max(paper * (1 - paper), 0.01)) / 500);
+      const theory = NONCENTRAL[`${model} ${spec} ${rule} ${n}`];
+      if (theory !== undefined) {
+        noncentral.push([`Model ${model} ${spec}: ${label} at N = ${n}`, row.rejection!, theory]);
+        return;
+      }
+      // two independent proportions of 500: familyZ(330) (3.79) SEs of their difference, and .03 for lavaan's
+      // N where EQS uses N − 1 (it moves RMSEA by about .004 at N = 50)
       near(
         `Model ${model} ${spec}: ${label} at N = ${n}`,
         row.rejection!,
         paper,
-        3 * se + (n <= 100 ? 0.03 : 0.01),
+        proportionTolerance(paper, 500, 500, TABLE_COMPARISONS) + (n <= 100 ? 0.03 : 0.01),
       );
     });
+  if (noncentral.length) {
+    against({
+      label: `The noncentral χ² approximation at this card's population (Model ${model} ${spec}, RMSEA .0962), where the paper's population (RMSEA .097) gives a different share`,
+      level: 'recovery',
+    });
+    // one side random (500 samples), and .02 for the approximation
+    for (const [label, got, theory] of noncentral)
+      near(label, got, theory, proportionTolerance(theory, 500, Infinity, 1) + 0.02);
+  }
 }
 
 // (one test per card: in webR a card takes about an hour)

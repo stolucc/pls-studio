@@ -30,10 +30,12 @@ export interface RegressionInput {
   /** binomial: logit, probit, cloglog; ordinal: logistic, probit, cloglog; gamma: inverse (also sent as logit), log, identity. */
   link: string;
   /**
-   * gamma: the dispersion from the Pearson residuals (glm's; absent) or by maximum likelihood (the shape's ML
-   * estimate, as SAS PROC GENMOD), which changes the standard errors and the log-likelihood.
+   * gamma: the dispersion from the Pearson residuals (glm's; absent), by maximum likelihood (the shape's ML
+   * estimate, as SAS PROC GENMOD), which changes the standard errors and the log-likelihood, or from the deviance
+   * (deviance / residual df, SAS's SCALE=DEVIANCE and McCullagh & Nelder's worked examples), which changes the
+   * model-based standard errors.
    */
-  dispersion?: 'pearson' | 'ml';
+  dispersion?: 'pearson' | 'ml' | 'deviance';
   /**
    * poisson, binomial (plain glm, model-based SEs): quasi-likelihood, quasipoisson or quasibinomial (McCullagh & Nelder
    * 1989, section 9.2): standard errors scaled by the square root of the Pearson dispersion, t tests; no likelihood.
@@ -206,6 +208,9 @@ export interface RegressionResult {
     quasiDispersion?: number;
     theta?: number;
     thetaSe?: number;
+    /** gamma (Pearson or deviance dispersion): the dispersion that scales the model-based standard errors. */
+    gammaDispersion?: number;
+    gammaDispersionFrom?: 'pearson' | 'deviance';
     /** gamma with the dispersion by maximum likelihood: the shape (SAS's scale) and its standard error. */
     gammaShape?: number;
     gammaShapeSe?: number;
@@ -320,7 +325,10 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     ...(linear && i.collinearity ? { collinearity: true } : {}),
     cluster,
     status,
-    dispersion: i.family === 'gamma' && i.dispersion === 'ml' ? 'ml' : 'pearson',
+    dispersion:
+      i.family === 'gamma' && (i.dispersion === 'ml' || i.dispersion === 'deviance')
+        ? i.dispersion
+        : 'pearson',
     ...((i.family === 'poisson' || i.family === 'binomial') && i.quasi && !i.zeroModel
       ? { quasi: true }
       : {}),

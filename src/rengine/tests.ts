@@ -684,8 +684,8 @@ export const ttestScriptR = (d: Dataset, i: TTestInput) =>
   rScript('ps_ttest', ttestRequest(d, i), ttestPackage(i));
 
 /** A request's `emm` field: present only when marginal means are asked for. */
-const emmField = (e: EmmOptions | null | undefined, mixed = false) =>
-  e ? { emm: emmRequest(e, mixed) } : {};
+const emmField = (e: EmmOptions | null | undefined, mixed = false, repeated = false) =>
+  e ? { emm: emmRequest(e, mixed, repeated) } : {};
 export const anovaRequest = (d: Dataset, i: AnovaInput) => {
   const { emm, ...rest } = withResampling(i);
   // (the seed also seeds the bootstrap interval of Kruskal-Wallis's epsilon-squared)
@@ -733,7 +733,7 @@ export const anovaScriptR = (d: Dataset, i: AnovaInput) =>
 
 export const rmAnovaRequest = (d: Dataset, i: RmAnovaInput) => {
   const { emm, ...rest } = i;
-  return testRequest(d, 'rmanova', rmColumns(i), { ...rest, ...emmField(emm) });
+  return testRequest(d, 'rmanova', rmColumns(i), { ...rest, ...emmField(emm, false, true) });
 };
 /** The R packages of a repeated-measures request: car for several between factors, emmeans for marginal means. */
 function rmPackage(i: RmAnovaInput) {
@@ -922,9 +922,10 @@ export interface ReliabilityInput {
   bayesGlb?: true;
   /**
    * Scale: the glb exact, of the covariance matrix (the solution of its semidefinite problem; Bayesian: of each
-   * posterior draw). Absent: psych's factor-analytic estimate (glb.fa, of the correlation matrix; Bayesrel's own).
+   * posterior draw). 'fa' or absent: psych's factor-analytic estimate (glb.fa, of the correlation matrix; Bayesrel's
+   * own). New cards choose 'exact'; cards saved before the choice have none and keep psych's.
    */
-  glbMethod?: 'exact';
+  glbMethod?: 'exact' | 'fa';
   /** Scale, Bayesian: iterations per chain (absent: Bayesrel's 1000) and the seed. */
   iterations?: number;
   seed?: number;

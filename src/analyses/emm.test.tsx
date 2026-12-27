@@ -94,6 +94,22 @@ describe('the marginal means options', () => {
     expect(bad.plot).toBeNull();
     expect(bad.df).toBe('kenward-roger');
     expect(parseEmmOptions({ adjust: [] })!.adjust).toEqual(['tukey']);
+    // a contrast at each level of a factor, an interaction contrast, the univariate error term
+    const more = parseEmmOptions({
+      ...EMM,
+      contrasts: [
+        { ...EMM.contrasts[0], by: 'b' },
+        { factor: 'b', type: 'poly', with: 'a' },
+      ],
+      rmError: 'univariate',
+    })!;
+    expect(more.contrasts[0].by).toBe('b');
+    expect(more.contrasts[1].with).toBe('a');
+    expect(more.rmError).toBe('univariate');
+    // (absent when not set: older projects keep their fingerprint)
+    const plain = parseEmmOptions({ ...EMM, rmError: 'magic' })!;
+    expect(plain).not.toHaveProperty('rmError');
+    expect(plain.contrasts[0]).not.toHaveProperty('by');
   });
 
   it('say what they still need', () => {
@@ -118,6 +134,27 @@ describe('the marginal means options', () => {
     expect(emmBlocked(custom([[1, -1]]), ['a', 'b'], levels)).toMatch(/needs 3 numbers/);
     expect(emmBlocked(custom([[1, 1, 0]]), ['a', 'b'], levels)).toMatch(/sum to zero/);
     expect(emmBlocked(custom([[0, 0, 0]]), ['a', 'b'], levels)).toMatch(/sum to zero/);
+    const poly = (k: Partial<EmmOptions['contrasts'][number]>) => ({
+      factor: 'a',
+      type: 'polynomial' as const,
+      reference: 'first' as const,
+      weights: [],
+      ...k,
+    });
+    const withK = (...contrasts: EmmOptions['contrasts']) => ({ ...EMM, contrasts });
+    expect(emmBlocked(withK(poly({ by: 'b' })), ['a', 'b'], levels)).toBeNull();
+    expect(emmBlocked(withK(poly({ by: 'b', with: 'b' })), ['a', 'b'], levels)).toMatch(/either/);
+    expect(emmBlocked(withK(poly({ by: 'z' })), ['a', 'b'], levels)).toMatch(/not in the model/);
+    expect(emmBlocked(withK(poly({ by: 'a' })), ['a', 'b'], levels)).toMatch(/differs from a/);
+    expect(emmBlocked(withK(poly({ with: 'b' })), ['a', 'b'], levels)).toMatch(
+      /needs a planned contrast of b/,
+    );
+    expect(
+      emmBlocked(withK(poly({ with: 'b' }), poly({ factor: 'b' })), ['a', 'b'], levels),
+    ).toBeNull();
+    expect(
+      emmBlocked(withK(poly({ with: 'b' }), poly({ factor: 'b', with: 'a' })), ['a', 'b'], levels),
+    ).toMatch(/one of its two factors/);
   });
 
   it('read custom weights as rows of numbers', () => {
@@ -134,6 +171,14 @@ describe('the marginal means options', () => {
     expect(req).not.toHaveProperty('df');
     expect((req.contrasts as object[])[0]).not.toHaveProperty('weights');
     expect(emmRequest(EMM, true).df).toBe('satterthwaite');
+    // the error term only for repeated measures, and only when it is not the default
+    const uni = { ...EMM, rmError: 'univariate' as const };
+    expect(emmRequest(uni, false, true).rmError).toBe('univariate');
+    expect(emmRequest(uni)).not.toHaveProperty('rmError');
+    expect(emmRequest(EMM, false, true)).not.toHaveProperty('rmError');
+    const byReq = emmRequest({ ...EMM, contrasts: [{ ...EMM.contrasts[0], by: 'b' }] });
+    expect((byReq.contrasts as Record<string, unknown>[])[0].by).toBe('b');
+    expect((req.contrasts as object[])[0]).not.toHaveProperty('by');
     const off = withEmm({ dependent: 'y', emm: EMM }, null);
     expect(off).toEqual({ dependent: 'y' });
     expect(emmPart({ emm: 3 })).toEqual({});
@@ -310,5 +355,14 @@ describe('the section renders', () => {
       expect(on).toContain(text);
     expect(on).toContain('Degrees of freedom');
     expect(on).toContain('Profile plot');
+    // a contrast's second factor; the error term only on the repeated-measures card
+    expect(on).toContain('At each level of');
+    expect(on).toContain('Interaction contrast with the contrasts of');
+    expect(on).not.toContain('Error term of the repeated measures');
+    const rm = renderToStaticMarkup(
+      <EmmFields value={EMM} factors={['a', 'b']} repeated set={() => {}} />,
+    );
+    expect(rm).toContain('Error term of the repeated measures');
+    expect(rm).toContain('Univariate (pooled error, sphericity assumed)');
   });
 });

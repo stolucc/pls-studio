@@ -1568,7 +1568,12 @@ function RmForm({ options: o, set, ctx, disabled }: OptionsProps<RmAnovaOptions>
           </div>
         </>
       )}
-      <EmmFields value={o.emm} factors={rmFactors(o)} set={(emm) => set(withEmm(o, emm))} />
+      <EmmFields
+        value={o.emm}
+        factors={rmFactors(o)}
+        repeated
+        set={(emm) => set(withEmm(o, emm))}
+      />
     </fieldset>
   );
 }
@@ -3473,8 +3478,7 @@ function ReliabilityForm({ options: o, set, ctx, disabled }: OptionsProps<Reliab
           label="Greatest lower bound"
           value={o.glbMethod ?? 'fa'}
           onChange={(m) => {
-            const { glbMethod: _m, ...rest } = o;
-            set(m === 'exact' ? { ...rest, glbMethod: 'exact' } : rest);
+            set({ ...o, glbMethod: m === 'exact' ? 'exact' : 'fa' });
           }}
           options={[
             ['exact', 'Exact'],
@@ -3946,7 +3950,7 @@ export const relInput = (
           seed: ctx.settings.seed,
         }
       : {};
-  const glb = o.type === 'scale' && glbMethod === 'exact' ? { glbMethod } : {};
+  const glb = o.type === 'scale' && glbMethod === 'exact' ? { glbMethod: 'exact' as const } : {};
   const bayesian =
     o.type === 'scale' && bayes
       ? {
@@ -4078,7 +4082,7 @@ export const reliabilityAnalysis: AnalysisType<ReliabilityOptions, ReliabilityRe
       ...(w === 'custom' ? { weightMatrix: m } : {}),
       ...(raw.bayes === true ? { bayes: true as const } : {}),
       ...(raw.bayesGlb === true ? { bayesGlb: true as const } : {}),
-      ...(raw.glbMethod === 'exact' ? { glbMethod: 'exact' as const } : {}),
+      ...(raw.glbMethod === 'exact' || raw.glbMethod === 'fa' ? { glbMethod: raw.glbMethod } : {}),
       ...(raw.iterations !== undefined
         ? { iterations: clampStrict(raw.iterations, 100, 20000, BAYESREL_ITERATIONS, true) }
         : {}),

@@ -396,7 +396,7 @@ describe('every card option reaches R', () => {
     [
       'gamma',
       { outcome: 'yg', family: 'gamma', link: 'inverse' },
-      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }],
+      [{ link: 'log' }, { link: 'identity' }, { dispersion: 'ml' }, { dispersion: 'deviance' }],
     ],
     [
       'ordinal',
@@ -1308,6 +1308,39 @@ describe('every card option reaches R', () => {
         res(await labelled(over, rmAnovaR(d, { ...mixed, ...over }))),
         JSON.stringify(over),
       ).not.toBe(eb);
+    // the error term reaches the simple effects; a contrast's second factor reaches the contrasts
+    const simple = { ...emm, simple: { factor: 'time', by: 'g' } };
+    const sm = res(await rmAnovaR(d, { ...mixed, emm: simple }));
+    expect(
+      res(await rmAnovaR(d, { ...mixed, emm: { ...simple, rmError: 'univariate' as const } })),
+      'univariate error term',
+    ).not.toBe(sm);
+    const poly = {
+      factor: 'time',
+      type: 'polynomial' as const,
+      reference: 'first' as const,
+      weights: [],
+    };
+    const plain = res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [poly] } }));
+    expect(
+      res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [{ ...poly, by: 'g' }] } })),
+      'contrast at each level of g',
+    ).not.toBe(plain);
+    const gDev = {
+      factor: 'g',
+      type: 'deviation' as const,
+      reference: 'first' as const,
+      weights: [],
+    };
+    expect(
+      res(
+        await rmAnovaR(d, {
+          ...mixed,
+          emm: { ...emm, contrasts: [{ ...poly, with: 'g' }, gDev] },
+        }),
+      ),
+      'interaction contrast with g',
+    ).not.toBe(res(await rmAnovaR(d, { ...mixed, emm: { ...emm, contrasts: [poly, gDev] } })));
   }, 900_000);
 
   it('meta-analysis: estimator, Knapp–Hartung, measure, moderators, three levels, bias, influence, level and given effect sizes', async () => {
@@ -1432,6 +1465,28 @@ describe('every card option reaches R', () => {
     expect(sjHe.sjStart).toBe('HE');
     expect(sjHe.heterogeneity.tau2, 'Sidik–Jonkman from Hedges').not.toBeCloseTo(
       sjQp.heterogeneity.tau2!,
+      6,
+    );
+    // proportions (Zhou et al. 1999): sample-size weights, and no correction for the study with 12 of 12
+    const pz: Dataset = {
+      names: ['xi', 'ni'],
+      cols: [
+        Float64Array.from([16, 10, 4, 43, 10, 25, 13, 12, 22, 4, 5, 18, 58, 6]),
+        Float64Array.from([17, 12, 8, 58, 10, 42, 14, 12, 41, 5, 6, 23, 68, 10]),
+      ],
+    };
+    const prBase: MetaInput = { ...base, measure: 'PR', columns: { xi: 'xi', ni: 'ni' } };
+    const prInverse = await metaR(pz, prBase);
+    const prN = await metaR(pz, { ...prBase, weighting: 'n' });
+    expect(prN.weighting).toBe('n');
+    expect(prN.pooled!.est, 'sample-size weights move the estimate').not.toBeCloseTo(
+      prInverse.pooled!.est,
+      6,
+    );
+    const prRaw = await metaR(pz, { ...prBase, weighting: 'n', zeroCells: 'none' });
+    expect(prRaw.zeroCells).toBe('none');
+    expect(prRaw.pooled!.est, 'no zero-cell correction moves the estimate').not.toBeCloseTo(
+      prN.pooled!.est,
       6,
     );
     // other estimators: the card hides the choice and the bridge does not send it

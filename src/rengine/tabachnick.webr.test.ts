@@ -22,7 +22,8 @@ import type { Dataset } from '../engine/types';
 import { near, same } from '../validation/record';
 import { kmR } from './km';
 import { regressionR } from './regression';
-import { anovaR, manovaR, rmAnovaR } from './tests';
+import type { EmmOptions } from './emm';
+import { anovaR, manovaR, rmAnovaR, rmAnovaScriptR } from './tests';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime, 300_000);
@@ -212,6 +213,101 @@ describe('Tabachnick & Fidell (2013), chapter 8: profile analysis, Table 8.1', (
         near(`${what} p`, x.p, p, printed(3));
       }
     }
+  }, 300_000);
+
+  // Section 8.5.2: simple effects, simple contrasts and an interaction contrast. Belly dancers against the others
+  // (2 −1 −1) and the active against the sedentary activities (−1 1 −1 1). The single contrasts as SPSS MANOVA
+  // and the multivariate model give them (each against its own error on 12 df): DANCE, belly dancers against the
+  // others, SS 120.000 on error MS .83333, F 144.00 (t 12.00); active against sedentary for belly dancers,
+  // F 16.98; the interaction contrast, F 15.21 (SPSS MANOVA; the book's 15.37 for SPSS and SAS GLM repeats the
+  // 15.365 of the belly dancers' one-group contrast, a slip). Activity at each occupation in the univariate model,
+  // against the pooled subject-by-activity error: belly dancers F 10.71 on (3, 36) df.
+  const EMM: EmmOptions = {
+    terms: [],
+    posthoc: [],
+    adjust: ['tukey'],
+    gamesHowell: false,
+    simple: null,
+    contrasts: [],
+    plot: null,
+    df: 'kenward-roger',
+  };
+  const BD = { type: 'custom' as const, reference: 'first' as const, weights: [[2, -1, -1]] };
+  const ACT = { type: 'custom' as const, reference: 'first' as const, weights: [[-1, 1, -1, 1]] };
+  const RM = {
+    levels: ['read', 'dance', 'tv', 'ski'],
+    factorName: 'activity',
+    between: 'occupation',
+  };
+
+  it('section 8.5.2: simple contrasts (F 144.00, 16.98) and the interaction contrast (F 15.21), multivariate', async () => {
+    const a = await rmAnovaR(data, {
+      ...RM,
+      emm: {
+        ...EMM,
+        contrasts: [
+          { factor: 'occupation', ...BD, by: 'activity' },
+          { factor: 'activity', ...ACT, by: 'occupation' },
+        ],
+      },
+    });
+    const occ = a.emm!.contrasts.find((k) => k.factor === 'occupation')!;
+    expect(occ.rows.map((r) => r.at)).toEqual(['read', 'dance', 'tv', 'ski']);
+    const dance = occ.rows.find((r) => r.at === 'dance')!;
+    near('DANCE: belly dancers − others', dance.estimate, 12, printed(3));
+    near('DANCE: its F (t²)', dance.t ** 2, 144, printed(2));
+    same('DANCE: error df', dance.df ?? -1, 12);
+    // SS of the contrast 120 = 12² / (4/5 + 1/5 + 1/5) and the error MS .83333 = SE² × 6/5
+    near('DANCE: error MS', dance.se ** 2 / (6 / 5), 0.83333, printed(5));
+    const act = a.emm!.contrasts.find((k) => k.factor === 'activity')!;
+    expect(act.rows.map((r) => r.at)).toEqual(['Belly dancer', 'Politician', 'Administrator']);
+    const bd = act.rows[0];
+    near('belly dancers: active − sedentary F', bd.t ** 2, 16.98, printed(2));
+    same('belly dancers: error df', bd.df ?? -1, 12);
+
+    const b = await rmAnovaR(data, {
+      ...RM,
+      emm: {
+        ...EMM,
+        contrasts: [
+          { factor: 'activity', ...ACT, with: 'occupation' },
+          { factor: 'occupation', ...BD },
+        ],
+      },
+    });
+    const ic = b.emm!.contrasts.find((k) => k.factor === 'activity')!;
+    expect(ic.with).toBe('occupation');
+    expect(ic.rows).toHaveLength(1);
+    near('interaction contrast F', ic.rows[0].t ** 2, 15.21, printed(2));
+    same('interaction contrast df', ic.rows[0].df ?? -1, 12);
+  }, 300_000);
+
+  it('section 8.5.2.2: activity at each occupation, univariate error term (belly dancers F 10.71 on 3 and 36 df)', async () => {
+    const r = await rmAnovaR(data, {
+      ...RM,
+      emm: { ...EMM, rmError: 'univariate', simple: { factor: 'activity', by: 'occupation' } },
+    });
+    expect(r.emm!.rmError).toBe('univariate');
+    const script = await rmAnovaScriptR(data, {
+      ...RM,
+      emm: { ...EMM, rmError: 'univariate', simple: { factor: 'activity', by: 'occupation' } },
+    });
+    expect(script).toContain(
+      'aov(y ~ occupation * activity + Error(subject / activity), data = long)',
+    );
+    const s = r.emm!.simple!.rows;
+    expect(s.map((x) => x.level)).toEqual(['Belly dancer', 'Politician', 'Administrator']);
+    near('belly dancers F', s[0].f, 10.71, printed(2));
+    same('df1', s[0].df1, 3);
+    same('df2', s[0].df2 ?? -1, 36);
+    // and the multivariate (Wald) test of the same simple effect differs: F 17.17 on (3, 12)
+    const m = await rmAnovaR(data, {
+      ...RM,
+      emm: { ...EMM, simple: { factor: 'activity', by: 'occupation' } },
+    });
+    expect(m.emm!.rmError).toBe('multivariate');
+    same('multivariate df2', m.emm!.simple!.rows[0].df2 ?? -1, 12);
+    expect(Math.abs(m.emm!.simple!.rows[0].f - 10.71)).toBeGreaterThan(1);
   }, 300_000);
 });
 

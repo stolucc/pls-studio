@@ -214,6 +214,37 @@ ps_meta <- function(req_json, export = FALSE) {
     }
   }
 
+  # The weights of the pooled estimate: inverse variances (metafor's default) or the studies' sample sizes, the
+  # "weighted average" of Zhou, Brizendine & Pritz (1999) for rates (metafor's weights = ni with the equal-effects
+  # model; the standard error then sqrt(sum(n^2 v)) / sum(n)).
+  weighting <- req$weighting %||% "inverse"
+  if (!(is.character(weighting) && length(weighting) == 1 && weighting %in% c("inverse", "n"))) {
+    stop("Invalid weights in the request.")
+  }
+  n_weights <- weighting == "n"
+  # Studies with a zero cell (no events, or all events): metafor's default adds 1/2 to their cells; "none" uses the
+  # counts as they are (Zhou et al. 1999: the raw proportions), a two-group study with a zero cell then left out.
+  zero_cells <- req$zeroCells %||% "half"
+  if (!(is.character(zero_cells) && length(zero_cells) == 1 && zero_cells %in% c("half", "none"))) {
+    stop("Invalid zero-cell correction in the request.")
+  }
+  no_add <- zero_cells == "none"
+  if (no_add && !measure %in% c("OR", "RR", "RD", "PLO", "PR")) {
+    stop("The zero-cell correction is for counts: choose OR, RR, RD, PLO or PR.")
+  }
+  if (n_weights) {
+    if (!"ni" %in% roles) {
+      stop("Sample-size weights need the studies' sample sizes: choose proportions (PR or PLO) or correlations (ZCOR).")
+    }
+    if (three_level || separate) {
+      stop("Sample-size weights are for a two-level model of all studies: remove the cluster and pool tau² over the subgroups.")
+    }
+    if (full_se) stop("Sample-size weights come with metafor's standard errors: choose the conditional standard errors.")
+    if (isTRUE(req$bias)) {
+      stop("The publication-bias tests use inverse-variance weights: turn them off, or use inverse-variance weights.")
+    }
+  }
+
   fr <- ps_long_frame(req, unique(c(role_cols, moderators, cluster)))
   v <- fr$v
   data <- fr$data
@@ -267,7 +298,8 @@ ps_meta <- function(req_json, export = FALSE) {
     )
   } else {
     fit_line <- sprintf(
-      "res <- rma(yi, vi%s, data = dat, method = \"%s\"%s%s, level = %s)",
+      "res <- rma(yi, vi%s%s, data = dat, method = \"%s\"%s%s, level = %s)",
+      if (n_weights) sprintf(", weights = %s", v[[role_cols[["ni"]]]]) else "",
       mods,
       method,
       if (knha) ", test = \"knha\"" else if (t_test) ", test = \"t\"" else "",
@@ -294,11 +326,23 @@ ps_meta <- function(req_json, export = FALSE) {
       "# Variance of g: J^2 * (1/n1 + 1/n2 + d^2 / (2 (n1 + n2))), Borenstein et al. (2009, 2021), eq. 4.24"
     },
     sprintf(
-      "dat <- escalc(measure = \"%s\", %s, data = data%s%s)",
-      measure, args, slab, if (smd_vtype == "LS2") ", vtype = \"LS2\"" else ""
+      "dat <- escalc(measure = \"%s\", %s, data = data%s%s%s)",
+      measure, args, slab, if (smd_vtype == "LS2") ", vtype = \"LS2\"" else "",
+      if (no_add) ", add = 0" else ""
     ),
     "# (a study without an effect size, e.g. no events in either group, is left out)",
     "dat <- dat[is.finite(dat$yi) & is.finite(dat$vi), ]",
+    if (method == "FE" && !n_weights && measure %in% c("PR", "GEN")) {
+      zero_msg <- if (measure == "PR") {
+        paste(
+          "A study has a sampling variance of 0 (a proportion of 0 or 1), so inverse-variance weights are undefined:",
+          "choose logit-transformed proportions (PLO), or weight the studies by sample size (Zhou et al. 1999)."
+        )
+      } else {
+        "A study has a sampling variance of 0, so inverse-variance weights are undefined: check the variances."
+      }
+      sprintf("if (any(dat$vi <= 0)) stop(%s)", ps_q(zero_msg))
+    },
     if (three_level) "dat$.effect <- seq_len(nrow(dat))  # one id per effect size (the inner level)",
     if (three_level) {
       sprintf(
@@ -393,7 +437,7 @@ ps_meta <- function(req_json, export = FALSE) {
       )
     },
     if (!three_level && method != "FE" && !separate) {
-      if (het_ci == "PL") {
+      het_lines <- if (het_ci == "PL") {
         "heterogeneity <- confint(res, type = \"PL\")  # confidence intervals of tau², tau, I² and H² (profile likelihood)"
       } else if (het_ci == "SATT") {
         c(
@@ -416,6 +460,17 @@ ps_meta <- function(req_json, export = FALSE) {
         )
       } else {
         "heterogeneity <- confint(res)  # confidence intervals of tau², tau, I² and H² (Q-profile)"
+      }
+      # Raw proportions without correction and given variances can have a sampling variance of 0, and then metafor
+      # computes no Q, I² or their intervals.
+      if ((measure == "PR" && no_add) || measure == "GEN") {
+        c(
+          "if (all(dat$vi > 0)) {  # (metafor gives no intervals when a study's sampling variance is 0)",
+          paste0("  ", het_lines),
+          "}"
+        )
+      } else {
+        het_lines
       }
     }
   )
@@ -616,6 +671,8 @@ ps_meta <- function(req_json, export = FALSE) {
     sjStart = if (method == "SJ") sj_start else NULL,
     smdVariance = if (measure == "SMD") smd_vtype else NULL,
     predictionInterval = if (pi_type != "default") pi_type else NULL,
+    weighting = if (n_weights) "n" else NULL,
+    zeroCells = if (no_add) "none" else NULL,
     pooled = interval(env$pooled),
     pooledBack = interval(env$pooled_back),
     Q = if (separate) subgroups$Qwithin else res$QE,

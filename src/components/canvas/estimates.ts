@@ -325,10 +325,13 @@ export function useEstimateLabels(
         const fs = m?.fixedStd?.[child];
         return marker && !unstd && fs !== undefined ? { value: fs, fixed: true } : marker;
       }
+      // (a composite of constructs: its weights, <~, as an indicator composite's are shown)
       const e = results?.cb?.estimates.find(
-        (x) => x.op === '=~' && x.lhs === parent && x.rhs === child,
+        (x) => (x.op === '=~' || x.op === '<~') && x.lhs === parent && x.rhs === child,
       );
-      return e ? { value: shown(e), fixed: e.kind === 'fixed-loading' } : marker;
+      return e
+        ? { value: shown(e), fixed: e.kind === 'fixed-loading' || e.kind === 'fixed-weight' }
+        : marker;
     },
     [showResults, method, results, estimator, model.constructs, unstd, shown],
   );

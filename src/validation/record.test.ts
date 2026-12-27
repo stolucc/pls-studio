@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { current, endTest, evidenceFile } from './collector';
 import {
   against,
+  cite,
   citeCheck,
   definitionHash,
   example,
@@ -85,6 +86,14 @@ describe('the level an example’s comparisons give it', () => {
     against({ label: 'desktop R', level: 'native' });
     near('log-likelihood', -100.5, -100.5, 1e-6);
     expect(c.level).toBe('native');
+  });
+
+  it('passes a difference exactly at the tolerance despite floating point', () => {
+    start('test-float-edge');
+    against({ label: 'a paper', level: 'published' });
+    expect(Math.abs(0.83 - 0.88)).toBeGreaterThan(0.05);
+    near('share', 0.83, 0.88, 0.05);
+    expect(() => near('share', 0.8299, 0.88, 0.05)).toThrow();
   });
 
   it('records a bound that is Monte Carlo error as such', () => {
@@ -172,5 +181,16 @@ describe('cite', () => {
 
   it('does nothing outside an evidence run', () => {
     expect(() => citeCheck(null, { label: 'x' })).not.toThrow();
+  });
+
+  it('refuses a citation it would drop: in an example’s test, or in a file without a feature entry', () => {
+    current.example = check();
+    try {
+      expect(() => cite({ label: 'x' })).toThrow(/against\(/);
+    } finally {
+      current.example = null;
+    }
+    // (this file, validation/record, has no entry in features.ts)
+    expect(() => cite({ label: 'x' })).toThrow(/no entry in src\/validation\/features\.ts/);
   });
 });

@@ -884,6 +884,8 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   rel_inds <- character(0)
   free_err_inds <- character(0)
   composites <- character(0)
+  # Composites of common factors (emergent variables made of latent variables): their lavaan names
+  composite_hocs <- character(0)
   # Ordinal indicators (lavaan names), the parameterisation, and the constructs whose variance is given (parameters).
   ord_iv <- unname(n$iv[intersect(unlist(req$model$ordered), n$all_inds)])
   if (!is.null(req$model$parameterization) && !identical(req$model$parameterization, "theta")) {
@@ -992,6 +994,29 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   for (j in seq_len(k0)) {
     if (is_cov[j] || ord_self[j] || n$cname[j] %in% in_block) next
     # The first loading of each factor is fixed to 1 (marker / scaling indicator); written explicitly.
+    if (length(comps[[j]]) && identical(cons[[j]]$type, "composite")) {
+      # A composite of common factors (an emergent variable made of latent variables: Henseler 2021, ch. 10, type
+      # II; Yu, Schuberth & Henseler 2023). lavaan's <~ takes observed variables only, so the one-step approach,
+      # which Yu et al. show gives the same estimates and fit as the Henseler-Ogasawara specifications: a latent
+      # variable without indicators, regressed on its components with the first weight fixed at 1 (its scale) and
+      # no disturbance, so that it is exactly their weighted sum.
+      if (length(comps[[j]]) < 2) stop("A composite of constructs needs at least two components.")
+      if (length(n$inds[[j]]) || length(cons[[j]]$directItems)) {
+        stop("A composite of constructs is made of its components only: it cannot have indicators of its own.")
+      }
+      if (length(cons[[j]]$componentLoadings)) stop("Composite weights cannot be fixed or labelled.")
+      if (any(vapply(req$model$paths, function(q) identical(as.character(q$to), n$cname[j]), TRUE))) {
+        stop("A composite of constructs is the weighted sum of its components: it cannot have incoming paths.")
+      }
+      lines <- c(
+        lines,
+        paste(lname[[j]], "=~ 0   # a composite of constructs: no indicators of its own"),
+        paste(lname[[j]], "~", ps_marked(unname(lname[comps[[j]]]))),
+        paste0(lname[[j]], " ~~ 0*", lname[[j]], "   # no disturbance: exactly the weighted sum of its components")
+      )
+      composite_hocs <- c(composite_hocs, lname[[j]])
+      next
+    }
     if (length(comps[[j]])) {
       ho_variance <- identical(cons[[j]]$scaling, "variance")
       if (!is.null(cons[[j]]$scaling) && !ho_variance) stop("Invalid factor scaling in the request.")
@@ -1197,18 +1222,15 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       }
     }
   }
-  higher_order_composite <- any(vapply(
-    seq_len(k0),
-    function(j) identical(cons[[j]]$type, "composite") && length(comps[[j]]) > 0,
-    TRUE
-  ))
-  if (higher_order_composite || any(unlist(comps) %in% composites)) {
-    stop("Composites cannot be higher-order constructs or their components in CB-SEM.")
+  # A composite of common factors is allowed (above); composites as components, of a composite or a factor, are not.
+  composite_names <- n$cname[vapply(cons, function(c) identical(c$type, "composite"), TRUE)]
+  if (any(unlist(comps) %in% composite_names)) {
+    stop("Composites cannot be components of higher-order constructs in CB-SEM.")
   }
   if (any(vapply(cons, function(c) identical(c$type, "composite"), TRUE) & n$cname %in% in_block)) {
     stop("Composites cannot be in an ESEM block.")
   }
-  if (length(composites)) {
+  if (length(composites) || length(composite_hocs)) {
     if (!is.null(mg) || !is.null(ml)) {
       stop("Composites are not available in multiple-group or two-level models.")
     }
@@ -2229,7 +2251,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,
     group_var = group_var, cluster_var = cluster_var, call = call, robust = robust, mi = mi, rel_inds = rel_inds,
     survey = survey,
-    composites = composites, obs_single = obs_single, between_cov = between_cov, between_lv = between_lv,
+    composites = composites, composite_hocs = composite_hocs, obs_single = obs_single, between_cov = between_cov, between_lv = between_lv,
     esem_blocks = lapply(esem$blocks, function(x) as.character(unlist(x))),
     bifactor = length(esem$blocks) > 0 && bifactor
   )
@@ -2484,6 +2506,9 @@ ps_cb <- function(req_json, export = FALSE) {
     est <- lapply(seq_len(nrow(pe)), function(i) {
       r <- pe[i, ]
       free <- r$free > 0
+      # A composite of constructs is regressed on its components (the one-step approach): those regressions are
+      # its weights, reported as a composite's are (<~; std.all the standardised weight).
+      if (r$op == "~" && r$lhs %in% b$composite_hocs) r$op <- "<~"
       # (an observed variable's intercept is its construct's: the indicator's, fixed at 0, is not listed)
       if (r$op == "~1" && r$lhs %in% unname(b$obs_single)) {
         return(NULL)

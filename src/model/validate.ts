@@ -350,12 +350,27 @@ function checkWeighting(v: Ctx, c: Construct, err: Report, warn: Report) {
         `"${c.name}" is a composite: not available with MIIV-2SLS; choose a maximum-likelihood estimator.`,
         c.id,
       );
-    else if (c.components?.length || isComponent)
+    else if (isComponent)
       err(
-        `"${c.name}" is a composite: in CB-SEM composites cannot be higher-order constructs or their components.`,
+        `"${c.name}" is a composite: in CB-SEM composites cannot be components of a higher-order construct.`,
         c.id,
       );
-    else if (c.indicators.length === 1)
+    // A composite of constructs (the one-step approach in lavaan): its components must be common factors, and it is
+    // made of them only.
+    else if (c.components?.length && c.indicators.length)
+      err(
+        `"${c.name}" is a composite of constructs: it cannot also have indicators of its own.`,
+        c.id,
+      );
+    else if (c.components?.length === 1)
+      err(`"${c.name}" is a composite of constructs and needs at least two components.`, c.id);
+    else if (c.components?.length && model.paths.some((q) => q.to === c.id))
+      err(
+        `"${c.name}" is a composite of constructs: it is the weighted sum of its components and cannot have incoming paths.`,
+        c.id,
+      );
+    // (a composite among its components is refused when that component is checked: isComponent above)
+    else if (!c.components?.length && c.indicators.length === 1)
       err(`Composite "${c.name}" needs at least two indicators.`, c.id);
     else if (inBlock) err(`"${c.name}" is a composite and cannot be in an ESEM block.`, c.id);
     else if (model.multigroup || model.multilevel)

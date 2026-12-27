@@ -116,9 +116,28 @@ export interface MetaInput {
    * ch. 21).
    */
   subgroupTau2?: MetaSubgroupTau2;
+  /**
+   * The weights of the pooled estimate: inverse variances ('inverse', metafor's default) or the sample sizes ('n',
+   * Zhou, Brizendine & Pritz's 1999 weighted average; measures with sample sizes only).
+   */
+  weighting?: MetaWeighting;
+  /** Counts: metafor's ½ added to the cells of a study with a zero cell ('half') or none (Zhou et al. 1999). */
+  zeroCells?: MetaZeroCells;
   influence: boolean;
   confidence: number;
 }
+export type MetaZeroCells = 'half' | 'none';
+export const COUNT_MEASURES: readonly MetaMeasure[] = ['OR', 'RR', 'RD', 'PLO', 'PR'];
+export type MetaWeighting = 'inverse' | 'n';
+/** Sample-size weights apply: a measure with sample sizes, two levels, τ² pooled, metafor's standard errors. */
+export const sampleSizeWeights = (
+  i: Pick<MetaInput, 'measure' | 'cluster' | 'seType' | 'subgroupTau2' | 'weighting'>,
+) =>
+  i.weighting === 'n' &&
+  (i.measure === 'PR' || i.measure === 'PLO' || i.measure === 'ZCOR') &&
+  !i.cluster &&
+  i.seType !== 'full' &&
+  i.subgroupTau2 !== 'separate';
 export type MetaEggerModel = 'rma' | 'lm';
 export type MetaTrimfillEstimator = 'L0' | 'R0' | 'Q0';
 export type MetaSmdVariance = 'LS' | 'LS2';
@@ -198,6 +217,10 @@ export interface MetaResult {
   /** SMD only: which variance of g was used. */
   smdVariance?: MetaSmdVariance;
   predictionInterval?: MetaPredictionInterval;
+  /** 'n': the studies weighted by sample size (Zhou et al. 1999). */
+  weighting?: MetaWeighting;
+  /** 'none': no correction for zero cells. */
+  zeroCells?: MetaZeroCells;
   k: number;
   studies: MetaStudy[];
   coefs: MetaCoef[];
@@ -344,9 +367,13 @@ export function metaRequest(data: Dataset, i: MetaInput) {
       ? { predictionInterval: i.predictionInterval }
       : {}),
     ...(i.subgroupTau2 === 'separate' ? { subgroupTau2: 'separate' } : {}),
+    ...(sampleSizeWeights(i) ? { weighting: 'n' } : {}),
+    ...(i.zeroCells === 'none' && COUNT_MEASURES.includes(i.measure) ? { zeroCells: 'none' } : {}),
     ...(labels ? { labels } : {}),
-    bias: i.bias,
-    ...(i.bias ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator } : {}),
+    bias: i.bias && !sampleSizeWeights(i),
+    ...(i.bias && !sampleSizeWeights(i)
+      ? { eggerModel: i.eggerModel, trimfillEstimator: i.trimfillEstimator }
+      : {}),
     influence: i.influence,
     confidence: i.confidence,
     data: rColumns(data, used),

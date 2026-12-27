@@ -378,6 +378,10 @@ describe('Bayesian scale reliability (Bayesrel)', () => {
     expect('glbMethod' in saved).toBe(false);
     expect(t.parseOptions({ ...saved, glbMethod: 'exact' })).toMatchObject({ glbMethod: 'exact' });
     expect('glbMethod' in t.parseOptions({ ...saved, glbMethod: 'nonsense' })!).toBe(false);
+    // psych's estimate chosen explicitly (a new card's default is exact): kept, and sent as the default (none)
+    expect(t.parseOptions({ ...saved, glbMethod: 'fa' })).toMatchObject({ glbMethod: 'fa' });
+    expect('glbMethod' in relInput({ ...saved, glbMethod: 'fa' }, ctx)).toBe(false);
+    expect(t.fingerprint({ ...saved, glbMethod: 'fa' }, ctx)).toBe(t.fingerprint(saved, ctx));
     // the request carries the choice for the scale analysis only, and only when exact
     expect(relInput({ ...saved, glbMethod: 'exact' }, ctx)).toMatchObject({ glbMethod: 'exact' });
     expect('glbMethod' in relInput(saved, ctx)).toBe(false);

@@ -361,6 +361,28 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The χ² is Bartlett’s corrected one as SPSS (and psych) print it; Mplus’s N·F is .206, which the lavaan extraction gives.',
   },
+  'hypotheses:gorica': {
+    verified: [
+      {
+        citation:
+          'Altinisik, Van Lissa, Hoijtink, Oldehinkel & Kuiper (2021), Psychological Methods, Example 3, Tables 11–13 (the real Sesame Street data of Stevens 1999, N = 240): standardised effects .29 / .59 / .18 / .51, loadings .79 … .86, log likelihoods 9.209 / 0.470 / 9.209, penalties 3.186 / 3.185 / 4.000, GORICA −12.047 / 5.429 / −10.419, weights .693 / .000 / .307',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The penalty of an order-restricted hypothesis is a Monte Carlo estimate (H2: 3.186 here, 3.185 printed). The paper fitted lavaan’s sem(), which frees the factors’ residual covariance by default; on the canvas it is drawn (pre ~~ post), otherwise the effects differ in the third decimal (.585 for .586). The data come on the disc of Stevens’s book and are not in this repository (the check runs when they are in .cache/stevens/sesame.csv); bain’s sesamesim is simulated and gives other numbers.',
+  },
+  'hypotheses:bain': {
+    verified: [
+      {
+        citation:
+          'Van Lissa et al. (2021), Structural Equation Modeling 28(2), Example 2, Table 3 (sesamesim latent regression, set.seed(748)): H1 (equalities only, exact) fit 69.90, complexity .46, BF 150.87; H2 and H3 (inequalities, from random draws) within the 95% range of 60 seeds, as are the printed 2.96, 33.16 and 6.01 (added 2026-12-25)',
+        test: 'src/examples/cards/hypotheses.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Inequality hypotheses are evaluated from random draws: the printed values of 2021 come from an older sampler and are matched within Monte Carlo error, not digit for digit.',
+  },
   'efa:minres': {
     verified: [
       {
@@ -1417,6 +1439,48 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Fitted to convergence only. SPSS HILOGLINEAR stops its iterative proportional fitting early by default (CONVERGE .25 and a cycle limit), so its printed tests of models without a closed form differ: by up to .006 in the small example, and in the large example for the four- and five-way rows and four-way partials (.295 printed against a converged .001), and in Table 16.17’s expected counts and Pearson χ² (22.014 printed, 21.987 converged); SPSS’s stopping rule could not be reproduced exactly, so no “as SPSS” option. Parameter coding: effect (HILOGLINEAR, LOGLINEAR) or dummy against the last category (GENLOG). Delta added to the cells for the saturated parameters: 0.5 (SPSS’s default) or any value 0–1. Not offered: stepwise backward elimination (T&F show it; the screening and partial tests give the same information), logit models with a response factor, structural zeros.',
   },
+  'rmanova:emmeans': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM): the single contrasts against their own error on 12 df, DANCE belly dancers against the others F 144.00 (SS 120.000, error MS .83333) and active against sedentary activities for belly dancers F 16.98, as SPSS MANOVA prints them',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The multivariate model (each contrast its own error) is afex’s default and SPSS MANOVA’s for single contrasts; the univariate model (pooled error, sphericity assumed) is offered as the error term. SPSS and SAS GLM fitted to one group at a time give the one-group values (simple effect F 7.66, contrast F 15.365), which the card does not offer: they discard the other groups’ information.',
+  },
+  'rmanova:emmeans:univariate': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), section 8.5.2.2: activity at each occupation against the pooled subject-by-activity error, belly dancers F 10.71 on 3 and 36 df (SPSS MANOVA’s averaged test)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The multivariate (Wald) test of the same simple effect is F 17.17 on 3 and 12 df; the book does not print it.',
+  },
+  'rmanova:emmeans:contrastsBy': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), sections 8.5.2.1–8.5.2.2: belly dancers against the others at each activity (DANCE: F 144.00, error MS .83333 on 12 df) and active against sedentary at each occupation (belly dancers: F 16.98 on 1 and 12 df)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+  },
+  'rmanova:emmeans:interaction': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), section 8.5.2 (profile analysis of Table 8.1, SPSS MANOVA, SPSS GLM and SAS GLM), section 8.5.2.3 and Table 8.11: belly dancers against the others by active against sedentary, F 15.21 on 1 and 12 df (SPSS MANOVA)',
+        test: 'src/rengine/tabachnick.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book gives 15.37 for SPSS and SAS GLM, the value of the belly dancers’ one-group contrast (15.365) repeated: the interaction contrast of the multivariate model is t² = 3.900² = 15.21 in every program.',
+  },
   rmanova: {
     verified: [
       {
@@ -1810,9 +1874,14 @@ export const VERIFIED: Record<string, Tick> = {
           'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data” (201 machine-part lifetimes, two manufacturers, log link): with the dispersion by maximum likelihood, both estimates, SEs, Wald limits and p (.8985), the scale .8275 (.0714), log-likelihood −1432.4177, AIC 2870.8353, BIC 2880.7453, deviance 287.0591 and the likelihood-ratio p (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.1, car insurance claims (Baxter et al. 1980; 123 cells weighted by the number of claims, reciprocal link): Table 8.2’s deviances of all seven models (649.9 to 65.6) and Table 8.3’s 14 main-effect estimates and 13 standard errors (x 10^6) with the Pearson dispersion 1.21; Section 8.4.2, the clotting times’ deviances 7.709, 1.018, 0.300 and 0.0294 (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
     ],
     alternatives:
-      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default) or by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762).',
+      'Links: inverse (glm’s default), log or identity. Dispersion from the Pearson residuals (glm’s, the default, and McCullagh & Nelder’s preferred estimator, Section 8.3.6), by maximum likelihood (“Maximum likelihood (as SAS)”, MASS::gamma.shape): SEs .1463 against .1559 for the manufacturer here, or from the deviance (“Deviance / df”, SAS’s SCALE=DEVIANCE), which the book’s clotting and Drosophila examples use. Not offered: SAS’s profile-likelihood interval of the scale (.6959 to .9762); the bias-corrected ML dispersion of McCullagh & Nelder’s (8.2). Book slips: Table 8.3 prints 336 for vehicle age 4–7, where the data that reproduce all seven deviances give 366; the fused model (PA 1–4, 6–8; CG A–B) gives 129.0 on 115 df, the book 129.8 on 116.',
   },
   'regression:ordinal:probit': {
     verified: [
@@ -1863,6 +1932,37 @@ export const VERIFIED: Record<string, Tick> = {
         test: 'src/rengine/textbook.webr.test.ts',
       },
     ],
+  },
+  'regression:gamma:identity': {
+    verified: [
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.4, Drosophila’s embryonic period (Powsner 1935, Table 8.8; 23 batches weighted by batch size): the rational model b0 + b1 T + b−1 / T has deviance 0.473 under the identity link against 2.77 (log) and 5.97 (reciprocal; 5.9649 here); the log-rational model at delta = 58.644: 3.201, −0.265, −217.08, deviance 0.32, minimum at 30.01 °C (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The book also estimates delta (the temperature origin) by maximum likelihood, with standard errors that include it; the card fits a fixed delta (a computed column), so those standard errors are not reproduced.',
+  },
+  'regression:gamma:dispersion:ml': {
+    verified: [
+      {
+        citation:
+          'SAS/STAT 9.3 User’s Guide, PROC GENMOD, “Gamma Distribution Applied to Life Data”: the scale .8275 (.0714), the standard errors and the log-likelihood −1432.4177 with the dispersion by maximum likelihood (added 2026-12-22)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'regression:gamma:dispersion:deviance': {
+    verified: [
+      {
+        citation:
+          'McCullagh & Nelder (1989), Generalized Linear Models (2nd ed.), Section 8.4.2, clotting times of blood (Hurn et al. 1945, Table 8.4; inverse link on log u, two lots): both lots’ intercepts and slopes and their standard errors .00086, .00038, .00143 and .00062 with the dispersion from the deviance (mean deviance 0.0294 / 14, square root 0.0458); glm’s Pearson dispersion gives .00087, .00039, .00144 and .00063 (added 2026-12-26)',
+        test: 'src/rengine/mccullagh1989.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Book slip: it prints the standard errors of lot 1’s slope (.00038) and lot 2’s intercept (.00143) under each other’s coefficients. The card tests by t on the residual df, as glm’s Pearson-scaled standard errors; SAS’s SCALE=DEVIANCE prints Wald chi-squares.',
   },
   'regression:gamma:log': {
     verified: [
@@ -2866,6 +2966,35 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Bayesrel 0.8 computes the glb of each draw with psych::glb.fa, which overestimates it (posterior mean about .865 against the paper’s .847 here); the card’s “psych’s estimate” choice reproduces that, “Exact” the paper.',
   },
+  'meta:measure:PR': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The paper truncates the estimate (.7546 printed .754) and prints the upper limit as .800 (.754 + 1.96 × .0224 = .798). Its GEE and CIHM estimates (.774, .775) are other models the card does not fit. With inverse-variance weights the study with 12 of 12 has a sampling variance of 0: the equal-effects model then stops with a message, and random-effects models fit without Q, I² or their intervals.',
+  },
+  'meta:weights:n': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+  },
+  'meta:zerocells:none': {
+    verified: [
+      {
+        citation:
+          'Zhou, Brizendine & Pritz (1999), Statistics in Medicine 18, 557–566, Table IV: the weighted average of the success rates of hyperdynamic therapy in 14 studies (dat.pritz1997), .754 (SD .0224), normal CI lower limit .710; the card gives .7546 (.0224) [.7106, .7986], equal to the closed form sum(n p) / sum(n), sqrt(sum(n² v)) / sum(n) of metadat’s help page to 1e-8; with metafor’s ½ correction instead the average is .7518 (.0226)',
+        test: 'src/rengine/zhou1999.webr.test.ts',
+      },
+    ],
+  },
   'meta:measure:PLO': {
     verified: [
       {
@@ -2936,6 +3065,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Kenward–Roger (pbkrtest), Satterthwaite or asymptotic df; post hoc comparisons with Tukey, Bonferroni, Holm, Scheffé or no adjustment; deviation, simple, Helmert, polynomial or custom contrasts; simple effects. Categorical predictors go with interaction terms and further cluster levels (lme4), not with several outcomes, uncorrelated slopes, robust standard errors or Wald tests of the variances (nlme or the sandwich fit).',
+  },
+  'did:twfe': {
+    verified: [
+      {
+        citation:
+          'Card & Krueger (1994), American Economic Review 84(4), 772–793, Table 3 row 4, on the authors’ public data (public.dat; 384 stores with FTE employment in both waves): the difference in differences 2.75 (standard error 1.34) as the two-way fixed effects coefficient with its standard error clustered by store',
+        test: 'src/rengine/cardKrueger1994.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'The clustered standard error (1.338) equals the paper’s two-sample one to the printed 2 decimals; the ordinary (i.i.d.) one would be 1.15. Sheet number 407 is used by two stores in the public file: as the unit it would give them one shared effect (2.76).',
   },
   'did:staggered': {
     verified: [

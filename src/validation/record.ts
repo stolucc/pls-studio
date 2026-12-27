@@ -203,6 +203,16 @@ export function recordComparison(
  * its comparisons; it records nothing outside an evidence run.
  */
 export function cite(source: EvidenceSource) {
+  // cite() writes to the test's feature check. An example's test records an example check instead, and a file with
+  // no entry in features.ts records none, so in both the citation was dropped without a word: refuse them.
+  if (current.example)
+    throw new Error(
+      'cite() in an example’s test: give the published source with against({ label, level: "published", url })',
+    );
+  if (!FEATURES[fileName()])
+    throw new Error(
+      `cite(): ${fileName()} has no entry in src/validation/features.ts to record the citation under`,
+    );
   citeCheck(featureCheck(), source);
 }
 
@@ -236,15 +246,18 @@ export function near(
   tolerance: number,
   options: { monteCarlo?: boolean } = {},
 ) {
+  // A difference exactly at the tolerance passes even where floating point puts it a hair above
+  // (.83 − .88 is 0.05000000000000004).
+  const bound = tolerance + 1e-12 * Math.max(1, Math.abs(want));
   recordComparison(
     quantity,
     got,
     want,
     tolerance,
-    Math.abs(got - want) <= tolerance,
+    Math.abs(got - want) <= bound,
     !!options.monteCarlo,
   );
-  expect(Math.abs(got - want), `${quantity}: |${got} − ${want}|`).toBeLessThanOrEqual(tolerance);
+  expect(Math.abs(got - want), `${quantity}: |${got} − ${want}|`).toBeLessThanOrEqual(bound);
 }
 
 /** The run's own check: no unexpected R warnings or notes (the "runs" evidence every example has). */

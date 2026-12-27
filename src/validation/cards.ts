@@ -208,9 +208,25 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Conover’s test after Friedman against PMCMRplus::frdAllPairsConoverTest (scripts/validation/nonparametric.R).',
   },
+  'rmanova:emmeans:univariate': {
+    title:
+      'Marginal means of repeated measures: the univariate error term (pooled, sphericity assumed)',
+    features: ['rengine/tabachnick::univariate error term'],
+  },
+  'rmanova:emmeans:contrastsBy': {
+    title: 'Planned contrasts at each level of another factor (simple contrasts)',
+    features: ['rengine/tabachnick::simple contrasts'],
+  },
+  'rmanova:emmeans:interaction': {
+    title: 'Interaction contrasts (one factor’s contrast crossed with another’s)',
+    features: ['rengine/tabachnick::interaction contrast'],
+  },
   'rmanova:emmeans': {
     title: 'Estimated marginal means of repeated measures (emmeans, multivariate model)',
-    features: ['rengine/emm::marginal means after repeated measures'],
+    features: [
+      'rengine/emm::marginal means after repeated measures',
+      'rengine/tabachnick::simple contrasts',
+    ],
     note: 'Against afex::aov_car with emmeans, afex’s default multivariate model (scripts/validation/emm.R).',
   },
   manova: {
@@ -501,7 +517,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:gamma': {
     title: 'Gamma',
     examples: ['stats-clotting'],
-    features: ['rengine/textbook::PROC GENMOD (life data)'],
+    features: ['rengine/textbook::PROC GENMOD (life data)', 'rengine/mccullagh1989::Table 8.3'],
   },
   'regression:gamma:log': {
     title: 'Gamma, log link',
@@ -513,8 +529,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'regression:gamma:identity': {
     title: 'Gamma, identity link',
-    features: ['rengine/regression::on ?glm’s clotting times'],
+    features: [
+      'rengine/regression::on ?glm’s clotting times',
+      'rengine/mccullagh1989::the identity is preferred',
+    ],
     note: 'glm(Gamma(link = "identity")) on ?glm’s clotting times (scripts/validation/regression_links.R).',
+  },
+  'regression:gamma:dispersion:ml': {
+    title: 'Gamma, the dispersion by maximum likelihood (as SAS PROC GENMOD)',
+    features: ['rengine/textbook::PROC GENMOD (life data)'],
+  },
+  'regression:gamma:dispersion:deviance': {
+    title: 'Gamma, the dispersion from the deviance (deviance / df, SAS’s SCALE=DEVIANCE)',
+    features: ['rengine/mccullagh1989::with the dispersion from the deviance'],
   },
   'regression:ordinal': {
     title: 'Ordinal (proportional odds, logit)',
@@ -664,7 +691,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   did: {},
   'did:twfe': {
     title: 'Two-way fixed effects, event study (fixest)',
-    features: ['rengine/did::two-way fixed effects'],
+    features: [
+      'rengine/did::two-way fixed effects',
+      'rengine/cardKrueger1994::Card & Krueger (1994)',
+    ],
   },
   'did:staggered': {
     title: 'Staggered adoption (Callaway & Sant’Anna, did)',
@@ -924,7 +954,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'meta:measure:PR': {
     title: 'Proportions (raw)',
-    features: ['rengine/meta::proportions, logit and raw'],
+    features: ['rengine/meta::proportions, logit and raw', 'rengine/zhou1999'],
+  },
+  'meta:weights:n': {
+    title: 'Sample-size weights (Zhou et al.’s weighted average)',
+    features: ['rengine/zhou1999'],
+  },
+  'meta:zerocells:none': {
+    title: 'No correction for zero cells',
+    features: ['rengine/zhou1999'],
   },
   'meta:method:FE': {
     title: 'Equal-effects (fixed-effect) model',
@@ -1320,7 +1358,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'hypotheses:gorica': {
     title: 'GORICA (restriktor::goric)',
     examples: ['restriktor-poldem-gorica'],
-    features: ['rengine/hypotheses::GORICA'],
+    features: ['rengine/hypotheses::GORICA', 'rengine/hypotheses::Altinisik et al. (2021)'],
   },
   'hypotheses:bain': {
     title: 'Bayes factors (bain)',
@@ -1802,6 +1840,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:hocApproach:embedded': {
     title: 'Higher-order constructs: embedded two-stage',
     examples: ['csem-2ndorder-embedded'],
+    note: 'No published worked example found: Sarstedt et al. (2019) describe the embedded two-stage approach but print results only for repeated indicators and the disjoint two-stage approach (Table A2), saying the two two-stage approaches give very similar results; Hair et al. (2018, ch. 2) run only repeated indicators (checked 2026-12-26).',
   },
   'model:hocApproach:repeated': {
     title: 'Higher-order constructs: repeated indicators',
@@ -2167,6 +2206,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/zeroCovariance'],
   },
   'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },
+  'model:cbsem:composites:ofFactors': {
+    title: 'A composite of common factors in CB-SEM (one-step approach)',
+    features: [
+      'rengine/cbComposite::a composite of common factors',
+      'rengine/cbComposite::Yu et al. (2023) service quality',
+    ],
+    note: 'Yu, Schuberth & Henseler (2023), Table 2 (service quality, a composite of five factors) is the published example, with its data and code (Data S1). Its χ² 1035.049 is not the minimum for those data: the one-step approach here and the paper’s own refined H–O code both reach 963.359 (216 df, CFI .907, SRMR .059, SQ → SAT .911) on the 6-point scale or the items divided by 2 to 100; on the 0–100 file lavaan stops early (967.635 and 965.029, reported as converged). So the entry is checked against the direct lavaan call and the minimum, not ticked against the printed table.',
+  },
   'model:cbsem:tech4': { title: 'Implied latent moments (TECH4)', features: ['rengine/tech4'] },
   'model:cbsem:reliability': {
     title: 'Reliability (omega, alpha)',

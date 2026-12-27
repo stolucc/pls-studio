@@ -3718,7 +3718,7 @@ const CARDS: PackageExample[] = [
       FACTOR_POPULATION +
       ' Opens its card on the Analyses tab beside the diagram.',
     shows:
-      'Boot SE / SD above 1 at small samples, more so for the weaker path: A → C (.2) 1.16 at N = 50, 1.20 at 100, 1.09 at 250 and 1.05 at 500; B → C (.3) 1.08, 1.10, 0.95 and 1.03. The intervals are too wide where the samples are small, which here offsets PLS’s downward bias (mean .19 for .2, .28 for .3), so coverage stays near .95 up to N = 100; at N = 500 the width is right but the bias remains and coverage falls to .92 and .87.',
+      'Boot SE / SD is above 1 at N = 100 (A → C 1.10, B → C 1.20) and close to 1 at N = 500 (0.96, 0.96). Whether the weaker path is overstated more is below this card’s Monte Carlo error: an independent run of 3,000 samples gives 1.14 and 1.07 (difference .07, 95% interval .02 to .12). The wide intervals offset PLS’s downward bias (means .18 and .27), so coverage is .96 at N = 100; at N = 500 the bias remains and coverage falls to .91 and .83.',
     data: {
       package: 'cSEM',
       name: 'Bootstrap SE check, a sample of 100',

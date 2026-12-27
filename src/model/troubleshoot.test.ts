@@ -15,7 +15,7 @@ import {
   swapRescaled,
   triedOptions,
   troubleshoot,
-  type Remedy,
+  type ModelRemedy,
   type TroubleCheck,
 } from './troubleshoot';
 
@@ -69,6 +69,7 @@ describe('troubleshoot', () => {
       'identification',
       'fixed-values',
       'scale',
+      'large-scale',
       'constant',
       'collinearity',
       'sample-size',
@@ -99,6 +100,25 @@ describe('troubleshoot', () => {
     expect(scale.variables?.[0]).toBe('a2');
     d.cols[1] = d.cols[1].map((x) => x / 20);
     expect(byId(troubleshoot(TWO, d, CB), 'scale').status).toBe('check');
+  });
+
+  it('indicators all on a large scale (no ratio shows it): a check, and one remedy dividing them all', () => {
+    const d = twoFactors(300);
+    // (a 0-100 recode: variances near 400, the ratio of the largest to the smallest near 1)
+    d.cols = d.cols.map((c) => c.map((x) => x * 20));
+    const checks = troubleshoot(TWO, d, CB);
+    expect(byId(checks, 'scale').status).toBe('clear');
+    const large = byId(checks, 'large-scale');
+    expect(large.status).toBe('check');
+    expect(large.variables).toEqual(['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
+    expect(large.finding).toMatch(/report convergence before it reaches the minimum/);
+    expect(large.remedies?.map((r) => r.remedy)).toEqual([
+      { kind: 'rescale-all', variables: ['a1', 'a2', 'a3', 'b1', 'b2', 'b3'], divisor: 10 },
+    ]);
+    // (on the usual scale: clear, and no remedy)
+    const small = byId(troubleshoot(TWO, twoFactors(300), CB), 'large-scale');
+    expect(small.status).toBe('clear');
+    expect(small.remedies).toBeUndefined();
   });
 
   it('an indicator entered twice makes the matrix singular, and both copies are named', () => {
@@ -391,7 +411,7 @@ describe('remedies: changes the user can choose, applied only when they do', () 
       { kind: 'drop-indicator', constructId: 'F1', indicator: 'a1copy' },
     ]);
     expect(drop[0].label).toBe('Remove a1copy from F1');
-    const out = applyRemedy(drop[0].remedy as Exclude<Remedy, { kind: 'rescale' }>, m);
+    const out = applyRemedy(drop[0].remedy as ModelRemedy, m);
     expect(out.model.constructs[0].indicators).toEqual(['a1', 'a2', 'a3']);
     expect(checks.filter((c) => c.status === 'clear').every((c) => !c.remedies)).toBe(true);
   });

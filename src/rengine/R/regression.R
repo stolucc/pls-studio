@@ -30,9 +30,12 @@ ps_regression <- function(req_json, export = FALSE) {
   if (!ci_method %in% c("wald", "profile")) stop("Invalid interval method in the request.")
   if (ci_method == "profile" && family != "ordinal") stop("Profile-likelihood intervals are offered for ordinal models.")
   dispersion <- req$dispersion %||% "pearson"
-  if (!dispersion %in% c("pearson", "ml")) stop("Invalid dispersion choice in the request.")
+  if (!dispersion %in% c("pearson", "ml", "deviance")) stop("Invalid dispersion choice in the request.")
   if (dispersion == "ml" && family != "gamma") {
     stop("The dispersion by maximum likelihood is offered for gamma models.")
+  }
+  if (dispersion == "deviance" && family != "gamma") {
+    stop("The dispersion from the deviance is offered for gamma models.")
   }
   trials <- req$trials %||% ""
   wcol <- req$weights %||% ""
@@ -449,6 +452,7 @@ ps_regression <- function(req_json, export = FALSE) {
     if (se == "expected") ps_ordinal_expected_lines(link),
     if (family == "ordinal") ps_ordinal_tests_lines(link, ci_method == "profile", conf),
     if (dispersion == "ml") ps_gamma_ml_lines(se == "model"),
+    if (dispersion == "deviance" && se == "model") PS_GAMMA_DEVIANCE_LINES,
     if (durbin) PS_DURBIN_WATSON_LINES,
     if (length(blocks)) ps_block_lines(c(rhs_first, block_rhs), lhs, w),
     # (standardised coefficients and the part and partial correlations of an unweighted linear model)
@@ -718,7 +722,7 @@ ps_regression <- function(req_json, export = FALSE) {
       )
     }
   } else {
-    ct <- if (se == "model" && dispersion != "ml") lmtest_free(fit) else env$ct
+    ct <- if (se == "model" && dispersion == "pearson") lmtest_free(fit) else env$ct
     # (the interval uses the quantile of the test's distribution: t on the residual df for lm, and for Gamma with its
     # own standard errors, as summary() tests them; coeftest tests a glm with sandwich standard errors by z)
     tdist <- family == "gaussian" || (family == "gamma" && se == "model" && dispersion != "ml") || quasi
@@ -836,6 +840,11 @@ ps_regression <- function(req_json, export = FALSE) {
     # (quasi-likelihood: the Pearson dispersion that scales the standard errors, X^2 / residual df)
     quasiDispersion = if (quasi) summary(fit)$dispersion,
     # (gamma with the dispersion by maximum likelihood: the shape, SAS's scale, and its standard error)
+    # (gamma: the dispersion that scales the model-based standard errors, X^2 / residual df or deviance / residual df)
+    gammaDispersion = if (family == "gamma" && dispersion != "ml") {
+      if (dispersion == "deviance") deviance(fit) / df.residual(fit) else summary(fit)$dispersion
+    },
+    gammaDispersionFrom = if (family == "gamma" && dispersion != "ml") dispersion,
     gammaShape = if (dispersion == "ml") unname(env$shape$alpha) else NULL,
     gammaShapeSe = if (dispersion == "ml") unname(env$shape$SE) else NULL,
     # (pscl: theta's standard error by the delta method from log(theta)'s; none with the sandwich, which holds theta fixed)
@@ -1232,6 +1241,16 @@ ps_gamma_ml_lines <- function(model_se) {
     "loglik_ml <- sum(fit$prior.weights * dgamma(fit$y, shape = shape$alpha, rate = rate, log = TRUE))"
   )
 }
+
+#' A gamma glm with the dispersion from the deviance, deviance / residual df (SAS PROC GENMOD's SCALE=DEVIANCE; the
+#' estimate McCullagh & Nelder 1989 use in their worked examples, Section 8.4): the model-based standard errors with
+#' it, t tests on the residual df as glm's own (Pearson) ones. The coefficients are the same.
+PS_GAMMA_DEVIANCE_LINES <- c(
+  "# The dispersion from the deviance (deviance / residual df, as SAS's SCALE=DEVIANCE); glm's own is the Pearson estimate.",
+  "phi <- deviance(fit) / df.residual(fit)",
+  "ct <- coef(summary(fit, dispersion = phi))",
+  "ct[, 4] <- 2 * pt(-abs(ct[, 3]), df.residual(fit))"
+)
 
 #' The log-likelihood of a gamma glm at its ML shape (the intercept-only model's, for the likelihood-ratio test).
 ps_gamma_ml_loglik <- function(f) {
