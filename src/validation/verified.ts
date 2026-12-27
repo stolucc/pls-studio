@@ -2132,6 +2132,33 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Taylor linearisation or the stratified jackknife for the design variance; ML with design-based standard errors and the Satorra–Bentler test, or WLS with the inverse of Gamma (Oberski warns it is unstable); Gamma as estimated or smoothed by the model (Yuan & Bentler).',
   },
+  'anova:permutation': {
+    verified: [
+      {
+        citation:
+          'Manly & Navarro Alberto (2020), Randomization, Bootstrap and Monte Carlo Methods in Biology, 4th ed., Example 7.1 (Table 7.1, ants eaten by 24 lizards in four months): F = 1.64 on 3 and 20 df (p .211), Levene L = 1.51 (p .243), randomization p of F .189 from 5000 values; the card’s p from 20000 resamples within four standard errors. The book’s Bartlett B = 44.69 multiplies the statistic by C instead of dividing (correct: 36.122) (added 2026-12-27)',
+        test: 'src/rengine/manly.webr.test.ts',
+      },
+    ],
+  },
+  'correlation:permutation': {
+    verified: [
+      {
+        citation:
+          'Manly & Navarro Alberto (2020), Example 8.1 (Table 8.1, Hk 1.00 frequencies of 18 E. editha colonies against 1/altitude): b/SE(b) = 29.15/6.04 = 4.83 on 16 df, randomization p .0004 from 5000 values; the permutation test of Pearson’s r is the same test (b/SE(b) is monotone in r) (added 2026-12-27)',
+        test: 'src/rengine/manly.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:estimator:MLMV': {
+    verified: [
+      {
+        citation:
+          'Savalei (2018), Multivariate Behavioral Research 53(3), Appendix A: Holzinger & Swineford’s three-factor CFA under MLMV, χ² 75.853 (ML 85.306) on 24 df, scaling 1.157, shift 2.118, baseline 401.858, CFI .858, TLI .787, RMSEA .085 (.064, .107); the corrected robust RMSEA .091 and CFI .932 of equations (7)–(9); and the MLM run (80.872, scaling 1.055, robust CFI .932, robust RMSEA .091) (added 2026-12-27)',
+        test: 'src/rengine/savalei2018.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:designBased': {
     verified: [
       {

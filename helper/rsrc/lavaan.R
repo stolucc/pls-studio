@@ -109,6 +109,17 @@ ps_cb_group_chisq <- function(fit, req) {
   list(standard = as.numeric(standard), scaled = if (!is.null(scaled)) as.numeric(scaled))
 }
 
+#' The shift parameter of the scaled-and-shifted test (MLMV, WLSMV; Asparouhov & Muthen 2010), from the test the fit
+#' measures report: fitMeasures has no entry for it (lavaan keeps it in lavInspect(fit, "test")). NULL when that
+#' test has no shift (the Satorra-Bentler or mean- and variance-adjusted statistics).
+ps_cb_shift <- function(fit, req) {
+  ts <- lavaan::lavInspect(fit, "test")
+  robust <- setdiff(names(ts), "standard")
+  if (ps_wlsmv_old_test(req) && "mean.var.adjusted" %in% robust) robust <- "mean.var.adjusted"
+  shift <- if (length(robust)) ts[[robust[1]]]$shift.parameter else NULL
+  if (length(shift) == 1 && is.finite(shift)) shift else NULL
+}
+
 ps_cb_fm_args <- function(req) {
   if (ps_wlsmv_old_test(req)) list(scaled.test = "mean.var.adjusted") else list()
 }
@@ -2882,6 +2893,10 @@ ps_cb <- function(req_json, export = FALSE) {
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]
       fm[c("chisq.scaled", "df.scaled", "pvalue.scaled")] <- c(t[["Statistic"]], t[["df"]], t[["p-value"]])
+    }
+    if (!isTRUE(b$mi) && !isTRUE(b$robust)) {
+      shift <- ps_try(ps_cb_shift(fit, req), "The shift parameter of the scaled test")
+      if (!is.null(shift)) fm["chisq.shift.parameter"] <- shift
     }
     fmv <- as.list(fm[intersect(c(
       "npar",

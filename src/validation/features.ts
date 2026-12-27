@@ -981,6 +981,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/manly': {
+    title:
+      'Manly & Navarro Alberto (2020): the randomization tests of a one-factor ANOVA (Example 7.1) and of a regression slope (Example 8.1)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['coin'],
+    sources: [
+      {
+        label:
+          'Manly & Navarro Alberto (2020), Randomization, Bootstrap and Monte Carlo Methods in Biology, 4th ed., Example 7.1 (lizards) and Example 8.1 (E. editha)',
+        url: 'https://dx.doi.org/10.1201/9780429329203',
+      },
+    ],
+  },
+  'rengine/savalei2018': {
+    title:
+      'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Savalei (2018), On the computation of the RMSEA and CFI from the mean-and-variance corrected test statistic with nonnormal data in SEM, Multivariate Behavioral Research 53(3), Appendix A',
+        url: 'https://dx.doi.org/10.1080/00273171.2018.1455142',
+      },
+    ],
+  },
   'rengine/siegelPermutation': {
     title:
       'Siegel (1956), chapters 5 and 6: the exact randomization tests for matched pairs and two independent samples (Pitman)',
