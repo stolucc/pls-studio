@@ -3976,7 +3976,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
-  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores
+  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores; score-based tests
+  scoretest: {
+    verified: [
+      {
+        citation:
+          'Wang, Merkle & Zeileis (2014), Frontiers in Psychology 5, 438, section 3: the six score-based tests of the GQ-6 loadings along age group (printed p-values, seed 1090), with the ordinal statistics of Merkle, Fan & Zeileis (2014) (added 2026-12-28)',
+        test: 'src/rengine/wang2014.webr.test.ts',
+      },
+    ],
+  },
   lcs: {
     verified: [
       {

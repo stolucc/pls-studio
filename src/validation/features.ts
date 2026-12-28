@@ -1079,6 +1079,23 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/wang2014': {
+    title:
+      'Wang, Merkle & Zeileis (2014): score-based tests of measurement invariance of the GQ-6 loadings along age group (LMuo, DM, CvM, maxLM, WDMo, maxLMo), as printed',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['strucchange', 'lavaan'],
+    sources: [
+      {
+        label: 'Wang, Merkle & Zeileis (2014), Frontiers in Psychology 5, 438',
+        url: 'https://dx.doi.org/10.3389/fpsyg.2014.00438',
+      },
+      {
+        label: 'Merkle, Fan & Zeileis (2014), Psychometrika 79(4), 569–584',
+        url: 'https://dx.doi.org/10.1007/s11336-013-9376-7',
+      },
+    ],
+  },
   'rengine/grimm2017': {
     title:
       'Grimm, Ram & Estabrook (2017), Output 16.1: the dual change score model (constant and proportional change) of the NLSY mathematics scores, grades 2–8, by full-information ML (Mplus, OpenMx)',

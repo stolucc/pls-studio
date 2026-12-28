@@ -4,6 +4,7 @@ import {
   against,
   cite,
   citeCheck,
+  citeRefusal,
   definitionHash,
   example,
   near,
@@ -192,5 +193,9 @@ describe('cite', () => {
     }
     // (this file, validation/record, has no entry in features.ts)
     expect(() => cite({ label: 'x' })).toThrow(/no entry in src\/validation\/features\.ts/);
+    // a file that records only its examples has no feature check either
+    expect(citeRefusal('examples/cards/scoretest', false)).toMatch(/records only its examples/);
+    expect(citeRefusal('rengine/cattaneo2010', false)).toBeNull();
+    expect(citeRefusal('rengine/cattaneo2010', true)).toMatch(/against\(/);
   });
 });

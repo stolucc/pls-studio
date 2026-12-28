@@ -841,6 +841,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   cvi: ex('polit-cvi'),
   scoretest: {
     examples: ['strucchange-gratitude-agegroup'],
+    features: ['rengine/wang2014::as printed'],
     note: 'The published example (Wang, Merkle & Zeileis) and strucchange along a continuous covariate (examples/cards/scoretest).',
   },
   alignment: {
