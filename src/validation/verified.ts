@@ -2356,6 +2356,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Q-profile (default), profile likelihood, Satterthwaite, or Sidik & Jonkman’s for their estimator.',
   },
+  'roc:ci:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Stata 19 manual, [R] rocreg, example 1 (Hanley & McNeil’s CT ratings, hanley.dta, 1,000 stratified bootstrap replications): AUC .8931711 exactly and the percentile interval .8224 to .9475 within the Monte Carlo error of Stata’s 1,000 replications (the card: 20,000; lower limit within .007, upper within .003)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   'roc:ci:hanley': {
     verified: [
       {

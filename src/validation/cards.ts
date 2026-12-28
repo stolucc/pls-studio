@@ -1157,7 +1157,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:ci:bootstrap': {
     title: 'AUC with a bootstrap interval',
-    features: ['rengine/roc::bootstrap interval'],
+    features: ['rengine/roc::bootstrap interval', 'rengine/textbook::Stata rocreg'],
   },
   'roc:source:logistic': {
     title: 'Predictor: fitted probabilities of a logistic regression',
