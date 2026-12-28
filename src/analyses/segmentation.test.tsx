@@ -4,6 +4,7 @@ import {
   fimixAnalysis,
   moveCategory,
   pathmoxAnalysis,
+  posAnalysis,
   rebusAnalysis,
   rebusFailureReason,
   segmentationCard,
@@ -80,6 +81,33 @@ describe('segmentation cards', () => {
       'smartpls',
     );
     expect(fimixAnalysis.parseOptions({ to: 3, convention: 'evil' })?.convention).toBe('flexmix');
+  });
+
+  it('PLS-POS: search depth and maximum iterations, saved cards keep the old defaults', () => {
+    expect(posAnalysis.defaults({} as AnalysisCtx)).toEqual({
+      segments: 2,
+      nrep: 3,
+      depth: 10,
+      maxMoves: 1000,
+    });
+    expect(posAnalysis.parseOptions({ segments: 2, nrep: 3 })).toEqual({
+      segments: 2,
+      nrep: 3,
+      depth: 10,
+      maxMoves: 1000,
+    });
+    const o = posAnalysis.parseOptions({ segments: 3, nrep: 10, depth: 336, maxMoves: 500 })!;
+    expect(o).toMatchObject({ depth: 336, maxMoves: 500 });
+    // out of range: clamped; not a number: the default
+    expect(posAnalysis.parseOptions({ depth: 0, maxMoves: 1e9 })).toMatchObject({
+      depth: 1,
+      maxMoves: 100000,
+    });
+    expect(posAnalysis.parseOptions({ depth: 'all', maxMoves: null })).toMatchObject({
+      depth: 10,
+      maxMoves: 1000,
+    });
+    expect(posAnalysis.summary!(o)).toContain('search depth 336');
   });
 
   it('PATHMOX segments by columns outside the model with few values, validated from files', () => {

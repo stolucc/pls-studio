@@ -465,7 +465,7 @@ ps_pos <- function(req_json, export = FALSE) {
   seed <- as.integer(req$seed %||% 1)
   max_moves <- as.integer(req$maxMoves %||% 1000)
   cands <- as.integer(req$candidates %||% 10)
-  if (K < 2 || K > 6 || nrep < 1 || nrep > 50 || max_moves < 1 || max_moves > 100000 || cands < 1 || cands > 100) {
+  if (K < 2 || K > 6 || nrep < 1 || nrep > 50 || max_moves < 1 || max_moves > 100000 || cands < 1 || cands > 100000) {
     stop("Invalid PLS-POS settings.")
   }
   req$package <- "cSEM"

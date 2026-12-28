@@ -1644,7 +1644,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   pos: {
     examples: ['plspm-pos'],
     features: ['rengine/pos'],
-    note: 'No reference package exists: recovery of simulated segments.',
+    note:
+      'No reference package exists: recovery of simulated segments. Not reproducible from a published source: ' +
+      'Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 5 (SmartPLS 3, the extended ' +
+      'corporate reputation model, 336 cases after casewise deletion), print the best of 10 runs with a FIMIX ' +
+      'presegmentation (segments of 56.8% and 43.2%, Exhibits 5.14 and 5.15) but not the partition; the full-data ' +
+      'column reproduces exactly, and the card’s best of 10 starts at the book’s search depth (336) reaches a higher ' +
+      'objective (sum of R² 4.929 against 4.879) with another partition: a heuristic’s local optima. The search ' +
+      'depth and maximum iterations were added as options after this check (2026-12-28).',
   },
   mc: {
     examples: [

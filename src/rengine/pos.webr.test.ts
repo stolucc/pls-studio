@@ -51,3 +51,14 @@ it('recovers the two simulated segments, reproducibly', async () => {
     'pos_run <- function(X, K, min_size, max_moves, candidates)',
   );
 }, 1_800_000);
+
+it('the search depth and the maximum iterations reach R', async () => {
+  const base = { segments: 2, nrep: 1, seed: 1 };
+  const capped = await posR(csv, spec, options, { ...base, maxMoves: 3 });
+  expect(capped.moves).toBeLessThanOrEqual(3);
+  const free = await posR(csv, spec, options, base);
+  expect(free.moves).toBeGreaterThan(3);
+  expect(
+    await posScriptR(csv, spec, options, { ...base, candidates: 336, maxMoves: 500 }),
+  ).toContain('pos_run(X, 2, min_size, 500, 336)');
+}, 1_800_000);

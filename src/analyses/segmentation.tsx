@@ -1050,19 +1050,33 @@ export const fimixAnalysis: AnalysisType<FimixOptions, FimixResult> = {
 export interface PosOptions {
   segments: number;
   nrep: number;
+  /** Search depth: observations tried for a move per iteration (Becker et al. 2013 and SmartPLS: the sample size). */
+  depth: number;
+  /** Maximum iterations (moves) per start. */
+  maxMoves: number;
 }
+
+const posInput = (o: PosOptions, ctx: AnalysisCtx) => ({
+  segments: o.segments,
+  nrep: o.nrep,
+  seed: ctx.settings.seed,
+  candidates: o.depth,
+  maxMoves: o.maxMoves,
+});
 
 export const posAnalysis: AnalysisType<PosOptions, PosResult> = {
   id: 'pos',
   title: 'PLS-POS',
   sub: 'prediction-oriented segmentation: segments that maximise R²',
   group: SEG_GROUP,
-  defaults: () => ({ segments: 2, nrep: 3 }),
+  defaults: () => ({ segments: 2, nrep: 3, depth: 10, maxMoves: 1000 }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
           segments: clampNum(raw.segments, 2, 6, 2, true),
           nrep: clampNum(raw.nrep, 1, 50, 3, true),
+          depth: clampNum(raw.depth, 1, 100000, 10, true),
+          maxMoves: clampNum(raw.maxMoves, 1, 100000, 1000, true),
         }
       : null,
   Options: ({ options: o, set, ctx, disabled }) => (
@@ -1099,6 +1113,40 @@ export const posAnalysis: AnalysisType<PosOptions, PosResult> = {
           />
         </div>
       </div>
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="pos-depth">Search depth</label>
+          <input
+            id="pos-depth"
+            className="input num"
+            type="number"
+            min={1}
+            max={100000}
+            value={o.depth}
+            onChange={(e) => set({ ...o, depth: clampNum(e.target.value, 1, 100000, 10, true) })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="pos-moves">Maximum iterations</label>
+          <input
+            id="pos-moves"
+            className="input num"
+            type="number"
+            min={1}
+            max={100000}
+            value={o.maxMoves}
+            onChange={(e) =>
+              set({ ...o, maxMoves: clampNum(e.target.value, 1, 100000, 1000, true) })
+            }
+          />
+        </div>
+      </div>
+      <div className="hint">
+        Search depth: how many of the worst-predicted observations each iteration tries to move (the
+        first move that raises the objective is kept). Becker et al. (2013) and SmartPLS set it to
+        the sample size, which finds better partitions but takes longer; above the sample size it
+        changes nothing. Maximum iterations: the moves allowed per start (SmartPLS: 1,000).
+      </div>
       <div className="hint">
         Each move re-estimates two local models
         {heldNote(ctx, false) ? ` (${heldNote(ctx, false)})` : ''}, so this takes a while (about
@@ -1111,18 +1159,20 @@ export const posAnalysis: AnalysisType<PosOptions, PosResult> = {
   blocked: (_o, ctx) => plsModelBlocked(ctx) ?? noInteractions(ctx, 'PLS-POS'),
   fingerprint: (_o, ctx) => modelFingerprint(ctx, [], [ctx.settings.seed], segOptions(ctx)),
   run: async (o, ctx) =>
-    (await import('../rengine/segment')).posR(rawData(ctx)!, specOf(ctx), segOptions(ctx), {
-      segments: o.segments,
-      nrep: o.nrep,
-      seed: ctx.settings.seed,
-    }),
+    (await import('../rengine/segment')).posR(
+      rawData(ctx)!,
+      specOf(ctx),
+      segOptions(ctx),
+      posInput(o, ctx),
+    ),
   script: async (o, ctx) =>
-    (await import('../rengine/segment')).posScriptR(rawData(ctx)!, specOf(ctx), segOptions(ctx), {
-      segments: o.segments,
-      nrep: o.nrep,
-      seed: ctx.settings.seed,
-    }),
-  summary: (o) => `${o.segments} segments · ${o.nrep} starts`,
+    (await import('../rengine/segment')).posScriptR(
+      rawData(ctx)!,
+      specOf(ctx),
+      segOptions(ctx),
+      posInput(o, ctx),
+    ),
+  summary: (o) => `${o.segments} segments · ${o.nrep} starts · search depth ${o.depth}`,
 };
 
 /** The card a segmentation example opens, with its settings. */
