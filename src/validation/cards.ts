@@ -1609,7 +1609,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   minsample: ex('seminr-corprep-minsample'),
   rebus: { features: ['rengine/segment::REBUS', 'rengine/sanchez2013::REBUS-PLS'] },
-  pathmox: ft('rengine/pathmox'),
+  pathmox: {
+    features: ['rengine/pathmox'],
+    note:
+      'Not yet independently verified. Lamberti, Aluja & Sanchez (2016), ASMB 32(4), the Spanish mobile-phone example ' +
+      '(csimobile, N = 87, in the archived R package pathmox 0.2.0): the global model does not reproduce on those data ' +
+      '(Expectations R² .197 printed; .203–.204 for every block choice, scheme and scaling), so the tree cannot be ' +
+      'checked against it either (2026-12-28).',
+  },
   fimix: {
     features: ['rengine/fimix', 'rengine/published::one-segment FIMIX-PLS'],
   },
