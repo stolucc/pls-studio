@@ -317,7 +317,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/nonparametric::Bowker',
     ],
   },
-  freqtest: {},
+  freqtest: {
+    examples: ['stats-binomial-mendel'],
+    features: ['examples/hollander'],
+  },
   'freqtest:binomial': {
     title: 'Binomial test',
     examples: ['stats-binomial-mendel'],
@@ -708,7 +711,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'customml:probit': { title: 'Probit likelihood', examples: ['mplus-ex7.28'] },
   bmvreg: ex('stats-bmvreg-mtcars', 'mplus-ex6.25'),
-  did: {},
+  did: {
+    features: ['rengine/cardKrueger1994::Card & Krueger (1994)'],
+  },
   'did:twfe': {
     title: 'Two-way fixed effects, event study (fixest)',
     features: [
@@ -783,7 +788,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch12-muml'],
     note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
   },
-  cmb: {},
+  cmb: {
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/tabachnickFactor::Harman'],
+  },
   'cmb:harman': {
     title: 'Harman’s single-factor test',
     examples: ['seminr-corprep-cmb'],
@@ -869,8 +877,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'The classic Mx answers that OpenMx’s demos hold (BMI: −2 log L, A, C, E and the mean; height and BMI: −2 log L and the standardised Cholesky paths), and every model, nested model and likelihood-based interval against OpenMx in desktop R (scripts/validation/twin_ace.R).',
   },
   lsem: ex('sirt-lsem01-age'),
-  dmacs: ex('lavaan-hs-dmacs'),
-  guidedinvariance: {},
+  dmacs: {
+    examples: ['lavaan-hs-dmacs'],
+    features: ['rengine/laiDmacs'],
+  },
+  guidedinvariance: {
+    features: ['rengine/brownInvariance'],
+  },
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',
     examples: ['lavaan-hs-guided-means', 'beribisky-hancock-rmsead'],
@@ -1148,7 +1161,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Influence diagnostics and leave-one-out',
     features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/viechtbauerCheung'],
   },
-  roc: ex('proc-asah'),
+  roc: {
+    examples: ['proc-asah'],
+    features: ['rengine/textbook::ROC area, DeLong interval and cut-points'],
+  },
   'roc:ci:delong': {
     title: 'AUC with DeLong’s interval',
     features: [
@@ -1334,7 +1350,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Count indicators on the diagram, by integration',
     features: ['rengine/quadmlCount'],
   },
-  network: {},
+  network: {
+    features: ['rengine/fried2018::EBICglasso network equals the published'],
+  },
   'network:estimator:EBICglasso': {
     title: 'EBICglasso (regularised partial correlations)',
     features: [
@@ -1370,7 +1388,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/network::Spearman'],
     note: 'bootnet with corMethod = "spearman" (scripts/validation/network_modes.R).',
   },
-  ega: {},
+  ega: {
+    features: ['rengine/christensenGolino2021::EGA (EBICglasso, Walktrap)'],
+  },
   'ega:glasso': {
     title: 'EGA with EBICglasso',
     features: [
@@ -1416,7 +1436,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cbExtras::factor score weights', 'rengine/scores'],
     note: 'No usable published example (searched 2026-12-28): Grice (2001) prints EFA score coefficients for WISC-III data that are not public. Checked against lavaan’s documented example.',
   },
-  localfit: ft('rengine/cbDiag::residual correlations', 'rengine/cbDiag::Browne'),
+  localfit: ft(
+    'rengine/cbDiag::residual correlations',
+    'rengine/cbDiag::Browne',
+    'rengine/kline2011::Table 8.3',
+  ),
   dsep: {
     examples: ['bollen-union-dsep'],
     note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',
@@ -1427,14 +1451,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cbmodels: {
     examples: ['nonnest2-hs-vuong'],
-    features: ['rengine/cbDiag::nonnest2', 'rengine/cbDiag::a nested pair'],
+    features: [
+      'rengine/cbDiag::nonnest2',
+      'rengine/cbDiag::a nested pair',
+      'rengine/cbDiag::the restricted model on the diagram',
+      'rengine/kline2011::Table 8.4',
+    ],
   },
   'cbmodels:bollenstine': {
     title: 'Bollen–Stine bootstrap of the χ² difference',
     examples: ['bollen-democracy-panel'],
   },
   epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
-  specsearch: ft('rengine/search::every combination'),
+  specsearch: ft('rengine/search::every combination', 'rengine/kline2011::specification search'),
   equivalent: ft(
     'rengine/search::six hand-written',
     'rengine/search::triangle',
@@ -1473,8 +1502,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   apim: {
     examples: ['lavaan-apim-commitment'],
-    features: ['rengine/apim'],
-    note: 'No published APIM numbers with open data were found: the references are dySEM’s scriptAPIM syntax and hand-written lavaan syntax, fitted natively.',
+    features: [
+      'rengine/apim',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
+    note: 'The card’s default (distinguishable dyads, SEM) is verified against Kenny, Kashy & Cook (2006) under apim:distinguishable; dySEM’s scriptAPIM syntax and hand-written lavaan syntax, fitted natively, check the commitment example.',
   },
   'apim:distinguishable': {
     title: 'Distinguishable dyads',
@@ -1583,7 +1615,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['sempower-apriori', 'hancock-power-planning'],
     note: 'semPower’s help-page examples and semPower.powerLav run natively; the RMSEA equivalence test against dynamic::equivTest (scripts/validation/sempower.R); power for the tests of close and not-close fit against semTools::findRMSEApower, and n_max against Hancock & Feng’s (2026) Table 2 (scripts/validation/rmseaFitNmax.R).',
   },
-  metasem: {},
+  metasem: {
+    features: ['rengine/cheung::Cheung (2015): Digman97'],
+  },
   'metasem:REM': {
     title: 'Random-effects TSSEM',
     features: ['rengine/metasem::random effects', 'rengine/cheung::Cheung (2015): Digman97'],
@@ -1782,7 +1816,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
-  qca: {},
+  qca: {
+    features: ['rengine/ragin2008::Chapter 7'],
+  },
   'qca:minimise': {
     title: 'Truth table and minimisation (conservative, parsimonious, intermediate)',
     examples: [
@@ -1792,7 +1828,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'qca-cvf-protest',
       'qca-cvr-calibrate',
     ],
-    note: 'Not yet independently verified: the solutions are checked against the QCA package’s documented Lipset examples; a published source with printed solutions (Duşa 2019, QCA with R) is on the download list.',
+    features: ['rengine/ragin2008::Chapter 7', 'rengine/ragin2008::Chapter 9'],
+    note: 'Ragin (2008) chapters 7 and 9: a fuzzy and a crisp truth table, all three kinds of solution. Also checked against the QCA package’s documented Lipset examples.',
   },
   'qca:calibration': {
     title: 'Direct calibration with three anchors (QCA’s 0.95 at the outer anchors)',
@@ -1806,7 +1843,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Consistency and coverage of a sufficient condition',
     features: ['rengine/ragin2008::Table 3.1', 'rengine/ragin2008::Tables 3.2 and 3.3'],
   },
-  endo: {},
+  endo: {
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
     examples: ['ivreg-kmenta'],

@@ -2374,6 +2374,146 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  roc: {
+    verified: [
+      {
+        citation:
+          'The card’s defaults (DeLong’s interval, Youden’s cut-point) on Hanley & McNeil (1982), Table I, as Stata’s roctab manual prints it: ROC area .8932, DeLong standard error .0307 and interval .83295–.95339, every cut-point’s sensitivity and specificity, Youden’s J largest at rating ≥ 4 (as roc:ci:delong and roc:cutpoint:youden)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  apim: {
+    verified: [
+      {
+        citation:
+          'The card’s default (distinguishable dyads, SEM) on Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 178 and Figure 7.3 (Amos, the 98 dating couples of Campbell et al. 2005): actor and partner effects, the equal-actor test χ²(1) = 0.107 and the equal-partner test (as apim:distinguishable)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  hypotheses: {
+    verified: [
+      {
+        citation:
+          'The card runs both methods: the GORICA as Altinisik et al. (2021), Psychological Methods, Example 3, Tables 11–13 print it (as hypotheses:gorica), and bain as Van Lissa et al. (2021), Structural Equation Modeling 28(2), Example 2, Table 3 prints it (as hypotheses:bain)',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+      {
+        citation:
+          'Van Lissa et al. (2021), Example 2, Table 3 (sesamesim latent regression): bain’s fit, complexity and Bayes factors (as hypotheses:bain)',
+        test: 'src/examples/cards/hypotheses.webr.test.ts',
+      },
+    ],
+  },
+  cbmodels: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.4 (Roth et al.’s path model, Table 3.4 data, N = 373, EQS): χ²D(1) for each of six omitted paths added and the model refitted, 5.410, 5.157, 2.943, 2.471, 1.275 and .577, from the model’s χ² of 11.078; the card, with the original on the diagram and the larger model as the alternative (N − 1 as EQS), finds the original nested in it and gives each difference within .001',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
+  specsearch: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.4 (Roth et al.’s path model, N = 373, EQS): with four of its omitted paths on the diagram and all four optional, the search’s model without them has χ² 11.078 on 5 df, and each model with one of them χ² = 11.078 − χ²D(1) (2.943, 2.471, 1.275, .577) on 4 df, within .001',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
+  dmacs: {
+    verified: [
+      {
+        citation:
+          'Lai, pinsearch vignette “Confidence Intervals for dMACS” (CRAN, pinsearch 0.1.7): Holzinger & Swineford’s three factors by school under strict invariance with the intercepts of x3 and x7 freed: χ² 147.260 on 67 df and dMACS 0.4866004 (x3) and 0.4161171 (x7), an implementation independent of the app’s. pinsearch’s pooled SD divides by N where Nye & Drasgow’s equation 3 (the app’s) divides by N − 2; the test converts by √(N/(N − 2)) and matches to 2·10⁻⁶',
+        test: 'src/rengine/laiDmacs.webr.test.ts',
+      },
+    ],
+  },
+  freqtest: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the exact binomial test with Clopper–Pearson interval) on Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods (3rd ed.), Examples 2.1, 2.2 and 2.4: exact P .000069, .0108 and .0002 (as freqtest:binomial)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+  },
+  did: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the two-way fixed effects design, standard errors clustered by unit) on Card & Krueger (1994), American Economic Review 84(4), Table 3 row 4, on the authors’ public data: the difference in differences 2.75 (SE 1.34) (as did:twfe)',
+        test: 'src/rengine/cardKrueger1994.webr.test.ts',
+      },
+    ],
+  },
+  cmb: {
+    verified: [
+      {
+        citation:
+          'The card’s default (Harman’s single-factor test, principal components) on Tabachnick & Fidell (2013), Using Multivariate Statistics (6th ed.), Table 13.12: the first unrotated component of the 44 Bem Sex Role Inventory items carries .1850 of the variance (as cmb:harman)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  endo: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the Gaussian copula) on Gui, Meierer, Schilter & Algesheimer (2023), Journal of Statistical Software 107(3), section 4.2 case 1 (dataCopCont) (as endo:copula)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  guidedinvariance: {
+    verified: [
+      {
+        citation:
+          'The card’s default for continuous items (ML, the classic order configural, metric, scalar, strict) on Brown (2015), Confirmatory Factor Analysis for Applied Research (2nd ed.), Table 7.11: the four models’ χ², RMSEA, CFI and TLI and the χ² differences (as guidedinvariance:continuous; ordinal items, delta, as guidedinvariance:delta on Svetina et al. 2020)',
+        test: 'src/rengine/brownInvariance.webr.test.ts',
+      },
+    ],
+  },
+  network: {
+    verified: [
+      {
+        citation:
+          'The card’s default (EBICglasso, γ .5, cor_auto’s polychoric correlations for ordinal items) on Fried et al. (2018), Clinical Psychological Science 6(3): the four PTSD samples’ networks re-estimated from the published polychoric matrices equal the published networks edge for edge (as network:estimator:EBICglasso)',
+        test: 'src/rengine/fried2018.webr.test.ts',
+      },
+    ],
+  },
+  ega: {
+    verified: [
+      {
+        citation:
+          'The card’s default (EBICglasso, Walktrap) on Christensen & Golino (2021), Psych 3(3), section 7: EGA of the BAPQ correlation matrix (36 items, n = 5659) finds the four dimensions item for item (as ega:glasso)',
+        test: 'src/rengine/christensenGolino2021.webr.test.ts',
+      },
+    ],
+  },
+  metasem: {
+    verified: [
+      {
+        citation:
+          'The card’s default (random-effects TSSEM) on Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5 (Digman97): pooled correlations, τ², stage-2 loadings, CFI, RMSEA and SRMR as printed (as metasem:REM)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
+  localfit: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.3 (Roth et al.’s recursive path model of illness, Table 3.4 data, N = 373): every correlation residual EQS prints (−.133 for fitness and stress, .082, −.092, −.057, .033, .015, −.041, illness’s .020 and the zeros), as the card’s residual correlations (cor.bentler)',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:admissibility': {
     verified: [
       {
@@ -3849,6 +3989,24 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Offered: the outer anchors at QCA’s 0.95 / 0.05 (default) or at Ragin’s log odds ±3 (qca:anchors:ragin).',
+  },
+  'qca:minimise': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry, chapter 7 (Tables 7.1-7.3, weak class voting in twelve countries, fuzzy sets): the eight observed rows’ consistencies (1.00, 1.00, .87, .84, .82, .79, .78, .72) and case counts, 8 remainders, the complex solution A·~M·~U (consistency 1.0, coverage .636) and the parsimonious ~U (coverage .727); chapter 9 (Table 9.2, Stokke’s crisp shaming data): the complex A·S·I·R + A·C·S·~I·~R + A·~C·~S·~I·~R, the parsimonious ~I + S·R and, with the directional expectations, the intermediate A·S·R + A·~I (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
+  qca: {
+    verified: [
+      {
+        citation:
+          'The card’s default (no calibration, QCA’s anchors, frequency cut-off 1) on Ragin (2008), chapter 7: Table 7.1’s fuzzy memberships give Table 7.3’s truth table and the complex and parsimonious solutions on pp. 135-136 (as qca:minimise)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
   },
   'qca:anchors:ragin': {
     verified: [

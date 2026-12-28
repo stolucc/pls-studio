@@ -378,13 +378,18 @@ ps_cb_compare_models <- function(req_json, export = FALSE) {
   why <- function(x, notes) list(error = if (is.character(x)) ps_flat(paste(x, collapse = " ")) else NULL, notes = I(ps_flat(unique(notes))))
   net <- env$net
   netOut <- if (is.list(net)) {
+    # lavTestNET sorts its rows and columns by df (most parameters first), not in the order the models were given:
+    # cell [row R, column C] says whether the model of row R is nested in the model of column C. The cells are taken
+    # by the models' names, so model 1 is always the diagram whichever has more df.
+    row_of <- function(name) which(sub(" \\(df = .*$", "", rownames(net$nested)) == name)
+    cell <- function(m, inner, outer) m[row_of(inner), outer]
     list(
-      nested12 = net$nested[1, 2],
-      nested21 = net$nested[2, 1],
-      fx12 = ps_num1(net$fx[1, 2]),
-      fx21 = ps_num1(net$fx[2, 1]),
-      reason12 = ps_flat(net$reason[1, 2]),
-      reason21 = ps_flat(net$reason[2, 1]),
+      nested12 = cell(net$nested, "model_1", "model_2"),
+      nested21 = cell(net$nested, "model_2", "model_1"),
+      fx12 = ps_num1(cell(net$fx, "model_1", "model_2")),
+      fx21 = ps_num1(cell(net$fx, "model_2", "model_1")),
+      reason12 = ps_flat(cell(net$reason, "model_1", "model_2")),
+      reason21 = ps_flat(cell(net$reason, "model_2", "model_1")),
       crit = ps_num1(net$crit)
     )
   } else {

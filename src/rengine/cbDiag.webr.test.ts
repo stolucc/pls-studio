@@ -370,6 +370,25 @@ describe('comparing two models (lavTestNET, lavTestLRT, nonnest2)', () => {
     expect(r.fit1.chisqScaled).toBeUndefined();
   }, 900_000);
 
+  // lavTestNET sorts the models by df, most parameters first: with the restricted model on the diagram its row comes
+  // second. The card takes the cells by the models' names, so the direction is right in either order (before
+  // 2026-12-28 it read the cells by position and called model 2 nested in model 1 here).
+  it('the restricted model on the diagram: NET says model 1 is nested in model 2, the same χ² difference', async () => {
+    const one: ModelSpec = {
+      constructs: [F('g', ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'])],
+      paths: [],
+    };
+    const r = await compareModelsR(call({ spec: one }), spec, 'auto');
+    const ref = REF.compare.nested;
+    expect(r.fit1.df).toBe(27);
+    expect(r.fit2.df).toBe(24);
+    expect(r.net.nested12).toBe(true);
+    expect(r.net.nested21).toBeNull();
+    expect(r.net.fx12).toBeCloseTo(0, 6);
+    expect(r.lrt.chisq).toBeCloseTo(ref.lrt.chisq, 6);
+    expect(r.lrt.df).toBe(ref.lrt.df);
+  }, 900_000);
+
   it('under MLR each model’s scaled test and robust CFI and RMSEA beside the ML χ² (lavaan’s fitMeasures)', async () => {
     const one: ModelSpec = {
       constructs: [F('g', ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9'])],

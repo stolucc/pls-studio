@@ -1,13 +1,25 @@
 // Kline (2011), Principles and Practice of Structural Equation Modeling (3rd ed.), printed answers to exercises:
 // - chapter 3, exercise 4 (p. 370): the pairwise-deletion covariances of the incomplete data of Table 3.3;
 // - chapter 9, exercise 6 (p. 382): the Heywood case of the configural model of Figure 9.8 for the wives of
-//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL.
+//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL;
+// - chapter 8, Table 8.3: the correlation residuals (EQS) of Roth et al.'s recursive path model (N = 373);
+// - chapter 8, Table 8.4: the chi-square difference for each of six paths added to that model (EQS).
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkAdmissibility } from '../engine/admissibility';
 import type { Dataset, ModelSpec } from '../engine/types';
-import { SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import {
+  makeRothExample,
+  ROTH_NAMES,
+  ROTH_S,
+  SABATELLI_NAMES,
+  SABATELLI_S,
+} from '../examples/kline';
+import { asDataset, exactCorrelation } from './exactCorrelation';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { compareModelsR, localFitR } from './cbDiag';
+import { specSearchR, type ArrowRef } from './search';
 import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -91,5 +103,113 @@ describe('Kline (2011), chapter 9, exercise 6: the Heywood case for the wives (L
     same('negative variances found', neg.length, 1);
     same('the indicator responsible', neg[0].params[0], 'intimacy');
     expect(a.status).not.toBe('ok');
+  }, 900_000);
+});
+
+// Table 8.3, top: the correlation residuals EQS computes (the covariance residuals divided by the observed standard
+// deviations, lavaan’s cor.bentler) for the path model of Figure 8.1 fitted to Table 3.4. The card’s z statistics are
+// lavResiduals’ tests of these correlation residuals, not LISREL’s standardized covariance residuals in the bottom
+// part of the table, so only the top part is compared.
+describe('Kline (2011), Table 8.3: correlation residuals of Roth et al.’s path model (EQS)', () => {
+  it('every correlation residual to the printed digit', async () => {
+    const ex = makeRothExample(DEFAULT_SETTINGS);
+    const r = await localFitR(
+      {
+        data: ex.data,
+        spec: toSpec(ex.model),
+        missing: 'casewise',
+        estimator: 'ML',
+        interaction: 'product',
+      },
+      { tests: [], base: 'standard' },
+    );
+    const b = r.blocks[0];
+    const at = (x: string, y: string) => {
+      const i = b.names.indexOf(x);
+      const j = b.names.indexOf(y);
+      return b.residual[Math.max(i, j)][Math.min(i, j)] as number;
+    };
+    // (Kline’s variable order: exercise, hardiness, fitness, stress, illness; the lower triangle and illness’s diagonal)
+    const printed: [string, string, number][] = [
+      ['hardy', 'exercise', 0],
+      ['fitness', 'exercise', 0],
+      ['fitness', 'hardy', 0.082],
+      ['stress', 'exercise', -0.057],
+      ['stress', 'hardy', 0],
+      ['stress', 'fitness', -0.133],
+      ['illness', 'exercise', 0.015],
+      ['illness', 'hardy', -0.092],
+      ['illness', 'fitness', -0.041],
+      ['illness', 'stress', 0.033],
+      ['illness', 'illness', 0.02],
+    ];
+    for (const [x, y, want] of printed)
+      near(`correlation residual ${x}–${y}`, at(x, y), want, 5e-4);
+  }, 900_000);
+});
+
+// Table 8.4, third column: χ²D(1) for each omitted direct effect added to the Roth et al. model and refitted in EQS
+// (normal ML with N − 1: lavaan’s likelihood = "wishart"; with lavaan’s default each value is 373/372 of it). The card
+// compares the diagram (model 1) with the saved alternative; here the model with the path is the alternative, and
+// the card finds the original nested in it.
+describe('Kline (2011), Table 8.4: chi-square differences for six added paths (EQS)', () => {
+  const ex = makeRothExample(DEFAULT_SETTINGS);
+  // (sampleCovRescale is for matrix input; with raw data the wishart likelihood fits the unbiased matrix)
+  const { sampleCovRescale: _rescale, ...rothSpec } = toSpec(ex.model);
+  const base: ModelSpec = { ...rothSpec, likelihood: 'wishart' };
+  // (the card needs raw data: 373 rows whose unbiased covariance matrix is Table 3.4’s exactly)
+  const sd = ROTH_S.map((row, i) => Math.sqrt(row[i]));
+  const R = ROTH_S.map((row, i) => row.map((v, j) => v / (sd[i] * sd[j])));
+  const raw = exactCorrelation(R, 373).map((row) => row.map((v, j) => v * sd[j] * Math.sqrt(372)));
+  const data = asDataset(ROTH_NAMES, raw);
+  const added: [string, string, number][] = [
+    ['stress', 'fitness', 5.41],
+    ['fitness', 'stress', 5.157],
+    ['hardy', 'fitness', 2.943],
+    ['hardy', 'illness', 2.471],
+    ['exercise', 'stress', 1.275],
+    ['exercise', 'illness', 0.577],
+  ];
+  it.each(added)(
+    '%s → %s: χ²D(1) = %s',
+    async (from, to, want) => {
+      const alternative: ModelSpec = { ...base, paths: [...base.paths, { from, to }] };
+      const r = await compareModelsR(
+        { data, spec: base, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+        alternative,
+        'auto',
+      );
+      near('χ² of the original model (Kline: 11.078)', r.fit1.chisq!, 11.078, 5e-4);
+      same('the original nested in the one with the path', String(r.net.nested12), 'true');
+      same('df of the difference', r.lrt.df!, 1);
+      // (within .001: fitness → stress gives 5.1563 for the printed 5.157, EQS’s convergence; the others within .0005)
+      near(`χ²D(1), ${from} → ${to}`, r.lrt.chisq!, want, 1e-3);
+    },
+    900_000,
+  );
+
+  // The specification search card on the same table: the four paths that do not involve fitness and stress together
+  // on the diagram (df 1) and all four optional. Of its 16 models, the one without any is Roth et al.'s (χ² 11.078),
+  // and the four with one path each have χ² = 11.078 − χ²D(1) of Table 8.4.
+  it('specification search: the models with none or one of four added paths, as Table 8.4', async () => {
+    const four = added.slice(2);
+    const optional: ArrowRef[] = four.map(([from, to]) => ({ type: 'path', from, to }));
+    const diagram: ModelSpec = {
+      ...base,
+      paths: [...base.paths, ...four.map(([from, to]) => ({ from, to }))],
+    };
+    const r = await specSearchR(
+      { data, spec: diagram, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+      optional,
+    );
+    same('models searched', r.models.length, 16);
+    const none = r.models.find((m) => m.keep.every((k) => !k))!;
+    near('χ² without the four paths (Kline: 11.078)', none.chisq!, 11.078, 5e-4);
+    same('its df', none.df!, 5);
+    four.forEach(([from, to, d], j) => {
+      const one = r.models.find((m) => m.keep.every((k, i) => k === (i === j)))!;
+      near(`χ² with ${from} → ${to} only (11.078 − ${d})`, one.chisq!, 11.078 - d, 1e-3);
+      same(`df with ${from} → ${to} only`, one.df!, 4);
+    });
   }, 900_000);
 });

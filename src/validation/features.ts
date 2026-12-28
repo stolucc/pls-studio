@@ -1147,16 +1147,30 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
-  'rengine/kline2011': {
+  'rengine/laiDmacs': {
     title:
-      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282)',
+      'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',
     method: 'CB-SEM',
     level: 'published',
     packages: ['lavaan'],
     sources: [
       {
         label:
-          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press: Table 3.3 and the suggested answer to exercise 4 of chapter 3 (p. 370); Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382)',
+          'Lai, M. H. C. Confidence Intervals for dMACS, vignette of the R package pinsearch (version 0.1.7, CRAN)',
+        url: 'https://cran.r-project.org/web/packages/pinsearch/vignettes/dmacs-ci.html',
+      },
+    ],
+  },
+  'rengine/kline2011': {
+    title:
+      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282), the correlation residuals of Roth et al.’s path model (Table 8.3, EQS) and its chi-square differences for six added paths (Table 8.4), also through the specification search',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press: Table 3.3 and the suggested answer to exercise 4 of chapter 3 (p. 370); Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382); Tables 3.4, 8.3 and 8.4',
         url: 'https://www.guilford.com/books/Principles-and-Practice-of-Structural-Equation-Modeling/Rex-Kline/9781462523344',
       },
     ],
@@ -1727,14 +1741,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/ragin2008': {
     title:
-      'Ragin (2008): direct calibration (Table 5.2) and the consistency and coverage of sufficiency (chapter 3)',
+      'Ragin (2008): direct calibration (Table 5.2), the consistency and coverage of sufficiency (chapter 3), the fuzzy truth table and its complex and parsimonious solutions (chapter 7) and a crisp truth table’s complex, parsimonious and intermediate solutions (chapter 9)',
     method: 'Set-theoretic methods',
     level: 'published',
     packages: ['QCA'],
     sources: [
       {
         label:
-          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1 and 5.2',
+          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1, 5.2, 7.1-7.3 and 9.2 with the solutions on pp. 135-136 and 167-170',
         url: 'https://dx.doi.org/10.7208/chicago/9780226702797.001.0001',
       },
     ],
