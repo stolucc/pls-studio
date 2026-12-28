@@ -1009,7 +1009,7 @@ export const fimixAnalysis: AnalysisType<FimixOptions, FimixResult> = {
           }
         >
           <option value="flexmix">flexmix</option>
-          <option value="smartpls">As SmartPLS 3 (Hahn et al.’s ML error variances)</option>
+          <option value="smartpls">As SmartPLS 3 (Hahn et al.)</option>
         </select>
       </div>
       {o.convention === 'smartpls' && (

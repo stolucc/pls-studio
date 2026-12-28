@@ -448,7 +448,7 @@ function RegressionOptionsForm({
             <option value="zeroinfl">Zero-inflated (pscl::zeroinfl)</option>
             <option value="hurdle">Hurdle (pscl::hurdle)</option>
             {o.family === 'poisson' && (
-              <option value="mplus">Zero-inflated, as Mplus COUNT (i) (same predictors)</option>
+              <option value="mplus">Zero-inflated, as Mplus COUNT (i)</option>
             )}
           </select>
           <div className="hint">{ZERO_HINT[zeroChoice(o)]}</div>

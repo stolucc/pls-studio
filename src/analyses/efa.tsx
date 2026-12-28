@@ -922,7 +922,7 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
           >
             {EFA_METHODS.filter((m) => m.id !== 'pca').map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label}
+                {m.menu ?? m.label}
               </option>
             ))}
           </select>
@@ -1083,7 +1083,7 @@ function EfaOptionsForm({ options: d, set, ctx, disabled }: OptionsProps<EfaDesi
                 }
               >
                 <option value="mplus">Mplus / classic WLSMV (default)</option>
-                <option value="lavaan">lavaan 0.7 (observed information in the sandwich)</option>
+                <option value="lavaan">lavaan 0.7 (observed information)</option>
               </select>
               <div className="hint">
                 Mplus’s WLSMV puts the expected information in the sandwich and divides by N; lavaan

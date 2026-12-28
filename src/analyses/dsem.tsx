@@ -165,10 +165,12 @@ function DsemForm({ options: o, set, ctx, disabled }: OptionsProps<DsemOptions>)
             );
           }}
         >
-          <option value="auto">centred where clusters have 20 or more rows (default)</option>
-          <option value="noncentred">standardised (non-centred) on every level</option>
+          <option value="auto">Centred where possible (default)</option>
+          <option value="noncentred">Standardised (non-centred)</option>
         </select>
         <div className="hint">
+          The default samples a level’s random effects centred where its clusters have 20 or more
+          rows, standardised elsewhere; the other choice samples every level standardised.
           Standardised suits random effects whose variances are near 0 (a random log variance or
           trend that hardly varies): with many divergent transitions or a large R-hat, try it.
         </div>

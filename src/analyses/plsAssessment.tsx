@@ -789,20 +789,17 @@ export const predictAnalysis: AnalysisType<PredictOptions, PredictResult> = {
             } else set({ ...o, engine: 'seminr', technique: v.endsWith('DA') ? 'DA' : 'EA' });
           }}
         >
-          <option value="cSEM">
-            cSEM’s predict: LM on all exogenous indicators, errors averaged over repetitions
-          </option>
-          <option value="seminr-EA">
-            seminr’s predict_pls, from the exogenous constructs (predict_EA)
-          </option>
-          <option value="seminr-DA">
-            seminr’s predict_pls, from the direct antecedents (predict_DA)
-          </option>
+          <option value="cSEM">cSEM’s predict</option>
+          <option value="seminr-EA">seminr, exogenous constructs (EA)</option>
+          <option value="seminr-DA">seminr, direct antecedents (DA)</option>
         </select>
         <div className="hint">
-          seminr averages the predictions over the repetitions before computing the errors, and its
-          linear benchmark regresses each endogenous construct’s items on the items of the same
-          predictors as the PLS predictions.
+          cSEM’s predict uses a linear benchmark on all exogenous indicators and averages the errors
+          over the repetitions. seminr’s predict_pls predicts from the exogenous constructs
+          (predict_EA) or from each construct’s direct antecedents (predict_DA); seminr averages the
+          predictions over the repetitions before computing the errors, and its linear benchmark
+          regresses each endogenous construct’s items on the items of the same predictors as the PLS
+          predictions.
         </div>
       </div>
     </fieldset>

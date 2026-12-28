@@ -36,8 +36,15 @@ describe('the bars at the top of the canvas', () => {
   it('are rendered inside the container', () => {
     const top = canvas.slice(canvas.indexOf('className="canvas-top"'));
     const block = top.slice(0, top.indexOf('<svg'));
-    for (const part of ['<ModelVersionBadge />', '<ToolDock', 'tool-hint', '<ProcessBar']) {
+    for (const part of ['<ToolDock', 'tool-hint', '<ProcessBar']) {
       expect(block, part).toContain(part);
     }
+  });
+
+  it('leave the version badge to the bottom-left corner, so the tools keep their rows', () => {
+    const corner = canvas.slice(canvas.indexOf('className="canvas-bottom-left"'));
+    expect(corner.slice(0, corner.indexOf('</div>'))).toContain('<ModelVersionBadge />');
+    const top = canvas.slice(canvas.indexOf('className="canvas-top"'));
+    expect(top.slice(0, top.indexOf('<svg'))).not.toContain('<ModelVersionBadge />');
   });
 });

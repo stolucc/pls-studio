@@ -448,13 +448,14 @@ export function EsemEditor() {
               setEsem(v === 0.001 ? rest : { ...rest, epsilon: v });
             }}
           >
-            <option value="0.001">0.001 (lavaan’s default; Mplus with three factors)</option>
+            <option value="0.001">0.001 (default; Mplus, three factors)</option>
             <option value="0.0001">0.0001 (Mplus with two factors)</option>
             <option value="0.01">0.01 (Mplus with four or more factors)</option>
           </select>
           <div className="hint">
-            The small constant that keeps geomin’s criterion smooth; it changes the rotated
-            loadings, and with them the factor correlations and the paths of rotated factors.
+            The small constant that keeps geomin’s criterion smooth (lavaan’s default 0.001; Mplus
+            picks it by the number of factors); it changes the rotated loadings, and with them the
+            factor correlations and the paths of rotated factors.
           </div>
         </div>
       )}
@@ -781,12 +782,8 @@ export function StrataEditor() {
             disabled={readOnly}
             onChange={(e) => setStrataSandwich(e.target.value === 'sandwich')}
           >
-            <option value="design">
-              Design-based moments (default; survey package, as lavaan.survey)
-            </option>
-            <option value="sandwich">
-              The sandwich over the strata (MLR; Mplus TYPE = COMPLEX)
-            </option>
+            <option value="design">Design-based moments (default)</option>
+            <option value="sandwich">Sandwich over the strata (MLR)</option>
           </select>
         </>
       )}
@@ -805,16 +802,15 @@ export function StrataEditor() {
             disabled={readOnly}
             onChange={(e) => setDesignBased(e.target.value === 'design')}
           >
-            <option value="lavaan">
-              lavaan’s cluster = and sampling.weights (default; Mplus TYPE = COMPLEX)
-            </option>
-            <option value="design">Design-based moments (survey package, as lavaan.survey)</option>
+            <option value="lavaan">lavaan’s cluster and weights (default)</option>
+            <option value="design">Design-based moments (lavaan.survey)</option>
           </select>
           <div className="hint" style={{ marginTop: 6 }}>
-            Both give the same estimates. The default takes the sandwich over the clusters (MLR’s
-            scaled test); the design-based fit takes the covariance of the design-based means and
-            covariances, with a Satorra–Bentler scaled test, as in Oberski’s (2014) LISS and stream
-            examples. The standard errors and the test differ a little.
+            Both give the same estimates. The default, lavaan’s cluster = and sampling.weights (as
+            Mplus TYPE = COMPLEX), takes the sandwich over the clusters (MLR’s scaled test); the
+            design-based fit (the survey package, as lavaan.survey) takes the covariance of the
+            design-based means and covariances, with a Satorra–Bentler scaled test, as in Oberski’s
+            (2014) LISS and stream examples. The standard errors and the test differ a little.
           </div>
         </>
       )}
@@ -834,11 +830,11 @@ export function StrataEditor() {
               })
             }
           >
-            <option value="taylor">Taylor linearisation (lavaan.survey default)</option>
+            <option value="taylor">Taylor linearisation (default)</option>
             <option value="jackknife">
               {model.strata
-                ? 'Stratified jackknife (survey JKn replicates)'
-                : 'Delete-one-cluster jackknife (survey JK1 replicates)'}
+                ? 'Stratified jackknife (survey JKn)'
+                : 'Delete-one-cluster jackknife (JK1)'}
             </option>
           </select>
           <div className="hint" style={{ marginTop: 8 }}>
@@ -855,8 +851,8 @@ export function StrataEditor() {
               })
             }
           >
-            <option value="ml">ML, design-based standard errors (default)</option>
-            <option value="wls">WLS, weights the inverse of the design’s Gamma</option>
+            <option value="ml">ML, design-based SEs (default)</option>
+            <option value="wls">WLS, weighted by the design’s Gamma</option>
           </select>
           <div className="hint" style={{ marginTop: 8 }}>
             Gamma (covariance of the sample moments)
@@ -876,9 +872,10 @@ export function StrataEditor() {
             <option value="yuan-bentler">Smoothed by the model (Yuan &amp; Bentler)</option>
           </select>
           <div className="hint" style={{ marginTop: 6 }}>
-            Oberski (2014, Table 3) compares these: Taylor and the jackknife agree closely; WLS with
-            the design’s Gamma can be unstable (in his example it even flips the sign of a factor
-            covariance), and the Yuan–Bentler smoothing brings it back towards ML.
+            Taylor linearisation is lavaan.survey’s default; WLS weights by the inverse of the
+            design’s Gamma. Oberski (2014, Table 3) compares these: Taylor and the jackknife agree
+            closely; WLS with the design’s Gamma can be unstable (in his example it even flips the
+            sign of a factor covariance), and the Yuan–Bentler smoothing brings it back towards ML.
           </div>
         </>
       )}
