@@ -869,7 +869,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'The classic Mx answers that OpenMx’s demos hold (BMI: −2 log L, A, C, E and the mean; height and BMI: −2 log L and the standardised Cholesky paths), and every model, nested model and likelihood-based interval against OpenMx in desktop R (scripts/validation/twin_ace.R).',
   },
   lsem: ex('sirt-lsem01-age'),
-  dmacs: ex('lavaan-hs-dmacs'),
+  dmacs: {
+    examples: ['lavaan-hs-dmacs'],
+    features: ['rengine/laiDmacs'],
+  },
   guidedinvariance: {},
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',

@@ -2424,6 +2424,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  dmacs: {
+    verified: [
+      {
+        citation:
+          'Lai, pinsearch vignette “Confidence Intervals for dMACS” (CRAN, pinsearch 0.1.7): Holzinger & Swineford’s three factors by school under strict invariance with the intercepts of x3 and x7 freed: χ² 147.260 on 67 df and dMACS 0.4866004 (x3) and 0.4161171 (x7), an implementation independent of the app’s. pinsearch’s pooled SD divides by N where Nye & Drasgow’s equation 3 (the app’s) divides by N − 2; the test converts by √(N/(N − 2)) and matches to 2·10⁻⁶',
+        test: 'src/rengine/laiDmacs.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

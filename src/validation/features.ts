@@ -1147,6 +1147,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/laiDmacs': {
+    title:
+      'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Lai, M. H. C. Confidence Intervals for dMACS, vignette of the R package pinsearch (version 0.1.7, CRAN)',
+        url: 'https://cran.r-project.org/web/packages/pinsearch/vignettes/dmacs-ci.html',
+      },
+    ],
+  },
   'rengine/kline2011': {
     title:
       'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282), the correlation residuals of Roth et al.’s path model (Table 8.3, EQS) and its chi-square differences for six added paths (Table 8.4), also through the specification search',
