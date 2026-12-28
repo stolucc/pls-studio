@@ -8,11 +8,16 @@ import type { FigureInput } from '../../figure/render';
 import { buildFigureInput } from '../../figure/build';
 import { canvasLabelSize, placeFigureLabels } from '../../figure/labels';
 import { setFigureSource } from '../../figure/source';
-import { constantDrawn, impliedIntercepts, type ModelState } from '../../model/project';
+import {
+  constantDrawn,
+  impliedIntercepts,
+  labelFormulas,
+  type ModelState,
+} from '../../model/project';
 import { validateModel } from '../../model/validate';
 import type { PlacedModel } from '../../placement';
 import { useStore, type Results, type Selection, type Tool } from '../../store';
-import { indicatorLabels } from '../../diagramLabels';
+import { indicatorLabels, withFormulas } from '../../diagramLabels';
 import type { ConstantFlowNode } from '../ConstantNode';
 import type { ConstructFlowNode } from '../ConstructNode';
 import { copulaEstimate } from '../CopulaLayer';
@@ -74,6 +79,8 @@ export function useFlowGraph({
   );
 
   const constantShown = constantDrawn(model, showIntercepts);
+  // (loading labels a constraint sets: their formulas are drawn on the arrows)
+  const loadingFormulas = useMemo(() => labelFormulas(model), [model]);
   const nodes: FlowNode[] = useMemo(
     () => [
       ...(model.constant && constantShown
@@ -105,12 +112,17 @@ export function useFlowGraph({
       ),
       ...placed.constructs.map((c): ConstructFlowNode => {
         const geom = constructGeometry(c);
-        const labels = indicatorLabels(
+        const labels = withFormulas(
+          indicatorLabels(
+            c,
+            method,
+            display,
+            model.esem?.blocks.some((b) => b.constructs.includes(c.id)),
+            (v) => formatEstimate(settings.figure, v),
+          ),
           c,
           method,
-          display,
-          model.esem?.blocks.some((b) => b.constructs.includes(c.id)),
-          (v) => formatEstimate(settings.figure, v),
+          loadingFormulas,
         );
         const w = geom.bounds.w;
         const h = geom.bounds.h;
@@ -155,6 +167,7 @@ export function useFlowGraph({
       method,
       picked,
       settings.figure,
+      loadingFormulas,
     ],
   );
 
@@ -223,6 +236,8 @@ export function useFlowGraph({
           ];
         })
       : [];
+    // (a label a constraint sets, label == expression: the expression on hover, as path diagrams write it)
+    const formulas = labelFormulas(model);
     const drawn: FlowEdge[] = model.paths.map(
       (p): PathFlowEdge => ({
         id: p.id,
@@ -240,6 +255,9 @@ export function useFlowGraph({
           curved: p.curved,
           ...(method === 'cbsem' && p.fixed !== undefined ? { fixed: p.fixed } : {}),
           ...(method === 'cbsem' && p.fixed === undefined && p.label ? { label: p.label } : {}),
+          ...(method === 'cbsem' && p.fixed === undefined && p.label && formulas.has(p.label)
+            ? { formula: formulas.get(p.label) }
+            : {}),
           ...(method === 'cbsem' && p.optional ? { optional: true } : {}),
         },
       }),

@@ -484,7 +484,8 @@ export function compositesBlocked(ctx: AnalysisCtx): string | null {
     m.correlations?.some((c) => c.zero || endogenous.has(c.a) || endogenous.has(c.b)) &&
       'covariances',
     m.paths.some((p) => p.fixed !== undefined || p.label) && 'fixed or labelled paths',
-    (m.defined?.length || m.inequalities?.trim()) && 'defined parameters or constraints',
+    (m.defined?.length || m.inequalities?.trim() || m.newParameters?.length) &&
+      'defined parameters or constraints',
     (m.copulas?.length || m.threeWay?.length) && 'copulas or three-way interactions',
     (m.means?.length || m.parameters?.length || m.indicatorPaths?.length) &&
       'means or other parameters',

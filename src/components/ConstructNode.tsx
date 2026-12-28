@@ -13,6 +13,7 @@ import type { PlacedConstruct } from '../placement';
 import { formatEstimate, semplotEdge } from '../figure/style';
 import { useStore, type Tool } from '../store';
 import { readDraggedVars, VARS_MIME } from './dnd';
+import { fittedText, labelRoom, labelWidth } from '../diagramLabels';
 
 /** fixed: the marker loading, fixed to 1 for identification (CB-SEM). */
 // Stable fallback: a selector returning a fresh [] would re-render forever.
@@ -52,6 +53,10 @@ export interface IndicatorLabel {
   text: string;
   level: 'ok' | 'mid' | 'low';
   fixed?: boolean;
+  /** A loading label a constraint sets: "L1 = formula", shown on hover (diagramLabels.withFormulas). */
+  formula?: string;
+  /** The label's name (L1), drawn instead of a formula too long for its arrow. */
+  name?: string;
 }
 
 export type ConstructNodeData = {
@@ -164,7 +169,9 @@ function ConstructNodeImpl({ data, selected }: NodeProps<ConstructFlowNode>) {
         <g transform={`translate(${cx} ${cy})`}>
           {!(observedInCpa && c.indicators.length === 1) &&
             geom.indicators.map((ind) => {
-              const label = labels?.[c.indicators.indexOf(ind.name)];
+              const index = c.indicators.indexOf(ind.name);
+              const label = labels?.[index];
+              const shown = label ? fittedText(label, labelRoom(geom.indicators, index)) : '';
               // Amos notation: the number beside the arrow, not on it.
               const off = amos
                 ? besideLine(ind.ex, ind.ey, ind.ax, ind.ay, 9, 5)
@@ -235,7 +242,8 @@ function ConstructNodeImpl({ data, selected }: NodeProps<ConstructFlowNode>) {
                   )}
                   {label && (
                     <g className={label.fixed ? 'fixed' : undefined}>
-                      {label.fixed && (
+                      {label.formula && <title>{`${label.formula} (constraint)`}</title>}
+                      {label.fixed && !label.formula && (
                         <title>
                           Fixed loading: held at its value, not estimated (the first indicator’s 1
                           sets the factor’s scale). Right-click to change it. A standardised value
@@ -244,9 +252,9 @@ function ConstructNodeImpl({ data, selected }: NodeProps<ConstructFlowNode>) {
                       )}
                       <rect
                         className="ilabel-bg"
-                        x={mx - 19}
+                        x={mx - labelWidth(shown) / 2}
                         y={my - 8}
-                        width={38}
+                        width={labelWidth(shown)}
                         height={15}
                         rx={7.5}
                       />
@@ -257,7 +265,7 @@ function ConstructNodeImpl({ data, selected }: NodeProps<ConstructFlowNode>) {
                         textAnchor="middle"
                         style={edge ? { fill: edge.color } : undefined}
                       >
-                        {label.text}
+                        {shown}
                       </text>
                     </g>
                   )}

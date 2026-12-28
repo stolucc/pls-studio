@@ -14,6 +14,14 @@ ps_adm_spectrum <- function(m, what, nm) {
   if (!is.matrix(m) || nrow(m) == 0) {
     return(NULL)
   }
+  # (a factor carrying a new parameter, its variance 0 by design, is left out)
+  if (!is.null(rownames(m))) {
+    keep <- !ps_is_new_carrier(rownames(m))
+    m <- m[keep, keep, drop = FALSE]
+    if (nrow(m) == 0) {
+      return(NULL)
+    }
+  }
   names_m <- rownames(m)
   if (any(!is.finite(m))) {
     return(list(matrix = what, size = nrow(m), finite = FALSE))
@@ -120,6 +128,12 @@ ps_cb_admissibility <- function(fit, back, labels) {
   rhs <- ifelse(free$op %in% c("~1", "|"), free$rhs, nm(free$rhs))
   op <- ifelse(free$op == "~1", "~ 1", free$op)
   vcov_names <- paste0(nm(free$lhs), " ", op, " ", ifelse(free$op == "~1", "", rhs), group_label)
+  # (a new parameter by its name: lavaan carries it as a loading of a factor with variance 0)
+  carried <- ps_is_new_carrier(free$lhs)
+  if (any(carried)) {
+    groups_of <- rep_len(group_label, length(carried))
+    vcov_names[carried] <- paste0(free$label[carried], " (new parameter)", groups_of[carried])
+  }
   list(
     blocks = blocks,
     vcovNames = I(trimws(gsub(" +", " ", vcov_names))),

@@ -66,3 +66,46 @@ it('puts the implied main effects in the figure exactly when they are shown', ()
   expect(implied).toBe(0);
   act(() => root.unmount());
 });
+
+// A labelled path whose label a constraint sets (b == 2*a) carries the expression, shown on hover as path diagrams
+// write a constrained path (Grimm, Ram & Estabrook 2017, Figure 18.1: γ·exp(γ·t)).
+let formula: string | undefined;
+function FormulaProbe({ m }: { m: ModelState }) {
+  const settings = useStore((s) => s.settings);
+  const estimates = useEstimateLabels(m, settings.method, settings.estimator, null, false, false);
+  const { edges } = useFlowGraph({
+    model: m,
+    placed: placeModel(m, false),
+    selection: useStore.getState().selection,
+    tool: 'select',
+    picked: null,
+    implied: [],
+    showImplied: false,
+    showErrors: false,
+    showIntercepts: false,
+    unstd: false,
+    results: null,
+    estimates,
+  });
+  formula = (edges.find((e) => e.id === 'p')?.data as { formula?: string } | undefined)?.formula;
+  return null;
+}
+
+it('gives a labelled path the expression its constraint sets (CB-SEM)', () => {
+  const m: ModelState = {
+    constructs: [C('X', 0), C('Y', 500)],
+    paths: [{ id: 'p', from: 'X', to: 'Y', label: 'b' }],
+    moderations: [],
+    inequalities: 'b == 2*a',
+  };
+  useStore.setState({
+    model: m,
+    settings: { ...useStore.getState().settings, method: 'cbsem' },
+  } as never);
+  const root = createRoot(document.createElement('div'));
+  act(() => root.render(<FormulaProbe m={m} />));
+  expect(formula).toBe('2*a');
+  act(() => root.render(<FormulaProbe m={{ ...m, inequalities: 'b > 0' }} />));
+  expect(formula).toBeUndefined();
+  act(() => root.unmount());
+});

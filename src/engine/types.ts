@@ -335,6 +335,11 @@ export interface ModelSpec {
   indicatorPaths?: { from: string; to: string; fixed?: number; label?: string }[];
   /** CB-SEM (lavaan): equality constraints "left == right" on labels and defined parameters (R syntax printed from parsed expressions). */
   equalities?: string[];
+  /**
+   * CB-SEM (lavaan): parameters that appear only in constraints (Mplus MODEL CONSTRAINT: NEW), each with an optional
+   * starting value; lavaan carries each as the loading of a factor with variance 0 (no effect on the fit).
+   */
+  newParameters?: { name: string; start?: number }[];
 }
 
 /** Column-oriented numeric data; NaN marks a missing value. */

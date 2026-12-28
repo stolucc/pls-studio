@@ -2,9 +2,11 @@ import { useState } from 'react';
 import {
   endogenousIds,
   labelUses,
+  labelFormulas,
   newId,
   type DefinedParameter,
   type ModelState,
+  type NewParameter,
   type ParameterTerm,
   type WaldTest,
 } from '../model/project';
@@ -71,6 +73,7 @@ export function ConstraintsEditor() {
   const model = useStore((s) => s.model);
   const readOnly = useStore((s) => s.cloud?.role === 'viewer');
   const setDefined = useStore((s) => s.setDefined);
+  const setNewParameters = useStore((s) => s.setNewParameters);
   const setWaldTests = useStore((s) => s.setWaldTests);
   const setInequalities = useStore((s) => s.setInequalities);
   const setPositiveVariances = useStore((s) => s.setPositiveVariances);
@@ -78,9 +81,18 @@ export function ConstraintsEditor() {
   const held = model.parameters ?? [];
   const labels = [...labelUses(model)];
   const defined = model.defined ?? [];
+  const news = model.newParameters ?? [];
+  const formulas = labelFormulas(model);
   const tests = model.waldTests ?? [];
   const patchDefined = (i: number, p: Partial<DefinedParameter>) =>
     setDefined(defined.map((d, k) => (k === i ? { ...d, ...p } : d)));
+  const patchNew = (i: number, next: NewParameter) =>
+    setNewParameters(news.map((q, k) => (k === i ? next : q)));
+  const withStart = (q: NewParameter, text: string): NewParameter => {
+    const { start: _s, ...rest } = q;
+    const x = Number(text.trim());
+    return text.trim() !== '' && Number.isFinite(x) ? { ...rest, start: x } : rest;
+  };
   const patchTest = (i: number, p: Partial<WaldTest>) =>
     setWaldTests(tests.map((t, k) => (k === i ? { ...t, ...p } : t)));
   return (
@@ -99,6 +111,7 @@ export function ConstraintsEditor() {
               <span className="hint">
                 {uses.join(', ')}
                 {uses.length > 1 ? ' (constrained equal)' : ''}
+                {formulas.has(l) ? ` = ${formulas.get(l)}` : ''}
               </span>
             </div>
           ))}
@@ -129,6 +142,50 @@ export function ConstraintsEditor() {
             </div>
           ))
         )}
+      </div>
+      <div className="field">
+        <label>New parameters</label>
+        {news.map((q, i) => (
+          <div className="def-row" key={q.id}>
+            <Field
+              value={q.name}
+              placeholder="gamma"
+              mono
+              onCommit={(v) => patchNew(i, { ...q, name: v.trim() })}
+            />
+            <span className="muted">start</span>
+            <Field
+              value={q.start === undefined ? '' : String(q.start)}
+              placeholder="lavaan's"
+              mono
+              onCommit={(v) => patchNew(i, withStart(q, v))}
+            />
+            {!readOnly && (
+              <button
+                className="btn icon ghost sm"
+                aria-label={`Remove new parameter ${q.name}`}
+                onClick={() => setNewParameters(news.filter((_, k) => k !== i))}
+              >
+                <IconX size={13} />
+              </button>
+            )}
+          </div>
+        ))}
+        {!readOnly && (
+          <button
+            className="btn sm"
+            onClick={() =>
+              setNewParameters([...news, { id: newId('n'), name: `new${news.length + 1}` }])
+            }
+          >
+            Add new parameter
+          </button>
+        )}
+        <div className="hint">
+          Parameters used only in constraints (Mplus MODEL CONSTRAINT: NEW), e.g. gamma in L1 ==
+          gamma*exp(gamma*1) for a nonlinear growth model. Each needs an == constraint below; a
+          starting value near the answer helps nonlinear constraints converge.
+        </div>
       </div>
       <div className="field">
         <label>Defined parameters</label>
@@ -233,9 +290,10 @@ export function ConstraintsEditor() {
           onCommit={(v) => setInequalities(v)}
         />
         <div className="hint">
-          One per line (left &gt; right, left &lt; right, or left == right), on labels and defined
-          parameters; lavaan estimates under them. A parameter on its bound has no standard error,
-          and χ² tests that involve active bounds are not standard.
+          One per line (left &gt; right, left &lt; right, or left == right), on labels, new and
+          defined parameters, with + − * / ^, parentheses and exp(), log(), sqrt(); lavaan estimates
+          under them. A parameter on its bound has no standard error, and χ² tests that involve
+          active bounds are not standard.
         </div>
         <label className="check" style={{ marginTop: 8 }}>
           <input

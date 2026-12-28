@@ -310,6 +310,25 @@ describe('Mplus input out', () => {
     names: ['x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'ageyr', 'my var'],
     cols: Array.from({ length: 8 }, (_, k) => Float64Array.from([k, k === 2 ? NaN : k + 1])),
   };
+  it('writes new parameters with their starting values and the constraints in Mplus syntax (=, **, EXP)', () => {
+    const m = {
+      ...model,
+      newParameters: [{ id: 'n1', name: 'gamma', start: -2 }],
+      inequalities: 'a == -gamma*exp(gamma*0.25) + b^2\nb > 0',
+    };
+    const { inp, warnings } = toMplus(m, { ...DEFAULT_SETTINGS, method: 'cbsem' }, null, null, 'p');
+    expect(inp).toContain(
+      [
+        'MODEL CONSTRAINT:',
+        '  NEW(gamma*-2 ind);',
+        '  ind = (a * b);',
+        '  a = (((-gamma) * exp((gamma * 0.25))) + (b ** 2));',
+        '  b > 0;',
+      ].join('\n'),
+    );
+    expect(warnings).toEqual([]);
+  });
+
   it('writes the standard errors’ information under ML: the choice, or lavaan’s default where Mplus’s differs', () => {
     const ml = (missing: 'casewise' | 'fiml', information?: 'observed' | 'expected') =>
       toMplus(
@@ -351,7 +370,7 @@ describe('Mplus input out', () => {
     expect(inp).toContain('[x4@0];');
     expect(inp).toContain('[visual];');
     expect(inp).toContain('[x1@0];');
-    expect(inp).toContain('MODEL CONSTRAINT:\n  NEW(ind);\n  ind = a*b;');
+    expect(inp).toContain('MODEL CONSTRAINT:\n  NEW(ind);\n  ind = (a * b);');
     expect(inp).toContain('OUTPUT: STANDARDIZED;');
     expect(dat).toBe('0 1 2 3 4 5 6 7\n1 2 -999 4 5 6 7 8');
     expect(warnings).toEqual([]);
@@ -574,10 +593,16 @@ describe('factors scaled by their variance, and direct effects on indicators (Mp
     expect(
       issues({}, { ...model, multigroup: { column: 'g', invariance: 'configural', free: [] } }),
     ).toMatch(/effects coding is available for a model without groups/);
-    // Not effects coding: the constraint sums to another number, or a label is used elsewhere; kept as written.
+    // Not effects coding: the constraint sums to another number, or a label is used elsewhere; kept as written. The
+    // constraint sets the first loading's label, and with it the scale: the first loading stays free (markerFree).
     const other = parseLavaanSyntax('f =~ NA*y1 + a*y1 + b*y2 + c*y3\na == 2 - b - c');
     expect(other.model.constructs[0].scaling).toBeUndefined();
-    expect(other.warnings).toEqual([expect.stringMatching(/free first loading/)]);
+    expect(other.model.constructs[0].markerFree).toBe(true);
+    expect(other.warnings).toEqual([]);
+    // (an equality of two loadings sets no scale: the first indicator stays the marker, with the warning)
+    const equal = parseLavaanSyntax('f =~ NA*y1 + a*y1 + b*y2 + y3\na == b');
+    expect(equal.model.constructs[0].markerFree).toBeUndefined();
+    expect(equal.warnings).toEqual([expect.stringMatching(/free first loading/)]);
     const reused = parseLavaanSyntax('f =~ NA*y1 + a*y1 + b*y2 + c*y3\na == 3 - b - c\nab := a*b');
     expect(reused.model.constructs[0].scaling).toBeUndefined();
   });

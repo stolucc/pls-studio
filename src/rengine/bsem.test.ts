@@ -263,8 +263,10 @@ describe('the card’s Bayesian options (Mplus’s priors, MODEL PRIORS, approxi
     expect(bsemAnalysis.blocked({ ...opts, loop: { ...loop, expr: 'la2*q' } }, lctx)).toMatch(
       /q is not a label/,
     );
-    expect(bsemAnalysis.blocked({ ...opts, loop: { ...loop, expr: 'exp(la2)' } }, lctx)).toMatch(
-      /Functions/,
+    // exp(), log() and sqrt() are allowed; any other function name is refused.
+    expect(bsemAnalysis.blocked({ ...opts, loop: { ...loop, expr: 'exp(la2)' } }, lctx)).toBeNull();
+    expect(bsemAnalysis.blocked({ ...opts, loop: { ...loop, expr: 'abs(la2)' } }, lctx)).toMatch(
+      /is not allowed: the functions are exp\(\), log\(\) and sqrt\(\)/,
     );
     expect(bsemAnalysis.blocked({ ...opts, loop: { ...loop, by: 0.001 } }, lctx)).toMatch(
       /1,000 steps/,

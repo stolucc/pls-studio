@@ -1,13 +1,22 @@
 // Arithmetic over parameter labels, for defined parameters (lavaan's :=) and
-// Wald-test constraints (==). A strict grammar: names, numbers, + - * / ^ and
-// parentheses, nothing else (no function calls, strings or assignments). The
-// text sent to R is printed from the parsed tree, never passed through.
+// Wald-test constraints (==). A strict grammar: names, numbers, + - * / ^,
+// parentheses and the one-argument functions exp, log and sqrt (nonlinear
+// constraints such as L1 == gamma*exp(gamma*1)); no other calls, strings or
+// assignments. The text sent to R is printed from the parsed tree, never passed
+// through.
 
 export type Expr =
   | { t: 'num'; v: number }
   | { t: 'name'; v: string }
   | { t: 'neg'; e: Expr }
-  | { t: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Expr; b: Expr };
+  | { t: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Expr; b: Expr }
+  | { t: 'call'; f: ExprFunction; e: Expr };
+
+/** The functions an expression may call, each with one argument (R and Mplus both have them). */
+export const EXPR_FUNCTIONS = ['exp', 'log', 'sqrt'] as const;
+export type ExprFunction = (typeof EXPR_FUNCTIONS)[number];
+const isFunction = (v: string): v is ExprFunction =>
+  (EXPR_FUNCTIONS as readonly string[]).includes(v);
 
 /** A label or a defined parameter's name: a letter, then letters, digits or underscores. */
 export const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,30}$/;
@@ -68,7 +77,7 @@ function tokens(src: string): Tok[] {
       continue;
     }
     throw new Error(
-      `Unexpected “${ch}”: use parameter labels, numbers, + − * / ^ and parentheses.`,
+      `Unexpected “${ch}”: use parameter labels, numbers, + − * / ^, parentheses and exp(), log() or sqrt().`,
     );
   }
   return out;
@@ -121,10 +130,17 @@ export function parseExpr(src: string): Expr {
     if (!tk) throw new Error('The expression ends too early.');
     if (tk.k === 'num') return { t: 'num', v: tk.v };
     if (tk.k === 'name') {
-      if (isOp('('))
-        throw new Error(
-          `Functions such as “${tk.v}(…)” are not allowed; use labels, numbers and arithmetic.`,
-        );
+      if (isOp('(')) {
+        if (!isFunction(tk.v))
+          throw new Error(
+            `“${tk.v}(…)” is not allowed: the functions are exp(), log() and sqrt(); otherwise use labels, numbers and arithmetic.`,
+          );
+        p++;
+        const e = expr();
+        if (!isOp(')')) throw new Error(`A “)” is missing after ${tk.v}(…; it takes one argument.`);
+        p++;
+        return { t: 'call', f: tk.v, e };
+      }
       return { t: 'name', v: tk.v };
     }
     if (tk.v === '(') {
@@ -146,7 +162,7 @@ export function namesIn(e: Expr): string[] {
   const out = new Set<string>();
   const walk = (x: Expr) => {
     if (x.t === 'name') out.add(x.v);
-    else if (x.t === 'neg') walk(x.e);
+    else if (x.t === 'neg' || x.t === 'call') walk(x.e);
     else if (x.t === 'bin') {
       walk(x.a);
       walk(x.b);
@@ -167,6 +183,24 @@ export function exprToR(e: Expr): string {
       return `(-${exprToR(e.e)})`;
     case 'bin':
       return `(${exprToR(e.a)} ${e.op} ${exprToR(e.b)})`;
+    case 'call':
+      return `${e.f}(${exprToR(e.e)})`;
+  }
+}
+
+/** The expression as Mplus MODEL CONSTRAINT syntax (** for powers; EXP, LOG and SQRT as in R), fully parenthesised. */
+export function exprToMplus(e: Expr): string {
+  switch (e.t) {
+    case 'num':
+      return Number.isFinite(e.v) ? String(e.v) : '0';
+    case 'name':
+      return e.v;
+    case 'neg':
+      return `(-${exprToMplus(e.e)})`;
+    case 'bin':
+      return `(${exprToMplus(e.a)} ${e.op === '^' ? '**' : e.op} ${exprToMplus(e.b)})`;
+    case 'call':
+      return `${e.f}(${exprToMplus(e.e)})`;
   }
 }
 

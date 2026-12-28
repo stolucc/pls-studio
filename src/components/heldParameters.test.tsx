@@ -37,6 +37,36 @@ describe('held and labelled parameters in the panels', () => {
     unmount();
   });
 
+  it('add, name, start and remove a new parameter (Mplus NEW); show the formula a constraint gives a label', () => {
+    useStore.setState({ model: emptyModel(), past: [], future: [] });
+    s().addConstruct(0, 0, ['y1', 'y2', 'y3']);
+    const c = s().model.constructs[0];
+    s().setLabel({ kind: 'loading', construct: c.id, indicator: 'y2' }, 'L2');
+    s().setInequalities('L2 == gamma*exp(gamma*2)');
+    const { host, unmount } = mount(<ConstraintsEditor />);
+    expect(host.textContent).toContain('= gamma*exp(gamma*2)');
+    const add = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Add new parameter',
+    )!;
+    act(() => add.click());
+    expect(s().model.newParameters).toEqual([{ id: expect.any(String), name: 'new1' }]);
+    s().setNewParameters([{ ...s().model.newParameters![0], name: 'gamma', start: -2 }]);
+    unmount();
+    const again = mount(<ConstraintsEditor />);
+    const inputs = [...again.host.querySelectorAll('input')].map((i) => i.value);
+    expect(inputs).toContain('gamma');
+    expect(inputs).toContain('-2');
+    act(() =>
+      (
+        again.host.querySelector(
+          'button[aria-label="Remove new parameter gamma"]',
+        ) as HTMLButtonElement
+      ).click(),
+    );
+    expect(s().model.newParameters).toBeUndefined();
+    again.unmount();
+  });
+
   it('offer Mplus’s free ordinal scales across groups with ordinal indicators and equal thresholds', () => {
     const col = (f: (i: number) => number) => Float64Array.from({ length: 60 }, (_, i) => f(i));
     useStore.setState({

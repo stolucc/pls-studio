@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { covarianceLayout } from '../components/CovarianceLayer';
 import {
+  constraintErrors,
   correlationEndError,
   correlationPairError,
   createsCycle,
@@ -8,6 +9,7 @@ import {
   exogenousPairs,
   impliedCorrelations,
   impliedIntercepts,
+  labelFormulas,
   type Construct,
   type ModelState,
   parseProject,
@@ -2778,5 +2780,52 @@ describe('growth syntax and multiple imputation by Bayesian normal regression (M
           i.message.includes('Bayesian normal-regression imputation is available for CB-SEM'),
       ),
     ).toBe(true);
+  });
+});
+
+describe('new parameters (Mplus NEW) and constraints that set labels', () => {
+  const labelled: ModelState = {
+    ...base,
+    constructs: [
+      { ...C('A', 'Alpha', ['a1', 'a2']), loadingLabels: { a2: 'L2' } },
+      C('B', 'Beta', ['b1']),
+    ],
+  };
+  it('check the name, the starting value and that an == constraint determines each', () => {
+    const ok = {
+      ...labelled,
+      newParameters: [{ id: 'n', name: 'gamma', start: -2 }],
+      inequalities: 'L2 == gamma*exp(gamma*2)',
+    };
+    expect(constraintErrors(ok)).toEqual([]);
+    expect(toSpec(ok).newParameters).toEqual([{ name: 'gamma', start: -2 }]);
+    expect(toSpec(ok).equalities).toEqual(['L2 == (gamma * exp((gamma * 2)))']);
+    expect(constraintErrors({ ...ok, inequalities: 'L2 > gamma' }).join(' ')).toMatch(
+      /“gamma” is in no == constraint/,
+    );
+    expect(constraintErrors({ ...ok, newParameters: [{ id: 'n', name: 'L2' }] }).join(' ')).toMatch(
+      /name of a label/,
+    );
+    expect(
+      constraintErrors({ ...ok, newParameters: [{ id: 'n', name: 'Alpha' }] }).join(' '),
+    ).toMatch(/name of a label, construct or variable/);
+    expect(constraintErrors({ ...ok, newParameters: [{ id: 'n', name: '1g' }] }).join(' ')).toMatch(
+      /not a valid name/,
+    );
+    // (without the new parameter the constraint names an unknown parameter)
+    expect(constraintErrors({ ...ok, newParameters: undefined }).join(' ')).toMatch(
+      /gamma is not a label, new parameter or defined parameter/,
+    );
+    // (an invalid file's starting value is dropped on load; saved and loaded, the parameter is kept)
+    expect(
+      parseProject(serializeProject(ok, DEFAULT_SETTINGS, null, null)).model.newParameters,
+    ).toEqual([{ id: 'n', name: 'gamma', start: -2 }]);
+  });
+
+  it('give the expression a constraint sets a label to (label alone on one side)', () => {
+    const m = { ...labelled, inequalities: 'L2 == 2 - x\nL2 > 0' };
+    expect([...labelFormulas(m)]).toEqual([['L2', '2 - x']]);
+    expect([...labelFormulas({ ...labelled, inequalities: '2*x == L2' })]).toEqual([['L2', '2*x']]);
+    expect(labelFormulas({ ...labelled, inequalities: 'L2 + x == 1' }).size).toBe(0);
   });
 });

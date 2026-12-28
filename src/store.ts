@@ -32,6 +32,7 @@ import {
   type Path,
   type DataInfo,
   type DefinedParameter,
+  type NewParameter,
   type ModelState,
   type ParameterTerm,
   type Settings,
@@ -210,6 +211,8 @@ export interface State {
     label: string | null,
   ) => void;
   setDefined: (defined: DefinedParameter[]) => void;
+  /** CB-SEM: parameters used only in constraints (Mplus NEW). */
+  setNewParameters: (parameters: NewParameter[]) => void;
   setWaldTests: (tests: WaldTest[]) => void;
   setInequalities: (text: string) => void;
   setPositiveVariances: (on: boolean) => void;
@@ -1105,6 +1108,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         const { defined: _d, ...rest } = m;
         return defined.length ? { ...rest, defined } : rest;
+      }),
+    setNewParameters: (parameters) =>
+      get().commit((m) => {
+        const { newParameters: _n, ...rest } = m;
+        return parameters.length ? { ...rest, newParameters: parameters } : rest;
       }),
     setWaldTests: (tests) =>
       get().commit((m) => {

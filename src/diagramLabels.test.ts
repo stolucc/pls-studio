@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { indicatorLabels, type LabelSource } from './diagramLabels';
+import {
+  FORMULA_MAX,
+  fittedText,
+  formulaText,
+  indicatorLabels,
+  labelRoom,
+  withFormulas,
+  type LabelSource,
+} from './diagramLabels';
 
 const factor = { indicators: ['x1', 'x2', 'x3'], type: 'factor' as const };
 
@@ -38,5 +46,82 @@ describe('indicator labels', () => {
       ['0.350', 'low', false],
       ['0.600', 'mid', false],
     ]);
+  });
+});
+
+describe('loading labels a constraint sets', () => {
+  // b3's loadings in the Jenss-Bayley model: L2 is set by a formula, L3 by nothing.
+  const b3 = {
+    indicators: ['h1', 'h2', 'h3'],
+    loadingLabels: { h2: 'L2', h3: 'L3' },
+  };
+  const formulas = new Map([['L2', '-gamma * exp(gamma*2)  + 1']]);
+
+  it('draws the formula on the arrow when there is no estimate', () => {
+    const before = [{ text: '1', level: 'ok' as const, fixed: true }, null, null];
+    expect(withFormulas(before, b3, 'cbsem', formulas)).toEqual([
+      { text: '1', level: 'ok', fixed: true },
+      {
+        text: '-gamma·exp(gamma·2) + 1',
+        level: 'ok',
+        formula: 'L2 = -gamma * exp(gamma*2) + 1',
+        name: 'L2',
+      },
+      null,
+    ]);
+    // (no labels at all yet: the formula still appears)
+    expect(withFormulas(null, b3, 'cbsem', formulas)?.[1]?.text).toBe('-gamma·exp(gamma·2) + 1');
+  });
+
+  it('keeps the estimate on the arrow and puts the formula on hover', () => {
+    const est = [
+      null,
+      { text: '0.412', level: 'ok' as const },
+      { text: '0.9', level: 'ok' as const },
+    ];
+    expect(withFormulas(est, b3, 'cbsem', formulas)).toEqual([
+      null,
+      { text: '0.412', level: 'ok', formula: 'L2 = -gamma * exp(gamma*2) + 1' },
+      { text: '0.9', level: 'ok' },
+    ]);
+  });
+
+  it('only in CB-SEM, and only for labels a constraint sets', () => {
+    expect(withFormulas(null, b3, 'pls', formulas)).toBeNull();
+    expect(withFormulas(null, b3, 'cbsem', new Map())).toBeNull();
+    expect(withFormulas(null, { indicators: ['h1'] }, 'cbsem', formulas)).toBeNull();
+  });
+
+  it('draws the label name when the formula is wider than its arrow leaves room for', () => {
+    const lab = {
+      text: '-gamma·exp(gamma·2)',
+      level: 'ok' as const,
+      formula: 'L2 = …',
+      name: 'L2',
+    };
+    expect(fittedText(lab, 200)).toBe('-gamma·exp(gamma·2)');
+    expect(fittedText(lab, 40)).toBe('L2');
+    // (an estimate is always drawn, whatever the room)
+    expect(fittedText({ text: '0.412', level: 'ok', formula: 'L2 = …' }, 10)).toBe('0.412');
+  });
+
+  it('measures the room between neighbouring arrows', () => {
+    const g = (ex: number, ey: number, ax: number, ay: number) =>
+      ({ ex, ey, ax, ay, x: 0, y: 0, w: 60, h: 26, name: '' }) as never;
+    // Hanging down: label centres 60 px apart leave 56 px.
+    const down = [g(-40, 40, -80, 116), g(0, 40, 0, 116), g(40, 40, 80, 116)];
+    expect(labelRoom(down, 1)).toBe(56);
+    expect(labelRoom(down, 0)).toBe(56);
+    // Sideways: the arrow's horizontal extent.
+    expect(labelRoom([g(-50, 0, -150, 0)], 0)).toBe(96);
+  });
+
+  it('cuts a long formula and keeps the whole one for hover', () => {
+    const long = '-gamma*exp(gamma*0.25)*0.0833 + (exp(gamma*0.0833) - 1)';
+    const t = formulaText(long);
+    expect(t).toHaveLength(FORMULA_MAX);
+    expect(t.endsWith('…')).toBe(true);
+    const out = withFormulas(null, b3, 'cbsem', new Map([['L2', long]]));
+    expect(out?.[1]?.formula).toBe(`L2 = ${long}`);
   });
 });

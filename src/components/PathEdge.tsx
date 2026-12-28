@@ -12,6 +12,7 @@ export type PathEdgeData = {
   moderated?: boolean;
   /** CB-SEM: coefficient held at this value. */ fixed?: number;
   /** CB-SEM: parameter label. */ label?: string;
+  /** CB-SEM: the expression a constraint sets the label to (label == expression), shown on hover. */ formula?: string;
   /** A moderator's main effect implied by the moderation (estimated, not drawn): dashed, not editable. */ implied?: boolean;
   /** How the user chose to draw it. */ line?: 'dashed' | 'dotted';
   curved?: boolean;
@@ -61,6 +62,7 @@ function PathEdgeImpl({ id, source, target, data, selected }: EdgeProps<PathFlow
   else if (data?.implied)
     labelTitle =
       'Main effect implied by the moderation (estimated with the model; draw the arrow to edit it)';
+  else if (label && data?.formula) labelTitle = `${label} = ${data.formula} (constraint)`;
   // Amos notation: the number beside the line, not on it.
   const off =
     figure.notation === 'amos'
@@ -88,7 +90,7 @@ function PathEdgeImpl({ id, source, target, data, selected }: EdgeProps<PathFlow
           <div
             className="elabel plabel"
             style={{ transform: `translate(-50%, -50%) translate(${geo.mx}px, ${geo.my}px)` }}
-            title="Parameter label"
+            title={data?.formula ? `${label} = ${data.formula} (constraint)` : 'Parameter label'}
           >
             {label}
           </div>

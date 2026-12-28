@@ -170,6 +170,21 @@ describe('request values never become R code', () => {
     );
     expect(run.loop.x).toEqual([0, 0.5, 1]);
     expect(run.loop.median[0]).toBe(0);
+    // exp() is allowed in the expression and evaluates over the draws: at m = 0
+    // the quantity exp(la2 * m) is exactly 1 in every draw.
+    const expRun = await rCall<Record<string, any>>(
+      'ps_bsem',
+      { ...bsem, loop: { ...loop, expr: 'exp((la2 * m))' } },
+      'INLAvaan',
+    );
+    expect(expRun.loop.median[0]).toBe(1);
+    // Any other function is still refused before R runs anything.
+    await refused(
+      'ps_bsem',
+      { ...bsem, loop: { ...loop, expr: 'abs(la2)' } },
+      'INLAvaan',
+      /Invalid expression/,
+    );
   }, 900_000);
 
   it('names that are not variables of the request', async () => {

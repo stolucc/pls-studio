@@ -1715,6 +1715,16 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     }
     paste(ps_expr(trimws(parts[1])), op, ps_expr(trimws(parts[2])))
   }, ""))
+  # New parameters (Mplus MODEL CONSTRAINT: NEW), used only in constraints, e.g. gamma in L1 == gamma*exp(gamma*1).
+  # lavaan has no free parameter outside the model, so each is the loading of a factor with variance 0 whose
+  # covariances (and mean) are 0: it changes no implied moment, and only the constraints determine it.
+  new_lines <- ps_new_parameter_lines(
+    req$model$newParameters, lines,
+    carrier = unname(n$iv[n$all_inds[1]]),
+    two_level = !is.null(cluster_var),
+    fix_mean = means_on || ((!is.null(group_var) || matrix_groups) && !identical(mg$meanStructure, FALSE))
+  )
+  lines <- c(lines, new_lines)
   # (In a two-level model they follow the level blocks: defined once, not per level.)
   if (is.null(cluster_var)) lines <- c(lines, defs)
   between_cov <- character(0)
@@ -2499,6 +2509,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     start_args <- if (identical(req$estimator, "ML")) ", start = start_rot, test = \"standard\")" else ", start = start_rot)"
     call <- sub("\\)$", start_args, call)
   }
+  # New parameters with starting values (nonlinear constraints need starts near the answer): the model with each held
+  # at its starting value first, its constraints then fixing the loadings they set (a model lavaan fits from its
+  # own starts); the full model starts from that solution.
+  staged <- ps_new_parameter_staging(req$model$newParameters, lines, call)
+  if (!is.null(staged)) {
+    body <- c(body, staged$lines)
+    call <- staged$call
+  }
   # (MLR with groups and clusters: Mplus's robust standard errors, lavaan's pieces weighted by the groups' clusters)
   twolevel_groups_se <- if (!is.null(cluster_var) && !is.null(group_var) && identical(req$estimator, "MLR")) {
     PS_TWOLEVEL_GROUPS_SE
@@ -2775,6 +2793,9 @@ ps_cb <- function(req_json, export = FALSE) {
     }
     # Defined parameters (block 0) belong to the whole model: shown with every group or level.
     if (!is.null(g)) pe <- pe[blk(pe) == g | pe$op == ":=", ]
+    # New parameters (Mplus NEW): their carriers' loadings, reported by name; nothing else of the carriers is shown.
+    new_rows <- pe[pe$op == "=~" & ps_is_new_carrier(pe$lhs), ]
+    pe <- pe[!ps_is_new_carrier(pe$lhs) & !ps_is_new_carrier(pe$rhs), ]
     # Means and intercepts: all of them with the mean structure on (a fixed marker intercept
     # included); otherwise the latent means estimated in groups after the first under scalar invariance.
     # (A two-level model always has its mean structure: the free intercepts and means are listed.)
@@ -2839,6 +2860,13 @@ ps_cb <- function(req_json, export = FALSE) {
       )
     })
     est <- Filter(Negate(is.null), est)
+    est <- c(est, lapply(seq_len(nrow(new_rows)), function(i) {
+      r <- new_rows[i, ]
+      list(
+        kind = "new", lhs = r$label, op = ":=", rhs = "", est = r$est, se = if (is.na(r$se)) NULL else r$se,
+        z = if (is.na(r$z)) NULL else r$z, p = if (is.na(r$pvalue)) NULL else r$pvalue, std = NULL
+      )
+    }))
 
     K <- length(constructs)
     stdB <- matrix(0, K, K)
@@ -2894,7 +2922,7 @@ ps_cb <- function(req_json, export = FALSE) {
     # Between clusters the factors are *_b (or absent in a saturated between model).
     lvn <- if (between_block(g)) paste0(lv_lname, "_b") else lv_lname
     r2_con <- lapply(seq_len(K), function(j) if (endo[j] && lvn[j] %in% names(r2)) unname(r2[[lvn[j]]]) else NULL)
-    call <- lavaan::lavInspect(fit, "cor.all")
+    call <- ps_cor_without_carriers(fit, "cor.all")
     if (!is.null(g)) call <- call[[g]]
     lvcor <- matrix(NA_real_, K, K, dimnames = list(lvn, lvn))
     have <- intersect(lvn, rownames(call))
@@ -3427,6 +3455,10 @@ ps_cb_modindices <- function(fit, back, groups, mplus_scaled = FALSE) {
   if (!is.null(err)) {
     return(list(items = list(), error = err))
   }
+  # (the factors that carry new parameters are no part of the model as drawn: none of their indices)
+  drop_carriers <- function(x) if (is.null(x)) x else x[!ps_is_new_carrier(x$lhs) & !ps_is_new_carrier(x$rhs), ]
+  mi <- drop_carriers(mi)
+  full <- drop_carriers(full)
   if (is.null(mi) || !nrow(mi)) {
     return(list(items = list(), error = NULL, note = note, full = full))
   }
@@ -3849,7 +3881,9 @@ ps_tech4 <- function(fit, se = TRUE) {
   means <- isTRUE(M@meanstructure)
   lv <- lavaan::lavInspect(fit, "cov.lv")
   if (!is.list(lv)) lv <- list(lv)
-  names_b <- lapply(lv, rownames)
+  # (the factors that carry new parameters, their variance 0 by design, are left out)
+  keep <- lapply(lv, function(m) !ps_is_new_carrier(rownames(m)))
+  names_b <- Map(function(m, k) rownames(m)[k], lv, keep)
   if (!sum(lengths(names_b))) {
     return(NULL)
   }
@@ -3859,9 +3893,9 @@ ps_tech4 <- function(fit, se = TRUE) {
     V <- ns$lav_model_veta(M2, remove_dummy_lv = TRUE)
     E <- if (means) ns$lav_model_eeta(M2, NULL, fit@SampleStats, remove_dummy_lv = TRUE) else NULL
     unlist(lapply(seq_along(V), function(b) {
-      v <- V[[b]]
+      v <- V[[b]][keep[[b]], keep[[b]], drop = FALSE]
       r <- stats::cov2cor(v)
-      c(if (means) as.numeric(E[[b]]), low(v), low(r))
+      c(if (means) as.numeric(E[[b]])[keep[[b]]], low(v), low(r))
     }))
   }
   x <- ns$lav_model_get_parameters(M, type = "free")
@@ -4023,7 +4057,7 @@ ps_perms <- function(n) {
 ps_bifactor <- function(fit, g, b, fs) {
   std <- lavaan::lavInspect(fit, "std")
   if (!is.matrix(std$lambda)) std <- std[[g %||% 1]]
-  P <- lavaan::lavInspect(fit, "cor.lv")
+  P <- ps_cor_without_carriers(fit, "cor.lv")
   if (is.list(P)) P <- P[[g %||% 1]]
   lv <- unname(b$lname[fs])
   own <- lapply(match(fs, b$n$cname), function(j) unname(b$n$iv[b$n$inds[[j]]]))
@@ -5130,4 +5164,120 @@ ps_cc_refined_weights <- function(fit, comps, aux) {
     se <- sqrt(pmax(0, diag(J %*% S %*% t(J))))
     setNames(lapply(seq_along(x), function(i) list(est = unname(w[i]), se = unname(se[i]))), x)
   })
+}
+
+#' The prefix of the factors that carry new parameters (Mplus NEW) in lavaan syntax; kept out of every result.
+PS_NEW_PREFIX <- "ps_new_"
+
+#' Whether a lavaan name is a factor carrying a new parameter.
+ps_is_new_carrier <- function(x) startsWith(as.character(x), PS_NEW_PREFIX)
+
+#' lavaan lines for new parameters (Mplus MODEL CONSTRAINT: NEW): each the loading of a factor with variance 0 on
+#' `carrier` (an observed variable of the model), with its covariances with every factor of `lines` (and with the
+#' other carriers) fixed at 0, and its mean at 0 when the model has a mean structure (`fix_mean`). The loading's
+#' label is the parameter's name, so constraints can use it; its starting value is the one given (lavaan's own
+#' start of a loading otherwise).
+ps_new_parameter_lines <- function(pars, lines, carrier, two_level, fix_mean) {
+  if (!length(pars)) {
+    return(character(0))
+  }
+  if (two_level) stop("New parameters are not available in two-level models.")
+  if (length(pars) > 100) stop("Too many new parameters in the request.")
+  names_new <- vapply(pars, function(q) ps_label(q$name), "")
+  if (anyDuplicated(names_new)) stop("Duplicate new parameter in the request.")
+  # (the factors of the model so far: the left-hand side of its =~ and <~ statements)
+  lhs <- sub("^\\s*([A-Za-z.][A-Za-z0-9_.]*)\\s*(=~|<~).*$", "\\1", lines[grepl("^\\s*[A-Za-z.][A-Za-z0-9_.]*\\s*(=~|<~)", lines)])
+  factors <- unique(lhs)
+  carriers <- paste0(PS_NEW_PREFIX, names_new)
+  out <- character(0)
+  for (i in seq_along(pars)) {
+    q <- pars[[i]]
+    start <- if (!is.null(q$start)) {
+      if (!(is.numeric(q$start) && length(q$start) == 1 && is.finite(q$start))) {
+        stop("Invalid starting value of a new parameter in the request.")
+      }
+      sprintf(" + start(%s)*%s", format(q$start, digits = 15), carrier)
+    } else {
+      ""
+    }
+    ph <- carriers[i]
+    others <- c(factors, carriers[-seq_len(i)])
+    out <- c(
+      out,
+      sprintf(
+        "%s =~ NA*%s + %s*%s%s   # the new parameter %s (Mplus NEW): a loading of a factor with variance 0",
+        ph, carrier, names_new[i], carrier, start, names_new[i]
+      ),
+      sprintf("%s ~~ 0*%s", ph, ph),
+      if (length(others)) sprintf("%s ~~ %s", ph, paste0("0*", others, collapse = " + ")),
+      if (fix_mean) sprintf("%s ~ 0*1", ph)
+    )
+  }
+  out
+}
+
+#' The staged start of a model with new parameters (Mplus NEW): when every new parameter has a starting value and the
+#' fit is a single sem() call, the model with each new parameter replaced by its starting value in the constraints
+#' and defined parameters (and its carrier factor left out) is fitted first, and the full model starts from its
+#' estimates, bar the parameters a constraint sets from a new parameter (label == f(gamma)): those start at lavaan's
+#' own values, as from a point that satisfies the constraints already lavaan's constrained optimiser stops at once.
+#' NULL otherwise. Returns the lines to put before the fit and the fit call with its start.
+ps_new_parameter_staging <- function(pars, lines, call) {
+  if (!length(pars) || length(call) != 1 || !startsWith(call, "fit <- sem(model,")) {
+    return(NULL)
+  }
+  if (!all(vapply(pars, function(q) is.numeric(q$start) && length(q$start) == 1 && is.finite(q$start), TRUE))) {
+    return(NULL)
+  }
+  names_new <- vapply(pars, function(q) ps_label(q$name), "")
+  held <- lines[!ps_is_new_carrier(sub("^\\s*([A-Za-z_.][A-Za-z0-9_.]*).*$", "\\1", lines))]
+  rule <- grepl("==|:=|[<>]", held)
+  # (the labels set from a new parameter: alone on one side of an == constraint whose other side uses one)
+  uses_new <- function(x) any(vapply(names_new, function(nm) grepl(paste0("\\b", nm, "\\b"), x), TRUE))
+  set_labels <- character(0)
+  for (h in held[grepl("==", held, fixed = TRUE)]) {
+    sides <- trimws(strsplit(h, "==", fixed = TRUE)[[1]])
+    if (length(sides) != 2) next
+    for (k in 1:2) {
+      if (grepl("^[A-Za-z][A-Za-z0-9_]*$", sides[k]) && uses_new(sides[3 - k])) set_labels <- c(set_labels, sides[k])
+    }
+  }
+  for (i in seq_along(pars)) {
+    held[rule] <- gsub(
+      paste0("\\b", names_new[i], "\\b"), sprintf("(%s)", format(pars[[i]]$start, digits = 15)), held[rule]
+    )
+  }
+  held_values <- paste(
+    vapply(pars, function(q) sprintf("%s = %s", q$name, format(q$start, digits = 15)), ""),
+    collapse = ", "
+  )
+  list(
+    lines = c(
+      sprintf("# Starting values: the model with the new parameters at their starting values (%s), whose", held_values),
+      "# constraints then fix the loadings they set; the full model starts from its estimates, bar those loadings",
+      "# (from a point that satisfies the constraints already, lavaan's constrained optimiser would stop at once).",
+      "model_start <- '",
+      paste0("  ", held),
+      "'",
+      sub("^fit <- sem\\(model,", "fit_start <- sem(model_start,", call),
+      "start_values <- parTable(fit_start)",
+      if (length(set_labels)) {
+        sprintf("start_values <- start_values[!start_values$label %%in%% %s, ]", ps_q(unique(set_labels)))
+      }
+    ),
+    call = sub("\\)$", ", start = start_values)", call)
+  )
+}
+
+#' lavInspect(fit, "cor.all") or "cor.lv" (the implied correlations, per block) without the factors that carry new
+#' parameters: their variance is 0 by design, their correlations undefined (cov2cor would warn of them).
+ps_cor_without_carriers <- function(fit, what) {
+  if (!what %in% c("cor.all", "cor.lv")) stop("Invalid correlation matrix requested.")
+  covs <- lavaan::lavInspect(fit, if (what == "cor.all") "cov.all" else "cov.lv")
+  one <- function(m) {
+    m <- unclass(m)
+    keep <- !ps_is_new_carrier(rownames(m))
+    stats::cov2cor(m[keep, keep, drop = FALSE])
+  }
+  if (is.matrix(covs)) one(covs) else lapply(covs, one)
 }

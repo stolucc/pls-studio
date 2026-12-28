@@ -20,7 +20,7 @@ import type {
 } from './project';
 import { newId } from './project';
 import type { GroupValue } from '../engine/types';
-import { parseConstraint, parseInequality } from './expr';
+import { exprToMplus, parseConstraint, parseExpr, parseInequality } from './expr';
 import { hasGroupValues } from './heldValue';
 
 export const MAX_SYNTAX = 20_000;
@@ -304,6 +304,16 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
           `${r.lhs.join(' + ')} ${r.rhs}`,
         ),
     );
+  // (a label alone on one side of an == constraint whose other side is not just another label: the constraint sets
+  // it, and with it the factor's scale; a == b, an equality of two loadings, sets no scale)
+  const bareName = (x: string) => /^[A-Za-z][A-Za-z0-9_]*$/.test(x.trim());
+  const setByConstraint = (label: string) =>
+    rows.some((r) => {
+      if (r.op !== '==') return false;
+      const left = r.lhs.join(' + ').trim();
+      const right = r.rhs.trim();
+      return (left === label && !bareName(right)) || (right === label && !bareName(left));
+    });
   const effectsCoded = (e: { terms: Term[] }): Row | null => {
     const labels = e.terms.map((t) => t.label);
     if (!e.terms[0]?.free || e.terms[0].fixed !== undefined) return null;
@@ -347,8 +357,11 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
     const fixed: Record<string, number> = {},
       labels: Record<string, string> = {},
       perGroup: Record<string, GroupValue[]> = {};
-    // A free first loading with another loading held at a value: the scale from that one (F =~ NA*y1 + y2 + 1*y3).
-    const heldElsewhere = e.terms.some((t, i) => i > 0 && t.fixed !== undefined && t.fixed !== 0);
+    // A free first loading with another loading held at a value: the scale from that one (F =~ NA*y1 + y2 + 1*y3);
+    // or with a loading whose label a constraint sets (L1 == gamma*exp(gamma*1)): the scale from the constraint.
+    const heldElsewhere =
+      e.terms.some((t, i) => i > 0 && t.fixed !== undefined && t.fixed !== 0) ||
+      e.terms.some((t) => !!t.label && setByConstraint(t.label));
     e.terms.forEach((t, i) => {
       // Values per group (c(0, NA)*y: a loading in some groups only); the marker's 1 holds in every group.
       if (t.byGroup) {
@@ -365,7 +378,7 @@ export function parseLavaanSyntax(text: string): ParsedSyntax {
         if (heldElsewhere) c.markerFree = true;
         else
           warn(
-            `${name}: a free first loading (NA*${t.name}) is not kept without its variance fixed (${name} ~~ 1*${name}) or another loading held at a value; the first indicator is the marker.`,
+            `${name}: a free first loading (NA*${t.name}) is not kept without its variance fixed (${name} ~~ 1*${name}), another loading held at a value, or a loading label set by a constraint; the first indicator is the marker.`,
           );
       }
     });
@@ -1039,15 +1052,44 @@ export function toMplus(
     ...xwith.map((l) => `  ${l}`),
     ...lines.map((l) => `  ${l}`),
   ];
-  if (model.defined?.length || effects.length)
+  // MODEL CONSTRAINT: new parameters (with their starting values) and defined parameters under NEW, then the
+  // constraints (Mplus writes an equality with =); expressions in Mplus's syntax (** for powers).
+  const mplusExpr = (src: string) => exprToMplus(parseExpr(src));
+  const newNames = [
+    ...(model.newParameters ?? []).map((q) =>
+      q.start !== undefined ? `${q.name}*${q.start}` : q.name,
+    ),
+    ...(model.defined ?? []).map((d) => d.name),
+  ];
+  const constraintOut: string[] = [];
+  for (const d of model.defined ?? []) {
+    try {
+      constraintOut.push(`  ${d.name} = ${mplusExpr(d.expr)};`);
+    } catch (x) {
+      warn(`The defined parameter ${d.name} is not written: ${(x as Error).message}`);
+    }
+  }
+  for (const line of (model.inequalities ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    try {
+      if (line.includes('==')) {
+        const c = parseConstraint(line);
+        constraintOut.push(`  ${exprToMplus(c.left)} = ${exprToMplus(c.right)};`);
+      } else {
+        const c = parseInequality(line);
+        constraintOut.push(`  ${exprToMplus(c.left)} ${c.op} ${exprToMplus(c.right)};`);
+      }
+    } catch (x) {
+      warn(`The constraint “${line}” is not written: ${(x as Error).message}`);
+    }
+  }
+  if (newNames.length || constraintOut.length || effects.length)
     inp.push(
       'MODEL CONSTRAINT:',
-      ...(model.defined?.length
-        ? [
-            `  NEW(${model.defined.map((d) => d.name).join(' ')});`,
-            ...model.defined.map((d) => `  ${d.name} = ${d.expr};`),
-          ]
-        : []),
+      ...(newNames.length ? [`  NEW(${newNames.join(' ')});`] : []),
+      ...constraintOut,
       ...effects.map((l) => `  ${l}  ! effects coding: the loadings average 1`),
     );
   if (model.multilevel)

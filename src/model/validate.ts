@@ -15,6 +15,7 @@ import {
   endogenousIds,
   INTERACTION_METHOD_NAMES,
   isBifactorGeneral,
+  labelFormulas,
   labelUses,
   unconfirmedUncorrelated,
   usesConstraints,
@@ -113,16 +114,25 @@ const distinct = (col: ArrayLike<number>) =>
 function checkComponentsOrIndicators(v: Ctx, c: Construct, err: Report, warn: Report) {
   const { model, method, engine, pkg, approach } = v;
   const higher = (c.components?.length ?? 0) > 0;
-  // A first-order factor with its first loading estimated: the scale must come from another loading held at a value.
+  // A first-order factor with its first loading estimated: the scale must come from another loading held at a value,
+  // or from a constraint setting one of its loadings' labels (L1 == gamma*exp(gamma*1): Grimm et al. 2017, ch. 18).
   if (!higher && c.markerFree && c.indicators.length > 1) {
-    const held = Object.entries(c.fixedLoadings ?? {}).some(
-      ([ind, val]) => ind !== c.indicators[0] && c.indicators.includes(ind) && val !== 0,
-    );
+    const formulas = labelFormulas(model);
+    const held =
+      Object.entries(c.fixedLoadings ?? {}).some(
+        ([ind, val]) => ind !== c.indicators[0] && c.indicators.includes(ind) && val !== 0,
+      ) ||
+      Object.entries(c.loadingLabels ?? {}).some(
+        ([ind, l]) =>
+          c.indicators.includes(ind) &&
+          formulas.has(l) &&
+          !/^[A-Za-z][A-Za-z0-9_]*$/.test(formulas.get(l)!.trim()),
+      );
     if (method.method !== 'cbsem')
       err(`"${c.name}": an estimated first loading is a CB-SEM option.`, c.id);
     else if (!held)
       err(
-        `"${c.name}": with the first loading estimated, hold another loading at a value (e.g. 1) to set its scale.`,
+        `"${c.name}": with the first loading estimated, hold another loading at a value (e.g. 1), or set a loading's label by a constraint (L1 == …), to set its scale.`,
         c.id,
       );
     else if (method.estimator === '2SLS')

@@ -296,6 +296,15 @@ export interface DefinedParameter {
   name: string;
   expr: string;
 }
+/**
+ * CB-SEM: a parameter that appears only in constraints (Mplus MODEL CONSTRAINT: NEW), e.g. gamma in
+ * L1 == gamma*exp(gamma*1), a nonlinear growth model's loadings; with an optional starting value (NEW(gamma*-2)).
+ */
+export interface NewParameter {
+  id: string;
+  name: string;
+  start?: number;
+}
 /** CB-SEM: a Wald test of one or more hypotheses "left == right" (one per line). */
 export interface WaldTest {
   id: string;
@@ -362,6 +371,8 @@ export interface ModelState {
    */
   count?: Record<string, CountKind>;
   defined?: DefinedParameter[];
+  /** CB-SEM (lavaan): parameters used only in constraints (Mplus NEW). */
+  newParameters?: NewParameter[];
   waldTests?: WaldTest[];
   /** CB-SEM (lavaan): inequality constraints on labelled parameters, one per line ("a > 0", "a < b"). */
   inequalities?: string;
@@ -1468,6 +1479,22 @@ const inequalityLines = (model: ModelState) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+/**
+ * Labels set by a constraint "label == expression" (as a path diagram writes a constrained path, e.g. Grimm et al.'s
+ * γ·exp(γ·t)): the expression by label, as written. Only constraints with the label alone on one side.
+ */
+export function labelFormulas(model: ModelState): Map<string, string> {
+  const labels = labelUses(model);
+  const out = new Map<string, string>();
+  for (const line of inequalityLines(model)) {
+    if (!line.includes('==')) continue;
+    const [l, r] = line.split('==').map((x) => x.trim());
+    if (labels.has(l) && !out.has(l)) out.set(l, r);
+    else if (labels.has(r) && !out.has(r)) out.set(r, l);
+  }
+  return out;
+}
+
 /** Problems with labels, defined parameters and Wald tests. */
 export function constraintErrors(model: ModelState): string[] {
   const errs: string[] = [];
@@ -1485,6 +1512,39 @@ export function constraintErrors(model: ModelState): string[] {
       );
   }
   const known = new Set(labels.keys());
+  // New parameters (Mplus NEW): each needs an == constraint that determines it, or nothing would.
+  const equalityNames = new Set(
+    inequalityLines(model)
+      .filter((l) => l.includes('=='))
+      .flatMap((l) => {
+        try {
+          const c = parseConstraint(l);
+          return [...namesIn(c.left), ...namesIn(c.right)];
+        } catch {
+          return [];
+        }
+      }),
+  );
+  for (const q of model.newParameters ?? []) {
+    const e = nameError(q.name);
+    if (e) {
+      errs.push(`New parameter: ${e}`);
+      continue;
+    }
+    if (known.has(q.name) || variables.has(q.name)) {
+      errs.push(
+        `The new parameter “${q.name}” has the name of a label, construct or variable; choose another.`,
+      );
+      continue;
+    }
+    if (q.start !== undefined && !Number.isFinite(q.start))
+      errs.push(`The new parameter “${q.name}” has no valid starting value.`);
+    if (!equalityNames.has(q.name))
+      errs.push(
+        `The new parameter “${q.name}” is in no == constraint, so nothing determines it: use it in one (e.g. L1 == ${q.name}*exp(${q.name}*1)) or remove it.`,
+      );
+    known.add(q.name);
+  }
   for (const d of model.defined ?? []) {
     const e = nameError(d.name);
     if (e) {
@@ -1493,7 +1553,7 @@ export function constraintErrors(model: ModelState): string[] {
     }
     if (known.has(d.name) || variables.has(d.name)) {
       errs.push(
-        `The defined parameter “${d.name}” has the name of a label, construct or variable; choose another.`,
+        `The defined parameter “${d.name}” has the name of a label, new parameter, construct or variable; choose another.`,
       );
       continue;
     }
@@ -1515,7 +1575,7 @@ export function constraintErrors(model: ModelState): string[] {
       const unknown = [...namesIn(c.left), ...namesIn(c.right)].filter((n) => !known.has(n));
       if (unknown.length)
         errs.push(
-          `${line.includes('==') ? 'Constraint' : 'Inequality'} “${line}”: ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not a label or defined parameter.`,
+          `${line.includes('==') ? 'Constraint' : 'Inequality'} “${line}”: ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not a label, new parameter or defined parameter.`,
         );
     } catch (x) {
       errs.push(
@@ -1544,10 +1604,18 @@ export function constraintErrors(model: ModelState): string[] {
 /** Defined parameters and Wald tests for the request, printed from their parsed form (only when all are valid). */
 function constraintSpec(
   model: ModelState,
-): Pick<ModelSpec, 'defined' | 'waldTests' | 'inequalities' | 'equalities' | 'positiveVariances'> {
+): Pick<
+  ModelSpec,
+  'defined' | 'waldTests' | 'inequalities' | 'equalities' | 'positiveVariances' | 'newParameters'
+> {
   const bounds = model.positiveVariances ? { positiveVariances: true } : {};
   if (
-    !(model.defined?.length || model.waldTests?.length || inequalityLines(model).length) ||
+    !(
+      model.defined?.length ||
+      model.waldTests?.length ||
+      inequalityLines(model).length ||
+      model.newParameters?.length
+    ) ||
     constraintErrors(model).length
   )
     return bounds;
@@ -1573,6 +1641,14 @@ function constraintSpec(
             }),
         }
       : {}),
+    ...(model.newParameters?.length
+      ? {
+          newParameters: model.newParameters.map((q) => ({
+            name: q.name,
+            ...(q.start !== undefined ? { start: q.start } : {}),
+          })),
+        }
+      : {}),
     ...(model.defined?.length
       ? { defined: model.defined.map((d) => ({ name: d.name, expr: exprToR(parseExpr(d.expr)) })) }
       : {}),
@@ -1594,6 +1670,7 @@ function constraintSpec(
 export const usesConstraints = (model: ModelState) =>
   labelUses(model).size > 0 ||
   !!model.defined?.length ||
+  !!model.newParameters?.length ||
   !!model.waldTests?.length ||
   inequalityLines(model).length > 0 ||
   !!model.positiveVariances;
@@ -2312,6 +2389,18 @@ export function parseModelState(m: unknown): ModelState {
               id: str(d.id, 64),
               name: str(d.name, 31),
               expr: str(d.expr, 500),
+            })),
+        }
+      : {}),
+    ...(Array.isArray(m.newParameters) && m.newParameters.length
+      ? {
+          newParameters: m.newParameters
+            .slice(0, 100)
+            .filter(isObj)
+            .map((q: Record<string, unknown>) => ({
+              id: str(q.id, 64),
+              name: str(q.name, 31),
+              ...(finite(q.start) ? { start: q.start } : {}),
             })),
         }
       : {}),

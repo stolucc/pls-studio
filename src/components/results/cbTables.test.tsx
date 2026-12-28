@@ -148,3 +148,31 @@ describe('reliability tab, the total score', () => {
     expect(out).toContain('ω 0.891 (semTools’s total ω; EQS’s reliability coefficient ρ)');
   });
 });
+
+describe('defined tab, new parameters (Mplus NEW)', () => {
+  it('lists new parameters by name with estimate, SE, z and p, apart from the defined ones', () => {
+    const defined = (cb: Partial<CbResult>) =>
+      renderToStaticMarkup(<CbTab tab="defined" cb={{ ...base, ...cb } as CbResult} boot={null} />);
+    const out = defined({
+      estimates: [
+        {
+          kind: 'new',
+          lhs: 'gamma',
+          op: '~1',
+          rhs: '',
+          est: -2.0576,
+          se: 0.0306,
+          z: -67.2,
+          p: 0,
+          std: NaN,
+        },
+      ],
+      wald: [],
+    } as unknown as Partial<CbResult>);
+    expect(out).toContain('New parameters');
+    expect(out).toContain('gamma');
+    for (const v of ['-2.058', '0.031']) expect(out).toContain(v);
+    expect(out).not.toContain('Defined parameters');
+    expect(out).not.toContain('No labels, defined parameters');
+  });
+});
