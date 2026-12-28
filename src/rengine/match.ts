@@ -31,7 +31,7 @@ export interface MatchInput {
   effectModel?: 'ipw' | 'dr';
   /** Weighting: weights from a logistic propensity score (glm) or by entropy balancing (ebal). */
   weightMethod?: 'glm' | 'ebal';
-  /** Matching on a propensity score: its link (logit or probit). */
+  /** The propensity score's link (logit or probit), for matching on it or weighting by it. */
   link?: 'logit' | 'probit';
   /** Matching: the effect as the difference in the matched data, or (dr) the outcome model with the covariates by g-computation. */
   matchEffect?: 'difference' | 'dr';

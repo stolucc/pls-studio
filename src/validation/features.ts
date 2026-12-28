@@ -1218,6 +1218,23 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/cattaneo2010': {
+    title:
+      'Cattaneo (2010) birthweight data in Stata’s teffects ipw manual: inverse-probability weighting with a probit propensity score, the ATE and the ATET with standard errors',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['WeightIt', 'marginaleffects'],
+    sources: [
+      {
+        label: 'Cattaneo (2010), Journal of Econometrics 155(2), 138–154',
+        url: 'https://dx.doi.org/10.1016/j.jeconom.2009.09.023',
+      },
+      {
+        label: 'Stata [CAUSAL] teffects ipw manual',
+        url: 'https://www.stata.com/manuals/causalteffectsipw.pdf',
+      },
+    ],
+  },
   'rengine/wieand1989': {
     title:
       'Wieand et al. (1989) pancreatic cancer markers in Stata’s rocreg manual (example 3): the nonparametric partial AUC up to a false-positive rate of .5, its case–control bootstrap intervals and the paired test',

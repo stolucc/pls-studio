@@ -1694,7 +1694,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/match::matching'],
     note: 'Nearest-neighbour and full matching compared; the other MatchIt methods share the same code path.',
   },
-  'match:weighting': { title: 'Weighting (WeightIt)', examples: ['weightit-lalonde'] },
+  'match:weighting': {
+    title: 'Weighting (WeightIt)',
+    examples: ['weightit-lalonde'],
+    features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
+    note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
+  },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
   qca: ex(
     'qca-lf-lipset',

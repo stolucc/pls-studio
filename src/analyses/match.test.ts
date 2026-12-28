@@ -95,6 +95,22 @@ describe('matching card', () => {
     ).not.toHaveProperty('weightMethod');
   });
 
+  it('sends the probit link for weighting by a propensity score, not for entropy balancing', async () => {
+    const { toInput } = await import('./match');
+    const base = {
+      ...t.defaults({} as never),
+      treatment: 'treat',
+      covariates: ['x'],
+      outcome: 'y',
+      method: 'weighting' as const,
+    };
+    expect(toInput({ ...base, link: 'probit' }, 1, 0.95)).toMatchObject({ link: 'probit' });
+    expect(toInput({ ...base, link: 'logit' }, 1, 0.95)).not.toHaveProperty('link');
+    expect(toInput({ ...base, weightMethod: 'ebal', link: 'probit' }, 1, 0.95)).not.toHaveProperty(
+      'link',
+    );
+  });
+
   it('says why it cannot run', () => {
     expect(t.blocked(o, ctx())).toBeNull();
     expect(t.blocked({ ...o, treatment: '' }, ctx())).toBe('Choose the treatment.');

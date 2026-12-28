@@ -2578,6 +2578,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'match:weighting': {
+    verified: [
+      {
+        citation:
+          'Stata [CAUSAL] teffects ipw manual (Cattaneo 2010 birthweight data, 4,642 births): inverse-probability weights from a probit propensity score, ATE −230.6886 (SE 25.81524) and ATET −225.1773 (SE 23.66458), reproduced to the printed digits (added 2026-12-28)',
+        test: 'src/rengine/cattaneo2010.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc:empirical': {
     verified: [
       {

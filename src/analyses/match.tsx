@@ -307,6 +307,7 @@ export function toInput(o: MatchOptions, seed: number, confidence: number): Matc
       ? {
           effectModel: o.effectModel,
           ...(o.weightMethod === 'ebal' ? { weightMethod: 'ebal' as const } : {}),
+          ...(o.weightMethod === 'glm' && o.link === 'probit' ? { link: 'probit' as const } : {}),
         }
       : {}),
     ...(['nearest', 'optimal', 'full', 'subclass'].includes(o.method) &&
@@ -383,6 +384,29 @@ function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Match
             >
               Entropy balancing
             </button>
+          </div>
+        </div>
+      )}
+      {o.method === 'weighting' && o.weightMethod === 'glm' && (
+        <div className="field">
+          <label>Propensity score model</label>
+          <div className="segmented">
+            <button
+              className={o.link === 'logit' ? 'on' : ''}
+              onClick={() => set({ ...o, link: 'logit' })}
+            >
+              Logit
+            </button>
+            <button
+              className={o.link === 'probit' ? 'on' : ''}
+              onClick={() => set({ ...o, link: 'probit' })}
+            >
+              Probit
+            </button>
+          </div>
+          <div className="hint">
+            Logit is WeightIt’s default; Stata’s teffects ipw uses probit. The weights change little
+            in most data.
           </div>
         </div>
       )}
