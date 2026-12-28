@@ -1850,7 +1850,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     features: ['rengine/longitudinal::growth matches lavaan', 'rengine/longitudinal::time-varying'],
   },
-  longinvariance: ft('rengine/invariance::longitudinal invariance'),
+  longinvariance: ft(
+    'rengine/invariance::longitudinal invariance',
+    'rengine/brown2015longitudinal::Brown (2015), Table 7.7',
+  ),
   riclpm: {
     examples: ['mulder-riclpm', 'nls-riclpm', 'nls-lcmsr'],
     features: [

@@ -3976,7 +3976,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
-  // ---- 2026-12-28: DIF by MIMIC
+  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance
+  longinvariance: {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 7, Figure 7.2 and Table 7.7: longitudinal invariance of Job Satisfaction over two occasions (Mplus), χ², df, Δχ², RMSEA, SRMR and CFI from equal form to equal error variances (added 2026-12-28)',
+        test: 'src/rengine/brown2015longitudinal.webr.test.ts',
+      },
+    ],
+  },
   mimicdif: {
     verified: [
       {

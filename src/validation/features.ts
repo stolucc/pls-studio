@@ -1065,6 +1065,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brown2015longitudinal': {
+    title:
+      'Brown (2015), Table 7.7: longitudinal measurement invariance of Job Satisfaction over two occasions, residuals correlated over time, equal form to equal error variances (Mplus)',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Figure 7.2 and Tables 7.6–7.8',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
   'rengine/brown2015mimic': {
     title:
       'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',
