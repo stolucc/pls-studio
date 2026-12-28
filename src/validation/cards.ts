@@ -707,6 +707,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['did-mpdta', 'cs2021-minwage'],
     features: ['rengine/did::staggered adoption', 'rengine/callawaySantAnna2021'],
   },
+  'did:staggered:control:notyettreated': {
+    title: 'Staggered adoption: the not-yet-treated as controls',
+    features: ['rengine/callawaySantAnna2021::Table SB.2(a)'],
+    note: 'Every row of Table SB.2(a) but the calendar-time one, which cannot be right as printed: in 2007 only the never treated are still untreated, so the 2007 calendar effect equals Table 3(a)’s −0.050 (the card gives it); the appendix prints −0.078, and −0.065 for 2006 and overall.',
+  },
+  'did:staggered:anticipation': {
+    title: 'Staggered adoption: periods of treatment anticipation',
+    features: ['rengine/callawaySantAnna2021::Table SB.3(a)'],
+    note: 'did’s anticipation: each group’s base period moves back that many periods. Every row of Table SB.3(a) but the calendar-time one (printed 2006 −0.056, 2007 −0.079, overall −0.050; did 2.5 gives −0.037, −0.069, −0.043; the group and event-time rows built from the same ATT(g, t) agree, and did’s anticipation handling has changed since: its NEWS).',
+  },
   medsens: ex('mediation-jobs-medsens'),
   efa: {},
   'efa:minres': {
@@ -1318,7 +1328,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   ega: {},
   'ega:glasso': {
     title: 'EGA with EBICglasso',
-    features: ['rengine/network::?EGA', 'rengine/network::bootEGA'],
+    features: [
+      'rengine/network::?EGA',
+      'rengine/network::bootEGA',
+      'rengine/christensenGolino2021::EGA (EBICglasso, Walktrap)',
+      'rengine/christensenGolino2021::bootEGA',
+    ],
+  },
+  'ega:input:matrix': {
+    title: 'EGA of a correlation or covariance matrix with its N',
+    features: ['rengine/christensenGolino2021::EGA (EBICglasso, Walktrap)'],
+    note: 'EGAnet::EGA(S, n = N) and the parametric bootEGA (samples drawn from the matrix; resampling cases needs the scores).',
   },
   'ega:TMFG': {
     title: 'EGA with TMFG',

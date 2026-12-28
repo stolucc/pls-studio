@@ -2150,6 +2150,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'ega:glasso': {
+    verified: [
+      {
+        citation:
+          'Christensen & Golino (2021), Psych 3(3), section 7, Figure 4 and Tables 2 and 4: EGA (EBICglasso, Walktrap) of the BAPQ correlation matrix (36 items, n = 5659; the authors’ OSF data, CC BY 4.0) finds the four dimensions item for item; the parametric bootEGA of 500 samples finds four in .702 and three in .298 of them, and each item’s stability (.702, .574, .958, .93; 1 for the rest), within four Monte Carlo standard errors',
+        test: 'src/rengine/christensenGolino2021.webr.test.ts',
+      },
+    ],
+  },
+  'ega:input:matrix': {
+    verified: [
+      {
+        citation:
+          'Christensen & Golino (2021), Psych 3(3), section 7: EGA of the BAPQ correlation matrix with n = 5659, the four published dimensions item for item',
+        test: 'src/rengine/christensenGolino2021.webr.test.ts',
+      },
+    ],
+  },
+  'did:staggered:control:notyettreated': {
+    verified: [
+      {
+        citation:
+          'Callaway & Sant’Anna (2021), supplementary appendix, Table SB.2(a), on the authors’ county panel: with the not-yet-treated as controls, the simple ATT −0.050, by group −0.093 / −0.042 / −0.028 (overall −0.038), the event study −0.025 / −0.073 / −0.118 / −0.136 (overall −0.088), balanced −0.020 / −0.073 (overall −0.047), TWFE −0.037 (the calendar row not: see the note)',
+        test: 'src/rengine/callawaySantAnna2021.webr.test.ts',
+      },
+    ],
+  },
+  'did:staggered:anticipation': {
+    verified: [
+      {
+        citation:
+          'Callaway & Sant’Anna (2021), supplementary appendix, Table SB.3(a), on the authors’ county panel: one year of anticipation, the simple ATT −0.057, by group −0.072 / −0.030 / −0.067 (overall −0.058), the event study −0.046 / −0.053 / −0.106 / −0.117 (overall −0.080), balanced −0.009 / −0.053 (overall −0.031) (the calendar row not: see the note)',
+        test: 'src/rengine/callawaySantAnna2021.webr.test.ts',
+      },
+    ],
+  },
   'network:estimator:EBICglasso': {
     verified: [
       {

@@ -33,6 +33,12 @@ ps_did <- function(req_json, export = FALSE) {
   if (!est_method %in% c("dr", "ipw", "reg")) stop("Invalid estimation method in the request.")
   base_period <- req$basePeriod %||% "varying"
   if (!base_period %in% c("varying", "universal")) stop("Invalid base period in the request.")
+  # Treatment anticipation (did's anticipation): the number of periods before its first treated period in which
+  # a group may already respond; its base period moves back that many periods.
+  anticipation <- as.integer(ps_number(req$anticipation %||% 0, "anticipation periods"))
+  if (is.na(anticipation) || anticipation < 0 || anticipation > 100) {
+    stop("The anticipation must be between 0 and 100 periods.")
+  }
   by_group <- isTRUE(req$byGroup)
   by_calendar <- isTRUE(req$byCalendar)
   balance_e <- req$balanceE
@@ -170,7 +176,7 @@ ps_did <- function(req_json, export = FALSE) {
       sprintf("set.seed(%d)  # (did bootstraps its standard errors)", seed),
       "# Group-time average treatment effects (Callaway & Sant'Anna 2021), then aggregated.",
       sprintf(
-        "out <- att_gt(yname = \"%s\", tname = \"%s\", idname = \"%s\", gname = \"%s\", xformla = %s, data = data, control_group = \"%s\", est_method = \"%s\", base_period = \"%s\", alp = %s)",
+        "out <- att_gt(yname = \"%s\", tname = \"%s\", idname = \"%s\", gname = \"%s\", xformla = %s, data = data, control_group = \"%s\", est_method = \"%s\", base_period = \"%s\"%s, alp = %s)",
         Y,
         TM,
         ID,
@@ -179,6 +185,7 @@ ps_did <- function(req_json, export = FALSE) {
         control,
         est_method,
         base_period,
+        if (anticipation > 0) sprintf(", anticipation = %d", anticipation) else "",
         ps_num(1 - conf)
       ),
       "overall <- aggte(out, type = \"simple\")   # one ATT over all treated groups and periods",
@@ -277,6 +284,7 @@ ps_did <- function(req_json, export = FALSE) {
       control = control,
       estMethod = est_method,
       basePeriod = base_period,
+      anticipation = anticipation,
       eventOverall = dyn_overall,
       byGroup = grp,
       byCalendar = cal,

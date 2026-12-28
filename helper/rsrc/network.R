@@ -157,11 +157,21 @@ ps_ega <- function(req_json, export = FALSE) {
   if (is.na(B) || B < 0 || B > 5000) {
     stop("The number of bootstrap samples must be between 0 and 5000.")
   }
-  inputs <- list(data = ps_net_data(req))
-  args <- sprintf("model = \"%s\", algorithm = \"%s\", corr = \"%s\"", model, algorithm, corr)
+  # A correlation or covariance matrix with its N: EGA of its correlations, and the parametric bootstrap
+  # (bootEGA's default: samples drawn from the matrix; resampling cases needs the scores). The correlation
+  # choice is for scores only.
+  matrix_input <- !is.null(req$data$moments)
+  inputs <- if (matrix_input) ps_net_matrix(req) else list(data = ps_net_data(req))
+  args <- if (matrix_input) {
+    sprintf("model = \"%s\", algorithm = \"%s\"", model, algorithm)
+  } else {
+    sprintf("model = \"%s\", algorithm = \"%s\", corr = \"%s\"", model, algorithm, corr)
+  }
+  x <- if (matrix_input) "S, n = n" else "data"
   body <- c(
     "suppressPackageStartupMessages(library(EGAnet))",
-    sprintf("ega <- EGA(data, %s, plot.EGA = FALSE)", args),
+    if (matrix_input) "# S: the correlation matrix; n: its number of cases",
+    sprintf("ega <- EGA(%s, %s, plot.EGA = FALSE)", x, args),
     "# Network loadings (standardised), the revised ones (Christensen, Golino, Abad & Garrido 2025; EGAnet's default",
     "# from 2.0.7, named so that an older EGAnet does not compute the original 2021 ones under the same name)",
     "loads <- net.loads(ega, loading.method = \"revised\")$std",
@@ -171,7 +181,8 @@ ps_ega <- function(req_json, export = FALSE) {
       c(
         "# Stability: EGA on bootstrap samples (bootEGA); how often each number of dimensions and each item's dimension recurs.",
         sprintf(
-          "boot <- bootEGA(data, iter = %d, seed = %d, %s, ncores = 1, plot.itemStability = FALSE, plot.typicalStructure = FALSE, verbose = FALSE)",
+          "boot <- bootEGA(%s, iter = %d, seed = %d, %s, type = \"parametric\", ncores = 1, plot.itemStability = FALSE, plot.typicalStructure = FALSE, verbose = FALSE)",
+          x,
           B,
           seed,
           args
@@ -201,7 +212,8 @@ ps_ega <- function(req_json, export = FALSE) {
     frequency = if (B > 0) lapply(seq_len(nrow(env$boot$frequency)), function(i) list(dims = env$boot$frequency[i, 1], share = env$boot$frequency[i, 2])) else NULL,
     itemStability = if (B > 0) I(unname(as.numeric(if (is.matrix(st)) apply(st, 1, max)[vars] else st[vars]))) else NULL,
     samples = B,
-    n = nrow(inputs$data),
+    n = if (matrix_input) inputs$n else nrow(inputs$data),
+    matrix = matrix_input,
     warnings = env$.warnings,
     engine = ps_engine("EGAnet")
   ))

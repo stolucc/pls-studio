@@ -99,7 +99,8 @@ const CARD_MODES: Record<string, readonly string[]> = {
     'ordinal:equalSlopes',
   ],
   customml: CUSTOMML_TYPES,
-  did: DID_DESIGNS,
+  // (staggered adoption's control group and anticipation choices)
+  did: [...DID_DESIGNS, 'staggered:control:notyettreated', 'staggered:anticipation'],
   efa: [...EFA_METHODS.map((m) => m.id), ...EFA_EXTRA_MODES],
   cmb: CMB_TYPES,
   methodvariance: MV_TECHNIQUES,
@@ -113,7 +114,8 @@ const CARD_MODES: Record<string, readonly string[]> = {
     // (a correlation or covariance matrix with its N as the data)
     'input:matrix',
   ],
-  ega: EGA_MODELS,
+  // (a correlation or covariance matrix with its N as the data)
+  ega: [...EGA_MODELS, 'input:matrix'],
   dynamicfit: DFI_FUNCTIONS,
   metasem: METASEM_METHODS,
   psem: PSEM_MODES,

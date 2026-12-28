@@ -1243,6 +1243,25 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
           'Callaway, B., & Sant’Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. Journal of Econometrics 225(2), 200–230',
         url: 'https://doi.org/10.1016/j.jeconom.2020.12.001',
       },
+      {
+        label:
+          'Callaway & Sant’Anna (2021), supplementary appendix, Tables SB.2(a) (not-yet-treated controls) and SB.3(a) (one year of anticipation)',
+        url: 'https://dx.doi.org/10.1016/j.jeconom.2020.12.001',
+      },
+    ],
+  },
+  'rengine/christensenGolino2021': {
+    title:
+      'Christensen & Golino (2021): EGA and the parametric bootEGA of the BAPQ correlation matrix (dimensions, frequencies, item stability)',
+    method: 'Network',
+    level: 'published',
+    packages: ['EGAnet'],
+    sources: [
+      {
+        label:
+          'Christensen & Golino (2021), Estimating the stability of psychological dimensions via bootstrap exploratory graph analysis, Psych 3(3), 479–500, section 7, Tables 2 and 4 (data: the authors’ OSF, CC BY 4.0)',
+        url: 'https://dx.doi.org/10.3390/psych3030032',
+      },
     ],
   },
   'rengine/cardKrueger1994': {

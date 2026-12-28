@@ -473,13 +473,16 @@ function EgaView({ r }: { r: EgaResult }) {
         />
       )}
       <div className="hint">
-        {r.n} cases. {r.engine.package} {r.engine.version}.
+        {r.n} cases{r.matrix ? ', from the correlation matrix' : ''}. {r.engine.package}{' '}
+        {r.engine.version}.
       </div>
     </div>
   );
 }
 
 function EgaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<EgaOptions>) {
+  const ds = netData(ctx);
+  const matrix = !!ds && isMatrix(ds);
   return (
     <fieldset className="card-options" disabled={disabled}>
       <p className="hint" style={{ marginTop: 0 }}>
@@ -487,7 +490,14 @@ function EgaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<EgaOpti
         communities (Golino &amp; Epskamp 2017); an alternative to parallel analysis and EFA.
         EGAnet.
       </p>
-      <VarsField value={o.vars} set={(vars) => set({ ...o, vars })} ctx={ctx} />
+      <VarsField value={o.vars} set={(vars) => set({ ...o, vars })} ctx={ctx} matrixOk />
+      {matrix && (
+        <p className="hint">
+          This dataset is a correlation or covariance matrix (N = {ds!.moments!.n}): EGA uses its
+          correlations, so the correlation type does not apply; bootEGA draws its samples from the
+          matrix (the parametric bootstrap).
+        </p>
+      )}
       <div className="row2">
         <div className="field">
           <label htmlFor="ega-model">Network</label>
@@ -515,19 +525,21 @@ function EgaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<EgaOpti
           </select>
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="ega-corr">Correlations</label>
-        <select
-          id="ega-corr"
-          className="select"
-          value={o.corr}
-          onChange={(e) => set({ ...o, corr: e.target.value as EgaOptions['corr'] })}
-        >
-          <option value="auto">Automatic (polychoric for ordinal)</option>
-          <option value="pearson">Pearson</option>
-          <option value="spearman">Spearman</option>
-        </select>
-      </div>
+      {!matrix && (
+        <div className="field">
+          <label htmlFor="ega-corr">Correlations</label>
+          <select
+            id="ega-corr"
+            className="select"
+            value={o.corr}
+            onChange={(e) => set({ ...o, corr: e.target.value as EgaOptions['corr'] })}
+          >
+            <option value="auto">Automatic (polychoric for ordinal)</option>
+            <option value="pearson">Pearson</option>
+            <option value="spearman">Spearman</option>
+          </select>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="ega-boot">Stability: bootstrap samples (0: none)</label>
         <input
@@ -584,13 +596,26 @@ export const egaAnalysis: AnalysisType<EgaOptions, EgaResult> = {
       : null,
   Options: EgaOptionsForm,
   View: ({ result }) => <EgaView r={result} />,
-  blocked: (o, ctx) =>
-    o.vars.length < 3 ? 'Choose at least three variables.' : missingColumns(ctx, o.vars, 'EGA'),
+  blocked: (o, ctx) => {
+    if (o.vars.length < 3) return 'Choose at least three variables.';
+    const ds = netData(ctx);
+    if (!ds || !isMatrix(ds)) return missingColumns(ctx, o.vars, 'EGA');
+    if ((ds.moments!.groups?.length ?? 0) >= 2)
+      return 'EGA of several groups’ matrices is not available: import one group’s matrix.';
+    const gone = o.vars.filter((v) => !ds.names.includes(v));
+    return gone.length ? `Not in the matrix: ${gone.join(', ')}.` : null;
+  },
   // (community detection and the layout are seeded; the bootstrap uses the Model settings' seed)
-  fingerprint: (o, ctx) => columnsFingerprint(ctx, o.vars, o.stability ? [ctx.settings.seed] : []),
-  run: async (o, ctx) => (await import('../rengine/network')).egaR(rawData(ctx)!, egaInput(o, ctx)),
+  fingerprint: (o, ctx) => {
+    const ds = netData(ctx);
+    const seed = o.stability ? [ctx.settings.seed] : [];
+    if (ds && isMatrix(ds))
+      return fingerprint(['matrix', ...o.vars, JSON.stringify(ds.moments), ...seed]);
+    return columnsFingerprint(ctx, o.vars, seed);
+  },
+  run: async (o, ctx) => (await import('../rengine/network')).egaR(netData(ctx)!, egaInput(o, ctx)),
   script: async (o, ctx) =>
-    (await import('../rengine/network')).egaScriptR(rawData(ctx)!, egaInput(o, ctx)),
+    (await import('../rengine/network')).egaScriptR(netData(ctx)!, egaInput(o, ctx)),
   summary: (o) => {
     const model = o.model === 'glasso' ? 'EBICglasso' : 'TMFG';
     const stability = o.stability ? ` · bootEGA (${o.stability})` : '';

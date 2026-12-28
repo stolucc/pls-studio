@@ -113,10 +113,17 @@ export interface EgaResult {
   itemStability: number[] | null;
   samples: number;
   n: number;
+  /** From a correlation or covariance matrix and its N (the bootstrap is then parametric, as it always is). */
+  matrix?: boolean;
   warnings: string[];
   engine: REngineInfo;
 }
-const egaReq = (data: Dataset, i: EgaInput) => ({ ...i, data: columns(data, i.vars) });
+const egaReq = (data: Dataset, i: EgaInput) => ({
+  ...i,
+  data: isMatrixData(data)
+    ? { names: data.names, moments: { S: data.moments!.S, n: data.moments!.n } }
+    : columns(data, i.vars),
+});
 export async function egaR(data: Dataset, input: EgaInput): Promise<EgaResult> {
   const r = await rCall<Record<string, any>>('ps_ega', egaReq(data, input), 'EGAnet');
   return {
@@ -132,6 +139,7 @@ export async function egaR(data: Dataset, input: EgaInput): Promise<EgaResult> {
     itemStability: r.itemStability ? nums(r.itemStability) : null,
     samples: r.samples,
     n: r.n,
+    matrix: r.matrix === true,
     warnings: rStrings(r.warnings),
     engine: r.engine,
   };
