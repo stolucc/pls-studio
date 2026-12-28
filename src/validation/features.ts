@@ -1572,7 +1572,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/anscombe': {
-    title: 'Anscombe (1973): r, the regression line, its SE and R² of the four datasets',
+    title:
+      'Anscombe (1973): r, the regression line, its SE and R² of the four datasets, and the chart card’s scatterplot line',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats'],
@@ -1976,10 +1977,13 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ),
   ),
   'analyses/charts': native(
-    'Chart statistics (quartiles, whiskers, counts, density, Q-Q plot)',
+    'Chart statistics (histogram bins, hinges and quartiles, whiskers, counts, density, Q-Q plot)',
     'Analyses',
     [],
-    script('charts.R', 'R’s quantile(type = 7), boxplot.stats, table, bw.nrd0, qqnorm and qqline'),
+    script(
+      'charts.R',
+      'R’s hist, pretty, quantile(type = 7), boxplot.stats, table, bw.nrd0, qqnorm and qqline',
+    ),
   ),
   'analyses/methodCompare': 'examples',
   'analyses/methodVariance': {

@@ -1267,3 +1267,6 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .checked-against li { line-height: 1.5; margin: 2px 0; overflow-wrap: anywhere; }
 .checked-entry { margin-top: 6px; }
 .checked-title { font-weight: 600; color: var(--text); }
+/* The weaker status (package's documented example): set apart from the independently verified entries. */
+.checked-package { border-left: 3px solid var(--warn); padding-left: 8px; }
+.checked-kind { color: var(--warn); font-size: 11px; margin: 2px 0; }

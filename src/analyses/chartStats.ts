@@ -23,10 +23,19 @@ export interface BoxStats {
 
 const finite = (col: ArrayLike<number>) => Array.from(col).filter((v) => Number.isFinite(v));
 
-/** Equal-width bins; `bins` 0 picks Sturges' number. The last bin includes its upper edge. */
+/**
+ * How the bins are laid out. `round`: a round width (1, 2, 2.5, 5 × 10^k) at or above the range over the number of
+ * bins, each bin [a, b) closed on the left, the last closed on both sides. `r`: as R's hist(): pretty() breaks
+ * (widths 1, 2, 5 × 10^k), each bin (a, b] closed on the right, the first closed on both sides (include.lowest).
+ * Values on an edge fall into different bins under the two.
+ */
+export type BinRule = 'round' | 'r';
+
+/** Equal-width bins; `bins` 0 picks Sturges' number. */
 export function histogram(
   col: ArrayLike<number>,
   bins = 0,
+  rule: BinRule = 'round',
 ): { bins: HistogramBin[]; n: number; mean: number; sd: number } {
   const v = finite(col);
   const n = v.length;
@@ -39,7 +48,9 @@ export function histogram(
     if (x < lo) lo = x;
     if (x > hi) hi = x;
   }
+  // (Sturges' number: R's nclass.Sturges)
   const k = bins > 0 ? Math.min(200, Math.round(bins)) : Math.max(1, Math.ceil(Math.log2(n) + 1));
+  if (rule === 'r') return { bins: rBins(v, lo, hi, k), n, mean: m, sd: s };
   if (hi === lo) return { bins: [{ from: lo, to: hi, count: n }], n, mean: m, sd: s };
   const step = niceStep((hi - lo) / k);
   const start = Math.floor(lo / step) * step;
@@ -58,6 +69,98 @@ export function histogram(
   return { bins: out, n, mean: m, sd: s };
 }
 
+/**
+ * R's hist() bins: breaks pretty(range(x), n = k, min.n = 1), counts in (a, b] with the first bin closed on both
+ * sides, and R's fuzz (a 1e-7 fraction of the median width) so that a value on an edge is not lost to rounding.
+ */
+function rBins(v: number[], lo: number, hi: number, k: number): HistogramBin[] {
+  const breaks = prettyBreaks(lo, hi, k, 1);
+  const widths = breaks.slice(1).map((b, i) => b - breaks[i]);
+  const sorted = [...widths].sort((a, b) => a - b);
+  const mid = sorted.length / 2;
+  const median = sorted.length % 2 ? sorted[Math.floor(mid)] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const diddle = 1e-7 * median;
+  const edges = breaks.map((b, i) => b + (i === 0 ? -diddle : diddle));
+  const out: HistogramBin[] = widths.map((_, i) => ({
+    from: breaks[i],
+    to: breaks[i + 1],
+    count: 0,
+  }));
+  for (const x of v) {
+    // (the first bin [edge0, edge1], the others (edge_i, edge_i+1])
+    let i = 0;
+    while (i < out.length - 1 && x > edges[i + 1]) i++;
+    if (x >= edges[0] && x <= edges[out.length]) out[i].count++;
+  }
+  return out;
+}
+
+/**
+ * R's pretty(c(lo, hi), n, min.n): about n + 1 equally spaced round breaks (1, 2 or 5 × 10^k apart) covering the
+ * range. A port of R_pretty (src/appl/pretty.c) with pretty.default's defaults: high.u.bias 1.5,
+ * u5.bias .5 + 1.5 × 1.5, shrink.sml .75.
+ */
+export function prettyBreaks(
+  lo: number,
+  hi: number,
+  n: number,
+  minN = Math.floor(n / 3),
+): number[] {
+  const h = 1.5;
+  const h5 = 0.5 + 1.5 * h;
+  const shrink = 0.75;
+  const roundingEps = 1e-10;
+  const ndiv = Math.max(1, n);
+  const dx = hi - lo;
+  let cell: number;
+  let small: boolean;
+  if (dx === 0 && hi === 0) {
+    cell = 1;
+    small = true;
+  } else {
+    cell = Math.max(Math.abs(lo), Math.abs(hi));
+    const u = (1 + (h5 >= 1.5 * h + 0.5 ? 1 / (1 + h) : 1.5 / (1 + h5))) * ndiv * Number.EPSILON;
+    small = dx < cell * u * 3;
+  }
+  if (small) {
+    if (cell > 10) cell = 9 + cell / 10;
+    cell *= shrink;
+    if (minN > 1) cell /= minN;
+  } else {
+    cell = dx;
+    if (ndiv > 1) cell /= ndiv;
+  }
+  const base = 10 ** Math.floor(Math.log10(cell));
+  let unit = base;
+  if (2 * base - cell < h * (cell - unit)) {
+    unit = 2 * base;
+    if (5 * base - cell < h5 * (cell - unit)) {
+      unit = 5 * base;
+      if (10 * base - cell < h * (cell - unit)) unit = 10 * base;
+    }
+  }
+  let ns = Math.floor(lo / unit + roundingEps);
+  let nu = Math.ceil(hi / unit - roundingEps);
+  while (ns * unit > lo + roundingEps * unit) ns--;
+  while (nu * unit < hi - roundingEps * unit) nu++;
+  let count = Math.floor(0.5 + nu - ns);
+  if (count < minN) {
+    const extra = minN - count;
+    if (ns >= 0) {
+      nu += Math.floor(extra / 2);
+      ns -= Math.floor(extra / 2) + (extra % 2);
+    } else {
+      ns -= Math.floor(extra / 2);
+      nu += Math.floor(extra / 2) + (extra % 2);
+    }
+    count = minN;
+  }
+  // (seq.int(ns * unit, nu * unit, length.out = count + 1))
+  const from = ns * unit;
+  const step = (nu * unit - from) / count;
+  return Array.from({ length: count + 1 }, (_, i) => (i === count ? nu * unit : from + i * step));
+}
+
 /** A round bin width (1, 2, 2.5, 5 × 10^k) at or above the raw width. */
 export function niceStep(raw: number): number {
   if (!(raw > 0)) return 1;
@@ -70,12 +173,32 @@ export function niceStep(raw: number): number {
 /** Quantile by linear interpolation (R's type 7) of sorted values: the engine's. */
 
 /** Tukey box: quartiles, whiskers to the last value within 1.5 IQR, the rest outliers. */
-export function boxStats(col: ArrayLike<number>, label: string): BoxStats | null {
+/**
+ * The box's lower and upper edges. `hinges`: Tukey's (1977) hinges, the medians of the lower and upper halves
+ * (R's fivenum and boxplot()). `type7`: the quartiles by linear interpolation, R's quantile(type = 7) (ggplot2's
+ * geom_boxplot). They differ for some sample sizes.
+ */
+export type BoxQuartiles = 'hinges' | 'type7';
+
+/** Tukey's hinges of sorted values: R's fivenum()'s second and fourth numbers. */
+function hinges(v: number[]): [number, number] {
+  const n = v.length;
+  const n4 = Math.floor((n + 3) / 2) / 2;
+  const at = (d: number) => 0.5 * (v[Math.floor(d) - 1] + v[Math.ceil(d) - 1]);
+  return [at(n4), at(n + 1 - n4)];
+}
+
+export function boxStats(
+  col: ArrayLike<number>,
+  label: string,
+  quartiles: BoxQuartiles = 'hinges',
+): BoxStats | null {
   const v = finite(col).sort((a, b) => a - b);
   if (!v.length) return null;
-  const q1 = quantileSorted(v, 0.25);
+  const [h1, h3] = hinges(v);
+  const q1 = quartiles === 'hinges' ? h1 : quantileSorted(v, 0.25);
   const median = quantileSorted(v, 0.5);
-  const q3 = quantileSorted(v, 0.75);
+  const q3 = quartiles === 'hinges' ? h3 : quantileSorted(v, 0.75);
   const iqr = q3 - q1;
   const inside = v.filter((x) => x >= q1 - 1.5 * iqr && x <= q3 + 1.5 * iqr);
   return {

@@ -6,6 +6,7 @@
 // Evidence is named, not typed in: examples graded against a reference (record.ts against()), validated test files
 // (features.ts: their checks in public/validation.json), or plain unit tests against a reference.
 
+import { PACKAGE_CHECKED } from './packageChecked';
 import { VERIFIED } from './verified';
 
 /** `key::text`: the checks of a FEATURES test file whose test names contain `text`. */
@@ -34,6 +35,12 @@ export interface CardEvidence {
    * way and was wrong). Absent: not verified yet. cards.test.ts requires a published check among the entry's evidence.
    */
   verified?: VerifiedBy[];
+  /**
+   * The weaker status (packageChecked.ts), for entries no textbook or published result covers: the app reproduces the
+   * R package's own documented example (its help page or vignette, run directly). Not a verification: it repeats the
+   * package's conventions. An entry has this or `verified`, never both.
+   */
+  packageChecked?: VerifiedBy[];
   /** Approaches textbooks differ on, and which of them the app offers as options. */
   alternatives?: string;
 }
@@ -92,20 +99,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'chart:histogram': {
     title: 'Histogram (bins and counts)',
     examples: ['datasets-faithful-chart'],
+    features: ['analyses/charts::histograms as R’s hist()', 'analyses/charts::pretty()'],
+    note: 'No textbook or paper prints a histogram’s bins and counts for data we have (searched 2026-12-28): Sturges (1926) gives the rule for the number of bins only. Checked against R’s documented example instead (?hist: hist(islands)) and five more datasets: the “As R’s hist()” bin edges give hist()’s breaks and counts exactly. The default round-width bins, closed on the left, count a value on an edge in the bin above it, so they differ from hist() on faithful.',
   },
   'chart:scatter': {
     title: 'Scatterplot with the least-squares line',
     examples: ['datasets-faithful-scatter'],
+    features: ['rengine/anscombe::the scatterplot’s least-squares line'],
   },
   'chart:box': {
-    title: 'Box plot (quartiles, whiskers, outliers)',
+    title: 'Box plot (hinges or quartiles, whiskers, outliers)',
     features: ['analyses/charts::box'],
-    note: 'Against R’s quantile(type = 7) and boxplot.stats (scripts/validation/charts.R).',
+    note: 'No published worked example with printed box-plot numbers for data we have (searched 2026-12-28; Tukey 1977 defines the hinges). Checked against R’s documented example instead (?boxplot: InsectSprays and OrchardSprays): Tukey’s hinges, the whiskers and the outliers of boxplot.stats exactly; the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R). Until 2026-12-28 the box ran from type-7 quartile to quartile; it now runs from hinge to hinge by default, as Tukey and R’s boxplot().',
   },
   'chart:bar': {
     title: 'Bar chart (counts per category)',
     features: ['analyses/charts::bar'],
-    note: 'Against R’s table() (scripts/validation/charts.R).',
+    note: 'Counting needs no published source (searched 2026-12-28: none prints counts for data we have beyond trivial tables). Checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
   },
   influence: {
     features: ['rengine/screen::case influence'],
@@ -2426,6 +2436,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
 // The independent verification (verified.ts) on the entries it ticks.
 for (const [key, tick] of Object.entries(VERIFIED))
   if (CARD_EVIDENCE[key]) CARD_EVIDENCE[key] = { ...CARD_EVIDENCE[key], ...tick };
+// The weaker status (packageChecked.ts): the package's own documented example, where no published source exists.
+for (const [key, checked] of Object.entries(PACKAGE_CHECKED))
+  if (CARD_EVIDENCE[key]) CARD_EVIDENCE[key] = { ...CARD_EVIDENCE[key], packageChecked: checked };
 
 /** The class of an entry's evidence: the strongest kind it names. */
 export function evidenceClass(e: CardEvidence): EvidenceClass {

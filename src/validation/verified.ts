@@ -2578,6 +2578,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'chart:scatter': {
+    verified: [
+      {
+        citation:
+          'Anscombe (1973), all four datasets: the scatterplot’s least-squares line y = 3 + 0.5x and r = 0.816, to 3 significant digits (added 2026-12-28)',
+        test: 'src/rengine/anscombe.webr.test.ts',
+      },
+    ],
+  },
   'match:weighting': {
     verified: [
       {

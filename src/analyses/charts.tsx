@@ -11,6 +11,8 @@ import {
   groupsOf,
   histogram,
   olsLine,
+  type BinRule,
+  type BoxQuartiles,
   type BoxStats,
   type HistogramBin,
 } from './chartStats';
@@ -39,10 +41,22 @@ export interface ChartOptions {
   y: string;
   group: string;
   bins: number;
+  /** Histograms: round widths with bins closed on the left, or R's hist() (pretty() breaks, closed on the right). */
+  binRule: BinRule;
+  /** Box plots: Tukey's hinges (R's boxplot()) or type-7 quartiles (ggplot2). */
+  boxQuartiles: BoxQuartiles;
   fit: boolean;
 }
 export type ChartResult =
-  | { kind: 'histogram'; x: string; bins: HistogramBin[]; n: number; mean: number; sd: number }
+  | {
+      kind: 'histogram';
+      x: string;
+      bins: HistogramBin[];
+      n: number;
+      mean: number;
+      sd: number;
+      binRule: BinRule;
+    }
   | {
       kind: 'scatter';
       x: string;
@@ -54,7 +68,7 @@ export type ChartResult =
       omitted: number;
       fit: { slope: number; intercept: number; r: number; n: number } | null;
     }
-  | { kind: 'box'; x: string; group: string; boxes: BoxStats[] }
+  | { kind: 'box'; x: string; group: string; boxes: BoxStats[]; quartiles: BoxQuartiles }
   | { kind: 'bar'; x: string; bars: { label: string; count: number }[]; n: number };
 
 export const MAX_POINTS = 5000;
@@ -182,6 +196,34 @@ function ChartOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Chart
           />
           <span className="hint">0 or empty: Sturges’ rule, rounded to a round bin width.</span>
         </label>
+      )}
+      {o.kind === 'histogram' && (
+        <Choice
+          label="Bin edges"
+          value={o.binRule}
+          onChange={(binRule) => set({ ...o, binRule })}
+          options={[
+            ['round', 'Round widths, closed on the left'],
+            ['r', 'As R’s hist(), closed on the right'],
+          ]}
+          hint={
+            o.binRule === 'r'
+              ? 'R’s hist(): breaks from pretty() (widths 1, 2 or 5 × 10^k), each bin (a, b], the first [a, b]. A value on an edge counts in the bin below it.'
+              : 'Widths 1, 2, 2.5 or 5 × 10^k, each bin [a, b), the last [a, b]. A value on an edge counts in the bin above it; R’s hist() counts it below.'
+          }
+        />
+      )}
+      {o.kind === 'box' && (
+        <Choice
+          label="Box edges"
+          value={o.boxQuartiles}
+          onChange={(boxQuartiles) => set({ ...o, boxQuartiles })}
+          options={[
+            ['hinges', 'Tukey’s hinges (R’s boxplot())'],
+            ['type7', 'Quartiles, type 7 (ggplot2)'],
+          ]}
+          hint="Tukey (1977) draws the box from hinge to hinge: the medians of the lower and upper halves of the data, as R’s boxplot() and fivenum(). ggplot2 uses quantile(type = 7). They differ for some sample sizes; the whiskers and outliers follow the box."
+        />
       )}
       {o.kind === 'scatter' && (
         <label className="check">
@@ -426,7 +468,8 @@ function ChartView({ r }: { r: ChartResult }) {
         defaults={{ x: r.group || '', y: r.x }}
         caption={
           <span className="hint">
-            Boxes: quartiles and median; whiskers: last values within 1.5 × IQR; dots: outliers.{' '}
+            Boxes: {r.quartiles === 'hinges' ? 'Tukey’s hinges' : 'quartiles (type 7)'} and median;
+            whiskers: last values within 1.5 × the box’s height; dots: outliers.{' '}
             {r.boxes.map((b) => `${b.label}: n = ${b.n}, median ${fmt(b.median)}`).join('; ')}.
           </span>
         }
@@ -662,7 +705,13 @@ export const chartColumns = (o: ChartOptions) =>
 
 export function chartResult(o: ChartOptions, d: Dataset): ChartResult {
   const col = (n: string) => d.cols[d.names.indexOf(n)];
-  if (o.kind === 'histogram') return { kind: 'histogram', x: o.x, ...histogram(col(o.x), o.bins) };
+  if (o.kind === 'histogram')
+    return {
+      kind: 'histogram',
+      x: o.x,
+      ...histogram(col(o.x), o.bins, o.binRule),
+      binRule: o.binRule,
+    };
   if (o.kind === 'bar') {
     const bars = counts(d, o.x, MAX_BARS) ?? [];
     return { kind: 'bar', x: o.x, bars, n: bars.reduce((s, b) => s + b.count, 0) };
@@ -676,11 +725,12 @@ export function chartResult(o: ChartOptions, d: Dataset): ChartResult {
           const b = boxStats(
             Array.from(x).filter((_, i) => gc[i] === g.value),
             g.label,
+            o.boxQuartiles,
           );
           return b ? [b] : [];
         })
-      : [boxStats(x, o.x)].filter((b): b is BoxStats => !!b);
-    return { kind: 'box', x: o.x, group: o.group, boxes };
+      : [boxStats(x, o.x, o.boxQuartiles)].filter((b): b is BoxStats => !!b);
+    return { kind: 'box', x: o.x, group: o.group, boxes, quartiles: o.boxQuartiles };
   }
   const x = col(o.x);
   const y = col(o.y);
@@ -745,7 +795,16 @@ export const chartAnalysis: AnalysisType<ChartOptions, ChartResult> = {
   ],
   cardTitle: (o) =>
     `${KIND_NAME[o.kind]}${o.x ? `: ${o.x}${o.kind === 'scatter' && o.y ? ` and ${o.y}` : ''}` : ''}`,
-  defaults: () => ({ kind: 'histogram', x: '', y: '', group: '', bins: 0, fit: true }),
+  defaults: () => ({
+    kind: 'histogram',
+    x: '',
+    y: '',
+    group: '',
+    bins: 0,
+    binRule: 'round',
+    boxQuartiles: 'hinges',
+    fit: true,
+  }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
@@ -754,6 +813,8 @@ export const chartAnalysis: AnalysisType<ChartOptions, ChartResult> = {
           y: name(raw.y),
           group: name(raw.group),
           bins: clampNum(raw.bins, 0, 200, 0, true),
+          binRule: oneOf(raw.binRule, ['round', 'r'] as const, 'round'),
+          boxQuartiles: oneOf(raw.boxQuartiles, ['hinges', 'type7'] as const, 'hinges'),
           fit: flag(raw.fit),
         }
       : null,
@@ -779,7 +840,13 @@ export const chartAnalysis: AnalysisType<ChartOptions, ChartResult> = {
     return null;
   },
   fingerprint: (o, ctx) =>
-    columnsFingerprint(ctx, chartColumns(o), [o.kind, o.bins, o.fit ? 1 : 0]),
+    columnsFingerprint(ctx, chartColumns(o), [
+      o.kind,
+      o.bins,
+      o.fit ? 1 : 0,
+      o.binRule,
+      o.boxQuartiles,
+    ]),
   run: async (o, ctx) => chartResult(o, rawData(ctx)!),
   summary: (o) => {
     const y = o.kind === 'scatter' ? ` and ${o.y || '…'}` : '';

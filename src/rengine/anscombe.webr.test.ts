@@ -6,6 +6,7 @@
 // comparison is to 0.25%.
 
 import { afterAll, beforeAll, describe, it } from 'vitest';
+import { olsLine } from '../analyses/chartStats';
 import type { Dataset } from '../engine/types';
 import { near, same } from '../validation/record';
 import { regressionR } from './regression';
@@ -69,5 +70,14 @@ describe.each(QUARTET.map((q, i) => [i + 1, q] as const))(
       // (residual SS on 9 df, from the residual SD)
       near('residual SS', r.fit.sigma! ** 2 * 9, 13.75, digits3(13.75));
     }, 300_000);
+
+    // (the paper's point: four scatterplots with the same least-squares line; the chart card draws it)
+    it('the scatterplot’s least-squares line: y = 3 + 0.5x, r = 0.816', () => {
+      const l = olsLine(Float64Array.from(x), Float64Array.from(y))!;
+      same('n', l.n, 11);
+      near('line: intercept', l.intercept, 3, digits3(3));
+      near('line: slope', l.slope, 0.5, digits3(0.5));
+      near('line: r', l.r, 0.816, digits3(0.816));
+    });
   },
 );

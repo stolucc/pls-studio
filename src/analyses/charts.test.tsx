@@ -15,6 +15,7 @@ import {
   kernelDensity,
   niceStep,
   olsLine,
+  prettyBreaks,
   qqPlot,
 } from './chartStats';
 import { quantileSorted } from '../engine/stats';
@@ -87,7 +88,9 @@ describe('chart statistics', () => {
     const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 100];
     expect(quantileSorted(s, 0.5)).toBe(5.5);
     expect(quantileSorted(s, 0.25)).toBe(3.25);
-    const b = boxStats(Float64Array.from(s), 'all')!;
+    // (Tukey's hinges, the default: the medians of 1–5 and 6–100)
+    expect(boxStats(Float64Array.from(s), 'all')).toMatchObject({ q1: 3, q3: 8, lo: 1, hi: 9 });
+    const b = boxStats(Float64Array.from(s), 'all', 'type7')!;
     expect(b).toMatchObject({
       n: 10,
       median: 5.5,
@@ -142,7 +145,11 @@ describe('chart statistics against R (airquality: Ozone by Month)', () => {
     month = aq.cols[aq.names.indexOf('Month')];
   it('box plots: quartiles as quantile(type = 7), Tukey whiskers and the values beyond them', () => {
     for (const [m, w] of Object.entries(ref.box)) {
-      const b = boxStats(Float64Array.from(ozone.filter((_, i) => month[i] === Number(m))), m)!;
+      const b = boxStats(
+        Float64Array.from(ozone.filter((_, i) => month[i] === Number(m))),
+        m,
+        'type7',
+      )!;
       same(`month ${m}: n (missing left out)`, b.n, w.n[0]);
       for (const k of ['q1', 'median', 'q3', 'lo', 'hi'] as const)
         expect(b[k], `month ${m}: ${k}`).toBeCloseTo(w[k][0], 10);
@@ -153,6 +160,77 @@ describe('chart statistics against R (airquality: Ozone by Month)', () => {
     const c = counts(aq, 'Month')!;
     same('categories', c.map((x) => x.label).join(', '), Object.keys(ref.counts).join(', '));
     for (const x of c) same(`count of ${x.label}`, x.count, ref.counts[x.label][0]);
+  });
+});
+
+// R's own documented examples (scripts/validation/charts.R): ?hist's hist(islands) and other data, ?boxplot's
+// InsectSprays and OrchardSprays, ?table's counts. No textbook prints a histogram's bins or a box plot's numbers to
+// check against, so these give the chart card the package-example status (validation/packageChecked.ts).
+describe('chart statistics against R’s documented examples', () => {
+  const FX = join(__dirname, '..', 'engine', '__fixtures__', 'charts');
+  const ref = JSON.parse(readFileSync(join(FX, 'reference.json'), 'utf8')) as {
+    hist: Record<string, { x: number[]; breaks: number[]; counts: number[] }>;
+    pretty: { lo: number[]; hi: number[]; n: number[]; breaks: number[] }[];
+    boxes: Record<
+      string,
+      Record<string, { x: number[]; stats: number[]; out: number[]; q7: number[] }>
+    >;
+    bars: Record<string, { x: string[]; counts: Record<string, number[]> }>;
+  };
+  it('pretty(): the breaks R chooses', () => {
+    for (const c of ref.pretty) {
+      const b = prettyBreaks(c.lo[0], c.hi[0], c.n[0], 1);
+      same(`pretty(c(${c.lo[0]}, ${c.hi[0]}), n = ${c.n[0]}): breaks`, b.length, c.breaks.length);
+      b.forEach((v, i) => expect(v, `break ${i}`).toBeCloseTo(c.breaks[i], 10));
+    }
+  });
+  it('histograms as R’s hist(): its breaks and counts (hist(islands), faithful, precip, rivers, Ozone, edges)', () => {
+    for (const [name, h] of Object.entries(ref.hist)) {
+      const r = histogram(Float64Array.from(h.x), 0, 'r');
+      same(`${name}: bins`, r.bins.length, h.counts.length);
+      r.bins.forEach((b, i) => {
+        expect(b.from, `${name}: break ${i}`).toBeCloseTo(h.breaks[i], 10);
+        same(`${name}: count ${i}`, b.count, h.counts[i]);
+      });
+    }
+  });
+  it('the round-width bins differ from R’s where values sit on an edge: faithful', () => {
+    const h = ref.hist.eruptions;
+    const r = histogram(Float64Array.from(h.x), 0, 'round');
+    expect(r.bins.map((b) => b.from)).toEqual(h.breaks.slice(0, -1));
+    expect(r.bins.map((b) => b.count)).not.toEqual(h.counts);
+    expect(r.bins.reduce((s, b) => s + b.count, 0)).toBe(272);
+  });
+  it('box plots as R’s boxplot(): Tukey’s hinges, whiskers and outliers (InsectSprays, OrchardSprays)', () => {
+    let differs = 0;
+    for (const [set, groups] of Object.entries(ref.boxes))
+      for (const [g, w] of Object.entries(groups)) {
+        const b = boxStats(Float64Array.from(w.x), g)!;
+        const got = [b.lo, b.q1, b.median, b.q3, b.hi];
+        got.forEach((v, i) =>
+          expect(v, `${set} ${g}: statistic ${i + 1}`).toBeCloseTo(w.stats[i], 10),
+        );
+        same(`${set} ${g}: outliers`, b.outliers.join(', '), w.out.join(', '));
+        const t = boxStats(Float64Array.from(w.x), g, 'type7')!;
+        expect(t.q1, `${set} ${g}: type 7 lower`).toBeCloseTo(w.q7[0], 10);
+        expect(t.q3, `${set} ${g}: type 7 upper`).toBeCloseTo(w.q7[1], 10);
+        if (Math.abs(t.q1 - b.q1) > 1e-12 || Math.abs(t.q3 - b.q3) > 1e-12) differs++;
+      }
+    // (hinges and type-7 quartiles differ for some groups: the option matters)
+    expect(differs).toBeGreaterThan(0);
+  });
+  it('bar charts: the counts of table() (?table: warpbreaks’ tension, state.region)', () => {
+    for (const [name, b] of Object.entries(ref.bars)) {
+      const levels = [...new Set(b.x)];
+      const data: Dataset = {
+        names: ['v'],
+        cols: [Float64Array.from(b.x, (v) => levels.indexOf(v) + 1)],
+        categories: { v: levels },
+      };
+      const c = counts(data, 'v')!;
+      for (const [label, n] of Object.entries(b.counts))
+        same(`${name}: ${label}`, c.find((x) => x.label === label)?.count ?? -1, n[0]);
+    }
   });
 });
 
@@ -259,7 +337,18 @@ describe('chart card', () => {
       y: '',
       group: '',
       bins: 200,
+      binRule: 'round',
+      boxQuartiles: 'hinges',
       fit: false,
+    });
+    // (unknown values fall back to the defaults; the R-style bins and type-7 quartiles are kept)
+    expect(chartAnalysis.parseOptions({ binRule: 'r', boxQuartiles: 'type7' })).toMatchObject({
+      binRule: 'r',
+      boxQuartiles: 'type7',
+    });
+    expect(chartAnalysis.parseOptions({ binRule: 'sturges', boxQuartiles: 'x' })).toMatchObject({
+      binRule: 'round',
+      boxQuartiles: 'hinges',
     });
     expect(chartColumns(o({ kind: 'scatter', x: 'x', y: 'y', group: 'g' }))).toEqual([
       'x',
