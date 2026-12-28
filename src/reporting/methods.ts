@@ -348,7 +348,8 @@ function plsMethodName(approach: string, consistent: boolean | undefined): strin
   if (approach === 'GSCA') return 'generalized structured component analysis (GSCA)';
   if (approach === 'PCA') return 'principal component scores';
   if (approach === 'unit') return 'unit-weighted sum scores';
-  if (approach === 'MAXVAR') return 'MAXVAR composites (generalised canonical correlation, Kettenring 1971)';
+  if (approach === 'MAXVAR')
+    return 'MAXVAR composites (generalised canonical correlation, Kettenring 1971)';
   if (consistent)
     return `consistent partial least squares structural equation modelling ${abbr('PLSc-SEM', ['dijkstra2015'])}`;
   return 'partial least squares structural equation modelling (PLS-SEM)';
