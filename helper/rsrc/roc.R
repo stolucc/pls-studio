@@ -152,6 +152,17 @@ ps_roc <- function(req_json, export = FALSE) {
     to <- ps_number(pauc$to, "partial AUC range")
     if (from < 0 || to > 1 || from >= to) stop("Invalid partial AUC range in the request.")
     correct <- isTRUE(pauc$correct)
+    # The estimator: pROC's trapezoidal area under the empirical curve, or the empirical (placement value) estimator
+    # of Dodd & Pepe (2003; Pepe 2003, section 5.2; Stata's rocreg, pauc()), over a range of false-positive rates.
+    pauc_method <- pauc$method %||% "trapezoid"
+    if (!pauc_method %in% c("trapezoid", "empirical")) stop("Invalid partial AUC estimator in the request.")
+    empirical <- pauc_method == "empirical"
+    if (empirical && focus != "specificity") {
+      stop("The empirical partial AUC is offered over a range of specificity (false-positive rates).")
+    }
+    if (empirical && compare_method == "venkatraman") {
+      stop("Venkatraman's test compares whole curves; choose the trapezoidal partial AUC or another test.")
+    }
     pauc_args <- sprintf(
       "partial.auc = c(%s, %s), partial.auc.focus = \"%s\", partial.auc.correct = %s",
       ps_num(to),
@@ -159,10 +170,54 @@ ps_roc <- function(req_json, export = FALSE) {
       focus,
       if (correct) "TRUE" else "FALSE"
     )
+    emp_lines <- if (empirical) {
+      c(
+        "# Partial AUC by the empirical estimator (Dodd & Pepe 2003; Stata's rocreg, pauc()): each case's placement",
+        "# value is the share of controls at or beyond its value; the partial area over the false-positive rates",
+        "# t0 to t1 is the mean over the cases of max(0, t1 - max(t0, placement value)).",
+        "pauc_emp <- function(cases, controls, direction) {",
+        "  if (direction == \">\") {",
+        "    cases <- -cases",
+        "    controls <- -controls",
+        "  }",
+        "  placement <- vapply(cases, function(a) mean(controls >= a), 0)",
+        sprintf("  t0 <- %s", ps_num(1 - to)),
+        sprintf("  t1 <- %s", ps_num(1 - from)),
+        "  area <- mean(pmax(0, t1 - pmax(t0, placement)))",
+        if (correct) {
+          c(
+            "  # McClish's (1989) standardisation: 0.5 for the diagonal, 1 for a perfect test",
+            "  lowest <- (t1^2 - t0^2) / 2",
+            "  area <- (1 + (area - lowest) / (t1 - t0 - lowest)) / 2"
+          )
+        },
+        "  area",
+        "}"
+      )
+    }
     pauc_lines <- c(
       sprintf("# Partial AUC: %s from %s to %s", focus, ps_num(from), ps_num(to)),
-      sprintf("partial <- auc(curve, %s)", pauc_args),
-      if (ci_method == "bootstrap") {
+      emp_lines,
+      if (empirical) {
+        "partial <- pauc_emp(curve$cases, curve$controls, curve$direction)"
+      } else {
+        sprintf("partial <- auc(curve, %s)", pauc_args)
+      },
+      if (ci_method == "bootstrap" && empirical) {
+        c(
+          sprintf("set.seed(%d)", seed),
+          "# The bootstrap resamples the cases and the controls separately (stratified), as pROC's ci.auc",
+          sprintf(
+            "boots <- replicate(%d, pauc_emp(sample(curve$cases, replace = TRUE), sample(curve$controls, replace = TRUE), curve$direction))",
+            boot_n
+          ),
+          sprintf(
+            "partial_ci <- c(quantile(boots, %s, names = FALSE), partial, quantile(boots, %s, names = FALSE))",
+            ps_num((1 - conf) / 2),
+            ps_num(1 - (1 - conf) / 2)
+          )
+        )
+      } else if (ci_method == "bootstrap") {
         c(
           sprintf("set.seed(%d)", seed),
           sprintf(
@@ -180,9 +235,38 @@ ps_roc <- function(req_json, export = FALSE) {
     # test compares the partial AUCs (pROC's roc.test; Robin et al. 2011). DeLong's test compares full AUCs, and
     # Venkatraman's the whole curves.
     partial_test <- compare_method == "bootstrap" && !is.null(pauc)
-    extra <- if (partial_test) paste0(", ", pauc_args) else ""
+    empirical_test <- partial_test && empirical
+    extra <- if (partial_test && !empirical) paste0(", ", pauc_args) else ""
     paired <- compare == "paired"
     test_call <- function(a, b) {
+      if (empirical_test) {
+        resample <- if (paired) {
+          c(
+            "  # the same cases and controls for both predictors (paired)",
+            sprintf("  i1 <- sample(length(%s$cases), replace = TRUE)", a),
+            sprintf("  i0 <- sample(length(%s$controls), replace = TRUE)", a),
+            sprintf("  pauc_emp(%s$cases[i1], %s$controls[i0], %s$direction) -", a, a, a),
+            sprintf("    pauc_emp(%s$cases[i1], %s$controls[i0], %s$direction)", b, b, b)
+          )
+        } else {
+          c(
+            sprintf("  pauc_emp(sample(%s$cases, replace = TRUE), sample(%s$controls, replace = TRUE), %s$direction) -", a, a, a),
+            sprintf("    pauc_emp(sample(%s$cases, replace = TRUE), sample(%s$controls, replace = TRUE), %s$direction)", b, b, b)
+          )
+        }
+        return(c(
+          sprintf("partial_a <- pauc_emp(%s$cases, %s$controls, %s$direction)", a, a, a),
+          sprintf("partial_b <- pauc_emp(%s$cases, %s$controls, %s$direction)", b, b, b),
+          sprintf("set.seed(%d)", seed),
+          "# The bootstrap test of the two partial AUCs (as pROC's roc.test, stratified): D = difference / its",
+          "# bootstrap standard deviation, against the normal distribution",
+          sprintf("differences <- replicate(%d, {", boot_n),
+          resample,
+          "})",
+          "test <- list(statistic = c(D = (partial_a - partial_b) / sd(differences)))",
+          "test$p.value <- 2 * pnorm(-abs(unname(test$statistic)))"
+        ))
+      }
       if (compare_method == "delong" && paired) {
         sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = TRUE, conf.level = %s)", a, b, ps_num(conf))
       } else if (compare_method == "delong" && unpaired_ref == "normal") {
@@ -313,6 +397,7 @@ ps_roc <- function(req_json, export = FALSE) {
   if (!is.null(pauc)) {
     pci <- if (is.null(env$partial_ci)) NULL else as.numeric(env$partial_ci)
     out$partial <- list(
+      method = pauc$method %||% "trapezoid",
       value = as.numeric(env$partial),
       ciLow = if (is.null(pci)) NULL else pci[1],
       ciHigh = if (is.null(pci)) NULL else pci[3]
@@ -331,7 +416,11 @@ ps_roc <- function(req_json, export = FALSE) {
       df = if (is.null(test$parameter) || compare_method != "delong") NULL else unname(test$parameter),
       p = test$p.value,
       # the AUCs the test compares: partial ones when the curves carry a partial AUC
-      aucs = I(c(as.numeric(env$curve_a$auc), as.numeric(env$curve_b$auc))),
+      aucs = if (!is.null(env$partial_a)) {
+        I(c(env$partial_a, env$partial_b))
+      } else {
+        I(c(as.numeric(env$curve_a$auc), as.numeric(env$curve_b$auc)))
+      },
       ciLow = if (is.null(test$conf.int)) NULL else test$conf.int[1],
       ciHigh = if (is.null(test$conf.int)) NULL else test$conf.int[2],
       groups = if (compare == "groups") I(as.numeric(env$groups)) else NULL,

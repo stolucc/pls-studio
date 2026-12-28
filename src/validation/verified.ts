@@ -2578,6 +2578,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:pauc:empirical': {
+    verified: [
+      {
+        citation:
+          'Stata [R] rocreg manual, example 3 (Wieand et al. 1989 pancreatic cancer markers, 90 cases and 51 controls): the nonparametric partial AUCs up to a false-positive rate of .5, .3932462 (CA 19-9) and .2496732 (CA 125), reproduced exactly; the case–control bootstrap percentile intervals (.3489–.4338, .1838–.3225) and the paired test (p .001) within Monte Carlo error (added 2026-12-28)',
+        test: 'src/rengine/wieand1989.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc:correct': {
     verified: [
       {

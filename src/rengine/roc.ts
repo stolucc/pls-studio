@@ -29,7 +29,17 @@ export interface RocInput {
   unpairedReference?: 'normal' | 't';
   predictor2: string;
   group: string;
-  pauc: { focus: 'specificity' | 'sensitivity'; from: number; to: number; correct: boolean } | null;
+  /**
+   * The partial AUC; method 'empirical' (specificity range only): Dodd & Pepe's (2003) placement-value estimator, as
+   * Stata's rocreg, pauc(); absent or 'trapezoid': pROC's trapezoidal area.
+   */
+  pauc: {
+    focus: 'specificity' | 'sensitivity';
+    from: number;
+    to: number;
+    correct: boolean;
+    method?: 'trapezoid' | 'empirical';
+  } | null;
   seed: number;
   confidence: number;
 }
@@ -64,7 +74,12 @@ export interface RocResult {
   best: RocCut[];
   cutpoint: 'youden' | 'closest.topleft';
   logistic?: { term: string; est: number; se: number; z: number; p: number }[];
-  partial?: { value: number; ciLow: number | null; ciHigh: number | null };
+  partial?: {
+    value: number;
+    ciLow: number | null;
+    ciHigh: number | null;
+    method?: 'trapezoid' | 'empirical';
+  };
   comparison?: {
     type: 'paired' | 'groups';
     method: RocInput['compareMethod'];
@@ -157,6 +172,7 @@ export async function rocR(data: Dataset, input: RocInput): Promise<RocResult> {
       ? {
           partial: {
             value: raw.partial.value,
+            ...(raw.partial.method === 'empirical' ? { method: 'empirical' as const } : {}),
             ciLow: raw.partial.ciLow ?? null,
             ciHigh: raw.partial.ciHigh ?? null,
           },

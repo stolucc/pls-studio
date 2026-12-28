@@ -1218,6 +1218,21 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/wieand1989': {
+    title:
+      'Wieand et al. (1989) pancreatic cancer markers in Stata’s rocreg manual (example 3): the nonparametric partial AUC up to a false-positive rate of .5, its case–control bootstrap intervals and the paired test',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Wieand, Gail, James & James (1989), Biometrika 76(3), 585–592; Stata [R] rocreg, example 3',
+        url: 'https://dx.doi.org/10.1093/biomet/76.3.585',
+      },
+      { label: 'Stata [R] rocreg manual', url: 'https://www.stata.com/manuals/rrocreg.pdf' },
+    ],
+  },
   'rengine/mccullagh1989': {
     title:
       'McCullagh & Nelder (1989), Chapter 8: gamma regression on the car insurance claims (Tables 8.2, 8.3), the clotting times (both lots, the dispersion from the deviance) and Drosophila’s embryonic period (reciprocal, log and identity links)',

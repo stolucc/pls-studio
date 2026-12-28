@@ -535,6 +535,11 @@ describe('every card option reaches R', () => {
         computed(await rocR(d, { ...partial, ...over }), echoed),
         JSON.stringify(over),
       ).not.toBe(p);
+    // the partial AUC's estimator: the value itself changes (not only the echoed method)
+    expect(
+      (await rocR(d, { ...partial, pauc: { ...partial.pauc, method: 'empirical' as const } }))
+        .partial!.value,
+    ).not.toBe((await rocR(d, partial)).partial!.value);
     // the bootstrap's own settings
     const boot = { ...base, ciMethod: 'bootstrap' as const };
     const bb = computed(await rocR(d, boot), echoed);

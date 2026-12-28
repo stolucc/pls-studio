@@ -1211,6 +1211,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'card, gives 3.34%, 3.28%, 4.01 and 1.38 on the same data (2026-12-22): the 2011 pROC computed the partial area ' +
       'differently, and the change is not in pROC’s NEWS. McClish (1989) is the next source.',
   },
+  'roc:pauc:empirical': {
+    title:
+      'Partial AUC by the empirical estimator (Dodd & Pepe 2003; Stata’s rocreg), its bootstrap interval and test',
+    features: [
+      'rengine/wieand1989::empirical estimator reproduces',
+      'rengine/wieand1989::case–control bootstrap',
+      'rengine/wieand1989::paired bootstrap test',
+    ],
+  },
   'roc:pauc:correct': {
     title: 'Partial AUC with McClish’s correction and bootstrap interval',
     features: ['rengine/roc::McClish-corrected', 'rengine/textbook::McClish’s standardization'],

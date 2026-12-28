@@ -125,6 +125,36 @@ describe('the ROC card', () => {
     expect(req).not.toHaveProperty('positive');
     const pauc = rocRequest(data, rocInput({ ...base, pauc: true, positive: 1 }, ctx));
     expect(pauc.pauc).toEqual({ focus: 'specificity', from: 0.8, to: 1, correct: false });
+    // the empirical estimator (Dodd & Pepe 2003) is sent only when chosen; its limits are refused clearly
+    const emp = rocRequest(data, rocInput({ ...base, pauc: true, paucMethod: 'empirical' }, ctx));
+    expect(emp.pauc).toEqual({
+      focus: 'specificity',
+      from: 0.8,
+      to: 1,
+      correct: false,
+      method: 'empirical',
+    });
+    expect(roc.parseOptions({ ...base, paucMethod: 'empirical' })?.paucMethod).toBe('empirical');
+    expect(roc.parseOptions({ ...base, paucMethod: 'other' })?.paucMethod).toBe('trapezoid');
+    expect(
+      roc.blocked({ ...base, pauc: true, paucMethod: 'empirical', paucFocus: 'sensitivity' }, ctx),
+    ).toContain('range of specificity');
+    expect(
+      roc.blocked(
+        {
+          ...base,
+          pauc: true,
+          paucMethod: 'empirical',
+          compare: 'paired',
+          predictor2: 'wfns',
+          compareMethod: 'venkatraman',
+        },
+        ctx,
+      ),
+    ).toContain('whole curves');
+    expect(roc.fingerprint({ ...base, pauc: true }, ctx)).not.toBe(
+      roc.fingerprint({ ...base, pauc: true, paucMethod: 'empirical' }, ctx),
+    );
     expect(pauc.positive).toBe(1);
     // the comparison's test is sent only with a comparison
     expect(
