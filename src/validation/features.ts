@@ -1741,14 +1741,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/ragin2008': {
     title:
-      'Ragin (2008): direct calibration (Table 5.2) and the consistency and coverage of sufficiency (chapter 3)',
+      'Ragin (2008): direct calibration (Table 5.2), the consistency and coverage of sufficiency (chapter 3), the fuzzy truth table and its complex and parsimonious solutions (chapter 7) and a crisp truth table’s complex, parsimonious and intermediate solutions (chapter 9)',
     method: 'Set-theoretic methods',
     level: 'published',
     packages: ['QCA'],
     sources: [
       {
         label:
-          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1 and 5.2',
+          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1, 5.2, 7.1-7.3 and 9.2 with the solutions on pp. 135-136 and 167-170',
         url: 'https://dx.doi.org/10.7208/chicago/9780226702797.001.0001',
       },
     ],

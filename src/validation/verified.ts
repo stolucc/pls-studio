@@ -3954,6 +3954,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Offered: the outer anchors at QCA’s 0.95 / 0.05 (default) or at Ragin’s log odds ±3 (qca:anchors:ragin).',
   },
+  'qca:minimise': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry, chapter 7 (Tables 7.1-7.3, weak class voting in twelve countries, fuzzy sets): the eight observed rows’ consistencies (1.00, 1.00, .87, .84, .82, .79, .78, .72) and case counts, 8 remainders, the complex solution A·~M·~U (consistency 1.0, coverage .636) and the parsimonious ~U (coverage .727); chapter 9 (Table 9.2, Stokke’s crisp shaming data): the complex A·S·I·R + A·C·S·~I·~R + A·~C·~S·~I·~R, the parsimonious ~I + S·R and, with the directional expectations, the intermediate A·S·R + A·~I (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
+  qca: {
+    verified: [
+      {
+        citation:
+          'The card’s default (no calibration, QCA’s anchors, frequency cut-off 1) on Ragin (2008), chapter 7: Table 7.1’s fuzzy memberships give Table 7.3’s truth table and the complex and parsimonious solutions on pp. 135-136 (as qca:minimise)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
   'qca:anchors:ragin': {
     verified: [
       {

@@ -156,3 +156,132 @@ it('Tables 3.2 and 3.3: consistency and coverage of a crisp sufficient condition
     near(`${label}: coverage`, sol.covS, cov, label === 'Table 3.3' ? 0.00005 : 0.0005);
   }
 }, 600_000);
+
+// Chapter 7: Table 7.1's fuzzy memberships of twelve countries (weak class voting W; affluent A, income inequality
+// I, manufacturing M, strong unions U). Table 7.2: eight of the sixteen combinations have a case with membership
+// above 0.5 (frequency threshold 1), the other eight are remainders. Table 7.3: their consistencies, 1.00 and 1.00
+// for A·~I·~M·~U and A·I·~M·~U (outcome 1), .87, .84, .82, .79, .78 and .72 for the rest (outcome 0; Ragin cuts at
+// the gap between .87 and 1.00). Pp. 135–136: with the remainders false, the complex solution A·~M·~U, consistency
+// 1.0 and coverage 0.636; with fsQCA's simplifying assumptions, the parsimonious ~U, consistency 1.0, coverage 0.727.
+const TABLE_7_1: [string, number, number, number, number, number][] = [
+  // country, W, A, I, M, U
+  ['Australia', 0.6, 0.8, 0.6, 0.4, 0.6],
+  ['Belgium', 0.6, 0.6, 0.2, 0.2, 0.8],
+  ['Denmark', 0.2, 0.6, 0.4, 0.2, 0.8],
+  ['France', 0.8, 0.6, 0.8, 0.2, 0.2],
+  ['Germany', 0.6, 0.6, 0.8, 0.4, 0.4],
+  ['Ireland', 0.8, 0.2, 0.6, 0.8, 0.8],
+  ['Italy', 0.6, 0.4, 0.8, 0.2, 0.6],
+  ['Netherlands', 0.8, 0.6, 0.4, 0.2, 0.4],
+  ['Norway', 0.2, 0.6, 0.4, 0.6, 0.8],
+  ['Sweden', 0.0, 0.8, 0.4, 0.8, 1.0],
+  ['United Kingdom', 0.4, 0.6, 0.6, 0.8, 0.6],
+  ['United States', 1.0, 1.0, 0.8, 0.4, 0.2],
+];
+// Table 7.3 (A, I, M, U): consistency as printed and as the exact ratio sum min(X, W) / sum X of Table 7.1's
+// memberships (a·I·M·U is 2.8 / 3.2 = .875 exactly, printed .87: rounded down from 0.8749999 in floating point),
+// outcome; Table 7.2: cases with membership above 0.5
+const TABLE_7_3: [string, number, number, '1' | '0', number][] = [
+  ['1000', 1.0, 2.8 / 2.8, '1', 1],
+  ['1100', 1.0, 4.0 / 4.0, '1', 3],
+  ['0111', 0.87, 2.8 / 3.2, '0', 1],
+  ['1101', 0.84, 3.2 / 3.8, '0', 1],
+  ['0101', 0.82, 2.8 / 3.4, '0', 1],
+  ['1001', 0.79, 3.0 / 3.8, '0', 2],
+  ['1111', 0.78, 2.8 / 3.6, '0', 1],
+  ['1011', 0.72, 2.6 / 3.6, '0', 2],
+];
+
+it('Chapter 7 (Tables 7.1–7.3): the truth table and the complex and parsimonious solutions for weak class voting', async () => {
+  const names = ['W', 'A', 'I', 'M', 'U'];
+  const data: Dataset = {
+    names,
+    cols: names.map((_, j) => Float64Array.from(TABLE_7_1, (r) => r[j + 1] as number)),
+  };
+  const r = await qcaR(data, {
+    outcome: 'W',
+    conditions: ['A', 'I', 'M', 'U'],
+    negate: false,
+    calibration: Object.fromEntries(names.map((v) => [v, { method: 'none' as const }])),
+    anchors: 'qca',
+    nCut: 1,
+    // (any cut between .87 and 1.00 gives Table 7.3's outcomes; Ragin's own reading of the gap)
+    inclCut: 0.9,
+    priCut: 0,
+    sortBy: 'OUT, incl',
+    dirExp: ['-', '-', '-', '-'],
+  });
+  expect(r.warnings).toEqual([]);
+  expect(r.truthTable.remainders).toBe(8);
+  const rows = new Map(r.truthTable.rows.map((x) => [x.values.join(''), x]));
+  expect(rows.size).toBe(8);
+  for (const [code, printed, exact, out, n] of TABLE_7_3) {
+    const row = rows.get(code)!;
+    expect(row, `row ${code}`).toBeDefined();
+    near(`row ${code}: consistency (exact ratio)`, row.incl!, exact, 1e-9);
+    near(`row ${code}: consistency (Table 7.3, two decimals)`, row.incl!, printed, 0.005 + 1e-9);
+    expect(row.out, `row ${code}: outcome`).toBe(out);
+    expect(row.n, `row ${code}: cases above 0.5 (Table 7.2)`).toBe(n);
+  }
+  const complex = r.solutions.complex!;
+  expect(complex.models.length).toBe(1);
+  expect(complex.models[0].terms.map((t) => t.term).join(' + ')).toBe('A*~M*~U');
+  near('complex solution: consistency', complex.models[0].inclS, 1.0, 5e-4);
+  near('complex solution: coverage (Ragin .636)', complex.models[0].covS, 0.636, 5e-4);
+  const parsimonious = r.solutions.parsimonious!;
+  expect(parsimonious.models.length).toBe(1);
+  expect(parsimonious.models[0].terms.map((t) => t.term).join(' + ')).toBe('~U');
+  near('parsimonious solution: consistency', parsimonious.models[0].inclS, 1.0, 5e-4);
+  near('parsimonious solution: coverage (Ragin .727)', parsimonious.models[0].covS, 0.727, 5e-4);
+});
+
+// Chapter 9, Table 9.2: Stokke's crisp truth table of successful shaming in international regimes (eight observed
+// rows, 24 remainders; advice A, commitment C, shadow of the future S, inconvenience I, reverberation R; success Y).
+// Pp. 167–170: the complex solution A·S·I·R + A·C·S·~I·~R + A·~C·~S·~I·~R, the parsimonious ~I + S·R and, with the
+// easy counterfactuals only (A, C, S and R expected to promote success, I to hinder it), the intermediate A·S·R + A·~I.
+const TABLE_9_2: number[][] = [
+  // A, C, S, I, R, Y
+  [1, 0, 1, 1, 1, 1],
+  [1, 0, 0, 1, 0, 0],
+  [1, 0, 0, 1, 1, 0],
+  [0, 0, 0, 1, 0, 0],
+  [1, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 0, 0],
+  [1, 1, 1, 0, 0, 1],
+  [1, 0, 0, 0, 0, 1],
+];
+
+it('Chapter 9 (Table 9.2): the complex, parsimonious and intermediate solutions of successful shaming', async () => {
+  const names = ['A', 'C', 'S', 'I', 'R', 'Y'];
+  const data: Dataset = {
+    names,
+    cols: names.map((_, j) => Float64Array.from(TABLE_9_2, (r) => r[j])),
+  };
+  const r = await qcaR(data, {
+    outcome: 'Y',
+    conditions: ['A', 'C', 'S', 'I', 'R'],
+    negate: false,
+    calibration: Object.fromEntries(names.map((v) => [v, { method: 'none' as const }])),
+    anchors: 'qca',
+    nCut: 1,
+    inclCut: 1,
+    priCut: 0,
+    sortBy: 'OUT, incl',
+    dirExp: ['1', '1', '1', '0', '1'],
+  });
+  expect(r.warnings).toEqual([]);
+  expect(r.truthTable.rows.length).toBe(8);
+  expect(r.truthTable.remainders).toBe(24);
+  const formula = (k: 'complex' | 'parsimonious' | 'intermediate') =>
+    r.solutions[k]!.models.map((m) =>
+      m.terms
+        .map((t) => t.term)
+        .sort()
+        .join(' + '),
+    );
+  expect(formula('complex')).toEqual([
+    ['A*C*S*~I*~R', 'A*S*I*R', 'A*~C*~S*~I*~R'].sort().join(' + '),
+  ]);
+  expect(formula('parsimonious')).toEqual([['S*R', '~I'].sort().join(' + ')]);
+  expect(formula('intermediate')).toEqual([['A*S*R', 'A*~I'].sort().join(' + ')]);
+});

@@ -1808,7 +1808,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
-  qca: {},
+  qca: {
+    features: ['rengine/ragin2008::Chapter 7'],
+  },
   'qca:minimise': {
     title: 'Truth table and minimisation (conservative, parsimonious, intermediate)',
     examples: [
@@ -1818,7 +1820,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'qca-cvf-protest',
       'qca-cvr-calibrate',
     ],
-    note: 'Not yet independently verified: the solutions are checked against the QCA package’s documented Lipset examples; a published source with printed solutions (Duşa 2019, QCA with R) is on the download list.',
+    features: ['rengine/ragin2008::Chapter 7', 'rengine/ragin2008::Chapter 9'],
+    note: 'Ragin (2008) chapters 7 and 9: a fuzzy and a crisp truth table, all three kinds of solution. Also checked against the QCA package’s documented Lipset examples.',
   },
   'qca:calibration': {
     title: 'Direct calibration with three anchors (QCA’s 0.95 at the outer anchors)',
