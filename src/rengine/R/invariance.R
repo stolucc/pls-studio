@@ -387,6 +387,12 @@ ps_alignment <- function(req_json, export = FALSE) {
 #' (2PL) the log SD 0 where every covariate is 0; for 1PL the log SD's intercept is free. mnlfa handles one factor
 #' and binary items only, and gives no standard errors. (lavaan 0.7's `:~` data-defined parameters could express
 #' such models, but lavaan cannot estimate them yet.)
+#' `moderation = "perItem"` gives each item its own intercept and slope moderators (`perItem`: item -> list of
+#' intercept, slope), as aMNLFA's final models have them (Gottfredson et al. 2019). `quadPoints`: the number of
+#' equally spaced points on [-5, 5] for the factor (mnlfa's default 15). mnlfa 0.3.4 stops with formula_sd = ~0
+#' (no SD moderators, its own default), so a 2PL without SD moderators gets a constant zero column as the log SD's
+#' design: the SD is then exactly 1, and its dummy coefficient is dropped from the parameter count and the
+#' information criteria.
 ps_mnlfa <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   items <- as.character(unlist(req$items))
@@ -411,11 +417,42 @@ ps_mnlfa <- function(req_json, export = FALSE) {
   if (length(setdiff(moderated, items))) stop("Unknown moderated item in the request.")
   if (!length(moderated)) moderated <- items
   all_mod <- length(moderated) == length(items)
-  if (all_mod && length(intersect(int, mu))) {
-    stop("A covariate moderates the factor mean and the intercepts of every item: not identified. Leave at least one item unmoderated (an anchor).")
+  moderation <- req$moderation %||% "shared"
+  if (!(is.character(moderation) && length(moderation) == 1 && moderation %in% c("shared", "perItem"))) {
+    stop("Invalid moderation in the request.")
   }
-  if (all_mod && length(intersect(slo, sdv))) {
-    stop("A covariate moderates the factor SD and the slopes of every item: not identified. Leave at least one item unmoderated (an anchor).")
+  quad <- req$quadPoints %||% 15
+  if (!(is.numeric(quad) && length(quad) == 1 && quad == round(quad) && quad >= 5 && quad <= 201)) {
+    stop("The number of quadrature points must be a whole number from 5 to 201.")
+  }
+  per_item <- NULL
+  if (moderation == "perItem") {
+    raw <- req$perItem
+    if (is.null(raw)) raw <- list()
+    if (!is.list(raw) || length(setdiff(names(raw), items))) stop("Unknown item in the per-item moderators.")
+    per_item <- lapply(stats::setNames(items, items), function(it) {
+      r <- raw[[it]]
+      pick <- function(k) {
+        x <- as.character(unlist(r[[k]]))
+        if (length(setdiff(x, covs))) stop(sprintf("Unknown covariate among %s's moderators.", it))
+        x
+      }
+      list(intercept = pick("intercept"), slope = if (type == "2PL") pick("slope") else character(0))
+    })
+    every <- function(k) Reduce(intersect, lapply(per_item, `[[`, k))
+    if (length(intersect(every("intercept"), mu))) {
+      stop("A covariate moderates the factor mean and the intercepts of every item: not identified. Leave at least one item unmoderated (an anchor).")
+    }
+    if (length(intersect(every("slope"), sdv))) {
+      stop("A covariate moderates the factor SD and the slopes of every item: not identified. Leave at least one item unmoderated (an anchor).")
+    }
+  } else {
+    if (all_mod && length(intersect(int, mu))) {
+      stop("A covariate moderates the factor mean and the intercepts of every item: not identified. Leave at least one item unmoderated (an anchor).")
+    }
+    if (all_mod && length(intersect(slo, sdv))) {
+      stop("A covariate moderates the factor SD and the slopes of every item: not identified. Leave at least one item unmoderated (an anchor).")
+    }
   }
   fr <- ps_long_frame(req, c(items, covs))
   iv <- unname(fr$v[items])
@@ -452,6 +489,19 @@ ps_mnlfa <- function(req_json, export = FALSE) {
     if (!length(t)) sprintf("~%d", as.integer(intercept)) else paste0("~", if (intercept) "1" else "0", " + ", paste(t, collapse = " + "))
   }
   item_fml <- function(x, what) {
+    if (!is.null(per_item)) {
+      role <- if (what == "int") "intercept" else "slope"
+      own <- Filter(function(it) length(per_item[[it]][[role]]) > 0, items)
+      if (!length(own)) return(sprintf("formula_%s <- ~1", what))
+      return(c(
+        sprintf("formula_%s <- mnlfa_expand_to_list(x = ~1, names_list = items)", what),
+        vapply(
+          own,
+          function(it) sprintf("formula_%s[[%s]] <- %s", what, ps_q(unname(fr$v[it])), fml(per_item[[it]][[role]], TRUE)),
+          ""
+        )
+      ))
+    }
     if (!length(x) || all_mod) {
       return(sprintf("formula_%s <- %s", what, fml(x, TRUE)))
     }
@@ -465,6 +515,9 @@ ps_mnlfa <- function(req_json, export = FALSE) {
       )
     )
   }
+  sd_fixed <- type == "2PL" && !length(sdv)
+  zero_col <- "ps_sd_zero"
+  while (zero_col %in% used) zero_col <- paste0(zero_col, "_d")
   body <- c(
     "suppressPackageStartupMessages(library(mnlfa))",
     sprintf("items <- %s", ps_q(iv)),
@@ -476,15 +529,32 @@ ps_mnlfa <- function(req_json, export = FALSE) {
     item_fml(slo, "slo"),
     "# The factor's mean (0 where the covariates are 0) and log SD",
     sprintf("formula_mean <- %s", fml(mu, FALSE)),
+    if (sd_fixed) {
+      c(
+        "# (2PL without SD moderators: the SD is 1. mnlfa 0.3.4 stops on formula_sd = ~0, so the log SD's design",
+        "#  is a constant zero column; its coefficient changes nothing and is not counted as a parameter)",
+        sprintf("data$%s <- 0", zero_col),
+        sprintf("formula_sd <- ~0 + %s", zero_col)
+      )
+    } else {
+      sprintf(
+        "formula_sd <- %s%s",
+        fml(sdv, type == "1PL"),
+        if (type == "1PL") "  # (1PL: slopes fixed at 1, the SD free)" else "  # (2PL: the SD is 1 where the covariates are 0)"
+      )
+    },
+    sprintf("# The factor on %d equally spaced points from -5 to 5", as.integer(quad)),
+    sprintf("theta <- matrix(seq(-5, 5, length.out = %d), ncol = 1)", as.integer(quad)),
     sprintf(
-      "formula_sd <- %s%s",
-      fml(sdv, type == "1PL"),
-      if (type == "1PL") "  # (1PL: slopes fixed at 1, the SD free)" else "  # (2PL: the SD is 1 where the covariates are 0)"
-    ),
-    sprintf(
-      "mod <- mnlfa(dat = data, items = items, item_type = \"%s\", formula_int = formula_int, formula_slo = formula_slo, formula_mean = formula_mean, formula_sd = formula_sd, verbose = FALSE)",
+      "mod <- mnlfa(dat = data, items = items, item_type = \"%s\", formula_int = formula_int, formula_slo = formula_slo, formula_mean = formula_mean, formula_sd = formula_sd, theta = theta, verbose = FALSE)",
       type
-    )
+    ),
+    if (sd_fixed) {
+      c(
+        "# The parameter count and information criteria without the zero column's coefficient",
+        "mod$ic <- CDM::cdm_calc_information_criteria(within(mod$ic, { np <- np - 1; numb_est_pars <- numb_est_pars - 1 }))"
+      )
+    }
   )
   inputs <- list(data = d)
   if (export) {
@@ -506,13 +576,15 @@ ps_mnlfa <- function(req_json, export = FALSE) {
       free = it$estim[i] == 1
     )
   })
+  if (sd_fixed) tr <- tr[as.character(tr$par) != paste0("sigma_", zero_col), , drop = FALSE]
   trait_rows <- lapply(
     seq_len(nrow(tr)),
     function(i) list(kind = as.character(tr$type[i]), term = sub("^(mu|sigma)_", "", as.character(tr$par[i])), est = tr$est[i])
   )
   ic <- m$ic
   ps_json(list(
-    itemType = type, n = nrow(env$data), items = item_rows, trait = trait_rows, terms = terms,
+    itemType = type, moderation = moderation, quadPoints = as.integer(quad), sdFixed = sd_fixed,
+    n = nrow(env$data), items = item_rows, trait = trait_rows, terms = terms,
     fit = list(
       deviance = ic$deviance,
       logLik = -ic$deviance / 2,

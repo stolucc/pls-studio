@@ -3730,6 +3730,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  mnlfa: {
+    verified: [
+      {
+        citation:
+          'Gottfredson et al. (2019), Addictive Behaviors 94, 65–73, and the Mplus 8.3 output of its aMNLFA package (1.1.2, inst/extdata/round3calibration.out): the final calibration model of the simulated example (12 binary items, 2PL, mean on age and study, intercept DIF of four items and loading DIF of one, items with their own moderators) — all 32 item parameters and both mean effects within .01 at 61 quadrature points, the 34 free parameters; the remaining gap is Mplus’s Monte Carlo integration (added 2026-12-28)',
+        test: 'src/rengine/gottfredson2019.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: moderators shared by the moderated items (default) or per item (aMNLFA’s final models); the quadrature points (mnlfa’s default 15, up to 201).',
+  },
   'qca:calibration': {
     verified: [
       {

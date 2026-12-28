@@ -588,19 +588,39 @@ const ROLES: [MnlfaRole, string, string][] = [
   ['sd', 'SD', 'the factor’s log SD'],
 ];
 
-/** The options as sent: roles of covariates no longer chosen dropped, slopes only for 2PL, moderated items among the items. */
+/**
+ * The options as sent: roles of covariates no longer chosen dropped, slopes only for 2PL, moderated items
+ * among the items. Per item, the shared intercept and slope roles and the moderated items are not used.
+ */
 export function mnlfaInput(o: MnlfaOptions): MnlfaInput {
   const keep = (x: string[]) => x.filter((v) => o.covariates.includes(v));
+  const perItemMode = o.moderation === 'perItem';
+  const perItem: MnlfaInput['perItem'] = {};
+  if (perItemMode) {
+    for (const it of o.items) {
+      const r = o.perItem[it];
+      const intercept = keep(r?.intercept ?? []);
+      const slope = o.itemType === '2PL' ? keep(r?.slope ?? []) : [];
+      if (intercept.length || slope.length) perItem[it] = { intercept, slope };
+    }
+  }
   return {
     ...o,
     categorical: keep(o.categorical),
-    intercept: keep(o.intercept),
-    slope: o.itemType === '2PL' ? keep(o.slope) : [],
+    intercept: perItemMode ? [] : keep(o.intercept),
+    slope: perItemMode || o.itemType !== '2PL' ? [] : keep(o.slope),
     mean: keep(o.mean),
     sd: keep(o.sd),
-    moderated: o.moderated.filter((v) => o.items.includes(v)),
+    moderated: perItemMode ? [] : o.moderated.filter((v) => o.items.includes(v)),
+    perItem,
   };
 }
+
+/** Whether the covariate moderates any item's intercepts (b) or slopes (a). */
+const mnlfaModerates = (i: MnlfaInput, v: string) =>
+  i.moderation === 'perItem'
+    ? Object.values(i.perItem).some((r) => r.intercept.includes(v) || r.slope.includes(v))
+    : i.intercept.includes(v) || i.slope.includes(v);
 
 function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions>) {
   const d = rawData(ctx);
@@ -608,6 +628,18 @@ function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions
   const numeric = d.names;
   const toggle = (role: MnlfaRole, v: string, on: boolean) =>
     set({ ...o, [role]: on ? [...o[role], v] : o[role].filter((x) => x !== v) });
+  const perItemMode = o.moderation === 'perItem';
+  // per item, the intercept and slope roles are chosen item by item below
+  const roles = ROLES.filter(
+    ([r]) =>
+      (r !== 'slope' || o.itemType === '2PL') &&
+      !(perItemMode && (r === 'intercept' || r === 'slope')),
+  );
+  const togglePerItem = (it: string, role: 'intercept' | 'slope', v: string, on: boolean) => {
+    const cur = o.perItem[it] ?? { intercept: [], slope: [] };
+    const next = on ? [...cur[role], v] : cur[role].filter((x) => x !== v);
+    set({ ...o, perItem: { ...o.perItem, [it]: { ...cur, [role]: next } } });
+  };
   return (
     <fieldset className="card-options" disabled={disabled}>
       <p className="hint" style={{ marginTop: 0 }}>
@@ -654,7 +686,7 @@ function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions
           <thead>
             <tr>
               <th>Covariate</th>
-              {ROLES.filter(([r]) => r !== 'slope' || o.itemType === '2PL').map(([r, l, t]) => (
+              {roles.map(([r, l, t]) => (
                 <th key={r} title={t}>
                   {l}
                 </th>
@@ -665,7 +697,7 @@ function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions
             {o.covariates.map((v) => (
               <tr key={v}>
                 <td>{v}</td>
-                {ROLES.filter(([r]) => r !== 'slope' || o.itemType === '2PL').map(([r, l]) => (
+                {roles.map(([r, l]) => (
                   <td key={r}>
                     <input
                       type="checkbox"
@@ -680,7 +712,99 @@ function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions
           </tbody>
         </table>
       )}
-      {o.items.length > 0 && (o.intercept.length > 0 || o.slope.length > 0) && (
+      {o.items.length > 0 && o.covariates.length > 0 && (
+        <div className="field">
+          <label>Item moderators</label>
+          <div className="segmented">
+            <button
+              className={!perItemMode ? 'on' : ''}
+              onClick={() => set({ ...o, moderation: 'shared' })}
+            >
+              Same for the moderated items
+            </button>
+            <button
+              className={perItemMode ? 'on' : ''}
+              onClick={() => set({ ...o, moderation: 'perItem' })}
+            >
+              Per item
+            </button>
+          </div>
+          <div className="hint">
+            Per item: each item’s intercept and slope get their own covariates, as aMNLFA’s final
+            models have them (Gottfredson et al. 2019); items without any are anchors.
+          </div>
+        </div>
+      )}
+      {perItemMode && o.items.length > 0 && o.covariates.length > 0 && (
+        <table className="grid">
+          <thead>
+            <tr>
+              <th>Item</th>
+              {o.covariates.map((v) => (
+                <th key={v} colSpan={o.itemType === '2PL' ? 2 : 1}>
+                  {v}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              <th />
+              {o.covariates.flatMap((v) =>
+                (o.itemType === '2PL' ? (['b', 'a'] as const) : (['b'] as const)).map((k) => (
+                  <th
+                    key={`${v}-${k}`}
+                    title={k === 'b' ? 'intercept: uniform DIF' : 'slope: non-uniform DIF'}
+                  >
+                    {k}
+                  </th>
+                )),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {o.items.map((it) => (
+              <tr key={it}>
+                <td>{it}</td>
+                {o.covariates.flatMap((v) =>
+                  (o.itemType === '2PL'
+                    ? (['intercept', 'slope'] as const)
+                    : (['intercept'] as const)
+                  ).map((role) => (
+                    <td key={`${v}-${role}`}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${it}: ${role} on ${v}`}
+                        checked={(o.perItem[it]?.[role] ?? []).includes(v)}
+                        onChange={(e) => togglePerItem(it, role, v, e.target.checked)}
+                      />
+                    </td>
+                  )),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="field">
+        <label htmlFor="mnlfa-quad">Quadrature points</label>
+        <input
+          id="mnlfa-quad"
+          className="input num"
+          type="number"
+          min={5}
+          max={201}
+          step={1}
+          value={o.quadPoints}
+          onChange={(e) =>
+            set({ ...o, quadPoints: clampNum(Number(e.target.value), 5, 201, 15, true) })
+          }
+        />
+        <div className="hint">
+          Equally spaced points for the factor from −5 to 5. 15 is mnlfa’s default; 61 or more bring
+          the likelihood close to exact (the Gottfredson et al. 2019 example moves by up to .02
+          between 15 and 61).
+        </div>
+      </div>
+      {!perItemMode && o.items.length > 0 && (o.intercept.length > 0 || o.slope.length > 0) && (
         <div className="field">
           <label>Moderated items (none ticked: all)</label>
           <div>
@@ -715,10 +839,20 @@ function MnlfaForm({ options: o, set, ctx, disabled }: OptionsProps<MnlfaOptions
 
 /** Why the roles cannot be identified (null when they can). */
 export function mnlfaUnidentified(i: MnlfaInput): string | null {
-  const all = !i.moderated.length || i.moderated.length === i.items.length;
-  if (!all) return null;
-  const a = i.intercept.find((v) => i.mean.includes(v));
-  const b = i.slope.find((v) => i.sd.includes(v));
+  let a: string | undefined;
+  let b: string | undefined;
+  if (i.moderation === 'perItem') {
+    // a covariate of the mean (SD) must leave some item's intercept (slope) unmoderated
+    const every = (role: 'intercept' | 'slope', v: string) =>
+      i.items.every((it) => (i.perItem[it]?.[role] ?? []).includes(v));
+    a = i.mean.find((v) => every('intercept', v));
+    b = i.sd.find((v) => every('slope', v));
+  } else {
+    const all = !i.moderated.length || i.moderated.length === i.items.length;
+    if (!all) return null;
+    a = i.intercept.find((v) => i.mean.includes(v));
+    b = i.slope.find((v) => i.sd.includes(v));
+  }
   if (a)
     return `${a} moderates the factor mean and the intercepts of every item: not identified. Leave at least one item unmoderated (an anchor).`;
   return b
@@ -773,7 +907,9 @@ function MnlfaView({ r }: { r: MnlfaResult }) {
         ))}
       </div>
       <p className="hint" style={{ marginTop: 0 }}>
-        mnlfa {r.engine.version}, {r.itemType}, P(x = 1) = invlogit(a θ − b);{' '}
+        mnlfa {r.engine.version}, {r.itemType}, P(x = 1) = invlogit(a θ − b), {r.quadPoints}{' '}
+        quadrature points{r.sdFixed ? ', the factor SD fixed at 1' : ''}
+        {r.moderation === 'perItem' ? ', moderators per item' : ''};{' '}
         {r.converged
           ? `converged in ${r.iterations} EM iterations`
           : `did NOT converge in ${r.iterations} iterations: read with care`}
@@ -835,6 +971,9 @@ export const mnlfaAnalysis: AnalysisType<MnlfaOptions, MnlfaResult> = {
     mean: [],
     sd: [],
     moderated: [],
+    moderation: 'shared',
+    perItem: {},
+    quadPoints: 15,
   }),
   parseOptions: (raw) =>
     isObj(raw)
@@ -848,6 +987,19 @@ export const mnlfaAnalysis: AnalysisType<MnlfaOptions, MnlfaResult> = {
           mean: names(raw.mean),
           sd: names(raw.sd),
           moderated: names(raw.moderated),
+          moderation: oneOf(raw.moderation, ['shared', 'perItem'] as const, 'shared'),
+          perItem: isObj(raw.perItem)
+            ? Object.fromEntries(
+                Object.entries(raw.perItem as Record<string, unknown>).map(([k, v]) => [
+                  k,
+                  {
+                    intercept: isObj(v) ? names((v as Record<string, unknown>).intercept) : [],
+                    slope: isObj(v) ? names((v as Record<string, unknown>).slope) : [],
+                  },
+                ]),
+              )
+            : {},
+          quadPoints: clampNum(raw.quadPoints, 5, 201, 15, true),
         }
       : null,
   Options: MnlfaForm,
@@ -856,7 +1008,7 @@ export const mnlfaAnalysis: AnalysisType<MnlfaOptions, MnlfaResult> = {
     if (o.items.length < 3) return 'Choose at least three binary items.';
     if (o.items.some((x) => o.covariates.includes(x))) return 'An item cannot also be a covariate.';
     const i = mnlfaInput(o);
-    if (i.covariates.some((v) => ![i.intercept, i.slope, i.mean, i.sd].some((r) => r.includes(v))))
+    if (i.covariates.some((v) => !mnlfaModerates(i, v) && !i.mean.includes(v) && !i.sd.includes(v)))
       return 'Give every covariate a role (intercepts, slopes, mean or SD), or remove it.';
     const m = missingColumns(
       ctx,

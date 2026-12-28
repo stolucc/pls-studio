@@ -162,6 +162,11 @@ export interface MnlfaInput {
   sd: string[];
   /** The items whose intercepts and slopes are moderated (empty: all). */
   moderated: string[];
+  /** shared: the moderated items share the intercept and slope moderators; perItem: each item its own (perItem). */
+  moderation: 'shared' | 'perItem';
+  perItem: Record<string, { intercept: string[]; slope: string[] }>;
+  /** Equally spaced points for the factor on [−5, 5] (mnlfa's default 15). */
+  quadPoints: number;
 }
 /** kind b: intercept, a: slope; term: "(Intercept)" or a covariate (dummy) term. */
 export interface MnlfaItemParam {
@@ -173,6 +178,10 @@ export interface MnlfaItemParam {
 }
 export interface MnlfaResult {
   itemType: MnlfaInput['itemType'];
+  moderation: MnlfaInput['moderation'];
+  quadPoints: number;
+  /** 2PL without SD moderators: the SD fixed at 1. */
+  sdFixed: boolean;
   n: number;
   items: MnlfaItemParam[];
   /** mu: the factor mean's regression; sigma: the log SD's. */
@@ -207,6 +216,7 @@ export async function mnlfaR(data: Dataset, i: MnlfaInput): Promise<MnlfaResult>
       level: t.level == null ? null : groupNames(data, t.covariate, [String(t.level)])[0],
     })),
     converged: r.converged === true,
+    sdFixed: r.sdFixed === true,
     warnings: rStrings(r.warnings),
   } as MnlfaResult;
 }

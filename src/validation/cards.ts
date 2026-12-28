@@ -849,7 +849,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/alignmentSirt', 'rengine/asparouhovMuthen2014'],
     note: 'Two methods: Asparouhov & Muthén’s alignment as Mplus computes it (FIXED and FREE), against the authors’ Mplus output for 26 ESS countries; and sirt’s invariance.alignment, against its help page and against sirt called directly for many groups (sirt’s own default identification runs away there: github.com/alexanderrobitzsch/sirt/issues/30).',
   },
-  mnlfa: ex('mnlfa-mnlfa01-dif'),
+  mnlfa: {
+    examples: ['mnlfa-mnlfa01-dif'],
+    features: ['rengine/gottfredson2019::the card with item-specific moderators'],
+  },
   mnlfacont: {
     examples: ['kolbe2024-ds14-mnlfa'],
     note: 'Kolbe, Molenaar, Jak & Jorgensen’s (2024) steps on DS14: Tables 1 and 2 and the configural–scalar test to the printed decimals, the final model’s 89 estimates, SEs and log-likelihood against their Mplus 7.31 output, and every model against OpenMx in desktop R (scripts/validation/mnlfa_continuous.R).',

@@ -27,9 +27,11 @@ import {
   alignmentR,
   longInvarianceR,
   mimicDifR,
+  mnlfaR,
   type AlignmentInput,
   type LongInvarianceInput,
   type MimicDifInput,
+  type MnlfaInput,
 } from './invariance';
 import { exactData } from '../engine/exactData';
 import { estimatePlsR, type PlsResultR } from './pls';
@@ -2444,4 +2446,51 @@ describe('every card option reaches R', () => {
     expect(ragin[1]).toBeCloseTo(1 / (1 + Math.exp(-2.418)), 6);
     expect(qca[1]).toBeCloseTo(1 / (1 + Math.exp((-2.418 * Math.log(19)) / 3)), 6);
   }, 600_000);
+
+  it('MNLFA: the quadrature points, moderators per item, and a 2PL without SD moderators', async () => {
+    // eight binary items driven by one factor, the factor mean and item 2's intercept shifted by g
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const norm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    const n = 300;
+    const g = Float64Array.from({ length: n }, (_, i) => i % 2);
+    const th = Float64Array.from(g, (x) => 0.5 * x + norm());
+    const items = Array.from({ length: 8 }, (_, k) => `u${k + 1}`);
+    const cols = items.map((_, k) =>
+      Float64Array.from(th, (t, i) => {
+        const z = (0.8 + 0.1 * k) * t - (k - 3) * 0.3 + (k === 1 ? 0.8 * g[i] : 0);
+        return rnd() < 1 / (1 + Math.exp(-z)) ? 1 : 0;
+      }),
+    );
+    const data: Dataset = { names: [...items, 'g'], cols: [...cols, g] };
+    const base: MnlfaInput = {
+      items,
+      itemType: '2PL',
+      covariates: ['g'],
+      categorical: [],
+      intercept: ['g'],
+      slope: [],
+      mean: ['g'],
+      sd: [],
+      moderated: ['u2', 'u3'],
+      moderation: 'shared',
+      perItem: {},
+      quadPoints: 15,
+    };
+    // shared: u2 and u3 moderated; per item: only u2 (one parameter fewer)
+    const shared = await mnlfaR(data, base);
+    expect(shared.sdFixed).toBe(true);
+    expect(shared.trait.some((t) => t.kind === 'sigma')).toBe(false);
+    const own = await mnlfaR(data, {
+      ...base,
+      moderation: 'perItem',
+      perItem: { u2: { intercept: ['g'], slope: [] } },
+    });
+    expect(own.fit.npar).toBe(shared.fit.npar - 1);
+    expect(own.items.filter((p) => p.term === 'g').map((p) => p.item)).toEqual(['u2']);
+    // more quadrature points move the deviance
+    const fine = await mnlfaR(data, { ...base, quadPoints: 61 });
+    expect(fine.quadPoints).toBe(61);
+    expect(Math.abs(fine.fit.deviance - shared.fit.deviance)).toBeGreaterThan(1e-4);
+  }, 900_000);
 });

@@ -425,6 +425,9 @@ describe('moderated nonlinear factor analysis card', () => {
   it('shows the moderated intercepts and slopes and the factor’s mean and SD', () => {
     const r: MnlfaResult = {
       itemType: '2PL',
+      moderation: 'perItem',
+      quadPoints: 61,
+      sdFixed: true,
       n: 20,
       converged: true,
       iterations: 30,
@@ -454,8 +457,64 @@ describe('moderated nonlinear factor analysis card', () => {
       '2.000',
       'converged in 30 EM iterations',
       '114.00',
+      '61 quadrature points',
+      'the factor SD fixed at 1',
+      'moderators per item',
     ])
       expect(html).toContain(s);
+  });
+  it('gives each item its own moderators per item, and checks their identification', () => {
+    const p = {
+      ...o,
+      moderation: 'perItem' as const,
+      intercept: ['age'],
+      moderated: ['u3'],
+      perItem: {
+        u2: { intercept: ['sex', 'age'], slope: ['sex'] },
+        u3: { intercept: ['gone'], slope: [] },
+        gone: { intercept: ['sex'], slope: [] },
+      },
+      quadPoints: 61,
+    };
+    const i = mnlfaInput(p);
+    // per item: the shared roles and moderated items are not sent; unknown items and covariates dropped
+    expect(i).toMatchObject({
+      intercept: [],
+      slope: [],
+      moderated: [],
+      perItem: { u2: { intercept: ['sex', 'age'], slope: ['sex'] } },
+      quadPoints: 61,
+    });
+    expect(mnlfaInput({ ...p, itemType: '1PL' }).perItem).toEqual({
+      u2: { intercept: ['sex', 'age'], slope: [] },
+    });
+    expect(mnlfaAnalysis.parseOptions(p)).toEqual(p);
+    expect(mnlfaAnalysis.parseOptions({ ...p, quadPoints: 9999, moderation: 'x' })).toMatchObject({
+      quadPoints: 201,
+      moderation: 'shared',
+    });
+    expect(mnlfaAnalysis.blocked(p, bctx)).toBeNull();
+    expect(mnlfaAnalysis.fingerprint(p, bctx)).not.toBe(
+      mnlfaAnalysis.fingerprint({ ...p, quadPoints: 15 }, bctx),
+    );
+    // sex moderates the mean and every item's intercept: not identified
+    const all = Object.fromEntries(
+      o.items.map((it) => [it, { intercept: ['sex'], slope: [] as string[] }]),
+    );
+    expect(mnlfaAnalysis.blocked({ ...p, perItem: all }, bctx)).toMatch(
+      /sex moderates the factor mean and the intercepts of every item/,
+    );
+    // a covariate only on one item's slope still has a role
+    expect(
+      mnlfaAnalysis.blocked(
+        {
+          ...p,
+          mean: [],
+          perItem: { u1: { intercept: [], slope: ['age'] }, u2: { intercept: ['sex'], slope: [] } },
+        },
+        bctx,
+      ),
+    ).toBeNull();
   });
 });
 

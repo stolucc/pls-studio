@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/gottfredson2019': {
+    title:
+      'Gottfredson et al. (2019): moderated nonlinear factor analysis of the aMNLFA example against its Mplus calibration',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['mnlfa'],
+    sources: [
+      {
+        label:
+          'Gottfredson, N. C., Cole, V. T., Giordano, M. L., Bauer, D. J., Hussong, A. M., & Ennett, S. T. (2019). Simplifying the implementation of modern scale scoring methods with an automated R package: Automated moderated nonlinear factor analysis (aMNLFA). Addictive Behaviors, 94, 65–73; aMNLFA 1.1.2 example data and Mplus output',
+        url: 'https://dx.doi.org/10.1016/j.addbeh.2018.10.031',
+      },
+    ],
+  },
   'rengine/ragin2008': {
     title:
       'Ragin (2008): direct calibration (Table 5.2) and the consistency and coverage of sufficiency (chapter 3)',
