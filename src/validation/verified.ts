@@ -1151,6 +1151,24 @@ export const VERIFIED: Record<string, Tick> = {
     ],
   },
   // ---- 2026-12-19: Model-tab entries with published Mplus examples (linked to the entries in cards.ts)
+  'model:cbsem:proxies': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 2, Table 2.2 (one factor of four indicators, N = 300, the printed correlation matrix): Mplus’s factor determinacy .940 and the standardised loadings .828, .841, .788, .752, on data with that correlation matrix exactly',
+        test: 'src/rengine/brown2015determinacy.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:composites': {
+    verified: [
+      {
+        citation:
+          'Schuberth (2023), Psychological Methods 28(4), the Henseler–Ogasawara specification, in the University of Twente’s lavaan tutorial for confirmatory composite analysis (four composites of IT flexibility, IT-Flex.xlsx, N = 100, printed with lavaan 0.6-20): the app’s composites (lavaan <~) give the same fit, χ²(78) = 130.326, the six correlations between the composites (.635, .591, .390, .592, .496, .593) and ITCOMP’s standardised weights (.241, .019, .752, .193) to the printed digits',
+        test: 'src/rengine/twente2026cca.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:estimator:WLSMV': {
     verified: [
       {
@@ -2337,6 +2355,42 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Q-profile (default), profile likelihood, Satterthwaite, or Sidik & Jonkman’s for their estimator.',
+  },
+  'cmb:harman': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics (6th ed.), Table 13.12 (SAS FACTOR, principal components of the 44 Bem Sex Role Inventory items of 340 women): the first unrotated component, eigenvalue 8.13953452, carries .1850 of the total variance, as the card’s Harman test gives it; the next four eigenvalues and their proportions too',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  'model:missing:pairwise': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 3.3 and the answer to exercise 4 (p. 370): the pairwise covariances of X and Y (86.400, −26.333, 10.000) and of X and W (86.400, 15.900, 5.200), as lavaan’s pairwise ML gives them times N/(N − 1), and the three-variable matrix refused as not positive definite, as Kline says',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:admissibility': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382): the wives’ solution of the configural model of Figure 9.8 is inadmissible, a Heywood case in the intimacy indicator’s error variance, −40.282 in LISREL; the card, fitted as LISREL fits (N − 1), gives −40.2826 and reports that negative variance on intimacy',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
+  'roc:ci:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Stata 19 manual, [R] rocreg, example 1 (Hanley & McNeil’s CT ratings, hanley.dta, 1,000 stratified bootstrap replications): AUC .8931711 exactly and the percentile interval .8224 to .9475 within the Monte Carlo error of Stata’s 1,000 replications (the card: 20,000; lower limit within .007, upper within .003)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
   },
   'roc:ci:hanley': {
     verified: [

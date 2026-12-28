@@ -1,0 +1,95 @@
+// Kline (2011), Principles and Practice of Structural Equation Modeling (3rd ed.), printed answers to exercises:
+// - chapter 3, exercise 4 (p. 370): the pairwise-deletion covariances of the incomplete data of Table 3.3;
+// - chapter 9, exercise 6 (p. 382): the Heywood case of the configural model of Figure 9.8 for the wives of
+//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL.
+// Run with npm run test:webr.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkAdmissibility } from '../engine/admissibility';
+import type { Dataset, ModelSpec } from '../engine/types';
+import { SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import { near, same } from '../validation/record';
+import { estimateCbLavaan } from './lavaan';
+import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
+
+beforeAll(startTestRuntime);
+afterAll(stopTestRuntime);
+
+const F = (name: string, inds: string[]) => ({
+  name,
+  type: 'factor' as const,
+  mode: 'A' as const,
+  indicators: inds,
+});
+
+// Kline (2011), Principles and Practice of SEM (3rd ed.), Table 3.3 and exercise 4 of chapter 3 (answer p. 370):
+// the pairwise-deletion covariances of X, Y and W with their pairwise N, and the matrix is not positive definite
+// (the Y–W correlation, −10.667 / √(10 × 5.2) = −1.48, is out of bounds). Each variable is an error-free single
+// indicator, so the factor (co)variances are the observed ones. lavaan’s pairwise ML rescales the pairwise
+// (N − 1)-covariances by (N − 1)/N, N the 7 cases.
+describe('Kline (2011), Table 3.3: pairwise covariances and the matrix that is not positive definite', () => {
+  const kline = {
+    names: ['X', 'Y', 'W'],
+    cols: [
+      Float64Array.from([42, 34, 22, NaN, 24, 16, 30]),
+      Float64Array.from([8, 10, 12, 14, 16, NaN, NaN]),
+      Float64Array.from([13, 12, NaN, 8, 7, 10, 10]),
+    ],
+  };
+  const single = (vars: string[]): ModelSpec => ({
+    constructs: vars.map((v) => ({ ...F(`f${v}`, [v]), fixedLoadings: { [v]: 1 } })),
+    paths: [],
+    covariances: vars.flatMap((a, i) =>
+      vars.slice(i + 1).map((b) => ({ a: `f${a}`, b: `f${b}`, kind: 'construct' as const })),
+    ),
+  });
+  const rescale = 7 / 6;
+  it.each([
+    ['X', 'Y', 86.4, 10.0, -26.333],
+    ['X', 'W', 86.4, 5.2, 15.9],
+  ] as const)(
+    '%s and %s: the variances and covariance of the answer to exercise 4',
+    async (a, b, va, vb, cov) => {
+      const r = await estimateCbLavaan(kline, single([a, b]), 'pairwise', 'ML');
+      const est = (lhs: string, rhs: string) =>
+        r.estimates.find(
+          (e) =>
+            e.op === '~~' && ((e.lhs === lhs && e.rhs === rhs) || (e.lhs === rhs && e.rhs === lhs)),
+        )!.est;
+      near(`pairwise variance of ${a}`, est(`f${a}`, `f${a}`) * rescale, va, 5e-4);
+      near(`pairwise variance of ${b}`, est(`f${b}`, `f${b}`) * rescale, vb, 5e-4);
+      near(`pairwise covariance of ${a} and ${b}`, est(`f${a}`, `f${b}`) * rescale, cov, 5e-4);
+    },
+    900_000,
+  );
+  it('all three: refused, the pairwise covariance matrix is not positive definite', async () => {
+    await expect(
+      estimateCbLavaan(kline, single(['X', 'Y', 'W']), 'pairwise', 'ML'),
+    ).rejects.toThrow(/not positive.definite/);
+  }, 900_000);
+});
+
+// LISREL fits the unbiased covariance matrix with N − 1 (lavaan’s likelihood = "wishart"); with lavaan’s default
+// (the matrix rescaled by (N − 1)/N) the estimate is −39.892, 102/103 of LISREL’s. Without equality constraints
+// across groups the wives’ estimates are those of the wives alone.
+describe('Kline (2011), chapter 9, exercise 6: the Heywood case for the wives (LISREL −40.282)', () => {
+  const data: Dataset = { names: SABATELLI_NAMES, cols: [], moments: { S: SABATELLI_S, n: 103 } };
+  const spec: ModelSpec = {
+    constructs: [F('Marital', ['problems', 'intimacy']), F('FOE', ['father', 'mother', 'both'])],
+    paths: [],
+    likelihood: 'wishart',
+  };
+  it('the negative error variance of intimacy as LISREL gives it, and the card calls the solution inadmissible', async () => {
+    const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+    const e = r.estimates.find(
+      (x) => x.op === '~~' && x.lhs === 'intimacy' && x.rhs === 'intimacy',
+    )!;
+    // (−40.2826 here: within .001, LISREL’s convergence criterion for a solution at a boundary-crossing estimate)
+    near('error variance of intimacy (LISREL, N − 1)', e.est, -40.282, 1e-3);
+    const a = checkAdmissibility(r);
+    const neg = a.findings.filter((f) => f.kind === 'negative-variance');
+    same('negative variances found', neg.length, 1);
+    same('the indicator responsible', neg[0].params[0], 'intimacy');
+    expect(a.status).not.toBe('ok');
+  }, 900_000);
+});

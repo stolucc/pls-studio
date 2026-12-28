@@ -4,7 +4,7 @@
 // states the model completely.
 
 import type { IndicatorLabel } from './components/ConstructNode';
-import type { IndicatorGeom } from './geometry';
+import { LABEL_CLEARANCE, type IndicatorGeom } from './geometry';
 import type { Construct, Method } from './model/project';
 
 export interface LabelSource {
@@ -36,7 +36,7 @@ export function heldLoading(
 }
 
 /** Width of a loading's label pill: 38 px, wider for longer text (9.5 px monospace, about 5.8 px a character). */
-export const labelWidth = (text: string) => Math.max(38, Math.ceil(text.length * 5.8) + 10);
+export const labelWidth = (text: string) => Math.max(38, Math.ceil(text.length * 5.8) + 6);
 
 /**
  * The width a label on indicator i's arrow can take without running into its neighbours: arrows that run sideways
@@ -46,7 +46,8 @@ export const labelWidth = (text: string) => Math.max(38, Math.ceil(text.length *
 export function labelRoom(indicators: IndicatorGeom[], i: number): number {
   const mid = (g: IndicatorGeom) => ({ x: (g.ex + g.ax) / 2, y: (g.ey + g.ay) / 2 });
   const g = indicators[i];
-  if (Math.abs(g.ex - g.ax) >= Math.abs(g.ey - g.ay)) return Math.abs(g.ex - g.ax) - 4;
+  if (Math.abs(g.ex - g.ax) >= Math.abs(g.ey - g.ay))
+    return Math.abs(g.ex - g.ax) - LABEL_CLEARANCE;
   const here = mid(g);
   let room = Infinity;
   for (const j of [i - 1, i + 1]) {
@@ -75,6 +76,35 @@ export function formulaText(expr: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   return s.length > FORMULA_MAX ? `${s.slice(0, FORMULA_MAX - 1)}…` : s;
+}
+
+/**
+ * The width of the widest formula drawn on construct c's loadings (0: none). Read from the constraints as written,
+ * with labelFormulas' rule (the label alone on one side of ==); only formulas that are drawn (no longer than
+ * FORMULA_MAX) count, so a construct's arrows never grow for a formula that is shown by its name anyway.
+ */
+export function formulaLabelSpace(
+  c: Pick<Construct, 'indicators' | 'loadingLabels' | 'fixedLoadings' | 'side'>,
+  inequalities: string | undefined,
+): number {
+  if (!inequalities || !c.loadingLabels || (c.side !== 'left' && c.side !== 'right')) return 0;
+  const labels = new Set(
+    c.indicators
+      .filter((i) => c.fixedLoadings?.[i] === undefined)
+      .map((i) => c.loadingLabels?.[i])
+      .filter((l): l is string => !!l),
+  );
+  let widest = 0;
+  for (const line of inequalities.split('\n')) {
+    if (!line.includes('==')) continue;
+    const [l, r] = line.split('==').map((x) => x.trim());
+    const expr = labels.has(l) ? r : labels.has(r) ? l : undefined;
+    if (expr === undefined) continue;
+    const text = formulaText(expr);
+    if (text.endsWith('…')) continue;
+    widest = Math.max(widest, labelWidth(text));
+  }
+  return widest;
 }
 
 /**

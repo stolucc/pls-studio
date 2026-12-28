@@ -784,7 +784,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
   },
   cmb: {},
-  'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
+  'cmb:harman': {
+    title: 'Harman’s single-factor test',
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/tabachnickFactor::Harman'],
+  },
   'cmb:vif': {
     title: 'Full-collinearity VIFs (Kock)',
     examples: ['seminr-corprep-cmb'],
@@ -881,6 +885,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'guidedinvariance:theta': {
     title: 'Ordinal items, theta parameterization with strict invariance (WLSMV)',
     features: ['rengine/guidedInvariance::ordinal items'],
+    note: 'Mplus ex. 5.17 (two groups, theta parameterization) reproduces as a single fit, not the card’s sequence of invariance models; Svetina et al. (2020) print delta only (searched 2026-12-28).',
   },
   'guidedinvariance:binary': {
     title: 'Binary items (scale held at 1 in the scalar model)',
@@ -1157,7 +1162,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:ci:bootstrap': {
     title: 'AUC with a bootstrap interval',
-    features: ['rengine/roc::bootstrap interval'],
+    features: ['rengine/roc::bootstrap interval', 'rengine/textbook::Stata rocreg'],
   },
   'roc:source:logistic': {
     title: 'Predictor: fitted probabilities of a logistic regression',
@@ -1535,8 +1540,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-example-likerthb'],
     note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
   },
-  'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
-  'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
+  'dynamicfit:nnorOne': {
+    title: 'nnorOne',
+    examples: ['dynamic-example-nnorone'],
+    note: 'No published worked example: the dynamic package documents nnorOne with its bundled Example data only; McNeish & Wolf’s papers print cfaOne, cfaHB and DDDFI examples (searched 2026-12-28).',
+  },
+  'dynamicfit:nnorHB': {
+    title: 'nnorHB',
+    examples: ['dynamic-example-nnorhb'],
+    note: 'No published worked example: the dynamic package documents nnorHB with its bundled Example data only (searched 2026-12-28).',
+  },
   'dynamicfit:hier1HB': {
     title: 'hier1HB',
     features: ['rengine/mcneishManapat2024'],
@@ -1547,7 +1560,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/mcneishManapat2024'],
     note: 'As hier1HB: large models and samples run in desktop R.',
   },
-  'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
+  'dynamicfit:exactFit': {
+    title: 'exactFit',
+    examples: ['dynamic-hs-exactfit'],
+    note:
+      'No published worked example: the dynamic package documents exactFit with the Holzinger–Swineford ' +
+      'model and a manual model only, printing no cutoffs (searched 2026-12-28).',
+  },
   'dynamicfit:equivTest': {
     title: 'equivTest',
     examples: ['dynamic-hs-equivtest'],
@@ -2294,7 +2313,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:missing:pairwise': {
     title: 'Missing values: pairwise deletion',
-    features: ['rengine/missingTwoStage::pairwise'],
+    features: ['rengine/missingTwoStage::pairwise', 'rengine/kline2011'],
   },
   'model:missing:twostage': {
     title: 'Missing values: two-stage',
@@ -2304,6 +2323,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:missing:robusttwostage': {
     title: 'Missing values: robust two-stage',
     features: ['rengine/missingTwoStage::robusttwostage'],
+    note:
+      'Not ticked. Yuan & Zhang (2012), Table 1, “2-stage NML” (open/closed-book data, Algebra as an auxiliary ' +
+      'variable, sandwich SEs): the estimates reproduce to three decimals (τ 39.187, 46.660; λ21 1.290; λ42 .882), ' +
+      'but the printed SEs came from EQS 6.1 and are smaller than lavaan’s robust two-stage and rsem’s with ' +
+      'varphi = 0, which agree with each other (λ21 .046 and λ42 .026 printed, .056 and .052 here; TRML 1.361 ' +
+      'printed, 1.381 lavaan, 1.348 rsem). Checked 2026-12-28.',
   },
   'model:interaction:product': {
     title: 'Latent interactions: product indicators',
@@ -2317,10 +2342,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:interaction:qml': {
     title: 'Latent interactions: QML (modsem)',
     features: ['rengine/modsem'],
+    note: 'Klein & Muthén (2007) analyse data that are not public; Mplus has no QML; modsem’s own preprint (its authors) is not independent (searched 2026-12-28).',
   },
   'model:cbsem:admissibility': {
     title: 'CB-SEM admissibility check',
-    features: ['rengine/admissibility'],
+    features: ['rengine/admissibility', 'rengine/kline2011::Heywood'],
     note: 'Eigenvalues of the model matrices, negative variances and their Wald intervals, latent correlations and vcov against direct lavaan calls on improper solutions (Kline’s Heywood case, an over-factored Holzinger–Swineford model in one and two groups, ordinal items with empty cells; scripts/validation/admissibility.R).',
   },
   'model:cbsem:multigroup': {
@@ -2378,7 +2404,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Equality constraints, defined parameters',
     features: ['rengine/constraints', 'examples/raykov2006'],
   },
-  'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
+  'model:cbsem:inequality': {
+    title: 'Inequality constraints',
+    features: ['rengine/inequality'],
+    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277), so it does not test them; no published example with a binding inequality found yet (searched 2026-12-28).',
+  },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
     features: ['rengine/jenssbayley'],
@@ -2393,7 +2423,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch11-growth'],
     features: ['rengine/zeroCovariance'],
   },
-  'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },
+  'model:cbsem:composites': {
+    title: 'Composites in CB-SEM',
+    features: ['rengine/cbComposite', 'rengine/twente2026cca'],
+  },
   'model:cbsem:composites:ofFactors': {
     title: 'A composite of common factors in CB-SEM (one-step approach)',
     features: [
@@ -2414,6 +2447,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:scores': {
     title: 'Factor scores and plausible values',
     features: ['rengine/scores'],
+    note:
+      'Grice (2001) prints factor score coefficients and determinacy for WISC-III scores of 215 children, but ' +
+      'not their correlation matrix; it is in Grice, Krohn & Logerquist (1999), on the download list ' +
+      '(checked 2026-12-28).',
+  },
+  'model:cbsem:proxies': {
+    title:
+      'Score proxies: factor determinacy, Guttman’s minimum correlation, sum score–factor correlation',
+    features: ['rengine/proxy', 'rengine/brown2015determinacy'],
   },
   'model:process': {
     title: 'Conditional process analysis (PROCESS models)',

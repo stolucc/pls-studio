@@ -572,6 +572,50 @@ it('ROC area, DeLong interval and cut-points reproduce Hanley & McNeil’s CT ra
   }
 }, 600_000);
 
+// Stata's rocreg manual (Stata 19, [R] rocreg, example 1) runs the same CT ratings (hanley.dta) nonparametrically,
+// tie-corrected, with 1,000 bootstrap replications (bseed 29092), resampling cases and controls separately as pROC's
+// stratified bootstrap does: AUC .8931711, bootstrap standard error .0309808, percentile interval .8223829 to
+// .9475383. The card's interval, from 20,000 resamples (so its own Monte Carlo error is small), must lie within the
+// Monte Carlo error of Stata's 1,000: about .0026 at the lower limit (left tail of a skewed distribution: wider).
+it('Stata rocreg: the AUC’s bootstrap interval on Hanley & McNeil’s CT ratings', async () => {
+  const disease: number[] = [];
+  const rating: number[] = [];
+  const add = (counts: number[], d: number) =>
+    counts.forEach((k, i) => {
+      for (let j = 0; j < k; j++) {
+        disease.push(d);
+        rating.push(i + 1);
+      }
+    });
+  add([33, 6, 6, 11, 2], 0);
+  add([3, 2, 2, 11, 33], 1);
+  const input: RocInput = {
+    response: 'disease',
+    positive: 1,
+    source: 'column',
+    predictor: 'rating',
+    predictors: [],
+    direction: '<',
+    ciMethod: 'bootstrap',
+    bootN: 20000,
+    cutpoint: 'youden',
+    compare: 'none',
+    compareMethod: 'delong',
+    predictor2: '',
+    group: '',
+    pauc: null,
+    seed: 1,
+    confidence: 0.95,
+  };
+  const r = await rocR(
+    data({ names: ['disease', 'rating'], cols: [disease, rating], categories: {} }),
+    input,
+  );
+  near('AUC', r.auc, 0.8931711, 0.0000001);
+  near('bootstrap percentile interval, lower', r.aucCi.low, 0.8223829, 0.007);
+  near('bootstrap percentile interval, upper', r.aucCi.high, 0.9475383, 0.003);
+}, 600_000);
+
 // McClish (1989), Medical Decision Making 9: 190–195, p. 191: a partial area A between false-positive rates e1 and e2 is
 // standardized as ½ (1 + (A − min) / (max − min)), with max = e2 − e1 (the area of a perfect test there) and min =
 // (e2² − e1²) / 2 (the area under the diagonal). Her example: A = 0.18 between false-positive rates 0.7 and 0.9 (max 0.2,

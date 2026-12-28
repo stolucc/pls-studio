@@ -91,13 +91,17 @@ it('draws the formula on a loading that a constraint sets, with the whole formul
   expect(texts).toEqual(['2·gamma', 'gamma^2']);
   expect(titles).toContain('L1 = 2*gamma (constraint)');
   expect(titles).toContain('L2 = gamma^2 (constraint)');
-  // The pill fits its text (about 5.8 px a character plus 10 px of padding).
-  expect(widths[0]).toBe(51);
-  expect(widths[1]).toBe(51);
-  // A formula longer than the arrow leaves room for: the label's name, the formula on hover.
+  // The pill fits its text (about 5.8 px a character plus 6 px of padding).
+  expect(widths[0]).toBe(47);
+  expect(widths[1]).toBe(47);
+  // A longer formula: the arrows beside the factor grow until it fits.
   const long = render({ ...model, inequalities: 'L1 == 2*gamma\nL2 == -gamma*exp(gamma*2)' });
-  expect(long.texts).toEqual(['2·gamma', 'L2']);
-  expect(long.titles).toContain('L2 = -gamma*exp(gamma*2) (constraint)');
+  expect(long.texts).toEqual(['2·gamma', '-gamma·exp(gamma·2)']);
+  // One too long to draw at all: its name, the formula on hover.
+  const longer = `-gamma*exp(gamma*0.25)*0.0833 + (exp(gamma*0.0833) - 1)`;
+  const cut = render({ ...model, inequalities: `L1 == 2*gamma\nL2 == ${longer}` });
+  expect(cut.texts).toEqual(['2·gamma', 'L2']);
+  expect(cut.titles).toContain(`L2 = ${longer} (constraint)`);
 });
 
 it('draws the label name where the formula would run into the next arrow', () => {

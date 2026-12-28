@@ -25,6 +25,7 @@ import type { Dataset } from '../engine/types';
 import { DEFAULT_EFA, type EfaDesign } from '../model/efa';
 import { against, cite, example as exampleCheck, near, same } from '../validation/record';
 import { efaR } from './efa';
+import { cmbR } from './validity';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -215,6 +216,27 @@ describe('Tabachnick & Fidell (2013), section 13.7: principal factors and varima
       'The SAS and SPSS convention is for principal axis factoring with varimax, promax or no rotation.',
     );
   }, 300_000);
+});
+
+// Harman's single-factor test, as the card runs it by default: one unrotated principal component of all the items,
+// and its share of their total variance. Table 13.12 prints the principal components' eigenvalues for the same 340
+// women and 44 items (SAS FACTOR): the first, 8.13953452, is 18.50% of the total of 44.
+describe('Tabachnick & Fidell (2013), Table 13.12: Harman’s single-factor test on the 44 Bem Sex Role Inventory items', () => {
+  it('the first unrotated component’s share, 8.13953452 / 44 = .1850, and the next eigenvalues', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === ID)!;
+    const vars = (ex.panel as { vars: string[] }).vars;
+    expect(vars).toHaveLength(44);
+    const r = await cmbR(exampleTestData(ex)!, { type: 'harman', vars, extraction: 'pca' });
+    same('cases', r.n, 340);
+    near('share of the first component', r.share!, EIGEN[0] / 44, 5e-9);
+    near('share, as printed', r.share!, 0.185, 5e-5);
+    near('variance of the single component', r.ssLoadings!, EIGEN[0], 5e-8);
+    EIGEN.forEach((e, i) => near(`eigenvalue ${i + 1}`, r.eigenvalues![i], e, 5e-8));
+    [0.185, 0.1178, 0.0568, 0.0478, 0.0377].forEach((p, i) =>
+      near(`proportion ${i + 1}`, r.proportions![i], p, 5e-5),
+    );
+    same('eigenvalues above 1', r.kaiser!, 11);
+  }, 600_000);
 });
 
 describe('Tabachnick & Fidell (2013), section 13.4.6: the small-sample example (SPSS and SAS FACTOR, Tables 13.5 and 13.6)', () => {

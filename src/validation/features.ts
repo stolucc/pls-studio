@@ -1133,6 +1133,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brown2015determinacy': {
+    title:
+      'Brown (2015), Table 2.2: factor determinacy of a one-factor model (Mplus FSDETERMINACY) and its standardised loadings',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 2, Table 2.2 (correlation matrix, N = 300) and its Mplus output',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
+  'rengine/kline2011': {
+    title:
+      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press: Table 3.3 and the suggested answer to exercise 4 of chapter 3 (p. 370); Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382)',
+        url: 'https://www.guilford.com/books/Principles-and-Practice-of-Structural-Equation-Modeling/Rex-Kline/9781462523344',
+      },
+    ],
+  },
+  'rengine/twente2026cca': {
+    title:
+      'Confirmatory composite analysis (Henseler–Ogasawara specification): the University of Twente lavaan tutorial, IT flexibility, N = 100',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Schuberth, F. (2023). The Henseler–Ogasawara specification of composites in structural equation modeling: A tutorial. Psychological Methods 28(4); the University of Twente’s lavaan tutorial for confirmatory composite analysis (printed output, lavaan 0.6-20, IT-Flex.xlsx)',
+        url: 'https://www.utwente.nl/en/et/dpm/chair/pmr/CCA/tutorialfiles/ccatutoriallavaan.html',
+      },
+    ],
+  },
   'rengine/brown2015mimic': {
     title:
       'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',
@@ -1807,7 +1849,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnickFactor': {
     title:
-      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
+      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items (and Harman’s single-factor test on them, Table 13.12) and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
     method: 'Measurement',
     level: 'published',
     packages: ['psych'],

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   FORMULA_MAX,
   fittedText,
+  formulaLabelSpace,
   formulaText,
   indicatorLabels,
   labelRoom,
   withFormulas,
   type LabelSource,
 } from './diagramLabels';
+import { LABEL_CLEARANCE } from './geometry';
 
 const factor = { indicators: ['x1', 'x2', 'x3'], type: 'factor' as const };
 
@@ -112,8 +114,24 @@ describe('loading labels a constraint sets', () => {
     const down = [g(-40, 40, -80, 116), g(0, 40, 0, 116), g(40, 40, 80, 116)];
     expect(labelRoom(down, 1)).toBe(56);
     expect(labelRoom(down, 0)).toBe(56);
-    // Sideways: the arrow's horizontal extent.
-    expect(labelRoom([g(-50, 0, -150, 0)], 0)).toBe(96);
+    // Sideways: the arrow's horizontal extent, less the clearance for the arrowhead and the curved edge.
+    expect(labelRoom([g(-50, 0, -150, 0)], 0)).toBe(100 - LABEL_CLEARANCE);
+  });
+
+  it('measures the widest formula drawn beside a construct', () => {
+    const side = { indicators: ['h1', 'h2', 'h3'], loadingLabels: { h2: 'L2', h3: 'L3' } };
+    const text = 'L2 == exp(2*r)\nL3 == 2*r\nL2 > 0';
+    // exp(2·r): 8 characters, 53 px.
+    expect(formulaLabelSpace({ ...side, side: 'left' }, text)).toBe(53);
+    // (written the other way round too)
+    expect(formulaLabelSpace({ ...side, side: 'right' }, 'exp(2*r) == L2')).toBe(53);
+    // Below or above the construct longer arrows would not help; no constraints, no room.
+    expect(formulaLabelSpace({ ...side, side: 'bottom' }, text)).toBe(0);
+    expect(formulaLabelSpace({ ...side, side: 'left' }, undefined)).toBe(0);
+    // A fixed loading has no formula; a formula too long to draw needs no room.
+    expect(formulaLabelSpace({ ...side, side: 'left', fixedLoadings: { h2: 1 } }, text)).toBe(38);
+    const long = `L2 == ${'gamma*'.repeat(10)}1`;
+    expect(formulaLabelSpace({ ...side, side: 'left' }, long)).toBe(0);
   });
 
   it('cuts a long formula and keeps the whole one for hover', () => {
