@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/allison2017dpm': {
+    title:
+      'Allison, Williams & Moral-Benito (2017), Table 1: the dynamic panel model with fixed effects by ML-SEM (wage panel)',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Allison, P. D., Williams, R., & Moral-Benito, E. (2017). Maximum likelihood for cross-lagged panel models with fixed effects. Socius, 3, 1–17: Table 1',
+        url: 'https://dx.doi.org/10.1177/2378023117710578',
+      },
+    ],
+  },
   'rengine/gottfredson2019': {
     title:
       'Gottfredson et al. (2019): moderated nonlinear factor analysis of the aMNLFA example against its Mplus calibration',

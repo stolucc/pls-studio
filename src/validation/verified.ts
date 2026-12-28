@@ -3730,6 +3730,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  dpm: {
+    verified: [
+      {
+        citation:
+          'Allison, Williams & Moral-Benito (2017), Socius 3, Table 1 (ML-SEM) and the fit in the text: Cornwell & Rupert’s 595 household heads, weeks worked on its lag, union (predetermined) and log wage, education constant, fixed effects, equal error variances — the four estimates, SEs and z, χ² 138.48 on 76 df, CFI .995, TLI .987, RMSEA .037, with observed information (expected gives union’s SE .523 against .522) (added 2026-12-28)',
+        test: 'src/rengine/allison2017dpm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: observed (as CALIS and xtdpdml) or expected information; ML or MLR; equal or free error variances.',
+  },
   mnlfa: {
     verified: [
       {

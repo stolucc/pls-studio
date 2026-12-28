@@ -1907,6 +1907,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   dpm: {
     examples: ['dpm-wages'],
+    features: ['rengine/allison2017dpm::reproduces Table 1'],
     note: 'The effects, variances and fit against the dpm package’s own example (Allison, Williams & Moral-Benito 2017) in desktop R (scripts/validation/dpm.R).',
   },
   tvem: {
