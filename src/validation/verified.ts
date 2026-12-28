@@ -2370,7 +2370,16 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 3.3 and the answer to exercise 4 (p. 370): the pairwise covariances of X and Y (86.400, −26.333, 10.000) and of X and W (86.400, 15.900, 5.200), as lavaan’s pairwise ML gives them times N/(N − 1), and the three-variable matrix refused as not positive definite, as Kline says',
-        test: 'src/rengine/kline2011pairwise.webr.test.ts',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:admissibility': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382): the wives’ solution of the configural model of Figure 9.8 is inadmissible, a Heywood case in the intimacy indicator’s error variance, −40.282 in LISREL; the card, fitted as LISREL fits (N − 1), gives −40.2826 and reports that negative variance on intimacy',
+        test: 'src/rengine/kline2011.webr.test.ts',
       },
     ],
   },

@@ -2313,7 +2313,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:missing:pairwise': {
     title: 'Missing values: pairwise deletion',
-    features: ['rengine/missingTwoStage::pairwise', 'rengine/kline2011pairwise'],
+    features: ['rengine/missingTwoStage::pairwise', 'rengine/kline2011'],
   },
   'model:missing:twostage': {
     title: 'Missing values: two-stage',
@@ -2346,7 +2346,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:admissibility': {
     title: 'CB-SEM admissibility check',
-    features: ['rengine/admissibility'],
+    features: ['rengine/admissibility', 'rengine/kline2011::Heywood'],
     note: 'Eigenvalues of the model matrices, negative variances and their Wald intervals, latent correlations and vcov against direct lavaan calls on improper solutions (Kline’s Heywood case, an over-factored Holzinger–Swineford model in one and two groups, ordinal items with empty cells; scripts/validation/admissibility.R).',
   },
   'model:cbsem:multigroup': {

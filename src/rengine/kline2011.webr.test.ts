@@ -1,10 +1,14 @@
-// Kline (2011), Principles and Practice of Structural Equation Modeling (3rd ed.), chapter 3: the pairwise-deletion
-// covariances of the small incomplete data set of Table 3.3, printed in the answer to exercise 4 (p. 370).
+// Kline (2011), Principles and Practice of Structural Equation Modeling (3rd ed.), printed answers to exercises:
+// - chapter 3, exercise 4 (p. 370): the pairwise-deletion covariances of the incomplete data of Table 3.3;
+// - chapter 9, exercise 6 (p. 382): the Heywood case of the configural model of Figure 9.8 for the wives of
+//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL.
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ModelSpec } from '../engine/types';
-import { near } from '../validation/record';
+import { checkAdmissibility } from '../engine/admissibility';
+import type { Dataset, ModelSpec } from '../engine/types';
+import { SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -62,5 +66,30 @@ describe('Kline (2011), Table 3.3: pairwise covariances and the matrix that is n
     await expect(
       estimateCbLavaan(kline, single(['X', 'Y', 'W']), 'pairwise', 'ML'),
     ).rejects.toThrow(/not positive.definite/);
+  }, 900_000);
+});
+
+// LISREL fits the unbiased covariance matrix with N − 1 (lavaan’s likelihood = "wishart"); with lavaan’s default
+// (the matrix rescaled by (N − 1)/N) the estimate is −39.892, 102/103 of LISREL’s. Without equality constraints
+// across groups the wives’ estimates are those of the wives alone.
+describe('Kline (2011), chapter 9, exercise 6: the Heywood case for the wives (LISREL −40.282)', () => {
+  const data: Dataset = { names: SABATELLI_NAMES, cols: [], moments: { S: SABATELLI_S, n: 103 } };
+  const spec: ModelSpec = {
+    constructs: [F('Marital', ['problems', 'intimacy']), F('FOE', ['father', 'mother', 'both'])],
+    paths: [],
+    likelihood: 'wishart',
+  };
+  it('the negative error variance of intimacy as LISREL gives it, and the card calls the solution inadmissible', async () => {
+    const r = await estimateCbLavaan(data, spec, 'casewise', 'ML');
+    const e = r.estimates.find(
+      (x) => x.op === '~~' && x.lhs === 'intimacy' && x.rhs === 'intimacy',
+    )!;
+    // (−40.2826 here: within .001, LISREL’s convergence criterion for a solution at a boundary-crossing estimate)
+    near('error variance of intimacy (LISREL, N − 1)', e.est, -40.282, 1e-3);
+    const a = checkAdmissibility(r);
+    const neg = a.findings.filter((f) => f.kind === 'negative-variance');
+    same('negative variances found', neg.length, 1);
+    same('the indicator responsible', neg[0].params[0], 'intimacy');
+    expect(a.status).not.toBe('ok');
   }, 900_000);
 });
