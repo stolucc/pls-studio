@@ -2433,6 +2433,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  freqtest: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the exact binomial test with Clopper–Pearson interval) on Hollander, Wolfe & Chicken (2014), Nonparametric Statistical Methods (3rd ed.), Examples 2.1, 2.2 and 2.4: exact P .000069, .0108 and .0002 (as freqtest:binomial)',
+        test: 'src/examples/hollander.webr.test.ts',
+      },
+    ],
+  },
+  did: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the two-way fixed effects design, standard errors clustered by unit) on Card & Krueger (1994), American Economic Review 84(4), Table 3 row 4, on the authors’ public data: the difference in differences 2.75 (SE 1.34) (as did:twfe)',
+        test: 'src/rengine/cardKrueger1994.webr.test.ts',
+      },
+    ],
+  },
+  cmb: {
+    verified: [
+      {
+        citation:
+          'The card’s default (Harman’s single-factor test, principal components) on Tabachnick & Fidell (2013), Using Multivariate Statistics (6th ed.), Table 13.12: the first unrotated component of the 44 Bem Sex Role Inventory items carries .1850 of the variance (as cmb:harman)',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
+  endo: {
+    verified: [
+      {
+        citation:
+          'The card’s default (the Gaussian copula) on Gui, Meierer, Schilter & Algesheimer (2023), Journal of Statistical Software 107(3), section 4.2 case 1 (dataCopCont) (as endo:copula)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

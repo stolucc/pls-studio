@@ -317,7 +317,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/nonparametric::Bowker',
     ],
   },
-  freqtest: {},
+  freqtest: {
+    examples: ['stats-binomial-mendel'],
+    features: ['examples/hollander'],
+  },
   'freqtest:binomial': {
     title: 'Binomial test',
     examples: ['stats-binomial-mendel'],
@@ -708,7 +711,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'customml:probit': { title: 'Probit likelihood', examples: ['mplus-ex7.28'] },
   bmvreg: ex('stats-bmvreg-mtcars', 'mplus-ex6.25'),
-  did: {},
+  did: {
+    features: ['rengine/cardKrueger1994::Card & Krueger (1994)'],
+  },
   'did:twfe': {
     title: 'Two-way fixed effects, event study (fixest)',
     features: [
@@ -783,7 +788,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch12-muml'],
     note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
   },
-  cmb: {},
+  cmb: {
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/tabachnickFactor::Harman'],
+  },
   'cmb:harman': {
     title: 'Harman’s single-factor test',
     examples: ['seminr-corprep-cmb'],
@@ -1824,7 +1832,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Consistency and coverage of a sufficient condition',
     features: ['rengine/ragin2008::Table 3.1', 'rengine/ragin2008::Tables 3.2 and 3.3'],
   },
-  endo: {},
+  endo: {
+    features: ['rengine/textbook::Gui et al. (2023)'],
+  },
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
     examples: ['ivreg-kmenta'],
