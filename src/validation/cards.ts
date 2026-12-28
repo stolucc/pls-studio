@@ -1581,7 +1581,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       '(.417, .410, .282, .417), or that with 0 as the trivial prediction (.414, .405, .279, .413): neither exact, so ' +
       'the card keeps the Primer’s description.',
   },
-  compare: { examples: ['seminr-mobi-compare'], features: ['rengine/plsx::model comparison'] },
+  compare: {
+    examples: ['seminr-mobi-compare'],
+    features: ['rengine/plsx::model comparison', 'rengine/published::model comparison (ch. 6)'],
+  },
   mga: {
     examples: ['csem-gender'],
     features: ['rengine/plsx::MICOM', 'rengine/published::reproduces SmartPLS’s MICOM'],

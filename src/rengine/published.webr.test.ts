@@ -30,7 +30,7 @@ import { against, cite, example, near } from '../validation/record';
 import { bootstrapR, ipmaR } from './analyses';
 import { rCall } from './bridge';
 import { estimatePlsR, type PlsPackage } from './pls';
-import { ctaR, groupsR } from './plsx';
+import { compareR, ctaR, groupsR } from './plsx';
 import { fimixR } from './segment';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -283,6 +283,40 @@ describe('Hair et al. (2021), PLS-SEM Using R: corporate reputation', () => {
       printed(htmt('SC', 'LIKE'), 0.802, 'HTMT SC, LIKE');
     }, 600_000);
   });
+
+  // Chapter 6, section 6.6 (model comparisons): the extended model (Model 1) against two alternatives,
+  // Model 2 adding QUAL, PERF, CSOR and ATTR -> CUSA, Model 3 adding them -> CUSA and -> CUSL too:
+  // "BIC values ... for CUSA ... Model 1 (-102.206), Model 2 (-93.965), and Model 3 (-97.401)" and
+  // "BIC-based Akaike weights for Model 1 (0.904), Model 2 (0.015), and Model 3 (0.082)".
+  // seminr has no model-selection criteria; the app's comparison card computes them with cSEM.
+  it('model comparison (ch. 6): BIC of CUSA and its Akaike weights for three models', async () => {
+    const ex = PACKAGE_EXAMPLES.find((e) => e.id === 'seminr-corprep')!;
+    const model1 = toSpec(exampleModel(ex));
+    const antecedents = ['QUAL', 'PERF', 'CSOR', 'ATTR'];
+    const model2: ModelSpec = {
+      ...model1,
+      paths: [...model1.paths, ...antecedents.map((from) => ({ from, to: 'CUSA' }))],
+    };
+    const model3: ModelSpec = {
+      ...model2,
+      paths: [...model2.paths, ...antecedents.map((from) => ({ from, to: 'CUSL' }))],
+    };
+    const r = await compareR(data, model1, model2, options('path'), 1, [model3]);
+    const bic = (crit: { criterion: string; byConstruct: Record<string, number> }[]) =>
+      crit.find((k) => k.criterion === 'BIC')!.byConstruct.CUSA;
+    printed(bic(r.criteria), -102.206, 'BIC CUSA, Model 1');
+    printed(bic(r.criteriaAlt), -93.965, 'BIC CUSA, Model 2');
+    printed(bic(r.criteriaOthers[0]), -97.401, 'BIC CUSA, Model 3');
+    const w = r.bicWeights.find((x) => x.construct === 'CUSA')!.weights;
+    expect(w).toHaveLength(3);
+    printed(w[0], 0.904, 'weight, Model 1');
+    printed(w[1], 0.015, 'weight, Model 2');
+    printed(w[2], 0.082, 'weight, Model 3');
+    expect(w.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    // one CVPAT per alternative, each against Model 1
+    expect(r.cvpatOthers).toHaveLength(1);
+    expect(r.cvpatOthers[0].p).toBeGreaterThanOrEqual(0);
+  }, 900_000);
 
   // Hair, Sarstedt, Ringle & Gudergan (2018), Advanced Issues in PLS-SEM, chapter 2, section on nonlinear
   // effects: the quadratic effect of CUSA on CUSL, two-stage and standardised, path weighting, mean

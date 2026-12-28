@@ -3977,6 +3977,15 @@ export const VERIFIED: Record<string, Tick> = {
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
   // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores; score-based tests; REBUS
+  compare: {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, ch. 6, section 6.6: the BIC of CUSA for the extended corporate reputation model and two alternatives (−102.206, −93.965, −97.401) and their BIC-based Akaike weights (.904, .015, .082) (added 2026-12-28)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
   rebus: {
     verified: [
       {
