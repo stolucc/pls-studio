@@ -400,8 +400,17 @@ export const compositesScriptR = (c: CbCall, standardize: boolean) =>
   rScript('ps_cb_composites', cbCallRequest(c, { standardizeComponents: standardize }), 'lavaan');
 
 /** lavaan's equation-by-equation estimators (R/lavaan.R ps_cb_iv): model-implied IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA), next to ML. */
+/** Divisors of lavaan's IV estimators: N throughout (MIIVsem, Bollen et al. 2022) or lavaan's unbiased ones. */
+export type IvDivisor = 'ml' | 'unbiased';
+export type SarganAdjust = 'none' | 'holm' | 'bonferroni' | 'BH';
+export interface IvOptions {
+  divisor: IvDivisor;
+  sarganAdjust: SarganAdjust;
+}
 export interface IvResult {
   n: number;
+  divisor: IvDivisor;
+  sarganAdjust: SarganAdjust;
   /** The free loadings and regressions: ML, 2SLS, LIML, Fuller, JS and JSA (est and SE; null where absent). */
   parameters: {
     lhs: string;
@@ -424,6 +433,8 @@ export interface IvResult {
     sargan: number | null;
     sarganDf: number | null;
     sarganP: number | null;
+    /** The p-value adjusted over the overidentified equations (null without an adjustment). */
+    sarganPAdj: number | null;
   }[];
   /** Browne's residual-based test of the model for each estimator. */
   tests: Record<
@@ -433,10 +444,18 @@ export interface IvResult {
   warnings: string[];
   engine: REngineInfo;
 }
-export async function ivR(c: CbCall): Promise<IvResult> {
-  const r = await rCall<Record<string, any>>('ps_cb_iv', cbCallRequest(c, {}), 'lavaan');
+const IV_DEFAULTS: IvOptions = { divisor: 'ml', sarganAdjust: 'none' };
+export async function ivR(c: CbCall, o: IvOptions = IV_DEFAULTS): Promise<IvResult> {
+  const r = await rCall<Record<string, any>>(
+    'ps_cb_iv',
+    cbCallRequest(c, { divisor: o.divisor, sarganAdjust: o.sarganAdjust }),
+    'lavaan',
+  );
   return {
     n: r.n,
+    divisor: r.divisor === 'unbiased' ? 'unbiased' : 'ml',
+    sarganAdjust:
+      (['holm', 'bonferroni', 'BH'] as const).find((a) => a === r.sarganAdjust) ?? 'none',
     parameters: rList<Record<string, unknown>>(r.parameters).map((p) => ({
       lhs: String(p.lhs),
       op: p.op as '=~' | '~',
@@ -457,10 +476,16 @@ export async function ivR(c: CbCall): Promise<IvResult> {
       sargan: rNum(e.sargan),
       sarganDf: rNum(e.sarganDf),
       sarganP: rNum(e.sarganP),
+      sarganPAdj: rNum(e.sarganPAdj),
     })),
     tests: r.tests,
     warnings: rStrings(r.warnings),
     engine: r.engine,
   };
 }
-export const ivScriptR = (c: CbCall) => rScript('ps_cb_iv', cbCallRequest(c, {}), 'lavaan');
+export const ivScriptR = (c: CbCall, o: IvOptions = IV_DEFAULTS) =>
+  rScript(
+    'ps_cb_iv',
+    cbCallRequest(c, { divisor: o.divisor, sarganAdjust: o.sarganAdjust }),
+    'lavaan',
+  );

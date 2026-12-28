@@ -13,9 +13,11 @@ import type {
   CompareParamsResult,
   CompositeSpecFit,
   CompositesResult,
+  IvOptions,
   IvResult,
   ParamKind,
   SamResult,
+  SarganAdjust,
   ScoreMethod,
   ScoreWeightsResult,
 } from '../rengine/cbExtras';
@@ -24,7 +26,7 @@ import { factorScoresUnavailable, SaveFactorScores } from '../components/results
 import type { FactorScores } from '../rengine/lavaan';
 import { useState } from 'react';
 import { fingerprint } from './codec';
-import { columnsFingerprint, Hint, isObj, rawData } from './common';
+import { columnsFingerprint, Hint, isObj, oneOf, rawData } from './common';
 import type { AnalysisCtx, AnalysisType } from './types';
 
 const CB_GROUP = 'CB-SEM model' as const;
@@ -513,7 +515,15 @@ const IV_METHODS: ['ml' | 'tsls' | 'liml' | 'fuller' | 'js' | 'jsa', string][] =
 ];
 const IV_TESTS = ['tsls', 'liml', 'fuller', 'js', 'jsa'] as const;
 
+const ADJUST_LABEL: Record<SarganAdjust, string> = {
+  none: 'none',
+  holm: 'Holm',
+  bonferroni: 'Bonferroni',
+  BH: 'Benjamini-Hochberg',
+};
+
 function IvView({ r }: { r: IvResult }) {
+  const adjusted = !!r.sarganAdjust && r.sarganAdjust !== 'none';
   const cell = (e: { est: number | null; se: number | null }) =>
     c(e.est === null ? null : `${fmt(e.est, 3)}${e.se === null ? '' : ` (${fmt(e.se, 3)})`}`);
   const arrow = (p: IvResult['parameters'][number]) =>
@@ -531,7 +541,15 @@ function IvView({ r }: { r: IvResult }) {
       <Table
         title="Equations and their instruments"
         file="iv-equations"
-        columns={['Equation', 'Estimated as', 'Instruments', 'Sargan χ²', 'df', 'p']}
+        columns={[
+          'Equation',
+          'Estimated as',
+          'Instruments',
+          'Sargan χ²',
+          'df',
+          'p',
+          ...(adjusted ? [`p, ${ADJUST_LABEL[r.sarganAdjust]}`] : []),
+        ]}
         rows={r.equations.map((e) => [
           c(`${e.lhs} ← ${e.rhs.join(' + ')}`),
           c(`${e.dv} ← ${e.regressors.join(' + ')}`),
@@ -539,8 +557,9 @@ function IvView({ r }: { r: IvResult }) {
           c(e.sargan),
           c(e.sarganDf, undefined, 0),
           e.sarganP === null ? c(null) : pCell(e.sarganP),
+          ...(adjusted ? [e.sarganPAdj === null ? c(null) : pCell(e.sarganPAdj)] : []),
         ])}
-        note="Each factor stands in for its scaling indicator, whose error moves into the equation’s disturbance; the instruments are the observed variables the model implies are uncorrelated with that disturbance. Sargan’s test (from the 2SLS fit) asks whether they are: a small p says some instrument is not, so the model is misspecified around that equation. A just-identified equation has no test."
+        note={`Each factor stands in for its scaling indicator, whose error moves into the equation’s disturbance; the instruments are the observed variables the model implies are uncorrelated with that disturbance. Sargan’s test (from the 2SLS fit) asks whether they are: a small p says some instrument is not, so the model is misspecified around that equation. A just-identified equation has no test. ${r.divisor === 'ml' ? 'Sargan’s statistic is N R² of the 2SLS residuals on the instruments (Sargan 1958; Bollen et al. 2022, MIIVsem).' : 'lavaan’s default divisors: the residual variance by N − P, so the statistic is (N − P) / N times N R².'}${adjusted ? ` The adjusted p-values (${ADJUST_LABEL[r.sarganAdjust]}) are over the overidentified equations, as in Bollen et al. (2022, Table 4).` : ''}`}
       />
       <Table
         title="Browne’s residual-based test of the model"
@@ -557,17 +576,61 @@ function IvView({ r }: { r: IvResult }) {
   );
 }
 
-export const ivAnalysis: AnalysisType<Record<string, never>, IvResult> = {
+export const ivAnalysis: AnalysisType<IvOptions, IvResult> = {
   id: 'cbiv',
   title: 'Equation-by-equation estimators',
   sub: 'model-implied instruments (2SLS, LIML, Fuller, with Sargan tests) and James-Stein (JS, JSA) next to ML (lavaan)',
   group: CB_GROUP,
   fitsModel: true,
-  defaults: () => ({}),
-  parseOptions: (raw) => (isObj(raw) ? {} : null),
-  Options: ({ ctx }) => (
-    <fieldset className="card-options">
+  defaults: () => ({ divisor: 'ml', sarganAdjust: 'none' }),
+  // (a project saved before the options existed has {} and gets the defaults)
+  parseOptions: (raw) =>
+    isObj(raw)
+      ? {
+          divisor: raw.divisor === 'unbiased' ? 'unbiased' : 'ml',
+          sarganAdjust: oneOf(
+            raw.sarganAdjust,
+            ['none', 'holm', 'bonferroni', 'BH'] as const,
+            'none',
+          ),
+        }
+      : null,
+  Options: ({ options: o, set, ctx, disabled }) => (
+    <fieldset className="card-options" disabled={disabled}>
       <Hint>{`The model estimated equation by equation, without iteration, by lavaan’s own estimators: model-implied instrumental variables by two-stage least squares, LIML and Fuller’s estimator, and the James-Stein estimators JS and JSA, next to ML. (The Model settings’ MIIV-2SLS estimator uses MIIVsem.) ${fitNote(ctx)}`}</Hint>
+      <div className="field">
+        <label>Divisors (2SLS, LIML, Fuller)</label>
+        <div className="segmented">
+          <button
+            className={o.divisor === 'ml' ? 'on' : ''}
+            onClick={() => set({ ...o, divisor: 'ml' })}
+            title="N throughout, as MIIVsem and Bollen et al. (2022): Sargan’s statistic is N R² (Sargan 1958)"
+          >
+            N (Sargan, MIIVsem)
+          </button>
+          <button
+            className={o.divisor === 'unbiased' ? 'on' : ''}
+            onClick={() => set({ ...o, divisor: 'unbiased' })}
+            title="lavaan’s default: covariances by N − 1, residual variances by N − P (also in Sargan’s statistic)"
+          >
+            Unbiased (lavaan)
+          </button>
+        </div>
+      </div>
+      <div className="field">
+        <label>Sargan p-values adjusted over the equations</label>
+        <div className="segmented">
+          {(['none', 'holm', 'bonferroni', 'BH'] as const).map((a) => (
+            <button
+              key={a}
+              className={o.sarganAdjust === a ? 'on' : ''}
+              onClick={() => set({ ...o, sarganAdjust: a })}
+            >
+              {a === 'none' ? 'None' : ADJUST_LABEL[a]}
+            </button>
+          ))}
+        </div>
+      </div>
     </fieldset>
   ),
   View: ({ result }) => <IvView r={result} />,
@@ -592,9 +655,10 @@ export const ivAnalysis: AnalysisType<Record<string, never>, IvResult> = {
     return null;
   },
   fingerprint: (_o, ctx) => cbFingerprint(ctx),
-  run: async (_o, ctx) => (await import('../rengine/cbExtras')).ivR(cbCall(ctx)),
-  script: async (_o, ctx) => (await import('../rengine/cbExtras')).ivScriptR(cbCall(ctx)),
-  summary: () => 'ML, 2SLS, LIML, Fuller, JS, JSA',
+  run: async (o, ctx) => (await import('../rengine/cbExtras')).ivR(cbCall(ctx), o),
+  script: async (o, ctx) => (await import('../rengine/cbExtras')).ivScriptR(cbCall(ctx), o),
+  summary: (o) =>
+    `ML, 2SLS, LIML, Fuller, JS, JSA · ${o.divisor === 'ml' ? 'divisor N' : 'unbiased divisors'}${o.sarganAdjust === 'none' ? '' : ` · Sargan p ${ADJUST_LABEL[o.sarganAdjust]}`}`,
 };
 
 // ---------- factor scores (id 'scoreweights', its id from when the card showed the weights only) ----------

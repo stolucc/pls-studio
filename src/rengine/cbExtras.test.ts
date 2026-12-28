@@ -379,6 +379,7 @@ describe('equation-by-equation estimators (ivR)', () => {
         sargan: 8.08,
         sarganDf: 1,
         sarganP: 0.0045,
+        sarganPAdj: null,
       },
       {
         lhs: 'Y',
@@ -389,8 +390,12 @@ describe('equation-by-equation estimators (ivR)', () => {
         sargan: null,
         sarganDf: null,
         sarganP: null,
+        sarganPAdj: null,
       },
     ]);
+    // (an old reply without the options: the defaults)
+    expect(r.divisor).toBe('ml');
+    expect(r.sarganAdjust).toBe('none');
     expect(r.tests).toBe(tests);
     expect(r.warnings).toEqual(['a', 'b']);
     expect(r.engine).toEqual({ r: '4.5' });

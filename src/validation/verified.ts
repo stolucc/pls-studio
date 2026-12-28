@@ -1841,6 +1841,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Bollen, Fisher, Giordano, Lilly, Luo & Ye (2022), Psychological Methods 27(5), An introduction to MIIV-2SLS in SEMs: Reisenzein’s (1986) helping model (N = 138, MIIVsem’s reisenzein1986), Table 3 estimates and SEs (two decimals) and Table 4 Sargan statistics of the 11 overidentified equations; the Table 4 p-values are Holm-adjusted (unlabelled in the paper) (added 2026-12-28)',
+        test: 'src/rengine/bollen2022miiv.webr.test.ts',
+      },
     ],
     alternatives:
       'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
@@ -3724,6 +3729,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
+  },
+  cbiv: {
+    verified: [
+      {
+        citation:
+          'Bollen, Fisher, Giordano, Lilly, Luo & Ye (2022), Psychological Methods 27(5), An introduction to MIIV-2SLS in SEMs: Reisenzein’s (1986) helping model (N = 138, MIIVsem’s reisenzein1986), Table 3 estimates and SEs (two decimals) and Table 4 Sargan statistics of the 11 overidentified equations; the Table 4 p-values are Holm-adjusted (unlabelled in the paper): the card’s 2SLS column with the N divisor (lavaan’s iv_mimic_ml) and Holm’s adjustment (added 2026-12-28)',
+        test: 'src/rengine/bollen2022miiv.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: the divisor (N, as MIIVsem and the paper; or lavaan’s default, residual variance over N − P, which scales Sargan by (N − P) / N) and the adjustment of Sargan’s p-values over the equations (none, Holm, Bonferroni, Benjamini–Hochberg).',
   },
   'model:plsApproach:MAXVAR': {
     verified: [

@@ -62,6 +62,8 @@ import { lmmR, type LmmInput } from './mixed';
 import { glmmR, type GlmmInput } from './glmm';
 import { predictR, type PredictResult, type PredictSettings } from './plsx';
 import { callJson, withR } from './runtime';
+import { ivR } from './cbExtras';
+import { parseLavaanSyntax } from '../model/syntax';
 import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
@@ -2368,5 +2370,47 @@ describe('every card option reaches R', () => {
       names(withI).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m)),
       names(withI).join(' | '),
     ).toBe(true);
+  }, 900_000);
+
+  it('equation-by-equation estimators: the divisor and the adjustment of Sargan’s p-values', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'MIIVsem', name: 'reisenzein1986', na: [] },
+      'MIIVsem',
+    );
+    const data: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const model = [
+      'L1 =~ Z2 + Z3 + Z4',
+      'L2 =~ Z5 + Z6 + Z7',
+      'L3 =~ Z8 + Z9 + Z10',
+      'L4 =~ Z11 + Z12 + Z13',
+      'L1 ~ Z1',
+      'L2 ~ L1',
+      'L3 ~ L1',
+      'L4 ~ L2 + L3',
+    ].join('\n');
+    const c = {
+      data,
+      spec: toSpec(parseLavaanSyntax(model).model),
+      missing: 'casewise' as const,
+      estimator: 'ML' as const,
+      interaction: 'product' as const,
+    };
+    const base = await ivR(c, { divisor: 'ml', sarganAdjust: 'none' });
+    const unbiased = await ivR(c, { divisor: 'unbiased', sarganAdjust: 'none' });
+    const sargan = (r: typeof base, dv: string) => r.equations.find((e) => e.dv === dv)!;
+    expect(sargan(unbiased, 'Z3').sargan).not.toBeCloseTo(sargan(base, 'Z3').sargan!, 3);
+    expect(sargan(base, 'Z3').sarganPAdj).toBeNull();
+    for (const adjust of ['holm', 'bonferroni', 'BH'] as const) {
+      const r = await ivR(c, { divisor: 'ml', sarganAdjust: adjust });
+      expect(r.sarganAdjust).toBe(adjust);
+      expect(sargan(r, 'Z7').sarganPAdj, adjust).toBeGreaterThan(sargan(r, 'Z7').sarganP!);
+    }
+    const holm = await ivR(c, { divisor: 'ml', sarganAdjust: 'holm' });
+    const bonf = await ivR(c, { divisor: 'ml', sarganAdjust: 'bonferroni' });
+    expect(sargan(holm, 'Z8').sarganPAdj).not.toBeCloseTo(sargan(bonf, 'Z8').sarganPAdj!, 4);
   }, 900_000);
 });

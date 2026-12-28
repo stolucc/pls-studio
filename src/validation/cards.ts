@@ -1394,6 +1394,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cbiv: {
     examples: ['lavaan-poldem-iv'],
+    features: ['rengine/bollen2022miiv::the IV card reproduces'],
     note: 'lavaan’s IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA) estimators, the instruments and Sargan tests, and Browne’s residual test against the same fits in desktop lavaan; the 2SLS estimates against MIIVsem (scripts/validation/lavaanIv.R).',
   },
   scoreweights: {
@@ -2199,6 +2200,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/analyses::reproduces the reference',
       'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+      'rengine/bollen2022miiv::the MIIV-2SLS model estimator',
     ],
   },
   'model:cbsem:estimator:RML': {

@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/bollen2022miiv': {
+    title:
+      'Bollen et al. (2022): MIIV-2SLS on Reisenzein’s helping model, Tables 3–4 (lavaan IV card and MIIVsem)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'MIIVsem'],
+    sources: [
+      {
+        label:
+          'Bollen, K. A., Fisher, Z. F., Giordano, M. L., Lilly, A. G., Luo, L., & Ye, A. (2022). An introduction to model implied instrumental variables using two stage least squares (MIIV-2SLS) in structural equation models (SEMs). Psychological Methods, 27(5), 752-772: Tables 3 and 4',
+        url: 'https://dx.doi.org/10.1037/met0000297',
+      },
+    ],
+  },
   'rengine/henseler2021cca': {
     title:
       'Henseler (2021), ch. 8: confirmatory composite analysis of IT infrastructure flexibility (ADANCO Mode A weights; cSEM MAXVAR)',
