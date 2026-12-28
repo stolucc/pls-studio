@@ -1735,13 +1735,30 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
-  qca: ex(
-    'qca-lf-lipset',
-    'qca-lc-lipset-crisp',
-    'qca-lc-lipset-negated',
-    'qca-cvf-protest',
-    'qca-cvr-calibrate',
-  ),
+  qca: {},
+  'qca:minimise': {
+    title: 'Truth table and minimisation (conservative, parsimonious, intermediate)',
+    examples: [
+      'qca-lf-lipset',
+      'qca-lc-lipset-crisp',
+      'qca-lc-lipset-negated',
+      'qca-cvf-protest',
+      'qca-cvr-calibrate',
+    ],
+    note: 'Not yet independently verified: the solutions are checked against the QCA package’s documented Lipset examples; a published source with printed solutions (Duşa 2019, QCA with R) is on the download list.',
+  },
+  'qca:calibration': {
+    title: 'Direct calibration with three anchors (QCA’s 0.95 at the outer anchors)',
+    features: ['rengine/ragin2008::six countries differ'],
+  },
+  'qca:anchors:ragin': {
+    title: 'Direct calibration with the outer anchors at log odds ±3 (Ragin 2008)',
+    features: ['rengine/ragin2008::reproduces Table 5.2'],
+  },
+  'qca:consistency': {
+    title: 'Consistency and coverage of a sufficient condition',
+    features: ['rengine/ragin2008::Table 3.1', 'rengine/ragin2008::Tables 3.2 and 3.3'],
+  },
   endo: {},
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',

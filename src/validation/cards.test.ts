@@ -3,6 +3,7 @@
 // card and every mode in the cards' own option lists, examples that exist, open that card and are graded against a
 // reference, validated test files that exist, and the number of gaps only ever goes down. No R.
 
+import { QCA_MODES } from '../analyses/qca';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -124,6 +125,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   psem: PSEM_MODES,
   meta: META_MODES,
   roc: ROC_MODES,
+  qca: QCA_MODES,
   bsem: BSEM_ENGINES,
   endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],
   glmm: [...GLMM_FAMILIES, ...GLMM_EXTRA_MODES],

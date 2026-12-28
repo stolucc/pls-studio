@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/ragin2008': {
+    title:
+      'Ragin (2008): direct calibration (Table 5.2) and the consistency and coverage of sufficiency (chapter 3)',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['QCA'],
+    sources: [
+      {
+        label:
+          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1 and 5.2',
+        url: 'https://dx.doi.org/10.7208/chicago/9780226702797.001.0001',
+      },
+    ],
+  },
   'rengine/edwards1994': {
     title:
       'Edwards (1994), Table 4: polynomial regression, the squared-difference constraints and the higher-order terms (MBA sample)',

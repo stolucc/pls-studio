@@ -63,6 +63,7 @@ import { glmmR, type GlmmInput } from './glmm';
 import { predictR, type PredictResult, type PredictSettings } from './plsx';
 import { callJson, withR } from './runtime';
 import { ivR } from './cbExtras';
+import { qcaR, type QcaSpec } from './qca';
 import { parseLavaanSyntax } from '../model/syntax';
 import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
@@ -2413,4 +2414,34 @@ describe('every card option reaches R', () => {
     const bonf = await ivR(c, { divisor: 'ml', sarganAdjust: 'bonferroni' });
     expect(sargan(holm, 'Z8').sarganPAdj).not.toBeCloseTo(sargan(bonf, 'Z8').sarganPAdj!, 4);
   }, 900_000);
+
+  it('QCA: the membership at the outer anchors of the direct calibration', async () => {
+    const income = [40110, 17090, 11290, 7470, 4670, 4100, 2980, 1000];
+    const data: Dataset = {
+      names: ['income', 'y'],
+      cols: [Float64Array.from(income), Float64Array.from(income, (_, k) => k % 2)],
+    };
+    const spec = (anchors: QcaSpec['anchors']): QcaSpec => ({
+      outcome: 'y',
+      conditions: ['income'],
+      negate: false,
+      calibration: {
+        income: { method: 'direct', e: 2500, c: 5000, i: 20000 },
+        y: { method: 'none' },
+      },
+      anchors,
+      nCut: 1,
+      inclCut: 0.8,
+      priCut: 0,
+      sortBy: 'OUT, incl',
+      dirExp: ['-'],
+    });
+    const scores = async (a: QcaSpec['anchors']) =>
+      (await qcaR(data, spec(a))).calibration.find((k) => k.variable === 'income')!.scores;
+    const qca = await scores('qca');
+    const ragin = await scores('ragin');
+    // $17,090: log odds 2.418 (Ragin) against 2.418 × 2.944 / 3 (QCA)
+    expect(ragin[1]).toBeCloseTo(1 / (1 + Math.exp(-2.418)), 6);
+    expect(qca[1]).toBeCloseTo(1 / (1 + Math.exp((-2.418 * Math.log(19)) / 3)), 6);
+  }, 600_000);
 });

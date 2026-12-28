@@ -3730,6 +3730,35 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  'qca:calibration': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), Table 5.2: the direct method on 24 countries’ national income (anchors $2,500, $5,000, $20,000); with QCA’s outer anchors at 0.95 and 0.05 eighteen printed memberships agree and six differ by .01, as the anchors’ log odds (±2.944 against Ragin’s ±3) predict (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: the outer anchors at QCA’s 0.95 / 0.05 (default) or at Ragin’s log odds ±3 (qca:anchors:ragin).',
+  },
+  'qca:anchors:ragin': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), Tables 5.1 and 5.2: the outer anchors at log odds ±3 (0.953 and 0.047), all 24 printed memberships of the developed-countries set (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
+  'qca:consistency': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), chapter 3: Table 3.1’s fuzzy consistency (4.7/4.7 = 1.0; 4.9/5 = .98 with one near miss) and Tables 3.2–3.3’s crisp consistency (.964, .967) and coverage (.326, .0325) (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
   rsa: {
     verified: [
       {
