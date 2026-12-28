@@ -1163,7 +1163,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/kline2011': {
     title:
-      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282), the correlation residuals of Roth et al.’s path model (Table 8.3, EQS) and its chi-square differences for six added paths (Table 8.4), also through the specification search',
+      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282), the correlation residuals of Roth et al.’s path model (Table 8.3, EQS) and its chi-square differences for six added paths (Table 8.4), also through the specification search, and the box plot of Figure 3.2 (64 scores of its stem-and-leaf plot)',
     method: 'CB-SEM',
     level: 'published',
     packages: ['lavaan'],

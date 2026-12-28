@@ -2505,6 +2505,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'chart:box': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Figure 3.2 (p. 61): the 64 scores of the printed stem-and-leaf plot (M 12.73, SD 2.51) give the printed box plot with the quartiles at (n + 1)p: 25th and 75th percentiles 11 and 13.75, median 12, the lowest and highest scores not extreme 10 and 17, the outlier 27 (type-6 option added 2026-12-28; the default, Tukey’s hinges, gives the upper edge 13.5)',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Box edges: Tukey’s hinges (the default, R’s boxplot()), type-7 quartiles (ggplot2) or quartiles at (n + 1)p, type 6 (Minitab, SPSS’s percentiles, Kline 2011).',
+  },
   localfit: {
     verified: [
       {

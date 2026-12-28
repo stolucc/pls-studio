@@ -22,6 +22,8 @@ import { compareModelsR, localFitR } from './cbDiag';
 import { specSearchR, type ArrowRef } from './search';
 import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
+import { chartAnalysis } from '../analyses/charts';
+import type { AnalysisCtx } from '../analyses/types';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -212,4 +214,59 @@ describe('Kline (2011), Table 8.4: chi-square differences for six added paths (E
       same(`df with ${from} → ${to} only`, one.df!, 4);
     });
   }, 900_000);
+});
+
+// Figure 3.2 (p. 61): a stem-and-leaf plot of N = 64 scores (M = 12.73, SD = 2.51) and its box plot: the 25th and
+// 75th percentiles 11 and 13.75, the median 12, the lowest and highest scores that are not extreme 10 and 17, and the
+// outlier 27. The stem-and-leaf gives the scores: six 10s, fifteen 11s, fourteen 12s, thirteen 13s, five 14s, five
+// 15s, four 16s, one 17 and one 27. Kline's percentiles are at position (n + 1)p (13 + .75 for the 75th); Tukey's
+// hinges would put the upper edge at 13.5.
+describe('Kline (2011), Figure 3.2: the box plot of 64 scores', () => {
+  const counts: [number, number][] = [
+    [10, 6],
+    [11, 15],
+    [12, 14],
+    [13, 13],
+    [14, 5],
+    [15, 5],
+    [16, 4],
+    [17, 1],
+    [27, 1],
+  ];
+  const scores = counts.flatMap(([v, k]) => Array<number>(k).fill(v));
+  const data: Dataset = { names: ['score'], cols: [Float64Array.from(scores)] };
+  const ctx: AnalysisCtx = {
+    data,
+    info: null,
+    settings: DEFAULT_SETTINGS,
+    pls: null,
+    projectName: 'Kline',
+  };
+  it('quartiles at (n + 1)p: 11, 12, 13.75, whiskers 10 and 17, the outlier 27; M 12.73, SD 2.51', async () => {
+    same('N', scores.length, 64);
+    near('M', scores.reduce((s, x) => s + x, 0) / 64, 12.73, 5e-3);
+    const m = scores.reduce((s, x) => s + x, 0) / 64;
+    near('SD', Math.sqrt(scores.reduce((s, x) => s + (x - m) ** 2, 0) / 63), 2.51, 5e-3);
+    const o = {
+      ...chartAnalysis.defaults(ctx),
+      kind: 'box' as const,
+      x: 'score',
+      boxQuartiles: 'type6' as const,
+    };
+    expect(chartAnalysis.blocked(o, ctx)).toBeNull();
+    const r = await chartAnalysis.run(o, ctx, () => {});
+    if (r.kind !== 'box') throw new Error('not a box plot');
+    const [b] = r.boxes;
+    same('n', b.n, 64);
+    near('25th percentile', b.q1, 11, 1e-12);
+    near('median', b.median, 12, 1e-12);
+    near('75th percentile', b.q3, 13.75, 1e-12);
+    same('lowest score not extreme', b.lo, 10);
+    same('highest score not extreme', b.hi, 17);
+    same('outliers', b.outliers.join(' '), '27');
+    // (the default, Tukey's hinges, differs: the upper hinge is the median of the upper 32 scores, 13.5)
+    const hinges = await chartAnalysis.run({ ...o, boxQuartiles: 'hinges' }, ctx, () => {});
+    if (hinges.kind !== 'box') throw new Error('not a box plot');
+    near('upper hinge', hinges.boxes[0].q3, 13.5, 1e-12);
+  });
 });

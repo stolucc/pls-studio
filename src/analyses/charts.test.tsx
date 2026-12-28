@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from '../model/project';
 import {
   bandwidthNrd0,
   boxStats,
+  quantileType6,
   counts,
   groupsOf,
   histogram,
@@ -101,6 +102,25 @@ describe('chart statistics', () => {
       outliers: [100],
     });
     expect(boxStats(Float64Array.from([NaN]), 'x')).toBeNull();
+  });
+  it('quartiles at (n + 1)p as R’s quantile(type = 6)', () => {
+    // (R 4.6: quantile(1:10, c(.25, .75), type = 6) 2.75 8.25; c(2, 4, 4, 5, 7, 9, 11) 4 9; c(3, 8) 3 8)
+    const ten = Array.from({ length: 10 }, (_, i) => i + 1);
+    expect(quantileType6(ten, 0.25)).toBeCloseTo(2.75, 12);
+    expect(quantileType6(ten, 0.75)).toBeCloseTo(8.25, 12);
+    expect(quantileType6([2, 4, 4, 5, 7, 9, 11], 0.25)).toBe(4);
+    expect(quantileType6([2, 4, 4, 5, 7, 9, 11], 0.75)).toBe(9);
+    expect(quantileType6([3, 8], 0.25)).toBe(3);
+    expect(quantileType6([3, 8], 0.75)).toBe(8);
+    const s = [1, 2, 3, 4, 5, 6, 7, 8, 9, 100];
+    expect(boxStats(Float64Array.from(s), 'all', 'type6')).toMatchObject({
+      q1: 2.75,
+      median: 5.5,
+      q3: 8.25,
+      lo: 1,
+      hi: 9,
+      outliers: [100],
+    });
   });
   it('fits a least-squares line over complete pairs', () => {
     const f = olsLine(data.cols[0], data.cols[1])!;

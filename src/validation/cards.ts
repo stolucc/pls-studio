@@ -109,8 +109,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'chart:box': {
     title: 'Box plot (hinges or quartiles, whiskers, outliers)',
-    features: ['analyses/charts::box'],
-    note: 'No published worked example with printed box-plot numbers for data we have (searched 2026-12-28; Tukey 1977 defines the hinges). Checked against R’s documented example instead (?boxplot: InsectSprays and OrchardSprays): Tukey’s hinges, the whiskers and the outliers of boxplot.stats exactly; the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R). Until 2026-12-28 the box ran from type-7 quartile to quartile; it now runs from hinge to hinge by default, as Tukey and R’s boxplot().',
+    features: ['analyses/charts::box', 'rengine/kline2011::Figure 3.2'],
+    note: 'Kline (2011), Figure 3.2: the 64 scores of the stem-and-leaf plot give the printed box with quartiles at (n + 1)p (option added 2026-12-28, R’s type 6). Tukey’s hinges (the default), the whiskers and outliers also against R’s documented example (?boxplot: InsectSprays and OrchardSprays), the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R).',
   },
   'chart:bar': {
     title: 'Bar chart (counts per category)',

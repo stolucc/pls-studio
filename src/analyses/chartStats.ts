@@ -176,9 +176,31 @@ export function niceStep(raw: number): number {
 /**
  * The box's lower and upper edges. `hinges`: Tukey's (1977) hinges, the medians of the lower and upper halves
  * (R's fivenum and boxplot()). `type7`: the quartiles by linear interpolation, R's quantile(type = 7) (ggplot2's
- * geom_boxplot). They differ for some sample sizes.
+ * geom_boxplot). `type6`: the quartiles at position (n + 1)p, R's quantile(type = 6) (Minitab's box plot, SPSS's
+ * percentiles; Kline 2011, Figure 3.2). They differ for some sample sizes.
  */
-export type BoxQuartiles = 'hinges' | 'type7';
+export type BoxQuartiles = 'hinges' | 'type7' | 'type6';
+
+/**
+ * Quantile at position (n + 1)p of sorted values, interpolated between neighbours (Hyndman & Fan's type 6, R's
+ * quantile(type = 6)); positions below 1 or above n give the smallest or largest value.
+ */
+export function quantileType6(v: ArrayLike<number>, p: number): number {
+  const n = v.length;
+  if (n === 0) return NaN;
+  const h = (n + 1) * p;
+  if (h <= 1) return v[0];
+  if (h >= n) return v[n - 1];
+  const lo = Math.floor(h);
+  return v[lo - 1] + (h - lo) * (v[lo] - v[lo - 1]);
+}
+
+/** The box's lower and upper edges under the chosen rule. */
+function boxEdges(v: number[], quartiles: BoxQuartiles): [number, number] {
+  if (quartiles === 'type7') return [quantileSorted(v, 0.25), quantileSorted(v, 0.75)];
+  if (quartiles === 'type6') return [quantileType6(v, 0.25), quantileType6(v, 0.75)];
+  return hinges(v);
+}
 
 /** Tukey's hinges of sorted values: R's fivenum()'s second and fourth numbers. */
 function hinges(v: number[]): [number, number] {
@@ -195,10 +217,8 @@ export function boxStats(
 ): BoxStats | null {
   const v = finite(col).sort((a, b) => a - b);
   if (!v.length) return null;
-  const [h1, h3] = hinges(v);
-  const q1 = quartiles === 'hinges' ? h1 : quantileSorted(v, 0.25);
+  const [q1, q3] = boxEdges(v, quartiles);
   const median = quantileSorted(v, 0.5);
-  const q3 = quartiles === 'hinges' ? h3 : quantileSorted(v, 0.75);
   const iqr = q3 - q1;
   const inside = v.filter((x) => x >= q1 - 1.5 * iqr && x <= q3 + 1.5 * iqr);
   return {
