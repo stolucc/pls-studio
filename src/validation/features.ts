@@ -1149,14 +1149,14 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/kline2011': {
     title:
-      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282)',
+      'Kline (2011), answers to exercises: the pairwise-deletion covariances of Table 3.3 (chapter 3, exercise 4) with the refusal of the matrix that is not positive definite, and the Heywood case of the wives in Figure 9.8 (chapter 9, exercise 6; LISREL’s −40.282), and the correlation residuals of Roth et al.’s path model (Table 8.3, EQS)',
     method: 'CB-SEM',
     level: 'published',
     packages: ['lavaan'],
     sources: [
       {
         label:
-          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press: Table 3.3 and the suggested answer to exercise 4 of chapter 3 (p. 370); Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382)',
+          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press: Table 3.3 and the suggested answer to exercise 4 of chapter 3 (p. 370); Table 9.8 and the answer to exercise 6 of chapter 9 (p. 382); Tables 3.4 and 8.3',
         url: 'https://www.guilford.com/books/Principles-and-Practice-of-Structural-Equation-Modeling/Rex-Kline/9781462523344',
       },
     ],

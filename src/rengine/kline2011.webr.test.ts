@@ -1,13 +1,16 @@
 // Kline (2011), Principles and Practice of Structural Equation Modeling (3rd ed.), printed answers to exercises:
 // - chapter 3, exercise 4 (p. 370): the pairwise-deletion covariances of the incomplete data of Table 3.3;
 // - chapter 9, exercise 6 (p. 382): the Heywood case of the configural model of Figure 9.8 for the wives of
-//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL.
+//   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL;
+// - chapter 8, Table 8.3: the correlation residuals (EQS) of Roth et al.'s recursive path model (N = 373).
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkAdmissibility } from '../engine/admissibility';
 import type { Dataset, ModelSpec } from '../engine/types';
-import { SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import { makeRothExample, SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import { DEFAULT_SETTINGS, toSpec } from '../model/project';
+import { localFitR } from './cbDiag';
 import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -91,5 +94,47 @@ describe('Kline (2011), chapter 9, exercise 6: the Heywood case for the wives (L
     same('negative variances found', neg.length, 1);
     same('the indicator responsible', neg[0].params[0], 'intimacy');
     expect(a.status).not.toBe('ok');
+  }, 900_000);
+});
+
+// Table 8.3, top: the correlation residuals EQS computes (the covariance residuals divided by the observed standard
+// deviations, lavaan’s cor.bentler) for the path model of Figure 8.1 fitted to Table 3.4. The card’s z statistics are
+// lavResiduals’ tests of these correlation residuals, not LISREL’s standardized covariance residuals in the bottom
+// part of the table, so only the top part is compared.
+describe('Kline (2011), Table 8.3: correlation residuals of Roth et al.’s path model (EQS)', () => {
+  it('every correlation residual to the printed digit', async () => {
+    const ex = makeRothExample(DEFAULT_SETTINGS);
+    const r = await localFitR(
+      {
+        data: ex.data,
+        spec: toSpec(ex.model),
+        missing: 'casewise',
+        estimator: 'ML',
+        interaction: 'product',
+      },
+      { tests: [], base: 'standard' },
+    );
+    const b = r.blocks[0];
+    const at = (x: string, y: string) => {
+      const i = b.names.indexOf(x);
+      const j = b.names.indexOf(y);
+      return b.residual[Math.max(i, j)][Math.min(i, j)] as number;
+    };
+    // (Kline’s variable order: exercise, hardiness, fitness, stress, illness; the lower triangle and illness’s diagonal)
+    const printed: [string, string, number][] = [
+      ['hardy', 'exercise', 0],
+      ['fitness', 'exercise', 0],
+      ['fitness', 'hardy', 0.082],
+      ['stress', 'exercise', -0.057],
+      ['stress', 'hardy', 0],
+      ['stress', 'fitness', -0.133],
+      ['illness', 'exercise', 0.015],
+      ['illness', 'hardy', -0.092],
+      ['illness', 'fitness', -0.041],
+      ['illness', 'stress', 0.033],
+      ['illness', 'illness', 0.02],
+    ];
+    for (const [x, y, want] of printed)
+      near(`correlation residual ${x}–${y}`, at(x, y), want, 5e-4);
   }, 900_000);
 });

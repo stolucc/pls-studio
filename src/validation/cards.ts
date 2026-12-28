@@ -1416,7 +1416,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cbExtras::factor score weights', 'rengine/scores'],
     note: 'No usable published example (searched 2026-12-28): Grice (2001) prints EFA score coefficients for WISC-III data that are not public. Checked against lavaan’s documented example.',
   },
-  localfit: ft('rengine/cbDiag::residual correlations', 'rengine/cbDiag::Browne'),
+  localfit: ft(
+    'rengine/cbDiag::residual correlations',
+    'rengine/cbDiag::Browne',
+    'rengine/kline2011::Table 8.3',
+  ),
   dsep: {
     examples: ['bollen-union-dsep'],
     note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',

@@ -2374,6 +2374,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  localfit: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.3 (Roth et al.’s recursive path model of illness, Table 3.4 data, N = 373): every correlation residual EQS prints (−.133 for fitness and stress, .082, −.092, −.057, .033, .015, −.041, illness’s .020 and the zeros), as the card’s residual correlations (cor.bentler)',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:admissibility': {
     verified: [
       {
