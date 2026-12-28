@@ -1079,6 +1079,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/grimm2017': {
+    title:
+      'Grimm, Ram & Estabrook (2017), Output 16.1: the dual change score model (constant and proportional change) of the NLSY mathematics scores, grades 2–8, by full-information ML (Mplus, OpenMx)',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Grimm, K. J., Ram, N., & Estabrook, R. (2017). Growth Modeling: Structural Equation and Multilevel Modeling Approaches. Guilford Press, chapter 16',
+        url: 'https://sites.google.com/view/growthModeling',
+      },
+    ],
+  },
   'rengine/brown2015mimic': {
     title:
       'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',

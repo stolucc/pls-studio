@@ -3976,7 +3976,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
-  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance
+  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores
+  lcs: {
+    verified: [
+      {
+        citation:
+          'Grimm, Ram & Estabrook (2017), Growth Modeling, ch. 16, Script 16.1 and Outputs 16.1–16.2: the dual change model of the NLSY mathematics data by full-information ML (Mplus and OpenMx), estimates, SEs, log-likelihood, AIC, BIC, RMSEA, CFI, TLI; Mplus’s χ² differs by 0.5 from its saturated model (added 2026-12-28)',
+        test: 'src/rengine/grimm2017.webr.test.ts',
+      },
+    ],
+  },
   longinvariance: {
     verified: [
       {

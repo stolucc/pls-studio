@@ -1874,6 +1874,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   lcs: {
     examples: ['lavaan-demogrowth-lcs'],
+    features: ['rengine/grimm2017::Output 16.1'],
     note: 'lcsm’s help examples and the home-screen example as lcsm fits them (examples/cards/lcs).',
   },
   gmm: { examples: ['mplus-ex8.1', 'mplus-ex8.2'], features: ['rengine/mixed::native lcmm'] },
