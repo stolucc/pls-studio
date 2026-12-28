@@ -1305,11 +1305,15 @@ ps_bsem_loop_check <- function(b, at, close, lexpr, lvar) {
   }
 }
 #' The script's loop_at(v): the loop's expression evaluated over the draws, with the loop variable at v. It sees the
-#' draws' columns, the loop variable and the arithmetic operators only (an environment whose parent is emptyenv()):
+#' draws' columns, the loop variable, the arithmetic operators and exp(), log(), sqrt() only (an environment whose
+#' parent is emptyenv()):
 #' a name that is not a column (a label on a fixed parameter) is an error, never a base R function.
 ps_bsem_loop_at <- function(lvar, lexpr) {
   c(
-    "loop_ops <- list2env(mget(c(\"+\", \"-\", \"*\", \"/\", \"^\", \"(\"), envir = baseenv()), parent = emptyenv())   # arithmetic only",
+    paste0(
+      "loop_ops <- list2env(mget(c(\"+\", \"-\", \"*\", \"/\", \"^\", \"(\", \"exp\", \"log\", \"sqrt\"), ",
+      "envir = baseenv()), parent = emptyenv())   # arithmetic, exp(), log() and sqrt() only"
+    ),
     sprintf(
       "loop_at <- function(%s) eval(quote(%s), list2env(c(as.list(as.data.frame(draws)), list(%s = %s)), parent = loop_ops))",
       lvar,

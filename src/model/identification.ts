@@ -55,7 +55,14 @@ function constrained(model: ModelState, c: Construct): boolean {
   const held = (model.parameters ?? []).some(
     (t) => t.target === c.id || c.indicators.includes(t.target),
   );
-  return fixed || equal || reliabilities || held || !!model.inequalities?.trim();
+  return (
+    fixed ||
+    equal ||
+    reliabilities ||
+    held ||
+    !!model.inequalities?.trim() ||
+    !!model.newParameters?.length
+  );
 }
 
 /**

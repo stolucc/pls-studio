@@ -399,7 +399,8 @@ ps_label <- function(x) {
   x
 }
 
-#' Arithmetic over labels (as printed by the app's parser): names, numbers, + - * / ^ and parentheses, nothing else.
+#' Arithmetic over labels (as printed by the app's parser): names, numbers, + - * / ^, parentheses and the
+#' one-argument functions exp, log and sqrt (nonlinear constraints, e.g. L1 == gamma*exp(gamma*1)); nothing else.
 #' Checked on the parse tree, so no function can be called in any spelling ((f)(x) included). `allowed`: the names
 #' the expression may use (NULL: any label-shaped name). Returns the expression as given.
 ps_expr <- function(x, allowed = NULL) {
@@ -411,8 +412,12 @@ ps_expr <- function(x, allowed = NULL) {
   x
 }
 
-#' The operators an arithmetic expression may use (ps_expr), with how many arguments each takes.
-PS_ARITH_OPS <- list("+" = 1:2, "-" = 1:2, "*" = 2L, "/" = 2L, "^" = 2L, "(" = 1L)
+#' The operators and functions an arithmetic expression may use (ps_expr), with how many arguments each takes
+#' (log with one: no base argument).
+PS_ARITH_OPS <- list(
+  "+" = 1:2, "-" = 1:2, "*" = 2L, "/" = 2L, "^" = 2L, "(" = 1L,
+  "exp" = 1L, "log" = 1L, "sqrt" = 1L
+)
 
 #' Whether a parsed expression is arithmetic only: finite numbers, label-shaped names (in `allowed` when given)
 #' and the operators of PS_ARITH_OPS, called by their own name.

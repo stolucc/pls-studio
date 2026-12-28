@@ -292,6 +292,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['lavaan'],
     script('inequality.R', 'desktop lavaan'),
   ),
+  'rengine/jenssbayley': native(
+    'New parameters (Mplus NEW) and nonlinear constraints with exp()',
+    'CB-SEM',
+    ['lavaan', 'OpenMx'],
+    script(
+      'jenssbayley.R',
+      'desktop OpenMx: Grimm, Ram & Estabrook (2017), Script 18.4 (Jenss-Bayley growth rate model), on data simulated from their Output 18.3',
+    ),
+  ),
   'rengine/remedies': {
     title: 'Troubleshoot remedies: lavaan’s simple starting values and the BFGS optimiser',
     method: 'CB-SEM',

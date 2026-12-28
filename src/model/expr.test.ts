@@ -15,7 +15,14 @@ describe('parameter expressions', () => {
       'a <- 1',
       '"a"',
       'a, b',
-      'exp(a)',
+      'abs(a)',
+      'system(a)',
+      'exp(a, b)',
+      'log(a, 2)',
+      'exp()',
+      'exp(a',
+      '(exp)(a)',
+      'exp(a)(b)',
       'a b',
       '',
       '(a',
@@ -26,6 +33,17 @@ describe('parameter expressions', () => {
     ]) {
       expect(() => parseExpr(bad), bad).toThrow();
     }
+  });
+
+  it('allow exp, log and sqrt with one argument (nonlinear constraints)', () => {
+    const c = parseConstraint('L1 == -gamma*exp(gamma*0.25)*0.0833 + (exp(gamma*0.0833) - 1)');
+    expect(namesIn(c.right)).toEqual(['gamma']);
+    expect(exprToR(c.right)).toBe(
+      '((((-gamma) * exp((gamma * 0.25))) * 0.0833) + (exp((gamma * 0.0833)) - 1))',
+    );
+    expect(exprToR(parseExpr('log(a) + sqrt(b ^ 2)'))).toBe('(log(a) + sqrt((b ^ 2)))');
+    // (a label may still be called exp: only exp followed by ( is the function)
+    expect(namesIn(parseExpr('exp + exp(x)'))).toEqual(['exp', 'x']);
   });
 
   it('parse a hypothesis a == b', () => {

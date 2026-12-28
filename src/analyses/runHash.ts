@@ -219,6 +219,7 @@ const MODEL_FIELD_NAMES = [
   ['ordered', 'ordered indicators'],
   ['count', 'count indicators'],
   ['defined', 'defined parameters'],
+  ['newParameters', 'new parameters'],
   ['waldTests', 'Wald tests'],
   ['inequalities', 'inequalities'],
   ['positiveVariances', 'variance bounds'],

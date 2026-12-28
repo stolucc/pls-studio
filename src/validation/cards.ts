@@ -2379,6 +2379,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/constraints', 'examples/raykov2006'],
   },
   'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
+  'model:cbsem:newParameters': {
+    title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
+    features: ['rengine/jenssbayley'],
+  },
   'model:cbsem:fixedValues': {
     title: 'Parameters fixed at values',
     examples: ['byrne-ch11-growth'],

@@ -869,9 +869,10 @@ function LiveInvariance({ cb }: { cb: CbResult }) {
 
 function Defined({ cb }: { cb: CbResult }) {
   const defs = cb.estimates.filter((e) => e.kind === 'defined');
+  const news = cb.estimates.filter((e) => e.kind === 'new');
   const wald = cb.wald ?? [];
   const labelled = cb.estimates.filter((e) => e.label);
-  if (!defs.length && !wald.length && !labelled.length) {
+  if (!defs.length && !news.length && !wald.length && !labelled.length) {
     return (
       <div className="empty-results">
         No labels, defined parameters or Wald tests. Label parameters with right-click → Label…,
@@ -881,6 +882,15 @@ function Defined({ cb }: { cb: CbResult }) {
   }
   return (
     <div className="tables">
+      {news.length > 0 && (
+        <Table
+          title="New parameters"
+          file="cb-new"
+          columns={['Parameter', ...estCols(cb).slice(0, 4)]}
+          rows={news.map((e) => estRow(e, e.lhs).slice(0, 5))}
+          note="Parameters used only in constraints (Mplus MODEL CONSTRAINT: NEW), estimated through them, with their standard errors under the constraints."
+        />
+      )}
       {defs.length > 0 && (
         <Table
           title="Defined parameters"
@@ -1616,8 +1626,11 @@ function GroupCompare({ tab, cb }: { tab: CbTabId; cb: CbResult }) {
             file="cb-groups-defined"
             columns={cols}
             rows={rows(
-              (e) => e.kind === 'defined' || !!e.label,
-              (e) => (e.kind === 'defined' ? e.lhs : `${e.label}: ${e.lhs} ${e.op} ${e.rhs}`),
+              (e) => e.kind === 'defined' || e.kind === 'new' || !!e.label,
+              (e) =>
+                e.kind === 'defined' || e.kind === 'new'
+                  ? e.lhs
+                  : `${e.label}: ${e.lhs} ${e.op} ${e.rhs}`,
             )}
             note={note}
           />

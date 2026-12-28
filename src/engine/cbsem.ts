@@ -57,6 +57,8 @@ export interface CbEstimate {
     | 'fixed'
     | 'threshold'
     | 'defined'
+    /** A new parameter (Mplus NEW), used only in constraints: lhs is its name. */
+    | 'new'
     | 'mean'
     | 'intercept'
     | 'weight'
@@ -2351,6 +2353,7 @@ export function estimateCb(
     threshold: 4,
     scale: 4,
     defined: 5,
+    new: 5,
     mean: 4,
     intercept: 4,
   } as const;

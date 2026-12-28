@@ -104,9 +104,14 @@ export function countModelSyntax(
   if (model.esem?.blocks.length) return err('ESEM blocks are not available with count indicators.');
   if (model.moderations.length || model.threeWay?.length)
     return err('Latent interactions (moderation arrows) are not available with count indicators.');
-  if (model.defined?.length || model.waldTests?.length || model.inequalities?.trim())
+  if (
+    model.defined?.length ||
+    model.waldTests?.length ||
+    model.inequalities?.trim() ||
+    model.newParameters?.length
+  )
     return err(
-      'Defined parameters, Wald tests and inequality constraints are not available with count indicators.',
+      'Defined parameters, new parameters, Wald tests and constraints are not available with count indicators.',
     );
   const ordered = new Set(model.ordered ?? []);
   const isCount = (n: string) => counts.includes(n);

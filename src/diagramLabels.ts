@@ -4,6 +4,7 @@
 // states the model completely.
 
 import type { IndicatorLabel } from './components/ConstructNode';
+import type { IndicatorGeom } from './geometry';
 import type { Construct, Method } from './model/project';
 
 export interface LabelSource {
@@ -32,6 +33,71 @@ export function heldLoading(
   if (method !== 'cbsem' || c.covariate || c.indicators.length === 0) return undefined;
   const marker = !esem && !c.scaling ? c.indicators[0] : null;
   return c.fixedLoadings?.[name] ?? (name === marker ? 1 : undefined);
+}
+
+/** Width of a loading's label pill: 38 px, wider for longer text (9.5 px monospace, about 5.8 px a character). */
+export const labelWidth = (text: string) => Math.max(38, Math.ceil(text.length * 5.8) + 10);
+
+/**
+ * The width a label on indicator i's arrow can take without running into its neighbours: arrows that run sideways
+ * (indicators left or right of the construct) leave the arrow's horizontal extent; arrows that hang up or down leave
+ * the distance to the next arrow's label on either side.
+ */
+export function labelRoom(indicators: IndicatorGeom[], i: number): number {
+  const mid = (g: IndicatorGeom) => ({ x: (g.ex + g.ax) / 2, y: (g.ey + g.ay) / 2 });
+  const g = indicators[i];
+  if (Math.abs(g.ex - g.ax) >= Math.abs(g.ey - g.ay)) return Math.abs(g.ex - g.ax) - 4;
+  const here = mid(g);
+  let room = Infinity;
+  for (const j of [i - 1, i + 1]) {
+    if (j < 0 || j >= indicators.length) continue;
+    room = Math.min(room, Math.abs(mid(indicators[j]).x - here.x) - 4);
+  }
+  return Number.isFinite(room) ? room : 120;
+}
+
+/**
+ * The text drawn on the arrow: the label's own text when it fits the room, otherwise (a formula too long for the
+ * arrow) the label's name; the whole formula stays on hover.
+ */
+export function fittedText(label: IndicatorLabel, room: number): string {
+  if (!label.formula || !label.name || labelWidth(label.text) <= room) return label.text;
+  return label.name;
+}
+
+/** Longest formula drawn on a loading; a longer one is cut with “…” (the whole formula is on hover). */
+export const FORMULA_MAX = 40;
+
+/** A constraint's expression as drawn on the diagram: · for *, single spaces, cut at FORMULA_MAX characters. */
+export function formulaText(expr: string): string {
+  const s = expr
+    .replace(/\s*\*\s*/g, '·')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s.length > FORMULA_MAX ? `${s.slice(0, FORMULA_MAX - 1)}…` : s;
+}
+
+/**
+ * Loading labels that a constraint sets (label == expression, CB-SEM) carry the expression, as path diagrams write
+ * a constrained loading (Grimm, Ram & Estabrook, 2017, Fig. 18.1): with no estimate the formula is drawn on the
+ * arrow; with an estimate the number is drawn and the formula is on hover.
+ */
+export function withFormulas(
+  labels: (IndicatorLabel | null)[] | null,
+  c: Pick<Construct, 'indicators' | 'loadingLabels'>,
+  method: Method,
+  formulas: Map<string, string>,
+): (IndicatorLabel | null)[] | null {
+  if (method !== 'cbsem' || !c.loadingLabels || formulas.size === 0) return labels;
+  return c.indicators.map((name, i) => {
+    const current = labels?.[i] ?? null;
+    const lab = c.loadingLabels?.[name];
+    const expr = lab ? formulas.get(lab) : undefined;
+    if (!lab || expr === undefined) return current;
+    const formula = `${lab} = ${expr.replace(/\s+/g, ' ').trim()}`;
+    if (current) return { ...current, formula };
+    return { text: formulaText(expr), level: 'ok', formula, name: lab };
+  });
 }
 
 export function indicatorLabels(

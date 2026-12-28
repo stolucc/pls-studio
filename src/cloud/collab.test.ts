@@ -321,6 +321,7 @@ const kitchenSink: Required<ModelState> = {
   ordered: ['a1', 'b1'],
   count: { a2: 'zip', f1: 'nb' },
   defined: [{ id: 'd', name: 'ind', expr: 'pa*2' }],
+  newParameters: [{ id: 'np', name: 'gam', start: -2 }],
   waldTests: [{ id: 'w', name: 'Equal', constraints: 'pa == lf' }],
   inequalities: 'pa > 0',
   positiveVariances: true,
