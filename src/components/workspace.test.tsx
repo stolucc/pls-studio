@@ -588,7 +588,9 @@ describe('the group switch of the results panel', () => {
       'aria-checked="true"',
     );
     // The collapse arrow sits in the top-right corner, like the collapsed bar's expand arrow, even when tabs wrap.
-    expect(html).toMatch(/class="btn icon ghost results-collapse"[^>]*aria-label="Collapse results"/);
+    expect(html).toMatch(
+      /class="btn icon ghost results-collapse"[^>]*aria-label="Collapse results"/,
+    );
     expect(rule('.results-head .results-collapse')).toMatch(/position:\s*absolute/);
     expect(rule('.results-head .results-collapse')).toMatch(/right:\s*10px/);
     expect(rule('.results-head')).toMatch(/padding:\s*0 46px 0 10px/);
