@@ -2393,7 +2393,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['byrne-ch11-growth'],
     features: ['rengine/zeroCovariance'],
   },
-  'model:cbsem:composites': { title: 'Composites in CB-SEM', features: ['rengine/cbComposite'] },
+  'model:cbsem:composites': {
+    title: 'Composites in CB-SEM',
+    features: ['rengine/cbComposite', 'rengine/twente2026cca'],
+  },
   'model:cbsem:composites:ofFactors': {
     title: 'A composite of common factors in CB-SEM (one-step approach)',
     features: [
@@ -2414,6 +2417,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:scores': {
     title: 'Factor scores and plausible values',
     features: ['rengine/scores'],
+  },
+  'model:cbsem:proxies': {
+    title:
+      'Score proxies: factor determinacy, Guttman’s minimum correlation, sum score–factor correlation',
+    features: ['rengine/proxy', 'rengine/brown2015determinacy'],
   },
   'model:process': {
     title: 'Conditional process analysis (PROCESS models)',

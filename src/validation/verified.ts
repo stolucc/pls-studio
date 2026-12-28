@@ -1151,12 +1151,21 @@ export const VERIFIED: Record<string, Tick> = {
     ],
   },
   // ---- 2026-12-19: Model-tab entries with published Mplus examples (linked to the entries in cards.ts)
+  'model:cbsem:proxies': {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 2, Table 2.2 (one factor of four indicators, N = 300, the printed correlation matrix): Mplus’s factor determinacy .940 and the standardised loadings .828, .841, .788, .752, on data with that correlation matrix exactly',
+        test: 'src/rengine/brown2015determinacy.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:composites': {
     verified: [
       {
         citation:
           'Schuberth (2023), Psychological Methods 28(4), the Henseler–Ogasawara specification, in the University of Twente’s lavaan tutorial for confirmatory composite analysis (four composites of IT flexibility, IT-Flex.xlsx, N = 100, printed with lavaan 0.6-20): the app’s composites (lavaan <~) give the same fit, χ²(78) = 130.326, the six correlations between the composites (.635, .591, .390, .592, .496, .593) and ITCOMP’s standardised weights (.241, .019, .752, .193) to the printed digits',
-        test: 'src/rengine/cbComposite.webr.test.ts',
+        test: 'src/rengine/twente2026cca.webr.test.ts',
       },
     ],
   },

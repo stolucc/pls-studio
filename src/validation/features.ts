@@ -1133,6 +1133,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brown2015determinacy': {
+    title:
+      'Brown (2015), Table 2.2: factor determinacy of a one-factor model (Mplus FSDETERMINACY) and its standardised loadings',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 2, Table 2.2 (correlation matrix, N = 300) and its Mplus output',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
+  'rengine/twente2026cca': {
+    title:
+      'Confirmatory composite analysis (Henseler–Ogasawara specification): the University of Twente lavaan tutorial, IT flexibility, N = 100',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Schuberth, F. (2023). The Henseler–Ogasawara specification of composites in structural equation modeling: A tutorial. Psychological Methods 28(4); the University of Twente’s lavaan tutorial for confirmatory composite analysis (printed output, lavaan 0.6-20, IT-Flex.xlsx)',
+        url: 'https://www.utwente.nl/en/et/dpm/chair/pmr/CCA/tutorialfiles/ccatutoriallavaan.html',
+      },
+    ],
+  },
   'rengine/brown2015mimic': {
     title:
       'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',
