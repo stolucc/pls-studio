@@ -192,10 +192,14 @@ export function Canvas({ onImport }: EmptyProps) {
       onMouseLeave={() => currentSession()?.setCursor(null)}
     >
       <Markers />
-      {/* The canvas's top: the version badge on the left; the tools, the tool's hint and the
-          PROCESS bar in the middle, wrapping inside the canvas when it is narrow. */}
-      <div className="canvas-top">
+      {/* The version badge at the bottom, beside the zoom controls: the tools at the top keep the
+          whole width (with the badge beside them a last button wrapped onto a row of its own). */}
+      <div className="canvas-bottom-left">
         <ModelVersionBadge />
+      </div>
+      {/* The canvas's top: the tools, the tool's hint and the PROCESS bar, wrapping inside the
+          canvas when it is narrow. */}
+      <div className="canvas-top">
         <div className="canvas-top-centre">
           <ToolDock empty={empty} implied={implied} onFigure={() => setFigureOpen(true)} />
           {tool === 'correlate' && (

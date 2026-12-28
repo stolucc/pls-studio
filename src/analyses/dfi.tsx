@@ -207,7 +207,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'catOne',
-    label: 'catOne — one-factor CFA, ordinal items',
+    label: 'catOne — one factor, ordinal',
     what: 'DFI cutoffs for a one-factor CFA with ordinal indicators (McNeish 2023): simulated as categorical data, fitted by WLSMV.',
     defaultReps: 250,
     defaultEstimator: 'WLSMV',
@@ -220,7 +220,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'catHB',
-    label: 'catHB — multi-factor CFA, ordinal items',
+    label: 'catHB — multi-factor, ordinal',
     what: 'DFI cutoffs for a multi-factor CFA with ordinal indicators (McNeish 2023): omitted cross-loadings, categorical data, WLSMV.',
     defaultReps: 250,
     defaultEstimator: 'WLSMV',
@@ -233,7 +233,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'likertOne',
-    label: 'likertOne — one-factor CFA, Likert items as continuous',
+    label: 'likertOne — one factor, Likert',
     what: 'DFI cutoffs for a one-factor CFA of Likert-type items treated as continuous: the simulated items keep the data’s response categories and frequencies.',
     defaultReps: 250,
     defaultEstimator: 'ML',
@@ -241,7 +241,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'likertHB',
-    label: 'likertHB — multi-factor CFA, Likert items as continuous',
+    label: 'likertHB — multi-factor, Likert',
     what: 'DFI cutoffs for a multi-factor CFA of Likert-type items treated as continuous (omitted cross-loadings), with the data’s response frequencies.',
     defaultReps: 250,
     defaultEstimator: 'ML',
@@ -249,7 +249,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'nnorOne',
-    label: 'nnorOne — one-factor CFA, non-normal data',
+    label: 'nnorOne — one factor, non-normal',
     what: 'DFI cutoffs for a one-factor CFA with continuous non-normal (possibly incomplete) data: a modified Bollen–Stine bootstrap of the data creates the hypothetical misspecified data; MLR.',
     defaultReps: 500,
     defaultEstimator: 'MLR',
@@ -257,7 +257,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'nnorHB',
-    label: 'nnorHB — multi-factor CFA, non-normal data',
+    label: 'nnorHB — multi-factor, non-normal',
     what: 'DFI cutoffs for a multi-factor CFA with continuous non-normal data (omitted cross-loadings), by a modified Bollen–Stine bootstrap; MLR.',
     defaultReps: 500,
     defaultEstimator: 'MLR',
@@ -265,7 +265,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'hier1HB',
-    label: 'hier1HB — hierarchical factors, measurement misspecification',
+    label: 'hier1HB — hierarchy, loadings',
     what: 'DFI cutoffs for a hierarchical (second-order) factor model with misspecification in the measurement part, adapted from Hu & Bentler (1999).',
     defaultReps: 500,
     defaultEstimator: 'ML',
@@ -273,7 +273,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'hier2',
-    label: 'hier2 — hierarchical factors, structural misspecification',
+    label: 'hier2 — hierarchy, structure',
     what: 'DFI cutoffs for a hierarchical factor model with misspecification in the structural part (the first-order factors’ covariances).',
     defaultReps: 500,
     defaultEstimator: 'ML',
@@ -297,7 +297,7 @@ export const DFI_FN_INFO: DfiFnInfo[] = [
   },
   {
     id: 'DDDFI',
-    label: 'DDDFI — direct discrepancy DFI (any covariance structure)',
+    label: 'DDDFI — direct discrepancy (any model)',
     what: 'Direct discrepancy DFI (3DFI) cutoffs for arbitrary covariance structure models, structural paths included: misspecifications defined by the mean absolute discrepancy (MAD) between implied and population correlations (.038, .05, .06 recreate “close”, “fair”, “mediocre”); normal, non-normal or categorical data.',
     defaultReps: 250,
     defaultEstimator: 'ML / MLR / WLSMV by the scale',
@@ -769,7 +769,7 @@ function DfiOptionsForm({
           {DFI_FN_INFO.map((f) => {
             const why = f.fits(s);
             let optionNote = '';
-            if (why) optionNote = ' (does not fit this model)';
+            if (why) optionNote = ' (not here)';
             else if (f.id === suggested) optionNote = ' (suggested)';
             return (
               <option
@@ -784,7 +784,11 @@ function DfiOptionsForm({
             );
           })}
         </select>
-        <p className="hint">{info.what}</p>
+        <p className="hint">
+          {info.what}
+          {DFI_FN_INFO.some((f) => f.fits(s)) &&
+            ' Functions marked “not here” do not fit this model (hover over one for the reason).'}
+        </p>
       </div>
       {o.fn !== 'equivTest' && (
         <div className="field">
@@ -820,7 +824,7 @@ function DfiOptionsForm({
             value={o.estimator}
             onChange={(e) => set({ ...o, estimator: e.target.value as DfiEstimator | '' })}
           >
-            <option value="">The function’s default ({info.defaultEstimator})</option>
+            <option value="">Default ({info.defaultEstimator})</option>
             {DFI_ESTIMATORS.map((e) => (
               <option key={e} value={e}>
                 {e}
@@ -842,15 +846,17 @@ function DfiOptionsForm({
             value={o.rule}
             onChange={(e) => set({ ...o, rule: e.target.value as DfiRule })}
           >
-            <option value="package">dynamic 1.1: 95% specificity, sensitivity reported</option>
-            <option value="mw2023">McNeish &amp; Wolf (2023): 95/5, else 90/10, else none</option>
+            <option value="package">dynamic 1.1 (95% specificity)</option>
+            <option value="mw2023">McNeish &amp; Wolf (2023): 95/5, else 90/10</option>
           </select>
           <p className="hint">
-            Where a level’s misspecified and correct models overlap, the dynamic package keeps the
-            correct models’ 95% bound and reports the lower sensitivity reached; McNeish and Wolf
-            (2023, as the dynamicfit app did) take the value that catches 90% of misspecified models
-            with at most 10% of correct ones rejected, or report none. Both read the same
-            simulations; levels that separate at 95/5 get the same cutoff.
+            dynamic 1.1 reports the sensitivity reached at 95% specificity; McNeish &amp; Wolf’s
+            rule reports none when even 90/10 fails. Where a level’s misspecified and correct models
+            overlap, the dynamic package keeps the correct models’ 95% bound and reports the lower
+            sensitivity reached; McNeish and Wolf (2023, as the dynamicfit app did) take the value
+            that catches 90% of misspecified models with at most 10% of correct ones rejected, or
+            report none. Both read the same simulations; levels that separate at 95/5 get the same
+            cutoff.
           </p>
         </div>
       )}
@@ -865,12 +871,16 @@ function DfiOptionsForm({
             >
               <option value="normal">Multivariate normal (ML)</option>
               <option value="nonnormal" disabled={!s.raw}>
-                Non-normal, as the data (MLR; needs raw data)
+                Non-normal, as the data (MLR)
               </option>
               <option value="categorical" disabled={!(s.raw && s.ordinal === 'all')}>
-                Categorical, as the data (WLSMV; needs raw data with ordinal indicators)
+                Categorical, as the data (WLSMV)
               </option>
             </select>
+            <p className="hint">
+              Non-normal data need the raw data; categorical data need raw data with ordinal
+              indicators.
+            </p>
           </div>
           <div className="field">
             <label htmlFor="dfi-mad">Mean absolute discrepancies (MAD)</label>

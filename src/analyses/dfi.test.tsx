@@ -810,7 +810,7 @@ describe('the view', () => {
     );
     expect(html).toContain('Suggested function: cfaHB');
     expect(html).toMatch(
-      /<option value="cfaOne" disabled=""[^>]*>cfaOne — one-factor CFA \(does not fit this model\)/,
+      /<option value="cfaOne" disabled=""[^>]*>cfaOne — one-factor CFA \(not here\)/,
     );
     expect(html).toMatch(/<option value="cfaHB"[^>]*>cfaHB — multi-factor CFA \(suggested\)/);
     expect(html).toContain('Replications per level');

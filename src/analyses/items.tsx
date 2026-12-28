@@ -94,17 +94,17 @@ export const LCA_KINDS: { id: LcaKind; label: string; hint: string }[] = [
   },
   {
     id: 'lcga',
-    label: 'Ordered outcome over time (latent class growth)',
+    label: 'Latent class growth (ordered, over time)',
     hint: 'The items are one ordered categorical outcome at successive occasions: each class has its own intercept and linear slope on the logit scale, with thresholds equal over time and classes and no variation within a class (Mplus’s LCGA). A missing occasion is left out of that person’s likelihood.',
   },
   {
     id: 'mlca',
-    label: 'Categorical items, people in clusters (multilevel)',
+    label: 'Multilevel classes (people in clusters)',
     hint: 'Classes of people whose shares differ between classes of clusters (e.g. schools): Vermunt’s nonparametric multilevel latent class model, glca. The item probabilities are the same in every class of clusters (Mplus: TYPE = TWOLEVEL MIXTURE with a between-level class variable). Each number of classes is fitted from 10 random starts.',
   },
 ];
 const STRUCTURES: { id: LpaStructure; label: string }[] = [
-  { id: 'EEI', label: 'Variances equal across classes, no covariances (Mplus’s default)' },
+  { id: 'EEI', label: 'Equal variances, no covariances (Mplus)' },
   { id: 'VVI', label: 'Class-specific variances, no covariances' },
   { id: 'EEE', label: 'Covariances, equal across classes' },
   { id: 'VVV', label: 'Class-specific covariance matrices' },

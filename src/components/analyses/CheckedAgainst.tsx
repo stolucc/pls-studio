@@ -34,8 +34,18 @@ export function CheckedAgainst({ cardId }: { cardId: string }) {
         </div>
       ) : (
         entries.map((e) => (
-          <div key={e.key} className="checked-entry">
+          <div
+            key={e.key}
+            className={e.kind === 'package' ? 'checked-entry checked-package' : 'checked-entry'}
+          >
             {e.title && <div className="checked-title">{e.title}</div>}
+            {e.kind === 'package' && (
+              <div className="checked-kind">
+                Package example only: no textbook or published result covers this, so it is checked
+                against the R package’s own documented example. That repeats the package’s
+                conventions; it is not an independent check.
+              </div>
+            )}
             <ul>
               {e.sources.map((s, i) => {
                 const l = link?.(s) ?? null;

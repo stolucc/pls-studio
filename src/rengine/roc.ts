@@ -25,9 +25,21 @@ export interface RocInput {
   /** The comparison's test: DeLong's for the AUCs, the bootstrap (for partial AUCs when one is chosen), or
    *  Venkatraman's permutation test of the whole curves (pROC's roc.test). */
   compareMethod: 'delong' | 'bootstrap' | 'venkatraman';
+  /** DeLong's unpaired test: p from the normal distribution (Hanley & McNeil 1983; Stata's roccomp) or pROC's t. */
+  unpairedReference?: 'normal' | 't';
   predictor2: string;
   group: string;
-  pauc: { focus: 'specificity' | 'sensitivity'; from: number; to: number; correct: boolean } | null;
+  /**
+   * The partial AUC; method 'empirical' (specificity range only): Dodd & Pepe's (2003) placement-value estimator, as
+   * Stata's rocreg, pauc(); absent or 'trapezoid': pROC's trapezoidal area.
+   */
+  pauc: {
+    focus: 'specificity' | 'sensitivity';
+    from: number;
+    to: number;
+    correct: boolean;
+    method?: 'trapezoid' | 'empirical';
+  } | null;
   seed: number;
   confidence: number;
 }
@@ -62,10 +74,17 @@ export interface RocResult {
   best: RocCut[];
   cutpoint: 'youden' | 'closest.topleft';
   logistic?: { term: string; est: number; se: number; z: number; p: number }[];
-  partial?: { value: number; ciLow: number | null; ciHigh: number | null };
+  partial?: {
+    value: number;
+    ciLow: number | null;
+    ciHigh: number | null;
+    method?: 'trapezoid' | 'empirical';
+  };
   comparison?: {
     type: 'paired' | 'groups';
     method: RocInput['compareMethod'];
+    /** DeLong's unpaired test: the reference distribution of its p-value. */
+    reference?: 'normal' | 't';
     /** The bootstrap test compared partial AUCs (aucs are then the partial ones). */
     partial: boolean;
     statistic: number;
@@ -113,6 +132,9 @@ export function rocRequest(data: Dataset, i: RocInput) {
     cutpoint: i.cutpoint,
     compare: i.compare,
     ...(i.compare !== 'none' ? { compareMethod: i.compareMethod } : {}),
+    ...(i.compare === 'groups' && i.compareMethod === 'delong'
+      ? { unpairedReference: i.unpairedReference ?? 'normal' }
+      : {}),
     predictor2: i.compare === 'paired' ? i.predictor2 : '',
     group: i.compare === 'groups' ? i.group : '',
     ...(i.pauc ? { pauc: i.pauc } : {}),
@@ -150,6 +172,7 @@ export async function rocR(data: Dataset, input: RocInput): Promise<RocResult> {
       ? {
           partial: {
             value: raw.partial.value,
+            ...(raw.partial.method === 'empirical' ? { method: 'empirical' as const } : {}),
             ciLow: raw.partial.ciLow ?? null,
             ciHigh: raw.partial.ciHigh ?? null,
           },

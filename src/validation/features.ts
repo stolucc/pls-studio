@@ -995,6 +995,35 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/keith2019': {
+    title:
+      'Keith (2019), Figure 22.28: Mplus TYPE = COMPLEX with STRATIFICATION (schools as strata), MLR with FIML: estimates, standard errors and STDYX',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Keith (2019), Multiple Regression and Beyond (3rd ed.), chapter 22, Figures 22.27–22.28 and the companion data (homework smaller 4.dat, tzkeith.com)',
+        url: 'https://dx.doi.org/10.4324/9781315162348',
+      },
+    ],
+  },
+  'rengine/hanleyMcNeil1983': {
+    title:
+      'Hanley & McNeil (1983) CT data, Stata’s roccomp example 2: two independent ROC curves, their areas, DeLong standard errors and the χ² test',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Hanley & McNeil (1983), Radiology 148(3), 839–843 (the CT ratings); Stata [R] roccomp, example 2 (independent data, ct3)',
+        url: 'https://dx.doi.org/10.1148/radiology.148.3.6878708',
+      },
+      { label: 'Stata [R] roccomp manual', url: 'https://www.stata.com/manuals/rroccomp.pdf' },
+    ],
+  },
   'rengine/fried2018': {
     title:
       'Fried et al. (2018): the four PTSD samples’ EBICglasso networks from their polychoric correlation matrices',
@@ -1173,6 +1202,52 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
           'Stijnen, Hamza & Özdemir (2010), Statistics in Medicine 29, 3046–3067: Table II, normal-normal model of the logit proportions (Niel-Weise et al. 2007 catheter trials)',
         url: 'https://doi.org/10.1002/sim.4040',
       },
+    ],
+  },
+  'rengine/cameronTrivedi2013': {
+    title:
+      'Cameron & Trivedi (2013), Table 3.4: NB1 and NB2 negative binomial models of doctor visits (Australian Health Survey 1977-78, AER::DoctorVisits), robust standard errors',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats', 'MASS'],
+    sources: [
+      {
+        label:
+          'Cameron & Trivedi (2013), Regression Analysis of Count Data (2nd ed.), Cambridge University Press, Table 3.4',
+        url: 'https://dx.doi.org/10.1017/CBO9781139013567',
+      },
+    ],
+  },
+  'rengine/cattaneo2010': {
+    title:
+      'Cattaneo (2010) birthweight data in Stata’s teffects ipw manual: inverse-probability weighting with a probit propensity score, the ATE and the ATET with standard errors',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['WeightIt', 'marginaleffects'],
+    sources: [
+      {
+        label: 'Cattaneo (2010), Journal of Econometrics 155(2), 138–154',
+        url: 'https://dx.doi.org/10.1016/j.jeconom.2009.09.023',
+      },
+      {
+        label: 'Stata [CAUSAL] teffects ipw manual',
+        url: 'https://www.stata.com/manuals/causalteffectsipw.pdf',
+      },
+    ],
+  },
+  'rengine/wieand1989': {
+    title:
+      'Wieand et al. (1989) pancreatic cancer markers in Stata’s rocreg manual (example 3): the nonparametric partial AUC up to a false-positive rate of .5, its case–control bootstrap intervals and the paired test',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Wieand, Gail, James & James (1989), Biometrika 76(3), 585–592; Stata [R] rocreg, example 3',
+        url: 'https://dx.doi.org/10.1093/biomet/76.3.585',
+      },
+      { label: 'Stata [R] rocreg manual', url: 'https://www.stata.com/manuals/rrocreg.pdf' },
     ],
   },
   'rengine/mccullagh1989': {
@@ -1497,7 +1572,8 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ],
   },
   'rengine/anscombe': {
-    title: 'Anscombe (1973): r, the regression line, its SE and R² of the four datasets',
+    title:
+      'Anscombe (1973): r, the regression line, its SE and R² of the four datasets, and the chart card’s scatterplot line',
     method: 'Basic statistics',
     level: 'published',
     packages: ['stats'],
@@ -1901,10 +1977,13 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ),
   ),
   'analyses/charts': native(
-    'Chart statistics (quartiles, whiskers, counts, density, Q-Q plot)',
+    'Chart statistics (histogram bins, hinges and quartiles, whiskers, counts, density, Q-Q plot)',
     'Analyses',
     [],
-    script('charts.R', 'R’s quantile(type = 7), boxplot.stats, table, bw.nrd0, qqnorm and qqline'),
+    script(
+      'charts.R',
+      'R’s hist, pretty, quantile(type = 7), boxplot.stats, table, bw.nrd0, qqnorm and qqline',
+    ),
   ),
   'analyses/methodCompare': 'examples',
   'analyses/methodVariance': {

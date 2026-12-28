@@ -1953,6 +1953,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:negbin:nb1': {
+    verified: [
+      {
+        citation:
+          'Cameron & Trivedi (2013), Regression Analysis of Count Data (2nd ed.), Table 3.4, doctor visits (AER::DoctorVisits, 5,190 adults): the NB1 maximum likelihood estimates, robust standard errors (.228 … .107), α .455 (SE .057) and −ln L 3226.8; the NB2 column (α 1.077, −ln L 3198.7) as a second check of glm.nb (added 2026-12-28)',
+        test: 'src/rengine/cameronTrivedi2013.webr.test.ts',
+      },
+    ],
+  },
   'regression:gamma:dispersion:deviance': {
     verified: [
       {
@@ -2192,6 +2201,24 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Fried et al. (2018), Clinical Psychological Science 6(3), supplementary R-files: the four PTSD samples’ EBICglasso networks (16 symptoms; N 526, 365, 926, 965; 77, 73, 77 and 77 edges), re-estimated from the published polychoric correlation matrices as the authors’ analysis.R (section 11) does, equal to the published networks (networks_individual.RData) edge for edge (to 1e-6, the same absent edges)',
         test: 'src/rengine/fried2018.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:strata:sandwich': {
+    verified: [
+      {
+        citation:
+          'Keith (2019), Multiple Regression and Beyond (3rd ed.), Figure 22.28: the homework model with the schools as strata (Mplus TYPE = COMPLEX, STRATIFICATION IS sch_id), MLR with FIML: all estimates (Homework 2.212 at Mplus’s convergence), the standard errors .053, .015, .015, .014, .196, .180, .025 and the STDYX solution; the naive ML standard error .179 (added 2026-12-28)',
+        test: 'src/rengine/keith2019.webr.test.ts',
+      },
+    ],
+  },
+  'roc:compare:groups': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1983) CT data as Stata’s [R] roccomp example 2 treats it (two independent samples): areas .8828 and .9302, standard errors .0317 and .0256, the 95% intervals, χ²(1) = 1.35, p = .2447 (added 2026-12-28)',
+        test: 'src/rengine/hanleyMcNeil1983.webr.test.ts',
       },
     ],
   },
@@ -2548,6 +2575,33 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Cheung (2015), ch. 6: metaSEM’s standard errors, intercept 0.04013, τ²(2) 0.00272, τ²(3) 0.00914, and with the moderator 0.03711 and 0.05416, with their Wald intervals, as printed; metafor’s, which take the variance components as known, differ (0.03442 and 0.05194) (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  'chart:scatter': {
+    verified: [
+      {
+        citation:
+          'Anscombe (1973), all four datasets: the scatterplot’s least-squares line y = 3 + 0.5x and r = 0.816, to 3 significant digits (added 2026-12-28)',
+        test: 'src/rengine/anscombe.webr.test.ts',
+      },
+    ],
+  },
+  'match:weighting': {
+    verified: [
+      {
+        citation:
+          'Stata [CAUSAL] teffects ipw manual (Cattaneo 2010 birthweight data, 4,642 births): inverse-probability weights from a probit propensity score, ATE −230.6886 (SE 25.81524) and ATET −225.1773 (SE 23.66458), reproduced to the printed digits (added 2026-12-28)',
+        test: 'src/rengine/cattaneo2010.webr.test.ts',
+      },
+    ],
+  },
+  'roc:pauc:empirical': {
+    verified: [
+      {
+        citation:
+          'Stata [R] rocreg manual, example 3 (Wieand et al. 1989 pancreatic cancer markers, 90 cases and 51 controls): the nonparametric partial AUCs up to a false-positive rate of .5, .3932462 (CA 19-9) and .2496732 (CA 125), reproduced exactly; the case–control bootstrap percentile intervals (.3489–.4338, .1838–.3225) and the paired test (p .001) within Monte Carlo error (added 2026-12-28)',
+        test: 'src/rengine/wieand1989.webr.test.ts',
       },
     ],
   },

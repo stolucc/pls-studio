@@ -4,11 +4,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { CheckedAgainst } from './CheckedAgainst';
+import { PANE_MAX, PANE_MIN, usePaneWidth } from './paneWidth';
 import { FilterBadge } from '../FilterBadge';
 import { analysisType, ANALYSIS_TYPES } from '../../analyses/registry';
 import { ranWith } from '../../analyses/ranWith';
@@ -863,8 +866,63 @@ function Outline({
   );
 }
 
+/**
+ * The options pane's right edge: drag it (or use the arrow keys) to widen or narrow the pane; a double click
+ * returns it to the default width.
+ */
+function PaneResizer() {
+  const width = usePaneWidth((s) => s.width);
+  const setWidth = usePaneWidth((s) => s.set);
+  const current = () =>
+    width ??
+    (document.querySelector('.card-pane') as HTMLElement | null)?.getBoundingClientRect().width ??
+    300;
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const start = e.clientX;
+    const from = current();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setWidth(from + ev.clientX - start);
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 64 : 16;
+    if (e.key === 'ArrowLeft') setWidth(current() - step);
+    else if (e.key === 'ArrowRight') setWidth(current() + step);
+    else if (e.key === 'Home') setWidth(null);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    <div
+      className="pane-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Width of the options pane"
+      aria-valuemin={PANE_MIN}
+      aria-valuemax={PANE_MAX}
+      {...(width !== null ? { 'aria-valuenow': width } : {})}
+      tabIndex={0}
+      title="Drag to widen the options pane; double-click for the default width"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => setWidth(null)}
+      onKeyDown={onKeyDown}
+    />
+  );
+}
+
 /** The Analyses tab: the options of the selected card, the log of cards, and an outline. */
 export function AnalysesWorkspace() {
+  const paneWidth = usePaneWidth((s) => s.width);
   const cards = useAnalyses((s) => s.cards);
   const results = useAnalyses((s) => s.results);
   const readOnly = useStore(readOnlySel);
@@ -877,6 +935,9 @@ export function AnalysesWorkspace() {
       role="tabpanel"
       id="ws-analyses"
       aria-labelledby="ws-tab-analyses"
+      style={
+        paneWidth !== null ? ({ '--card-pane-w': `${paneWidth}px` } as CSSProperties) : undefined
+      }
     >
       <aside
         className="card-pane"
@@ -885,6 +946,7 @@ export function AnalysesWorkspace() {
       >
         <OptionsPane ctx={ctx} readOnly={readOnly} />
       </aside>
+      <PaneResizer />
       <main className="card-log" aria-label="Analysis log" data-tour="analyses-log">
         <div className="log-bar">
           <AddMenu disabled={readOnly} />

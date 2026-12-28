@@ -67,7 +67,7 @@ const ESTIMATORS: { id: Settings['estimator']; label: string; hint: string }[] =
   },
   {
     id: 'MLR',
-    label: 'robust, Huber–White / Yuan–Bentler',
+    label: 'robust, Huber–White sandwich',
     hint: 'ML estimates, observed-information sandwich standard errors and the Yuan–Bentler scaled χ² (Mplus variant).',
   },
   {
@@ -82,7 +82,7 @@ const ESTIMATORS: { id: Settings['estimator']; label: string; hint: string }[] =
   },
   {
     id: 'WLSMV',
-    label: 'robust weighted least squares (ordinal)',
+    label: 'robust weighted least squares',
     hint: 'Diagonally weighted least squares on polychoric correlations, with robust standard errors and a mean- and variance-adjusted χ² (Muthén; lavaan). The estimator for ordinal indicators (mark them with right-click → Treat as ordinal). Needs the R engine.',
   },
   {
@@ -637,7 +637,7 @@ export function EstimatorOptions() {
             onChange={(e) => setWlsmvSe(e.target.value === 'lavaan' ? 'lavaan' : null)}
           >
             <option value="mplus">Mplus / classic WLSMV (default)</option>
-            <option value="lavaan">lavaan 0.7 (observed information in the sandwich)</option>
+            <option value="lavaan">lavaan 0.7 (observed information)</option>
           </select>
           <div className="hint">
             {model.wlsmvSe === 'lavaan'
@@ -676,17 +676,13 @@ export function EstimatorOptions() {
               setWlsmvTest(e.target.value === 'meanVariance' ? 'meanVariance' : null)
             }
           >
-            <option value="scaledShifted">
-              Scaled and shifted, the model’s df (Mplus 6 and later, lavaan)
-            </option>
-            <option value="meanVariance">
-              Mean- and variance-adjusted, estimated df (Mplus 5 and earlier)
-            </option>
+            <option value="scaledShifted">Scaled and shifted (Mplus 6+, lavaan)</option>
+            <option value="meanVariance">Mean- and variance-adjusted (Mplus 5)</option>
           </select>
           <div className="hint">
             {model.wlsmvTest === 'meanVariance'
               ? 'The χ² of Mplus 5 and earlier (Satterthwaite’s correction): scaled to match the mean and variance of a χ² whose degrees of freedom are estimated as the integer closest to tr(M)² / tr(M²) (Asparouhov & Muthén 2010, eqs. 2–3), with Mplus’s handling of the statistic (lavaan test = “mean.var.adjusted” with mimic = “Mplus”). CFI, TLI and RMSEA follow from it. One group. Byrne (2012, Table 5.3): χ² = 200.504 on 82 df.'
-              : 'Mplus 6 and later, and lavaan’s WLSMV: scaled and shifted to the model’s own degrees of freedom (Asparouhov & Muthén 2010). Estimates and standard errors do not depend on the test statistic.'}
+              : 'Mplus 6 and later, and lavaan’s WLSMV: the χ² scaled and shifted to the model’s own degrees of freedom (Asparouhov & Muthén 2010). Estimates and standard errors do not depend on the test statistic.'}
           </div>
         </div>
       )}
@@ -714,22 +710,18 @@ export function EstimatorOptions() {
               onChange={(e) => setConvention(e.target.value as 'lavaan' | 'wishart' | 'asGiven')}
             >
               <option value="lavaan">N (lavaan, Mplus)</option>
-              <option value="wishart">
-                N − 1, Wishart likelihood (LISREL, EQS, the sem package)
-              </option>
-              {data?.moments && (
-                <option value="asGiven">
-                  N, the covariance matrix as given (sample.cov.rescale = FALSE)
-                </option>
-              )}
+              <option value="wishart">N − 1, Wishart (LISREL, EQS, sem)</option>
+              {data?.moments && <option value="asGiven">N, the matrix as given</option>}
             </select>
             <div className="hint">
-              Programs differ in whether χ² uses N or N − 1 and whether a covariance matrix is
-              rescaled to its maximum-likelihood version; choose the convention of the program whose
-              results you reproduce. The Wishart likelihood fits the unbiased matrix: variances
-              differ by a factor near N / (N − 1), and with means or equality constraints the
-              coefficients can differ slightly too. Amos fits the maximum-likelihood matrix (as N
-              here) and takes χ² on N − G: tick “Also Amos’s CMIN” below.
+              N − 1 is the Wishart likelihood of LISREL, EQS and the sem package; “as given” keeps
+              the covariance matrix unrescaled (lavaan’s sample.cov.rescale = FALSE). Programs
+              differ in whether χ² uses N or N − 1 and whether a covariance matrix is rescaled to
+              its maximum-likelihood version; choose the convention of the program whose results you
+              reproduce. The Wishart likelihood fits the unbiased matrix: variances differ by a
+              factor near N / (N − 1), and with means or equality constraints the coefficients can
+              differ slightly too. Amos fits the maximum-likelihood matrix (as N here) and takes χ²
+              on N − G: tick “Also Amos’s CMIN” below.
             </div>
           </div>
         )}
@@ -1082,9 +1074,7 @@ export function MissingValues() {
         >
           <option value="mean">Mean replacement</option>
           <option value="casewise">Casewise (listwise) deletion</option>
-          {settings.method === 'cbsem' && (
-            <option value="fiml">FIML (full-information maximum likelihood)</option>
-          )}
+          {settings.method === 'cbsem' && <option value="fiml">FIML (full-information ML)</option>}
           {settings.method === 'cbsem' && (
             <option value="twostage">Two-stage (Savalei &amp; Bentler)</option>
           )}
@@ -1198,17 +1188,16 @@ export function MissingValues() {
                     })
                   }
                 >
-                  <option value="mice">mice: chained equations, predictive mean matching</option>
-                  <option value="micenorm">
-                    mice: Bayesian normal regression (chained equations)
-                  </option>
-                  <option value="joint">
-                    Joint H1 imputation: multivariate normal data augmentation (as Mplus)
-                  </option>
-                  <option value="amelia">
-                    Amelia: EM with bootstrapping (multivariate normal)
-                  </option>
+                  <option value="mice">mice: predictive mean matching</option>
+                  <option value="micenorm">mice: Bayesian normal regression</option>
+                  <option value="joint">Joint H1 imputation (as Mplus)</option>
+                  <option value="amelia">Amelia: EM with bootstrapping</option>
                 </select>
+                <div className="hint">
+                  mice imputes by chained equations; the joint H1 imputation is multivariate normal
+                  data augmentation, as Mplus; Amelia is EM with bootstrapping under multivariate
+                  normality.
+                </div>
                 {data && !data.moments && (
                   <OrderedPicker
                     label="Auxiliary variables (inform the imputation, not in the model)"

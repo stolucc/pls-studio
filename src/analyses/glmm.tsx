@@ -58,8 +58,8 @@ const FAMILIES: { id: GlmmFamily; label: string; hint: string }[] = [
   },
   {
     id: 'nbinom1',
-    label: 'Negative binomial, linear variance (nbinom1, glmmTMB)',
-    hint: 'Overdispersed counts whose variance grows linearly with the mean: μ(1 + α). Fitted by glmmTMB.',
+    label: 'Negative binomial, NB1 (glmmTMB)',
+    hint: 'Overdispersed counts whose variance grows linearly with the mean, μ(1 + α) (nbinom1). Fitted by glmmTMB.',
   },
   {
     id: 'compois',
@@ -513,15 +513,16 @@ function GlmmOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<GlmmOp
           >
             <option value="GLMMadaptive">Adaptive quadrature (GLMMadaptive)</option>
             {(o.family === 'binomial' || o.family === 'poisson' || o.engine === 'glmer') && (
-              <option value="glmer">lme4’s glmer (Laplace, or quadrature for one intercept)</option>
+              <option value="glmer">lme4’s glmer</option>
             )}
             <option value="glmmTMB">Laplace approximation (glmmTMB)</option>
           </select>
           <div className="hint">
-            The Laplace approximations are fast with many random effects and large data, where
-            quadrature’s work grows as points^(random effects); they give no standard errors for the
-            random effects. glmmTMB fits every family here and can model the negative binomial’s
-            dispersion.
+            lme4’s glmer uses the Laplace approximation, or adaptive quadrature for a single random
+            intercept. The Laplace approximations are fast with many random effects and large data,
+            where quadrature’s work grows as points^(random effects); they give no standard errors
+            for the random effects. glmmTMB fits every family here and can model the negative
+            binomial’s dispersion.
           </div>
         </div>
       )}

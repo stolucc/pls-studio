@@ -44,6 +44,13 @@ export const SEMSENS_OBJECTIVE_LABEL: Record<SemsensObjective, string> = {
   3: 'Change the p-values most',
   4: 'Bring the p-values to the significance level (flip significance)',
 };
+/** Short names for the pull-down, which must fit the card; the hint below it gives the full objective. */
+const SEMSENS_OBJECTIVE_SHORT: Record<SemsensObjective, string> = {
+  1: 'Shrink the estimates',
+  2: 'Change the estimates most',
+  3: 'Change the p-values most',
+  4: 'Flip significance',
+};
 
 /** The model's paths as [from, to] by construct name. */
 export function modelPaths(m: ModelState | undefined): [string, string][] {
@@ -128,10 +135,11 @@ function SemsensForm({ options: o, set, ctx, disabled }: OptionsProps<SemsensOpt
         >
           {SEMSENS_OBJECTIVES.map((k) => (
             <option key={k} value={k}>
-              {SEMSENS_OBJECTIVE_LABEL[k]}
+              {SEMSENS_OBJECTIVE_SHORT[k]}
             </option>
           ))}
         </select>
+        <p className="hint">{SEMSENS_OBJECTIVE_LABEL[o.optFun]}.</p>
       </div>
       <div className="row2">
         <NumField

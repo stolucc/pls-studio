@@ -55,6 +55,7 @@ import { CARD_EVIDENCE, evidenceClass, splitFeature } from './cards';
 import { FEATURES } from './features';
 import type { Check, Evidence } from './types';
 import { checkIsFor } from './coverage';
+import { PACKAGE_CHECKED } from './packageChecked';
 import { VERIFIED } from './verified';
 import { cases } from '../engine/validationHarness';
 import { evidenceKinds } from './useEvidence';
@@ -87,6 +88,8 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
     'quasi',
+    // (the negative binomial's NB1 variance function: NB2 is the default)
+    'negbin:nb1',
     // (the gamma model's dispersion: glm's Pearson estimate is the default)
     'gamma:dispersion:ml',
     'gamma:dispersion:deviance',
@@ -262,6 +265,20 @@ describe('the per-analysis evidence manifest', () => {
 
   it('ticks in the verification ledger only entries the manifest has', () => {
     expect(Object.keys(VERIFIED).filter((k) => !CARD_EVIDENCE[k])).toEqual([]);
+  });
+
+  it('gives an entry the package-example status only where it is not verified, with a test that exists', () => {
+    expect(Object.keys(PACKAGE_CHECKED).filter((k) => !CARD_EVIDENCE[k])).toEqual([]);
+    expect(Object.keys(PACKAGE_CHECKED).filter((k) => VERIFIED[k])).toEqual([]);
+    for (const [k, checks] of Object.entries(PACKAGE_CHECKED)) {
+      expect(checks.length, k).toBeGreaterThan(0);
+      for (const c of checks) {
+        expect(c.citation.trim(), k).not.toBe('');
+        expect(existsSync(join(root, c.test)), `${k}: ${c.test}`).toBe(true);
+      }
+      // (the entry's note says what published sources were looked for)
+      expect(CARD_EVIDENCE[k].note?.length ?? 0, `${k}: no note`).toBeGreaterThan(0);
+    }
   });
 
   it('backs each independently verified entry with its test and a published check among its evidence', () => {

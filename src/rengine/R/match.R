@@ -215,6 +215,10 @@ ps_weight <- function(req, export = FALSE) {
   # The weights: from a logistic propensity score (glm), or entropy balancing (ebal; Hainmueller 2012).
   wmethod <- req$weightMethod %||% "glm"
   if (!wmethod %in% c("glm", "ebal")) stop("Invalid weighting method in the request.")
+  # The propensity score's link: logit (WeightIt's default) or probit (Stata's teffects ipw).
+  link <- req$link %||% "logit"
+  if (!link %in% c("logit", "probit")) stop("Invalid link in the request.")
+  if (wmethod == "ebal" && link != "logit") stop("Entropy balancing has no propensity score, so no link.")
   conf <- as.numeric(req$confidence %||% 0.95)
   cols <- unique(c(treat, covs, if (nzchar(outcome)) outcome))
   fr <- ps_long_frame(req, cols)
@@ -254,14 +258,19 @@ ps_weight <- function(req, export = FALSE) {
         estimand
       )
     } else {
-      sprintf("# Propensity scores by logistic regression; weights for the %s.", estimand)
+      sprintf(
+        "# Propensity scores by %s regression; weights for the %s.",
+        if (link == "probit") "probit" else "logistic",
+        estimand
+      )
     },
     sprintf(
-      "W <- weightit(%s ~ %s, data = data, method = \"%s\", estimand = \"%s\")",
+      "W <- weightit(%s ~ %s, data = data, method = \"%s\", estimand = \"%s\"%s)",
       T,
       paste(X, collapse = " + "),
       wmethod,
-      estimand
+      estimand,
+      if (link == "probit") ", link = \"probit\"" else ""
     ),
     "ess <- summary(W)$effective.sample.size",
     "# Balance before and after weighting: standardised mean differences (|d| < .1) and variance ratios.",
@@ -307,7 +316,7 @@ ps_weight <- function(req, export = FALSE) {
   ess <- env$ess
   e <- env$effect
   ps_json(list(
-    method = "weighting", estimand = estimand, effectModel = effect_model, weightMethod = wmethod,
+    method = "weighting", estimand = estimand, effectModel = effect_model, weightMethod = wmethod, link = link,
     counts = lapply(
       seq_len(nrow(ess)),
       function(i) list(row = if (rownames(ess)[i] == "Weighted") "Effective sample size" else rownames(ess)[i], control = ess[i, "Control"], treated = ess[i, "Treated"])

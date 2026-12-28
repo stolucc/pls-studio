@@ -446,6 +446,12 @@ export interface ModelState {
    */
   strata?: string;
   /**
+   * CB-SEM strata: `sandwich` takes Mplus's TYPE = COMPLEX with STRATIFICATION instead of the design-based moments,
+   * the MLR sandwich over the strata (each case its own sampling unit, or the clusters nested in the strata) with
+   * FIML allowed (Keith 2019, Figure 22.28). Absent: the design-based fit.
+   */
+  strataMethod?: 'sandwich';
+  /**
    * CB-SEM survey design with strata, lavaan.survey's options (Oberski 2014): the design variance by the stratified
    * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with
    * design-based standard errors; Gamma smoothed by the model (Yuan & Bentler). Absent: the defaults.
@@ -543,9 +549,9 @@ function parseCount(
  * strata; without strata when designBased asks for it and there are sampling clusters or weights.
  */
 export function designBasedFit(
-  model: Pick<ModelState, 'strata' | 'designBased' | 'cluster' | 'weights'>,
+  model: Pick<ModelState, 'strata' | 'strataMethod' | 'designBased' | 'cluster' | 'weights'>,
 ): boolean {
-  if (model.strata) return true;
+  if (model.strata) return model.strataMethod !== 'sandwich';
   return model.designBased === true && Boolean(model.cluster || model.weights);
 }
 
@@ -1208,6 +1214,9 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.weights ? { weights: model.weights } : {}),
     ...(model.cluster ? { cluster: model.cluster } : {}),
     ...(model.strata ? { strata: model.strata } : {}),
+    ...(model.strata && model.strataMethod === 'sandwich'
+      ? { strataMethod: 'sandwich' as const }
+      : {}),
     ...(!model.strata && designBasedFit(model) ? { designBased: true as const } : {}),
     ...(designBasedFit(model) && model.surveyVariance
       ? { surveyVariance: model.surveyVariance }
@@ -2306,6 +2315,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(typeof m.weights === 'string' && m.weights ? { weights: str(m.weights) } : {}),
     ...(typeof m.cluster === 'string' && m.cluster ? { cluster: str(m.cluster) } : {}),
     ...(typeof m.strata === 'string' && m.strata ? { strata: str(m.strata) } : {}),
+    ...(m.strataMethod === 'sandwich' ? { strataMethod: 'sandwich' as const } : {}),
     ...(m.designBased === true ? { designBased: true as const } : {}),
     ...(m.surveyVariance === 'jackknife' ? { surveyVariance: 'jackknife' as const } : {}),
     ...(m.surveyEstimator === 'wls' ? { surveyEstimator: 'wls' as const } : {}),

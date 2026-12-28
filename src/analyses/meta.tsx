@@ -263,8 +263,12 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
             onChange={(e) => set({ ...o, seType: e.target.value as MetaSeType })}
           >
             <option value="conditional">Variance components taken as known (metafor)</option>
-            <option value="full">Full observed information (metaSEM; Cheung 2015, ML)</option>
+            <option value="full">Full observed information (metaSEM)</option>
           </select>
+          <div className="hint">
+            metafor treats the variance components as known; metaSEM’s full observed information
+            (Cheung 2015, ML) also allows for their uncertainty.
+          </div>
         </div>
       )}
       {twoLevel && o.method === 'SJ' && (
@@ -276,11 +280,13 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
             disabled={disabled}
             onChange={(e) => set({ ...o, sjStart: e.target.value as MetaSjStart })}
           >
-            <option value="crude">
-              Crude, var(y)·(k − 1)/k (metafor; Sidik &amp; Jonkman’s MV)
-            </option>
-            <option value="HE">Hedges’ estimate (Sidik &amp; Jonkman’s MVvc, 2007)</option>
+            <option value="crude">Crude (metafor; MV)</option>
+            <option value="HE">Hedges’ estimate (MVvc)</option>
           </select>
+          <div className="hint">
+            The crude start is var(y)·(k − 1)/k, as metafor (Sidik &amp; Jonkman’s MV); the other
+            starts from Hedges’ estimate (Sidik &amp; Jonkman’s MVvc, 2007).
+          </div>
         </div>
       )}
       {twoLevel && o.method !== 'FE' && (
@@ -293,10 +299,14 @@ function MetaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MetaOp
             onChange={(e) => set({ ...o, heterogeneityCi: e.target.value as MetaHeterogeneityCi })}
           >
             <option value="QP">Q-profile (metafor)</option>
-            <option value="PL">Profile likelihood (metaSEM; Cheung 2015, ML or REML)</option>
-            <option value="SATT">Satterthwaite (SAS PROC MIXED; ML or REML)</option>
-            <option value="SJ">Sidik &amp; Jonkman (2005; the SJ estimator)</option>
+            <option value="PL">Profile likelihood (metaSEM)</option>
+            <option value="SATT">Satterthwaite (SAS PROC MIXED)</option>
+            <option value="SJ">Sidik &amp; Jonkman (2005)</option>
           </select>
+          <div className="hint">
+            The profile likelihood (metaSEM; Cheung 2015) and Satterthwaite intervals (SAS PROC
+            MIXED) take ML or REML; Sidik &amp; Jonkman’s (2005) goes with the SJ estimator.
+          </div>
         </div>
       )}
       {twoLevel && o.method !== 'FE' && (

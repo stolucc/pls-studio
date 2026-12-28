@@ -530,6 +530,25 @@ describe('survey strata in CB-SEM', () => {
       about(msgs({}, d, { ...m, multigroup: { column: 'wt', free: [] } } as unknown as ModelState)),
     ).toContain('error: Strata of a survey design cannot be combined with multiple groups here.');
   });
+
+  it('takes the sandwich over the strata with MLR and FIML, not with weights or another estimator', () => {
+    const plain = { ...m, weights: undefined, strataMethod: 'sandwich' } as unknown as ModelState;
+    expect(about(msgs({ estimator: 'MLR', missing: 'fiml' }, d, plain))).toEqual([]);
+    expect(about(msgs({ estimator: 'MLR', missing: 'casewise' }, d, plain))).toEqual([]);
+    expect(about(msgs({ estimator: 'ML' }, d, plain))).toContain(
+      'error: The sandwich over the strata (Mplus TYPE = COMPLEX) is MLR’s: choose MLR.',
+    );
+    expect(about(msgs({ estimator: 'MLR', missing: 'mean' }, d, plain))).toContain(
+      'error: With the sandwich over the strata choose casewise deletion or FIML under Missing values.',
+    );
+    expect(
+      about(
+        msgs({ estimator: 'MLR', missing: 'fiml' }, d, { ...plain, weights: 'wt' } as ModelState),
+      ),
+    ).toContain(
+      'error: The sandwich over the strata cannot be combined with sampling weights: choose the design-based fit.',
+    );
+  });
 });
 
 describe('latent means not identified by group-specific intercepts (Byrne 2012, ch. 8)', () => {

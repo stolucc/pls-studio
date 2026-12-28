@@ -11,6 +11,11 @@ export interface CheckedEntry {
   /** The mode's title; absent for the card itself. */
   title?: string;
   sources: VerifiedBy[];
+  /**
+   * `verified`: a textbook or other published result (verified.ts). `package`: no published source exists, and the
+   * R package's own documented example is reproduced instead (packageChecked.ts), a weaker check.
+   */
+  kind: 'verified' | 'package';
   /** Where textbooks differ, and which approaches the card offers. */
   alternatives?: string;
 }
@@ -20,16 +25,20 @@ export function checkedAgainst(cardId: string): CheckedEntry[] {
   const out: CheckedEntry[] = [];
   for (const [key, e] of Object.entries(CARD_EVIDENCE)) {
     if (key !== cardId && !key.startsWith(`${cardId}:`)) continue;
-    if (!e.verified?.length) continue;
+    const sources = e.verified?.length ? e.verified : e.packageChecked;
+    if (!sources?.length) continue;
     const alternatives = e.alternatives;
     out.push({
       key,
       ...(key === cardId ? {} : { title: e.title ?? key.slice(cardId.length + 1) }),
-      sources: e.verified,
+      sources,
+      kind: e.verified?.length ? 'verified' : 'package',
       ...(alternatives ? { alternatives } : {}),
     });
   }
-  return out.sort((a, b) => (a.key === cardId ? -1 : b.key === cardId ? 1 : 0));
+  // (the card itself first; the verified entries before the package-checked ones)
+  const rank = (e: CheckedEntry) => (e.key === cardId ? 0 : e.kind === 'verified' ? 1 : 2);
+  return out.sort((a, b) => rank(a) - rank(b));
 }
 
 /** The link of a source: its own DOI or web address, else the source table's (sources.ts); its label. */

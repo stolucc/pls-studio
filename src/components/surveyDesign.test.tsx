@@ -40,7 +40,7 @@ describe('the survey section with sampling clusters and no strata', () => {
     expect(host.querySelector('select[aria-label="Design variance"]')).toBeNull();
     choose(host, 'Clusters and weights without strata', 'design');
     expect(s().model.designBased).toBe(true);
-    expect(host.textContent).toContain('Delete-one-cluster jackknife (survey JK1 replicates)');
+    expect(host.textContent).toContain('Delete-one-cluster jackknife (JK1)');
     choose(host, 'Design variance', 'jackknife');
     expect(s().model.surveyVariance).toBe('jackknife');
     choose(host, 'Clusters and weights without strata', 'lavaan');

@@ -13,12 +13,17 @@ export type EfaRotation =
   | 'geominQ'
   | 'bigeomin'
   | 'biquartimin';
-export const EFA_METHODS: { id: EfaMethod; label: string }[] = [
+/** `menu`: a shorter name for the pull-down, which must fit the card (the label is used in the text). */
+export const EFA_METHODS: { id: EfaMethod; label: string; menu?: string }[] = [
   { id: 'minres', label: 'Minimum residual' },
   { id: 'ml', label: 'Maximum likelihood' },
   { id: 'pa', label: 'Principal axis' },
   { id: 'pca', label: 'Principal components (PCA)' },
-  { id: 'lavaan', label: 'Maximum likelihood with standard errors (lavaan)' },
+  {
+    id: 'lavaan',
+    label: 'Maximum likelihood with standard errors (lavaan)',
+    menu: 'Maximum likelihood, lavaan (with SEs)',
+  },
 ];
 /** `lavaan`: only with the lavaan extraction (bifactor rotations: a general factor, the first, and specific factors). */
 export const EFA_ROTATIONS: { id: EfaRotation; label: string; oblique: boolean; lavaan?: true }[] =

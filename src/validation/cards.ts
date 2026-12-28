@@ -6,6 +6,7 @@
 // Evidence is named, not typed in: examples graded against a reference (record.ts against()), validated test files
 // (features.ts: their checks in public/validation.json), or plain unit tests against a reference.
 
+import { PACKAGE_CHECKED } from './packageChecked';
 import { VERIFIED } from './verified';
 
 /** `key::text`: the checks of a FEATURES test file whose test names contain `text`. */
@@ -34,6 +35,12 @@ export interface CardEvidence {
    * way and was wrong). Absent: not verified yet. cards.test.ts requires a published check among the entry's evidence.
    */
   verified?: VerifiedBy[];
+  /**
+   * The weaker status (packageChecked.ts), for entries no textbook or published result covers: the app reproduces the
+   * R package's own documented example (its help page or vignette, run directly). Not a verification: it repeats the
+   * package's conventions. An entry has this or `verified`, never both.
+   */
+  packageChecked?: VerifiedBy[];
   /** Approaches textbooks differ on, and which of them the app offers as options. */
   alternatives?: string;
 }
@@ -92,20 +99,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'chart:histogram': {
     title: 'Histogram (bins and counts)',
     examples: ['datasets-faithful-chart'],
+    features: ['analyses/charts::histograms as R’s hist()', 'analyses/charts::pretty()'],
+    note: 'No textbook or paper prints a histogram’s bins and counts for data we have (searched 2026-12-28): Sturges (1926) gives the rule for the number of bins only. Checked against R’s documented example instead (?hist: hist(islands)) and five more datasets: the “As R’s hist()” bin edges give hist()’s breaks and counts exactly. The default round-width bins, closed on the left, count a value on an edge in the bin above it, so they differ from hist() on faithful.',
   },
   'chart:scatter': {
     title: 'Scatterplot with the least-squares line',
     examples: ['datasets-faithful-scatter'],
+    features: ['rengine/anscombe::the scatterplot’s least-squares line'],
   },
   'chart:box': {
-    title: 'Box plot (quartiles, whiskers, outliers)',
+    title: 'Box plot (hinges or quartiles, whiskers, outliers)',
     features: ['analyses/charts::box'],
-    note: 'Against R’s quantile(type = 7) and boxplot.stats (scripts/validation/charts.R).',
+    note: 'No published worked example with printed box-plot numbers for data we have (searched 2026-12-28; Tukey 1977 defines the hinges). Checked against R’s documented example instead (?boxplot: InsectSprays and OrchardSprays): Tukey’s hinges, the whiskers and the outliers of boxplot.stats exactly; the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R). Until 2026-12-28 the box ran from type-7 quartile to quartile; it now runs from hinge to hinge by default, as Tukey and R’s boxplot().',
   },
   'chart:bar': {
     title: 'Bar chart (counts per category)',
     features: ['analyses/charts::bar'],
-    note: 'Against R’s table() (scripts/validation/charts.R).',
+    note: 'Counting needs no published source (searched 2026-12-28: none prints counts for data we have beyond trivial tables). Checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
   },
   influence: {
     features: ['rengine/screen::case influence'],
@@ -519,6 +529,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'regression:negbin': {
     title: 'Negative binomial',
     examples: ['mass-quine', 'mplus-ex3.8part2'],
+  },
+  'regression:negbin:nb1': {
+    title: 'Negative binomial, the NB1 variance function (1 + α)μ, by maximum likelihood',
+    features: ['rengine/cameronTrivedi2013::NB1 by maximum likelihood'],
   },
   'regression:gamma': {
     title: 'Gamma',
@@ -1172,8 +1186,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/roc::paired test', 'rengine/textbook::ROC contrasts (DeLong et al. 1988)'],
   },
   'roc:compare:groups': {
-    title: 'DeLong’s unpaired test between two groups',
+    title:
+      'DeLong’s unpaired test between two groups (p from the normal distribution, the default)',
+    features: ['rengine/roc::unpaired test', 'rengine/hanleyMcNeil1983::reproduces the areas'],
+    note: 'The statistic D = (AUC1 − AUC2) / √(var1 + var2) with DeLong’s variances, against the normal distribution as Hanley & McNeil (1983) and Stata’s roccomp (χ² = D²). pROC uses a t with Welch-type degrees of freedom (roc:compare:groups:t).',
+  },
+  'roc:compare:groups:t': {
+    title: 'DeLong’s unpaired test between two groups, p from pROC’s t distribution',
     features: ['rengine/roc::unpaired test'],
+    note: 'pROC’s own choice (a t with Welch-type degrees of freedom); no published source uses it. Checked against pROC only. Stata’s roccomp gives p .2447 for the Hanley & McNeil CT data, pROC’s t .2460.',
   },
   'roc:compare:bootstrap': {
     title: 'Comparison by the bootstrap test (partial AUCs when chosen)',
@@ -1199,6 +1220,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'and S100β of 3.1% and 3.0% (specificity 90–100%) and 4.3 and 1.4 (sensitivity 90–100%); pROC 1.19.1, and so the ' +
       'card, gives 3.34%, 3.28%, 4.01 and 1.38 on the same data (2026-12-22): the 2011 pROC computed the partial area ' +
       'differently, and the change is not in pROC’s NEWS. McClish (1989) is the next source.',
+  },
+  'roc:pauc:empirical': {
+    title:
+      'Partial AUC by the empirical estimator (Dodd & Pepe 2003; Stata’s rocreg), its bootstrap interval and test',
+    features: [
+      'rengine/wieand1989::empirical estimator reproduces',
+      'rengine/wieand1989::case–control bootstrap',
+      'rengine/wieand1989::paired bootstrap test',
+    ],
   },
   'roc:pauc:correct': {
     title: 'Partial AUC with McClish’s correction and bootstrap interval',
@@ -1674,7 +1704,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/match::matching'],
     note: 'Nearest-neighbour and full matching compared; the other MatchIt methods share the same code path.',
   },
-  'match:weighting': { title: 'Weighting (WeightIt)', examples: ['weightit-lalonde'] },
+  'match:weighting': {
+    title: 'Weighting (WeightIt)',
+    examples: ['weightit-lalonde'],
+    features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
+    note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
+  },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
   qca: ex(
     'qca-lf-lipset',
@@ -2229,6 +2264,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['lavaan-hs-esem', 'mplus-ex4.1part2', 'mplus-ex5.24', 'mplus-ex5.25'],
     features: ['rengine/esem', 'examples/bifactor'],
   },
+  'model:cbsem:strata:sandwich': {
+    title:
+      'CB-SEM, strata by Mplus’s TYPE = COMPLEX with STRATIFICATION: the MLR sandwich over the strata (FIML allowed)',
+    features: ['rengine/keith2019::the sandwich over the strata reproduces'],
+    note: 'Bread: the inverse observed information (Mplus’s MLR); meat: within each stratum the units’ score totals centred at the stratum mean, times n_h / (n_h − 1). The scaled test (Yuan–Bentler T2*) and the baseline’s use the same meat with the saturated model’s trace. With FIML lavaan’s robust CFI/TLI/RMSEA ignore the strata and are left out, with a note. Equal to lavaan’s MLR (×√(n/(n − 1))) with one stratum, and to lavaan’s cluster = with clusters nested in one stratum.',
+  },
   'model:cbsem:complex': {
     title: 'Cluster-robust standard errors (COMPLEX)',
     features: ['rengine/complex'],
@@ -2395,6 +2436,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
 // The independent verification (verified.ts) on the entries it ticks.
 for (const [key, tick] of Object.entries(VERIFIED))
   if (CARD_EVIDENCE[key]) CARD_EVIDENCE[key] = { ...CARD_EVIDENCE[key], ...tick };
+// The weaker status (packageChecked.ts): the package's own documented example, where no published source exists.
+for (const [key, checked] of Object.entries(PACKAGE_CHECKED))
+  if (CARD_EVIDENCE[key]) CARD_EVIDENCE[key] = { ...CARD_EVIDENCE[key], packageChecked: checked };
 
 /** The class of an entry's evidence: the strongest kind it names. */
 export function evidenceClass(e: CardEvidence): EvidenceClass {

@@ -46,6 +46,8 @@ export interface RocOptions {
   cutpoint: RocInput['cutpoint'];
   compare: RocInput['compare'];
   compareMethod: RocInput['compareMethod'];
+  /** DeLong's unpaired test: the normal reference (default, Hanley & McNeil 1983) or pROC's t. */
+  unpairedReference: 'normal' | 't';
   predictor2: string;
   group: string;
   pauc: boolean;
@@ -53,6 +55,8 @@ export interface RocOptions {
   paucFrom: number;
   paucTo: number;
   paucCorrect: boolean;
+  /** The partial AUC's estimator: pROC's trapezoid (default) or Dodd & Pepe's empirical one (Stata's rocreg). */
+  paucMethod: 'trapezoid' | 'empirical';
 }
 type Result = RocResult & { input: RocInput };
 
@@ -68,10 +72,12 @@ export const ROC_MODES = [
   'cutpoint:closest.topleft',
   'compare:paired',
   'compare:groups',
+  'compare:groups:t',
   'compare:bootstrap',
   'compare:venkatraman',
   'pauc',
   'pauc:correct',
+  'pauc:empirical',
 ] as const;
 
 /** The distinct values of a column (up to `max`), with a text column's labels. */
@@ -273,6 +279,24 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
           hint={TEST_HINTS[o.compareMethod]}
         />
       )}
+      {o.compare === 'groups' && o.compareMethod === 'delong' && (
+        <Choice
+          label="p-value from"
+          value={o.unpairedReference}
+          onChange={(unpairedReference) => set({ ...o, unpairedReference })}
+          options={
+            [
+              ['normal', 'Normal (z)'],
+              ['t', 't (pROC)'],
+            ] as const
+          }
+          hint={
+            o.unpairedReference === 'normal'
+              ? 'The difference of the two independent AUCs over its standard error against the normal distribution (Hanley & McNeil 1983; DeLong et al. 1988; Stata’s roccomp).'
+              : 'pROC’s unpaired test: the same statistic against a t distribution with Welch-type degrees of freedom.'
+          }
+        />
+      )}
       {o.compare === 'paired' && (
         <ColumnSelect
           id="roc-predictor2"
@@ -342,6 +366,18 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
             />{' '}
             McClish’s correction (0.5 for chance, 1 for a perfect test)
           </label>
+          <Choice
+            label="Estimator"
+            value={o.paucMethod}
+            onChange={(paucMethod) => set({ ...o, paucMethod })}
+            options={
+              [
+                ['trapezoid', 'Trapezoid (pROC)'],
+                ['empirical', 'Empirical (Stata rocreg)'],
+              ] as const
+            }
+            hint="pROC integrates the empirical curve with the trapezoid rule; Dodd & Pepe’s (2003) empirical estimator averages, over the cases, the share of the false-positive range below each case’s placement value (Pepe 2003; Stata’s rocreg, pauc()). They differ slightly where the curve steps; the empirical one is offered over a range of specificity."
+          />
         </>
       )}
     </fieldset>
@@ -543,7 +579,7 @@ function RocView({ r }: { r: Result }) {
         {`Cases: ${r.input.response} = ${cases}; ${directionText} predictor values mark cases (${r.n} complete rows; ${r.engine.package} ${r.engine.version}).`}
         {r.partial &&
           r.input.pauc &&
-          ` Partial AUC over ${r.input.pauc.focus} ${r.input.pauc.from} to ${r.input.pauc.to}${r.input.pauc.correct ? ' (McClish-corrected)' : ''}${r.partial.ciLow !== null ? `, ${pct}% bootstrap CI [${fmt(r.partial.ciLow)}, ${fmt(r.partial.ciHigh!)}]` : ''}.`}
+          ` Partial AUC over ${r.input.pauc.focus} ${r.input.pauc.from} to ${r.input.pauc.to}${r.input.pauc.correct ? ' (McClish-corrected)' : ''}${r.partial.method === 'empirical' ? ' (empirical estimator, Dodd & Pepe 2003)' : ''}${r.partial.ciLow !== null ? `, ${pct}% bootstrap CI [${fmt(r.partial.ciLow)}, ${fmt(r.partial.ciHigh!)}]` : ''}.`}
         {r.comparison && ` Comparison: p ${pIs(r.comparison.p)}.`}
       </p>
       <RocChart r={r} />
@@ -658,10 +694,17 @@ export const rocInput = (o: RocOptions, ctx: Pick<AnalysisCtx, 'settings'>): Roc
   cutpoint: o.cutpoint,
   compare: o.compare,
   compareMethod: o.compareMethod,
+  unpairedReference: o.unpairedReference,
   predictor2: o.predictor2,
   group: o.group,
   pauc: o.pauc
-    ? { focus: o.paucFocus, from: o.paucFrom, to: o.paucTo, correct: o.paucCorrect }
+    ? {
+        focus: o.paucFocus,
+        from: o.paucFrom,
+        to: o.paucTo,
+        correct: o.paucCorrect,
+        ...(o.paucMethod === 'empirical' ? { method: 'empirical' as const } : {}),
+      }
     : null,
   seed: ctx.settings.seed,
   confidence: ctx.settings.confidence,
@@ -685,6 +728,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
     cutpoint: 'youden',
     compare: 'none',
     compareMethod: 'delong',
+    unpairedReference: 'normal',
     predictor2: '',
     group: '',
     pauc: false,
@@ -692,6 +736,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
     paucFrom: 0.8,
     paucTo: 1,
     paucCorrect: false,
+    paucMethod: 'trapezoid',
   }),
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
@@ -716,6 +761,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
         ['delong', 'bootstrap', 'venkatraman'] as const,
         'delong',
       ),
+      unpairedReference: oneOf(raw.unpairedReference, ['normal', 't'] as const, 'normal'),
       predictor2: name(raw.predictor2),
       group: name(raw.group),
       pauc: flag(raw.pauc),
@@ -723,6 +769,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
       paucFrom: clampNum(raw.paucFrom, 0, 0.99, 0.8),
       paucTo: clampNum(raw.paucTo, 0.01, 1, 1),
       paucCorrect: flag(raw.paucCorrect),
+      paucMethod: oneOf(raw.paucMethod, ['trapezoid', 'empirical'] as const, 'trapezoid'),
     };
   },
   Options: RocOptionsForm,
@@ -741,6 +788,17 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
       return 'The grouping column must be another column than the outcome and the predictor.';
     }
     if (o.pauc && o.paucFrom >= o.paucTo) return 'The partial AUC range must run from low to high.';
+    if (o.pauc && o.paucMethod === 'empirical' && o.paucFocus !== 'specificity') {
+      return 'The empirical partial AUC is offered over a range of specificity.';
+    }
+    if (
+      o.pauc &&
+      o.paucMethod === 'empirical' &&
+      o.compare !== 'none' &&
+      o.compareMethod === 'venkatraman'
+    ) {
+      return 'Venkatraman’s test compares whole curves: choose the trapezoidal partial AUC or another test.';
+    }
     const missing = missingColumns(ctx, rocColumns(rocInput(o, ctx)), 'ROC analysis');
     if (missing) return missing;
     const values = valuesOf(ctx, o.response, 2);

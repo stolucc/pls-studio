@@ -76,6 +76,7 @@ export interface RegressionOptions
     | 'ties'
     | 'dispersion'
     | 'quasi'
+    | 'nbVariance'
     | 'randomSlope'
     | 'zeroModel'
     | 'zeroPart'
@@ -139,8 +140,11 @@ export const ZERO_MODELS = ['zeroinfl', 'hurdle'] as const;
 /** Bootstrap intervals: a linear model without weights or a random slope. */
 const bootstrapFits = (o: RegressionOptions) =>
   o.family === 'gaussian' && !o.weights && !o.randomSlope;
-const ownSe = (o: Pick<RegressionOptions, 'family' | 'inflated' | 'randomSlope' | 'zeroModel'>) =>
+const ownSe = (
+  o: Pick<RegressionOptions, 'family' | 'inflated' | 'randomSlope' | 'zeroModel' | 'nbVariance'>,
+) =>
   o.family === 'multinomial' ||
+  (o.family === 'negbin' && o.nbVariance === 'nb1' && !isZeroModel(o)) ||
   o.family === 'censored' ||
   o.family === 'survival' ||
   (o.family === 'poisson' && !!o.inflated) ||
@@ -237,7 +241,12 @@ function RegressionOptionsForm({
             const family = e.target.value as Family;
             const own =
               (family === 'ordinal' && o.se !== 'expected') ||
-              (ownSe({ family, inflated: o.inflated, randomSlope: o.randomSlope }) &&
+              (ownSe({
+                family,
+                inflated: o.inflated,
+                randomSlope: o.randomSlope,
+                nbVariance: o.nbVariance,
+              }) &&
                 o.se !== 'HC0');
             set({
               ...o,
@@ -245,6 +254,7 @@ function RegressionOptionsForm({
               link: family === 'ordinal' ? 'logistic' : family === 'gamma' ? 'inverse' : 'logit',
               dispersion: family === 'gamma' ? o.dispersion : undefined,
               quasi: family === 'poisson' || family === 'binomial' ? o.quasi : undefined,
+              nbVariance: family === 'negbin' ? o.nbVariance : undefined,
               trials: family === 'binomial' ? o.trials : '',
               ...(own ||
               (o.se === 'observed' && family !== 'binomial') ||
@@ -304,6 +314,18 @@ function RegressionOptionsForm({
             ['deviance', 'Deviance / df (McCullagh & Nelder)'],
           ]}
           hint="glm estimates the dispersion from the Pearson residuals (McCullagh & Nelder’s preferred estimator, 1989, Section 8.3.6); SAS PROC GENMOD by maximum likelihood (the shape), or from the deviance with SCALE=DEVIANCE, as McCullagh & Nelder’s worked examples do. The coefficients are the same; the model-based standard errors differ (and with maximum likelihood, the log-likelihood)."
+        />
+      )}
+      {o.family === 'negbin' && !isZeroModel(o) && (
+        <Choice
+          label="Variance function"
+          value={o.nbVariance ?? 'nb2'}
+          onChange={(v) => set({ ...o, nbVariance: v === 'nb1' ? 'nb1' : undefined })}
+          options={[
+            ['nb2', 'NB2: μ + αμ² (glm.nb)'],
+            ['nb1', 'NB1: (1 + α)μ'],
+          ]}
+          hint="NB2, the usual negative binomial, lets the variance grow with the square of the mean (MASS::glm.nb; α = 1/θ). NB1 lets it grow in proportion to the mean; it is fitted by maximum likelihood with the likelihood written out (Cameron & Trivedi 2013, Section 3.3; Stata nbreg, dispersion(constant)). Standard errors are model-based or HC0."
         />
       )}
       <ColumnSelect
@@ -426,7 +448,7 @@ function RegressionOptionsForm({
             <option value="zeroinfl">Zero-inflated (pscl::zeroinfl)</option>
             <option value="hurdle">Hurdle (pscl::hurdle)</option>
             {o.family === 'poisson' && (
-              <option value="mplus">Zero-inflated, as Mplus COUNT (i) (same predictors)</option>
+              <option value="mplus">Zero-inflated, as Mplus COUNT (i)</option>
             )}
           </select>
           <div className="hint">{ZERO_HINT[zeroChoice(o)]}</div>
@@ -1096,6 +1118,14 @@ function RegressionView({
     ...(typeof f.quasiDispersion === 'number'
       ? ([['Quasi dispersion (Pearson)', fmt(f.quasiDispersion, 3)]] as [string, string][])
       : []),
+    ...(typeof f.nbAlpha === 'number'
+      ? ([
+          [
+            'α (NB1)',
+            `${fmt(f.nbAlpha, 3)}${typeof f.nbAlphaSe === 'number' ? ` (SE ${fmt(f.nbAlphaSe, 3)})` : ''}`,
+          ],
+        ] as [string, string][])
+      : []),
     ...(f.theta !== undefined && f.theta !== null
       ? ([['θ', fmt(f.theta, 2)]] as [string, string][])
       : []),
@@ -1442,6 +1472,9 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
     if ((o.family === 'poisson' || o.family === 'binomial') && o.quasi) {
       model = `${FAMILY_NAME[o.family]} (quasi-likelihood)`;
     }
+    if (o.family === 'negbin' && o.nbVariance === 'nb1' && !isZeroModel(o)) {
+      model = `${FAMILY_NAME[o.family]} (NB1)`;
+    }
     return `${model}${o.outcome ? `: ${o.outcome}` : ''}`;
   },
   defaults: () => ({
@@ -1491,6 +1524,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
             ? { dispersion: raw.dispersion }
             : {}),
           ...(raw.quasi === true ? { quasi: true } : {}),
+          ...(raw.nbVariance === 'nb1' ? { nbVariance: 'nb1' as const } : {}),
           ...(raw.ciMethod === 'profile' ? { ciMethod: 'profile' as const } : {}),
           ...(name(raw.randomSlope) ? { randomSlope: name(raw.randomSlope) } : {}),
           ...((ZERO_MODELS as readonly unknown[]).includes(raw.zeroModel)
@@ -1531,6 +1565,12 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
       return 'The dispersion by maximum likelihood is offered for gamma models.';
     if (o.dispersion === 'deviance' && o.family !== 'gamma')
       return 'The dispersion from the deviance is offered for gamma models.';
+    if (o.nbVariance === 'nb1' && o.family !== 'negbin')
+      return 'The NB1 variance function is offered for negative binomial models.';
+    if (o.nbVariance === 'nb1' && isZeroModel(o))
+      return 'The NB1 variance function is offered for the plain negative binomial model, not a zero model.';
+    if (o.nbVariance === 'nb1' && o.weights)
+      return 'Weights are not available with the NB1 variance function.';
     if (o.quasi && o.family !== 'poisson' && o.family !== 'binomial')
       return 'Quasi-likelihood is offered for Poisson and binomial models.';
     if (o.quasi && (isZeroModel(o) || o.inflated))
@@ -1611,6 +1651,7 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         ? [`dispersion:${o.dispersion}`]
         : []),
       ...((o.family === 'poisson' || o.family === 'binomial') && o.quasi ? ['quasi'] : []),
+      ...(o.family === 'negbin' && o.nbVariance === 'nb1' && !isZeroModel(o) ? ['nb1'] : []),
       ...(o.family === 'ordinal' && o.ciMethod === 'profile' ? ['ci:profile'] : []),
       ...(isZeroModel(o)
         ? [`zero:${o.zeroModel}:${o.zeroPart ?? 'same'}:${zeroPreds(o).join(',')}`]
