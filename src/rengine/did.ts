@@ -25,6 +25,8 @@ export interface DidInput {
   /** Staggered: pre-treatment cells against the period before each (varying) or all against the last
    *  pre-treatment period (universal). */
   basePeriod?: 'varying' | 'universal';
+  /** Staggered: periods of treatment anticipation (did's anticipation; 0: none). */
+  anticipation?: number;
   /** Staggered: also aggregate by group (first treated period) and by calendar period. */
   byGroup?: boolean;
   byCalendar?: boolean;
@@ -69,6 +71,7 @@ export interface DidResult {
   twfe?: DidEffect | null;
   estMethod?: string;
   basePeriod?: string;
+  anticipation?: number;
   preTrend: { stat: number; p: number; df1?: number; df2?: number } | null;
   n: number;
   units: number;

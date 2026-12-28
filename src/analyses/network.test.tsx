@@ -98,8 +98,11 @@ describe('network cards', () => {
     expect(net.fingerprint(o, ctx({ data: m, settings: { ...DEFAULT_SETTINGS, seed: 9 } }))).toBe(
       net.fingerprint(o, ctx({ data: m })),
     );
-    // EGA still needs the scores
-    expect(ega.blocked(ega.defaults(ctx({ data: m })), ctx({ data: m }))).toContain('raw data');
+    // EGA takes the matrix too, with its parametric bootstrap
+    const e = ega.defaults(ctx({ data: m }));
+    expect(ega.blocked({ ...e, stability: 100 }, ctx({ data: m }))).toBeNull();
+    expect(ega.blocked(e, ctx({ data: groups }))).toContain('several groups');
+    expect(ega.fingerprint(e, ctx({ data: n2 }))).not.toBe(ega.fingerprint(e, ctx({ data: m })));
   });
 
   it('are stale when their columns change, or the seed when bootstrapping', () => {

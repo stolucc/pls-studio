@@ -75,6 +75,7 @@ describe('difference-in-differences card', () => {
       eventStudy: true,
       estMethod: 'dr',
       basePeriod: 'varying',
+      anticipation: 0,
       byGroup: false,
       byCalendar: false,
       balanceE: null,
@@ -129,6 +130,7 @@ describe('difference-in-differences card', () => {
       treated: 'g',
       estMethod: 'ipw',
       basePeriod: 'universal',
+      anticipation: 1,
       byGroup: true,
       byCalendar: true,
       balanceE: 2,
@@ -138,6 +140,7 @@ describe('difference-in-differences card', () => {
     expect(r).toMatchObject({
       estMethod: 'ipw',
       basePeriod: 'universal',
+      anticipation: 1,
       byGroup: true,
       byCalendar: true,
       balanceE: 2,
@@ -153,6 +156,7 @@ describe('difference-in-differences card', () => {
     for (const p of [
       { estMethod: 'reg' as const },
       { basePeriod: 'varying' as const },
+      { anticipation: 0 },
       { byGroup: false },
       { byCalendar: false },
       { balanceE: 1 },
@@ -169,7 +173,13 @@ describe('difference-in-differences card', () => {
       twfeCompare: false,
     });
     expect(
-      didAnalysis.parseOptions({ estMethod: 'x', basePeriod: 'y', balanceE: 1.6 }),
-    ).toMatchObject({ estMethod: 'dr', basePeriod: 'varying', balanceE: 2 });
+      didAnalysis.parseOptions({
+        estMethod: 'x',
+        basePeriod: 'y',
+        balanceE: 1.6,
+        anticipation: 2.4,
+      }),
+    ).toMatchObject({ estMethod: 'dr', basePeriod: 'varying', balanceE: 2, anticipation: 2 });
+    expect(didAnalysis.parseOptions({ anticipation: -3 })).toMatchObject({ anticipation: 0 });
   });
 });

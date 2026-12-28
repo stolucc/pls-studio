@@ -37,6 +37,7 @@ export interface DidOptions {
   /** Staggered adoption only (Callaway & Sant’Anna 2021): see DidInput. */
   estMethod: NonNullable<DidInput['estMethod']>;
   basePeriod: NonNullable<DidInput['basePeriod']>;
+  anticipation: number;
   byGroup: boolean;
   byCalendar: boolean;
   balanceE: number | null;
@@ -195,6 +196,26 @@ function DidOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<DidOpti
                 : 'Every cell against the last period before treatment, as a two-way fixed effects event study (the reference period is 0).'
             }
           />
+          <div className="field">
+            <label htmlFor="did-anticipation">Anticipation (periods)</label>
+            <input
+              id="did-anticipation"
+              className="input num"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              value={o.anticipation}
+              onChange={(e) =>
+                set({ ...o, anticipation: Math.round(clampNum(e.target.value, 0, 100, 0)) })
+              }
+            />
+            <div className="hint">
+              Periods before its first treated period in which a group may already respond (0:
+              none); each group’s base period moves back that many periods (Callaway &amp; Sant’Anna
+              2021, Assumption 3).
+            </div>
+          </div>
           <div className="field">
             <span className="label">Also aggregate</span>
             <label className="check">
@@ -527,7 +548,7 @@ function AggregationsTable({ r, pct }: { r: DidResult; pct: number }) {
         c(e.se),
         c(`[${fmt(e.ciLow)}, ${fmt(e.ciHigh)}]`),
       ])}
-      note={`Callaway & Sant’Anna (2021) aggregations of the same ATT(g, t) (${r.estMethod === 'ipw' ? 'inverse probability weighting' : r.estMethod === 'reg' ? 'outcome regression' : 'doubly robust'}, ${r.basePeriod ?? 'varying'} base period).${r.twfe ? ' The two-way fixed effects row is not one of them: under staggered adoption with effects that change over time it mixes in comparisons of later- with earlier-treated units.' : ''}`}
+      note={`Callaway & Sant’Anna (2021) aggregations of the same ATT(g, t) (${r.estMethod === 'ipw' ? 'inverse probability weighting' : r.estMethod === 'reg' ? 'outcome regression' : 'doubly robust'}, ${r.basePeriod ?? 'varying'} base period${r.anticipation ? `, ${r.anticipation} period${r.anticipation === 1 ? '' : 's'} of anticipation` : ''}).${r.twfe ? ' The two-way fixed effects row is not one of them: under staggered adoption with effects that change over time it mixes in comparisons of later- with earlier-treated units.' : ''}`}
     />
   );
 }
@@ -569,6 +590,7 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
     eventStudy: true,
     estMethod: 'dr',
     basePeriod: 'varying',
+    anticipation: 0,
     byGroup: false,
     byCalendar: false,
     balanceE: null,
@@ -594,6 +616,7 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
           eventStudy: flag(raw.eventStudy),
           estMethod: oneOf(raw.estMethod, ['dr', 'ipw', 'reg'] as const, 'dr'),
           basePeriod: oneOf(raw.basePeriod, ['varying', 'universal'] as const, 'varying'),
+          anticipation: Math.round(clampNum(raw.anticipation, 0, 100, 0)),
           byGroup: flag(raw.byGroup),
           byCalendar: flag(raw.byCalendar),
           balanceE:
@@ -626,6 +649,7 @@ export const didAnalysis: AnalysisType<DidOptions, Result> = {
         ? [
             o.estMethod,
             o.basePeriod,
+            o.anticipation,
             o.byGroup ? 1 : 0,
             o.byCalendar ? 1 : 0,
             o.eventStudy ? o.balanceE : null,
