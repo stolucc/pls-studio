@@ -3976,4 +3976,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
+  // ---- 2026-12-28: DIF by MIMIC
+  mimicdif: {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 7, Figure 7.5 and Table 7.18: the MIMIC model of Social Phobia and Agoraphobia by Sex (Mplus), the modification indices and E.P.C.s of the direct effects (pp. 282–283) and the model with A3’s direct effect freed (added 2026-12-28)',
+        test: 'src/rengine/brown2015mimic.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Brown frees the direct effect with the largest modification index and refits until none exceeds 4.0 (Jöreskog 1993); Woods (2009) frees every item the likelihood-ratio tests flag. The card offers both (default: the flagged items at once).',
+  },
 };

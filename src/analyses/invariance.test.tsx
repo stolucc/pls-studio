@@ -655,21 +655,46 @@ describe('DIF by MIMIC card', () => {
   it('is in the Add menu under Measurement, starts from a factor with three indicators, and parses its options', () => {
     expect(ANALYSIS_TYPES.find((t) => t.id === 'mimicdif')?.group).toBe('Measurement');
     const d = mimicDifAnalysis.defaults(ctx);
-    expect(d).toEqual({ construct: 'A', covariate: '', adjust: 'holm', alpha: 0.05, free: true });
+    expect(d).toEqual({
+      constructs: ['A'],
+      covariate: '',
+      adjust: 'holm',
+      alpha: 0.05,
+      free: true,
+      freeMode: 'flagged',
+    });
     expect(mimicDifAnalysis.parseOptions(d)).toEqual(d);
     expect(
       mimicDifAnalysis.parseOptions({ construct: 1, adjust: 'fdr', alpha: 2, free: 'yes' }),
-    ).toEqual({ construct: '', covariate: '', adjust: 'holm', alpha: 0.5, free: false });
+    ).toEqual({
+      constructs: [],
+      covariate: '',
+      adjust: 'holm',
+      alpha: 0.5,
+      free: false,
+      freeMode: 'flagged',
+    });
+    expect(mimicDifAnalysis.parseOptions({ freeMode: 'sequential' })?.freeMode).toBe('sequential');
+    expect(mimicDifAnalysis.parseOptions({ freeMode: 'all' })?.freeMode).toBe('flagged');
+    // cards saved with one factor keep it
+    expect(mimicDifAnalysis.parseOptions({ construct: 'A' })?.constructs).toEqual(['A']);
+    expect(mimicDifAnalysis.parseOptions({ constructs: ['A', 7, 'C'] })?.constructs).toEqual([
+      'A',
+      'C',
+    ]);
     expect(mimicDifAnalysis.parseOptions(null)).toBeNull();
   });
   it('says what it still needs', () => {
     const d = { ...mimicDifAnalysis.defaults(ctx), covariate: 'x' };
     expect(mimicDifAnalysis.blocked(d, ctx)).toBeNull();
-    expect(mimicDifAnalysis.blocked({ ...d, construct: '' }, ctx)).toMatch(/Choose a factor/);
-    expect(mimicDifAnalysis.blocked({ ...d, construct: '' }, bare)).toMatch(
+    expect(mimicDifAnalysis.blocked({ ...d, constructs: [] }, ctx)).toMatch(/Choose a factor/);
+    expect(mimicDifAnalysis.blocked({ ...d, constructs: [] }, bare)).toMatch(
       /Draw a measurement model/,
     );
-    expect(mimicDifAnalysis.blocked({ ...d, construct: 'B' }, ctx)).toMatch(/at least three/);
+    expect(mimicDifAnalysis.blocked({ ...d, constructs: ['B'] }, ctx)).toMatch(/at least three/);
+    expect(mimicDifAnalysis.blocked({ ...d, constructs: ['A', 'B'] }, ctx)).toMatch(
+      /each factor to have at least three/,
+    );
     expect(mimicDifAnalysis.blocked({ ...d, covariate: '' }, ctx)).toMatch(/covariate/);
     expect(mimicDifAnalysis.blocked({ ...d, covariate: 'a2' }, ctx)).toMatch(/indicator/);
     expect(mimicDifAnalysis.blocked({ ...d, covariate: 'g' }, ctx)).toMatch(/5 categories/);
@@ -691,6 +716,11 @@ describe('DIF by MIMIC card', () => {
     const f = mimicDifAnalysis.fingerprint(o, ctx)!;
     expect(mimicDifAnalysis.fingerprint({ ...o, free: false }, ctx)).not.toBe(f);
     expect(mimicDifAnalysis.summary(o)).toBe('A on x · Benjamini–Hochberg · flagged freed');
+    expect(mimicDifInput({ ...o, freeMode: 'sequential' }, ctx).freeMode).toBe('sequential');
+    expect(mimicDifAnalysis.fingerprint({ ...o, freeMode: 'sequential' }, ctx)).not.toBe(f);
+    expect(mimicDifAnalysis.summary({ ...o, freeMode: 'sequential' })).toBe(
+      'A on x · Benjamini–Hochberg · freed one at a time',
+    );
   });
   it('shows the direct effects, the flagged items and the corrected factor difference', () => {
     const e = (est: number, p = 0.5) => ({ est, se: 0.1, z: est / 0.1, p, std: est / 2 });
@@ -708,15 +738,22 @@ describe('DIF by MIMIC card', () => {
     const fit = { chisq: 13.6, df: 5, cfi: 0.95, rmsea: 0.075, srmr: 0.044 };
     const r: MimicDifResult = {
       n: 301,
-      factor: 'visual',
+      factors: ['visual'],
       covariate: 'sex',
       adjust: 'holm',
       alpha: 0.05,
-      effect: e(-0.25, 0.02),
+      effects: [{ factor: 'visual', ...e(-0.25, 0.02) }],
       fit,
       items: [item('x1', 0.1, 0.67), item('x9', 0.324, 0.016)],
       flagged: ['x9'],
-      final: { effect: e(-0.319, 0.004), fit, direct: [{ item: 'x9', ...e(0.324, 0.004) }] },
+      final: {
+        mode: 'flagged',
+        freed: ['x9'],
+        steps: [],
+        effects: [{ factor: 'visual', ...e(-0.319, 0.004) }],
+        fit,
+        direct: [{ item: 'x9', ...e(0.324, 0.004) }],
+      },
       scoreError: false,
       warnings: [],
       engine: { package: 'lavaan', version: '0.7.3' },
@@ -733,6 +770,40 @@ describe('DIF by MIMIC card', () => {
     ])
       expect(html).toContain(s);
     expect(html).toMatch(/class="bad"[^>]*>0\.016/);
+    expect(html).not.toContain('Direct effects freed one at a time');
+    // two factors, freed one at a time: a row per factor and the steps
+    const two: MimicDifResult = {
+      ...r,
+      factors: ['social', 'agoraphobia'],
+      effects: [
+        { factor: 'social', ...e(-0.11) },
+        { factor: 'agoraphobia', ...e(-0.802) },
+      ],
+      items: [{ ...item('a3', -0.985, 0.001), epc: -1.046, stdEpc: -0.214 }],
+      final: {
+        ...r.final!,
+        mode: 'sequential',
+        freed: ['a3'],
+        steps: [{ item: 'a3', score: 42.748, p: 1e-10, pAdj: 1e-10 }],
+        effects: [
+          { factor: 'social', ...e(-0.109) },
+          { factor: 'agoraphobia', ...e(-0.475) },
+        ],
+      },
+    };
+    const h2 = renderToStaticMarkup(
+      <mimicDifAnalysis.View result={two} options={mimicDifAnalysis.defaults(ctx)} current />,
+    );
+    for (const s of [
+      'social, agoraphobia regressed on sex (disturbances correlated)',
+      'Without direct effects: agoraphobia',
+      'With the freed items’ direct effects (a3): social',
+      'Direct effects freed one at a time',
+      '42.748',
+      '-1.046',
+      '-0.214',
+    ])
+      expect(h2).toContain(s);
   });
 });
 

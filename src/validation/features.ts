@@ -1065,6 +1065,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brown2015mimic': {
+    title:
+      'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Figure 7.5 and Tables 7.17–7.18',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
   'rengine/brownInvariance': {
     title:
       'Brown (2015), Table 7.11: measurement invariance and population heterogeneity of DSM-5 major depression in women and men, with a residual covariance and the Wishart (N − 1) likelihood',

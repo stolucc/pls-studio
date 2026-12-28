@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { DataInfo } from '../model/project';
 import type { Dataset, ModelSpec } from '../engine/types';
-import { cholesky, invert, matMul, transpose } from '../engine/linalg';
-import { mulberry32 } from '../engine/stats';
+import { exactData } from '../engine/exactData';
+import { matMul, transpose } from '../engine/linalg';
 import { dfiR } from './dfi';
 import { computeColumn } from '../data/compute';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
@@ -1302,37 +1302,6 @@ const factor = (name: string, inds: string[]) => ({
 // Printed: cross-loading magnitude .445 (Item 2's loading, below 95% of its maximum .670);
 // Step 4 cutoffs (Table 4) SRMR .035, RMSEA .023, CFI .987; SRMR separates the correct and
 // misspecified models at 5%, RMSEA and CFI do not (Table 5).
-const standardNormals = (n: number, p: number, seed: number): number[][] => {
-  const u = mulberry32(seed);
-  const z: number[][] = [];
-  for (let i = 0; i < n; i++) {
-    const row: number[] = [];
-    for (let j = 0; j < p; j++) {
-      const r = Math.sqrt(-2 * Math.log(1 - u()));
-      row.push(r * Math.cos(2 * Math.PI * u()));
-    }
-    z.push(row);
-  }
-  return z;
-};
-
-/** n rows whose sample covariance matrix is exactly S (as MASS::mvrnorm(empirical = TRUE)). */
-const exactData = (S: number[][], n: number, seed: number): number[][] => {
-  const p = S.length;
-  const z = standardNormals(n, p, seed);
-  const means = Array.from({ length: p }, (_, j) => z.reduce((a, r) => a + r[j], 0) / n);
-  const zc = z.map((r) => r.map((v, j) => v - means[j]));
-  const C = Array.from({ length: p }, (_, a) =>
-    Array.from({ length: p }, (_, b) => zc.reduce((s, r) => s + r[a] * r[b], 0) / (n - 1)),
-  );
-  const lc = cholesky(C);
-  const ls = cholesky(S);
-  if (!lc || !ls) throw new Error('covariance matrix not positive definite');
-  // Whiten with the sample's own Cholesky factor, then colour with the target's.
-  const whiten = transpose(invert(lc));
-  const colour = transpose(ls);
-  return matMul(matMul(zc, whiten), colour);
-};
 
 it('McNeish & Wolf (2023): the card repeats the paper’s dynamic fit cutoffs for its three-factor example', async () => {
   const loadings: number[][] = Array.from({ length: 15 }, () => [0, 0, 0]);

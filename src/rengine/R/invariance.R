@@ -643,19 +643,21 @@ ps_long_invariance <- function(req_json, export = FALSE) {
 }
 
 #' Uniform DIF by MIMIC (Muthen 1989; Woods 2009): the factor regressed on a covariate (a binary group or a continuous
-#' one); each item's direct effect from the covariate screened (1) by a score test from the model without direct
+#' one), or several correlated factors each regressed on it (Brown 2015, ch. 7); each item's direct effect from the
+#' covariate screened (1) by a score test from the model without direct
 #' effects (lavTestScore, add = ...) and (2) by one model per item with its direct path (Wald z and a likelihood-ratio
 #' test against the model without it, scaled for MLR), the LR p-values corrected for the number of items (p.adjust).
-#' Optionally the items flagged at alpha get their direct effects in a final model, which gives the factor's
-#' difference corrected for that DIF.
+#' Optionally a final model frees direct effects and gives the factor's difference corrected for that DIF: either the
+#' items flagged at alpha all at once, or one at a time (Joreskog 1993; Brown 2015, ch. 7): the item with the largest
+#' score test, refitted, until the largest remaining score test is not significant (corrected over the remaining items).
+#' The score tests carry their expected parameter changes, raw and standardised as Mplus's StdYX E.P.C. (Brown 2015).
 ps_mimic_dif <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   cov <- req$covariate
   if (!(is.character(cov) && length(cov) == 1 && nzchar(cov))) stop("Choose a covariate.")
   f <- ps_inv_factors(req, cov)
-  if (length(f$fv) != 1) stop("Choose one factor.")
-  if (length(f$iv[[1]]) < 3) stop("DIF screening needs a factor with at least three indicators.")
-  if (cov %in% unlist(f$inds)) stop("The covariate is an indicator of the factor.")
+  if (any(lengths(f$iv) < 3)) stop("DIF screening needs each factor to have at least three indicators.")
+  if (cov %in% unlist(f$inds)) stop("The covariate is an indicator of a chosen factor.")
   adjust <- req$adjust %||% "holm"
   if (!(is.character(adjust) && length(adjust) == 1 && adjust %in% c("holm", "BH", "bonferroni", "none"))) {
     stop("Invalid p-value correction in the request.")
@@ -663,25 +665,42 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
   alpha <- ps_number(req$alpha %||% 0.05, "significance level")
   if (alpha <= 0 || alpha >= 1) stop("The significance level must be between 0 and 1.")
   free <- isTRUE(req$free)
+  free_mode <- req$freeMode %||% "flagged"
+  if (!(is.character(free_mode) && length(free_mode) == 1 && free_mode %in% c("flagged", "sequential"))) {
+    stop("Invalid way of freeing the direct effects in the request.")
+  }
   o <- ps_long_options(req, "MIMIC DIF models")
   s <- f$fv
-  items <- f$iv[[1]]
+  items <- unlist(f$iv)
+  # With several factors their disturbances covary (the factors stay correlated given the covariate)
+  pairs <- if (length(s) > 1) utils::combn(s, 2) else NULL
+  dist_cov <- if (!is.null(pairs)) sprintf("  %s ~~ %s", pairs[1, ], pairs[2, ])
   x <- unname(f$fr$v[cov])
   call <- function(model) sprintf("sem(%s, data = data, estimator = \"%s\"%s%s)", model, o$est, ps_lavaan_missing(req$missing), o$extra)
   body <- c(
     "suppressPackageStartupMessages(library(lavaan))",
     if (!o$fiml) ps_cb_missing_code(req$missing),
     sprintf("data <- data[!is.na(data$%s), , drop = FALSE]  # (cases without the covariate are left out)", x),
-    "# MIMIC model: the factor regressed on the covariate, no direct effects on the items",
+    if (length(s) > 1) {
+      "# MIMIC model: each factor regressed on the covariate, no direct effects on the items"
+    } else {
+      "# MIMIC model: the factor regressed on the covariate, no direct effects on the items"
+    },
     "base <- '",
     f$lines,
     sprintf("  %s ~ %s", s, x),
+    dist_cov,
     "'",
     sprintf("fit0 <- %s", call("base")),
     sprintf("items <- %s", ps_q(items)),
     sprintf("paths <- sprintf(\"%%s ~ %s\", items)  # each item's direct effect from the covariate (uniform DIF)", x),
     "# Score tests of the direct effects, from the model without them",
-    "score <- tryCatch(lavTestScore(fit0, add = paths)$uni, error = function(e) { warning(\"The score tests of the direct effects could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
+    "score <- tryCatch(lavTestScore(fit0, add = paths, epc = TRUE)$uni, error = function(e) { warning(\"The score tests of the direct effects could not be computed: \", conditionMessage(e), call. = FALSE); NULL })",
+    "# Standardised expected parameter changes (Mplus StdYX E.P.C.): times SD(covariate) / SD(item), model-implied",
+    "if (!is.null(score)) {",
+    "  sds <- sqrt(diag(lavInspect(fit0, \"cov.ov\")))",
+    sprintf("  score$std_epc <- score$epc * sds[[\"%s\"]] / sds[items]", x),
+    "}",
     "# One model per item with its direct effect, tested against the model without it",
     sprintf("fits <- lapply(paths, function(p) %s)", call("paste(base, p, sep = \"\\n\")")),
     ps_converged_code("c(list(`without direct effects` = fit0), setNames(fits, sprintf(\"with %s\", paths)))"),
@@ -694,10 +713,33 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
     "}))",
     sprintf("direct$p_adj <- p.adjust(direct$p_lrt, method = \"%s\")  # corrected for the number of items", adjust),
     sprintf("flagged <- direct$item[direct$p_adj < %s]", format(alpha, digits = 15)),
-    if (free) {
+    if (free && free_mode == "flagged") {
       c(
         "# Final model: the flagged items' direct effects freed",
         sprintf("fit_free <- %s", call("paste(c(base, paths[match(flagged, items)]), collapse = \"\\n\")"))
+      )
+    },
+    if (free && free_mode == "sequential") {
+      c(
+        "# Final model: direct effects freed one at a time (Joreskog 1993; Brown 2015, ch. 7): the item with the largest",
+        "# score test, refitted, until the largest remaining one is not significant (corrected over the remaining items).",
+        "# Each factor keeps at least one item without a direct effect (else the model is not identified).",
+        sprintf("factor_of <- %s", ps_q(rep(s, lengths(f$iv)))),
+        "freed <- character(0)",
+        "steps <- NULL",
+        "fit_free <- fit0",
+        "repeat {",
+        "  open <- setdiff(items, freed)",
+        "  open <- open[vapply(open, function(i) any(factor_of[items %in% setdiff(open, i)] == factor_of[items == i]), TRUE)]",
+        "  if (!length(open)) break",
+        "  st <- lavTestScore(fit_free, add = paths[match(open, items)])$uni",
+        "  k <- which.max(st$X2)",
+        sprintf("  p_adj <- p.adjust(st$p.value, method = \"%s\")[k]", adjust),
+        sprintf("  if (p_adj >= %s) break", format(alpha, digits = 15)),
+        "  freed <- c(freed, open[k])",
+        "  steps <- rbind(steps, data.frame(item = open[k], score = st$X2[k], p = st$p.value[k], p_adj = p_adj))",
+        sprintf("  fit_free <- %s", call("paste(c(base, paths[match(freed, items)]), collapse = \"\\n\")")),
+        "}"
       )
     }
   )
@@ -710,15 +752,19 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
         "score",
         "direct",
         "flagged",
+        if (free && free_mode == "sequential") "steps",
         if (free) "summary(fit_free, standardized = TRUE)"
       )
     ))
   }
   env <- ps_run(body, inputs)
+  # The covariate's effect on each factor (impact)
   eff <- function(fit) {
     pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
-    r <- pe[pe$op == "~" & pe$lhs == s & pe$rhs == x, ]
-    list(est = r$est, se = r$se, z = r$z, p = r$pvalue, std = r$std.all)
+    lapply(seq_along(s), function(j) {
+      r <- pe[pe$op == "~" & pe$lhs == s[j] & pe$rhs == x, ]
+      list(factor = f$names[j], est = r$est, se = r$se, z = r$z, p = r$pvalue, std = r$std.all)
+    })
   }
   d <- env$direct
   sc <- env$score
@@ -727,14 +773,24 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
     list(
       item = ps_back(d$item[k], back), est = d$est[k], se = d$se[k], z = d$z[k], p = d$p[k], std = d$std[k],
       chisq = d$chisq[k], df = d$df[k], pLrt = d$p_lrt[k], pAdj = d$p_adj[k], flagged = d$p_adj[k] < alpha,
-      score = if (!is.null(sc)) sc$X2[k], scoreP = if (!is.null(sc)) sc$p.value[k]
+      score = if (!is.null(sc)) sc$X2[k], scoreP = if (!is.null(sc)) sc$p.value[k],
+      epc = if (!is.null(sc)) sc$epc[k], stdEpc = if (!is.null(sc)) unname(sc$std_epc[k])
     )
   })
   final <- if (free) {
+    freed <- if (free_mode == "sequential") env$freed else env$flagged
     pe <- lavaan::parameterEstimates(env$fit_free, standardized = TRUE)
-    dd <- pe[pe$op == "~" & pe$rhs == x & pe$lhs %in% env$flagged, ]
+    dd <- pe[pe$op == "~" & pe$rhs == x & pe$lhs %in% freed, ]
+    st <- env$steps
     list(
-      effect = eff(env$fit_free), fit = ps_inv_fit(env$fit_free),
+      mode = free_mode,
+      freed = I(ps_back(as.character(freed), back)),
+      steps = if (!is.null(st)) {
+        lapply(seq_len(nrow(st)), function(k) list(item = ps_back(st$item[k], back), score = st$score[k], p = st$p[k], pAdj = st$p_adj[k]))
+      } else {
+        list()
+      },
+      effects = eff(env$fit_free), fit = ps_inv_fit(env$fit_free),
       direct = lapply(
         seq_len(nrow(dd)),
         function(k) list(item = ps_back(dd$lhs[k], back), est = dd$est[k], se = dd$se[k], z = dd$z[k], p = dd$pvalue[k], std = dd$std.all[k])
@@ -745,11 +801,11 @@ ps_mimic_dif <- function(req_json, export = FALSE) {
   }
   ps_json(list(
     n = lavaan::lavInspect(env$fit0, "nobs"),
-    factor = f$names,
+    factors = I(f$names),
     covariate = cov,
     adjust = adjust,
     alpha = alpha,
-    effect = eff(env$fit0),
+    effects = eff(env$fit0),
     fit = ps_inv_fit(env$fit0),
     items = rows,
     flagged = I(ps_back(as.character(env$flagged), back)),

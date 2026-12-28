@@ -267,13 +267,17 @@ export async function longInvarianceR(
 export const longInvarianceScriptR = (data: Dataset, i: LongInvarianceInput) =>
   rScript('ps_long_invariance', longInvarianceRequest(data, i), 'lavaan');
 
-/** DIF by MIMIC: one factor regressed on `covariate`, each item's direct effect screened; `free`: a final model with the flagged items' direct effects. */
+/**
+ * DIF by MIMIC: the factors regressed on `covariate`, each item's direct effect screened; `free`: a final model with
+ * direct effects freed, either the flagged items at once or one at a time by the largest score test (`freeMode`).
+ */
 export interface MimicDifInput {
   factors: InvFactor[];
   covariate: string;
   adjust: 'holm' | 'BH' | 'bonferroni' | 'none';
   alpha: number;
   free: boolean;
+  freeMode: 'flagged' | 'sequential';
   estimator: 'ML' | 'MLR';
   missing: MissingTreatment;
 }
@@ -295,19 +299,36 @@ export interface MimicDifItem extends MimicEffect {
   /** Score test from the model without direct effects (absent when lavaan could not compute it). */
   score?: number;
   scoreP?: number;
+  /** Its expected parameter change, raw and standardised as Mplus's StdYX E.P.C. */
+  epc?: number;
+  stdEpc?: number;
 }
+/** One step of freeing one at a time: the item freed, its score test then and the corrected p. */
+export interface MimicStep {
+  item: string;
+  score: number;
+  p: number;
+  pAdj: number;
+}
+/** The covariate's effect on one factor (impact). */
+export type MimicImpact = MimicEffect & { factor: string };
 export interface MimicDifResult {
   n: number;
-  factor: string;
+  factors: string[];
   covariate: string;
   adjust: MimicDifInput['adjust'];
   alpha: number;
-  effect: MimicEffect;
+  effects: MimicImpact[];
   fit: { chisq: number; df: number; cfi: number; rmsea: number; srmr: number };
   items: MimicDifItem[];
   flagged: string[];
   final: {
-    effect: MimicEffect;
+    mode: MimicDifInput['freeMode'];
+    /** The items whose direct effects the final model frees. */
+    freed: string[];
+    /** One at a time: the steps in order (empty with the flagged items freed at once). */
+    steps: MimicStep[];
+    effects: MimicImpact[];
     fit: MimicDifResult['fit'];
     direct: (MimicEffect & { item: string })[];
   } | null;
@@ -321,13 +342,25 @@ export async function mimicDifR(data: Dataset, i: MimicDifInput): Promise<MimicD
   const r = await rCall<Record<string, any>>('ps_mimic_dif', mimicDifRequest(data, i), 'lavaan');
   return {
     ...r,
+    factors: rStrings(r.factors),
+    effects: rList<any>(r.effects),
     items: rList<any>(r.items).map((x) => ({
       ...x,
       flagged: x.flagged === true,
-      ...(typeof x.score === 'number' ? {} : { score: undefined, scoreP: undefined }),
+      ...(typeof x.score === 'number'
+        ? {}
+        : { score: undefined, scoreP: undefined, epc: undefined, stdEpc: undefined }),
     })),
     flagged: rStrings(r.flagged),
-    final: r.final ? { ...r.final, direct: rList<any>(r.final.direct) } : null,
+    final: r.final
+      ? {
+          ...r.final,
+          freed: rStrings(r.final.freed),
+          steps: rList<any>(r.final.steps),
+          effects: rList<any>(r.final.effects),
+          direct: rList<any>(r.final.direct),
+        }
+      : null,
     scoreError: r.scoreError === true,
     warnings: rStrings(r.warnings),
   } as MimicDifResult;

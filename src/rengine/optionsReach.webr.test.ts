@@ -26,9 +26,12 @@ import { growthR, riclpmR, type RiclpmInput, type RiclpmResult } from './longitu
 import {
   alignmentR,
   longInvarianceR,
+  mimicDifR,
   type AlignmentInput,
   type LongInvarianceInput,
+  type MimicDifInput,
 } from './invariance';
+import { exactData } from '../engine/exactData';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -2201,6 +2204,58 @@ describe('every card option reaches R', () => {
     // 3 items × 1 pair of non-adjacent occasions (1–3): 3 more degrees of freedom with adjacent only
     expect(adj.levels[0].df - all.levels[0].df).toBe(3);
     expect(all.lag).toBe('all');
+  }, 1_200_000);
+
+  it('DIF by MIMIC: one factor or several, and the direct effects freed at once or one at a time', async () => {
+    // Two correlated factors with DIF on the third item of the second (moments as Brown 2015, Figure 7.5)
+    const sd = [2.26, 2.73, 2.11, 2.32, 2.61, 2.44, 0.5];
+    const r = [
+      [1],
+      [0.705, 1],
+      [0.724, 0.646, 1],
+      [0.213, 0.195, 0.19, 1],
+      [0.149, 0.142, 0.128, 0.521, 1],
+      [0.155, 0.162, 0.135, 0.557, 0.479, 1],
+      [-0.019, -0.024, -0.029, -0.11, -0.074, -0.291, 1],
+    ];
+    const names = ['s1', 's2', 's3', 'a1', 'a2', 'a3', 'sex'];
+    const cov = names.map((_, a) =>
+      names.map((_, b) => (a >= b ? r[a][b] : r[b][a]) * sd[a] * sd[b]),
+    );
+    const rows = exactData(cov, 730, 9);
+    const data: Dataset = {
+      names,
+      cols: names.map((_, j) => Float64Array.from(rows, (x) => x[j])),
+    };
+    const social = { name: 'social', indicators: ['s1', 's2', 's3'] };
+    const agora = { name: 'agora', indicators: ['a1', 'a2', 'a3'] };
+    const run = (p: Partial<MimicDifInput>) =>
+      labelled(
+        JSON.stringify(p),
+        mimicDifR(data, {
+          factors: [social, agora],
+          covariate: 'sex',
+          adjust: 'none',
+          alpha: 0.05,
+          free: true,
+          freeMode: 'flagged',
+          estimator: 'ML',
+          missing: 'casewise',
+          ...p,
+        }),
+      );
+    const flagged = await run({});
+    const sequential = await run({ freeMode: 'sequential' });
+    const one = await run({ factors: [agora] });
+    expect(flagged.items).toHaveLength(6);
+    expect(one.items).toHaveLength(3);
+    expect(one.effects.map((e) => e.factor)).toEqual(['agora']);
+    expect(flagged.effects.map((e) => e.factor)).toEqual(['social', 'agora']);
+    // at once: a1, a2 and a3 (each LR test significant); one at a time: a3, after which the others are not
+    expect(flagged.final!.freed).toEqual(['a1', 'a2', 'a3']);
+    expect(sequential.final!.freed).toEqual(['a3']);
+    expect(sequential.final!.fit.df - flagged.final!.fit.df).toBe(2);
+    expect(sequential.final!.steps.map((x) => x.item)).toEqual(['a3']);
   }, 1_200_000);
 
   it('alignment: method (Mplus or sirt), FIXED or FREE, the reference group, the weights and the tolerances', async () => {

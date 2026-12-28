@@ -880,7 +880,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/guidedInvariance::binary items'],
     note: 'The scalar model against lavaan’s own categorical group.equal (thresholds, loadings and intercepts equal; scale factors 1). Wu & Estabrook (2016) illustrate with an unpublished simulated sample (checked 2026-12-25).',
   },
-  mimicdif: ft('rengine/invariance::DIF by MIMIC'),
+  mimicdif: ft(
+    'rengine/invariance::DIF by MIMIC',
+    'rengine/brown2015mimic::Brown (2015), Table 7.18',
+  ),
   irt: {},
   'irt:rasch': {
     title: 'Rasch',
