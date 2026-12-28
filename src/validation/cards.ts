@@ -1815,7 +1815,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
-  nca: { examples: ['nca-example'], features: ['rengine/nca'] },
+  nca: { examples: ['nca-example'], features: ['rengine/nca', 'rengine/vanDerValk2016'] },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },

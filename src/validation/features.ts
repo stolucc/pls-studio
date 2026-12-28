@@ -1147,6 +1147,25 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/vanDerValk2016': {
+    title:
+      'Van der Valk et al. (2016), Table 3: CE-FDH and CR-FDH effect sizes and accuracies of three necessary conditions for innovation, and Dul et al. (2020): the approximate permutation test of goodwill trust, on the NCA package’s nca.example2',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'van der Valk, W., Sumo, R., Dul, J., & Schroeder, R. G. (2016). When are contracts and trust necessary for innovation in buyer-supplier relationships? Journal of Purchasing and Supply Management, 22, 266–277: Tables 2 and 3',
+        url: 'https://dx.doi.org/10.1016/j.pursup.2016.06.005',
+      },
+      {
+        label:
+          'Dul, J., van der Laan, E., & Kuik, R. (2020). A statistical significance test for necessary condition analysis. Organizational Research Methods, 23(2), 385–395: the example on pp. 388–389',
+        url: 'https://dx.doi.org/10.1177/1094428118795272',
+      },
+    ],
+  },
   'rengine/laiDmacs': {
     title:
       'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',

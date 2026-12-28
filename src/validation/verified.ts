@@ -2516,6 +2516,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Box edges: Tukey’s hinges (the default, R’s boxplot()), type-7 quartiles (ggplot2) or quartiles at (n + 1)p, type 6 (Minitab, SPSS’s percentiles, Kline 2011).',
   },
+  nca: {
+    verified: [
+      {
+        citation:
+          'van der Valk, Sumo, Dul & Schroeder (2016), Journal of Purchasing and Supply Management 22, Table 3 (48 buyer-supplier relations, the NCA package’s nca.example2): CE-FDH effect sizes .24, .31 and .32 and CR-FDH accuracies 96%, 92% and 94% for contractual detail, goodwill trust and competence trust, CR-FDH d .19 and .26 for the first two (competence trust .208 for the printed .22: the package data round the scores to two decimals); Dul, van der Laan & Kuik (2020), Organizational Research Methods 23(2), pp. 388–389: goodwill trust d .31 with the permutation p within Monte Carlo error of the printed .0017 (10,000 permutations) (added 2026-12-29)',
+        test: 'src/rengine/vanDerValk2016.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {
