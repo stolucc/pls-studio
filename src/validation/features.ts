@@ -1147,6 +1147,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/kline2011pairwise': {
+    title:
+      'Kline (2011), Table 3.3: pairwise-deletion covariances of an incomplete data set (the answer to exercise 4 of chapter 3) and the refusal of the matrix that is not positive definite',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Kline, R. B. (2011). Principles and Practice of Structural Equation Modeling (3rd ed.). Guilford Press, chapter 3, Table 3.3 and the suggested answer to exercise 4 (p. 370)',
+        url: 'https://www.guilford.com/books/Principles-and-Practice-of-Structural-Equation-Modeling/Rex-Kline/9781462523344',
+      },
+    ],
+  },
   'rengine/twente2026cca': {
     title:
       'Confirmatory composite analysis (Henseler–Ogasawara specification): the University of Twente lavaan tutorial, IT flexibility, N = 100',

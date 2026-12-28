@@ -2365,6 +2365,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:missing:pairwise': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 3.3 and the answer to exercise 4 (p. 370): the pairwise covariances of X and Y (86.400, −26.333, 10.000) and of X and W (86.400, 15.900, 5.200), as lavaan’s pairwise ML gives them times N/(N − 1), and the three-variable matrix refused as not positive definite, as Kline says',
+        test: 'src/rengine/kline2011pairwise.webr.test.ts',
+      },
+    ],
+  },
   'roc:ci:bootstrap': {
     verified: [
       {

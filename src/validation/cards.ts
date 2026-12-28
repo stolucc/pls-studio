@@ -2313,7 +2313,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:missing:pairwise': {
     title: 'Missing values: pairwise deletion',
-    features: ['rengine/missingTwoStage::pairwise'],
+    features: ['rengine/missingTwoStage::pairwise', 'rengine/kline2011pairwise'],
   },
   'model:missing:twostage': {
     title: 'Missing values: two-stage',
