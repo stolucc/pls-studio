@@ -2525,6 +2525,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:compare:venkatraman': {
+    verified: [
+      {
+        citation:
+          'Venkatraman & Begg (1996), Biometrika 83(4), Example 4.1 and Table 4 (72 skin lesions, clinical against dermoscopic score, paired): statistic E = 64 exactly, and the permutation P within Monte Carlo error of the printed 0.88 from 1000 permutations (the paper counts permuted statistics above E, pROC those at or above it: 0.884 and 0.903 in 20,000 permutations) (added 2026-12-29)',
+        test: 'src/rengine/venkatraman1996.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

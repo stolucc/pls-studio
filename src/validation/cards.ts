@@ -1237,11 +1237,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:compare:venkatraman': {
     title: 'Comparison by Venkatraman’s permutation test of the whole curves',
-    features: ['rengine/roc::bootstrap test of two partial AUCs'],
+    features: ['rengine/roc::bootstrap test of two partial AUCs', 'rengine/venkatraman1996'],
     note:
-      'Not yet independently verified: equals pROC’s roc.test(method = "venkatraman") with the same seed, paired and unpaired. ' +
-      'Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives 0.012 with 500 permutations and 0.018 ' +
-      'with 2,000.',
+      'Paired: Venkatraman & Begg (1996), Example 4.1, E exact and P within Monte Carlo error. The paper’s P (0.88) counts ' +
+      'only permuted statistics above E; pROC also counts ties with E (0.903), the usual convention. Example 4.2 permutes ' +
+      'raw scores at eleven chosen ranks, which pROC does not offer. Unpaired: equals pROC with the same seed; Venkatraman ' +
+      '(2000) is needed for a published check. Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives ' +
+      '0.012 with 500 permutations and 0.018 with 2,000.',
   },
   'roc:pauc': {
     title: 'Partial AUC',

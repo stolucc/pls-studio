@@ -1147,6 +1147,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/venkatraman1996': {
+    title:
+      'Venkatraman & Begg (1996), Example 4.1: the permutation test comparing two paired ROC curves (clinical and dermoscopic scores of 72 skin lesions)',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Venkatraman, E. S., & Begg, C. B. (1996). A distribution-free procedure for comparing receiver operating characteristic curves from a paired experiment. Biometrika, 83(4), 835–848: Example 4.1 and Table 4',
+        url: 'https://dx.doi.org/10.1093/biomet/83.4.835',
+      },
+    ],
+  },
   'rengine/vanDerValk2016': {
     title:
       'Van der Valk et al. (2016), Table 3: CE-FDH and CR-FDH effect sizes and accuracies of three necessary conditions for innovation, and Dul et al. (2020): the approximate permutation test of goodwill trust, on the NCA package’s nca.example2',
