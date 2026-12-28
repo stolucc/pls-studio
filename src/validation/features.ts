@@ -1079,6 +1079,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/sanchez2013': {
+    title:
+      'Sanchez (2013), PLS Path Modeling with R, chapter 9: REBUS-PLS with three classes on plspm’s futbol data, as printed',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['plspm'],
+    sources: [
+      {
+        label:
+          'Sanchez, G. (2013). PLS Path Modeling with R. Trowchez Editions (CC BY-NC-SA 3.0), chapter 9',
+        url: 'https://www.gastonsanchez.com/PLS_Path_Modeling_with_R.pdf',
+      },
+    ],
+  },
   'rengine/wang2014': {
     title:
       'Wang, Merkle & Zeileis (2014): score-based tests of measurement invariance of the GQ-6 loadings along age group (LMuo, DM, CvM, maxLM, WDMo, maxLMo), as printed',

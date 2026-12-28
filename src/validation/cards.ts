@@ -1601,7 +1601,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Nonlinear paths against lm() on seminr’s scores (scripts/validation/nonlinear_paths.R); Kock’s causality indices by hand.',
   },
   minsample: ex('seminr-corprep-minsample'),
-  rebus: { features: ['rengine/segment::REBUS'] },
+  rebus: { features: ['rengine/segment::REBUS', 'rengine/sanchez2013::REBUS-PLS'] },
   pathmox: ft('rengine/pathmox'),
   fimix: {
     features: ['rengine/fimix', 'rengine/published::one-segment FIMIX-PLS'],

@@ -3976,7 +3976,16 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
   },
-  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores; score-based tests
+  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores; score-based tests; REBUS
+  rebus: {
+    verified: [
+      {
+        citation:
+          'Sanchez (2013), PLS Path Modeling with R, ch. 9, pp. 190–191: REBUS-PLS with three classes on the futbol data (plspm), the Group Quality Index, class sizes, path coefficients, loadings, R² and GoF of each class (added 2026-12-28)',
+        test: 'src/rengine/sanchez2013.webr.test.ts',
+      },
+    ],
+  },
   scoretest: {
     verified: [
       {
