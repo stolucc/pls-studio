@@ -221,19 +221,30 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
     "# Robust standard errors (MLR, MLM, WLSMV, ULS, ...): the LM statistics robust (lavTestScore's score.robust),",
     "# as the Wald tests are through the fit's robust vcov()",
     "robust <- !lavInspect(fit, \"options\")$se %in% c(\"standard\", \"none\")",
+    "# Under the Wishart likelihood (chi-square = (N - 1) F, as EQS and LISREL) lavaan's Wald tests are on N - 1",
+    "# but its score tests stay on N: the LM statistics are put on N - 1 too, as EQS's LM test",
+    "lm_scale <- if (identical(lavInspect(fit, \"options\")$likelihood, \"wishart\")) (lavInspect(fit, \"ntotal\") - 1) / lavInspect(fit, \"ntotal\") else 1",
     if (length(lm_ops)) {
       c(
         "# ---- Multivariate Lagrange multiplier test, forward stepwise (EQS) ----",
         "# The multivariate score statistic of freeing a set of parameters",
         "score_x2 <- function(set) {",
         "  t <- lavTestScore(fit, add = paste(set, collapse = \"\\n\"), univariate = FALSE)$test",
-        "  t$X2[match(if (robust) \"score.robust\" else \"score\", t$test)]",
+        "  lm_scale * t$X2[match(if (robust) \"score.robust\" else \"score\", t$test)]",
         "}",
         "# Candidates: the fixed-at-zero parameters of the chosen kinds, by their univariate statistic (modification index)",
         "mi <- modindices(fit, sort. = FALSE)",
+        "mi$mi <- lm_scale * mi$mi",
         sprintf("mi <- mi[mi$op %%in%% %s & (mi$op != \"~~\" | mi$lhs != mi$rhs) & is.finite(mi$mi), ]", ps_q(lm_ops)),
         sprintf("mi <- head(mi[order(-mi$mi), ], %d)", maxc),
         "candidates <- paste(mi$lhs, mi$op, mi$rhs)",
+        "# EQS's ordered univariate statistics: each candidate's own LM statistic (robust: its robust score test), its p,",
+        "# Hancock's (1999) p (on the model's df, a Scheffe-type guard against the search), and the expected change",
+        "uni <- if (robust) vapply(candidates, score_x2, 0) else mi$mi",
+        "lm_univariate <- data.frame(parameter = candidates, lhs = mi$lhs, op = mi$op, rhs = mi$rhs, chisq = unname(uni),",
+        "  p = pchisq(uni, 1, lower.tail = FALSE), hancock_p = pchisq(uni, fitMeasures(fit, \"df\"), lower.tail = FALSE),",
+        "  epc = mi$epc, sepc = mi$sepc.all, row.names = NULL)",
+        "lm_univariate <- lm_univariate[order(-lm_univariate$chisq), ]",
         "lm_steps <- data.frame()",
         "added <- character(0); x2_prev <- 0",
         "while (length(added) < length(candidates)) {",
@@ -245,7 +256,7 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
         "  j <- match(rest[k], candidates)",
         "  lm_steps <- rbind(lm_steps, data.frame(parameter = rest[k], lhs = mi$lhs[j], op = mi$op[j], rhs = mi$rhs[j], chisq = x2[k], df = length(added),",
         "    p = pchisq(x2[k], length(added), lower.tail = FALSE), increment = inc, increment_p = pchisq(inc, 1, lower.tail = FALSE),",
-        "    univariate = if (robust) score_x2(rest[k]) else mi$mi[j], epc = mi$epc[j], row.names = NULL))",
+        "    univariate = uni[[j]], epc = mi$epc[j], row.names = NULL))",
         "}"
       )
     },
@@ -311,7 +322,22 @@ ps_cb_lmwald <- function(req_json, export = FALSE) {
     }
   }
   ps_json(list(
-    lm = if (length(lm_ops)) list(candidates = length(env$candidates), steps = rows(env$lm_steps, function(d, i) list(epc = d$epc[i]))) else NULL,
+    lm = if (length(lm_ops)) {
+      u <- env$lm_univariate
+      list(
+        candidates = length(env$candidates),
+        steps = rows(env$lm_steps, function(d, i) list(epc = d$epc[i])),
+        univariate = lapply(seq_len(nrow(u)), function(i) {
+          list(
+            label = label(u$lhs[i], u$op[i], u$rhs[i]), kind = kind(u$op[i]), lavaan = u$parameter[i],
+            chisq = u$chisq[i], p = u$p[i], hancockP = u$hancock_p[i], epc = u$epc[i], sepc = u$sepc[i]
+          )
+        })
+      )
+    } else {
+      NULL
+    },
+    nMinus1 = isTRUE(env$lm_scale != 1),
     wald = if (length(wald_ops)) list(candidates = nrow(env$free), steps = rows(env$wald_steps, function(d, i) list(est = d$est[i]))) else NULL,
     chisq = unname(fitMeasures(env$fit, "chisq")),
     df = unname(fitMeasures(env$fit, "df")),

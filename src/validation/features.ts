@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/raykov2006lm': {
+    title:
+      'Raykov & Marcoulides (2006), ch. 4: EQS’s univariate Lagrange multiplier table (χ², parameter and standardised change, Hancock’s p) on N − 1',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Raykov, T., & Marcoulides, G. A. (2006). A First Course in Structural Equation Modeling (2nd ed.). Lawrence Erlbaum: ch. 4, the EQS output of the ability, motivation and aspiration CFA',
+        url: 'https://dx.doi.org/10.4324/9780203930687',
+      },
+    ],
+  },
   'rengine/arbuckle2014amos': {
     title:
       'Arbuckle (2014), Amos 23 User’s Guide, Example 6: Model B, critical ratios for differences and Amos’s standard errors',

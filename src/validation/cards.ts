@@ -1498,7 +1498,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
     ],
   },
-  lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
+  lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward', 'rengine/raykov2006lm'),
   regsem: {
     examples: ['lslx-hs-sfa'],
     features: ['rengine/search::lslx'],

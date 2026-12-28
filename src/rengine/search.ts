@@ -123,8 +123,21 @@ export interface LmWaldStep {
   epc?: number | null;
   est?: number | null;
 }
+/** One candidate's own LM statistic, as EQS orders them: p on 1 df, Hancock's (1999) p on the model's df, and the expected change. */
+export interface LmUnivariate {
+  label: string;
+  kind: 'loading' | 'path' | 'covariance';
+  lavaan: string;
+  chisq: number;
+  p: number;
+  hancockP: number;
+  epc: number | null;
+  sepc: number | null;
+}
 export interface LmWaldRaw {
-  lm: { candidates: number; steps: LmWaldStep[] } | null;
+  lm: { candidates: number; steps: LmWaldStep[]; univariate: LmUnivariate[] } | null;
+  /** The LM statistics on N − 1 (the Wishart likelihood, as the χ² and the Wald tests). */
+  nMinus1: boolean;
   wald: { candidates: number; steps: LmWaldStep[] } | null;
   chisq: number | null;
   df: number | null;
@@ -153,10 +166,28 @@ const stepsOf = (v: unknown): LmWaldStep[] =>
     ...('epc' in s ? { epc: rNum(s.epc) } : {}),
     ...('est' in s ? { est: rNum(s.est) } : {}),
   }));
+const univariateOf = (v: unknown): LmUnivariate[] =>
+  rList<Record<string, unknown>>(v).map((s) => ({
+    label: String(s.label),
+    kind: s.kind as LmUnivariate['kind'],
+    lavaan: String(s.lavaan),
+    chisq: rNum(s.chisq) ?? NaN,
+    p: rNum(s.p) ?? NaN,
+    hancockP: rNum(s.hancockP) ?? NaN,
+    epc: rNum(s.epc),
+    sepc: rNum(s.sepc),
+  }));
 export async function lmWaldR(c: CbCall, o: LmWaldRequest): Promise<LmWaldRaw> {
   const r = await rCall<Record<string, any>>('ps_cb_lmwald', cbCallRequest(c, o), 'lavaan');
   return {
-    lm: r.lm ? { candidates: rNum(r.lm.candidates) ?? 0, steps: stepsOf(r.lm.steps) } : null,
+    lm: r.lm
+      ? {
+          candidates: rNum(r.lm.candidates) ?? 0,
+          steps: stepsOf(r.lm.steps),
+          univariate: univariateOf(r.lm.univariate),
+        }
+      : null,
+    nMinus1: r.nMinus1 === true,
     wald: r.wald
       ? { candidates: rNum(r.wald.candidates) ?? 0, steps: stepsOf(r.wald.steps) }
       : null,
