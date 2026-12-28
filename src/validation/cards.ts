@@ -1598,7 +1598,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['seminr-corprep-cta'],
     features: ['rengine/cta', 'rengine/published::reproduces SmartPLS’s tetrad values'],
   },
-  cca: ft('rengine/plsx::confirmatory composite'),
+  cca: ft(
+    'rengine/plsx::confirmatory composite',
+    'rengine/henseler2021cca::confirmatory composite',
+  ),
   nonlinear: {
     features: ['engine/nonlinear'],
     note: 'Nonlinear paths against lm() on seminr’s scores (scripts/validation/nonlinear_paths.R); Kock’s causality indices by hand.',
@@ -1918,6 +1921,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:plsApproach:unit': {
     title: 'Unit weights (sum scores)',
     features: ['rengine/plsx::GSCA', 'rengine/pls::sum-score'],
+  },
+  'model:plsApproach:MAXVAR': {
+    title: 'MAXVAR (generalised canonical correlation)',
+    features: ['rengine/henseler2021cca::MAXVAR'],
   },
   'model:hocApproach:two_stage': {
     title: 'Higher-order constructs: two-stage',

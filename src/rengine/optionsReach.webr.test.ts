@@ -1031,7 +1031,8 @@ describe('every card option reaches R', () => {
           estimatePlsR(full, flat, { ...base, scheme: 'centroid' }, pkg),
         ).rejects.toThrow(/seminr offers the path and factor weighting schemes only/);
       else flips.push({ scheme: 'centroid' });
-      if (pkg === 'cSEM') flips.push({ approach: 'GSCA' }, { approach: 'unit' });
+      if (pkg === 'cSEM')
+        flips.push({ approach: 'GSCA' }, { approach: 'unit' }, { approach: 'MAXVAR' });
       // PLSc corrects common factors only: on the composites it rightly changes nothing, so it is flipped on the
       // same model with its multi-item constructs declared as common factors
       const factors = {

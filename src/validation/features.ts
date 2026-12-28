@@ -1618,6 +1618,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/henseler2021cca': {
+    title:
+      'Henseler (2021), ch. 8: confirmatory composite analysis of IT infrastructure flexibility (ADANCO Mode A weights; cSEM MAXVAR)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Henseler, J. (2021). Composite-Based Structural Equation Modeling: Analyzing Latent and Emergent Variables. Guilford: ch. 8 tutorial, Table 8.5 and section 8.6.2 (pp. 192-201)',
+      },
+    ],
+  },
   'examples/henseler2021': {
     title:
       'Henseler (2021), ch. 7: Bergami & Bagozzi (2000) by consistent PLS as ADANCO 2.3.1 reports it (built-in, cSEM, seminr)',

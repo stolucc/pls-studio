@@ -374,7 +374,7 @@ export interface PlsOptions {
   /** Multiple imputation (missing = 'mi', R engine): number of imputed data sets, seed and the setting's method (PLS uses mice: R/pls.R). */
   mi?: { m: number; seed: number; method?: 'mice' | 'amelia' | 'micenorm' | 'joint' };
   /** Weighting approach (cSEM): PLS path modeling, or generalized structured component analysis (GSCA; Hwang & Takane 2004). */
-  approach?: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit';
+  approach?: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit' | 'MAXVAR';
   /** Second-order constructs: (disjoint) two-stage, embedded two-stage (cSEM "mixed") or repeated indicators. */
   hocApproach?: 'two_stage' | 'embedded' | 'repeated';
   /**
@@ -514,7 +514,7 @@ export interface PlsResult {
   /** Gaussian copula terms, with the index of their construct and the Cramér–von Mises normality test of the predictor's scores. */
   copulas?: (CopulaSpec & { construct: number; normality: { statistic: number; p: number } })[];
   /** cSEM's weighting approach: PLS-PM (each construct's mode) or GSCA, PCA, unit (sum scores) for every construct. */
-  approach?: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit';
+  approach?: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit' | 'MAXVAR';
   /** With second-order constructs: how they were estimated. */
   hocApproach?: 'two_stage' | 'embedded' | 'repeated';
   /** fSquare[from][to]; null where no path. Its definition: definitions.fSquare. */

@@ -3725,6 +3725,24 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  'model:plsApproach:MAXVAR': {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 8 tutorial: confirmatory composite analysis of the IT infrastructure flexibility data (ITFlex), the ADANCO weights of Table 8.5 and cSEM’s MAXVAR weights, loadings and test statistics (dG .2762, SRMR .0651, dL .5763) (added 2026-12-28)',
+        test: 'src/rengine/henseler2021cca.webr.test.ts',
+      },
+    ],
+  },
+  cca: {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 8 tutorial: confirmatory composite analysis of the IT infrastructure flexibility data (ITFlex), the ADANCO weights of Table 8.5 and cSEM’s MAXVAR weights, loadings and test statistics (dG .2762, SRMR .0651, dL .5763) (added 2026-12-28)',
+        test: 'src/rengine/henseler2021cca.webr.test.ts',
+      },
+    ],
+  },
   'model:plsApproach:GSCA': {
     verified: [
       {

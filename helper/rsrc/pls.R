@@ -66,7 +66,7 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   body <- character(0)
 
   approach <- o$approach %||% "PLS-PM"
-  if (!approach %in% c("PLS-PM", "GSCA", "PCA", "unit")) {
+  if (!approach %in% c("PLS-PM", "GSCA", "PCA", "unit", "MAXVAR")) {
     stop("Invalid weighting approach in the request.")
   }
   gsca <- approach != "PLS-PM" # (any approach other than PLS path modeling: cSEM's .approach_weights)
@@ -240,7 +240,8 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
         c(
           GSCA = "# Generalized structured component analysis (GSCA; Hwang & Takane 2004) instead of PLS path modeling.",
           PCA = "# Weights: the first principal component of each block (PCA) instead of PLS path modeling.",
-          unit = "# Unit weights: each construct is the (standardised) sum of its indicators (sum scores) instead of PLS path modeling."
+          unit = "# Unit weights: each construct is the (standardised) sum of its indicators (sum scores) instead of PLS path modeling.",
+          MAXVAR = "# Weights by Kettenring's (1971) MAXVAR (generalised canonical correlation, as Schuberth, Henseler & Dijkstra 2018 for CCA): they ignore the structural model."
         )[[approach]]
       },
       if (two && hoc_approach == "two_stage") {

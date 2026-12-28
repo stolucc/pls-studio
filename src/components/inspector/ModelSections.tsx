@@ -463,6 +463,11 @@ export function EngineChoice({ where }: { where: string }) {
                   'Sum scores',
                   'Sum-score regression: each construct is the (standardised) sum of its indicators, then regressions among them',
                 ],
+                [
+                  'MAXVAR',
+                  'MAXVAR',
+                  'Kettenring (1971) MAXVAR: weights from the generalised canonical correlation of all blocks, ignoring the structural model; Schuberth, Henseler & Dijkstra (2018) use it for confirmatory composite analysis',
+                ],
               ] as const
             ).map(([id, l, tip]) => (
               <button

@@ -131,7 +131,7 @@ export interface Settings {
   /** R package for PLS-SEM when engine is 'r'. */
   plsPackage: 'cSEM' | 'seminr';
   /** Weighting approach with cSEM: PLS path modeling or GSCA. */
-  plsApproach: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit';
+  plsApproach: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit' | 'MAXVAR';
   /**
    * PLS-SEM second-order constructs: the (disjoint) two-stage approach (cSEM "2stage", seminr two_stage),
    * the embedded two-stage approach (cSEM "mixed": repeated indicators in stage 1), or repeated
@@ -2533,7 +2533,7 @@ export const CB_ESTIMATORS = [
   '2SLS',
   'RML',
 ] as const;
-export const PLS_APPROACHES = ['PLS-PM', 'GSCA', 'PCA', 'unit'] as const;
+export const PLS_APPROACHES = ['PLS-PM', 'GSCA', 'PCA', 'unit', 'MAXVAR'] as const;
 export const HOC_APPROACHES = ['two_stage', 'embedded', 'repeated'] as const;
 export const MISSING_TREATMENTS = [
   'mean',

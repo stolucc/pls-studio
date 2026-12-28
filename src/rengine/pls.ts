@@ -26,7 +26,7 @@ export interface PlsRequest {
     consistent: boolean;
     tolerance: number;
     maxIter: number;
-    approach: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit';
+    approach: 'PLS-PM' | 'GSCA' | 'PCA' | 'unit' | 'MAXVAR';
     hocApproach: 'two_stage' | 'embedded' | 'repeated';
     /** d_G's logarithm (PlsOptions.dG) */
     dG: 'ln' | 'log10';
@@ -147,7 +147,9 @@ export function parsePlsOutput(raw: Record<string, any>): PlsResultR {
     consistent: !!raw.consistent,
     types: rStrings(raw.types) as PlsResult['types'],
     moderations: objects(raw.moderations),
-    ...(['PLS-PM', 'GSCA', 'PCA', 'unit'].includes(raw.approach) ? { approach: raw.approach } : {}),
+    ...(['PLS-PM', 'GSCA', 'PCA', 'unit', 'MAXVAR'].includes(raw.approach)
+      ? { approach: raw.approach }
+      : {}),
     ...(['two_stage', 'embedded', 'repeated'].includes(raw.hocApproach)
       ? { hocApproach: raw.hocApproach }
       : {}),
