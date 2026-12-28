@@ -784,7 +784,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Byrne (2012, ch. 12): the printed Mplus MUML output, the book’s own data (examples/cards/muml); a saturated between level against the within model fitted to the pooled within-cluster matrix alone.',
   },
   cmb: {},
-  'cmb:harman': { title: 'Harman’s single-factor test', examples: ['seminr-corprep-cmb'] },
+  'cmb:harman': {
+    title: 'Harman’s single-factor test',
+    examples: ['seminr-corprep-cmb'],
+    features: ['rengine/tabachnickFactor::Harman'],
+  },
   'cmb:vif': {
     title: 'Full-collinearity VIFs (Kock)',
     examples: ['seminr-corprep-cmb'],
@@ -1556,7 +1560,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/mcneishManapat2024'],
     note: 'As hier1HB: large models and samples run in desktop R.',
   },
-  'dynamicfit:exactFit': { title: 'exactFit', examples: ['dynamic-hs-exactfit'] },
+  'dynamicfit:exactFit': {
+    title: 'exactFit',
+    examples: ['dynamic-hs-exactfit'],
+    note:
+      'No published worked example: the dynamic package documents exactFit with the Holzinger–Swineford ' +
+      'model and a manual model only, printing no cutoffs (searched 2026-12-28).',
+  },
   'dynamicfit:equivTest': {
     title: 'equivTest',
     examples: ['dynamic-hs-equivtest'],
@@ -2313,6 +2323,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:missing:robusttwostage': {
     title: 'Missing values: robust two-stage',
     features: ['rengine/missingTwoStage::robusttwostage'],
+    note:
+      'Not ticked. Yuan & Zhang (2012), Table 1, “2-stage NML” (open/closed-book data, Algebra as an auxiliary ' +
+      'variable, sandwich SEs): the estimates reproduce to three decimals (τ 39.187, 46.660; λ21 1.290; λ42 .882), ' +
+      'but the printed SEs came from EQS 6.1 and are smaller than lavaan’s robust two-stage and rsem’s with ' +
+      'varphi = 0, which agree with each other (λ21 .046 and λ42 .026 printed, .056 and .052 here; TRML 1.361 ' +
+      'printed, 1.381 lavaan, 1.348 rsem). Checked 2026-12-28.',
   },
   'model:interaction:product': {
     title: 'Latent interactions: product indicators',
@@ -2431,6 +2447,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:cbsem:scores': {
     title: 'Factor scores and plausible values',
     features: ['rengine/scores'],
+    note:
+      'Grice (2001) prints factor score coefficients and determinacy for WISC-III scores of 215 children, but ' +
+      'not their correlation matrix; it is in Grice, Krohn & Logerquist (1999), on the download list ' +
+      '(checked 2026-12-28).',
   },
   'model:cbsem:proxies': {
     title:

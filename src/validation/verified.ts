@@ -2356,6 +2356,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Q-profile (default), profile likelihood, Satterthwaite, or Sidik & Jonkman’s for their estimator.',
   },
+  'cmb:harman': {
+    verified: [
+      {
+        citation:
+          'Tabachnick & Fidell (2013), Using Multivariate Statistics (6th ed.), Table 13.12 (SAS FACTOR, principal components of the 44 Bem Sex Role Inventory items of 340 women): the first unrotated component, eigenvalue 8.13953452, carries .1850 of the total variance, as the card’s Harman test gives it; the next four eigenvalues and their proportions too',
+        test: 'src/rengine/tabachnickFactor.webr.test.ts',
+      },
+    ],
+  },
   'roc:ci:bootstrap': {
     verified: [
       {

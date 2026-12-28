@@ -1835,7 +1835,7 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   },
   'rengine/tabachnickFactor': {
     title:
-      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
+      'Tabachnick & Fidell (2013), chapter 13: principal factors with varimax and promax, iterated and rotated as SAS and SPSS, against the SAS FACTOR output: the 44 Bem Sex Role Inventory items (and Harman’s single-factor test on them, Table 13.12) and the small-sample example of four variables; Wolff & Preising (2005): SPSS principal axis with promax and the Schmid–Leiman solution of nine items',
     method: 'Measurement',
     level: 'published',
     packages: ['psych'],
