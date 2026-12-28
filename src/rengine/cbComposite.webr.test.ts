@@ -216,6 +216,71 @@ describe('composites in CB-SEM (lavaan)', () => {
     600_000,
   );
 
+  // Confirmatory composite analysis, the University of Twente's lavaan tutorial for the Henseler-Ogasawara
+  // specification (Schuberth, 2023, Psychological Methods 28(4); https://www.utwente.nl/en/et/dpm/chair/pmr/CCA/
+  // tutorialfiles/ccatutoriallavaan.html, printed with lavaan 0.6-20): four emergent variables of four items each
+  // (IT-Flex.xlsx, N = 100). The app's composites (lavaan <~) are another specification of the same model, so the fit
+  // and every scale-free number must equal the tutorial's: χ²(78) = 130.326, the correlations between the composites
+  // (Std.all of their covariances) and ITCOMP's standardised weights (w1std ... w4std). The data have no licence
+  // stated, so they are kept in .cache.
+  const ITFLEX = join(DATA_CACHE, 'twente2026', 'it_flex.csv');
+  it.skipIf(!existsSync(ITFLEX))(
+    'Twente CCA tutorial (IT flexibility): χ²(78) 130.326, composite correlations and weights as printed',
+    async () => {
+      const lines = readFileSync(ITFLEX, 'utf8').trim().split('\n');
+      const names = lines[0].split(',').map((x) => x.replace(/"/g, ''));
+      const rows = lines.slice(1).map((l) => l.split(',').map(Number));
+      const data: Dataset = {
+        names,
+        cols: names.map((_, j) => Float64Array.from(rows, (r) => r[j])),
+      };
+      const blocks = ['ITCOMP', 'ITCONN', 'MOD', 'ITPSF'];
+      const cca: ModelState = {
+        constructs: blocks.map((b) =>
+          C(
+            b,
+            [1, 2, 3, 4].map((i) => `${b}${i}`),
+            'composite',
+          ),
+        ),
+        paths: [],
+        moderations: [],
+        // (every pair of composites covaries, as in the tutorial's model)
+        correlations: blocks.flatMap((a, i) =>
+          blocks.slice(i + 1).map((b) => ({ id: `${a}-${b}`, kind: 'construct' as const, a, b })),
+        ),
+      };
+      const r = await estimateCbLavaan(data, toSpec(cca), 'casewise', 'ML');
+      expect(r.fit.chisq).toBeCloseTo(130.326, 3);
+      expect(r.fit.df).toBe(78);
+      const corr = (a: string, b: string) =>
+        r.estimates.find(
+          (e) => e.op === '~~' && ((e.lhs === a && e.rhs === b) || (e.lhs === b && e.rhs === a)),
+        )!.std!;
+      const printed: [string, string, number][] = [
+        ['ITCOMP', 'ITCONN', 0.635],
+        ['ITCOMP', 'MOD', 0.591],
+        ['ITCOMP', 'ITPSF', 0.39],
+        ['ITCONN', 'MOD', 0.592],
+        ['ITCONN', 'ITPSF', 0.496],
+        ['MOD', 'ITPSF', 0.593],
+      ];
+      for (const [a, b, v] of printed) expect(Math.abs(corr(a, b) - v)).toBeLessThan(0.0006);
+      // The standardised weights (w1std ... w4std; printed to three decimals).
+      const weights: [string, number][] = [
+        ['ITCOMP1', 0.241],
+        ['ITCOMP2', 0.019],
+        ['ITCOMP3', 0.752],
+        ['ITCOMP4', 0.193],
+      ];
+      for (const [x, v] of weights) {
+        const w = r.estimates.find((e) => e.op === '<~' && e.lhs === 'ITCOMP' && e.rhs === x)!;
+        expect(Math.abs(w.std! - v)).toBeLessThan(0.0011);
+      }
+    },
+    600_000,
+  );
+
   it('refuses composites in multiple-group models (R-side guard)', async () => {
     const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
       'ps_dataset',
