@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFigureInput } from './figure/build';
 import { renderFigureSvg } from './figure/render';
 import { DEFAULT_FIGURE_STYLE } from './figure/style';
-import { constructGeometry, pathSegment } from './geometry';
+import { constructGeometry, LABEL_CLEARANCE, pathSegment } from './geometry';
 import type { Construct, ModelState } from './model/project';
 import { circlesFor, placeModel } from './placement';
 import { emptyModel, selectPlacedModel, useStore } from './store';
@@ -49,6 +49,45 @@ describe('placing a model', () => {
     expect(constructGeometry(p.constructs[0]).indicators.map((b) => b.name)).toEqual(['c']);
     expect(constructGeometry(p.constructs[0]).rx).toBe(36);
     expect(constructGeometry(placeModel(m, false).constructs[0]).rx).toBeGreaterThan(36);
+  });
+
+  it('lengthens the loading arrows beside a factor just enough for the formulas drawn on them', () => {
+    const f: Construct = {
+      id: 'g',
+      name: 'Growth',
+      type: 'factor',
+      mode: 'A',
+      indicators: ['y1', 'y2', 'y3', 'y4'],
+      loadingLabels: { y1: 'L1', y2: 'L2', y3: 'L3', y4: 'L4' },
+      scaling: 'variance',
+      x: 0,
+      y: 0,
+      side: 'left',
+    };
+    const m: ModelState = {
+      constructs: [f],
+      paths: [],
+      moderations: [],
+      inequalities: 'L1 == exp(r)\nL2 == exp(2*r)\nL3 == exp(3*r)\nL4 == exp(4*r)',
+    };
+    const placed = placeModel(m, false);
+    expect(placed.constructs[0].labelSpace).toBe(53);
+    const shortest = (c: Parameters<typeof constructGeometry>[0]) =>
+      Math.min(...constructGeometry(c).indicators.map((g) => Math.abs(g.ex - g.ax)));
+    const plain = shortest(placeModel({ ...m, inequalities: undefined }, false).constructs[0]);
+    const grown = shortest(placed.constructs[0]);
+    expect(plain).toBeLessThan(53 + LABEL_CLEARANCE);
+    // (just enough: the shortest arrow leaves the widest label its clearance, to the pixel)
+    expect(grown).toBeGreaterThanOrEqual(53 + LABEL_CLEARANCE);
+    expect(grown).toBeLessThan(53 + LABEL_CLEARANCE + 2);
+    // Without formulas nothing moves, and the placed object is reused while nothing changes.
+    expect(
+      placeModel({ ...m, inequalities: undefined }, false).constructs[0].labelSpace,
+    ).toBeUndefined();
+    expect(placeModel(m, false, placed).constructs[0]).toBe(placed.constructs[0]);
+    expect(
+      placeModel({ ...m, inequalities: 'L1 == exp(r)' }, false, placed).constructs[0],
+    ).not.toBe(placed.constructs[0]);
   });
 
   it('keeps the placed object of a construct whose placement is unchanged', () => {

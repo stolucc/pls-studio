@@ -209,7 +209,15 @@ export type GeomInput = Pick<Construct, 'name' | 'indicators' | 'side'> & {
   shape?: 'rectangle' | 'octagon';
   circle?: boolean;
   shown?: readonly string[];
+  /**
+   * Width (px) of the widest formula label on this construct's loadings (placement.ts). Indicators beside the
+   * construct move out until every arrow leaves that much room, so the formulas clear the shape and the arrowheads.
+   */
+  labelSpace?: number;
 };
+
+/** Clearance a label on a sideways loading arrow keeps from the arrowhead and the construct's curved edge. */
+export const LABEL_CLEARANCE = 14;
 
 export function constructGeometry(c: GeomInput, circle = c.circle ?? false): ConstructGeom {
   const type = shapeOf(c);
@@ -230,16 +238,25 @@ export function constructGeometry(c: GeomInput, circle = c.circle ?? false): Con
   if (vertical) {
     const colW = Math.max(0, ...widths);
     const total = k * BOX_H + (k - 1) * GAP;
-    shown.forEach((name, i) => {
-      const cy = -total / 2 + BOX_H / 2 + i * (BOX_H + GAP);
-      const w = widths[i];
-      const left = c.side === 'left';
-      const edge = left ? -rx - DIST : rx + DIST;
-      const x = left ? edge - colW + (colW - w) : edge;
-      const ax = left ? x + w : x;
-      const [ex, ey] = shapePoint(type, rx, ry, ax, cy);
-      indicators.push({ name, x, y: cy - BOX_H / 2, w, h: BOX_H, ax, ay: cy, ex, ey });
-    });
+    const column = (dist: number): IndicatorGeom[] =>
+      shown.map((name, i) => {
+        const cy = -total / 2 + BOX_H / 2 + i * (BOX_H + GAP);
+        const w = widths[i];
+        const left = c.side === 'left';
+        const edge = left ? -rx - dist : rx + dist;
+        const x = left ? edge - colW + (colW - w) : edge;
+        const ax = left ? x + w : x;
+        const [ex, ey] = shapePoint(type, rx, ry, ax, cy);
+        return { name, x, y: cy - BOX_H / 2, w, h: BOX_H, ax, ay: cy, ex, ey };
+      });
+    let placed = column(DIST);
+    // Formula labels: lengthen the arrows just enough that the shortest one holds the widest label.
+    if (c.labelSpace && placed.length) {
+      const shortest = Math.min(...placed.map((g) => Math.abs(g.ex - g.ax)));
+      const extra = Math.ceil(c.labelSpace + LABEL_CLEARANCE - shortest);
+      if (extra > 0) placed = column(DIST + Math.min(extra, 160));
+    }
+    indicators.push(...placed);
   } else {
     const total = widths.reduce((s, w) => s + w, 0) + (k - 1) * GAP;
     let cursor = -total / 2;
