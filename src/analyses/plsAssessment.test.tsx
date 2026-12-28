@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type ModelState } from '../model/project';
 import {
   alternativeSpec,
+  compareAlternatives,
   assessmentCard,
   blindfoldAnalysis,
   ccaAnalysis,
@@ -122,7 +123,7 @@ describe('PLS-SEM assessment cards', () => {
   });
 
   it('compare against saved paths of the same constructs', () => {
-    expect(compareAnalysis.blocked({ alternative: null }, ctx())).toContain(
+    expect(compareAnalysis.blocked({ alternative: null, others: [] }, ctx())).toContain(
       'Save the current paths',
     );
     const alt = {
@@ -132,7 +133,7 @@ describe('PLS-SEM assessment cards', () => {
       ] as [string, string][],
       savedAt: 1,
     };
-    expect(compareAnalysis.blocked({ alternative: alt }, ctx())).toBeNull();
+    expect(compareAnalysis.blocked({ alternative: alt, others: [] }, ctx())).toBeNull();
     expect(
       compareAnalysis.blocked(
         {
@@ -143,12 +144,16 @@ describe('PLS-SEM assessment cards', () => {
             ],
             savedAt: 1,
           },
+          others: [],
         },
         ctx(),
       ),
     ).toContain('still has the alternative');
     expect(
-      compareAnalysis.blocked({ alternative: { paths: [['A', 'Z']], savedAt: 1 } }, ctx()),
+      compareAnalysis.blocked(
+        { alternative: { paths: [['A', 'Z']], savedAt: 1 }, others: [] },
+        ctx(),
+      ),
     ).toContain('(Z)');
     expect(alternativeSpec({ constructs: [], paths: [{ from: 'x', to: 'y' }] }, alt).paths).toEqual(
       [
@@ -160,7 +165,54 @@ describe('PLS-SEM assessment cards', () => {
       compareAnalysis.parseOptions({
         alternative: { paths: [['A', 'B'], ['x'], 'bad'], savedAt: 'now' },
       }),
-    ).toEqual({ alternative: { paths: [['A', 'B']], savedAt: 0 } });
+    ).toEqual({ alternative: { paths: [['A', 'B']], savedAt: 0 }, others: [] });
+  });
+
+  it('compare with several alternatives: each checked, passed on in order, old saves still read', () => {
+    const one = {
+      paths: [
+        ['A', 'B'],
+        ['A', 'C'],
+      ] as [string, string][],
+      savedAt: 1,
+    };
+    const two = { paths: [['A', 'C']] as [string, string][], savedAt: 2 };
+    const o = { alternative: one, others: [two] };
+    expect(compareAlternatives(o)).toEqual([one, two]);
+    expect(compareAnalysis.blocked(o, ctx())).toBeNull();
+    // the diagram (A→B, B→C) equal to any saved alternative blocks the run
+    const same = {
+      paths: [
+        ['A', 'B'],
+        ['B', 'C'],
+      ] as [string, string][],
+      savedAt: 3,
+    };
+    expect(compareAnalysis.blocked({ alternative: one, others: [same] }, ctx())).toContain(
+      'still has the alternative',
+    );
+    // a construct the diagram no longer has, in a later alternative
+    expect(
+      compareAnalysis.blocked(
+        { alternative: one, others: [{ paths: [['A', 'Q']], savedAt: 4 }] },
+        ctx(),
+      ),
+    ).toContain('(Q)');
+    expect(compareAnalysis.summary(o)).toBe('diagram vs 2 alternatives');
+    // at most five alternatives; others without a first alternative are dropped
+    const many = Array.from({ length: 9 }, (_, k) => ({ paths: [['A', 'B']], savedAt: k }));
+    expect(compareAnalysis.parseOptions({ alternative: one, others: many })!.others).toHaveLength(
+      4,
+    );
+    expect(compareAnalysis.parseOptions({ alternative: null, others: many })).toEqual({
+      alternative: null,
+      others: [],
+    });
+    // a project saved before several alternatives existed
+    expect(compareAnalysis.parseOptions({ alternative: one })).toEqual({
+      alternative: one,
+      others: [],
+    });
   });
 
   it('group by a column outside the model with few values', () => {
@@ -266,4 +318,28 @@ it('the CCA card says when the PLSc setting does not apply', () => {
   };
   expect(hint(true)).toContain('the PLSc setting does not apply here');
   expect(hint(false)).not.toContain('PLSc');
+});
+
+it('shows one column per model, the BIC weights and one CVPAT row per alternative', () => {
+  const crit = (bic: number) => [{ criterion: 'BIC', byConstruct: { CUSA: bic } }];
+  const cv = { statistic: 1, p: 0.3, df: 10, loss: 0.5, lossAlt: 0.6 };
+  const html = renderToStaticMarkup(
+    <compareAnalysis.View
+      result={{
+        criteria: crit(-102.206),
+        criteriaAlt: crit(-93.965),
+        cvpat: cv,
+        criteriaOthers: [crit(-97.401)],
+        cvpatOthers: [cv],
+        bicWeights: [{ construct: 'CUSA', weights: [0.904, 0.015, 0.082] }],
+        warnings: [],
+        engine: { name: 'cSEM', version: '0' } as never,
+      }}
+      options={{ alternative: null, others: [] }}
+      current
+    />,
+  );
+  for (const t of ['Alternative 1', 'Alternative 2', 'BIC-based Akaike weights', '0.904', '0.082'])
+    expect(html).toContain(t);
+  expect(html.match(/Alternative 2/g)!.length).toBeGreaterThanOrEqual(3);
 });

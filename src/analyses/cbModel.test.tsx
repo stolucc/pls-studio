@@ -88,6 +88,8 @@ const ctx = (over: Partial<AnalysisCtx> = {}): AnalysisCtx => ({
   ...over,
 });
 
+const IVO = { divisor: 'ml' as const, sarganAdjust: 'none' as const };
+
 describe('CB-SEM model cards', () => {
   it('need a valid CB-SEM model; Bollen–Stine needs raw data, the others not', () => {
     expect(cbModelBlocked(ctx(), 'X')).toBeNull();
@@ -281,22 +283,22 @@ describe('CB-SEM model cards', () => {
   });
 
   it('equation-by-equation estimators: one group and level; ML, 2SLS, LIML, Fuller, JS and JSA, the equations’ instruments and Sargan tests', () => {
-    expect(iv.blocked({}, ctx())).toBeNull();
+    expect(iv.blocked(IVO, ctx())).toBeNull();
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({
           model: { ...model, multigroup: { column: 'other', invariance: 'configural', free: [] } },
         }),
       ),
     ).toMatch(/without groups/);
-    expect(iv.blocked({}, ctx({ settings: { ...settings, missing: 'mi' } }))).toMatch(
+    expect(iv.blocked(IVO, ctx({ settings: { ...settings, missing: 'mi' } }))).toMatch(
       /multiple imputation|Fix the model first/,
     );
     // (what ps_cb_iv refuses: ordinal indicators, composites)
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({
           model: { ...model, ordered: ['a1'] },
           settings: { ...settings, estimator: 'WLSMV', missing: 'casewise' },
@@ -305,7 +307,7 @@ describe('CB-SEM model cards', () => {
     ).toMatch(/shown for continuous indicators/);
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({
           model: {
             ...model,
@@ -344,6 +346,8 @@ describe('CB-SEM model cards', () => {
           jsa: e(2.25, 0.19),
         },
       ],
+      divisor: 'ml' as const,
+      sarganAdjust: 'none' as const,
       equations: [
         {
           lhs: 'a2',
@@ -354,6 +358,7 @@ describe('CB-SEM model cards', () => {
           sargan: 8.08,
           sarganDf: 1,
           sarganP: 0.0045,
+          sarganPAdj: null,
         },
         {
           lhs: 'B',
@@ -364,6 +369,7 @@ describe('CB-SEM model cards', () => {
           sargan: null,
           sarganDf: null,
           sarganP: null,
+          sarganPAdj: null,
         },
       ],
       tests: {
@@ -376,7 +382,7 @@ describe('CB-SEM model cards', () => {
       warnings: [],
       engine: null as never,
     };
-    const text = renderToStaticMarkup(<iv.View result={r} options={{}} current />).replace(
+    const text = renderToStaticMarkup(<iv.View result={r} options={IVO} current />).replace(
       /<[^>]+>/g,
       ' ',
     );
@@ -398,6 +404,35 @@ describe('CB-SEM model cards', () => {
     expect(text).toContain('b1 ← a1');
     expect(text).toContain('a3, b1');
     expect(text).toContain('Bollen 1996');
+    expect(text).toContain('N R² of the 2SLS residuals');
+    // lavaan's divisors and Holm-adjusted p-values: an extra column and the note says so
+    const holm = renderToStaticMarkup(
+      <iv.View
+        result={{
+          ...r,
+          divisor: 'unbiased',
+          sarganAdjust: 'holm',
+          equations: r.equations.map((e) => ({
+            ...e,
+            sarganPAdj: e.sarganP === null ? null : 0.009,
+          })),
+        }}
+        options={IVO}
+        current
+      />,
+    ).replace(/<[^>]+>/g, ' ');
+    expect(holm).toContain('p, Holm');
+    expect(holm).toContain('0.009');
+    expect(holm).toContain('(N − P) / N');
+    // options: defaults, old projects ({}), invalid values
+    expect(iv.defaults(ctx())).toEqual(IVO);
+    expect(iv.parseOptions({})).toEqual(IVO);
+    expect(iv.parseOptions({ divisor: 'unbiased', sarganAdjust: 'holm' })).toEqual({
+      divisor: 'unbiased',
+      sarganAdjust: 'holm',
+    });
+    expect(iv.parseOptions({ divisor: 'x', sarganAdjust: 'evil' })).toEqual(IVO);
+    expect(iv.summary({ divisor: 'unbiased', sarganAdjust: 'holm' })).toContain('Sargan p Holm');
     expect(text).toContain('0.790 (0.100)');
     expect(text).toContain('Burghgraeve, De Neve &amp; Rosseel 2021');
   });
@@ -926,6 +961,8 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
   const e = (est: number | null, se: number | null) => ({ est, se });
   const ivResult = {
     n: 75,
+    divisor: 'ml' as const,
+    sarganAdjust: 'none' as const,
     parameters: [
       {
         lhs: 'B',
@@ -949,6 +986,7 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
         sargan: 8.08,
         sarganDf: 2,
         sarganP: 0.0045,
+        sarganPAdj: null,
       },
       {
         lhs: 'a2',
@@ -959,6 +997,7 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
         sargan: null,
         sarganDf: null,
         sarganP: null,
+        sarganPAdj: null,
       },
     ],
     tests: {
@@ -974,7 +1013,7 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
 
   it('equation-by-equation estimators: the tables cell by cell', () => {
     const [est, eqs, tests] = tablesOf(
-      renderToStaticMarkup(<iv.View result={ivResult} options={{}} current />),
+      renderToStaticMarkup(<iv.View result={ivResult} options={IVO} current />),
     );
     expect(est.head).toEqual(['Parameter', 'ML', '2SLS', 'LIML', 'Fuller', 'JS', 'JSA']);
     expect(est.rows).toEqual([
@@ -1000,40 +1039,46 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
     expect(iv.sub).toContain('James-Stein');
     expect(iv.group).toBe('CB-SEM model');
     expect(iv.fitsModel).toBe(true);
-    expect(iv.defaults(ctx())).toEqual({});
-    expect(iv.parseOptions({ x: 1 })).toEqual({});
+    expect(iv.defaults(ctx())).toEqual(IVO);
+    expect(iv.parseOptions({ x: 1 })).toEqual(IVO);
     expect(iv.parseOptions('x')).toBeNull();
-    expect(iv.summary({})).toBe('ML, 2SLS, LIML, Fuller, JS, JSA');
-    expect(iv.fingerprint({}, ctx())).toBe(cbFingerprint(ctx()));
-    expect(iv.fingerprint({}, ctx())).toBeTruthy();
+    expect(iv.summary(IVO)).toBe('ML, 2SLS, LIML, Fuller, JS, JSA · divisor N');
+    expect(iv.fingerprint(IVO, ctx())).toBe(cbFingerprint(ctx()));
+    expect(iv.fingerprint(IVO, ctx())).toBeTruthy();
     const hint = renderToStaticMarkup(
-      <iv.Options options={{}} set={() => {}} ctx={ctx()} disabled={false} />,
+      <iv.Options options={IVO} set={() => {}} ctx={ctx()} disabled={false} />,
     );
+    expect(hint).toContain('N (Sargan, MIIVsem)');
+    expect(hint).toContain('Holm');
     expect(hint).toContain('The model estimated equation by equation');
     expect(hint).toContain(`estimated with ${settings.estimator} (Model settings).`);
     extras.calls = [];
-    expect(await iv.run({}, ctx(), () => {})).toBe('ivR');
-    expect(await iv.script!({}, ctx())).toBe('ivScriptR');
+    const holm = { divisor: 'unbiased' as const, sarganAdjust: 'holm' as const };
+    expect(await iv.run(holm, ctx(), () => {})).toBe('ivR');
+    expect(await iv.script!(holm, ctx())).toBe('ivScriptR');
     expect(extras.calls.map((c) => c[0])).toEqual(['ivR', 'ivScriptR']);
     expect(extras.calls[0][1]).toMatchObject({ estimator: settings.estimator });
+    // the options reach the R call
+    expect(extras.calls[0][2]).toEqual(holm);
+    expect(extras.calls[1][2]).toEqual(holm);
     // (SAM's R calls too)
     expect(await sam.run({}, ctx(), () => {})).toBe('samR');
     expect(await sam.script!({}, ctx())).toBe('samScriptR');
-    expect(iv.blocked({}, ctx({ settings: { ...settings, method: 'pls' } }))).toBe(
+    expect(iv.blocked(IVO, ctx({ settings: { ...settings, method: 'pls' } }))).toBe(
       'Equation-by-equation estimation is for CB-SEM models: switch the model to CB-SEM (Model tab).',
     );
-    expect(iv.blocked({}, ctx({ settings: { ...settings, missing: 'mi' } }))).toBe(
+    expect(iv.blocked(IVO, ctx({ settings: { ...settings, missing: 'mi' } }))).toBe(
       'Equation-by-equation estimation is not available with multiple imputation; it uses complete cases.',
     );
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({ model: { ...model, multilevel: { column: 'other', between: 'same' } } }),
       ),
     ).toBe('Equation-by-equation estimation is not available for two-level models.');
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({
           model: {
             ...model,
@@ -1045,7 +1090,7 @@ describe('the composite specifications, SAM and equation-by-equation cards in de
     ).toBe('Equation-by-equation estimation is not available with ESEM blocks.');
     expect(
       iv.blocked(
-        {},
+        IVO,
         ctx({
           model: {
             ...model,

@@ -1841,6 +1841,11 @@ export const VERIFIED: Record<string, Tick> = {
           'Bollen (1989), Structural Equations with Latent Variables, section 9.4, eqs. 9.54–9.55 and 9.68: Cermak’s perceived air quality (one factor, overall as the marker, N = 57), each loading by 2SLS with the other indicators as instruments (Hägglund’s FABIN3): 1.703, 1.683, .726; 1.7028, 1.6836, .7270 on the printed matrix (Bollen rounds intermediate values) (added 2026-12-22)',
         test: 'src/rengine/textbook.webr.test.ts',
       },
+      {
+        citation:
+          'Bollen, Fisher, Giordano, Lilly, Luo & Ye (2022), Psychological Methods 27(5), An introduction to MIIV-2SLS in SEMs: Reisenzein’s (1986) helping model (N = 138, MIIVsem’s reisenzein1986), Table 3 estimates and SEs (two decimals) and Table 4 Sargan statistics of the 11 overidentified equations; the Table 4 p-values are Holm-adjusted (unlabelled in the paper) (added 2026-12-28)',
+        test: 'src/rengine/bollen2022miiv.webr.test.ts',
+      },
     ],
     alternatives:
       'Not offered: Hägglund’s (1982) least-squares variances and standard errors that Bollen prints with this example (LISREL’s starting values: SEs .204, .163, .108 against MIIV-2SLS’s .229, .191, .109).',
@@ -3725,6 +3730,46 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  rsa: {
+    verified: [
+      {
+        citation:
+          'Edwards (1994), Organizational Behavior and Human Decision Processes 58(1), The study of congruence in organizational behavior research, Table 4 (squared-difference block, MBA sample, N = 172, SYSTAT): the full quadratic coefficients, R, the F test of the squared-difference constraints and the F test of the cubic terms for all five job attributes, on the author’s posted MBA.SYS; one printed value has two digits swapped (exchanging information, higher-order F 1.502 for 1.052) (added 2026-12-28)',
+        test: 'src/rengine/edwards1994.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: OLS with F tests (Edwards 1994; Shanock et al. 2010) or lavaan ML / MLR as the RSA package (Schönbrodt & Humberg), where Edwards’ two hypotheses become Wald χ² tests.',
+  },
+  cbiv: {
+    verified: [
+      {
+        citation:
+          'Bollen, Fisher, Giordano, Lilly, Luo & Ye (2022), Psychological Methods 27(5), An introduction to MIIV-2SLS in SEMs: Reisenzein’s (1986) helping model (N = 138, MIIVsem’s reisenzein1986), Table 3 estimates and SEs (two decimals) and Table 4 Sargan statistics of the 11 overidentified equations; the Table 4 p-values are Holm-adjusted (unlabelled in the paper): the card’s 2SLS column with the N divisor (lavaan’s iv_mimic_ml) and Holm’s adjustment (added 2026-12-28)',
+        test: 'src/rengine/bollen2022miiv.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: the divisor (N, as MIIVsem and the paper; or lavaan’s default, residual variance over N − P, which scales Sargan by (N − P) / N) and the adjustment of Sargan’s p-values over the equations (none, Holm, Bonferroni, Benjamini–Hochberg).',
+  },
+  'model:plsApproach:MAXVAR': {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 8 tutorial: confirmatory composite analysis of the IT infrastructure flexibility data (ITFlex), the ADANCO weights of Table 8.5 and cSEM’s MAXVAR weights, loadings and test statistics (dG .2762, SRMR .0651, dL .5763) (added 2026-12-28)',
+        test: 'src/rengine/henseler2021cca.webr.test.ts',
+      },
+    ],
+  },
+  cca: {
+    verified: [
+      {
+        citation:
+          'Henseler (2021), Composite-Based Structural Equation Modeling, ch. 8 tutorial: confirmatory composite analysis of the IT infrastructure flexibility data (ITFlex), the ADANCO weights of Table 8.5 and cSEM’s MAXVAR weights, loadings and test statistics (dG .2762, SRMR .0651, dL .5763) (added 2026-12-28)',
+        test: 'src/rengine/henseler2021cca.webr.test.ts',
+      },
+    ],
+  },
   'model:plsApproach:GSCA': {
     verified: [
       {
@@ -3975,5 +4020,62 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'f²: ADANCO and cSEM take R² without the path from a regression on the full model’s construct scores; seminr (Hair et al.) re-estimates the model without the path, which differs (OrgPres → AffLove .0968 against .0909). The built-in engine offers both (Model tab, “Effect size f²”; re-estimating is the default).',
+  },
+  // ---- 2026-12-28: DIF by MIMIC; longitudinal invariance; latent change scores; score-based tests; REBUS
+  compare: {
+    verified: [
+      {
+        citation:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R, ch. 6, section 6.6: the BIC of CUSA for the extended corporate reputation model and two alternatives (−102.206, −93.965, −97.401) and their BIC-based Akaike weights (.904, .015, .082) (added 2026-12-28)',
+        test: 'src/rengine/published.webr.test.ts',
+      },
+    ],
+  },
+  rebus: {
+    verified: [
+      {
+        citation:
+          'Sanchez (2013), PLS Path Modeling with R, ch. 9, pp. 190–191: REBUS-PLS with three classes on the futbol data (plspm), the Group Quality Index, class sizes, path coefficients, loadings, R² and GoF of each class (added 2026-12-28)',
+        test: 'src/rengine/sanchez2013.webr.test.ts',
+      },
+    ],
+  },
+  scoretest: {
+    verified: [
+      {
+        citation:
+          'Wang, Merkle & Zeileis (2014), Frontiers in Psychology 5, 438, section 3: the six score-based tests of the GQ-6 loadings along age group (printed p-values, seed 1090), with the ordinal statistics of Merkle, Fan & Zeileis (2014) (added 2026-12-28)',
+        test: 'src/rengine/wang2014.webr.test.ts',
+      },
+    ],
+  },
+  lcs: {
+    verified: [
+      {
+        citation:
+          'Grimm, Ram & Estabrook (2017), Growth Modeling, ch. 16, Script 16.1 and Outputs 16.1–16.2: the dual change model of the NLSY mathematics data by full-information ML (Mplus and OpenMx), estimates, SEs, log-likelihood, AIC, BIC, RMSEA, CFI, TLI; Mplus’s χ² differs by 0.5 from its saturated model (added 2026-12-28)',
+        test: 'src/rengine/grimm2017.webr.test.ts',
+      },
+    ],
+  },
+  longinvariance: {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 7, Figure 7.2 and Table 7.7: longitudinal invariance of Job Satisfaction over two occasions (Mplus), χ², df, Δχ², RMSEA, SRMR and CFI from equal form to equal error variances (added 2026-12-28)',
+        test: 'src/rengine/brown2015longitudinal.webr.test.ts',
+      },
+    ],
+  },
+  mimicdif: {
+    verified: [
+      {
+        citation:
+          'Brown (2015), Confirmatory Factor Analysis for Applied Research, 2nd ed., ch. 7, Figure 7.5 and Table 7.18: the MIMIC model of Social Phobia and Agoraphobia by Sex (Mplus), the modification indices and E.P.C.s of the direct effects (pp. 282–283) and the model with A3’s direct effect freed (added 2026-12-28)',
+        test: 'src/rengine/brown2015mimic.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Brown frees the direct effect with the largest modification index and refits until none exceeds 4.0 (Jöreskog 1993); Woods (2009) frees every item the likelihood-ratio tests flag. The card offers both (default: the flagged items at once).',
   },
 };

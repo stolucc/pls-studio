@@ -100,6 +100,7 @@ describe('PLS tabs say what was computed', () => {
     expect(html('overview', pls())).toContain('>PLS<');
     expect(html('overview', pls({ consistent: true }))).toContain('>PLSc<');
     expect(html('overview', pls({ approach: 'GSCA' }))).toContain('>GSCA<');
+    expect(html('overview', pls({ approach: 'MAXVAR' }))).toContain('>MAXVAR<');
     expect(html('overview', pls({ approach: 'unit' }))).toContain('>Sum scores<');
   });
   it('explains an absent overall fit by its cause', () => {

@@ -101,42 +101,70 @@ function PredictView({ r }: { r: PredictResult }) {
   );
 }
 
+/** The model columns: the diagram's model, then each alternative in the order saved. */
+const compareModelNames = (k: number) =>
+  k === 1
+    ? ['This model', 'Alternative']
+    : ['This model', ...Array.from({ length: k }, (_, i) => `Alternative ${i + 1}`)];
+
 function CompareView({ r }: { r: CompareResult }) {
   const names = Object.keys(r.criteria[0]?.byConstruct ?? {});
   const pick = ['BIC', 'GM', 'AIC', 'AICc', 'HQ'];
+  const alts = [r.criteriaAlt, ...(r.criteriaOthers ?? [])];
+  const cvpats = [r.cvpat, ...(r.cvpatOthers ?? [])];
+  const models = compareModelNames(alts.length);
   const rows: Row[] = r.criteria
     .filter((k) => pick.includes(k.criterion))
     .flatMap((k) => {
-      const alt = r.criteriaAlt.find((a) => a.criterion === k.criterion)!;
+      const columns = [k, ...alts.map((a) => a.find((x) => x.criterion === k.criterion))];
       return names.map((n) => {
-        const a = k.byConstruct[n];
-        const b = alt?.byConstruct[n];
-        return [c(k.criterion), c(n), { ...c(a), bold: a < b }, { ...c(b), bold: b < a }];
+        const values = columns.map((col) => col?.byConstruct[n]);
+        const finite = values.filter(
+          (v): v is number => typeof v === 'number' && Number.isFinite(v),
+        );
+        const best = finite.length ? Math.min(...finite) : NaN;
+        return [
+          c(k.criterion),
+          c(n),
+          ...values.map((v) => ({ ...c(v ?? null), bold: v === best })),
+        ];
       });
     });
+  const weightRows: Row[] = (r.bicWeights ?? []).map((w) => [
+    c(w.construct),
+    ...w.weights.map((v) => c(v, undefined, 3)),
+  ]);
   return (
     <div className="tables">
       <Table
         title="Information criteria per endogenous construct"
         file="pls-model-selection"
-        columns={['Criterion', 'Construct', 'This model', 'Alternative']}
+        columns={['Criterion', 'Construct', ...models]}
         rows={rows}
-        note="Lower is better (bold: the better model). Sharma et al. (2019, 2021) recommend BIC and GM for choosing among PLS models."
+        note="Lower is better (bold: the best model). Sharma et al. (2019, 2021) recommend BIC and GM for choosing among PLS models."
       />
+      {weightRows.length > 0 && (
+        <Table
+          title="BIC-based Akaike weights"
+          file="pls-bic-weights"
+          columns={['Construct', ...models]}
+          rows={weightRows}
+          note="w = exp(−ΔBIC / 2), normalised over the models (Wagenmakers & Farrell 2004): the weight of evidence for each model, given these models. Hair et al. (2021, ch. 6) report them next to BIC."
+        />
+      )}
       <Table
         title="CVPAT: out-of-sample prediction loss"
         file="pls-cvpat"
-        columns={['Loss, this model', 'Loss, alternative', 't', 'df', 'p']}
-        rows={[
-          [
-            c(r.cvpat.loss),
-            c(r.cvpat.lossAlt),
-            c(r.cvpat.statistic, undefined, 2),
-            c(r.cvpat.df, undefined, 0),
-            pCell(r.cvpat.p),
-          ],
-        ]}
-        note="Liengaard et al. (2021): a significant difference means the model with the lower average squared prediction error predicts better."
+        columns={['Alternative', 'Loss, this model', 'Loss, alternative', 't', 'df', 'p']}
+        rows={cvpats.map((cv, i) => [
+          c(models[i + 1]),
+          c(cv.loss),
+          c(cv.lossAlt),
+          c(cv.statistic, undefined, 2),
+          c(cv.df, undefined, 0),
+          pCell(cv.p),
+        ])}
+        note="Liengaard et al. (2021), each alternative against this model: a significant difference means the model with the lower average squared prediction error predicts better."
       />
     </div>
   );
@@ -914,7 +942,14 @@ export const blindfoldAnalysis: AnalysisType<BlindfoldOptions, BlindfoldResult> 
 /** The alternative model: the structural paths of an earlier diagram (same constructs and indicators). */
 export interface CompareOptions {
   alternative: { paths: [string, string][]; savedAt: number } | null;
+  /** Further alternatives, compared too (at most four more): Hair et al. (2021, ch. 6) compare three models. */
+  others: { paths: [string, string][]; savedAt: number }[];
 }
+
+/** Every saved alternative, the first one first. */
+export const compareAlternatives = (o: CompareOptions) =>
+  o.alternative ? [o.alternative, ...(o.others ?? [])] : [];
+const MAX_ALTERNATIVES = 5;
 
 /** The alternative as a model: the diagram's constructs with the saved paths. */
 export const alternativeSpec = (
@@ -923,66 +958,114 @@ export const alternativeSpec = (
 ): ModelSpec => ({ ...spec, paths: alt.paths.map(([from, to]) => ({ from, to })) });
 
 function CompareOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<CompareOptions>) {
+  const saved = compareAlternatives(o);
+  const current = (): [string, string][] => specOf(ctx).paths.map((p) => [p.from, p.to]);
+  const key = (paths: [string, string][]) =>
+    JSON.stringify([...paths].map((p) => p.join('→')).sort());
   const save = () => {
     if (!ctx.model) return;
-    set({
-      alternative: { paths: specOf(ctx).paths.map((p) => [p.from, p.to]), savedAt: Date.now() },
-    });
+    const paths = current();
+    if (saved.some((a) => key(a.paths) === key(paths))) {
+      useStore.getState().toast('info', 'These paths are already saved as an alternative.');
+      return;
+    }
+    const entry = { paths, savedAt: Date.now() };
+    set(
+      o.alternative ? { ...o, others: [...(o.others ?? []), entry] } : { ...o, alternative: entry },
+    );
     useStore
       .getState()
       .toast(
         'success',
-        'Saved the paths as the alternative model. Now change the paths in the diagram (Model tab) and run the comparison.',
+        'Saved the paths as an alternative model. Change the paths in the diagram (Model tab), then save another or run the comparison.',
       );
+  };
+  const remove = (k: number) => {
+    const rest = saved.filter((_, i) => i !== k);
+    set({ ...o, alternative: rest[0] ?? null, others: rest.slice(1) });
   };
   return (
     <fieldset className="card-options" disabled={disabled}>
       <Hint>
-        Compare the diagram with an alternative model (other paths, the same constructs and
-        indicators): information criteria (Sharma et al. 2019) and CVPAT (Liengaard et al. 2021).{' '}
-        {modelNote(ctx)}
+        Compare the diagram with alternative models (other paths, the same constructs and
+        indicators): information criteria (Sharma et al. 2019), BIC-based Akaike weights and CVPAT
+        (Liengaard et al. 2021). Save up to five alternatives. {modelNote(ctx)}
       </Hint>
-      <button className="btn" disabled={!ctx.model?.paths.length} onClick={save}>
-        Save the current paths as the alternative
+      <button
+        className="btn"
+        disabled={!ctx.model?.paths.length || saved.length >= MAX_ALTERNATIVES}
+        onClick={save}
+      >
+        {saved.length
+          ? 'Save the current paths as another alternative'
+          : 'Save the current paths as the alternative'}
       </button>
-      <div className="hint" style={{ marginTop: 6 }}>
-        {o.alternative
-          ? `Alternative saved: ${o.alternative.paths.length} paths (${new Date(o.alternative.savedAt).toLocaleString()}).`
-          : 'No alternative saved yet: save the paths, change them in the diagram, then compare.'}
-      </div>
+      {saved.length ? (
+        <ul className="hint" style={{ marginTop: 6 }}>
+          {saved.map((a, k) => (
+            <li key={a.savedAt + ':' + k}>
+              {compareModelNames(saved.length)[k + 1]}: {a.paths.length} paths (
+              {new Date(a.savedAt).toLocaleString()}){' '}
+              <button
+                className="btn ghost"
+                onClick={() => remove(k)}
+                aria-label={`Remove alternative ${k + 1}`}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="hint" style={{ marginTop: 6 }}>
+          No alternative saved yet: save the paths, change them in the diagram, then compare.
+        </div>
+      )}
     </fieldset>
   );
 }
 
+const parseAlternative = (a: unknown): { paths: [string, string][]; savedAt: number } | null => {
+  if (!isObj(a)) return null;
+  const paths = Array.isArray(a.paths)
+    ? a.paths
+        .slice(0, 5000)
+        .filter((p): p is unknown[] => Array.isArray(p) && p.length === 2)
+        .map((p) => [name(p[0]), name(p[1])] as [string, string])
+        .filter(([f, t]) => f && t)
+    : [];
+  return { paths, savedAt: clampNum(a.savedAt, 0, 1e15, 0) };
+};
+
 export const compareAnalysis: AnalysisType<CompareOptions, CompareResult> = {
   id: 'compare',
   title: 'Model comparison',
-  sub: 'information criteria and CVPAT against an alternative model',
+  sub: 'information criteria, Akaike weights and CVPAT against alternative models',
   group: PLS_GROUP,
   fitsModel: true,
-  defaults: () => ({ alternative: null }),
+  defaults: () => ({ alternative: null, others: [] }),
   parseOptions: (raw) => {
     if (!isObj(raw)) return null;
-    const a = isObj(raw.alternative) ? raw.alternative : null;
-    const paths =
-      a && Array.isArray(a.paths)
-        ? a.paths
-            .slice(0, 5000)
-            .filter((p): p is unknown[] => Array.isArray(p) && p.length === 2)
-            .map((p) => [name(p[0]), name(p[1])] as [string, string])
-            .filter(([f, t]) => f && t)
+    const alternative = parseAlternative(raw.alternative);
+    const others =
+      alternative && Array.isArray(raw.others)
+        ? raw.others
+            .slice(0, MAX_ALTERNATIVES - 1)
+            .map(parseAlternative)
+            .filter((a): a is NonNullable<typeof a> => a !== null)
         : [];
-    return { alternative: a ? { paths, savedAt: clampNum(a.savedAt, 0, 1e15, 0) } : null };
+    return { alternative, others };
   },
   Options: CompareOptionsForm,
   View: ({ result }) => <CompareView r={result} />,
   blocked: (o, ctx) => {
     const m = plsModelBlocked(ctx);
     if (m) return m;
-    if (!o.alternative)
+    const saved = compareAlternatives(o);
+    if (!saved.length)
       return 'Save the current paths as the alternative, change the paths, then run.';
     const names = new Set(specOf(ctx).constructs.map((k) => k.name));
-    const gone = [...new Set(o.alternative.paths.flat().filter((n) => !names.has(n)))];
+    const gone = [...new Set(saved.flatMap((a) => a.paths.flat()).filter((n) => !names.has(n)))];
     if (gone.length)
       return `The alternative uses constructs the diagram no longer has (${gone.join(', ')}): save it again.`;
     const now = JSON.stringify(
@@ -990,7 +1073,7 @@ export const compareAnalysis: AnalysisType<CompareOptions, CompareResult> = {
         .paths.map((p) => [p.from, p.to])
         .sort(),
     );
-    return now === JSON.stringify([...o.alternative.paths].sort())
+    return saved.some((a) => now === JSON.stringify([...a.paths].sort()))
       ? 'The diagram still has the alternative’s paths: change them first.'
       : null;
   },
@@ -1002,6 +1085,7 @@ export const compareAnalysis: AnalysisType<CompareOptions, CompareResult> = {
       alternativeSpec(specOf(ctx), o.alternative!),
       plsOptions(ctx.settings),
       ctx.settings.seed,
+      (o.others ?? []).map((a) => alternativeSpec(specOf(ctx), a)),
     ),
   script: async (o, ctx) =>
     (await import('../rengine/plsx')).compareScriptR(
@@ -1010,11 +1094,14 @@ export const compareAnalysis: AnalysisType<CompareOptions, CompareResult> = {
       alternativeSpec(specOf(ctx), o.alternative!),
       plsOptions(ctx.settings),
       ctx.settings.seed,
+      (o.others ?? []).map((a) => alternativeSpec(specOf(ctx), a)),
     ),
-  summary: (o) =>
-    o.alternative
-      ? `diagram vs ${o.alternative.paths.length}-path alternative`
-      : 'no alternative saved yet',
+  summary: (o) => {
+    const saved = compareAlternatives(o);
+    if (!saved.length) return 'no alternative saved yet';
+    if (saved.length === 1) return `diagram vs ${saved[0].paths.length}-path alternative`;
+    return `diagram vs ${saved.length} alternatives`;
+  },
 };
 
 // ---------- MICOM and multigroup analysis ----------

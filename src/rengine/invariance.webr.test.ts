@@ -199,11 +199,12 @@ it('DIF by MIMIC on Holzinger & Swineford equals the hand-written per-item lavaa
       ref: REF.cases.mimicVisualSex,
       est: 'ML' as const,
       o: {
-        construct: 'visual',
+        constructs: ['visual'],
         covariate: 'sex',
         adjust: 'holm' as const,
         alpha: 0.05,
         free: true,
+        freeMode: 'flagged' as const,
       },
       items: ['x1', 'x2', 'x3', 'x9'],
     },
@@ -211,11 +212,12 @@ it('DIF by MIMIC on Holzinger & Swineford equals the hand-written per-item lavaa
       ref: REF.cases.mimicTextualAge,
       est: 'MLR' as const,
       o: {
-        construct: 'textual',
+        constructs: ['textual'],
         covariate: 'ageyr',
         adjust: 'BH' as const,
         alpha: 0.05,
         free: true,
+        freeMode: 'flagged' as const,
       },
       items: ['x4', 'x5', 'x6'],
     },
@@ -232,14 +234,14 @@ it('DIF by MIMIC on Holzinger & Swineford equals the hand-written per-item lavaa
     expect(mimicDifAnalysis.blocked(o, ctx)).toBeNull();
     const r = (await mimicDifAnalysis.run(o, ctx, () => {})) as MimicDifResult;
     expect(r.warnings).toEqual([]);
-    const w = `${o.construct} on ${o.covariate}`;
+    const w = `${o.constructs[0]} on ${o.covariate}`;
     same(
       `${w}: items`,
       r.items.map((x) => x.item),
       items,
     );
-    near(`${w}: effect`, r.effect.est, ref.effect, 1e-7);
-    near(`${w}: its SE`, r.effect.se, ref.effectSe, 1e-7);
+    near(`${w}: effect`, r.effects[0].est, ref.effect, 1e-7);
+    near(`${w}: its SE`, r.effects[0].se, ref.effectSe, 1e-7);
     r.items.forEach((x, k) => {
       near(`${w} ${x.item}: direct effect`, x.est, ref.est[k], 1e-7);
       near(`${w} ${x.item}: SE`, x.se, ref.se[k], 1e-7);
@@ -252,8 +254,8 @@ it('DIF by MIMIC on Holzinger & Swineford equals the hand-written per-item lavaa
       near(`${w} ${x.item}: p (score)`, x.scoreP!, ref.scoreP[k], 1e-8);
     });
     same(`${w}: flagged`, r.flagged, [...ref.flagged]);
-    near(`${w}: effect in the final model`, r.final!.effect.est, ref.finalEffect, 1e-7);
-    near(`${w}: its SE`, r.final!.effect.se, ref.finalEffectSe, 1e-7);
+    near(`${w}: effect in the final model`, r.final!.effects[0].est, ref.finalEffect, 1e-7);
+    near(`${w}: its SE`, r.final!.effects[0].se, ref.finalEffectSe, 1e-7);
     near(`${w}: final χ²`, r.final!.fit.chisq, ref.finalChisq, 1e-6);
     expect(await mimicDifAnalysis.script!(o, ctx)).toContain(
       `p.adjust(direct$p_lrt, method = "${o.adjust}")`,

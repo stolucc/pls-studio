@@ -26,9 +26,12 @@ import { growthR, riclpmR, type RiclpmInput, type RiclpmResult } from './longitu
 import {
   alignmentR,
   longInvarianceR,
+  mimicDifR,
   type AlignmentInput,
   type LongInvarianceInput,
+  type MimicDifInput,
 } from './invariance';
+import { exactData } from '../engine/exactData';
 import { estimatePlsR, type PlsResultR } from './pls';
 import { bootstrapR } from './analyses';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
@@ -59,6 +62,8 @@ import { lmmR, type LmmInput } from './mixed';
 import { glmmR, type GlmmInput } from './glmm';
 import { predictR, type PredictResult, type PredictSettings } from './plsx';
 import { callJson, withR } from './runtime';
+import { ivR } from './cbExtras';
+import { parseLavaanSyntax } from '../model/syntax';
 import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
 import { mumlR, type MumlInput } from './muml';
@@ -1028,7 +1033,8 @@ describe('every card option reaches R', () => {
           estimatePlsR(full, flat, { ...base, scheme: 'centroid' }, pkg),
         ).rejects.toThrow(/seminr offers the path and factor weighting schemes only/);
       else flips.push({ scheme: 'centroid' });
-      if (pkg === 'cSEM') flips.push({ approach: 'GSCA' }, { approach: 'unit' });
+      if (pkg === 'cSEM')
+        flips.push({ approach: 'GSCA' }, { approach: 'unit' }, { approach: 'MAXVAR' });
       // PLSc corrects common factors only: on the composites it rightly changes nothing, so it is flipped on the
       // same model with its multi-item constructs declared as common factors
       const factors = {
@@ -2203,6 +2209,58 @@ describe('every card option reaches R', () => {
     expect(all.lag).toBe('all');
   }, 1_200_000);
 
+  it('DIF by MIMIC: one factor or several, and the direct effects freed at once or one at a time', async () => {
+    // Two correlated factors with DIF on the third item of the second (moments as Brown 2015, Figure 7.5)
+    const sd = [2.26, 2.73, 2.11, 2.32, 2.61, 2.44, 0.5];
+    const r = [
+      [1],
+      [0.705, 1],
+      [0.724, 0.646, 1],
+      [0.213, 0.195, 0.19, 1],
+      [0.149, 0.142, 0.128, 0.521, 1],
+      [0.155, 0.162, 0.135, 0.557, 0.479, 1],
+      [-0.019, -0.024, -0.029, -0.11, -0.074, -0.291, 1],
+    ];
+    const names = ['s1', 's2', 's3', 'a1', 'a2', 'a3', 'sex'];
+    const cov = names.map((_, a) =>
+      names.map((_, b) => (a >= b ? r[a][b] : r[b][a]) * sd[a] * sd[b]),
+    );
+    const rows = exactData(cov, 730, 9);
+    const data: Dataset = {
+      names,
+      cols: names.map((_, j) => Float64Array.from(rows, (x) => x[j])),
+    };
+    const social = { name: 'social', indicators: ['s1', 's2', 's3'] };
+    const agora = { name: 'agora', indicators: ['a1', 'a2', 'a3'] };
+    const run = (p: Partial<MimicDifInput>) =>
+      labelled(
+        JSON.stringify(p),
+        mimicDifR(data, {
+          factors: [social, agora],
+          covariate: 'sex',
+          adjust: 'none',
+          alpha: 0.05,
+          free: true,
+          freeMode: 'flagged',
+          estimator: 'ML',
+          missing: 'casewise',
+          ...p,
+        }),
+      );
+    const flagged = await run({});
+    const sequential = await run({ freeMode: 'sequential' });
+    const one = await run({ factors: [agora] });
+    expect(flagged.items).toHaveLength(6);
+    expect(one.items).toHaveLength(3);
+    expect(one.effects.map((e) => e.factor)).toEqual(['agora']);
+    expect(flagged.effects.map((e) => e.factor)).toEqual(['social', 'agora']);
+    // at once: a1, a2 and a3 (each LR test significant); one at a time: a3, after which the others are not
+    expect(flagged.final!.freed).toEqual(['a1', 'a2', 'a3']);
+    expect(sequential.final!.freed).toEqual(['a3']);
+    expect(sequential.final!.fit.df - flagged.final!.fit.df).toBe(2);
+    expect(sequential.final!.steps.map((x) => x.item)).toEqual(['a3']);
+  }, 1_200_000);
+
   it('alignment: method (Mplus or sirt), FIXED or FREE, the reference group, the weights and the tolerances', async () => {
     // 8 groups of 150 to 500 (so that √N and equal weights differ), one factor with 4 items; the groups' means and SDs differ, one intercept is non-invariant
     const z = normal(uniform(30));
@@ -2312,5 +2370,47 @@ describe('every card option reaches R', () => {
       names(withI).some((m) => /g:x1|x1:g|g × x1|x1 × g/.test(m)),
       names(withI).join(' | '),
     ).toBe(true);
+  }, 900_000);
+
+  it('equation-by-equation estimators: the divisor and the adjustment of Sargan’s p-values', async () => {
+    const raw = await rCall<{ names: string[]; cols: (number | null)[][] }>(
+      'ps_dataset',
+      { package: 'MIIVsem', name: 'reisenzein1986', na: [] },
+      'MIIVsem',
+    );
+    const data: Dataset = {
+      names: raw.names,
+      cols: raw.cols.map((c) => Float64Array.from(c, (v) => (typeof v === 'number' ? v : NaN))),
+    };
+    const model = [
+      'L1 =~ Z2 + Z3 + Z4',
+      'L2 =~ Z5 + Z6 + Z7',
+      'L3 =~ Z8 + Z9 + Z10',
+      'L4 =~ Z11 + Z12 + Z13',
+      'L1 ~ Z1',
+      'L2 ~ L1',
+      'L3 ~ L1',
+      'L4 ~ L2 + L3',
+    ].join('\n');
+    const c = {
+      data,
+      spec: toSpec(parseLavaanSyntax(model).model),
+      missing: 'casewise' as const,
+      estimator: 'ML' as const,
+      interaction: 'product' as const,
+    };
+    const base = await ivR(c, { divisor: 'ml', sarganAdjust: 'none' });
+    const unbiased = await ivR(c, { divisor: 'unbiased', sarganAdjust: 'none' });
+    const sargan = (r: typeof base, dv: string) => r.equations.find((e) => e.dv === dv)!;
+    expect(sargan(unbiased, 'Z3').sargan).not.toBeCloseTo(sargan(base, 'Z3').sargan!, 3);
+    expect(sargan(base, 'Z3').sarganPAdj).toBeNull();
+    for (const adjust of ['holm', 'bonferroni', 'BH'] as const) {
+      const r = await ivR(c, { divisor: 'ml', sarganAdjust: adjust });
+      expect(r.sarganAdjust).toBe(adjust);
+      expect(sargan(r, 'Z7').sarganPAdj, adjust).toBeGreaterThan(sargan(r, 'Z7').sarganP!);
+    }
+    const holm = await ivR(c, { divisor: 'ml', sarganAdjust: 'holm' });
+    const bonf = await ivR(c, { divisor: 'ml', sarganAdjust: 'bonferroni' });
+    expect(sargan(holm, 'Z8').sarganPAdj).not.toBeCloseTo(sargan(bonf, 'Z8').sarganPAdj!, 4);
   }, 900_000);
 });

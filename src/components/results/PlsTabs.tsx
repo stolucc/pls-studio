@@ -98,6 +98,7 @@ function algorithmName(pls: PlsResult): string {
   if (pls.approach === 'GSCA') return 'GSCA';
   if (pls.approach === 'PCA') return 'PCA';
   if (pls.approach === 'unit') return 'Sum scores';
+  if (pls.approach === 'MAXVAR') return 'MAXVAR';
   return `${pls.ordinal?.length ? 'Ord' : ''}${pls.consistent ? 'PLSc' : 'PLS'}`;
 }
 

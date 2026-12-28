@@ -841,6 +841,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   cvi: ex('polit-cvi'),
   scoretest: {
     examples: ['strucchange-gratitude-agegroup'],
+    features: ['rengine/wang2014::as printed'],
     note: 'The published example (Wang, Merkle & Zeileis) and strucchange along a continuous covariate (examples/cards/scoretest).',
   },
   alignment: {
@@ -880,7 +881,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/guidedInvariance::binary items'],
     note: 'The scalar model against lavaan’s own categorical group.equal (thresholds, loadings and intercepts equal; scale factors 1). Wu & Estabrook (2016) illustrate with an unpublished simulated sample (checked 2026-12-25).',
   },
-  mimicdif: ft('rengine/invariance::DIF by MIMIC'),
+  mimicdif: ft(
+    'rengine/invariance::DIF by MIMIC',
+    'rengine/brown2015mimic::Brown (2015), Table 7.18',
+  ),
   irt: {},
   'irt:rasch': {
     title: 'Rasch',
@@ -1390,6 +1394,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cbiv: {
     examples: ['lavaan-poldem-iv'],
+    features: ['rengine/bollen2022miiv::the IV card reproduces'],
     note: 'lavaan’s IV (2SLS, LIML, Fuller) and James-Stein (JS, JSA) estimators, the instruments and Sargan tests, and Browne’s residual test against the same fits in desktop lavaan; the 2SLS estimates against MIIVsem (scripts/validation/lavaanIv.R).',
   },
   scoreweights: {
@@ -1577,7 +1582,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       '(.417, .410, .282, .417), or that with 0 as the trivial prediction (.414, .405, .279, .413): neither exact, so ' +
       'the card keeps the Primer’s description.',
   },
-  compare: { examples: ['seminr-mobi-compare'], features: ['rengine/plsx::model comparison'] },
+  compare: {
+    examples: ['seminr-mobi-compare'],
+    features: ['rengine/plsx::model comparison', 'rengine/published::model comparison (ch. 6)'],
+  },
   mga: {
     examples: ['csem-gender'],
     features: ['rengine/plsx::MICOM', 'rengine/published::reproduces SmartPLS’s MICOM'],
@@ -1591,14 +1599,24 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['seminr-corprep-cta'],
     features: ['rengine/cta', 'rengine/published::reproduces SmartPLS’s tetrad values'],
   },
-  cca: ft('rengine/plsx::confirmatory composite'),
+  cca: ft(
+    'rengine/plsx::confirmatory composite',
+    'rengine/henseler2021cca::confirmatory composite',
+  ),
   nonlinear: {
     features: ['engine/nonlinear'],
     note: 'Nonlinear paths against lm() on seminr’s scores (scripts/validation/nonlinear_paths.R); Kock’s causality indices by hand.',
   },
   minsample: ex('seminr-corprep-minsample'),
-  rebus: { features: ['rengine/segment::REBUS'] },
-  pathmox: ft('rengine/pathmox'),
+  rebus: { features: ['rengine/segment::REBUS', 'rengine/sanchez2013::REBUS-PLS'] },
+  pathmox: {
+    features: ['rengine/pathmox'],
+    note:
+      'Not yet independently verified. Lamberti, Aluja & Sanchez (2016), ASMB 32(4), the Spanish mobile-phone example ' +
+      '(csimobile, N = 87, in the archived R package pathmox 0.2.0): the global model does not reproduce on those data ' +
+      '(Expectations R² .197 printed; .203–.204 for every block choice, scheme and scaling), so the tree cannot be ' +
+      'checked against it either (2026-12-28).',
+  },
   fimix: {
     features: ['rengine/fimix', 'rengine/published::one-segment FIMIX-PLS'],
   },
@@ -1696,7 +1714,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     features: ['rengine/mc'],
   },
-  rsa: { examples: ['rsa-motcon'], features: ['rengine/rsa'] },
+  rsa: {
+    examples: ['rsa-motcon'],
+    features: [
+      'rengine/rsa',
+      'rengine/edwards1994::the card reproduces the squared-difference block',
+    ],
+  },
   match: {},
   'match:matchit': {
     title: 'Matching (MatchIt)',
@@ -1847,7 +1871,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     features: ['rengine/longitudinal::growth matches lavaan', 'rengine/longitudinal::time-varying'],
   },
-  longinvariance: ft('rengine/invariance::longitudinal invariance'),
+  longinvariance: ft(
+    'rengine/invariance::longitudinal invariance',
+    'rengine/brown2015longitudinal::Brown (2015), Table 7.7',
+  ),
   riclpm: {
     examples: ['mulder-riclpm', 'nls-riclpm', 'nls-lcmsr'],
     features: [
@@ -1868,6 +1895,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   lcs: {
     examples: ['lavaan-demogrowth-lcs'],
+    features: ['rengine/grimm2017::Output 16.1'],
     note: 'lcsm’s help examples and the home-screen example as lcsm fits them (examples/cards/lcs).',
   },
   gmm: { examples: ['mplus-ex8.1', 'mplus-ex8.2'], features: ['rengine/mixed::native lcmm'] },
@@ -1907,6 +1935,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:plsApproach:unit': {
     title: 'Unit weights (sum scores)',
     features: ['rengine/plsx::GSCA', 'rengine/pls::sum-score'],
+  },
+  'model:plsApproach:MAXVAR': {
+    title: 'MAXVAR (generalised canonical correlation)',
+    features: ['rengine/henseler2021cca::MAXVAR'],
   },
   'model:hocApproach:two_stage': {
     title: 'Higher-order constructs: two-stage',
@@ -2181,6 +2213,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/analyses::reproduces the reference',
       'rengine/textbook::MIIV-2SLS loadings reproduce Bollen',
+      'rengine/bollen2022miiv::the MIIV-2SLS model estimator',
     ],
   },
   'model:cbsem:estimator:RML': {

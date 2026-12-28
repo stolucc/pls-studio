@@ -33,10 +33,24 @@ export interface PredictResult {
   warnings: string[];
   engine: REngineInfo;
 }
+export type CompareCriteria = { criterion: string; byConstruct: Record<string, number> }[];
+export type CompareCvpat = {
+  statistic: number;
+  p: number;
+  df: number;
+  loss: number;
+  lossAlt: number;
+};
 export interface CompareResult {
-  criteria: { criterion: string; byConstruct: Record<string, number> }[];
-  criteriaAlt: { criterion: string; byConstruct: Record<string, number> }[];
-  cvpat: { statistic: number; p: number; df: number; loss: number; lossAlt: number };
+  criteria: CompareCriteria;
+  /** The first alternative. */
+  criteriaAlt: CompareCriteria;
+  cvpat: CompareCvpat;
+  /** Further alternatives (2, 3, ...), in the order saved; each CVPAT is against the diagram's model. */
+  criteriaOthers: CompareCriteria[];
+  cvpatOthers: CompareCvpat[];
+  /** BIC-based Akaike weights per construct: the diagram's model first, then the alternatives. */
+  bicWeights: { construct: string; weights: number[] }[];
   warnings: string[];
   engine: REngineInfo;
 }
@@ -112,18 +126,25 @@ export async function compareR(
   alternative: ModelSpec,
   options: PlsOptions,
   seed: number,
+  others: ModelSpec[] = [],
 ): Promise<CompareResult> {
   const raw = await rCall<Record<string, any>>(
     'ps_pls_compare',
-    { ...base(data, spec, options), alternative, seed },
+    { ...base(data, spec, options), alternative, others, seed },
     'cSEM',
   );
-  const crit = (v: unknown) =>
+  const crit = (v: unknown): CompareCriteria =>
     rList<any>(v).map((c) => ({ criterion: c.criterion, byConstruct: rec(c.byConstruct) }));
   return {
     criteria: crit(raw.criteria),
     criteriaAlt: crit(raw.criteriaAlt),
     cvpat: raw.cvpat,
+    criteriaOthers: rList<unknown>(raw.criteriaOthers).map(crit),
+    cvpatOthers: rList<CompareCvpat>(raw.cvpatOthers),
+    bicWeights: rList<any>(raw.bicWeights).map((w) => ({
+      construct: String(w.construct),
+      weights: rList<number>(w.weights).map(Number),
+    })),
     warnings: rStrings(raw.warnings),
     engine: raw.engine,
   };
@@ -134,7 +155,8 @@ export const compareScriptR = (
   alternative: ModelSpec,
   options: PlsOptions,
   seed: number,
-) => rScript('ps_pls_compare', { ...base(data, spec, options), alternative, seed }, 'cSEM');
+  others: ModelSpec[] = [],
+) => rScript('ps_pls_compare', { ...base(data, spec, options), alternative, others, seed }, 'cSEM');
 
 /** The group comparison's settings; convention 'smartpls' follows SmartPLS 3 (see ps_pls_groups). */
 export interface GroupsConfig {

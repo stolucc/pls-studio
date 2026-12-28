@@ -24,12 +24,26 @@ export interface RsaParam {
   ciLow: number | null;
   ciHigh: number | null;
 }
+export interface RsaTest {
+  test: 'congruence' | 'higherOrder';
+  kind: 'F' | 'chisq';
+  stat: number | null;
+  df1: number | null;
+  df2: number | null;
+  p: number | null;
+}
 export interface RsaResult {
   estimation: RsaInput['estimation'];
   coefficients: (RsaParam & { term: string })[];
   /** a1-a5 (and with lavaan the stationary point X0, Y0 and the principal axes p10, p11, p20, p21). */
   surface: RsaParam[];
   steps: { step: string; r2: number; dr2?: number; f?: number; df1?: number; p?: number }[];
+  /**
+   * Edwards (1994), each against the full quadratic model: the constraints of the squared-difference model
+   * (b1 = b2 = 0, b3 = b5, b3 + b4 + b5 = 0) and the cubic (higher-order) terms. F tests with OLS; Wald χ² tests
+   * with ML / MLR.
+   */
+  tests: RsaTest[];
   fit: { r2: number; adjR2?: number; n: number };
   /** Predicted outcome over a 21 x 21 grid of (centred) X and Y: z[i][j] at x = grid[i], y = grid[j]. */
   grid: number[];
@@ -66,6 +80,14 @@ export async function rsaR(data: Dataset, input: RsaInput): Promise<RsaResult> {
     coefficients: rList<any>(raw.coefficients).map(param),
     surface: rList<any>(raw.surface).map(param),
     steps: rList(raw.steps),
+    tests: rList<any>(raw.tests).map((t) => ({
+      test: t.test === 'higherOrder' ? ('higherOrder' as const) : ('congruence' as const),
+      kind: t.kind === 'chisq' ? ('chisq' as const) : ('F' as const),
+      stat: rNum(t.stat),
+      df1: rNum(t.df1),
+      df2: rNum(t.df2),
+      p: rNum(t.p),
+    })),
     fit: raw.fit,
     grid: rList<number>(raw.grid),
     z: rList<unknown>(raw.z).map((r) => rList<number>(r)),

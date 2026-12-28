@@ -173,44 +173,76 @@ ps_pls_predict_seminr <- function(req, folds, reps, seed, export) {
 
 ps_pls_compare <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
-  alt <- req
-  alt$model <- req$alternative
+  # The alternatives: `alternative` (the first) and any further ones in `others`.
+  alt_models <- c(list(req$alternative), req$others %||% list())
   same <- function(m) vapply(m$constructs, function(c) paste(c$name, paste(sort(unlist(c$indicators)), collapse = ","), sep = ":"), "")
-  if (!setequal(same(req$model), same(alt$model))) {
-    stop("The alternative model must have the same constructs and indicators; only the paths may differ.")
+  for (m in alt_models) {
+    if (!setequal(same(req$model), same(m))) {
+      stop("The alternative model must have the same constructs and indicators; only the paths may differ.")
+    }
+  }
+  if (length(alt_models) > 5) {
+    stop("Compare at most five alternatives with the diagram.")
   }
   b <- ps_plsx_build(req)
-  b2 <- ps_plsx_build(alt)
   seed <- as.integer(req$seed %||% 1)
-  start <- which(b2$body == "model <- '")
-  alt_lines <- b2$body[start:length(b2$body)]
-  alt_lines[1] <- "model_alt <- '"
-  alt_lines[length(alt_lines)] <- sub("^fit <- csem\\(data, model,", "fit_alt <- csem(data, model_alt,", alt_lines[length(alt_lines)])
+  body <- b$body
+  k_alt <- length(alt_models)
+  for (i in seq_len(k_alt)) {
+    alt <- req
+    alt$model <- alt_models[[i]]
+    b2 <- ps_plsx_build(alt)
+    start <- which(b2$body == "model <- '")
+    alt_lines <- b2$body[start:length(b2$body)]
+    alt_lines[1] <- sprintf("model_alt%d <- '", i)
+    alt_lines[length(alt_lines)] <- sub(
+      "^fit <- csem\\(data, model,",
+      sprintf("fit_alt%d <- csem(data, model_alt%d,", i, i),
+      alt_lines[length(alt_lines)]
+    )
+    body <- c(body, sprintf("# Alternative %d: the same measurement, other paths.", i), alt_lines)
+  }
+  fits <- c("fit", sprintf("fit_alt%d", seq_len(k_alt)))
   body <- c(
-    b$body, "# The alternative model: the same measurement, other paths.", alt_lines,
+    body,
     "# Information criteria per endogenous construct (Sharma et al.): lower is better; BIC and GM are recommended.",
-    "msc <- calculateModelSelectionCriteria(fit, .by_equation = TRUE)",
-    "msc_alt <- calculateModelSelectionCriteria(fit_alt, .by_equation = TRUE)",
-    "# CVPAT (Liengaard et al. 2021): do the two models differ in their out-of-sample prediction loss?",
-    sprintf("cvpat <- testCVPAT(fit, fit_alt, .seed = %d, .handle_inadmissibles = \"ignore\")", seed),
-    "loss <- function(k) { r <- cvpat$Information[[k]]$Residuals_target[[1]]; mean(as.matrix(r)^2, na.rm = TRUE) }",
-    "losses <- c(loss(1), loss(2))"
+    sprintf("msc <- list(%s)", paste(sprintf("calculateModelSelectionCriteria(%s, .by_equation = TRUE)", fits), collapse = ",\n  ")),
+    "# BIC-based Akaike weights per construct (Wagenmakers & Farrell 2004; Hair et al. 2021, ch. 6):",
+    "# w = exp(-(BIC - min BIC) / 2), normalised over the models; the diagram's model is the first.",
+    "akaike_weights <- function(v) { d <- exp(-(v - min(v)) / 2); d / sum(d) }",
+    "bic <- sapply(msc, function(m) m$BIC)",
+    "bic <- matrix(bic, ncol = length(msc), dimnames = list(names(msc[[1]]$BIC), NULL))",
+    "bic_weights <- t(apply(bic, 1, akaike_weights))",
+    "# CVPAT (Liengaard et al. 2021), each alternative against the diagram's model: do they differ in prediction loss?",
+    "loss <- function(cv, k) { r <- cv$Information[[k]]$Residuals_target[[1]]; mean(as.matrix(r)^2, na.rm = TRUE) }",
+    sprintf("cvpat <- list(%s)", paste(sprintf("testCVPAT(fit, fit_alt%d, .seed = %d, .handle_inadmissibles = \"ignore\")", seq_len(k_alt), seed), collapse = ",\n  ")),
+    "losses <- lapply(cvpat, function(cv) c(loss(cv, 1), loss(cv, 2)))"
   )
   if (export) {
-    return(ps_script("Model comparison (cSEM)", "cSEM", b$inputs, body, c("msc", "msc_alt", "cvpat")))
+    return(ps_script("Model comparison (cSEM)", "cSEM", b$inputs, body, c("msc", "bic_weights", "cvpat")))
   }
   env <- ps_run(body, b$inputs)
   back <- ps_plsx_back(b)
   crit <- function(ms) lapply(names(ms), function(k) list(criterion = k, byConstruct = as.list(setNames(unname(ms[[k]]), ps_back(names(ms[[k]]), back, FALSE)))))
+  cv_out <- function(i) list(
+    statistic = env$cvpat[[i]]$test_statistic,
+    p = env$cvpat[[i]]$p_value,
+    df = env$cvpat[[i]]$`degrees of freedom`,
+    loss = env$losses[[i]][1],
+    lossAlt = env$losses[[i]][2]
+  )
+  constructs <- ps_back(rownames(env$bic_weights), back, FALSE)
+  weights <- lapply(seq_along(constructs), function(r) list(
+    construct = constructs[r],
+    weights = I(unname(env$bic_weights[r, ]))
+  ))
   ps_json(list(
-    criteria = crit(env$msc), criteriaAlt = crit(env$msc_alt),
-    cvpat = list(
-      statistic = env$cvpat$test_statistic,
-      p = env$cvpat$p_value,
-      df = env$cvpat$`degrees of freedom`,
-      loss = env$losses[1],
-      lossAlt = env$losses[2]
-    ),
+    criteria = crit(env$msc[[1]]),
+    criteriaAlt = crit(env$msc[[2]]),
+    cvpat = cv_out(1),
+    criteriaOthers = lapply(env$msc[-(1:2)], crit),
+    cvpatOthers = lapply(seq_len(k_alt)[-1], cv_out),
+    bicWeights = weights,
     warnings = env$.warnings, engine = ps_engine("cSEM")
   ))
 }

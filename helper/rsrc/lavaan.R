@@ -4335,12 +4335,27 @@ ps_cb_iv <- function(req_json, export = FALSE) {
   if (!grepl("^fit <- sem\\(model, data = data, ", b$call)) {
     stop("Equation-by-equation estimation needs a model lavaan fits with sem() on raw data.")
   }
+  # Divisors: "ml" uses N throughout (lavaan's iv_mimic_ml = TRUE), as MIIVsem and Bollen et al. (2022): Sargan's
+  # statistic is N R^2 (Sargan 1958). "unbiased" is lavaan's default: the covariances by N - 1 and each equation's
+  # residual variance by N - P, which scales the Sargan statistic by (N - P) / N and widens the standard errors.
+  divisor <- req$divisor %||% "ml"
+  if (!divisor %in% c("ml", "unbiased")) stop("Invalid divisor for the IV estimators.")
+  adjust <- req$sarganAdjust %||% "none"
+  if (!adjust %in% c("none", "holm", "bonferroni", "BH")) stop("Invalid adjustment of the Sargan p-values.")
   iv_call <- function(name, method) {
-    sprintf("%s <- sem(model, data = data, estimator = \"IV\", estimator.args = list(iv_method = \"%s\"))", name, method)
+    args <- sprintf("iv_method = \"%s\"", method)
+    if (divisor == "ml") args <- paste0(args, ", iv_mimic_ml = TRUE")
+    if (method == "2SLS" && adjust != "none") args <- paste0(args, sprintf(", iv_sargan_adjust = \"%s\"", adjust))
+    sprintf("%s <- sem(model, data = data, estimator = \"IV\", estimator.args = list(%s))", name, args)
   }
   body <- c(
     b$body,
     "# Model-implied instrumental variables (Bollen 1996) by lavaan's IV estimator: each equation of the model with its",
+    if (divisor == "ml") {
+      "# (iv_mimic_ml = TRUE: divisor N throughout, as MIIVsem; Sargan's statistic is N R^2 of the residuals on the instruments)"
+    } else {
+      "# (lavaan's default divisors: covariances by N - 1, each equation's residual variance by N - P, also in Sargan's statistic)"
+    },
     "# scaling indicators substituted for the factors, estimated by two-stage least squares, by LIML and by Fuller's",
     "# modified LIML (c = 1), which are less biased with weak instruments; complete cases.",
     iv_call("fit_2sls", "2SLS"),
@@ -4384,6 +4399,8 @@ ps_cb_iv <- function(req_json, export = FALSE) {
   }
   ps_json(list(
     n = lavaan::lavInspect(env$fit_2sls, "nobs"),
+    divisor = divisor,
+    sarganAdjust = adjust,
     parameters = lapply(seq_len(nrow(ml)), function(i) {
       l <- ml$lhs[i]
       o <- ml$op[i]
@@ -4407,7 +4424,8 @@ ps_cb_iv <- function(req_json, export = FALSE) {
         instruments = split(eqs$instruments[i], ","),
         sargan = if (is.na(k)) NULL else sg$sargan.stat[k],
         sarganDf = if (is.na(k)) NULL else as.integer(sg$df[k]),
-        sarganP = if (is.na(k)) NULL else sg$sargan.pval[k]
+        sarganP = if (is.na(k)) NULL else sg$sargan.pval[k],
+        sarganPAdj = if (is.na(k) || is.null(sg$sargan.pval.adj)) NULL else sg$sargan.pval.adj[k]
       )
     }),
     tests = lapply(fits, test_of),

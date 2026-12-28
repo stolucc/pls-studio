@@ -203,17 +203,25 @@ export function recordComparison(
  * its comparisons; it records nothing outside an evidence run.
  */
 export function cite(source: EvidenceSource) {
-  // cite() writes to the test's feature check. An example's test records an example check instead, and a file with
-  // no entry in features.ts records none, so in both the citation was dropped without a word: refuse them.
-  if (current.example)
-    throw new Error(
-      'cite() in an example’s test: give the published source with against({ label, level: "published", url })',
-    );
-  if (!FEATURES[fileName()])
-    throw new Error(
-      `cite(): ${fileName()} has no entry in src/validation/features.ts to record the citation under`,
-    );
+  const refused = citeRefusal(fileName(), current.example !== null);
+  if (refused) throw new Error(refused);
   citeCheck(featureCheck(), source);
+}
+
+/**
+ * Why cite() would drop a citation in this test file, or null. cite() writes to the test's feature check: an
+ * example's test records an example check instead, a file with no entry in features.ts records none, and neither does
+ * a file whose entry only says its examples are checked ('examples'). In each the citation was dropped without a word.
+ */
+export function citeRefusal(file: string, inExample: boolean): string | null {
+  if (inExample)
+    return 'cite() in an example’s test: give the published source with against({ label, level: "published", url })';
+  const feature = FEATURES[file];
+  if (!feature)
+    return `cite(): ${file} has no entry in src/validation/features.ts to record the citation under`;
+  if (typeof feature === 'string')
+    return `cite(): ${file} records only its examples (features.ts: '${feature}'), so the citation has no check to go on: put the test in a file with a feature entry`;
+  return null;
 }
 
 /** cite() on a given check (exported for its unit test). */

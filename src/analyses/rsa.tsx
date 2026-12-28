@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { fmt } from '../format';
-import type { RsaInput, RsaResult } from '../rengine/rsa';
+import type { RsaInput, RsaResult, RsaTest } from '../rengine/rsa';
 import { useStore } from '../store';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
@@ -223,6 +223,11 @@ export function Surface({ r, input }: { r: RsaResult; input: RsaInput }) {
   );
 }
 
+const TEST_LABEL: Record<RsaTest['test'], string> = {
+  congruence: 'Congruence constraints (squared difference)',
+  higherOrder: 'Higher-order (cubic) terms',
+};
+
 function RsaView({ r, input, current }: { r: RsaResult; input: RsaInput; current: boolean }) {
   const stat = r.estimation === 'OLS' ? 't' : 'z';
   const level = Math.round(100 * input.confidence);
@@ -264,6 +269,27 @@ function RsaView({ r, input, current }: { r: RsaResult; input: RsaInput; current
             pCell(s.p ?? null),
           ])}
           note="Shanock et al. (2010): a significant gain from the quadratic terms supports the polynomial model over the linear one."
+        />
+      )}
+      {r.tests.length > 0 && (
+        <Table
+          title="Tests against the full model (Edwards 1994)"
+          file="rsa-tests"
+          columns={[
+            'Test',
+            r.estimation === 'OLS' ? 'F' : 'Wald χ²',
+            r.estimation === 'OLS' ? 'df1' : 'df',
+            ...(r.estimation === 'OLS' ? ['df2'] : []),
+            'p',
+          ]}
+          rows={r.tests.map((t) => [
+            c(TEST_LABEL[t.test]),
+            c(t.stat, undefined, 3),
+            c(t.df1, undefined, 0),
+            ...(r.estimation === 'OLS' ? [c(t.df2, undefined, 0)] : []),
+            pCell(t.p),
+          ])}
+          note={`Congruence constraints: b1 = b2 = 0, b3 = b5 and b3 + b4 + b5 = 0, the restrictions that reduce the full model to one on the squared difference (X − Y)²; a significant test rejects that simpler model. Higher-order terms: the four cubic terms added to the full model; a significant test says the quadratic surface is not enough. ${r.estimation === 'OLS' ? 'F tests of the change in fit.' : `Wald tests${r.estimation === 'MLR' ? ' with robust standard errors' : ''}.`}`}
         />
       )}
       <Table

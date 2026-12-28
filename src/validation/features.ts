@@ -1065,6 +1065,79 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/brown2015longitudinal': {
+    title:
+      'Brown (2015), Table 7.7: longitudinal measurement invariance of Job Satisfaction over two occasions, residuals correlated over time, equal form to equal error variances (Mplus)',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Figure 7.2 and Tables 7.6–7.8',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
+  'rengine/sanchez2013': {
+    title:
+      'Sanchez (2013), PLS Path Modeling with R, chapter 9: REBUS-PLS with three classes on plspm’s futbol data, as printed',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['plspm'],
+    sources: [
+      {
+        label:
+          'Sanchez, G. (2013). PLS Path Modeling with R. Trowchez Editions (CC BY-NC-SA 3.0), chapter 9',
+        url: 'https://www.gastonsanchez.com/PLS_Path_Modeling_with_R.pdf',
+      },
+    ],
+  },
+  'rengine/wang2014': {
+    title:
+      'Wang, Merkle & Zeileis (2014): score-based tests of measurement invariance of the GQ-6 loadings along age group (LMuo, DM, CvM, maxLM, WDMo, maxLMo), as printed',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['strucchange', 'lavaan'],
+    sources: [
+      {
+        label: 'Wang, Merkle & Zeileis (2014), Frontiers in Psychology 5, 438',
+        url: 'https://dx.doi.org/10.3389/fpsyg.2014.00438',
+      },
+      {
+        label: 'Merkle, Fan & Zeileis (2014), Psychometrika 79(4), 569–584',
+        url: 'https://dx.doi.org/10.1007/s11336-013-9376-7',
+      },
+    ],
+  },
+  'rengine/grimm2017': {
+    title:
+      'Grimm, Ram & Estabrook (2017), Output 16.1: the dual change score model (constant and proportional change) of the NLSY mathematics scores, grades 2–8, by full-information ML (Mplus, OpenMx)',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Grimm, K. J., Ram, N., & Estabrook, R. (2017). Growth Modeling: Structural Equation and Multilevel Modeling Approaches. Guilford Press, chapter 16',
+        url: 'https://sites.google.com/view/growthModeling',
+      },
+    ],
+  },
+  'rengine/brown2015mimic': {
+    title:
+      'Brown (2015), Table 7.18: DIF by MIMIC with two factors (Social Phobia, Agoraphobia) on Sex, the score tests with their E.P.C.s and the direct effect freed one at a time (Mplus)',
+    method: 'Measurement invariance',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Brown, T. A. (2015). Confirmatory Factor Analysis for Applied Research (2nd ed.). Guilford Press, chapter 7, Figure 7.5 and Tables 7.17–7.18',
+        url: 'https://www.guilford.com/books/Confirmatory-Factor-Analysis-for-Applied-Research/Timothy-Brown/9781462515363',
+      },
+    ],
+  },
   'rengine/brownInvariance': {
     title:
       'Brown (2015), Table 7.11: measurement invariance and population heterogeneity of DSM-5 major depression in women and men, with a residual covariance and the Wishart (N − 1) likelihood',
@@ -1542,6 +1615,47 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       {
         label:
           'Rigdon, E. E. (2013). Partial least squares path modeling. In G. R. Hancock & R. O. Mueller (Eds.), Structural Equation Modeling: A Second Course (2nd ed., pp. 81–116): Tables 3.2 to 3.5 and p. 101',
+      },
+    ],
+  },
+  'rengine/edwards1994': {
+    title:
+      'Edwards (1994), Table 4: polynomial regression, the squared-difference constraints and the higher-order terms (MBA sample)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Edwards, J. R. (1994). The study of congruence in organizational behavior research: Critique and a proposed alternative. Organizational Behavior and Human Decision Processes, 58(1), 51-100: Table 4; data EDWARDS94.zip from the author',
+        url: 'https://dx.doi.org/10.1006/obhd.1994.1029',
+      },
+    ],
+  },
+  'rengine/bollen2022miiv': {
+    title:
+      'Bollen et al. (2022): MIIV-2SLS on Reisenzein’s helping model, Tables 3–4 (lavaan IV card and MIIVsem)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'MIIVsem'],
+    sources: [
+      {
+        label:
+          'Bollen, K. A., Fisher, Z. F., Giordano, M. L., Lilly, A. G., Luo, L., & Ye, A. (2022). An introduction to model implied instrumental variables using two stage least squares (MIIV-2SLS) in structural equation models (SEMs). Psychological Methods, 27(5), 752-772: Tables 3 and 4',
+        url: 'https://dx.doi.org/10.1037/met0000297',
+      },
+    ],
+  },
+  'rengine/henseler2021cca': {
+    title:
+      'Henseler (2021), ch. 8: confirmatory composite analysis of IT infrastructure flexibility (ADANCO Mode A weights; cSEM MAXVAR)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Henseler, J. (2021). Composite-Based Structural Equation Modeling: Analyzing Latent and Emergent Variables. Guilford: ch. 8 tutorial, Table 8.5 and section 8.6.2 (pp. 192-201)',
       },
     ],
   },

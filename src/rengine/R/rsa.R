@@ -35,8 +35,9 @@ ps_rsa <- function(req_json, export = FALSE) {
   Y <- v[[yn]]
   C <- unname(v[ctrl])
   terms <- c("rsaX", "rsaY", "rsaX2", "rsaXY", "rsaY2")
-  if (any(terms %in% v) || "block" %in% v) {
-    stop("Rename the columns called rsaX, rsaY, rsaX2, rsaXY, rsaY2 or block: the analysis uses these names.")
+  cubic <- c("rsaX3", "rsaX2Y", "rsaXY2", "rsaY3")
+  if (any(c(terms, cubic) %in% v) || "block" %in% v) {
+    stop("Rename the columns called rsaX, rsaY, rsaX2, rsaXY, rsaY2, rsaX3, rsaX2Y, rsaXY2, rsaY3 or block: the analysis uses these names.")
   }
   ctr <- switch(center,
     none = c("# X and Y as measured (no centring)."),
@@ -69,6 +70,16 @@ ps_rsa <- function(req_json, export = FALSE) {
       sprintf("m1 <- lm(%s ~ %s, data = data)", Z, rhs(C, "rsaX", "rsaY")),
       sprintf("fit <- lm(%s ~ %s, data = data)", Z, rhs(C, terms)),
       "steps <- anova(m0, m1, fit)",
+      "# Edwards (1994): the constraints of the squared-difference model (b1 = b2 = 0, b3 = b5, b3 + b4 + b5 = 0),",
+      "# and the cubic (higher-order) terms, each an F test against the full quadratic model.",
+      sprintf("sqd <- lm(%s ~ %s, data = data)", Z, rhs(C, "I((rsaX - rsaY)^2)")),
+      "congruence <- anova(sqd, fit)",
+      sprintf(
+        "cubic <- lm(%s ~ %s, data = data)",
+        Z,
+        rhs(C, terms, "I(rsaX^3)", "I(rsaX2 * rsaY)", "I(rsaX * rsaY2)", "I(rsaY^3)")
+      ),
+      "higher <- anova(fit, cubic)",
       "b <- coef(fit)[c(\"rsaX\", \"rsaY\", \"rsaX2\", \"rsaXY\", \"rsaY2\")]; V <- vcov(fit)[names(b), names(b)]",
       "# Surface parameters: linear combinations of b1..b5 with their standard errors.",
       "K <- rbind(a1 = c(1, 1, 0, 0, 0), a2 = c(0, 0, 1, 1, 1), a3 = c(1, -1, 0, 0, 0), a4 = c(0, 0, 1, -1, 1), a5 = c(0, 0, 1, 0, -1))",
@@ -99,6 +110,22 @@ ps_rsa <- function(req_json, export = FALSE) {
         if (est == "MLR") "robust" else "standard"
       ),
       sprintf("pe <- parameterEstimates(fit, level = %s)", format(conf)),
+      "# Edwards (1994): the constraints of the squared-difference model (b1 = b2 = 0, b3 = b5, b3 + b4 + b5 = 0),",
+      "# and the cubic (higher-order) terms, as Wald tests (robust with MLR).",
+      "congruence <- lavTestWald(fit, constraints = \"b1 == 0; b2 == 0; b3 == b5; b3 + b4 + b5 == 0\")",
+      "data$rsaX3 <- data$rsaX^3; data$rsaX2Y <- data$rsaX2 * data$rsaY",
+      "data$rsaXY2 <- data$rsaX * data$rsaY2; data$rsaY3 <- data$rsaY^3",
+      sprintf(
+        "model_cubic <- '%s ~ %s'",
+        Z,
+        paste(c(lab, "c1*rsaX3", "c2*rsaX2Y", "c3*rsaXY2", "c4*rsaY3", C), collapse = " + ")
+      ),
+      sprintf(
+        "fit_cubic <- sem(model_cubic, data = data, estimator = \"%s\", se = \"%s\", fixed.x = TRUE, meanstructure = TRUE)",
+        est,
+        if (est == "MLR") "robust" else "standard"
+      ),
+      "higher <- lavTestWald(fit_cubic, constraints = \"c1 == 0; c2 == 0; c3 == 0; c4 == 0\")",
       "b <- setNames(pe$est[match(paste0(\"b\", 1:5), pe$label)], c(\"rsaX\", \"rsaY\", \"rsaX2\", \"rsaXY\", \"rsaY2\"))"
     )
   }
@@ -114,7 +141,7 @@ ps_rsa <- function(req_json, export = FALSE) {
       if (est == "OLS") "stats" else "lavaan",
       inputs,
       body,
-      if (est == "OLS") c("summary(fit)", "steps", "surface") else c("summary(fit, rsquare = TRUE)", "pe[pe$op == \":=\", ]")
+      if (est == "OLS") c("summary(fit)", "steps", "surface", "congruence", "higher") else c("summary(fit, rsquare = TRUE)", "pe[pe$op == \":=\", ]", "congruence", "higher")
     ))
   }
   env <- ps_run(body, inputs)
@@ -154,6 +181,8 @@ ps_rsa <- function(req_json, export = FALSE) {
     })
     if (!length(C)) steps <- steps[-1]
     fitstats <- list(r2 = r2[3], adjR2 = summary(env$fit)$adj.r.squared, n = stats::nobs(env$fit))
+    ftest <- function(name, a) list(test = name, kind = "F", stat = a$F[2], df1 = a$Df[2], df2 = a$Res.Df[2], p = a$`Pr(>F)`[2])
+    tests <- list(ftest("congruence", env$congruence), ftest("higherOrder", env$higher))
   } else {
     pe <- env$pe
     reg <- pe[pe$op %in% c("~", "~1") & pe$lhs == Z, ]
@@ -168,6 +197,8 @@ ps_rsa <- function(req_json, export = FALSE) {
     )
     steps <- list()
     fitstats <- list(r2 = unname(lavaan::lavInspect(env$fit, "r2")[[Z]]), n = lavaan::lavInspect(env$fit, "nobs"))
+    wtest <- function(name, w) list(test = name, kind = "chisq", stat = w$stat, df1 = w$df, df2 = NULL, p = w$p.value)
+    tests <- list(wtest("congruence", env$congruence), wtest("higherOrder", env$higher))
   }
   # The surface over the observed range of X and Y (controls at their means), for the plot.
   b <- env$b
@@ -192,7 +223,7 @@ ps_rsa <- function(req_json, export = FALSE) {
   )
   pts <- utils::head(d[, c("rsaX", "rsaY")], 2000)
   ps_json(list(
-    estimation = est, center = center, coefficients = coefs, surface = surface, steps = steps, fit = fitstats,
+    estimation = est, center = center, coefficients = coefs, surface = surface, steps = steps, tests = tests, fit = fitstats,
     grid = gx, z = lapply(seq_len(nrow(zz)), function(i) unname(zz[i, ])), points = list(x = pts$rsaX, y = pts$rsaY),
     block = unname(d$block), rows = as.integer(rownames(d)), nTotal = nrow(fr$data),
     warnings = env$.warnings, engine = list(

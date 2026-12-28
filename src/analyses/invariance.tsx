@@ -124,11 +124,14 @@ export function FactorPicker({
   onChange,
   ctx,
   single,
+  label,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   ctx: AnalysisCtx;
   single?: boolean;
+  /** Replaces the default label (for cards where no tick does not mean all). */
+  label?: string;
 }) {
   const all = modelFactors(ctx);
   if (!all.length)
@@ -140,7 +143,7 @@ export function FactorPicker({
     );
   return (
     <div className="field">
-      <label>{single ? 'Factor' : 'Factors (none ticked: all)'}</label>
+      <label>{label ?? (single ? 'Factor' : 'Factors (none ticked: all)')}</label>
       {all.map((f) => (
         <label key={f.name} className="check" style={{ marginBottom: 4 }}>
           <input
@@ -1931,12 +1934,18 @@ export const longInvarianceAnalysis: AnalysisType<LongInvarianceOptions, LongInv
 // ---------------------------------------------------------------- DIF by MIMIC
 
 export interface MimicDifOptions {
-  construct: string;
+  /** The factors: each is regressed on the covariate, and all their items are screened. */
+  constructs: string[];
   covariate: string;
   adjust: MimicDifInput['adjust'];
   alpha: number;
   free: boolean;
+  freeMode: MimicDifInput['freeMode'];
 }
+const FREE_MODES: [MimicDifInput['freeMode'], string][] = [
+  ['flagged', 'Flagged items at once'],
+  ['sequential', 'One at a time'],
+];
 const ADJUST: [MimicDifInput['adjust'], string][] = [
   ['holm', 'Holm'],
   ['BH', 'Benjamini–Hochberg'],
@@ -1944,13 +1953,14 @@ const ADJUST: [MimicDifInput['adjust'], string][] = [
   ['none', 'None'],
 ];
 const mimicFactor = (o: MimicDifOptions, ctx: AnalysisCtx) =>
-  modelFactors(ctx).filter((f) => f.name === o.construct);
+  modelFactors(ctx).filter((f) => o.constructs.includes(f.name));
 export const mimicDifInput = (o: MimicDifOptions, ctx: AnalysisCtx): MimicDifInput => ({
   factors: mimicFactor(o, ctx),
   covariate: o.covariate,
   adjust: o.adjust,
   alpha: o.alpha,
   free: o.free,
+  freeMode: o.freeMode,
   ...invLavaan(ctx),
 });
 
@@ -1965,12 +1975,14 @@ function MimicDifForm({ options: o, set, ctx, disabled }: OptionsProps<MimicDifO
         continuous one such as age), and each item’s direct effect from the covariate is tested:
         does the item differ between groups beyond what the factor difference explains? Score tests
         from the model without direct effects, and one model per item with its direct path (Wald z,
-        likelihood-ratio test), corrected for the number of items. {lavaanHint(ctx)}
+        likelihood-ratio test), corrected for the number of items. With several factors, each is
+        regressed on the covariate, their disturbances covary, and every item is screened (Brown
+        2015, ch. 7). {lavaanHint(ctx)}
       </p>
       <FactorPicker
-        single
-        value={o.construct ? [o.construct] : []}
-        onChange={(v) => set({ ...o, construct: v[0] ?? '' })}
+        label="Factors (each regressed on the covariate)"
+        value={o.constructs}
+        onChange={(constructs) => set({ ...o, constructs })}
         ctx={ctx}
       />
       <ColumnSelect
@@ -2022,6 +2034,29 @@ function MimicDifForm({ options: o, set, ctx, disabled }: OptionsProps<MimicDifO
           </span>
         </span>
       </label>
+      {o.free && (
+        <div className="field">
+          <label>Which direct effects to free</label>
+          <div className="segmented">
+            {FREE_MODES.map(([id, l]) => (
+              <button
+                key={id}
+                className={o.freeMode === id ? 'on' : ''}
+                onClick={() => set({ ...o, freeMode: id })}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="hint">
+            At once: every item the likelihood-ratio tests flag. One at a time (Jöreskog 1993; Brown
+            2015, ch. 7): the item with the largest score test is freed and the model refitted,
+            until the largest remaining score test is not significant (corrected over the remaining
+            items; with no correction this is Brown’s modification index above 3.84). DIF on one
+            item can make others look biased; one at a time stops when it is accounted for.
+          </div>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -2038,14 +2073,20 @@ function MimicDifView({ r }: { r: MimicDifResult }) {
   const fit = (f: MimicDifResult['fit']) =>
     `χ² = ${fmt(f.chisq, 2)}, df = ${fmt(f.df, 0)}, CFI = ${fmt(f.cfi, 3)}, RMSEA = ${fmt(f.rmsea, 3)}, SRMR = ${fmt(f.srmr, 3)}`;
   const adj = ADJUST.find(([id]) => id === r.adjust)?.[1] ?? r.adjust;
+  const factors = r.factors.join(', ');
+  const several = r.factors.length > 1;
+  // One row per factor; the factor's name is in the label only when there are several
+  const impactRows = (model: string, effects: MimicDifResult['effects']) =>
+    effects.map((e) => effectRow(several ? `${model}: ${e.factor}` : model, e));
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
-        {r.factor} regressed on {r.covariate}, N = {r.n}; lavaan {r.engine.version}. Model without
-        direct effects: {fit(r.fit)}.
+        {factors} regressed on {r.covariate}
+        {several ? ' (disturbances correlated)' : ''}, N = {r.n}; lavaan {r.engine.version}. Model
+        without direct effects: {fit(r.fit)}.
       </p>
       <Table
-        title={`Uniform DIF: direct effects of ${r.covariate} on the items of ${r.factor}`}
+        title={`Uniform DIF: direct effects of ${r.covariate} on the items of ${factors}`}
         file="mimic-dif"
         columns={[
           'Item',
@@ -2059,6 +2100,8 @@ function MimicDifView({ r }: { r: MimicDifResult }) {
           `p (${adj})`,
           'Score χ²',
           'p (score)',
+          'EPC',
+          'Std EPC',
         ]}
         rows={r.items.map(
           (x): Row => [
@@ -2073,27 +2116,38 @@ function MimicDifView({ r }: { r: MimicDifResult }) {
             { v: fmtP(x.pAdj), cls: x.flagged ? 'bad' : 'dim', bold: x.flagged },
             c(x.score ?? null),
             x.scoreP === undefined ? c(null) : pCell(x.scoreP),
+            c(x.epc ?? null),
+            c(x.stdEpc ?? null),
           ],
         )}
-        note={`Each row: the model with that item’s direct path from ${r.covariate} (its estimate, Wald test and likelihood-ratio test against the model without it), and the score test of the same path from the model without any (lavTestScore). Flagged (bold, red): the corrected LR p below ${fmt(r.alpha, 3)} (${adj}${r.adjust === 'none' ? ', no correction' : ''}). A positive direct effect: the item scores higher with the covariate than the factor predicts. With several DIF items the one-at-a-time tests can mislead (the others contaminate the anchor); a significant one flags the item, not the cause.${r.scoreError ? ' The score tests could not be computed for this model.' : ''}`}
+        note={`Each row: the model with that item’s direct path from ${r.covariate} (its estimate, Wald test and likelihood-ratio test against the model without it), and the score test of the same path from the model without any (lavTestScore), with its expected parameter change (EPC; standardised as Mplus’s StdYX E.P.C.: times SD(covariate) / SD(item)). Flagged (bold, red): the corrected LR p below ${fmt(r.alpha, 3)} (${adj}${r.adjust === 'none' ? ', no correction' : ''}). A positive direct effect: the item scores higher with the covariate than the factor predicts. With several DIF items the one-at-a-time tests can mislead (the others contaminate the anchor); a significant one flags the item, not the cause.${r.scoreError ? ' The score tests could not be computed for this model.' : ''}`}
       />
       <Table
-        title={`${r.factor} on ${r.covariate}`}
+        title={`${factors} on ${r.covariate}`}
         file="mimic-effect"
         columns={['Model', 'Estimate', 'SE', 'z', 'p', 'Standardised']}
         rows={[
-          effectRow('Without direct effects', r.effect),
+          ...impactRows('Without direct effects', r.effects),
           ...(r.final
-            ? [
-                effectRow(
-                  `With the flagged items’ direct effects (${r.flagged.length ? r.flagged.join(', ') : 'none flagged'})`,
-                  r.final.effect,
-                ),
-              ]
+            ? impactRows(
+                `With the ${r.final.mode === 'sequential' ? 'freed' : 'flagged'} items’ direct effects (${r.final.freed.length ? r.final.freed.join(', ') : r.final.mode === 'sequential' ? 'none freed' : 'none flagged'})`,
+                r.final.effects,
+              )
             : []),
         ]}
         note="The factor’s difference by the covariate (impact). Freeing the flagged items’ direct effects corrects it for their DIF."
       />
+      {r.final && r.final.mode === 'sequential' && (
+        <Table
+          title="Direct effects freed one at a time"
+          file="mimic-steps"
+          columns={['Step', 'Item', 'Score χ²', 'p', `p (${adj})`]}
+          rows={r.final.steps.map(
+            (x, k): Row => [c(String(k + 1)), c(x.item), c(x.score), pCell(x.p), pCell(x.pAdj)],
+          )}
+          note={`At each step the item with the largest score test of its direct effect, from the model with the earlier steps’ direct effects; freeing stops when the largest remaining corrected p is ${fmt(r.alpha, 3)} or more${r.final.steps.length ? '' : ' (here at once: no item was freed)'}. Each factor keeps at least one item without a direct effect.`}
+        />
+      )}
       {r.final && r.final.direct.length > 0 && (
         <Table
           title="Direct effects in the final model"
@@ -2112,38 +2166,51 @@ export const mimicDifAnalysis: AnalysisType<MimicDifOptions, MimicDifResult> = {
   title: 'DIF by MIMIC',
   sub: 'uniform differential item functioning: each item’s direct effect from a covariate (lavaan)',
   group: 'Measurement',
-  defaults: (ctx) => ({
-    construct: modelFactors(ctx).find((f) => f.indicators.length >= 3)?.name ?? '',
-    covariate: '',
-    adjust: 'holm',
-    alpha: 0.05,
-    free: true,
-  }),
+  defaults: (ctx) => {
+    const first = modelFactors(ctx).find((f) => f.indicators.length >= 3)?.name;
+    return {
+      constructs: first ? [first] : [],
+      covariate: '',
+      adjust: 'holm' as const,
+      alpha: 0.05,
+      free: true,
+      freeMode: 'flagged' as const,
+    };
+  },
   parseOptions: (raw) =>
     isObj(raw)
       ? {
-          construct: name(raw.construct),
+          // Saved cards before several factors had one `construct`
+          constructs: Array.isArray(raw.constructs)
+            ? raw.constructs
+                .slice(0, 50)
+                .map((x) => name(x))
+                .filter((x) => x.length)
+            : name(raw.construct)
+              ? [name(raw.construct)]
+              : [],
           covariate: name(raw.covariate),
           adjust: oneOf(raw.adjust, ['holm', 'BH', 'bonferroni', 'none'] as const, 'holm'),
           alpha: clampNum(raw.alpha, 0.001, 0.5, 0.05),
           free: raw.free === undefined ? true : raw.free === true,
+          freeMode: oneOf(raw.freeMode, ['flagged', 'sequential'] as const, 'flagged'),
         }
       : null,
   Options: MimicDifForm,
   View: ({ result }) => <MimicDifView r={result} />,
   blocked: (o, ctx) => {
-    if (!o.construct)
+    if (!o.constructs.length)
       return rawData(ctx) && ctx.model?.constructs.length
         ? 'Choose a factor.'
         : factorsBlocked([], [], ctx, 'DIF by MIMIC');
     const fs = mimicFactor(o, ctx);
-    const b = factorsBlocked(fs, [o.construct], ctx, 'DIF by MIMIC');
+    const b = factorsBlocked(fs, o.constructs, ctx, 'DIF by MIMIC');
     if (b) return b;
-    if (fs[0].indicators.length < 3)
-      return 'DIF screening needs a factor with at least three indicators.';
+    if (fs.some((f) => f.indicators.length < 3))
+      return 'DIF screening needs each factor to have at least three indicators.';
+    const inds = fs.flatMap((f) => f.indicators);
     if (!o.covariate) return 'Choose a covariate.';
-    if (fs[0].indicators.includes(o.covariate))
-      return 'The covariate is an indicator of the factor.';
+    if (inds.includes(o.covariate)) return 'The covariate is an indicator of a chosen factor.';
     const m = missingColumns(ctx, [o.covariate], 'DIF by MIMIC');
     if (m) return m;
     const cats = rawData(ctx)!.categories?.[o.covariate];
@@ -2160,5 +2227,5 @@ export const mimicDifAnalysis: AnalysisType<MimicDifOptions, MimicDifResult> = {
   run: async (o, ctx) => (await engine()).mimicDifR(rawData(ctx)!, mimicDifInput(o, ctx)),
   script: async (o, ctx) => (await engine()).mimicDifScriptR(rawData(ctx)!, mimicDifInput(o, ctx)),
   summary: (o) =>
-    `${o.construct || '…'} on ${o.covariate || '…'} · ${ADJUST.find(([id]) => id === o.adjust)?.[1]}${o.free ? ' · flagged freed' : ''}`,
+    `${o.constructs.join(', ') || '…'} on ${o.covariate || '…'} · ${ADJUST.find(([id]) => id === o.adjust)?.[1]}${o.free ? (o.freeMode === 'sequential' ? ' · freed one at a time' : ' · flagged freed') : ''}`,
 };
