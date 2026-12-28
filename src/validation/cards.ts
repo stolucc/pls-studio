@@ -1446,7 +1446,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bollen-democracy-panel'],
   },
   epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
-  specsearch: ft('rengine/search::every combination'),
+  specsearch: ft('rengine/search::every combination', 'rengine/kline2011::specification search'),
   equivalent: ft(
     'rengine/search::six hand-written',
     'rengine/search::triangle',

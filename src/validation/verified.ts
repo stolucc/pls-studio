@@ -2415,6 +2415,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  specsearch: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.4 (Roth et al.’s path model, N = 373, EQS): with four of its omitted paths on the diagram and all four optional, the search’s model without them has χ² 11.078 on 5 df, and each model with one of them χ² = 11.078 − χ²D(1) (2.943, 2.471, 1.275, .577) on 4 df, within .001',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

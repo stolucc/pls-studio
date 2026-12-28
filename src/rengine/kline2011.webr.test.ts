@@ -19,6 +19,7 @@ import {
 import { asDataset, exactCorrelation } from './exactCorrelation';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
 import { compareModelsR, localFitR } from './cbDiag';
+import { specSearchR, type ArrowRef } from './search';
 import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -186,4 +187,29 @@ describe('Kline (2011), Table 8.4: chi-square differences for six added paths (E
     },
     900_000,
   );
+
+  // The specification search card on the same table: the four paths that do not involve fitness and stress together
+  // on the diagram (df 1) and all four optional. Of its 16 models, the one without any is Roth et al.'s (χ² 11.078),
+  // and the four with one path each have χ² = 11.078 − χ²D(1) of Table 8.4.
+  it('specification search: the models with none or one of four added paths, as Table 8.4', async () => {
+    const four = added.slice(2);
+    const optional: ArrowRef[] = four.map(([from, to]) => ({ type: 'path', from, to }));
+    const diagram: ModelSpec = {
+      ...base,
+      paths: [...base.paths, ...four.map(([from, to]) => ({ from, to }))],
+    };
+    const r = await specSearchR(
+      { data, spec: diagram, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+      optional,
+    );
+    same('models searched', r.models.length, 16);
+    const none = r.models.find((m) => m.keep.every((k) => !k))!;
+    near('χ² without the four paths (Kline: 11.078)', none.chisq!, 11.078, 5e-4);
+    same('its df', none.df!, 5);
+    four.forEach(([from, to, d], j) => {
+      const one = r.models.find((m) => m.keep.every((k, i) => k === (i === j)))!;
+      near(`χ² with ${from} → ${to} only (11.078 − ${d})`, one.chisq!, 11.078 - d, 1e-3);
+      same(`df with ${from} → ${to} only`, one.df!, 4);
+    });
+  }, 900_000);
 });
