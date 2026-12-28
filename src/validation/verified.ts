@@ -2469,6 +2469,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  guidedinvariance: {
+    verified: [
+      {
+        citation:
+          'The card’s default for continuous items (ML, the classic order configural, metric, scalar, strict) on Brown (2015), Confirmatory Factor Analysis for Applied Research (2nd ed.), Table 7.11: the four models’ χ², RMSEA, CFI and TLI and the χ² differences (as guidedinvariance:continuous; ordinal items, delta, as guidedinvariance:delta on Svetina et al. 2020)',
+        test: 'src/rengine/brownInvariance.webr.test.ts',
+      },
+    ],
+  },
+  network: {
+    verified: [
+      {
+        citation:
+          'The card’s default (EBICglasso, γ .5, cor_auto’s polychoric correlations for ordinal items) on Fried et al. (2018), Clinical Psychological Science 6(3): the four PTSD samples’ networks re-estimated from the published polychoric matrices equal the published networks edge for edge (as network:estimator:EBICglasso)',
+        test: 'src/rengine/fried2018.webr.test.ts',
+      },
+    ],
+  },
+  ega: {
+    verified: [
+      {
+        citation:
+          'The card’s default (EBICglasso, Walktrap) on Christensen & Golino (2021), Psych 3(3), section 7: EGA of the BAPQ correlation matrix (36 items, n = 5659) finds the four dimensions item for item (as ega:glasso)',
+        test: 'src/rengine/christensenGolino2021.webr.test.ts',
+      },
+    ],
+  },
+  metasem: {
+    verified: [
+      {
+        citation:
+          'The card’s default (random-effects TSSEM) on Cheung (2015), Meta-Analysis: A Structural Equation Modeling Approach, section 7.5 (Digman97): pooled correlations, τ², stage-2 loadings, CFI, RMSEA and SRMR as printed (as metasem:REM)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

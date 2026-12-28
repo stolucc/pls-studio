@@ -881,7 +881,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['lavaan-hs-dmacs'],
     features: ['rengine/laiDmacs'],
   },
-  guidedinvariance: {},
+  guidedinvariance: {
+    features: ['rengine/brownInvariance'],
+  },
   'guidedinvariance:continuous': {
     title: 'Continuous items (ML, MLR)',
     examples: ['lavaan-hs-guided-means', 'beribisky-hancock-rmsead'],
@@ -1348,7 +1350,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Count indicators on the diagram, by integration',
     features: ['rengine/quadmlCount'],
   },
-  network: {},
+  network: {
+    features: ['rengine/fried2018::EBICglasso network equals the published'],
+  },
   'network:estimator:EBICglasso': {
     title: 'EBICglasso (regularised partial correlations)',
     features: [
@@ -1384,7 +1388,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/network::Spearman'],
     note: 'bootnet with corMethod = "spearman" (scripts/validation/network_modes.R).',
   },
-  ega: {},
+  ega: {
+    features: ['rengine/christensenGolino2021::EGA (EBICglasso, Walktrap)'],
+  },
   'ega:glasso': {
     title: 'EGA with EBICglasso',
     features: [
@@ -1609,7 +1615,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['sempower-apriori', 'hancock-power-planning'],
     note: 'semPower’s help-page examples and semPower.powerLav run natively; the RMSEA equivalence test against dynamic::equivTest (scripts/validation/sempower.R); power for the tests of close and not-close fit against semTools::findRMSEApower, and n_max against Hancock & Feng’s (2026) Table 2 (scripts/validation/rmseaFitNmax.R).',
   },
-  metasem: {},
+  metasem: {
+    features: ['rengine/cheung::Cheung (2015): Digman97'],
+  },
   'metasem:REM': {
     title: 'Random-effects TSSEM',
     features: ['rengine/metasem::random effects', 'rengine/cheung::Cheung (2015): Digman97'],
