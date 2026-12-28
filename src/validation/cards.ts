@@ -881,6 +881,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'guidedinvariance:theta': {
     title: 'Ordinal items, theta parameterization with strict invariance (WLSMV)',
     features: ['rengine/guidedInvariance::ordinal items'],
+    note: 'Mplus ex. 5.17 (two groups, theta parameterization) reproduces as a single fit, not the card’s sequence of invariance models; Svetina et al. (2020) print delta only (searched 2026-12-28).',
   },
   'guidedinvariance:binary': {
     title: 'Binary items (scale held at 1 in the scalar model)',
@@ -1535,8 +1536,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['dynamic-example-likerthb'],
     note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
   },
-  'dynamicfit:nnorOne': { title: 'nnorOne', examples: ['dynamic-example-nnorone'] },
-  'dynamicfit:nnorHB': { title: 'nnorHB', examples: ['dynamic-example-nnorhb'] },
+  'dynamicfit:nnorOne': {
+    title: 'nnorOne',
+    examples: ['dynamic-example-nnorone'],
+    note: 'No published worked example: the dynamic package documents nnorOne with its bundled Example data only; McNeish & Wolf’s papers print cfaOne, cfaHB and DDDFI examples (searched 2026-12-28).',
+  },
+  'dynamicfit:nnorHB': {
+    title: 'nnorHB',
+    examples: ['dynamic-example-nnorhb'],
+    note: 'No published worked example: the dynamic package documents nnorHB with its bundled Example data only (searched 2026-12-28).',
+  },
   'dynamicfit:hier1HB': {
     title: 'hier1HB',
     features: ['rengine/mcneishManapat2024'],
@@ -2317,6 +2326,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:interaction:qml': {
     title: 'Latent interactions: QML (modsem)',
     features: ['rengine/modsem'],
+    note: 'Klein & Muthén (2007) analyse data that are not public; Mplus has no QML; modsem’s own preprint (its authors) is not independent (searched 2026-12-28).',
   },
   'model:cbsem:admissibility': {
     title: 'CB-SEM admissibility check',
@@ -2378,7 +2388,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Equality constraints, defined parameters',
     features: ['rengine/constraints', 'examples/raykov2006'],
   },
-  'model:cbsem:inequality': { title: 'Inequality constraints', features: ['rengine/inequality'] },
+  'model:cbsem:inequality': {
+    title: 'Inequality constraints',
+    features: ['rengine/inequality'],
+    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277), so it does not test them; no published example with a binding inequality found yet (searched 2026-12-28).',
+  },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
     features: ['rengine/jenssbayley'],
