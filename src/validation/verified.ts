@@ -2406,6 +2406,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  cbmodels: {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Table 8.4 (Roth et al.’s path model, Table 3.4 data, N = 373, EQS): χ²D(1) for each of six omitted paths added and the model refitted, 5.410, 5.157, 2.943, 2.471, 1.275 and .577, from the model’s χ² of 11.078; the card, with the original on the diagram and the larger model as the alternative (N − 1 as EQS), finds the original nested in it and gives each difference within .001',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

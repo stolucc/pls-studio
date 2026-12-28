@@ -2,15 +2,23 @@
 // - chapter 3, exercise 4 (p. 370): the pairwise-deletion covariances of the incomplete data of Table 3.3;
 // - chapter 9, exercise 6 (p. 382): the Heywood case of the configural model of Figure 9.8 for the wives of
 //   Table 9.8 (n = 103), the intimacy indicator's error variance, −40.282 in LISREL;
-// - chapter 8, Table 8.3: the correlation residuals (EQS) of Roth et al.'s recursive path model (N = 373).
+// - chapter 8, Table 8.3: the correlation residuals (EQS) of Roth et al.'s recursive path model (N = 373);
+// - chapter 8, Table 8.4: the chi-square difference for each of six paths added to that model (EQS).
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkAdmissibility } from '../engine/admissibility';
 import type { Dataset, ModelSpec } from '../engine/types';
-import { makeRothExample, SABATELLI_NAMES, SABATELLI_S } from '../examples/kline';
+import {
+  makeRothExample,
+  ROTH_NAMES,
+  ROTH_S,
+  SABATELLI_NAMES,
+  SABATELLI_S,
+} from '../examples/kline';
+import { asDataset, exactCorrelation } from './exactCorrelation';
 import { DEFAULT_SETTINGS, toSpec } from '../model/project';
-import { localFitR } from './cbDiag';
+import { compareModelsR, localFitR } from './cbDiag';
 import { near, same } from '../validation/record';
 import { estimateCbLavaan } from './lavaan';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -137,4 +145,45 @@ describe('Kline (2011), Table 8.3: correlation residuals of Roth et al.’s path
     for (const [x, y, want] of printed)
       near(`correlation residual ${x}–${y}`, at(x, y), want, 5e-4);
   }, 900_000);
+});
+
+// Table 8.4, third column: χ²D(1) for each omitted direct effect added to the Roth et al. model and refitted in EQS
+// (normal ML with N − 1: lavaan’s likelihood = "wishart"; with lavaan’s default each value is 373/372 of it). The card
+// compares the diagram (model 1) with the saved alternative; here the model with the path is the alternative, and
+// the card finds the original nested in it.
+describe('Kline (2011), Table 8.4: chi-square differences for six added paths (EQS)', () => {
+  const ex = makeRothExample(DEFAULT_SETTINGS);
+  // (sampleCovRescale is for matrix input; with raw data the wishart likelihood fits the unbiased matrix)
+  const { sampleCovRescale: _rescale, ...rothSpec } = toSpec(ex.model);
+  const base: ModelSpec = { ...rothSpec, likelihood: 'wishart' };
+  // (the card needs raw data: 373 rows whose unbiased covariance matrix is Table 3.4’s exactly)
+  const sd = ROTH_S.map((row, i) => Math.sqrt(row[i]));
+  const R = ROTH_S.map((row, i) => row.map((v, j) => v / (sd[i] * sd[j])));
+  const raw = exactCorrelation(R, 373).map((row) => row.map((v, j) => v * sd[j] * Math.sqrt(372)));
+  const data = asDataset(ROTH_NAMES, raw);
+  const added: [string, string, number][] = [
+    ['stress', 'fitness', 5.41],
+    ['fitness', 'stress', 5.157],
+    ['hardy', 'fitness', 2.943],
+    ['hardy', 'illness', 2.471],
+    ['exercise', 'stress', 1.275],
+    ['exercise', 'illness', 0.577],
+  ];
+  it.each(added)(
+    '%s → %s: χ²D(1) = %s',
+    async (from, to, want) => {
+      const alternative: ModelSpec = { ...base, paths: [...base.paths, { from, to }] };
+      const r = await compareModelsR(
+        { data, spec: base, missing: 'casewise', estimator: 'ML', interaction: 'product' },
+        alternative,
+        'auto',
+      );
+      near('χ² of the original model (Kline: 11.078)', r.fit1.chisq!, 11.078, 5e-4);
+      same('the original nested in the one with the path', String(r.net.nested12), 'true');
+      same('df of the difference', r.lrt.df!, 1);
+      // (within .001: fitness → stress gives 5.1563 for the printed 5.157, EQS’s convergence; the others within .0005)
+      near(`χ²D(1), ${from} → ${to}`, r.lrt.chisq!, want, 1e-3);
+    },
+    900_000,
+  );
 });

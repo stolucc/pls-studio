@@ -1434,7 +1434,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   cbmodels: {
     examples: ['nonnest2-hs-vuong'],
-    features: ['rengine/cbDiag::nonnest2', 'rengine/cbDiag::a nested pair'],
+    features: [
+      'rengine/cbDiag::nonnest2',
+      'rengine/cbDiag::a nested pair',
+      'rengine/cbDiag::the restricted model on the diagram',
+      'rengine/kline2011::Table 8.4',
+    ],
   },
   'cbmodels:bollenstine': {
     title: 'Bollen–Stine bootstrap of the χ² difference',
