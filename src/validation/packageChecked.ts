@@ -9,6 +9,15 @@
 import type { VerifiedBy } from './cards';
 
 export const PACKAGE_CHECKED: Record<string, VerifiedBy[]> = {
+  // ---- 2026-12-28: CB-SEM discriminant validity
+  cbdiscriminant: [
+    {
+      citation:
+        'semTools’s ?discriminantValidity example: the three Holzinger–Swineford factors, discriminantValidity(fit) and discriminantValidity(fit, merge = TRUE) — the correlations, their CIs, χ²(cut) at .8, .9 and 1 and χ²(merge) as semTools gives them',
+      test: 'src/rengine/cbDiag.webr.test.ts',
+      url: 'https://rdrr.io/cran/semTools/man/discriminantValidity.html',
+    },
+  ],
   // ---- 2026-12-28: the chart card
   'chart:histogram': [
     {

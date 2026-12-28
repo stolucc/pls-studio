@@ -1409,7 +1409,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bollen-union-dsep'],
     note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',
   },
-  cbdiscriminant: ft('rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'),
+  cbdiscriminant: {
+    features: ['rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'],
+    note: 'No published worked example: Rönkkö & Cho (2022), whose CICFA(sys), χ²(sys) and classification the card implements (through semTools::discriminantValidity, which the first author wrote), report simulations and a population illustration only (searched 2026-12-28). Checked against semTools’s documented example.',
+  },
   cbmodels: {
     examples: ['nonnest2-hs-vuong'],
     features: ['rengine/cbDiag::nonnest2', 'rengine/cbDiag::a nested pair'],
