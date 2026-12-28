@@ -85,6 +85,86 @@ PS_TWOLEVEL_GROUPS_SE <- c(
   "fit <- mlr_clusters(fit)"
 )
 
+#' Strata of a survey design with Mplus's TYPE = COMPLEX and STRATIFICATION (model$strataMethod = "sandwich"): the MLR
+#' sandwich over the strata, the script lines that follow the fit. The bread is the inverse of the observed information
+#' of all cases (Mplus's MLR); the meat sums, within each stratum h, n_h / (n_h - 1) times the cross-products of the
+#' sampling units' score totals centred at the stratum's mean (each case its own unit without clusters; the clusters
+#' nested in the strata otherwise). The scaled test is Mplus's Yuan-Bentler T2*: T / c with
+#' c = [tr(A1^-1 B1) - tr(A0^-1 B0)] / df, the saturated model's trace (A1, B1) and the model's (A0, B0) both with this
+#' meat; the baseline's likewise. With one stratum this is lavaan's MLR but for the factor n / (n - 1).
+#' Keith (2019), Figure 22.28 (strataSandwich.webr.test.ts / keith2019.webr.test.ts).
+PS_STRATA_SANDWICH <- c(
+  "# Strata of the survey design (Mplus TYPE = COMPLEX with STRATIFICATION): the MLR sandwich over the strata.",
+  "# Within each stratum the sampling units' score totals are centred at the stratum's mean and weighted n_h / (n_h - 1);",
+  "# the scaled test (Mplus's Yuan-Bentler T2*) uses the same meat for the model, the saturated and the baseline models.",
+  "strata_units <- function(f, data, strata, clusters) {",
+  "  rows <- f@Data@case.idx[[1]]",
+  "  h <- data[[strata]][rows]",
+  "  k <- if (is.null(clusters)) seq_along(rows) else data[[clusters]][rows]",
+  "  units <- tapply(k, h, function(x) length(unique(x)))",
+  "  if (any(units < 2)) {",
+  "    stop(sprintf(\"Stratum %s has one sampling unit: the sandwich over the strata needs two or more in each.\", names(units)[units < 2][1]))",
+  "  }",
+  "  list(h = h, k = k)",
+  "}",
+  "strata_meat <- function(scores, units) {",
+  "  parts <- lapply(split(seq_len(nrow(scores)), units$h), function(i) {",
+  "    totals <- rowsum(scores[i, , drop = FALSE], units$k[i])",
+  "    m <- nrow(totals)",
+  "    centred <- sweep(totals, 2, colMeans(totals))",
+  "    m / (m - 1) * crossprod(centred)",
+  "  })",
+  "  Reduce(`+`, parts)",
+  "}",
+  "# the inverse of the observed information of all cases (Mplus's MLR), equality constraints included",
+  "strata_bread <- function(f) {",
+  "  a <- list(lavmodel = f@Model, lavsamplestats = f@SampleStats, lavdata = f@Data, lavcache = f@Cache,",
+  "            lavimplied = f@implied, lavh1 = f@h1, lavoptions = f@Options)",
+  "  a$lavoptions$information <- c(\"observed\", \"observed\")",
+  "  e_inv <- do.call(lavaan:::lav_model_info, c(a, list(extra = FALSE, augmented = TRUE, inverted = TRUE)))",
+  "  p <- f@Model@nx.free",
+  "  e_inv[seq_len(p), seq_len(p), drop = FALSE] / lavInspect(f, \"ntotal\")",
+  "}",
+  "strata_trace <- function(f, data, strata, clusters) {",
+  "  sum(diag(strata_bread(f) %*% strata_meat(lavScores(f), strata_units(f, data, strata, clusters))))",
+  "}",
+  "# the scaled test of a fit (its test slot) with the saturated model's trace t1",
+  "strata_test <- function(f, t1, data, strata, clusters) {",
+  "  test <- f@test",
+  "  df <- test$standard$df",
+  "  if (!isTRUE(df > 0) || is.null(test$yuan.bentler.mplus)) return(test)",
+  "  c <- (t1 - strata_trace(f, data, strata, clusters)) / df",
+  "  test$yuan.bentler.mplus$scaling.factor <- c",
+  "  test$yuan.bentler.mplus$stat <- test$standard$stat / c",
+  "  test$yuan.bentler.mplus$pvalue <- pchisq(test$yuan.bentler.mplus$stat, df, lower.tail = FALSE)",
+  "  test",
+  "}",
+  "strata_sandwich <- function(fit, data, strata, clusters = NULL) {",
+  "  # standard errors: V = A^-1 B A^-1",
+  "  A <- strata_bread(fit)",
+  "  V <- A %*% strata_meat(lavScores(fit), strata_units(fit, data, strata, clusters)) %*% A",
+  "  free <- fit@ParTable$free > 0",
+  "  fit@vcov$vcov[] <- V",
+  "  fit@ParTable$se[free] <- sqrt(diag(V))[fit@ParTable$free[free]]",
+  "  fit@Fit@se[free] <- fit@ParTable$se[free]",
+  "  # the saturated and the independence models over the same cases",
+  "  ov <- lavNames(fit, \"ov\")",
+  "  pairs <- outer(ov, ov, paste, sep = \" ~~ \")[upper.tri(diag(length(ov)), diag = TRUE)]",
+  "  refit <- function(lines) {",
+  "    sem(paste(lines, collapse = \"\\n\"), data = data, estimator = \"MLR\", missing = fit@Options$missing,",
+  "        fixed.x = FALSE, meanstructure = TRUE)",
+  "  }",
+  "  t1 <- strata_trace(refit(c(pairs, paste(ov, \"~ 1\"))), data, strata, clusters)",
+  "  fit@external$strata_h1_trace <- t1",
+  "  fit@test <- strata_test(fit, t1, data, strata, clusters)",
+  "  if (length(fit@baseline) && !is.null(fit@baseline$test)) {",
+  "    independence <- refit(c(paste(ov, \"~~\", ov), paste(ov, \"~ 1\")))",
+  "    fit@baseline$test <- strata_test(independence, t1, data, strata, clusters)",
+  "  }",
+  "  fit",
+  "}"
+)
+
 #' Whether the request asks for Mplus 5's WLSMV test statistic (model$wlsmvTest = "meanVariance").
 ps_wlsmv_old_test <- function(req) {
   t <- req$model$wlsmvTest
@@ -910,7 +990,15 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   # The design-based fit (the survey package's moments; lavaan.survey's method): always with strata; without strata
   # when model$designBased asks for it for the sampling clusters and weights (Oberski 2014, sections 4.3 and 4.4).
   # Otherwise clusters and weights go to lavaan's own cluster = and sampling.weights (Mplus TYPE = COMPLEX's MLR).
-  design_based <- !is.null(strata_var) ||
+  # With model$strataMethod = "sandwich" the strata go to Mplus's TYPE = COMPLEX sandwich instead (PS_STRATA_SANDWICH).
+  if (!is.null(req$model$strataMethod) && !identical(req$model$strataMethod, "sandwich")) {
+    stop("Invalid strata method in the request.")
+  }
+  strata_sandwich <- !is.null(strata_var) && identical(req$model$strataMethod, "sandwich")
+  if (strata_sandwich && isTRUE(req$model$designBased)) {
+    stop("Choose either the sandwich over the strata or the design-based fit.")
+  }
+  design_based <- (!is.null(strata_var) && !strata_sandwich) ||
     (isTRUE(req$model$designBased) && (!is.null(complex_var) || !is.null(weight_var)))
 
   lines <- character(0)
@@ -1736,7 +1824,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   if (!is.null(cluster_var)) extra <- paste0(extra, sprintf(", cluster = \"%s\"", cluster_var))
   # Sampling clusters: lavaan then reports cluster-robust (sandwich) standard errors and, with MLR, a scaled test (Mplus TYPE = COMPLEX).
   # (With strata the clusters are the primary sampling units of the survey design instead: below.)
-  if (!is.null(complex_var) && !design_based) {
+  if (!is.null(complex_var) && !design_based && !strata_sandwich) {
     if (!req$estimator %in% c("ML", "MLR", "MLM", "MLMV", "WLSMV", "ULS", "GLS")) {
       stop("Cluster-robust standard errors: choose ML or MLR.")
     }
@@ -2237,6 +2325,38 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
   }
   survey <- design_based
   survey_after_model <- NULL
+  strata_lines <- NULL
+  if (strata_sandwich) {
+    if (!identical(req$estimator, "MLR")) {
+      stop("The sandwich over the strata (Mplus TYPE = COMPLEX) is MLR's: choose MLR.")
+    }
+    refused <- c(
+      "sampling weights (choose the design-based fit)" = !is.null(weight_var),
+      "groups" = !is.null(group_var) || matrix_groups,
+      "ordinal indicators" = length(ordered) > 0,
+      "multiple imputation" = mi,
+      "auxiliary variables" = length(aux_cols) > 0,
+      "a correlation or covariance matrix" = matrix_input,
+      "a small-sample correction of the sandwich" = !is.null(req$model$meatHc),
+      "ESEM blocks" = length(esem$blocks) > 0
+    )
+    if (any(refused)) {
+      stop(sprintf("The sandwich over the strata cannot be combined with %s.", names(refused)[refused][1]))
+    }
+    strata_lines <- c(
+      PS_STRATA_SANDWICH,
+      sprintf(
+        "fit <- strata_sandwich(fit, data, \"%s\"%s)",
+        strata_var,
+        if (is.null(complex_var)) "" else sprintf(", clusters = \"%s\"", complex_var)
+      )
+    )
+    ps_note(sprintf(
+      "Standard errors and the scaled chi-square use the sandwich over the strata of %s%s (Mplus TYPE = COMPLEX with STRATIFICATION, MLR).",
+      scol,
+      if (is.null(complex_var)) ", each case its own sampling unit" else sprintf(", with the clusters of %s nested in them", kcol)
+    ))
+  }
   if (survey) {
     sv <- ps_survey_call(
       req,
@@ -2321,7 +2441,15 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
       "baseline_model <- '",
       paste0("  ", bmodel),
       "'",
-      bcall
+      bcall,
+      # (the sandwich over the strata: the baseline's scaled test likewise)
+      if (strata_sandwich) {
+        sprintf(
+          "fit_baseline@test <- strata_test(fit_baseline, fit@external$strata_h1_trace, data, \"%s\", %s)",
+          strata_var,
+          if (is.null(complex_var)) "NULL" else sprintf("\"%s\"", complex_var)
+        )
+      }
     )
   }
   # Invariant ESEM blocks: the unrotated model first, rotated jointly; its values start the rotated model.
@@ -2362,13 +2490,14 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     call,
     wse$lines,
     twolevel_groups_se,
+    strata_lines,
     wald
   )
   list(
     n = n, k0 = k0, comps = comps, is_cov = is_cov, ord_self = ord_self, lname = lname, mods = mods, means = means_on,
     int_names = int_names, prod = prod, inputs = inputs, body = body, baseline = baseline, matrix_input = matrix_input,
     group_var = group_var, cluster_var = cluster_var, call = call, robust = robust, mi = mi, rel_inds = rel_inds,
-    survey = survey,
+    survey = survey, strata_sandwich = strata_sandwich,
     composites = composites, composite_hocs = composite_hocs, obs_single = obs_single, between_cov = between_cov, between_lv = between_lv,
     esem_blocks = lapply(esem$blocks, function(x) as.character(unlist(x))),
     bifactor = length(esem$blocks) > 0 && bifactor
@@ -2944,6 +3073,15 @@ ps_cb <- function(req_json, export = FALSE) {
     if (!isTRUE(b$mi)) fm <- ps_cb_rls(fm, fit, req)
     if (!isTRUE(b$mi)) fm <- ps_try(ps_cb_ts_residual(fm, fit, env$data), "Residual-based statistic of the two-stage approach") %||% fm
     if (!isTRUE(b$mi)) fm <- ps_cb_eqs_ic(fm, fit)
+    # The sandwich over the strata with FIML: lavaan's robust CFI, TLI and RMSEA (Savalei's FIML correction) are
+    # computed afresh from unstratified pieces, so they are left out; the scaled ones (Mplus's) use the strata.
+    if (isTRUE(b$strata_sandwich) && isTRUE(fit@Options$missing %in% c("ml", "ml.x"))) {
+      unstratified <- grep("\\.robust$", names(fm), value = TRUE)
+      if (length(unstratified)) {
+        fm <- fm[setdiff(names(fm), unstratified)]
+        ps_note("With FIML and the sandwich over the strata the robust CFI, TLI and RMSEA are not given (lavaan computes them without the strata); the scaled ones, as Mplus reports them, use the strata.")
+      }
+    }
     # Robust ML (rsem): the rescaled statistic TRML takes the place of the scaled chi-square.
     if (isTRUE(b$robust)) {
       t <- env$robust_fit$TRML[[1]]

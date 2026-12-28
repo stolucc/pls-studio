@@ -63,7 +63,15 @@ button, input, select { font: inherit; color: inherit; }
 .workspace > .center { grid-area: 1 / 2; isolation: isolate; }
 .workspace > .inspector-col { grid-area: 1 / 3; }
 /* Analyses tab: options of the selected card | the log | outline. Covers the whole workspace. */
-.analyses-workspace { grid-column: 1 / 4; grid-row: 1; z-index: 3; background: var(--bg); display: grid; grid-template-columns: var(--inspector-w) minmax(0, 1fr) 200px; min-height: 0; min-width: 0; }
+.analyses-workspace { grid-column: 1 / 4; grid-row: 1; z-index: 3; background: var(--bg); display: grid; grid-template-columns: var(--card-pane-w, var(--inspector-w)) minmax(0, 1fr) 200px; min-height: 0; min-width: 0; position: relative; }
+/* The options pane's right edge (PaneResizer): a strip to drag, over the pane's border. */
+.pane-resizer {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--card-pane-w, var(--inspector-w)) - 4px); width: 8px;
+  cursor: col-resize; z-index: 4; touch-action: none;
+}
+.pane-resizer:hover, .pane-resizer:focus-visible { background: var(--accent-soft); outline: none; }
+/* A pull-down never wider than its pane (the list it opens is the browser's own). */
+.card-pane select { max-width: 100%; text-overflow: ellipsis; }
 .card-pane { background: var(--surface); border-right: 1px solid var(--border); overflow: auto; min-height: 0; }
 .card-pane .pane-inner { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .card-pane h2 { font-size: 13px; margin: 0; }
@@ -312,7 +320,13 @@ button, input, select { font: inherit; color: inherit; }
   gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--border);
   border-radius: 10px; box-shadow: var(--shadow);
 }
-.tool-dock .btn { min-height: 32px; }
+/* (tighter than other buttons: the dock has many, and a narrow canvas should keep them on few rows) */
+.tool-dock .btn { min-height: 32px; padding: 4px 7px; gap: 5px; }
+.tool-dock .sep { margin: 0 2px; }
+/* Bottom left, beside React Flow's zoom controls: the model version badge. */
+.canvas-bottom-left {
+  position: absolute; left: 58px; bottom: 15px; z-index: 5;
+}
 .tool-dock .dock-seg { width: 118px; height: 32px; align-self: center; }
 .tool-dock .btn.on { background: var(--accent-soft); color: var(--accent-strong); }
 .tool-hint {

@@ -1172,8 +1172,15 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/roc::paired test', 'rengine/textbook::ROC contrasts (DeLong et al. 1988)'],
   },
   'roc:compare:groups': {
-    title: 'DeLong’s unpaired test between two groups',
+    title:
+      'DeLong’s unpaired test between two groups (p from the normal distribution, the default)',
+    features: ['rengine/roc::unpaired test', 'rengine/hanleyMcNeil1983::reproduces the areas'],
+    note: 'The statistic D = (AUC1 − AUC2) / √(var1 + var2) with DeLong’s variances, against the normal distribution as Hanley & McNeil (1983) and Stata’s roccomp (χ² = D²). pROC uses a t with Welch-type degrees of freedom (roc:compare:groups:t).',
+  },
+  'roc:compare:groups:t': {
+    title: 'DeLong’s unpaired test between two groups, p from pROC’s t distribution',
     features: ['rengine/roc::unpaired test'],
+    note: 'pROC’s own choice (a t with Welch-type degrees of freedom); no published source uses it. Checked against pROC only. Stata’s roccomp gives p .2447 for the Hanley & McNeil CT data, pROC’s t .2460.',
   },
   'roc:compare:bootstrap': {
     title: 'Comparison by the bootstrap test (partial AUCs when chosen)',
@@ -2228,6 +2235,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'ESEM and bifactor rotations',
     examples: ['lavaan-hs-esem', 'mplus-ex4.1part2', 'mplus-ex5.24', 'mplus-ex5.25'],
     features: ['rengine/esem', 'examples/bifactor'],
+  },
+  'model:cbsem:strata:sandwich': {
+    title:
+      'CB-SEM, strata by Mplus’s TYPE = COMPLEX with STRATIFICATION: the MLR sandwich over the strata (FIML allowed)',
+    features: ['rengine/keith2019::the sandwich over the strata reproduces'],
+    note: 'Bread: the inverse observed information (Mplus’s MLR); meat: within each stratum the units’ score totals centred at the stratum mean, times n_h / (n_h − 1). The scaled test (Yuan–Bentler T2*) and the baseline’s use the same meat with the saturated model’s trace. With FIML lavaan’s robust CFI/TLI/RMSEA ignore the strata and are left out, with a note. Equal to lavaan’s MLR (×√(n/(n − 1))) with one stratum, and to lavaan’s cluster = with clusters nested in one stratum.',
   },
   'model:cbsem:complex': {
     title: 'Cluster-robust standard errors (COMPLEX)',

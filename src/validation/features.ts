@@ -995,6 +995,35 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/keith2019': {
+    title:
+      'Keith (2019), Figure 22.28: Mplus TYPE = COMPLEX with STRATIFICATION (schools as strata), MLR with FIML: estimates, standard errors and STDYX',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Keith (2019), Multiple Regression and Beyond (3rd ed.), chapter 22, Figures 22.27–22.28 and the companion data (homework smaller 4.dat, tzkeith.com)',
+        url: 'https://dx.doi.org/10.4324/9781315162348',
+      },
+    ],
+  },
+  'rengine/hanleyMcNeil1983': {
+    title:
+      'Hanley & McNeil (1983) CT data, Stata’s roccomp example 2: two independent ROC curves, their areas, DeLong standard errors and the χ² test',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Hanley & McNeil (1983), Radiology 148(3), 839–843 (the CT ratings); Stata [R] roccomp, example 2 (independent data, ct3)',
+        url: 'https://dx.doi.org/10.1148/radiology.148.3.6878708',
+      },
+      { label: 'Stata [R] roccomp manual', url: 'https://www.stata.com/manuals/rroccomp.pdf' },
+    ],
+  },
   'rengine/fried2018': {
     title:
       'Fried et al. (2018): the four PTSD samples’ EBICglasso networks from their polychoric correlation matrices',

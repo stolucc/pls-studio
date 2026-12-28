@@ -2195,6 +2195,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:strata:sandwich': {
+    verified: [
+      {
+        citation:
+          'Keith (2019), Multiple Regression and Beyond (3rd ed.), Figure 22.28: the homework model with the schools as strata (Mplus TYPE = COMPLEX, STRATIFICATION IS sch_id), MLR with FIML: all estimates (Homework 2.212 at Mplus’s convergence), the standard errors .053, .015, .015, .014, .196, .180, .025 and the STDYX solution; the naive ML standard error .179 (added 2026-12-28)',
+        test: 'src/rengine/keith2019.webr.test.ts',
+      },
+    ],
+  },
+  'roc:compare:groups': {
+    verified: [
+      {
+        citation:
+          'Hanley & McNeil (1983) CT data as Stata’s [R] roccomp example 2 treats it (two independent samples): areas .8828 and .9302, standard errors .0317 and .0256, the 95% intervals, χ²(1) = 1.35, p = .2447 (added 2026-12-28)',
+        test: 'src/rengine/hanleyMcNeil1983.webr.test.ts',
+      },
+    ],
+  },
   'network:input:matrix': {
     verified: [
       {

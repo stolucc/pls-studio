@@ -46,6 +46,8 @@ export interface RocOptions {
   cutpoint: RocInput['cutpoint'];
   compare: RocInput['compare'];
   compareMethod: RocInput['compareMethod'];
+  /** DeLong's unpaired test: the normal reference (default, Hanley & McNeil 1983) or pROC's t. */
+  unpairedReference: 'normal' | 't';
   predictor2: string;
   group: string;
   pauc: boolean;
@@ -68,6 +70,7 @@ export const ROC_MODES = [
   'cutpoint:closest.topleft',
   'compare:paired',
   'compare:groups',
+  'compare:groups:t',
   'compare:bootstrap',
   'compare:venkatraman',
   'pauc',
@@ -271,6 +274,24 @@ function RocOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<RocOpti
             ] as const
           }
           hint={TEST_HINTS[o.compareMethod]}
+        />
+      )}
+      {o.compare === 'groups' && o.compareMethod === 'delong' && (
+        <Choice
+          label="p-value from"
+          value={o.unpairedReference}
+          onChange={(unpairedReference) => set({ ...o, unpairedReference })}
+          options={
+            [
+              ['normal', 'Normal (z)'],
+              ['t', 't (pROC)'],
+            ] as const
+          }
+          hint={
+            o.unpairedReference === 'normal'
+              ? 'The difference of the two independent AUCs over its standard error against the normal distribution (Hanley & McNeil 1983; DeLong et al. 1988; Stata’s roccomp).'
+              : 'pROC’s unpaired test: the same statistic against a t distribution with Welch-type degrees of freedom.'
+          }
         />
       )}
       {o.compare === 'paired' && (
@@ -658,6 +679,7 @@ export const rocInput = (o: RocOptions, ctx: Pick<AnalysisCtx, 'settings'>): Roc
   cutpoint: o.cutpoint,
   compare: o.compare,
   compareMethod: o.compareMethod,
+  unpairedReference: o.unpairedReference,
   predictor2: o.predictor2,
   group: o.group,
   pauc: o.pauc
@@ -685,6 +707,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
     cutpoint: 'youden',
     compare: 'none',
     compareMethod: 'delong',
+    unpairedReference: 'normal',
     predictor2: '',
     group: '',
     pauc: false,
@@ -716,6 +739,7 @@ export const rocAnalysis: AnalysisType<RocOptions, Result> = {
         ['delong', 'bootstrap', 'venkatraman'] as const,
         'delong',
       ),
+      unpairedReference: oneOf(raw.unpairedReference, ['normal', 't'] as const, 'normal'),
       predictor2: name(raw.predictor2),
       group: name(raw.group),
       pauc: flag(raw.pauc),

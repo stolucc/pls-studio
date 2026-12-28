@@ -1398,6 +1398,32 @@ function checkSamplingClusters(v: Ctx): Issue[] {
 }
 
 /**
+ * The rules of the sandwich over the strata (Mplus TYPE = COMPLEX with STRATIFICATION): computed in R, MLR,
+ * continuous indicators, casewise deletion or FIML, no sampling weights, auxiliary variables or LMS / QML.
+ */
+function strataSandwichRules(v: Ctx): Issue[] {
+  const { issues, err } = sink();
+  const { model, method, engine, missingChoice, lmsQml, ordered } = v;
+  const what = 'The sandwich over the strata';
+  if (engine === 'builtin')
+    err(`${what} is computed in R (lavaan): choose “R packages” under Calculated by.`);
+  if ((method.estimator ?? 'ML') !== 'MLR')
+    err(`${what} (Mplus TYPE = COMPLEX) is MLR’s: choose MLR.`);
+  if (missingChoice !== 'casewise' && missingChoice !== 'fiml')
+    err(`With ${what.toLowerCase()} choose casewise deletion or FIML under Missing values.`);
+  if (model.weights)
+    err(`${what} cannot be combined with sampling weights: choose the design-based fit.`);
+  if (ordered.length)
+    err(`${what} is available for continuous indicators; this model has ordinal ones.`);
+  if (lmsQml)
+    err(`${what} cannot be combined with LMS / QML latent interactions; use product indicators.`);
+  if (model.auxiliary?.length) err(`${what} cannot be combined with auxiliary variables.`);
+  if (model.meatHc)
+    err(`${what} cannot be combined with a small-sample correction of the sandwich.`);
+  return issues;
+}
+
+/**
  * The rules of a fit to design-based moments (the survey package, as lavaan.survey): computed in R, an ML-type
  * estimator, casewise deletion or mean replacement, continuous indicators, no LMS / QML. `what` names the design.
  */
@@ -1441,7 +1467,8 @@ function checkSurveyStrata(v: Ctx): Issue[] {
     warn(`The strata (${scol}) are used by CB-SEM only; ${other} ignores them.`);
     return issues;
   }
-  issues.push(...designBasedRules(v, 'A stratified survey design'));
+  if (model.strataMethod === 'sandwich') issues.push(...strataSandwichRules(v));
+  else issues.push(...designBasedRules(v, 'A stratified survey design'));
   if (model.multilevel) err('Strata of a survey design cannot be combined with a two-level model.');
   if (model.multigroup)
     err('Strata of a survey design cannot be combined with multiple groups here.');

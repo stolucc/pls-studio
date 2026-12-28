@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { toSpec } from './model/project';
+import { designBasedFit, toSpec } from './model/project';
 import { validateModel } from './model/validate';
 import { emptyModel, resultsKey, useStore } from './store';
 
@@ -591,6 +591,25 @@ describe('the survey design options in the store', () => {
     expect(st().model).not.toHaveProperty('strata');
     expect(st().model).not.toHaveProperty('surveyVariance');
     expect(st().model).not.toHaveProperty('surveyGamma');
+  });
+
+  it('take the sandwich over the strata instead of the design-based fit, cleared with the strata', () => {
+    const st = () => useStore.getState();
+    st().setStrataSandwich(true);
+    expect(st().model).not.toHaveProperty('strataMethod');
+    st().setStrata('school');
+    st().setStrataSandwich(true);
+    expect(st().model.strataMethod).toBe('sandwich');
+    expect(designBasedFit(st().model)).toBe(false);
+    expect(toSpec(st().model)).toMatchObject({ strata: 'school', strataMethod: 'sandwich' });
+    st().setStrata('district');
+    expect(st().model.strataMethod).toBe('sandwich');
+    st().setStrataSandwich(false);
+    expect(st().model).not.toHaveProperty('strataMethod');
+    expect(designBasedFit(st().model)).toBe(true);
+    st().setStrataSandwich(true);
+    st().setStrata(null);
+    expect(st().model).not.toHaveProperty('strataMethod');
   });
 
   it('are kept without strata while the clusters and weights are fitted design-based, and go with it', () => {

@@ -511,6 +511,12 @@ describe('every card option reaches R', () => {
       expect(k.method).toBe(compareMethod);
       expect(k.p, compareMethod).not.toBe(dl.p);
     }
+    // the unpaired DeLong test's reference distribution; the paired test's interval at the card's confidence
+    const groups = { ...base, compare: 'groups' as const, group: 'status' };
+    expect((await rocR(d, { ...groups, unpairedReference: 't' })).comparison!.p).not.toBe(
+      (await rocR(d, groups)).comparison!.p,
+    );
+    expect((await rocR(d, { ...paired, confidence: 0.9 })).comparison!.ciLow).not.toBe(dl.ciLow);
     const partial = {
       ...base,
       pauc: { focus: 'specificity' as const, from: 0.8, to: 1, correct: false },
@@ -1197,6 +1203,9 @@ describe('every card option reaches R', () => {
     await changes('ULS', [{ ulsWeights: 'lisrel' }]);
     await changes('MLR', [{ weights: 'w' }, { cluster: 'clu' }]);
     await changes('MLR', [{ strata: 'str' }], { cluster: 'clu' });
+    // the strata by Mplus's sandwich over the strata instead of the design-based moments, with and without clusters
+    await changes('MLR', [{ strataMethod: 'sandwich' }], { strata: 'str' });
+    await changes('MLR', [{ strataMethod: 'sandwich' }], { strata: 'str', cluster: 'clu' });
     // the remedies reach the fit call (on a well-behaved model they find the same optimum)
     for (const over of [
       { startValues: 'simple' as const },

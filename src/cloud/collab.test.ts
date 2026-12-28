@@ -353,6 +353,7 @@ const kitchenSink: Required<ModelState> = {
   weights: 'w',
   cluster: 'k',
   strata: 's',
+  strataMethod: 'sandwich',
   designBased: true,
   surveyVariance: 'jackknife',
   surveyEstimator: 'wls',

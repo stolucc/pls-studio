@@ -77,6 +77,19 @@ describe('methods text', () => {
     expect(r.text).toContain('Hu and Bentler (1999)');
   });
 
+  it('CB-SEM with the sandwich over the strata (Mplus TYPE = COMPLEX): its own sentence', () => {
+    const base = cbInput();
+    const model = { ...base.model, strata: 'school', strataMethod: 'sandwich' as const };
+    const r = methodsText({ ...base, model });
+    expect(r.text).toContain(
+      "The stratified sample (strata: school) was taken into account by robust maximum likelihood with standard errors and a scaled test statistic from the sandwich over the strata, each case its own sampling unit, as in Mplus's TYPE = COMPLEX (Muthén & Satorra, 1995).",
+    );
+    expect(r.text).not.toContain('design-based means and covariances');
+    expect(citedKeys(r.latex)).toContain('muthen1995complex');
+    const nested = methodsText({ ...base, model: { ...model, cluster: 'class' } }).text;
+    expect(nested).toContain('the sampling clusters (class) nested in the strata');
+  });
+
   it('CB-SEM with a stratified survey design: one sentence for strata, clusters and weights', () => {
     const base = cbInput();
     const model = { ...base.model, strata: 'stype', cluster: 'dnum', weights: 'pw' };

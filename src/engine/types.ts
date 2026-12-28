@@ -276,6 +276,8 @@ export interface ModelSpec {
    * package; lavaan.survey's method), with `cluster` as the primary sampling units and `weights` as the design weights.
    */
   strata?: string;
+  /** CB-SEM strata by Mplus's TYPE = COMPLEX sandwich (MLR) instead of the design-based moments. */
+  strataMethod?: 'sandwich';
   /**
    * CB-SEM survey design with strata, lavaan.survey's options (Oberski 2014): the design variance by the stratified
    * jackknife instead of Taylor linearisation; WLS with the inverse of Gamma as weights instead of ML with

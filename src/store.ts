@@ -255,6 +255,8 @@ export interface State {
   setStrata: (column: string | null) => void;
   /** CB-SEM sampling clusters and weights without strata: design-based moments (true) or lavaan's own (false). */
   setDesignBased: (on: boolean) => void;
+  /** CB-SEM strata: Mplus's TYPE = COMPLEX sandwich (true) or the design-based moments (false, the default). */
+  setStrataSandwich: (on: boolean) => void;
   /** CB-SEM survey design with strata: lavaan.survey's variance, estimator and Gamma options (undefined: the default). */
   setSurveyOptions: (o: {
     surveyVariance?: 'jackknife' | undefined;
@@ -1250,11 +1252,19 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         // (without strata the survey options mean nothing unless the clusters and weights are fitted
         // design-based: then they stay)
-        const { strata: _s, surveyVariance: _v, surveyEstimator: _e, surveyGamma: _g, ...rest } = m;
+        const {
+          strata: _s,
+          strataMethod: _sm,
+          surveyVariance: _v,
+          surveyEstimator: _e,
+          surveyGamma: _g,
+          ...rest
+        } = m;
         return column || m.designBased
           ? {
               ...rest,
               ...(column ? { strata: column } : {}),
+              ...(column && m.strataMethod ? { strataMethod: m.strataMethod } : {}),
               ...(m.surveyVariance ? { surveyVariance: m.surveyVariance } : {}),
               ...(m.surveyEstimator ? { surveyEstimator: m.surveyEstimator } : {}),
               ...(m.surveyGamma ? { surveyGamma: m.surveyGamma } : {}),
@@ -1269,6 +1279,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
         // (back to lavaan's cluster = and sampling.weights: the survey options mean nothing then)
         const { surveyVariance: _v, surveyEstimator: _e, surveyGamma: _g, ...plain } = rest;
         return plain;
+      }),
+    setStrataSandwich: (on) =>
+      get().commit((m) => {
+        const { strataMethod: _sm, ...rest } = m;
+        return on && m.strata ? { ...rest, strataMethod: 'sandwich' } : rest;
       }),
     setSurveyOptions: (o) =>
       get().commit((m) => {

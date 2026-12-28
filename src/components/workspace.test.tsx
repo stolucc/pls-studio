@@ -9,6 +9,7 @@ import { DataWorkspace } from './DataViewer';
 import { TopBar, WorkspaceTabs } from './TopBar';
 import { Inspector } from './Inspector';
 import { AnalysesWorkspace } from './analyses/AnalysesWorkspace';
+import { usePaneWidth } from './analyses/paneWidth';
 import { addAnalysis, addText, loadCards, setTitle, useAnalyses } from '../analyses/store';
 
 const s = () => useStore.getState();
@@ -341,6 +342,31 @@ describe('workspace layout', () => {
 });
 
 describe('analyses layout', () => {
+  it('lets the options pane be widened by dragging its edge, the width remembered', () => {
+    usePaneWidth.getState().set(null);
+    let html = render(<AnalysesWorkspace />);
+    expect(html).toMatch(/class="pane-resizer" role="separator" aria-orientation="vertical"/);
+    expect(html).not.toContain('--card-pane-w');
+    expect(rule('.analyses-workspace')).toMatch(
+      /grid-template-columns:\s*var\(--card-pane-w, var\(--inspector-w\)\) minmax\(0, 1fr\) 200px/,
+    );
+    expect(rule('.pane-resizer')).toContain('cursor: col-resize');
+    usePaneWidth.getState().set(420);
+    html = render(<AnalysesWorkspace />);
+    expect(html).toContain('--card-pane-w: 420px');
+    expect(html).toContain('aria-valuenow="420"');
+    expect(localStorage.getItem('pls-studio:card-pane-width')).toBe('420');
+    usePaneWidth.getState().set(null);
+    expect(localStorage.getItem('pls-studio:card-pane-width')).toBeNull();
+    // (a pull-down never spills over the pane)
+    expect(rule('.card-pane select')).toMatch(/max-width:\s*100%/);
+  });
+
+  it('keeps the canvas tools on few rows: tight buttons, the version badge at the bottom', () => {
+    expect(rule('.tool-dock .btn')).toMatch(/padding:\s*4px 7px/);
+    expect(rule('.canvas-bottom-left')).toMatch(/bottom:\s*15px/);
+  });
+
   it('keeps the Add analysis bar in view while the cards scroll', () => {
     expect(rule('.log-bar')).toContain('position: sticky');
     expect(rule('.log-bar')).toContain('top: 0');

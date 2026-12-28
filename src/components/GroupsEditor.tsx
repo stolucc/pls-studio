@@ -725,6 +725,7 @@ export function StrataEditor() {
   const setStrata = useStore((s) => s.setStrata);
   const setSurveyOptions = useStore((s) => s.setSurveyOptions);
   const setDesignBased = useStore((s) => s.setDesignBased);
+  const setStrataSandwich = useStore((s) => s.setStrataSandwich);
   const assigned = useMemo(
     () => new Set(model.constructs.flatMap((c) => c.indicators)),
     [model.constructs],
@@ -742,9 +743,12 @@ export function StrataEditor() {
     });
   }, [data, assigned, model.weights, model.cluster, model.multigroup?.column]);
   if (!data || data.moments || model.multilevel) return null;
-  const hint = model.strata
-    ? 'A stratified survey sample: the model is fitted to design-based means and covariances (the survey package, as lavaan.survey), with design-based standard errors and a Satorra–Bentler scaled test. The sampling clusters above are the primary sampling units and the sampling weights the design weights. Mplus’s TYPE = COMPLEX with STRATIFICATION.'
-    : 'For survey samples drawn within strata (regions, school types): design-based standard errors that use the strata, together with the sampling clusters and weights above.';
+  const sandwich = Boolean(model.strata) && model.strataMethod === 'sandwich';
+  const hint = sandwich
+    ? 'A stratified survey sample, as Mplus’s TYPE = COMPLEX with STRATIFICATION: the model is fitted by MLR (FIML allowed) and the standard errors and scaled chi-square use the sandwich over the strata, each case its own sampling unit or the sampling clusters above nested in the strata (Keith 2019, ch. 22).'
+    : model.strata
+      ? 'A stratified survey sample: the model is fitted to design-based means and covariances (the survey package, as lavaan.survey), with design-based standard errors and a Satorra–Bentler scaled test. The sampling clusters above are the primary sampling units and the sampling weights the design weights. Mplus’s TYPE = COMPLEX with STRATIFICATION.'
+      : 'For survey samples drawn within strata (regions, school types): design-based standard errors that use the strata, together with the sampling clusters and weights above.';
   return (
     <div className="section">
       <div className="section-title">Survey strata</div>
@@ -765,6 +769,27 @@ export function StrataEditor() {
           </option>
         ))}
       </select>
+      {model.strata && (
+        <>
+          <div className="hint" style={{ marginTop: 8 }}>
+            The strata are used by
+          </div>
+          <select
+            aria-label="How the strata are used"
+            className="select"
+            value={sandwich ? 'sandwich' : 'design'}
+            disabled={readOnly}
+            onChange={(e) => setStrataSandwich(e.target.value === 'sandwich')}
+          >
+            <option value="design">
+              Design-based moments (default; survey package, as lavaan.survey)
+            </option>
+            <option value="sandwich">
+              The sandwich over the strata (MLR; Mplus TYPE = COMPLEX)
+            </option>
+          </select>
+        </>
+      )}
       <div className="hint" style={{ marginTop: 6 }}>
         {hint}
       </div>

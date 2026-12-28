@@ -81,6 +81,18 @@ function surveyDesignText(strata: string, cluster?: string, weights?: string): s
   );
 }
 
+/** Strata by Mplus's TYPE = COMPLEX sandwich: MLR with standard errors and a scaled test over the strata. */
+function strataSandwichText(strata: string, cluster?: string): string {
+  const units = cluster
+    ? `the sampling clusters (${cluster}) nested in the strata`
+    : 'each case its own sampling unit';
+  return (
+    `The stratified sample (strata: ${strata}) was taken into account by robust maximum likelihood with ` +
+    `standard errors and a scaled test statistic from the sandwich over the strata, ${units}, as in Mplus's ` +
+    `TYPE = COMPLEX ${cite('muthen1995complex')}.`
+  );
+}
+
 /** "a", "a and b", "a, b, and c". */
 function list(xs: string[]): string {
   if (xs.length <= 1) return xs.join('');
@@ -549,7 +561,8 @@ function cbDraft(input: ReportInput, cb: WithEngine<CbResult>, d: Draft) {
     d.add(
       `The model was estimated in several groups (by ${m.multigroup.column || 'dataset'}) at the ${m.multigroup.invariance} level of measurement invariance.`,
     );
-  if (m.strata) d.add(surveyDesignText(m.strata, m.cluster, m.weights));
+  if (m.strata && m.strataMethod === 'sandwich') d.add(strataSandwichText(m.strata, m.cluster));
+  else if (m.strata) d.add(surveyDesignText(m.strata, m.cluster, m.weights));
   else {
     if (m.cluster) d.add(`Standard errors account for the clustering of cases in ${m.cluster}.`);
     if (m.weights) d.add(`Sampling weights from ${m.weights} were applied.`);

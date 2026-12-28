@@ -69,6 +69,10 @@ ps_roc <- function(req_json, export = FALSE) {
   if (compare == "groups" && !nzchar(group)) stop("Choose the grouping column.")
   compare_method <- req$compareMethod %||% "delong"
   if (!compare_method %in% c("delong", "bootstrap", "venkatraman")) stop("Invalid comparison test in the request.")
+  # DeLong's unpaired test: its statistic against the normal distribution (Hanley & McNeil 1983; DeLong et al. 1988;
+  # Stata's roccomp, by()), or against pROC's t with Welch-type degrees of freedom.
+  unpaired_ref <- req$unpairedReference %||% "normal"
+  if (!unpaired_ref %in% c("normal", "t")) stop("Invalid reference distribution in the request.")
   pauc <- req$pauc
   conf <- ps_number(req$confidence %||% 0.95, "confidence level")
   positive <- req$positive
@@ -179,8 +183,18 @@ ps_roc <- function(req_json, export = FALSE) {
     extra <- if (partial_test) paste0(", ", pauc_args) else ""
     paired <- compare == "paired"
     test_call <- function(a, b) {
-      if (compare_method == "delong") {
-        sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = %s)", a, b, if (paired) "TRUE" else "FALSE")
+      if (compare_method == "delong" && paired) {
+        sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = TRUE, conf.level = %s)", a, b, ps_num(conf))
+      } else if (compare_method == "delong" && unpaired_ref == "normal") {
+        c(
+          sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = FALSE)", a, b),
+          "# The statistic D = (AUC1 - AUC2) / sqrt(var1 + var2) against the normal distribution (Hanley & McNeil 1983;",
+          "# Stata's roccomp), not pROC's t with Welch-type degrees of freedom",
+          "test$p.value <- 2 * pnorm(-abs(unname(test$statistic)))",
+          "test$parameter <- NULL"
+        )
+      } else if (compare_method == "delong") {
+        sprintf("test <- roc.test(%s, %s, method = \"delong\", paired = FALSE)", a, b)
       } else {
         c(
           sprintf("set.seed(%d)", seed),
@@ -310,6 +324,7 @@ ps_roc <- function(req_json, export = FALSE) {
     out$comparison <- list(
       type = compare,
       method = compare_method,
+      reference = if (compare == "groups" && compare_method == "delong") unpaired_ref else NULL,
       partial = compare_method == "bootstrap" && !is.null(pauc),
       statistic = unname(test$statistic),
       # (DeLong's unpaired test and the bootstrap test print df; the bootstrap's is not a count of samples)

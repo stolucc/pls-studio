@@ -27,6 +27,16 @@ const data: Dataset = {
   names: ref.data.names,
   cols: ref.data.cols.map((col: number[]) => Float64Array.from(col)),
 };
+// Abramowitz & Stegun 7.1.26 is too coarse for 1e-6: the series (|x| < 3 here)
+function erf(x: number): number {
+  let term = x;
+  let sum = x;
+  for (let n = 1; n < 200; n++) {
+    term *= (-x * x) / n;
+    sum += term / (2 * n + 1);
+  }
+  return (2 / Math.sqrt(Math.PI)) * sum;
+}
 const rel = (q: string, got: number | null | undefined, want: number) =>
   near(q, got ?? NaN, want, TOL * Math.max(1, Math.abs(want)));
 
@@ -130,12 +140,25 @@ describe('ROC analysis (pROC)', () => {
     same('second curve drawn', k.curves.length, 1);
   }, 600_000);
 
-  it('DeLong’s unpaired test between two groups equals pROC', async () => {
-    const r = await rocR(data, { ...BASE, compare: 'groups', group: 'gender' });
+  it('DeLong’s unpaired test between two groups equals pROC (its t; the normal reference by default)', async () => {
+    const r = await rocR(data, {
+      ...BASE,
+      compare: 'groups',
+      group: 'gender',
+      unpairedReference: 't',
+    });
     const k = r.comparison!;
+    same('reference', k.reference ?? '', 't');
     rel('D', k.statistic, ref.unpaired.statistic);
     rel('df', k.df, ref.unpaired.df);
     rel('p', k.p, ref.unpaired.p);
+    // the default: the same D against the normal distribution, no degrees of freedom
+    const z = (await rocR(data, { ...BASE, compare: 'groups', group: 'gender' })).comparison!;
+    same('default reference', z.reference ?? '', 'normal');
+    rel('D, normal', z.statistic, ref.unpaired.statistic);
+    expect(z.df).toBeNull();
+    const phi = (x: number) => 0.5 * (1 + erf(x / Math.SQRT2));
+    rel('p, normal', z.p, 2 * (1 - phi(Math.abs(ref.unpaired.statistic))));
     rel('AUC male', k.aucs[0], ref.unpaired.aucs[0]);
     rel('AUC female', k.aucs[1], ref.unpaired.aucs[1]);
     expect(k.groups).toEqual([1, 2]);
@@ -207,7 +230,14 @@ describe('ROC analysis (pROC)', () => {
     rel('paired p', p.p, dir.paired.p);
     rel('paired AUC s100b', p.aucs[0], dir.paired.aucs[0]);
     rel('paired AUC wfns', p.aucs[1], dir.paired.aucs[1]);
-    const r = await rocR(data, { ...BASE, direction: '>', compare: 'groups', group: 'gender' });
+    // (pROC's own unpaired test: its t, with df)
+    const r = await rocR(data, {
+      ...BASE,
+      direction: '>',
+      compare: 'groups',
+      group: 'gender',
+      unpairedReference: 't',
+    });
     const g = r.comparison!;
     rel('unpaired D', g.statistic, dir.unpaired.statistic);
     rel('unpaired df', g.df, dir.unpaired.df);
@@ -250,7 +280,7 @@ describe('ROC analysis (pROC)', () => {
       'curve <- roc(data$outcome, data$s100b, levels = lv, direction = "auto", quiet = TRUE)',
     );
     expect(script).toContain(
-      'test <- roc.test(curve_a, curve_b, method = "delong", paired = TRUE)',
+      'test <- roc.test(curve_a, curve_b, method = "delong", paired = TRUE, conf.level = 0.95)',
     );
     await expect(rocR(data, { ...BASE, response: 'wfns' })).rejects.toThrow(/exactly two values/);
   }, 600_000);

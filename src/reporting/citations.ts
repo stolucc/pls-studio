@@ -1119,6 +1119,19 @@ const WORKS: Record<string, { cite: string; entry: (version?: string) => Entry }
         doi: '10.18637/jss.v057.i01',
       }),
   },
+  muthen1995complex: {
+    cite: 'Muthén & Satorra, 1995',
+    entry: () =>
+      art({
+        author: "Muth{\\'e}n, Bengt O. and Satorra, Albert",
+        title: 'Complex sample data in structural equation modeling',
+        journal: 'Sociological Methodology',
+        year: '1995',
+        volume: '25',
+        pages: '267--316',
+        doi: '10.2307/271070',
+      }),
+  },
   lumley2004: {
     cite: 'Lumley, 2004',
     entry: () =>
