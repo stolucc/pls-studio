@@ -2049,7 +2049,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/published::Exhibits 6.18 and 6.19',
     ],
   },
-  'model:bootInterval:bca': { title: 'Bootstrap, BCa intervals', features: ['rengine/bca'] },
+  'model:bootInterval:bca': {
+    title: 'Bootstrap, BCa intervals',
+    features: ['rengine/bca', 'engine/efron1993bca'],
+  },
   'model:bootInadmissible:drop': {
     title: 'Bootstrap, inadmissible PLSc draws dropped',
     features: ['engine/bootstrapOptions::inadmissible'],

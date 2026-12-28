@@ -24,6 +24,7 @@
     "src/analyses/methodCompare.test.ts",
     "src/analyses/methodVariance.test.ts",
     "src/engine/cmvBias.test.ts",
+    "src/engine/efron1993bca.test.ts",
     "src/engine/rmseaSmallDf.test.ts",
     "src/engine/statsTables.test.ts",
     "src/engine/preacherSelig.test.ts",

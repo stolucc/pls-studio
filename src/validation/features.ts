@@ -2170,6 +2170,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
     ],
   },
+  'engine/efron1993bca': {
+    title:
+      'Efron & Tibshirani (1993), section 14.3: the BCa interval’s acceleration and levels (spatial test data)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Efron, B., & Tibshirani, R. J. (1993). An Introduction to the Bootstrap. Chapman & Hall: section 14.3, Tables 14.1 and 14.2',
+        url: 'https://dx.doi.org/10.1201/9780429246593',
+      },
+    ],
+  },
   'engine/cmvBias': {
     title: 'Common method bias calculator: Siemsen, Roth & Oliveira’s probability limits',
     method: 'Measurement',
