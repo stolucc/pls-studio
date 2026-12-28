@@ -1282,7 +1282,18 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   network: {},
   'network:estimator:EBICglasso': {
     title: 'EBICglasso (regularised partial correlations)',
-    features: ['rengine/network::EBICglasso'],
+    features: [
+      'rengine/network::EBICglasso',
+      'rengine/fried2018::EBICglasso network equals the published',
+    ],
+  },
+  'network:input:matrix': {
+    title: 'A correlation or covariance matrix with its N as the data',
+    features: [
+      'rengine/network::a correlation matrix with its N',
+      'rengine/fried2018::EBICglasso network equals the published',
+    ],
+    note: 'qgraph::EBICglasso(S, n) with bootnet’s defaults (threshold FALSE, 100 lambdas, ratio .01); pcor and cor via qgraph’s graph = "pcor" / "cor", as bootnet computes them from the data’s correlations. Equal to the scores’ own network for each estimator; the stability bootstrap (it resamples cases) and several groups’ matrices are refused.',
   },
   'network:estimator:pcor': {
     title: 'Unregularised partial correlations',

@@ -18,6 +18,8 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import type { Dataset } from '../engine/types';
+import { fingerprint } from './codec';
 import { NEGATIVE_COLOR, POSITIVE_COLOR, seriesColor } from '../figure/palette';
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
 
@@ -116,23 +118,39 @@ function NetworkPlot({
 }
 
 const indicatorsOf = (ctx: AnalysisCtx) => {
-  const cols = rawData(ctx)?.names ?? [];
+  // (raw data or a correlation matrix: the network card takes either)
+  const cols = ctx.data?.names ?? [];
   return [...new Set((ctx.model?.constructs ?? []).flatMap((k) => k.indicators))].filter((v) =>
     cols.includes(v),
   );
 };
 
+/** A correlation or covariance matrix with its N (no raw scores). */
+const isMatrix = (ds: Dataset): boolean => !!ds.moments && ds.cols.length === 0;
+
+/** The network card's data: raw scores, or a correlation or covariance matrix with its N. */
+const netData = (ctx: AnalysisCtx): Dataset | null =>
+  ctx.data && (ctx.data.cols.length > 0 || ctx.data.moments) ? ctx.data : null;
+
 function VarsField({
   value,
   set,
   ctx,
+  matrixOk = false,
 }: {
   value: string[];
   set: (v: string[]) => void;
   ctx: AnalysisCtx;
+  /** A correlation matrix will do (the network card; EGA needs the scores). */
+  matrixOk?: boolean;
 }) {
-  const ds = rawData(ctx);
-  if (!ds) return <div className="empty-results">Import raw data first.</div>;
+  const ds = matrixOk ? netData(ctx) : rawData(ctx);
+  if (!ds)
+    return (
+      <div className="empty-results">
+        {matrixOk ? 'Import raw data or a correlation matrix first.' : 'Import raw data first.'}
+      </div>
+    );
   const ind = indicatorsOf(ctx);
   return (
     <>
@@ -222,8 +240,9 @@ function NetworkView({
         />
       )}
       <div className="hint">
-        {r.n} cases{r.nComplete < r.n ? ` (${r.nComplete} complete)` : ''}. Estimated with{' '}
-        {r.engine.package} {r.engine.version}.
+        {r.n} cases{r.nComplete < r.n ? ` (${r.nComplete} complete)` : ''}
+        {r.matrix ? ', from the correlation matrix' : ''}. Estimated with {r.engine.package}{' '}
+        {r.engine.version}.
       </div>
     </div>
   );
@@ -240,6 +259,8 @@ const ESTIMATORS = [
 ] as const;
 
 function NetworkOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<NetworkOptions>) {
+  const ds = netData(ctx);
+  const matrix = !!ds && isMatrix(ds);
   return (
     <fieldset className="card-options" disabled={disabled}>
       <p className="hint" style={{ marginTop: 0 }}>
@@ -247,7 +268,14 @@ function NetworkOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Net
         (partial correlations), regularised so that weak edges drop out (EBICglasso; Epskamp & Fried
         2018). bootnet and qgraph.
       </p>
-      <VarsField value={o.vars} set={(vars) => set({ ...o, vars })} ctx={ctx} />
+      <VarsField value={o.vars} set={(vars) => set({ ...o, vars })} ctx={ctx} matrixOk />
+      {matrix && (
+        <p className="hint">
+          This dataset is a correlation or covariance matrix (N = {ds!.moments!.n}): the network is
+          estimated from its correlations, so the correlation type, the missing values and the
+          stability bootstrap (which resamples the cases) do not apply.
+        </p>
+      )}
       <div className="field">
         <label htmlFor="net-est">Estimator</label>
         <select
@@ -264,21 +292,23 @@ function NetworkOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Net
         </select>
       </div>
       <div className="row2">
-        <div className="field">
-          <label htmlFor="net-cor">Correlations</label>
-          <select
-            id="net-cor"
-            className="select"
-            value={o.corMethod}
-            onChange={(e) =>
-              set({ ...o, corMethod: e.target.value as NetworkOptions['corMethod'] })
-            }
-          >
-            <option value="cor_auto">Automatic (polychoric for ordinal)</option>
-            <option value="cor">Pearson</option>
-            <option value="spearman">Spearman</option>
-          </select>
-        </div>
+        {!matrix && (
+          <div className="field">
+            <label htmlFor="net-cor">Correlations</label>
+            <select
+              id="net-cor"
+              className="select"
+              value={o.corMethod}
+              onChange={(e) =>
+                set({ ...o, corMethod: e.target.value as NetworkOptions['corMethod'] })
+              }
+            >
+              <option value="cor_auto">Automatic (polychoric for ordinal)</option>
+              <option value="cor">Pearson</option>
+              <option value="spearman">Spearman</option>
+            </select>
+          </div>
+        )}
         {o.estimator === 'EBICglasso' && (
           <div className="field">
             <label htmlFor="net-gamma">EBIC γ</label>
@@ -295,40 +325,44 @@ function NetworkOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Net
           </div>
         )}
       </div>
-      <div className="field">
-        <label>Missing values</label>
-        <div className="segmented">
-          <button
-            className={o.missing === 'pairwise' ? 'on' : ''}
-            onClick={() => set({ ...o, missing: 'pairwise' })}
-          >
-            Pairwise
-          </button>
-          <button
-            className={o.missing === 'listwise' ? 'on' : ''}
-            onClick={() => set({ ...o, missing: 'listwise' })}
-          >
-            Listwise
-          </button>
+      {!matrix && (
+        <div className="field">
+          <label>Missing values</label>
+          <div className="segmented">
+            <button
+              className={o.missing === 'pairwise' ? 'on' : ''}
+              onClick={() => set({ ...o, missing: 'pairwise' })}
+            >
+              Pairwise
+            </button>
+            <button
+              className={o.missing === 'listwise' ? 'on' : ''}
+              onClick={() => set({ ...o, missing: 'listwise' })}
+            >
+              Listwise
+            </button>
+          </div>
         </div>
-      </div>
-      <div className="field">
-        <label htmlFor="net-boot">Stability: bootstrap samples (0: none)</label>
-        <input
-          id="net-boot"
-          className="input num"
-          type="number"
-          min={0}
-          max={5000}
-          step={100}
-          value={o.stability}
-          onChange={(e) => set({ ...o, stability: clampNum(e.target.value, 0, 5000, 0, true) })}
-        />
-        <div className="hint">
-          The case-dropping bootstrap (CS coefficient) re-estimates the network many times; seed
-          from the Model settings.
+      )}
+      {!matrix && (
+        <div className="field">
+          <label htmlFor="net-boot">Stability: bootstrap samples (0: none)</label>
+          <input
+            id="net-boot"
+            className="input num"
+            type="number"
+            min={0}
+            max={5000}
+            step={100}
+            value={o.stability}
+            onChange={(e) => set({ ...o, stability: clampNum(e.target.value, 0, 5000, 0, true) })}
+          />
+          <div className="hint">
+            The case-dropping bootstrap (CS coefficient) re-estimates the network many times; seed
+            from the Model settings.
+          </div>
         </div>
-      </div>
+      )}
     </fieldset>
   );
 }
@@ -364,15 +398,27 @@ export const networkAnalysis: AnalysisType<NetworkOptions, NetworkResult> = {
       : null,
   Options: NetworkOptionsForm,
   View: ({ result, options }) => <NetworkView r={result} estimator={options.estimator} />,
-  blocked: (o, ctx) =>
-    o.vars.length < 3
-      ? 'Choose at least three variables.'
-      : missingColumns(ctx, o.vars, 'Network analysis'),
-  fingerprint: (o, ctx) => columnsFingerprint(ctx, o.vars, o.stability ? [ctx.settings.seed] : []),
+  blocked: (o, ctx) => {
+    if (o.vars.length < 3) return 'Choose at least three variables.';
+    const ds = netData(ctx);
+    if (!ds || !isMatrix(ds)) return missingColumns(ctx, o.vars, 'Network analysis');
+    if ((ds.moments!.groups?.length ?? 0) >= 2)
+      return 'A network of several groups’ matrices is not available: import one group’s matrix.';
+    const gone = o.vars.filter((v) => !ds.names.includes(v));
+    if (gone.length) return `Not in the matrix: ${gone.join(', ')}.`;
+    if (o.stability > 0)
+      return 'The stability bootstrap resamples the cases: it needs the raw data, not a correlation matrix. Set the bootstrap samples to 0.';
+    return null;
+  },
+  fingerprint: (o, ctx) => {
+    const ds = netData(ctx);
+    if (ds && isMatrix(ds)) return fingerprint(['matrix', ...o.vars, JSON.stringify(ds.moments)]);
+    return columnsFingerprint(ctx, o.vars, o.stability ? [ctx.settings.seed] : []);
+  },
   run: async (o, ctx) =>
-    (await import('../rengine/network')).networkR(rawData(ctx)!, netInput(o, ctx)),
+    (await import('../rengine/network')).networkR(netData(ctx)!, netInput(o, ctx)),
   script: async (o, ctx) =>
-    (await import('../rengine/network')).networkScriptR(rawData(ctx)!, netInput(o, ctx)),
+    (await import('../rengine/network')).networkScriptR(netData(ctx)!, netInput(o, ctx)),
   summary: (o) =>
     `${o.vars.length} variables · ${ESTIMATORS.find(([id]) => id === o.estimator)![1]}${o.stability ? ` · stability (${o.stability} samples)` : ''}`,
 };

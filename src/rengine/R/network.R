@@ -16,6 +16,30 @@ ps_net_data <- function(req) {
   d[vars]
 }
 
+#' A correlation or covariance matrix with its N instead of the scores (SPSS's MATRIX DATA, SAS's TYPE=CORR):
+#' the chosen variables' correlations (a covariance matrix is turned into correlations) and N.
+ps_net_matrix <- function(req) {
+  mo <- req$data$moments
+  nm <- unlist(req$data$names)
+  vars <- unlist(req$vars)
+  if (length(vars) < 3) stop("Choose at least three variables.")
+  if (length(mo$groups) >= 2) {
+    stop("A network of several groups' matrices is not available: analyse one group's matrix.")
+  }
+  at <- match(vars, nm)
+  if (anyNA(at)) stop("A chosen variable is not in the matrix.")
+  S <- mo$S
+  if (!is.matrix(S)) S <- do.call(rbind, lapply(S, as.numeric))
+  if (!(is.numeric(S) && nrow(S) == length(nm) && ncol(S) == nrow(S))) {
+    stop("Invalid matrix in the request.")
+  }
+  n <- ps_number(mo$n, "number of cases")
+  if (n <= length(vars)) stop("The matrix needs more cases (N) than variables.")
+  S <- stats::cov2cor(S[at, at, drop = FALSE])
+  dimnames(S) <- list(vars, vars)
+  list(S = S, n = n)
+}
+
 #' A Gaussian graphical model (bootnet::estimateNetwork): regularised partial
 #' correlations (EBICglasso, Epskamp & Fried 2018) or unregularised ones; node
 #' centrality (qgraph::centrality_auto) and qgraph's spring layout; optionally the
@@ -39,14 +63,38 @@ ps_network <- function(req_json, export = FALSE) {
   if (is.na(B) || B < 0 || B > 5000) {
     stop("The number of bootstrap samples must be between 0 and 5000.")
   }
-  inputs <- list(data = ps_net_data(req))
+  matrix_input <- !is.null(req$data$moments)
+  if (matrix_input && B > 0) {
+    stop("The stability bootstrap resamples the cases: it needs the raw data, not a correlation matrix.")
+  }
+  inputs <- if (matrix_input) ps_net_matrix(req) else list(data = ps_net_data(req))
+  # A matrix: the network of its correlations and N, computed as bootnet computes it from the data's
+  # correlations (EBICglasso: qgraph::EBICglasso with bootnet's defaults; pcor and cor: qgraph's graph).
+  estimate <- if (!matrix_input) {
+    c(
+      "suppressPackageStartupMessages(library(bootnet))",
+      sprintf(
+        "net <- estimateNetwork(data, default = \"%s\", corMethod = \"%s\", missing = \"%s\"%s, verbose = FALSE)",
+        estimator, cor_method, missing, if (estimator == "EBICglasso") sprintf(", tuning = %s", format(gamma)) else ""
+      ),
+      "W <- net$graph  # edge weights: partial correlations"
+    )
+  } else if (estimator == "EBICglasso") {
+    c(
+      "# S: the correlation matrix; n: its number of cases",
+      sprintf(
+        "W <- qgraph::EBICglasso(S, n = n, gamma = %s, threshold = FALSE, nlambda = 100, lambda.min.ratio = 0.01)",
+        format(gamma)
+      )
+    )
+  } else {
+    c(
+      "# S: the correlation matrix",
+      sprintf("W <- qgraph::getWmat(qgraph::qgraph(S, graph = \"%s\", DoNotPlot = TRUE))", estimator)
+    )
+  }
   body <- c(
-    "suppressPackageStartupMessages(library(bootnet))",
-    sprintf(
-      "net <- estimateNetwork(data, default = \"%s\", corMethod = \"%s\", missing = \"%s\"%s, verbose = FALSE)",
-      estimator, cor_method, missing, if (estimator == "EBICglasso") sprintf(", tuning = %s", format(gamma)) else ""
-    ),
-    "W <- net$graph  # edge weights: partial correlations",
+    estimate,
     "central <- qgraph::centrality_auto(W)$node.centrality",
     "layout <- qgraph::qgraph(W, layout = \"spring\", DoNotPlot = TRUE)$layout",
     if (B > 0) {
@@ -62,7 +110,7 @@ ps_network <- function(req_json, export = FALSE) {
     }
   )
   if (export) {
-    return(ps_script("Network (bootnet, qgraph)", c("bootnet", "qgraph"), inputs, body, c("print(round(W, 3))", "print(central)", if (B > 0) "print(cs)")))
+    return(ps_script("Network (bootnet, qgraph)", if (matrix_input) "qgraph" else c("bootnet", "qgraph"), inputs, body, c("print(round(W, 3))", "print(central)", if (B > 0) "print(cs)")))
   }
   env <- ps_run(body, inputs)
   W <- env$W
@@ -85,9 +133,11 @@ ps_network <- function(req_json, export = FALSE) {
       betweenness = I(unname(ce$Betweenness))
     ),
     layout = lapply(seq_len(nrow(env$layout)), function(i) I(unname(env$layout[i, ]))),
-    n = nrow(inputs$data), nComplete = sum(stats::complete.cases(inputs$data)),
+    n = if (matrix_input) inputs$n else nrow(inputs$data),
+    nComplete = if (matrix_input) inputs$n else sum(stats::complete.cases(inputs$data)),
+    matrix = matrix_input,
     cs = if (B > 0) as.list(env$cs) else NULL, samples = B, warnings = env$.warnings,
-    engine = ps_engine("bootnet")
+    engine = ps_engine(if (matrix_input) "qgraph" else "bootnet")
   ))
 }
 

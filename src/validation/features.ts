@@ -995,6 +995,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/fried2018': {
+    title:
+      'Fried et al. (2018): the four PTSD samples’ EBICglasso networks from their polychoric correlation matrices',
+    method: 'Network',
+    level: 'published',
+    packages: ['qgraph'],
+    sources: [
+      {
+        label:
+          'Fried et al. (2018), Replicability and generalizability of PTSD networks, Clinical Psychological Science 6(3), supplementary R-files (data_cormatrices.RData, networks_individual.RData)',
+        url: 'https://dx.doi.org/10.1177/2167702617745092',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',
