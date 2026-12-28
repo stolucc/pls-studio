@@ -87,6 +87,8 @@ const CARD_MODES: Record<string, readonly string[]> = {
     ...Object.entries(LINKS).flatMap(([f, links]) => links.slice(1).map(([l]) => `${f}:${l}`)),
     ...ZERO_MODELS,
     'quasi',
+    // (the negative binomial's NB1 variance function: NB2 is the default)
+    'negbin:nb1',
     // (the gamma model's dispersion: glm's Pearson estimate is the default)
     'gamma:dispersion:ml',
     'gamma:dispersion:deviance',

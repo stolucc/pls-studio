@@ -1953,6 +1953,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'regression:negbin:nb1': {
+    verified: [
+      {
+        citation:
+          'Cameron & Trivedi (2013), Regression Analysis of Count Data (2nd ed.), Table 3.4, doctor visits (AER::DoctorVisits, 5,190 adults): the NB1 maximum likelihood estimates, robust standard errors (.228 … .107), α .455 (SE .057) and −ln L 3226.8; the NB2 column (α 1.077, −ln L 3198.7) as a second check of glm.nb (added 2026-12-28)',
+        test: 'src/rengine/cameronTrivedi2013.webr.test.ts',
+      },
+    ],
+  },
   'regression:gamma:dispersion:deviance': {
     verified: [
       {

@@ -1204,6 +1204,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/cameronTrivedi2013': {
+    title:
+      'Cameron & Trivedi (2013), Table 3.4: NB1 and NB2 negative binomial models of doctor visits (Australian Health Survey 1977-78, AER::DoctorVisits), robust standard errors',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats', 'MASS'],
+    sources: [
+      {
+        label:
+          'Cameron & Trivedi (2013), Regression Analysis of Count Data (2nd ed.), Cambridge University Press, Table 3.4',
+        url: 'https://dx.doi.org/10.1017/CBO9781139013567',
+      },
+    ],
+  },
   'rengine/mccullagh1989': {
     title:
       'McCullagh & Nelder (1989), Chapter 8: gamma regression on the car insurance claims (Tables 8.2, 8.3), the clotting times (both lots, the dispersion from the deviance) and Drosophila’s embryonic period (reciprocal, log and identity links)',

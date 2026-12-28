@@ -383,7 +383,11 @@ describe('every card option reaches R', () => {
       },
       [{ zeroPart: 'intercept' }, { zeroPart: 'chosen', zeroPredictors: ['x1'] }],
     ],
-    ['negbin', { outcome: 'ycount', family: 'negbin', link: 'log' }, [{ se: 'HC0' }]],
+    [
+      'negbin',
+      { outcome: 'ycount', family: 'negbin', link: 'log' },
+      [{ se: 'HC0' }, { nbVariance: 'nb1' }],
+    ],
     [
       'gaussian bootstrap',
       { resampling: { ...RESAMPLING_DEFAULTS, bootstrap: true, resamples: 200 }, seed: 7 },

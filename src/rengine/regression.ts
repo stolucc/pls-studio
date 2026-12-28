@@ -41,6 +41,11 @@ export interface RegressionInput {
    * 1989, section 9.2): standard errors scaled by the square root of the Pearson dispersion, t tests; no likelihood.
    */
   quasi?: boolean;
+  /**
+   * negbin: the variance function. NB2 (default) is Var = mu + alpha mu^2 (MASS::glm.nb); NB1 is
+   * Var = (1 + alpha) mu, fitted by maximum likelihood (Cameron & Trivedi 2013, section 3.3).
+   */
+  nbVariance?: 'nb1' | 'nb2';
   /** binomial counts: the number of trials per row (the outcome is the number of successes). */
   trials: string;
   /** Frequency weights. */
@@ -177,6 +182,8 @@ export interface RegressionResult {
   link: string;
   formula: string;
   se: string;
+  /** negbin: the variance function fitted (absent before the choice: NB2). */
+  nbVariance?: 'nb1' | 'nb2' | null;
   /** Cox regression: the handling of tied event times (absent in results from before the choice: Efron). */
   ties?: 'efron' | 'breslow' | 'exact' | null;
   /** Zero-inflated or hurdle count models (pscl). */
@@ -208,6 +215,9 @@ export interface RegressionResult {
     quasiDispersion?: number;
     theta?: number;
     thetaSe?: number;
+    /** NB1: the dispersion alpha in Var = (1 + alpha) mu, and its standard error (delta method). */
+    nbAlpha?: number;
+    nbAlphaSe?: number;
     /** gamma (Pearson or deviance dispersion): the dispersion that scales the model-based standard errors. */
     gammaDispersion?: number;
     gammaDispersionFrom?: 'pearson' | 'deviance';
@@ -308,6 +318,7 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
     commonality: _m,
     collinearity: _k,
     quasi: _quasi,
+    nbVariance: _nbv,
     resampling,
     seed,
     ...rest
@@ -331,6 +342,9 @@ export function regressionRequest(data: Dataset, i: RegressionInput) {
         : 'pearson',
     ...((i.family === 'poisson' || i.family === 'binomial') && i.quasi && !i.zeroModel
       ? { quasi: true }
+      : {}),
+    ...(i.family === 'negbin' && i.nbVariance === 'nb1' && !i.zeroModel
+      ? { nbVariance: 'nb1' }
       : {}),
     cuts: i.family === 'survival' ? (i.cuts ?? []) : [],
     ties: i.family === 'survival' && !(i.cuts ?? []).length ? (i.ties ?? 'efron') : 'efron',

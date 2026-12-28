@@ -520,6 +520,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Negative binomial',
     examples: ['mass-quine', 'mplus-ex3.8part2'],
   },
+  'regression:negbin:nb1': {
+    title: 'Negative binomial, the NB1 variance function (1 + α)μ, by maximum likelihood',
+    features: ['rengine/cameronTrivedi2013::NB1 by maximum likelihood'],
+  },
   'regression:gamma': {
     title: 'Gamma',
     examples: ['stats-clotting'],

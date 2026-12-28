@@ -210,6 +210,34 @@ describe('regression card', () => {
     expect(regressionAnalysis.cardTitle!({ ...pois, quasi: true })).toBe(
       'Poisson (quasi-likelihood): y',
     );
+    // NB1 variance function (Cameron & Trivedi 2013): plain negative binomial only, model-based or HC0 SEs.
+    expect(
+      regressionAnalysis.parseOptions({ family: 'negbin', nbVariance: 'nb1' })?.nbVariance,
+    ).toBe('nb1');
+    expect(
+      regressionAnalysis.parseOptions({ family: 'negbin', nbVariance: 'nb3' })?.nbVariance,
+    ).toBeUndefined();
+    const nb = o({ outcome: 'y', predictors: ['a'], family: 'negbin', link: 'log' });
+    expect(regressionAnalysis.blocked({ ...nb, nbVariance: 'nb1' }, ctx())).toBeNull();
+    expect(regressionAnalysis.blocked({ ...nb, nbVariance: 'nb1', se: 'HC0' }, ctx())).toBeNull();
+    expect(regressionAnalysis.blocked({ ...nb, nbVariance: 'nb1', se: 'HC3' }, ctx())).toMatch(
+      /model-based or HC0/,
+    );
+    expect(
+      regressionAnalysis.blocked(
+        { ...nb, nbVariance: 'nb1', zeroModel: 'hurdle', zeroPart: 'same' },
+        ctx(),
+      ),
+    ).toMatch(/not a zero model/);
+    expect(regressionAnalysis.blocked({ ...pois, nbVariance: 'nb1' }, ctx())).toMatch(
+      /negative binomial models/,
+    );
+    expect(regressionAnalysis.fingerprint(nb, ctx())).not.toBe(
+      regressionAnalysis.fingerprint({ ...nb, nbVariance: 'nb1' }, ctx()),
+    );
+    expect(regressionAnalysis.cardTitle!({ ...nb, nbVariance: 'nb1' })).toBe(
+      'Negative binomial (NB1): y',
+    );
     // Expected-information standard errors (SAS's cumulative models): ordinal models only.
     expect(regressionAnalysis.parseOptions({ family: 'ordinal', se: 'expected' })?.se).toBe(
       'expected',

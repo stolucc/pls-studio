@@ -108,7 +108,16 @@ ps_regression <- function(req_json, export = FALSE) {
   if (zpart == "chosen" && !length(zpreds)) stop("Choose the predictors of the zero part.")
   if (y %in% zpreds) stop("The outcome cannot be a predictor.")
   if (zmod && nzchar(wcol)) stop("Weights are not available for zero-inflated and hurdle models.")
-  own <- inflated || family %in% c("censored", "survival") || nzchar(slope)
+  # The negative binomial with a linear variance function (NB1: variance (1 + alpha) mu; Cameron & Trivedi 2013,
+  # section 3.3): maximum likelihood written out. The default, NB2 (variance mu + alpha mu^2), is MASS::glm.nb.
+  nb_variance <- req$nbVariance %||% "nb2"
+  if (!nb_variance %in% c("nb1", "nb2")) stop("Invalid negative binomial variance function in the request.")
+  nb1 <- family == "negbin" && nb_variance == "nb1"
+  if (nb1 && zmod) stop("The NB1 variance function is offered for the plain negative binomial model, not a zero model.")
+  if (nb1 && nzchar(wcol)) stop("Weights are not available with the NB1 variance function.")
+  own <- inflated || family %in% c("censored", "survival") || nzchar(slope) || nb1
+  # (the models fitted by maximum likelihood written out: ml_fit)
+  ml_written <- inflated || nzchar(slope) || nb1
   if (se == "observed" && family != "binomial") {
     stop("Standard errors from the observed information are offered for binomial models.")
   }
@@ -272,7 +281,7 @@ ps_regression <- function(req_json, export = FALSE) {
   # maximum likelihood written out, is computed here rather than by sandwich::vcovHC)
   own_hc0 <- se == "HC0" && (family %in% c("negbin", "multinomial") || own || zmod)
   libs <- c(
-    if (family %in% c("negbin", "ordinal") || dispersion == "ml") "MASS",
+    if ((family == "negbin" && !nb1) || family == "ordinal" || dispersion == "ml") "MASS",
     if (family == "multinomial") "nnet",
     if (family == "survival" || (family == "censored" && !inflated)) "survival",
     if (zmod) "pscl",
@@ -305,6 +314,19 @@ ps_regression <- function(req_json, export = FALSE) {
       "ll <- function(p) dnorm(y, drop(X %*% p[1:k]), sqrt(pmax(p[k + 1] + 2 * p[k + 3] * x + p[k + 2] * x^2, 1e-8)), log = TRUE)",
       sprintf("ols <- lm(%s, data = data)", fml),
       "start <- c(setNames(coef(ols), colnames(X)), \"random:residual\" = summary(ols)$sigma^2, \"random:slope\" = 0.1 * summary(ols)$sigma^2 / var(x), \"random:slope with residual\" = 0)",
+      sprintf("fit <- ml_fit(ll, start, robust = %s)", if (se == "HC0") "TRUE" else "FALSE")
+    )
+  } else if (nb1) {
+    c(
+      ps_ml_source,
+      sprintf("X <- model.matrix(~ %s, data); y <- data$%s; k <- ncol(X)", rhs, yv),
+      "# Negative binomial with a linear variance function (NB1): y | x has mean mu = exp(X b) and variance (1 + alpha) mu,",
+      "# a negative binomial with size mu / alpha (Cameron & Trivedi 2013, section 3.3.1); alpha estimated on the log scale.",
+      "ll <- function(p) { mu <- exp(drop(X %*% p[1:k])); a <- exp(p[k + 1]); dnbinom(y, size = mu / a, mu = mu, log = TRUE) }",
+      sprintf(
+        "start <- c(setNames(coef(glm(%s, family = poisson, data = data)), colnames(X)), \"log(alpha)\" = 0)",
+        fml
+      ),
       sprintf("fit <- ml_fit(ll, start, robust = %s)", if (se == "HC0") "TRUE" else "FALSE")
     )
   } else if (inflated) {
@@ -415,7 +437,7 @@ ps_regression <- function(req_json, export = FALSE) {
       )
     )
   }
-  hc0 <- if (se == "HC0" && family == "negbin" && !zmod) {
+  hc0 <- if (se == "HC0" && family == "negbin" && !zmod && !nb1) {
     c(
       ps_ml_source,
       "# HC0 (as Mplus MLR): the sandwich over the coefficients and theta together (theta is estimated too).",
@@ -465,6 +487,8 @@ ps_regression <- function(req_json, export = FALSE) {
   inputs <- list(data = fr$data)
   title <- if (nzchar(slope)) {
     "Linear regression with a random slope (maximum likelihood, optim)"
+  } else if (nb1) {
+    "Negative binomial regression, NB1 variance (maximum likelihood, optim)"
   } else if (inflated) {
     sprintf(
       "%s regression (maximum likelihood, optim)",
@@ -490,7 +514,7 @@ ps_regression <- function(req_json, export = FALSE) {
       survival = if (piecewise) "Piecewise exponential survival model (survival::survSplit, glm)" else "Cox regression (survival::coxph)"
     )[[family]]
   }
-  report <- if (inflated || nzchar(slope)) {
+  report <- if (ml_written) {
     c("cbind(estimate = fit$coefficients, se = sqrt(diag(fit$vcov)))", "fit$logLik")
   } else if (zmod) {
     c(
@@ -541,7 +565,7 @@ ps_regression <- function(req_json, export = FALSE) {
   if (own) {
     # Censored, inflated and survival models: the coefficients by part (the inflation's, the baseline hazards of a
     # piecewise exponential model), the residual variance of a censored outcome (as Mplus prints it), the fit.
-    if (inflated || nzchar(slope)) {
+    if (ml_written) {
       est <- fit$coefficients
       sev <- sqrt(diag(fit$vcov))
     } else {
@@ -549,6 +573,15 @@ ps_regression <- function(req_json, export = FALSE) {
       sev <- sqrt(diag(if (piecewise && se == "HC0") env$vc else vcov(fit)))[names(est)]
     }
     resvar <- NULL
+    # NB1: alpha (the variance's (1 + alpha)) and its standard error by the delta method from log(alpha)'s
+    nb_alpha <- NULL
+    if (nb1) {
+      la <- est[["log(alpha)"]]
+      nb_alpha <- list(est = exp(la), se = exp(la) * sev[["log(alpha)"]])
+      keep <- names(est) != "log(alpha)"
+      est <- est[keep]
+      sev <- sev[keep]
+    }
     if (family == "censored") {
       ls <- if (inflated) est[["log(sigma)"]] else log(fit$scale)
       ls_se <- if (inflated) sev[["log(sigma)"]] else sqrt(vcov(fit)["Log(scale)", "Log(scale)"])
@@ -606,12 +639,12 @@ ps_regression <- function(req_json, export = FALSE) {
           p = 2 * pnorm(-abs(b / s)),
           ciLow = b - z * s,
           ciHigh = b + z * s,
-          ratio = if (family == "survival") exp(b) else NULL
+          ratio = if (family %in% c("survival", "negbin")) exp(b) else NULL
         )
       }
     }
     n <- nrow(env$data)
-    ll <- if (inflated || nzchar(slope)) {
+    ll <- if (ml_written) {
       fit$logLik
     } else if (piecewise) {
       env$ll
@@ -620,7 +653,7 @@ ps_regression <- function(req_json, export = FALSE) {
     } else {
       as.numeric(logLik(fit))
     }
-    npar <- if (inflated || nzchar(slope)) {
+    npar <- if (ml_written) {
       fit$npar
     } else if (family == "survival") {
       length(coef(fit))
@@ -639,9 +672,10 @@ ps_regression <- function(req_json, export = FALSE) {
       events = if (family == "survival") sum(env$data[[v[[status]]]] == (if (status_censored) 0 else 1)) else NULL,
       censored = if (family == "censored") sum(if (censoring == "below") yy <= min(yy) else yy >= max(yy)) else NULL,
       zeros = if (family == "poisson") sum(yy == 0) else NULL,
-      residualVariance = resvar$est, residualVarianceSe = resvar$se
+      residualVariance = resvar$est, residualVarianceSe = resvar$se,
+      nbAlpha = nb_alpha$est, nbAlphaSe = nb_alpha$se
     )
-    eng <- if (inflated || nzchar(slope)) {
+    eng <- if (ml_written) {
       list(package = "stats", version = as.character(getRversion()))
     } else {
       ps_engine("survival")
@@ -650,6 +684,7 @@ ps_regression <- function(req_json, export = FALSE) {
     return(ps_json(list(
       family = family,
       link = link,
+      nbVariance = if (family == "negbin") nb_variance else NULL,
       formula = nm(shown),
       se = se,
       ties = if (family == "survival" && !piecewise) ties else NULL,
