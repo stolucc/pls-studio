@@ -85,4 +85,30 @@ describe('what a card has been checked against', () => {
     expect(host.textContent).toContain('Where sources differ');
     act(() => root.unmount());
   });
+
+  it('shows the package-example status apart from the verified entries, after them', async () => {
+    const chart = checkedAgainst('chart');
+    const kind = (k: string) => chart.find((e) => e.key === k)?.kind;
+    expect(kind('chart:scatter')).toBe('verified');
+    expect(kind('chart:histogram')).toBe('package');
+    expect(kind('chart:box')).toBe('package');
+    const firstPackage = chart.findIndex((e) => e.kind === 'package');
+    expect(chart.slice(firstPackage).every((e) => e.kind === 'package')).toBe(true);
+    // (no entry has both statuses)
+    for (const e of Object.values(CARD_EVIDENCE))
+      expect(!!e.verified?.length && !!e.packageChecked?.length).toBe(false);
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() => root.render(<CheckedAgainst cardId="chart" />));
+    const details = host.querySelector('details')!;
+    details.open = true;
+    await act(async () => {
+      details.dispatchEvent(new Event('toggle'));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(host.querySelectorAll('.checked-package').length).toBe(3);
+    expect(host.textContent).toContain('Package example only');
+    expect(host.textContent).toContain('Anscombe');
+    act(() => root.unmount());
+  });
 });
