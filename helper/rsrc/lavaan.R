@@ -320,6 +320,32 @@ ps_wlsmv_se <- function(req, ordinal, groups, design) {
   }
 }
 
+#' Standard errors as Amos's, the script lines that follow the fit (model$amosSe): Amos fits the maximum-likelihood
+#' covariance matrix, as lavaan's normal likelihood, but minimises C = (N - G) F (IBM SPSS Amos User Guide,
+#' Appendix B), so its covariance matrix of the estimates is lavaan's times N / (N - G). With it the User Guide's
+#' Example 6 (Wheaton, Model B) reproduces: the standard errors and all 120 critical ratios for differences.
+ps_amos_se_lines <- function() {
+  c(
+    "# Standard errors as Amos's (Amos User Guide, Appendix B): the same ML estimates, the covariance matrix of the",
+    "# estimates on N - G (G groups) where lavaan's normal likelihood has N. z, p, intervals, standardised standard",
+    "# errors, defined parameters and Wald tests follow from it; estimates and the test statistic are unchanged.",
+    "amos_se <- function(fit) {",
+    "  opt <- lavInspect(fit, \"options\")",
+    "  if (!identical(opt$estimator, \"ML\") || !identical(opt$se, \"standard\") || identical(opt$likelihood, \"wishart\") ||",
+    "      !(opt$missing %in% c(\"listwise\", \"default\")) || lavInspect(fit, \"nlevels\") > 1L) {",
+    "    stop(\"Amos's standard errors are for ML with N, standard errors, complete data (no FIML) and one level.\")",
+    "  }",
+    "  if (is.null(fit@vcov$vcov)) return(fit)",
+    "  k <- lavInspect(fit, \"ntotal\") / (lavInspect(fit, \"ntotal\") - lavInspect(fit, \"ngroups\"))",
+    "  fit@vcov$vcov <- fit@vcov$vcov * k",
+    "  fit@ParTable$se <- fit@ParTable$se * sqrt(k)",
+    "  fit@Fit@se <- fit@Fit@se * sqrt(k)",
+    "  fit",
+    "}",
+    "fit <- amos_se(fit)"
+  )
+}
+
 #' The SRMR as Mplus prints it, with model$mimic = "Mplus" and continuous indicators. Mplus computes it two ways:
 #' with the expected information (MLM, MLMV) Bentler's, the residual covariances divided by the observed standard
 #' deviations; with the observed information (MLR, and ML with missing data) the differences between the observed
@@ -2495,6 +2521,7 @@ ps_cb_build <- function(req, variance_starts = FALSE) {
     uls_lines,
     call,
     wse$lines,
+    if (isTRUE(req$model$amosSe)) ps_amos_se_lines(),
     twolevel_groups_se,
     strata_lines,
     wald
@@ -4621,7 +4648,11 @@ ps_cb_data_summary <- function(req_json, export = FALSE) {
     syntax = I(ps_model_lines(b)),
     refitCall = refit$call,
     # (the app's WLSMV standard errors as Mplus's: the same correction after the refit)
-    refitAfter = I(if ("fit <- mplus_se(fit)" %in% b$body) ps_mplus_se_lines() else character(0)),
+    refitAfter = I(c(
+      character(0),
+      if ("fit <- mplus_se(fit)" %in% b$body) ps_mplus_se_lines(),
+      if ("fit <- amos_se(fit)" %in% b$body) ps_amos_se_lines()
+    )),
     refitEstimator = refit$estimator,
     requestedEstimator = req$estimator,
     estimator = opts$estimator,

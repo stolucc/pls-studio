@@ -413,6 +413,12 @@ export interface ModelState {
    * matrix and multiplies by N − G), and the CMIN/DF, NCP, F0, RMSEA, PCLOSE, CFI, TLI and AIC Amos derives from it.
    */
   amosCmin?: true;
+  /**
+   * CB-SEM, ML with N: standard errors as Amos's. Amos minimises C = (N − G)·F (IBM SPSS Amos User Guide, Appendix B),
+   * so its covariance matrix of the estimates is lavaan's normal-theory one × N / (N − G); z, p, intervals, Wald tests
+   * and the critical ratios for differences follow (Example 6). Estimates unchanged.
+   */
+  amosSe?: true;
   /** CB-SEM, ULS: LISREL's and EQS's ½ tr[(S − Σ)²], each covariance weighted twice (lavaan weights all alike). */
   ulsWeights?: 'lisrel';
   /** CB-SEM: multiple groups by a data column, with measurement invariance (constructs by id in `free`). */
@@ -1252,6 +1258,7 @@ export function toSpec(model: ModelState): ModelSpec {
     ...(model.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(model.lisrelC2 ? { lisrelC2: true as const } : {}),
     ...(model.amosCmin ? { amosCmin: true as const } : {}),
+    ...(model.amosSe ? { amosSe: true as const } : {}),
     ...(model.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(model.multigroup
       ? {
@@ -2405,6 +2412,7 @@ export function parseModelState(m: unknown): ModelState {
     ...(m.sampleCovRescale === false ? { sampleCovRescale: false as const } : {}),
     ...(m.lisrelC2 === true ? { lisrelC2: true as const } : {}),
     ...(m.amosCmin === true ? { amosCmin: true as const } : {}),
+    ...(m.amosSe === true ? { amosSe: true as const } : {}),
     ...(m.ulsWeights === 'lisrel' ? { ulsWeights: 'lisrel' as const } : {}),
     ...(typeof m.inequalities === 'string' && m.inequalities.trim()
       ? { inequalities: str(m.inequalities, 2000) }

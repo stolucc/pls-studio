@@ -263,6 +263,8 @@ export interface ModelSpec {
   lisrelC2?: true;
   /** ML: also Amos's minimum discrepancy C = (N − G)·F and its indices. */
   amosCmin?: true;
+  /** ML: standard errors as Amos's, the covariance matrix of the estimates on N − G (× N / (N − G)). */
+  amosSe?: true;
   /** CB-SEM, ULS: LISREL's and EQS's ½ tr[(S − Σ)²], each covariance weighted twice (lavaan weights all alike). */
   ulsWeights?: 'lisrel';
   /** CB-SEM (lavaan): multiple-group analysis by a grouping column, with a level of measurement invariance. */

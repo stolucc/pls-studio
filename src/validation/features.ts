@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/arbuckle2014amos': {
+    title:
+      'Arbuckle (2014), Amos 23 User’s Guide, Example 6: Model B, critical ratios for differences and Amos’s standard errors',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Arbuckle, J. L. (2014). IBM SPSS Amos 23 User’s Guide. IBM: Example 6 (Model B) and Appendix B',
+        url: 'https://public.dhe.ibm.com/software/analytics/spss/documentation/amos/23.0/en/Manuals/IBM_SPSS_Amos_User_Guide.pdf',
+      },
+    ],
+  },
   'rengine/allison2017dpm': {
     title:
       'Allison, Williams & Moral-Benito (2017), Table 1: the dynamic panel model with fixed effects by ML-SEM (wage panel)',

@@ -3730,6 +3730,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  cbcompare: {
+    verified: [
+      {
+        citation:
+          'Arbuckle (2014), IBM SPSS Amos 23 User’s Guide, Example 6, Model B (Wheaton et al., 932 persons): all 120 critical ratios for differences between parameters (Crdiff), the 16 estimates and standard errors and CMIN 6.383 on 5 df, with Amos’s standard errors on N − G (added 2026-12-28)',
+        test: 'src/rengine/arbuckle2014amos.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: standard errors of ML with N (lavaan, Mplus; the default) or Amos’s, × √(N / (N − G)); the same choice for the χ² (Amos’s CMIN on N − G).',
+  },
   dpm: {
     verified: [
       {

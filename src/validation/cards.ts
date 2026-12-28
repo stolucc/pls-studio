@@ -1389,7 +1389,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['lavaan-hs-bollenstine', 'bollen-democracy-panel'],
     features: ['rengine/cbExtras::Bollen'],
   },
-  cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
+  cbcompare: {
+    examples: ['lavaan-hs-wald'],
+    features: ['rengine/cbExtras::pairwise z', 'rengine/arbuckle2014amos::all 120 critical ratios'],
+  },
   cbsam: {
     examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'],
     features: ['rengine/rosseelLoh2024::Appendix C'],

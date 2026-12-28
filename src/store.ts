@@ -235,6 +235,7 @@ export interface State {
   /** CB-SEM, ML: also report LISREL 8's indices from the normal-theory WLS χ² (C2). */
   setLisrelC2: (on: boolean) => void;
   setAmosCmin: (on: boolean) => void;
+  setAmosSe: (on: boolean) => void;
   /** CB-SEM, ULS: weight each covariance twice, as LISREL and EQS do (on), or lavaan's equal weights (off). */
   setUlsWeights: (on: boolean) => void;
   /** CB-SEM: the CFI/TLI baseline of uncorrelated variables, or the default (null). */
@@ -1209,6 +1210,11 @@ export function parameterSlice(_set: SetState, get: GetState) {
       get().commit((m) => {
         const { amosCmin: _a, ...rest } = m;
         return on ? { ...rest, amosCmin: true } : rest;
+      }),
+    setAmosSe: (on) =>
+      get().commit((m) => {
+        const { amosSe: _a, ...rest } = m;
+        return on ? { ...rest, amosSe: true } : rest;
       }),
     setUlsWeights: (on) =>
       get().commit((m) => {

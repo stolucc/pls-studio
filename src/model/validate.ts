@@ -935,6 +935,20 @@ function checkCbsemEstimator(v: Ctx): Issue[] {
     if (model.multilevel || missingChoice === 'fiml')
       err('Amos’s CMIN is reported for complete data (no FIML) and one level.');
   }
+  if (model.amosSe) {
+    if ((method.estimator ?? 'ML') !== 'ML' || ordered.length)
+      err('Amos’s standard errors are for the ML estimator and continuous indicators.');
+    if (
+      model.likelihood === 'wishart' ||
+      model.sampleCovRescale === false ||
+      pooledGroups(data?.moments)
+    )
+      err(
+        'Amos’s standard errors are for the maximum-likelihood fit with N: choose “N (lavaan, Mplus)” under Sample size in χ².',
+      );
+    if (model.multilevel || missingChoice === 'fiml')
+      err('Amos’s standard errors are for complete data (no FIML) and one level.');
+  }
   // A single-group model on several groups' matrices is fitted to the pooled within-group matrix by ML with
   // N − G degrees of freedom (Muthén 1994): no other estimator or convention has that rule.
   if (pooledGroups(data?.moments) && !model.multigroup) {
