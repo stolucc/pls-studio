@@ -325,8 +325,9 @@ export function ResultsPanel({
         {!job && <ExampleResultsBadge />}
         {!job && <EngineBadge label={engineLabel} />}
         {progress}
+        {/* Pinned to the top-right corner, where the collapsed bar's expand button sits, even when the tabs wrap. */}
         <button
-          className="btn icon ghost"
+          className="btn icon ghost results-collapse"
           onClick={() => setOpen(false)}
           aria-label="Collapse results"
         >
