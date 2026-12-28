@@ -2525,6 +2525,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  influence: {
+    verified: [
+      {
+        citation:
+          'Pek & MacCallum (2011), Multivariate Behavioral Research 46(2), the industrialization and democracy example (Bollen’s 75 countries): Models C and D (χ² 40.170 on 38 df within .01, 53.874 on 40 df), Mahalanobis distances of cases 45, 68, 74 and 14 (21.766, 21.229, 10.868, 15.783; the text swaps 45 and 68, its Figure 6 does not), the case influence on χ² by refits: case 74 largest for Model C (−4.282), case 14 −0.384 there and largest for Model D (+4.741), and Model D’s χ² without case 45, 58.549 (added 2026-12-29)',
+        test: 'src/rengine/pekMacCallum2011.webr.test.ts',
+      },
+    ],
+  },
   'roc:compare:venkatraman': {
     verified: [
       {

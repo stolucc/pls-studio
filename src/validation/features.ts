@@ -1147,6 +1147,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/pekMacCallum2011': {
+    title:
+      'Pek & MacCallum (2011): Mahalanobis distances and case influence on χ² for two models of industrialization and democracy (Bollen’s 75 countries)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'semfindr'],
+    sources: [
+      {
+        label:
+          'Pek, J., & MacCallum, R. C. (2011). Sensitivity analysis in structural equation models: Cases and their influence. Multivariate Behavioral Research, 46(2), 202–228: the industrialization and democracy example, pp. 218–224',
+        url: 'https://dx.doi.org/10.1080/00273171.2011.561068',
+      },
+    ],
+  },
   'rengine/venkatraman1996': {
     title:
       'Venkatraman & Begg (1996), Example 4.1: the permutation test comparing two paired ROC curves (clinical and dermoscopic scores of 72 skin lesions)',

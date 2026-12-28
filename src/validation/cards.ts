@@ -118,8 +118,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Counting needs no published source (searched 2026-12-28: none prints counts for data we have beyond trivial tables). Checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
   },
   influence: {
-    features: ['rengine/screen::case influence'],
-    note: 'Exact (refits) and approximate (influence_stat) case influence against semfindr.',
+    features: ['rengine/screen::case influence', 'rengine/pekMacCallum2011'],
+    note:
+      'Exact (refits) and approximate (influence_stat) case influence against semfindr; the exact approach against Pek & ' +
+      'MacCallum (2011). The approximate approach has no published example.',
   },
   ttest: { features: ['rengine/nistHandbook::two-sample t-test'] },
   'ttest:independent': {
@@ -1242,7 +1244,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'Paired: Venkatraman & Begg (1996), Example 4.1, E exact and P within Monte Carlo error. The paper’s P (0.88) counts ' +
       'only permuted statistics above E; pROC also counts ties with E (0.903), the usual convention. Example 4.2 permutes ' +
       'raw scores at eleven chosen ranks, which pROC does not offer. Unpaired: equals pROC with the same seed; Venkatraman ' +
-      '(2000) is needed for a published check. Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives ' +
+      '(2000) prints no data (a private prostate-therapy set), so no published check yet. Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives ' +
       '0.012 with 500 permutations and 0.018 with 2,000.',
   },
   'roc:pauc': {
