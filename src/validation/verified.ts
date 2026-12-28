@@ -2374,6 +2374,38 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  roc: {
+    verified: [
+      {
+        citation:
+          'The card’s defaults (DeLong’s interval, Youden’s cut-point) on Hanley & McNeil (1982), Table I, as Stata’s roctab manual prints it: ROC area .8932, DeLong standard error .0307 and interval .83295–.95339, every cut-point’s sensitivity and specificity, Youden’s J largest at rating ≥ 4 (as roc:ci:delong and roc:cutpoint:youden)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  apim: {
+    verified: [
+      {
+        citation:
+          'The card’s default (distinguishable dyads, SEM) on Kenny, Kashy & Cook (2006), Dyadic Data Analysis, p. 178 and Figure 7.3 (Amos, the 98 dating couples of Campbell et al. 2005): actor and partner effects, the equal-actor test χ²(1) = 0.107 and the equal-partner test (as apim:distinguishable)',
+        test: 'src/rengine/textbook.webr.test.ts',
+      },
+    ],
+  },
+  hypotheses: {
+    verified: [
+      {
+        citation:
+          'The card runs both methods: the GORICA as Altinisik et al. (2021), Psychological Methods, Example 3, Tables 11–13 print it (as hypotheses:gorica), and bain as Van Lissa et al. (2021), Structural Equation Modeling 28(2), Example 2, Table 3 prints it (as hypotheses:bain)',
+        test: 'src/rengine/hypotheses.webr.test.ts',
+      },
+      {
+        citation:
+          'Van Lissa et al. (2021), Example 2, Table 3 (sesamesim latent regression): bain’s fit, complexity and Bayes factors (as hypotheses:bain)',
+        test: 'src/examples/cards/hypotheses.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

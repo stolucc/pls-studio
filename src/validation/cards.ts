@@ -1148,7 +1148,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Influence diagnostics and leave-one-out',
     features: ['rengine/meta::random-effects model of dat.bcg', 'rengine/viechtbauerCheung'],
   },
-  roc: ex('proc-asah'),
+  roc: {
+    examples: ['proc-asah'],
+    features: ['rengine/textbook::ROC area, DeLong interval and cut-points'],
+  },
   'roc:ci:delong': {
     title: 'AUC with DeLong’s interval',
     features: [
@@ -1477,8 +1480,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   apim: {
     examples: ['lavaan-apim-commitment'],
-    features: ['rengine/apim'],
-    note: 'No published APIM numbers with open data were found: the references are dySEM’s scriptAPIM syntax and hand-written lavaan syntax, fitted natively.',
+    features: [
+      'rengine/apim',
+      'rengine/textbook::Kenny, Kashy & Cook (2006): distinguishable dyads',
+    ],
+    note: 'The card’s default (distinguishable dyads, SEM) is verified against Kenny, Kashy & Cook (2006) under apim:distinguishable; dySEM’s scriptAPIM syntax and hand-written lavaan syntax, fitted natively, check the commitment example.',
   },
   'apim:distinguishable': {
     title: 'Distinguishable dyads',
