@@ -3,7 +3,7 @@
 // tests (lavTestScore, lavTestWald), and the univariate increments EQS reports.
 
 import type { REngineInfo } from '../rengine/lavaan';
-import type { LmWaldRequest, LmWaldStep, TestKind } from '../rengine/search';
+import type { LmUnivariate, LmWaldRequest, LmWaldStep, TestKind } from '../rengine/search';
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import { cbCall, cbFingerprint, cbModelBlocked } from './cbModel';
 import { clampNum, isObj } from './common';
@@ -16,7 +16,10 @@ export interface LmWaldOptions {
   maxCandidates: number;
 }
 export interface LmWaldResult {
-  lm: { candidates: number; steps: LmWaldStep[] } | null;
+  /** univariate: EQS's ordered univariate statistics (absent in results saved before them). */
+  lm: { candidates: number; steps: LmWaldStep[]; univariate?: LmUnivariate[] } | null;
+  /** The LM statistics on N − 1 (Wishart likelihood); absent in results saved before it. */
+  nMinus1?: boolean;
   wald: { candidates: number; steps: LmWaldStep[] } | null;
   chisq: number | null;
   df: number | null;
@@ -108,6 +111,29 @@ function LmWaldView({ r }: { r: LmWaldResult }) {
             significantly.
           </p>
         ))}
+      {r.lm?.univariate && r.lm.univariate.length > 0 && (
+        <Table
+          title="Univariate LM statistics (largest first)"
+          file="lm-univariate"
+          columns={[
+            'Parameter',
+            'χ² (MI)',
+            'p',
+            'Hancock p',
+            'Parameter change',
+            'Standardised change',
+          ]}
+          rows={r.lm.univariate.map((u) => [
+            c(u.label),
+            c(u.chisq, undefined, 3),
+            pCell(u.p),
+            pCell(u.hancockP),
+            c(u.epc, undefined, 3),
+            c(u.sepc, undefined, 3),
+          ])}
+          note={`EQS’s ordered univariate test statistics: each fixed-at-zero candidate’s own LM statistic (${r.robust ? 'its robust score test' : 'its modification index'}) and p on 1 df; Hancock’s (1999) p refers the statistic to χ² on the model’s df (${r.df}), a Scheffé-type guard against searching many candidates; the change is the parameter’s expected value when freed (standardised: both variables standardised).${r.nMinus1 ? ' With the Wishart likelihood (N − 1) the LM statistics are on N − 1, as the χ² and the Wald tests (lavaan’s score tests use N; EQS’s convention).' : ''}`}
+        />
+      )}
       {r.wald &&
         (r.wald.steps.length ? (
           <Table

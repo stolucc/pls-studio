@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/raykov2006lm': {
+    title:
+      'Raykov & Marcoulides (2006), ch. 4: EQS’s univariate Lagrange multiplier table (χ², parameter and standardised change, Hancock’s p) on N − 1',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Raykov, T., & Marcoulides, G. A. (2006). A First Course in Structural Equation Modeling (2nd ed.). Lawrence Erlbaum: ch. 4, the EQS output of the ability, motivation and aspiration CFA',
+        url: 'https://dx.doi.org/10.4324/9780203930687',
+      },
+    ],
+  },
   'rengine/arbuckle2014amos': {
     title:
       'Arbuckle (2014), Amos 23 User’s Guide, Example 6: Model B, critical ratios for differences and Amos’s standard errors',
@@ -2168,6 +2182,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         url: 'https://doi.org/10.1177/1094428109332834',
       },
       script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
+    ],
+  },
+  'engine/efron1993bca': {
+    title:
+      'Efron & Tibshirani (1993), section 14.3: the BCa interval’s acceleration and levels (spatial test data)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Efron, B., & Tibshirani, R. J. (1993). An Introduction to the Bootstrap. Chapman & Hall: section 14.3, Tables 14.1 and 14.2',
+        url: 'https://dx.doi.org/10.1201/9780429246593',
+      },
     ],
   },
   'engine/cmvBias': {

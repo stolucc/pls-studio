@@ -2377,6 +2377,17 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:bootInterval:bca': {
+    verified: [
+      {
+        citation:
+          'Efron & Tibshirani (1993), An Introduction to the Bootstrap, section 14.3 and Table 14.2: the spatial test data (26 children’s A scores), θ = var(A) = 171.5; the jackknife acceleration .061 and, with 1116 of 2000 draws below θ̂ (ẑ0 = .146), the 90% BCa levels .110 and .985 (the book rounds .9845 up), through the summary every built-in and R BCa interval uses; the R summary equals it on the same draws, and both equal boot::boot.ci (added 2026-12-28)',
+        test: 'src/engine/efron1993bca.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: percentile (the default), BCa and studentized (bootstrap-t) intervals; BCa with the R engine needs cSEM (its jackknife).',
+  },
   'model:bootInterval:percentile': {
     verified: [
       {
@@ -3729,6 +3740,17 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
+  },
+  lmwald: {
+    verified: [
+      {
+        citation:
+          'Raykov & Marcoulides (2006), A First Course in Structural Equation Modeling (2nd ed.), ch. 4, the EQS CFA of ability, motivation and aspiration (N = 250): all 16 univariate LM statistics with their parameter and standardised changes, in EQS’s order, Hancock’s (1999) p on the model’s 17 df, χ² 20.581 on 17 df; the LM statistics on N − 1 under the Wishart likelihood (added 2026-12-28)',
+        test: 'src/rengine/raykov2006lm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: the likelihood (normal, N: lavaan and Mplus; Wishart, N − 1: EQS and LISREL) moves the χ², the Wald tests and now the LM statistics together; lavaan’s own score tests stay on N.',
   },
   cbcompare: {
     verified: [

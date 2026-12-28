@@ -136,4 +136,61 @@ describe('the multivariate LM and Wald card', () => {
     expect(host.textContent).not.toContain('own modification index');
     act(() => root.unmount());
   });
+
+  it('shows EQS’s ordered univariate LM table, with Hancock’s p and the N − 1 note under the Wishart likelihood', () => {
+    const u = (label: string, chisq: number, epc: number) => ({
+      label,
+      kind: 'loading' as const,
+      lavaan: label,
+      chisq,
+      p: 0.33,
+      hancockP: 1,
+      epc,
+      sepc: epc * 1.2,
+    });
+    const r: LmWaldResult = {
+      lm: {
+        candidates: 2,
+        steps: [],
+        univariate: [u('F1 → V5', 0.958, -0.069), u('F3 → V6', 0.515, -0.055)],
+      },
+      wald: null,
+      chisq: 20.581,
+      df: 17,
+      robust: false,
+      alpha: 0.05,
+      warnings: [],
+      engine: { package: 'lavaan', version: '0.7.3' },
+      nMinus1: true,
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    act(() => root.render(<lw.View result={r} options={lw.defaults(ctx())} current />));
+    expect(host.textContent).toContain('Univariate LM statistics (largest first)');
+    expect(host.textContent).toContain('F1 → V5');
+    expect(host.textContent).toContain('0.958');
+    expect(host.textContent).toContain(
+      'Hancock’s (1999) p refers the statistic to χ² on the model’s df (17)',
+    );
+    expect(host.textContent).toContain('the LM statistics are on N − 1');
+    act(() =>
+      root.render(
+        <lw.View result={{ ...r, nMinus1: false }} options={lw.defaults(ctx())} current />,
+      ),
+    );
+    expect(host.textContent).not.toContain('the LM statistics are on N − 1');
+    // results saved before the table: no table
+    act(() =>
+      root.render(
+        <lw.View
+          result={{ ...r, lm: { candidates: 2, steps: [] } }}
+          options={lw.defaults(ctx())}
+          current
+        />,
+      ),
+    );
+    expect(host.textContent).not.toContain('Univariate LM statistics');
+    act(() => root.unmount());
+  });
 });

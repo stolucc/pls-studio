@@ -304,6 +304,10 @@ export interface PosInput {
   segments: number;
   nrep: number;
   seed: number;
+  /** Search depth: how many of the worst-predicted observations are tried for a move in each iteration (default 10). */
+  candidates?: number;
+  /** Maximum number of moves (iterations) per start (default 1,000). */
+  maxMoves?: number;
 }
 export interface PosResult {
   k: number;
