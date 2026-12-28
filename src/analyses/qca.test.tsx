@@ -57,6 +57,7 @@ describe('fsQCA card', () => {
         sortBy: 'cases',
         plot: 'all',
         labels: 9,
+        anchors: 'logit',
         calibration: {
           gdp: { method: 'direct', e: 300, c: 650, i: 1200 },
           dev: { method: 'none' },
@@ -76,9 +77,11 @@ describe('fsQCA card', () => {
       sortBy: 'OUT, incl',
       plot: 'parsimonious',
       labels: '',
+      anchors: 'qca',
       calibration: { gdp: { method: 'direct', e: 300, c: 650, i: 1200 }, dev: { method: 'none' } },
       dirExp: { dev: '1', x: '-' },
     });
+    expect(t.parseOptions({ outcome: 'a', anchors: 'ragin' })!.anchors).toBe('ragin');
     expect(
       t.parseOptions({
         source: 'scores',
@@ -256,6 +259,7 @@ describe('fsQCA card', () => {
       conditions: ['dev', 'urb'],
       negate: false,
       calibration: { surv: { method: 'none' }, dev: { method: 'none' }, urb: { method: 'none' } },
+      anchors: 'qca',
       nCut: 1,
       inclCut: 0.8,
       priCut: 0,
@@ -264,6 +268,10 @@ describe('fsQCA card', () => {
       labels: 'country',
     });
     const req = qcaRequest(data, s);
+    expect(req.anchors).toBe('qca');
+    expect(qcaRequest(data, qcaSpec({ ...o, anchors: 'ragin' })).anchors).toBe('ragin');
+    expect(t.fingerprint({ ...o, anchors: 'ragin' }, ctx())).not.toBe(t.fingerprint(o, ctx()));
+    expect(t.summary({ ...o, anchors: 'ragin' })).toContain('log odds ±3');
     expect(req.data.names).toEqual(['dev', 'urb', 'surv']);
     expect(req.labels).toEqual(['A', 'B', 'C', 'D']);
     expect(req.dirExp).toEqual(['-', '0']);
@@ -307,9 +315,19 @@ describe('fsQCA card', () => {
           max: 0.95,
           above: 2,
           crisp: false,
+          scores: [0.05, 0.62, 0.38, 0.95],
         },
-        { variable: 'surv', method: 'none', min: 0, max: 1, above: 2, crisp: true },
+        {
+          variable: 'surv',
+          method: 'none',
+          min: 0,
+          max: 1,
+          above: 2,
+          crisp: true,
+          scores: [0, 1, 0, 1],
+        },
       ],
+      anchors: 'qca',
       necessity: [
         { condition: 'dev', inclN: 0.95, RoN: 0.6, covN: 0.7 },
         { condition: '~dev', inclN: 0.3, RoN: 0.9, covN: 0.4 },
@@ -364,6 +382,14 @@ describe('fsQCA card', () => {
     expect(html).toContain('2 remainders');
     expect(html).toContain('Direct (logistic)');
     expect(html).toContain('Crisp set as given');
+    // each case's calibrated membership, by its label, for the directly calibrated sets only
+    expect(html).toContain('Calibrated memberships');
+    expect(html).toContain('0.620');
+    expect(html).toContain('0.95 (QCA’s default)');
+    const ragin = renderToStaticMarkup(
+      <t.View result={{ ...r, anchors: 'ragin' }} options={o} current />,
+    );
+    expect(ragin).toContain('0.953 (log odds +3, Ragin’s Table 5.1)');
     expect(html).toContain('dev: present, urb: –; 1 easy counterfactuals');
     expect(html).toContain('Intermediate solution: dev*urb -&gt; ~surv');
     expect((html.match(/<svg class="mc-chart"/g) ?? []).length).toBe(2);

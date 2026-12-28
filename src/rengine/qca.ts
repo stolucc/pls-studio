@@ -22,11 +22,18 @@ export const QCA_SORT_BY: QcaSortBy[] = [
   'n',
 ];
 
+/**
+ * Membership at the outer anchors of the direct method: QCA's default 0.95, or Ragin's (2008, Table 5.1)
+ * log odds of ±3 (0.953), with which his Table 5.2 is computed.
+ */
+export type QcaAnchors = 'qca' | 'ragin';
+
 export interface QcaSpec {
   outcome: string;
   conditions: string[];
   negate: boolean;
   calibration: Record<string, QcaCalibration>;
+  anchors: QcaAnchors;
   nCut: number;
   inclCut: number;
   priCut: number;
@@ -46,6 +53,8 @@ export interface QcaCalibrationSummary {
   max: number;
   above: number;
   crisp: boolean;
+  /** Each case's membership (the first 3000 cases). */
+  scores: number[];
 }
 export interface QcaNecessity {
   condition: string;
@@ -92,6 +101,7 @@ export interface QcaResult {
   n: number;
   labels: string[] | null;
   calibration: QcaCalibrationSummary[];
+  anchors: QcaAnchors;
   necessity: QcaNecessity[];
   truthTable: {
     rows: QcaTruthRow[];
@@ -139,6 +149,7 @@ export function qcaRequest(data: Dataset, s: QcaSpec) {
     conditions: s.conditions,
     negate: s.negate,
     calibration: Object.fromEntries(used.map((n) => [n, s.calibration[n] ?? { method: 'none' }])),
+    anchors: s.anchors,
     nCut: s.nCut,
     inclCut: s.inclCut,
     priCut: s.priCut,
@@ -192,7 +203,9 @@ export function parseQcaOutput(raw: Record<string, any>): QcaResult {
       max: n0(k.max),
       above: rNum(k.above) ?? 0,
       crisp: !!k.crisp,
+      scores: rList<unknown>(k.scores).map(n0),
     })),
+    anchors: raw.anchors === 'ragin' ? 'ragin' : 'qca',
     necessity: rList<any>(raw.necessity).map((k) => ({
       condition: k.condition,
       inclN: n0(k.inclN),

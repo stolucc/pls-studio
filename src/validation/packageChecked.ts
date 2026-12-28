@@ -9,6 +9,48 @@
 import type { VerifiedBy } from './cards';
 
 export const PACKAGE_CHECKED: Record<string, VerifiedBy[]> = {
+  // ---- 2026-12-28: cards whose published sources were searched and are not usable (cards.ts notes)
+  medsens: [
+    {
+      citation:
+        'mediation’s ?medsens Example 1 (jobs): the ρ at which the ACME is 0 and the sensitivity curve, as medsens() gives them',
+      test: 'src/examples/cards/sensitivity.webr.test.ts',
+      url: 'https://rdrr.io/cran/mediation/man/medsens.html',
+    },
+  ],
+  scoreweights: [
+    {
+      citation:
+        'lavaan’s ?lavPredict example (Holzinger & Swineford): the regression factor scores, as lavPredict() gives them',
+      test: 'src/examples/cards/model.webr.test.ts',
+      url: 'https://rdrr.io/cran/lavaan/man/lavPredict.html',
+    },
+  ],
+  regsem: [
+    {
+      citation:
+        'lslx’s ?lslx semi-confirmatory factor analysis example and vignette("factor-analysis") (Holzinger & Swineford): the selected λ and δ, the selected model’s χ², RMSEA and CFI, a penalised cross-loading and the count of non-zero cross-loadings, as lslx gives them',
+      test: 'src/examples/cards/model.webr.test.ts',
+      url: 'https://rdrr.io/cran/lslx/man/lslx.html',
+    },
+  ],
+  plspredict: [
+    {
+      citation:
+        'seminr’s ?predict_pls example (corp_rep_data): the PLS and LM benchmark prediction errors, as predict_pls() gives them',
+      test: 'src/examples/cards/model.webr.test.ts',
+      url: 'https://rdrr.io/cran/seminr/man/predict_pls.html',
+    },
+  ],
+  // ---- 2026-12-28: CB-SEM discriminant validity
+  cbdiscriminant: [
+    {
+      citation:
+        'semTools’s ?discriminantValidity example: the three Holzinger–Swineford factors, discriminantValidity(fit) and discriminantValidity(fit, merge = TRUE) — the correlations, their CIs, χ²(cut) at .8, .9 and 1 and χ²(merge) as semTools gives them',
+      test: 'src/rengine/cbDiag.webr.test.ts',
+      url: 'https://rdrr.io/cran/semTools/man/discriminantValidity.html',
+    },
+  ],
   // ---- 2026-12-28: the chart card
   'chart:histogram': [
     {

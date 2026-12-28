@@ -731,7 +731,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/callawaySantAnna2021::Table SB.3(a)'],
     note: 'did’s anticipation: each group’s base period moves back that many periods. Every row of Table SB.3(a) but the calendar-time one (printed 2006 −0.056, 2007 −0.079, overall −0.050; did 2.5 gives −0.037, −0.069, −0.043; the group and event-time rows built from the same ATT(g, t) agree, and did’s anticipation handling has changed since: its NEWS).',
   },
-  medsens: ex('mediation-jobs-medsens'),
+  medsens: {
+    examples: ['mediation-jobs-medsens'],
+    note: 'No usable published example (searched 2026-12-28): Imai, Keele & Tingley (2010) on the JOBS II data print ρ .165/.245 where ACME = 0, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates); Tingley et al. (2014, JSS) use a probit outcome, which the card (linear–linear) does not fit. Checked against mediation’s documented example.',
+  },
   efa: {},
   'efa:minres': {
     title: 'Minimum residual factoring (psych)',
@@ -849,7 +852,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/alignmentSirt', 'rengine/asparouhovMuthen2014'],
     note: 'Two methods: Asparouhov & Muthén’s alignment as Mplus computes it (FIXED and FREE), against the authors’ Mplus output for 26 ESS countries; and sirt’s invariance.alignment, against its help page and against sirt called directly for many groups (sirt’s own default identification runs away there: github.com/alexanderrobitzsch/sirt/issues/30).',
   },
-  mnlfa: ex('mnlfa-mnlfa01-dif'),
+  mnlfa: {
+    examples: ['mnlfa-mnlfa01-dif'],
+    features: ['rengine/gottfredson2019::the card with item-specific moderators'],
+  },
   mnlfacont: {
     examples: ['kolbe2024-ds14-mnlfa'],
     note: 'Kolbe, Molenaar, Jak & Jorgensen’s (2024) steps on DS14: Tables 1 and 2 and the configural–scalar test to the printed decimals, the final model’s 89 estimates, SEs and log-likelihood against their Mplus 7.31 output, and every model against OpenMx in desktop R (scripts/validation/mnlfa_continuous.R).',
@@ -1383,7 +1389,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['lavaan-hs-bollenstine', 'bollen-democracy-panel'],
     features: ['rengine/cbExtras::Bollen'],
   },
-  cbcompare: { examples: ['lavaan-hs-wald'], features: ['rengine/cbExtras::pairwise z'] },
+  cbcompare: {
+    examples: ['lavaan-hs-wald'],
+    features: ['rengine/cbExtras::pairwise z', 'rengine/arbuckle2014amos::all 120 critical ratios'],
+  },
   cbsam: {
     examples: ['lavaan-poldem-sam', 'modsem-oneint-sam'],
     features: ['rengine/rosseelLoh2024::Appendix C'],
@@ -1400,13 +1409,17 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   scoreweights: {
     examples: ['lavaan-hs-scoreweights'],
     features: ['rengine/cbExtras::factor score weights', 'rengine/scores'],
+    note: 'No usable published example (searched 2026-12-28): Grice (2001) prints EFA score coefficients for WISC-III data that are not public. Checked against lavaan’s documented example.',
   },
   localfit: ft('rengine/cbDiag::residual correlations', 'rengine/cbDiag::Browne'),
   dsep: {
     examples: ['bollen-union-dsep'],
     note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',
   },
-  cbdiscriminant: ft('rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'),
+  cbdiscriminant: {
+    features: ['rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'],
+    note: 'No published worked example: Rönkkö & Cho (2022), whose CICFA(sys), χ²(sys) and classification the card implements (through semTools::discriminantValidity, which the first author wrote), report simulations and a population illustration only (searched 2026-12-28). Checked against semTools’s documented example.',
+  },
   cbmodels: {
     examples: ['nonnest2-hs-vuong'],
     features: ['rengine/cbDiag::nonnest2', 'rengine/cbDiag::a nested pair'],
@@ -1486,7 +1499,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
   },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
-  regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
+  regsem: {
+    examples: ['lslx-hs-sfa'],
+    features: ['rengine/search::lslx'],
+    note: 'No usable published example (searched 2026-12-28): Jacobucci, Grimm & McArdle (2016) show the regularised results only as figures, on registration-only HRS data. Checked against lslx’s documented example.',
+  },
   dynamicfit: {},
   'dynamicfit:cfaOne': {
     title: 'cfaOne',
@@ -1570,7 +1587,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/inlavaan'],
     note: 'Not yet independently verified. Jamil (2026), Psychometrika (https://dx.doi.org/10.1017/psy.2026.10170), the method’s paper, benchmarks it on Bollen’s Political Democracy model but prints only the mean absolute errors against MCMC by parameter class (Table 2), no posterior summaries per parameter. A published example with them is still needed.',
   },
-  plspredict: { examples: ['seminr-corprep-predict'], features: ['rengine/plsx::PLSpredict'] },
+  plspredict: {
+    examples: ['seminr-corprep-predict'],
+    features: ['rengine/plsx::PLSpredict'],
+    note: 'No reproducible published example (searched 2026-12-28): Shmueli et al. (2019) use survey data that are not public; Hair et al. (2021, ch. 6) print RMSEs inside the range current seminr gives over seeds, but not the seed, and their LM benchmark does not follow their own definition. Checked against seminr’s documented example.',
+  },
   blindfold: {
     features: ['rengine/plsx::blindfolding'],
     note:
@@ -1735,13 +1756,30 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
   nca: { examples: ['nca-example'], features: ['rengine/nca'] },
-  qca: ex(
-    'qca-lf-lipset',
-    'qca-lc-lipset-crisp',
-    'qca-lc-lipset-negated',
-    'qca-cvf-protest',
-    'qca-cvr-calibrate',
-  ),
+  qca: {},
+  'qca:minimise': {
+    title: 'Truth table and minimisation (conservative, parsimonious, intermediate)',
+    examples: [
+      'qca-lf-lipset',
+      'qca-lc-lipset-crisp',
+      'qca-lc-lipset-negated',
+      'qca-cvf-protest',
+      'qca-cvr-calibrate',
+    ],
+    note: 'Not yet independently verified: the solutions are checked against the QCA package’s documented Lipset examples; a published source with printed solutions (Duşa 2019, QCA with R) is on the download list.',
+  },
+  'qca:calibration': {
+    title: 'Direct calibration with three anchors (QCA’s 0.95 at the outer anchors)',
+    features: ['rengine/ragin2008::six countries differ'],
+  },
+  'qca:anchors:ragin': {
+    title: 'Direct calibration with the outer anchors at log odds ±3 (Ragin 2008)',
+    features: ['rengine/ragin2008::reproduces Table 5.2'],
+  },
+  'qca:consistency': {
+    title: 'Consistency and coverage of a sufficient condition',
+    features: ['rengine/ragin2008::Table 3.1', 'rengine/ragin2008::Tables 3.2 and 3.3'],
+  },
   endo: {},
   'endo:iv': {
     title: 'Instrumental variables (ivreg)',
@@ -1887,6 +1925,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   dpm: {
     examples: ['dpm-wages'],
+    features: ['rengine/allison2017dpm::reproduces Table 1'],
     note: 'The effects, variances and fit against the dpm package’s own example (Allison, Williams & Moral-Benito 2017) in desktop R (scripts/validation/dpm.R).',
   },
   tvem: {

@@ -2514,6 +2514,26 @@ describe('fit conventions of other programs: CFI/TLI baseline, Wishart likelihoo
     expect(amos({ ...m, amosCmin: true, likelihood: 'wishart' })[0]).toMatch(/fit with N/);
     expect(amos({ ...m, amosCmin: true }, { missing: 'fiml' })[0]).toMatch(/no FIML/);
   });
+  it('Amos’s standard errors: kept in the spec and project files (true only), ML with N, complete data', () => {
+    expect(toSpec({ ...m, amosSe: true }).amosSe).toBe(true);
+    expect(toSpec(m).amosSe).toBeUndefined();
+    const back = parseProject(
+      serializeProject({ ...m, amosSe: true }, DEFAULT_SETTINGS, null, null),
+    ).model;
+    expect(back.amosSe).toBe(true);
+    const f = JSON.parse(serializeProject(m, DEFAULT_SETTINGS, null, null));
+    f.model.amosSe = 1;
+    expect(parseProject(JSON.stringify(f)).model.amosSe).toBeUndefined();
+    const amos = (model: ModelState, s: Partial<Settings> = {}) =>
+      validateModel(model, raw, { ...DEFAULT_SETTINGS, method: 'cbsem', estimator: 'ML', ...s })
+        .filter((i) => i.level === 'error' && /Amos’s standard errors/.test(i.message))
+        .map((i) => i.message);
+    expect(amos({ ...m, amosSe: true })).toEqual([]);
+    expect(amos({ ...m, amosSe: true }, { engine: 'builtin' })).toEqual([]);
+    expect(amos({ ...m, amosSe: true }, { estimator: 'MLR' })[0]).toMatch(/ML estimator/);
+    expect(amos({ ...m, amosSe: true, likelihood: 'wishart' })[0]).toMatch(/fit with N/);
+    expect(amos({ ...m, amosSe: true }, { missing: 'fiml' })[0]).toMatch(/no FIML/);
+  });
   it('apply to the ML estimators (the built-in engine: ML only); the matrix as given needs matrix input; one convention at a time', () => {
     expect(errors({ ...m, likelihood: 'wishart' }, raw)).toEqual([]);
     expect(errors({ ...m, likelihood: 'wishart' }, raw, { engine: 'builtin' })).toEqual([]);

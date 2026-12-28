@@ -1618,6 +1618,62 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/arbuckle2014amos': {
+    title:
+      'Arbuckle (2014), Amos 23 User’s Guide, Example 6: Model B, critical ratios for differences and Amos’s standard errors',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Arbuckle, J. L. (2014). IBM SPSS Amos 23 User’s Guide. IBM: Example 6 (Model B) and Appendix B',
+        url: 'https://public.dhe.ibm.com/software/analytics/spss/documentation/amos/23.0/en/Manuals/IBM_SPSS_Amos_User_Guide.pdf',
+      },
+    ],
+  },
+  'rengine/allison2017dpm': {
+    title:
+      'Allison, Williams & Moral-Benito (2017), Table 1: the dynamic panel model with fixed effects by ML-SEM (wage panel)',
+    method: 'Longitudinal',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Allison, P. D., Williams, R., & Moral-Benito, E. (2017). Maximum likelihood for cross-lagged panel models with fixed effects. Socius, 3, 1–17: Table 1',
+        url: 'https://dx.doi.org/10.1177/2378023117710578',
+      },
+    ],
+  },
+  'rengine/gottfredson2019': {
+    title:
+      'Gottfredson et al. (2019): moderated nonlinear factor analysis of the aMNLFA example against its Mplus calibration',
+    method: 'Measurement',
+    level: 'published',
+    packages: ['mnlfa'],
+    sources: [
+      {
+        label:
+          'Gottfredson, N. C., Cole, V. T., Giordano, M. L., Bauer, D. J., Hussong, A. M., & Ennett, S. T. (2019). Simplifying the implementation of modern scale scoring methods with an automated R package: Automated moderated nonlinear factor analysis (aMNLFA). Addictive Behaviors, 94, 65–73; aMNLFA 1.1.2 example data and Mplus output',
+        url: 'https://dx.doi.org/10.1016/j.addbeh.2018.10.031',
+      },
+    ],
+  },
+  'rengine/ragin2008': {
+    title:
+      'Ragin (2008): direct calibration (Table 5.2) and the consistency and coverage of sufficiency (chapter 3)',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['QCA'],
+    sources: [
+      {
+        label:
+          'Ragin, C. C. (2008). Redesigning Social Inquiry: Fuzzy Sets and Beyond. University of Chicago Press: Tables 3.1-3.3, 5.1 and 5.2',
+        url: 'https://dx.doi.org/10.7208/chicago/9780226702797.001.0001',
+      },
+    ],
+  },
   'rengine/edwards1994': {
     title:
       'Edwards (1994), Table 4: polynomial regression, the squared-difference constraints and the higher-order terms (MBA sample)',

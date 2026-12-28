@@ -3730,6 +3730,68 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  cbcompare: {
+    verified: [
+      {
+        citation:
+          'Arbuckle (2014), IBM SPSS Amos 23 User’s Guide, Example 6, Model B (Wheaton et al., 932 persons): all 120 critical ratios for differences between parameters (Crdiff), the 16 estimates and standard errors and CMIN 6.383 on 5 df, with Amos’s standard errors on N − G (added 2026-12-28)',
+        test: 'src/rengine/arbuckle2014amos.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: standard errors of ML with N (lavaan, Mplus; the default) or Amos’s, × √(N / (N − G)); the same choice for the χ² (Amos’s CMIN on N − G).',
+  },
+  dpm: {
+    verified: [
+      {
+        citation:
+          'Allison, Williams & Moral-Benito (2017), Socius 3, Table 1 (ML-SEM) and the fit in the text: Cornwell & Rupert’s 595 household heads, weeks worked on its lag, union (predetermined) and log wage, education constant, fixed effects, equal error variances — the four estimates, SEs and z, χ² 138.48 on 76 df, CFI .995, TLI .987, RMSEA .037, with observed information (expected gives union’s SE .523 against .522) (added 2026-12-28)',
+        test: 'src/rengine/allison2017dpm.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: observed (as CALIS and xtdpdml) or expected information; ML or MLR; equal or free error variances.',
+  },
+  mnlfa: {
+    verified: [
+      {
+        citation:
+          'Gottfredson et al. (2019), Addictive Behaviors 94, 65–73, and the Mplus 8.3 output of its aMNLFA package (1.1.2, inst/extdata/round3calibration.out): the final calibration model of the simulated example (12 binary items, 2PL, mean on age and study, intercept DIF of four items and loading DIF of one, items with their own moderators) — all 32 item parameters and both mean effects within .01 at 61 quadrature points, the 34 free parameters; the remaining gap is Mplus’s Monte Carlo integration (added 2026-12-28)',
+        test: 'src/rengine/gottfredson2019.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: moderators shared by the moderated items (default) or per item (aMNLFA’s final models); the quadrature points (mnlfa’s default 15, up to 201).',
+  },
+  'qca:calibration': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), Table 5.2: the direct method on 24 countries’ national income (anchors $2,500, $5,000, $20,000); with QCA’s outer anchors at 0.95 and 0.05 eighteen printed memberships agree and six differ by .01, as the anchors’ log odds (±2.944 against Ragin’s ±3) predict (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: the outer anchors at QCA’s 0.95 / 0.05 (default) or at Ragin’s log odds ±3 (qca:anchors:ragin).',
+  },
+  'qca:anchors:ragin': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), Tables 5.1 and 5.2: the outer anchors at log odds ±3 (0.953 and 0.047), all 24 printed memberships of the developed-countries set (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
+  'qca:consistency': {
+    verified: [
+      {
+        citation:
+          'Ragin (2008), Redesigning Social Inquiry: Fuzzy Sets and Beyond (University of Chicago Press), chapter 3: Table 3.1’s fuzzy consistency (4.7/4.7 = 1.0; 4.9/5 = .98 with one near miss) and Tables 3.2–3.3’s crisp consistency (.964, .967) and coverage (.326, .0325) (added 2026-12-28)',
+        test: 'src/rengine/ragin2008.webr.test.ts',
+      },
+    ],
+  },
   rsa: {
     verified: [
       {

@@ -27,9 +27,11 @@ import {
   alignmentR,
   longInvarianceR,
   mimicDifR,
+  mnlfaR,
   type AlignmentInput,
   type LongInvarianceInput,
   type MimicDifInput,
+  type MnlfaInput,
 } from './invariance';
 import { exactData } from '../engine/exactData';
 import { estimatePlsR, type PlsResultR } from './pls';
@@ -63,6 +65,7 @@ import { glmmR, type GlmmInput } from './glmm';
 import { predictR, type PredictResult, type PredictSettings } from './plsx';
 import { callJson, withR } from './runtime';
 import { ivR } from './cbExtras';
+import { qcaR, type QcaSpec } from './qca';
 import { parseLavaanSyntax } from '../model/syntax';
 import commonR from './R/common.R?raw';
 import { mtmmR, type MtmmInput } from './validity';
@@ -2412,5 +2415,82 @@ describe('every card option reaches R', () => {
     const holm = await ivR(c, { divisor: 'ml', sarganAdjust: 'holm' });
     const bonf = await ivR(c, { divisor: 'ml', sarganAdjust: 'bonferroni' });
     expect(sargan(holm, 'Z8').sarganPAdj).not.toBeCloseTo(sargan(bonf, 'Z8').sarganPAdj!, 4);
+  }, 900_000);
+
+  it('QCA: the membership at the outer anchors of the direct calibration', async () => {
+    const income = [40110, 17090, 11290, 7470, 4670, 4100, 2980, 1000];
+    const data: Dataset = {
+      names: ['income', 'y'],
+      cols: [Float64Array.from(income), Float64Array.from(income, (_, k) => k % 2)],
+    };
+    const spec = (anchors: QcaSpec['anchors']): QcaSpec => ({
+      outcome: 'y',
+      conditions: ['income'],
+      negate: false,
+      calibration: {
+        income: { method: 'direct', e: 2500, c: 5000, i: 20000 },
+        y: { method: 'none' },
+      },
+      anchors,
+      nCut: 1,
+      inclCut: 0.8,
+      priCut: 0,
+      sortBy: 'OUT, incl',
+      dirExp: ['-'],
+    });
+    const scores = async (a: QcaSpec['anchors']) =>
+      (await qcaR(data, spec(a))).calibration.find((k) => k.variable === 'income')!.scores;
+    const qca = await scores('qca');
+    const ragin = await scores('ragin');
+    // $17,090: log odds 2.418 (Ragin) against 2.418 × 2.944 / 3 (QCA)
+    expect(ragin[1]).toBeCloseTo(1 / (1 + Math.exp(-2.418)), 6);
+    expect(qca[1]).toBeCloseTo(1 / (1 + Math.exp((-2.418 * Math.log(19)) / 3)), 6);
+  }, 600_000);
+
+  it('MNLFA: the quadrature points, moderators per item, and a 2PL without SD moderators', async () => {
+    // eight binary items driven by one factor, the factor mean and item 2's intercept shifted by g
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const norm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    const n = 300;
+    const g = Float64Array.from({ length: n }, (_, i) => i % 2);
+    const th = Float64Array.from(g, (x) => 0.5 * x + norm());
+    const items = Array.from({ length: 8 }, (_, k) => `u${k + 1}`);
+    const cols = items.map((_, k) =>
+      Float64Array.from(th, (t, i) => {
+        const z = (0.8 + 0.1 * k) * t - (k - 3) * 0.3 + (k === 1 ? 0.8 * g[i] : 0);
+        return rnd() < 1 / (1 + Math.exp(-z)) ? 1 : 0;
+      }),
+    );
+    const data: Dataset = { names: [...items, 'g'], cols: [...cols, g] };
+    const base: MnlfaInput = {
+      items,
+      itemType: '2PL',
+      covariates: ['g'],
+      categorical: [],
+      intercept: ['g'],
+      slope: [],
+      mean: ['g'],
+      sd: [],
+      moderated: ['u2', 'u3'],
+      moderation: 'shared',
+      perItem: {},
+      quadPoints: 15,
+    };
+    // shared: u2 and u3 moderated; per item: only u2 (one parameter fewer)
+    const shared = await mnlfaR(data, base);
+    expect(shared.sdFixed).toBe(true);
+    expect(shared.trait.some((t) => t.kind === 'sigma')).toBe(false);
+    const own = await mnlfaR(data, {
+      ...base,
+      moderation: 'perItem',
+      perItem: { u2: { intercept: ['g'], slope: [] } },
+    });
+    expect(own.fit.npar).toBe(shared.fit.npar - 1);
+    expect(own.items.filter((p) => p.term === 'g').map((p) => p.item)).toEqual(['u2']);
+    // more quadrature points move the deviance
+    const fine = await mnlfaR(data, { ...base, quadPoints: 61 });
+    expect(fine.quadPoints).toBe(61);
+    expect(Math.abs(fine.fit.deviance - shared.fit.deviance)).toBeGreaterThan(1e-4);
   }, 900_000);
 });

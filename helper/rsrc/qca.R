@@ -94,6 +94,13 @@ ps_qca <- function(req_json, export = FALSE) {
     stop("Case labels must have one entry per row.")
   }
   # Calibration per variable: the direct method with its three anchors, or the column as it is (already fuzzy or crisp).
+  # Membership at the outer anchors: QCA's default 0.95 (idm), or Ragin's (2008, Table 5.1) log odds of +-3,
+  # 0.953, with which his Table 5.2 is computed.
+  anchors <- req$anchors %||% "qca"
+  if (!(is.character(anchors) && length(anchors) == 1 && anchors %in% c("qca", "ragin"))) {
+    stop("Invalid anchor convention in the request.")
+  }
+  idm_arg <- if (anchors == "ragin") ", idm = plogis(3)" else ""
   cal_lines <- character(0)
   cal_out <- list()
   for (nm in c(conds, yn)) {
@@ -112,12 +119,13 @@ ps_qca <- function(req_json, export = FALSE) {
       cal_lines <- c(
         cal_lines,
         sprintf(
-          "cal$%s <- QCA::calibrate(data$%s, type = \"fuzzy\", thresholds = \"e=%s, c=%s, i=%s\")",
+          "cal$%s <- QCA::calibrate(data$%s, type = \"fuzzy\", thresholds = \"e=%s, c=%s, i=%s\"%s)",
           v[[nm]],
           v[[nm]],
           format(e, digits = 15),
           format(cc, digits = 15),
-          format(i, digits = 15)
+          format(i, digits = 15),
+          idm_arg
         )
       )
       cal_out[[nm]] <- list(variable = nm, method = "direct", e = e, c = cc, i = i)
@@ -217,12 +225,16 @@ ps_qca <- function(req_json, export = FALSE) {
   cal_summary <- lapply(c(conds, yn), function(nm) {
     k <- cal_out[[nm]]
     x <- env$cal[[v[[nm]]]]
-    c(k, list(min = min(x), max = max(x), above = sum(x > 0.5), crisp = all(x %in% c(0, 1))))
+    # each case's membership (the first 3000 cases), so the calibration can be read and checked case by case
+    c(k, list(
+      min = min(x), max = max(x), above = sum(x > 0.5), crisp = all(x %in% c(0, 1)),
+      scores = unname(utils::head(x, 3000))
+    ))
   })
   ps_json(list(
     outcome = yn, negated = negate, conditions = conds, n = nrow(env$cal),
     labels = if (length(labels)) utils::head(rownames(env$cal), 3000) else NULL,
-    calibration = cal_summary, necessity = necessity,
+    calibration = cal_summary, anchors = anchors, necessity = necessity,
     truthTable = list(
       rows = tt_rows,
       remainders = sum(rows$n == 0),

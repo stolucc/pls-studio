@@ -559,6 +559,7 @@ export function EstimatorOptions() {
   const setConvention = useStore((s) => s.setConvention);
   const setLisrelC2 = useStore((s) => s.setLisrelC2);
   const setAmosCmin = useStore((s) => s.setAmosCmin);
+  const setAmosSe = useStore((s) => s.setAmosSe);
   const setUlsWeights = useStore((s) => s.setUlsWeights);
   const readOnlyChecks = useStore((s) => s.cloud?.role === 'viewer');
   let sampleSizeConvention: 'lavaan' | 'wishart' | 'asGiven' = 'lavaan';
@@ -787,8 +788,29 @@ export function EstimatorOptions() {
               its minimum discrepancy is C = (N − G)·F where the χ² above is N·F (IBM SPSS Amos User
               Guide, Appendix B). Tick to add CMIN with CMIN/DF, NCP, F0, RMSEA with its interval,
               PCLOSE, CFI, TLI and AIC from it, as Amos prints them (Kenny, Kashy &amp; Cook 2006:
-              χ²(6) = 10.83 where N·F = 11.40). Standard errors stay those of ML with N. Complete
-              data (no FIML), one level.
+              χ²(6) = 10.83 where N·F = 11.40). Standard errors stay those of ML with N unless
+              Amos’s standard errors are ticked below. Complete data (no FIML), one level.
+            </span>
+          </span>
+        </label>
+      )}
+      {((settings.estimator === 'ML' && model.likelihood !== 'wishart') || model.amosSe) && (
+        <label className="check" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={!!model.amosSe}
+            disabled={readOnlyChecks}
+            onChange={(e) => setAmosSe(e.target.checked)}
+          />
+          <span>
+            Amos’s standard errors, on N − G
+            <br />
+            <span className="hint">
+              Amos minimises C = (N − G)·F (Amos User Guide, Appendix B), so its standard errors are
+              those of ML with N times √(N / (N − G)); z, p, intervals, Wald tests and the critical
+              ratios for differences follow. Estimates are unchanged. Tick both Amos options to
+              match Amos’s output (Example 6: SE of δ2 18.173 where ML with N gives 18.163).
+              Complete data (no FIML), one level.
             </span>
           </span>
         </label>

@@ -10,6 +10,7 @@ import {
   QCA_SORT_BY,
   qcaFormula,
   qcaOutcomeLabel,
+  type QcaAnchors,
   type QcaCalibration,
   type QcaExpectation,
   type QcaModel,
@@ -31,6 +32,8 @@ export interface QcaOptions {
   negate: boolean;
   /** Calibration per column (outcome and conditions); a column without an entry is taken as already calibrated. */
   calibration: Record<string, QcaCalibration>;
+  /** Membership at the outer anchors of the direct method (QCA's 0.95 or Ragin's log odds ±3). */
+  anchors: QcaAnchors;
   nCut: number;
   inclCut: number;
   priCut: number;
@@ -42,6 +45,9 @@ export interface QcaOptions {
   /** The solution drawn in the XY plot (display only). */
   plot: QcaSolutionKind;
 }
+/** The card's statistically distinct modes (validation/cards.ts). */
+export const QCA_MODES = ['minimise', 'calibration', 'anchors:ragin', 'consistency'] as const;
+
 export type QcaPreset = Partial<QcaOptions> & { outcome: string; conditions: string[] };
 
 export const SOLUTION_NAMES: Record<QcaSolutionKind, string> = {
@@ -123,6 +129,7 @@ export function qcaSpec(o: QcaOptions): QcaSpec {
     calibration: Object.fromEntries(
       used(o).map((n) => [n, o.calibration[n] ?? { method: 'none' }]),
     ),
+    anchors: o.anchors,
     nCut: o.nCut,
     inclCut: o.inclCut,
     priCut: o.priCut,
@@ -349,8 +356,25 @@ export function QcaView({ r, options: o }: { r: QcaResult; options: QcaOptions }
           c(k.max, undefined, 2),
           c(k.above, undefined, 0),
         ])}
-        note={`QCA::calibrate, direct method (Ragin 2008): membership 0.05 at the full non-membership anchor, 0.5 at the crossover, 0.95 at the full membership anchor (logistic). N = ${r.n} complete cases.`}
+        note={`QCA::calibrate, direct method (Ragin 2008): membership ${r.anchors === 'ragin' ? '0.047 (log odds −3)' : '0.05'} at the full non-membership anchor, 0.5 at the crossover, ${r.anchors === 'ragin' ? '0.953 (log odds +3, Ragin’s Table 5.1)' : '0.95 (QCA’s default)'} at the full membership anchor (logistic). N = ${r.n} complete cases.`}
       />
+      {r.calibration.some((k) => k.method === 'direct') && (
+        <Table
+          title="Calibrated memberships"
+          file="qca-memberships"
+          columns={[
+            'Case',
+            ...r.calibration.filter((k) => k.method === 'direct').map((k) => k.variable),
+          ]}
+          rows={(r.calibration.find((k) => k.method === 'direct')?.scores ?? []).map((_, i) => [
+            c(r.labels?.[i] ?? String(i + 1)),
+            ...r.calibration
+              .filter((k) => k.method === 'direct')
+              .map((k) => c(k.scores[i] ?? null, undefined, 3)),
+          ])}
+          note={`Each case’s membership in the calibrated sets${r.n > 3000 ? ' (the first 3000 cases)' : ''}.`}
+        />
+      )}
       <Table
         title={`Analysis of necessity for ${y}`}
         file="qca-necessity"
@@ -577,6 +601,22 @@ function QcaOptionsForm({
                 (0.5), full membership (0.95); the defaults are the 5th, 50th and 95th percentiles —
                 replace them with substantive thresholds where you have them.
               </div>
+              {used(o).some((n) => o.calibration[n]?.method === 'direct') && (
+                <label className="inline-field">
+                  Membership at the outer anchors{' '}
+                  <select
+                    className="select"
+                    value={o.anchors}
+                    aria-label="Membership at the outer anchors"
+                    onChange={(e) =>
+                      set({ ...o, anchors: e.target.value === 'ragin' ? 'ragin' : 'qca' })
+                    }
+                  >
+                    <option value="qca">0.05 and 0.95 (QCA’s default)</option>
+                    <option value="ragin">Log odds ±3: 0.047 and 0.953 (Ragin 2008)</option>
+                  </select>
+                </label>
+              )}
               {used(o)
                 .filter((n) => ds.names.includes(n))
                 .map((n) => {
@@ -750,6 +790,7 @@ export const qcaAnalysis: AnalysisType<QcaOptions, QcaResult> = {
     conditions: [],
     negate: false,
     calibration: {},
+    anchors: 'qca',
     nCut: 1,
     inclCut: 0.8,
     priCut: 0,
@@ -787,6 +828,7 @@ export const qcaAnalysis: AnalysisType<QcaOptions, QcaResult> = {
       conditions,
       negate: r.negate === true,
       calibration,
+      anchors: r.anchors === 'ragin' ? 'ragin' : 'qca',
       nCut: Math.round(clampNum(r.nCut, 1, 1000, 1)),
       inclCut: clampNum(r.inclCut, 0.01, 1, 0.8),
       priCut: clampNum(r.priCut, 0, 1, 0),
@@ -833,6 +875,7 @@ export const qcaAnalysis: AnalysisType<QcaOptions, QcaResult> = {
       o.source,
       JSON.stringify([
         s.calibration,
+        s.anchors,
         s.negate,
         s.nCut,
         s.inclCut,
@@ -850,6 +893,7 @@ export const qcaAnalysis: AnalysisType<QcaOptions, QcaResult> = {
     if (!o.outcome) return 'not set up yet';
     const scores = o.source === 'scores' ? ' (construct scores)' : '';
     const pri = o.priCut ? `, PRI ≥ ${o.priCut}` : '';
-    return `${o.conditions.join(', ') || '…'} → ${qcaOutcomeLabel(o.outcome, o.negate)}${scores} · incl ≥ ${o.inclCut}, n ≥ ${o.nCut}${pri}`;
+    const anchors = o.anchors === 'ragin' ? ' · anchors at log odds ±3' : '';
+    return `${o.conditions.join(', ') || '…'} → ${qcaOutcomeLabel(o.outcome, o.negate)}${scores} · incl ≥ ${o.inclCut}, n ≥ ${o.nCut}${pri}${anchors}`;
   },
 };

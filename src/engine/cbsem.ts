@@ -2143,7 +2143,7 @@ export function estimateCb(
   if (!core.converged)
     warnings.push(`The optimizer did not converge after ${core.iterations} iterations.`);
 
-  const { cov, ts } = inference(
+  const inferred = inference(
     cm,
     S,
     input.gamma,
@@ -2153,6 +2153,19 @@ export function estimateCb(
     input.gammaFull,
     spec.mimic === 'Mplus',
   );
+  const { ts } = inferred;
+  let cov = inferred.cov;
+  // Standard errors as Amos's (the amosSe option): Amos minimises C = (N − 1)·F (one group; Amos User Guide,
+  // Appendix B), so its covariance matrix of the estimates is the ML one with N times N / (N − 1).
+  if (spec.amosSe) {
+    if (estimator !== 'ML') throw new Error('Amos’s standard errors are for the ML estimator.');
+    if (input.pooled || input.wishartCases)
+      throw new Error(
+        'Amos’s standard errors are for the maximum-likelihood fit with N: choose “N (lavaan, Mplus)” under Sample size in χ².',
+      );
+    const k = n / (n - 1);
+    cov = cov && cov.map((r) => r.map((v) => v * k));
+  }
   if (!cov)
     warnings.push(
       'Standard errors are unavailable: the information matrix is singular, which usually means the model is not ' +
