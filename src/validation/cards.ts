@@ -731,7 +731,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/callawaySantAnna2021::Table SB.3(a)'],
     note: 'did’s anticipation: each group’s base period moves back that many periods. Every row of Table SB.3(a) but the calendar-time one (printed 2006 −0.056, 2007 −0.079, overall −0.050; did 2.5 gives −0.037, −0.069, −0.043; the group and event-time rows built from the same ATT(g, t) agree, and did’s anticipation handling has changed since: its NEWS).',
   },
-  medsens: ex('mediation-jobs-medsens'),
+  medsens: {
+    examples: ['mediation-jobs-medsens'],
+    note: 'No usable published example (searched 2026-12-28): Imai, Keele & Tingley (2010) on the JOBS II data print ρ .165/.245 where ACME = 0, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates); Tingley et al. (2014, JSS) use a probit outcome, which the card (linear–linear) does not fit. Checked against mediation’s documented example.',
+  },
   efa: {},
   'efa:minres': {
     title: 'Minimum residual factoring (psych)',
@@ -1403,6 +1406,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   scoreweights: {
     examples: ['lavaan-hs-scoreweights'],
     features: ['rengine/cbExtras::factor score weights', 'rengine/scores'],
+    note: 'No usable published example (searched 2026-12-28): Grice (2001) prints EFA score coefficients for WISC-III data that are not public. Checked against lavaan’s documented example.',
   },
   localfit: ft('rengine/cbDiag::residual correlations', 'rengine/cbDiag::Browne'),
   dsep: {
@@ -1492,7 +1496,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
   },
   lmwald: ft('rengine/search::LM forward', 'rengine/search::Wald backward'),
-  regsem: { examples: ['lslx-hs-sfa'], features: ['rengine/search::lslx'] },
+  regsem: {
+    examples: ['lslx-hs-sfa'],
+    features: ['rengine/search::lslx'],
+    note: 'No usable published example (searched 2026-12-28): Jacobucci, Grimm & McArdle (2016) show the regularised results only as figures, on registration-only HRS data. Checked against lslx’s documented example.',
+  },
   dynamicfit: {},
   'dynamicfit:cfaOne': {
     title: 'cfaOne',
@@ -1576,7 +1584,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/inlavaan'],
     note: 'Not yet independently verified. Jamil (2026), Psychometrika (https://dx.doi.org/10.1017/psy.2026.10170), the method’s paper, benchmarks it on Bollen’s Political Democracy model but prints only the mean absolute errors against MCMC by parameter class (Table 2), no posterior summaries per parameter. A published example with them is still needed.',
   },
-  plspredict: { examples: ['seminr-corprep-predict'], features: ['rengine/plsx::PLSpredict'] },
+  plspredict: {
+    examples: ['seminr-corprep-predict'],
+    features: ['rengine/plsx::PLSpredict'],
+    note: 'No reproducible published example (searched 2026-12-28): Shmueli et al. (2019) use survey data that are not public; Hair et al. (2021, ch. 6) print RMSEs inside the range current seminr gives over seeds, but not the seed, and their LM benchmark does not follow their own definition. Checked against seminr’s documented example.',
+  },
   blindfold: {
     features: ['rengine/plsx::blindfolding'],
     note:
