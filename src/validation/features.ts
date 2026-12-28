@@ -1618,6 +1618,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/edwards1994': {
+    title:
+      'Edwards (1994), Table 4: polynomial regression, the squared-difference constraints and the higher-order terms (MBA sample)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['stats', 'lavaan'],
+    sources: [
+      {
+        label:
+          'Edwards, J. R. (1994). The study of congruence in organizational behavior research: Critique and a proposed alternative. Organizational Behavior and Human Decision Processes, 58(1), 51-100: Table 4; data EDWARDS94.zip from the author',
+        url: 'https://dx.doi.org/10.1006/obhd.1994.1029',
+      },
+    ],
+  },
   'rengine/bollen2022miiv': {
     title:
       'Bollen et al. (2022): MIIV-2SLS on Reisenzein’s helping model, Tables 3–4 (lavaan IV card and MIIVsem)',

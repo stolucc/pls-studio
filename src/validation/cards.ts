@@ -1707,7 +1707,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     features: ['rengine/mc'],
   },
-  rsa: { examples: ['rsa-motcon'], features: ['rengine/rsa'] },
+  rsa: {
+    examples: ['rsa-motcon'],
+    features: [
+      'rengine/rsa',
+      'rengine/edwards1994::the card reproduces the squared-difference block',
+    ],
+  },
   match: {},
   'match:matchit': {
     title: 'Matching (MatchIt)',

@@ -3730,6 +3730,17 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'The paper uses the DerSimonian-Laird estimator (the card’s default is REML, which gives τ² .1108 here and different diagnostics); DFBETAS were missing from the card and were added. The paper prints the year coefficient’s interval as -0.03 to 0.03; it is -0.0247 to 0.0262.',
   },
+  rsa: {
+    verified: [
+      {
+        citation:
+          'Edwards (1994), Organizational Behavior and Human Decision Processes 58(1), The study of congruence in organizational behavior research, Table 4 (squared-difference block, MBA sample, N = 172, SYSTAT): the full quadratic coefficients, R, the F test of the squared-difference constraints and the F test of the cubic terms for all five job attributes, on the author’s posted MBA.SYS; one printed value has two digits swapped (exchanging information, higher-order F 1.502 for 1.052) (added 2026-12-28)',
+        test: 'src/rengine/edwards1994.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Offered: OLS with F tests (Edwards 1994; Shanock et al. 2010) or lavaan ML / MLR as the RSA package (Schönbrodt & Humberg), where Edwards’ two hypotheses become Wald χ² tests.',
+  },
   cbiv: {
     verified: [
       {
