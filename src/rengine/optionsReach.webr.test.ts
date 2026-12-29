@@ -59,6 +59,7 @@ import {
   type BBinomialInput,
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
+import { medsensR, type MedsensInput } from './sensitivity';
 import { rCall } from './bridge';
 import { lmmR, type LmmInput } from './mixed';
 import { glmmR, type GlmmInput } from './glmm';
@@ -2492,5 +2493,53 @@ describe('every card option reaches R', () => {
     const fine = await mnlfaR(data, { ...base, quadPoints: 61 });
     expect(fine.quadPoints).toBe(61);
     expect(Math.abs(fine.fit.deviance - shared.fit.deviance)).toBeGreaterThan(1e-4);
+  }, 900_000);
+  it('mediation sensitivity: robust SEs, simulations, categorical covariates and the models', async () => {
+    // X 0/1, M continuous, Y 0/1 from a probit model, a three-category covariate c1 and a continuous c2
+    const z = normal(uniform(23));
+    const n = 240;
+    const cols: number[][] = [[], [], [], [], []];
+    for (let i = 0; i < n; i++) {
+      const x = i % 2;
+      const c1 = 1 + (i % 3);
+      const c2 = z();
+      const m = 0.6 * x + 0.5 * (c1 === 2 ? 1 : 0) - 0.7 * (c1 === 3 ? 1 : 0) + 0.3 * c2 + z();
+      const y = 0.4 * m + 0.3 * x + 0.6 * (c1 === 3 ? 1 : 0) + z() > 0.5 ? 1 : 0;
+      [x, m, y, c1, c2].forEach((v, j) => cols[j].push(v));
+    }
+    const names = ['x', 'm', 'y', 'c1', 'c2'];
+    const d: Dataset = { names, cols: cols.map((c) => Float64Array.from(c)) };
+    const base: MedsensInput = {
+      variables: names.map((k) => ({ name: k, indicators: [k] })),
+      x: 'x',
+      m: 'm',
+      y: 'y',
+      covariates: ['c1', 'c2'],
+      rhoBy: 0.1,
+      eps: 1e-8,
+      confidence: 0.95,
+      seed: 5,
+      factors: [],
+      mediatorModel: 'linear',
+      outcomeModel: 'probit',
+      robustSE: false,
+      sims: 50,
+    };
+    const echoed = ['factors', 'mediatorModel', 'outcomeModel', 'robustSE', 'sims', 'printed'];
+    const b = computed(await medsensR(d, base), echoed);
+    for (const over of [
+      { robustSE: true },
+      { sims: 60 },
+      { factors: ['c1'] },
+      { outcomeModel: 'linear' },
+    ] as Partial<MedsensInput>[])
+      expect(
+        computed(await labelled(over, medsensR(d, { ...base, ...over })), echoed),
+        JSON.stringify(over),
+      ).not.toBe(b);
+    // a probit mediator needs a 0/1 mediator: here M is continuous, which R refuses
+    await expect(
+      medsensR(d, { ...base, mediatorModel: 'probit', outcomeModel: 'linear' }),
+    ).rejects.toThrow(/coded 0\/1/);
   }, 900_000);
 });

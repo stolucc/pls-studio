@@ -20,6 +20,7 @@ import type { MedsensResult, SemsensResult } from '../../rengine/sensitivity';
 import { startTestRuntime, stopTestRuntime } from '../../rengine/webrTestRuntime';
 import { against, cleanRun, example, near, same } from '../../validation/record';
 import { exampleModel, exampleSettings, panelPreset, type PackageExample } from '../packages';
+import { unexpectedMessages } from '../expectedMessages';
 import { exampleTestData } from '../testData';
 import { CARD_SENSITIVITY } from './sensitivity';
 
@@ -91,8 +92,13 @@ async function run<R>(
   const options = t.parseOptions({ ...t.defaults(ctx), ...panelPreset(e.panel!), ...extra })!;
   expect(t.blocked(options, ctx), `${e.id}: the card is ready to run`).toBeNull();
   const r = (await t.run(options, ctx, () => {})) as R & { warnings: string[] };
-  cleanRun(r.warnings.length);
-  expect(r.warnings, `${e.id} warned`).toEqual([]);
+  // (warnings the example declares, with their reason, are allowed; any other is a failure)
+  const unexpected = unexpectedMessages(e.expectedMessages, {
+    warnings: r.warnings,
+    notes: [],
+  }).warnings;
+  cleanRun(unexpected.length);
+  expect(unexpected, `${e.id} warned`).toEqual([]);
   return { r, script: await t.script!(options, ctx) };
 }
 /** A table cell: both missing, or equal within the tolerance. */
@@ -201,7 +207,9 @@ it('mediation-jobs-medsens: mediation’s ?medsens Example 1, the curves and whe
   near('R² of the mediator equation', r.r2m, m['r.square.m'], 1e-10);
   near('R² of the outcome equation', r.r2y, m['r.square.y'], 1e-10);
   expect(script).toContain('fit_m <- lm(job_seek ~ treat + econ_hard + sex + age, data = data)');
-  expect(script).toContain('sens <- medsens(med, rho.by = 0.1, eps = 0.01, effect.type = "both")');
+  expect(script).toContain(
+    'sens <- medsens(med, rho.by = 0.1, eps = 0.01, effect.type = "both", sims = 1000)',
+  );
 }, 900_000);
 
 it('mediation sensitivity: the step of rho and the tolerance reach medsens', async () => {
@@ -224,4 +232,82 @@ it('mediation sensitivity: the step of rho and the tolerance reach medsens', asy
   const moved = Math.max(...tight.r.acme.est.map((v, i) => Math.abs(v - base.r.acme.est[i])));
   expect(moved).toBeGreaterThan(0);
   expect(moved).toBeLessThan(0.01);
+}, 900_000);
+
+const FRAMING = JSON.parse(
+  readFileSync(
+    join(__dirname, '..', '..', 'engine', '__fixtures__', 'sensitivity', 'framing.json'),
+    'utf8',
+  ),
+) as { R: string; mediation: string; medsens: Record<string, number & number[]> };
+
+// Tingley et al. (2014), section 3.4: a linear model for anxiety, a probit model for the binary outcome, robust
+// standard errors. Where the ACME is zero and the R² products there are exact; the ACME at each rho is simulated
+// (100 draws), and the paper ran other mediate() calls between its set.seed() and medsens(), so its printed
+// values differ from a fresh run by simulation error. Against desktop mediation with the card's own sequence the
+// simulated curves are compared exactly.
+it('mediation-framing-medsens: Tingley et al. (2014), a probit outcome, the breakpoints as printed', async () => {
+  const e = ex('mediation-framing-medsens');
+  example(e.id, {
+    title: e.title,
+    method: 'Conditional process analysis',
+    packages: ['mediation'],
+    definition: e,
+  });
+  const { r, script } = await run<MedsensResult>(e);
+  against({
+    label:
+      'Tingley, Yamamoto, Hirose, Keele & Imai (2014), J Stat Softw 59(5), section 3.4: summary(medsens(med.out, rho.by = 0.1, effect.type = "indirect", sims = 100)) on framing',
+    level: 'published',
+    url: 'https://doi.org/10.18637/jss.v059.i05',
+  });
+  same('N', r.n, 265);
+  same('outcome model', r.outcomeModel, 'probit');
+  expect(r.treated, 'the treated arm’s effects').not.toBeNull();
+  const t = r.treated!;
+  near('rho at which ACME for Control Group = 0', r.acmeZero.rho!, 0.3, 1e-9);
+  near('rho at which ACME for Treatment Group = 0', t.acmeZero.rho!, 0.3, 1e-9);
+  near('R^2_M*R^2_Y* at which ACME for Control Group = 0', r.acmeZero.r2star!, 0.09, 0.005);
+  near('R^2_M*R^2_Y* at which ACME for Treatment Group = 0', t.acmeZero.r2star!, 0.09, 0.005);
+  near('R^2_M~R^2_Y~ at which ACME for Control Group = 0', r.acmeZero.r2tilde!, 0.0493, 0.00005);
+  near('R^2_M~R^2_Y~ at which ACME for Treatment Group = 0', t.acmeZero.r2tilde!, 0.0493, 0.00005);
+  const at = (rho: number) => r.rho.findIndex((x) => Math.abs(x - rho) < 1e-9);
+  near('R^2_M*R^2_Y* at rho = 0.4', r.r2starProd[at(0.4)], 0.16, 0.005);
+  near('R^2_M~R^2_Y~ at rho = 0.4', r.r2tildeProd[at(0.4)], 0.0877, 0.00005);
+  // (simulated: within the error of 100 draws, about 0.001 here)
+  for (const [what, got, want] of [
+    ['ACME (control) at rho = 0.3', r.acme.est[at(0.3)], 0.0058],
+    ['ACME (control) at rho = 0.4', r.acme.est[at(0.4)], -0.0095],
+    ['ACME (treated) at rho = 0.3', t.acme.est[at(0.3)], 0.0066],
+    ['ACME (treated) at rho = 0.4', t.acme.est[at(0.4)], -0.0118],
+  ] as const)
+    near(what, got, want, 0.003, { monteCarlo: true });
+
+  const m = FRAMING.medsens;
+  against({
+    label: `mediation ${FRAMING.mediation} in desktop ${FRAMING.R}: the card’s calls, set.seed(2014), mediate(robustSE = TRUE, sims = 100), medsens(rho.by = 0.1, effect.type = "both", sims = 100) (scripts/validation/medsens-framing.R)`,
+    level: 'native',
+    script: 'scripts/validation/medsens-framing.R',
+  });
+  same('N (desktop)', r.n, m.n);
+  for (const [mine, ref] of [
+    [r.acme.est, 'd0'],
+    [r.acme.lo, 'lower.d0'],
+    [r.acme.hi, 'upper.d0'],
+    [t.acme.est, 'd1'],
+    [t.acme.lo, 'lower.d1'],
+    [t.acme.hi, 'upper.d1'],
+    [r.ade.est, 'z0'],
+    [t.ade.est, 'z1'],
+    [r.r2tildeProd, 'R2tilde.prod'],
+  ] as const) {
+    (m[ref] as number[]).forEach((v, i) =>
+      near(`${ref} at rho = ${m.rho[i].toFixed(1)}`, mine[i], v, 1e-8),
+    );
+  }
+  near('R² of the mediator equation', r.r2m, m['r.square.m'], 1e-10);
+  near('R² of the outcome equation', r.r2y, m['r.square.y'], 1e-10);
+  expect(script).toContain('family = binomial("probit")');
+  expect(script).toContain('robustSE = TRUE, sims = 100');
+  expect(script).toContain('data$educ <- factor(data$educ)');
 }, 900_000);

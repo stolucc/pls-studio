@@ -70,6 +70,7 @@
     "manymome::data_med": "examples/data/manymome/data_med.json",
     "manymome::data_med_mod_a": "examples/data/manymome/data_med_mod_a.json",
     "manymome::data_serial": "examples/data/manymome/data_serial.json",
+    "mediation::framing": "examples/data/mediation/framing.json",
     "mediation::jobs": "examples/data/mediation/jobs.json",
     "metadat::dat.bcg": "examples/data/metadat/dat.bcg.json",
     "mice::nhanes": "examples/data/mice/nhanes.json",

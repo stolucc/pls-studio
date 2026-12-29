@@ -739,8 +739,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'did’s anticipation: each group’s base period moves back that many periods. Every row of Table SB.3(a) but the calendar-time one (printed 2006 −0.056, 2007 −0.079, overall −0.050; did 2.5 gives −0.037, −0.069, −0.043; the group and event-time rows built from the same ATT(g, t) agree, and did’s anticipation handling has changed since: its NEWS).',
   },
   medsens: {
-    examples: ['mediation-jobs-medsens'],
-    note: 'No usable published example (searched 2026-12-28): Imai, Keele & Tingley (2010) on the JOBS II data print ρ .165/.245 where ACME = 0, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates); Tingley et al. (2014, JSS) use a probit outcome, which the card (linear–linear) does not fit. Checked against mediation’s documented example.',
+    examples: ['mediation-jobs-medsens', 'mediation-framing-medsens'],
+    note: 'Tingley et al. (2014, JSS) section 3.4 on the framing data: a probit outcome (the card fits a probit model for a 0/1 outcome or mediator, as medsens requires), robust SEs, education and gender categorical; the breakpoints (ρ 0.3 and the R² products .09 and .0493 in both arms) as printed, the simulated ACMEs within simulation error, and the whole curves exactly against desktop mediation with the card’s calls. Imai, Keele & Tingley (2010) on JOBS II print ρ .165/.245, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates), so that paper is not used.',
   },
   efa: {},
   'efa:minres': {

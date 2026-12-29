@@ -145,6 +145,7 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
       scoretest: 'covariate',
       lsem: 'moderator',
       muml: 'cluster',
+      medsens: 'factors',
     };
     if (
       [
@@ -173,7 +174,8 @@ it('panel examples carry no diagram and name their columns (a Bayesian SEM card 
     ) {
       expect(e.constructs.length || (e.syntax ? 1 : 0), e.id).toBeGreaterThan(0);
       const by = BY_COLUMN[e.panel!.kind];
-      expect(panelColumns(e.panel!)).toEqual(by ? [panelPreset(e.panel!)[by]].flat() : []);
+      // (an option the example leaves at its default names no column)
+      expect(panelColumns(e.panel!)).toEqual(by ? [panelPreset(e.panel!)[by] ?? []].flat() : []);
       continue;
     }
     if (
@@ -559,6 +561,10 @@ describe('the messages an example is expected to raise', () => {
       'lavaan-twolevel-cfa-partial': ['warning: level-specific fit measures are not available'],
       // (the note says how the survey design enters the fit)
       'survey-apistrat-strata': ['note: The survey design is taken into account by MLM'],
+      // (mediation's medsens with a probit outcome multiplies a 1 × 1 matrix by a vector)
+      'mediation-framing-medsens': [
+        'warning: Recycling array of length 1 in vector-array arithmetic is deprecated',
+      ],
     });
   });
 

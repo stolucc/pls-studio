@@ -2633,6 +2633,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  medsens: {
+    verified: [
+      {
+        citation:
+          'Tingley, Yamamoto, Hirose, Keele & Imai (2014), mediation: R package for causal mediation analysis, J Stat Softw 59(5), section 3.4: medsens on the framing data with a probit outcome and robust SEs, ρ = 0.3 where the ACME is zero in both arms, R²*_M R²*_Y .09 and R²~_M R²~_Y .0493 there, and the ρ = 0.4 row (added 2026-12-29)',
+        test: 'src/examples/cards/sensitivity.webr.test.ts',
+      },
+    ],
+  },
   ncapower: {
     verified: [
       {
