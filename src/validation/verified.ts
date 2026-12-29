@@ -2245,6 +2245,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:nonrecursive': {
+    verified: [
+      {
+        citation:
+          'Bowen & Guo (2012), Structural Equation Modeling, companion-website handout “Running a Non-Recursive Model with the General SEM” (AMOS): Bagozzi’s (1980) salespeople (N = 122), single indicators of reliability .85; the measurement model’s R² (.335, .398) and n1–n2 correlation (.553), and the p-values of steps 2–4 and the reciprocal model of step 6 (.026, .017, .016, .564, .108 exact; .975 and .668 within .006) (added 2026-12-29)',
+        test: 'src/rengine/bowenGuo2012.webr.test.ts',
+      },
+    ],
+  },
   epcequiv: {
     verified: [
       {

@@ -1047,6 +1047,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/bowenGuo2012': {
+    title:
+      'Bowen & Guo (2012), companion handout: Bagozzi’s (1980) nonrecursive model of performance and job satisfaction (AMOS)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Bowen & Guo (2012), Structural Equation Modeling, Oxford University Press; companion website, General_SEM2.doc',
+        url: 'https://global.oup.com/us/companion.websites/9780195367621/',
+      },
+    ],
+  },
   'rengine/saris2009': {
     title:
       'Saris, Satorra & van der Veld (2009), Table 4: MI, EPC, its standard error, ncp and power for an omitted disturbance correlation',

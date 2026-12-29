@@ -2159,6 +2159,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: ['bollen-union', 'bollen-reisenzein'],
     features: ['rengine/analyses::reproduces the reference'],
   },
+  'model:cbsem:nonrecursive': {
+    title: 'Nonrecursive (reciprocal) structural models',
+    features: ['rengine/bowenGuo2012::reciprocal'],
+    note: 'Paths both ways between two constructs (a feedback loop), with single indicators of known reliability.',
+  },
   'model:cbsem:estimator:ML': {
     title: 'CB-SEM, ML (lavaan)',
     examples: [
