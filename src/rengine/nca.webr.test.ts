@@ -133,7 +133,9 @@ it('robustness: potential outliers and effects without them equal the NCA packag
     expect(k.p!.cr_fdh, `${k.x}: p CR-FDH (all)`).toBeCloseTo(effects.all.pcr, 10);
   });
   const script = await ncaScriptR(data, ['Individualism'], 'Innovation performance', 100, true);
-  expect(script).toContain('nca_outliers_one <- function(x, y, r, ceiling)');
+  expect(script).toContain(
+    'nca_outliers_one <- function(x, y, r, ceiling, theo = NULL, k = 1, condensed = FALSE, top = 25)',
+  );
 }, 900_000);
 
 // scripts/validation/nca_outliers_edge.R (NCA 5): ties at the scope's edge, and tied corner points whose removal
@@ -166,6 +168,83 @@ it('robustness with ties at the edges and corner points that change nothing, as 
     });
   }
 }, 900_000);
+
+// scripts/validation/nca-outliers-pairs.R (NCA 5): nca_outliers' lists for single cases (k = 1) and pairs
+// (k = 2), condensed or not, of the three ceilings, on nca.example and on random continuous data. Where
+// nca_outliers stops with an error (all with a theoretical scope: C-LP always, as it compares the scope
+// flag as NA) the list is not compared.
+const pairsRef = JSON.parse(
+  readFileSync(
+    join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'outliersPairs.json'),
+    'utf8',
+  ),
+);
+it('potential outliers in pairs (k = 2), condensed or not, and single cases of all three ceilings equal nca_outliers', async () => {
+  const runs = [
+    ['k1', { outlierPairs: false }],
+    ['k2', { outlierPairs: true, condensed: false }],
+    ['k2c', { outlierPairs: true, condensed: true }],
+  ] as const;
+  const keys = { ce_fdh: 'ceFdh', cr_fdh: 'crFdh', c_lp: 'cLp' } as const;
+  let compared = 0;
+  let pairsSeen = 0;
+  let failedInNca = 0;
+  for (const set of pairsRef.sets) {
+    const ds = { names: ['X', 'Y'], cols: [Float64Array.from(set.x), Float64Array.from(set.y)] };
+    for (const [run, extra] of runs) {
+      const [k] = (await ncaR(ds, ['X'], 'Y', 0, true, { ...extra, scope: set.scope ?? null }))
+        .conditions;
+      for (const cl of ['ce_fdh', 'cr_fdh', 'c_lp'] as const) {
+        const want = set.lists[cl][run];
+        if (!Array.isArray(want)) {
+          expect(
+            set.scope,
+            `${set.label} ${cl} ${run}: nca_outliers failed without a theoretical scope`,
+          ).toBeTruthy();
+          failedInNca += 1;
+          continue;
+        }
+        const got = k.robustness!.outliers[keys[cl]] ?? [];
+        const tag = `${set.label} ${cl} ${run}`;
+        same(`${tag}: entries`, got.length, want.length);
+        const name = (o: any) => (o.cases ? o.cases.join(' - ') : String(o.case));
+        got.forEach((o, i) => {
+          const w = want[i];
+          // (nca_outliers prints d to 2 decimals and the change to 1; a pair tied with another entry in
+          // its effect may be either)
+          if (name(o) !== w.name) {
+            const size = w.name.includes(' - ') ? 2 : 1;
+            const tied = got.filter(
+              (g) =>
+                (g.cases ? 2 : 1) === size &&
+                g.percent !== null &&
+                w.percent !== null &&
+                Math.abs(g.percent - w.percent) <= 0.05 + 1e-9,
+            );
+            expect(tied.map(name), `${tag} entry ${i + 1}: ${w.name}`).toContain(w.name);
+          }
+          if (w.d === null) expect(o.d, `${tag} ${w.name}: d`).toBeNull();
+          else
+            expect(Math.abs(o.d! - w.d), `${tag} ${w.name}: d`).toBeLessThanOrEqual(0.005 + 1e-9);
+          if (w.percent === null) expect(o.percent, `${tag} ${w.name}: change (%)`).toBeNull();
+          else
+            expect(
+              Math.abs(o.percent! - w.percent),
+              `${tag} ${w.name}: change (%)`,
+            ).toBeLessThanOrEqual(0.05 + 1e-9);
+          same(`${tag} ${w.name}: ceiling outlier`, String(o.ceiling), String(w.ceiling));
+          if (w.scope !== null)
+            same(`${tag} ${w.name}: scope outlier`, String(o.scope), String(w.scope));
+          if (o.cases) pairsSeen += 1;
+        });
+        compared += 1;
+      }
+    }
+  }
+  same('lists compared', compared, 27 * 9 - 22);
+  same('lists nca_outliers could not run (theoretical scope)', failedInNca, 22);
+  expect(pairsSeen).toBeGreaterThan(500);
+}, 2_400_000);
 
 it('a condition or outcome with one value: refused with a plain message (no scope, so no effect size)', async () => {
   // (the NCA package fails here with "replacement has 0 rows"; the app's own
@@ -248,3 +327,119 @@ it('runs as an analysis card: same result, saved with the project, stale when th
   );
   expect(cardStatus(card, currentCtx(), false, true).state).toBe('stale');
 }, 900_000);
+
+// The C-LP ceiling, the theoretical scope and the bottleneck table's units and steps against the NCA package
+// (scripts/validation/nca-clp.R, NCA 5.0.2): its two examples, with and without a theoretical scope, every pair of
+// X and Y units with 10 steps and with chosen levels; nca.example also without Japan (row 14, left out by the card).
+it('C-LP, theoretical scope and bottleneck units and steps equal the NCA package', async () => {
+  const clp = JSON.parse(
+    readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'clp.json'), 'utf8'),
+  );
+  const sets: Record<string, typeof data> = {
+    'nca.example': data,
+    'nca.example2': parseCsv(
+      readFileSync(
+        join(__dirname, '..', '..', 'public', 'examples', 'nca', 'nca_example2.csv'),
+        'utf8',
+      ),
+    ).dataset,
+  };
+  const close = (a: number | null | undefined, b: number | null) =>
+    b === null
+      ? a === null || a === undefined || Number.isNaN(a)
+      : Math.abs((a ?? NaN) - b) <= 1e-9;
+  let compared = 0;
+  let atCorner = 0;
+  for (const run of clp.runs) {
+    const d = sets[run.data.replace(' without Japan', '')];
+    const xs = run.conditions.map((k: any) => k.x);
+    const y = run.outcome;
+    const r = await ncaR(d, xs, y, 0, false, {
+      scope: run.scope ?? null,
+      bottleneckX: run.bottleneckX,
+      bottleneckY: run.bottleneckY,
+      steps: run.steps,
+      exclude: [run.exclude].flat(),
+    });
+    const tag = `${run.data}, scope ${run.scope ?? 'empirical'}, X ${run.bottleneckX}, Y ${run.bottleneckY}, steps ${run.steps}`;
+    expect(
+      r.conditions[0].bottleneck.map((b) => b.y),
+      `${tag}: Y levels`,
+    ).toHaveLength(run.y.length);
+    r.conditions[0].bottleneck.forEach((b, i) =>
+      expect(Math.abs(b.y - run.y[i]), `${tag}: Y level ${i + 1}`).toBeLessThan(0.006),
+    );
+    run.conditions.forEach((k: any, j: number) => {
+      const o = r.conditions[j];
+      expect(close(o.ceFdh, k.ce), `${tag}: ${k.x} CE-FDH d`).toBe(true);
+      expect(close(o.crFdh, k.cr), `${tag}: ${k.x} CR-FDH d`).toBe(true);
+      expect(close(o.cLp, k.lp), `${tag}: ${k.x} C-LP d`).toBe(true);
+      expect(close(o.lpSlope, k.lpSlope), `${tag}: ${k.x} C-LP slope`).toBe(true);
+      expect(close(o.lpIntercept, k.lpIntercept), `${tag}: ${k.x} C-LP intercept`).toBe(true);
+      for (const [cl, key] of [
+        ['ce_fdh', 'ceFdh'],
+        ['cr_fdh', 'crFdh'],
+        ['c_lp', 'cLp'],
+      ] as const) {
+        const got = o.bottleneck.map((b) => bottleneckText(b[key], r.bottleneckX));
+        const want = [...k.bottleneck[cl]];
+        // A straight ceiling through the top-right corner point needs X at its maximum for Y at its maximum:
+        // NCA's lpSolve line lands a rounding error beyond the scope there and prints NA (not reachable), the
+        // card's exact line lands on it (reachable at X max). Only that cell may differ, only that way.
+        want.forEach((w, i) => {
+          if (w === got[i] || w !== 'NA' || cl === 'ce_fdh' || i !== want.length - 1) return;
+          const cell = o.bottleneck[i][key];
+          const [x0, x1] = o.scope;
+          const xs2 = o.points.x;
+          const atMax: Record<string, number> = {
+            'percentage.range': 100,
+            'percentage.max': (100 * x1) / x1,
+            actual: x1,
+            percentile: (100 * xs2.filter((v) => v < x1 - 1e-10).length) / xs2.length,
+          };
+          if (
+            typeof cell === 'number' &&
+            Math.abs(cell - atMax[r.bottleneckX!]) < 1e-6 &&
+            x1 > x0
+          ) {
+            want[i] = got[i];
+            atCorner += 1;
+          }
+        });
+        same(`${tag}: ${k.x} ${cl} bottleneck`, got.join(' '), want.join(' '));
+      }
+      compared += 1;
+    });
+  }
+  expect(compared).toBeGreaterThan(400);
+  // (the corner cells: few, and only where a ceiling meets the top-right corner)
+  expect(atCorner).toBeLessThan(compared / 4);
+  console.log(`NCA C-LP fixture: ${compared} condition tables, ${atCorner} top-right corner cells`);
+}, 900_000);
+
+// Seven-point data (12 cases) where 19 of the 200 permutations give a CR-FDH
+// effect size equal to the observed 1/12 but computed a few ulps below it. A
+// strict >= drops those ties and reports p = 30/201 = .149; counting them, as
+// a permutation test must, gives 49/201 = .244.
+it('counts permuted effect sizes tied with the observed one', async () => {
+  const csv = [
+    'X,Y',
+    '4,3',
+    '7,3',
+    '2,6',
+    '7,6',
+    '4,4',
+    '7,3',
+    '2,4',
+    '7,6',
+    '6,1',
+    '1,1',
+    '5,4',
+    '2,6',
+  ].join('\n');
+  const ties = parseCsv(csv).dataset;
+  const r = await ncaR(ties, ['X'], 'Y', 200);
+  const c = r.conditions[0];
+  expect(c.crFdh).toBeCloseTo(1 / 12, 12);
+  expect(c.p!.cr_fdh).toBeCloseTo(49 / 201, 12);
+}, 600_000);

@@ -71,6 +71,45 @@ it('Cheung (2015): Digman97 by fixed- and random-effects TSSEM, as printed', asy
   near('Cheung FEM stage 2 χ²', fem.stage2.fit.chisq!, 65.0609, 0.008 * 65.0609);
   near('Cheung FEM stage 2 RMSEA', fem.stage2.fit.rmsea!, 0.0583, 3e-4);
 
+  // The card's "N − 1 per study (Wishart)" sample sizes: each study weighted by N − 1, the Wishart likelihood's
+  // count, as metaSEM on the OpenMx of the book's time gave. The pooled correlations, their SEs and the stage 2 fit
+  // then match the book to its printed digits. Stage 1 χ² comes out 1499.50 for the printed 1499.7340: the printed
+  // value is the exact Wishart χ² (lavaan with likelihood = "wishart" on the same multigroup model gives 1499.735),
+  // and current OpenMx sits 0.23 below the exact likelihood-ratio χ² with either N or N − 1 (1505.44 for N, where
+  // lavaan's normal-theory χ² is 1505.68).
+  const wish = await metaSemR(data, toSpec(model), {
+    n: 'N',
+    method: 'FEM',
+    reType: 'Diag',
+    acov: 'weighted',
+    wishart: true,
+  });
+  expect(wish.stage1.wishart).toBe(true);
+  // the option reaches metaSEM: the N − 1 fit is not the N fit
+  expect(Math.abs(wish.stage1.chisq! - fem.stage1.chisq!)).toBeGreaterThan(5);
+  expect(wish.stage1.totalN).toBe(4496);
+  const femSe = [0.0134, 0.0129, 0.0151, 0.0151, 0.0125, 0.0148, 0.0149, 0.0142, 0.0149, 0.0124];
+  wish.stage1.pooled.forEach((p, k) => {
+    near(`Cheung FEM (N − 1) pooled r ${p.a}–${p.b}`, p.r, femPooled[k], 6e-5);
+    near(`Cheung FEM (N − 1) SE ${p.a}–${p.b}`, p.se, femSe[k], 6e-5);
+  });
+  near('Cheung FEM (N − 1) stage 1 χ²', wish.stage1.chisq!, 1499.734, 0.25);
+  near('Cheung FEM (N − 1) stage 1 RMSEA', wish.stage1.rmsea!, 0.18, 0.005);
+  near('Cheung FEM (N − 1) stage 1 SRMR', wish.stage1.srmr!, 0.16, 0.005);
+  near('Cheung FEM (N − 1) stage 1 CFI', wish.stage1.cfi!, 0.68, 0.005);
+  near('Cheung FEM (N − 1) stage 2 χ²', wish.stage2.fit.chisq!, 65.0609, 0.002);
+  near('Cheung FEM (N − 1) stage 2 CFI', wish.stage2.fit.cfi!, 0.9802, 5e-5);
+  near('Cheung FEM (N − 1) stage 2 RMSEA', wish.stage2.fit.rmsea!, 0.0583, 5e-5);
+  near('Cheung FEM (N − 1) stage 2 SRMR', wish.stage2.fit.srmr!, 0.0284, 5e-5);
+  const wishScript = await metaSemScriptR(data, toSpec(model), {
+    n: 'N',
+    method: 'FEM',
+    reType: 'Diag',
+    acov: 'weighted',
+    wishart: true,
+  });
+  expect(wishScript).toContain('tssem1(R, n - 1, method = "FEM")');
+
   const rem = await metaSemR(data, toSpec(model), {
     n: 'N',
     method: 'REM',

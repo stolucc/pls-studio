@@ -132,6 +132,8 @@ const SOURCES: Record<string, (EvidenceSource & { level: 'native' })[]> = {
   ],
   'ivreg-kmenta': [doc('ivreg, ?ivreg (printed)')],
   'nca-example': [doc('NCA, ?nca_analysis (printed)')],
+  'nca-difference-contrast': [doc('Dul (2027), “Advanced functions”, nca_difference (printed)')],
+  'nca-power-book': [doc('Dul (2027), “Advanced functions”, nca_power (printed)')],
   'rsa-motcon': [doc('RSA run in desktop R')],
   'weightit-lalonde': [
     doc('WeightIt vignette (printed)'),

@@ -82,6 +82,9 @@ ps_metasem <- function(req_json, export = FALSE) {
   if (!(is.character(acov) && length(acov) == 1 && acov %in% c("weighted", "individual", "unweighted"))) {
     stop("Invalid sampling covariances (acov) in the request.")
   }
+  # The sample sizes metaSEM weights the studies by: N (its default) or N - 1 per study, the Wishart likelihood's
+  # count (the unbiased covariance matrix), as metaSEM on the OpenMx of its time gave in Cheung (2015, section 7.5).
+  wishart <- isTRUE(meta[["wishart", exact = TRUE]])
   # The canvas model's lavaan syntax, as the Model tab writes it (factors identified by unit variances, as TSSEM on
   # correlations does: lavaan2RAM's std.lv); built against a placeholder correlation matrix of its observed variables.
   n0 <- ps_names(req$model$constructs)
@@ -118,6 +121,9 @@ ps_metasem <- function(req_json, export = FALSE) {
       studies$isolated
     ))
   }
+  if (wishart && any(studies$n < 3)) {
+    stop("Each study needs N of at least 3 for the N - 1 (Wishart) sample sizes.")
+  }
   inputs <- list(n = studies$n)
   # (the matrices are written into the script one by one: ps_script embeds matrices and plain vectors)
   for (k in seq_along(studies$R)) inputs[[sprintf("R%d", k)]] <- studies$R[[k]]
@@ -131,12 +137,23 @@ ps_metasem <- function(req_json, export = FALSE) {
       "# Stage 1: the studies' correlation matrices pooled (%s)",
       if (method == "FEM") "fixed effects: one common matrix, its homogeneity tested" else sprintf("random effects, heterogeneity variances %s", c(Diag = "of each correlation (diagonal)", Symm = "and their covariances (symmetric)", Zero = "fixed at zero")[[re_type]])
     ),
+    if (wishart) "# Each study weighted by N - 1, the Wishart likelihood's count (as in Cheung 2015)",
     sprintf(
-      "stage1 <- tssem1(R, n, method = \"%s\"%s)",
+      "stage1 <- tssem1(R, %s, method = \"%s\"%s)",
+      if (wishart) "n - 1" else "n",
       method,
       if (method == "REM") sprintf(", RE.type = \"%s\", acov = \"%s\"", re_type, acov) else ""
     ),
-    "s1 <- summary(stage1)",
+    if (wishart) {
+      c(
+        "# The summaries' RMSEA, its interval and BIC with the studies' own N (the chi-squares stay the N - 1 fits')",
+        "stage1_n <- stage1",
+        "stage1_n$n <- n",
+        "s1 <- summary(stage1_n)"
+      )
+    } else {
+      "s1 <- summary(stage1)"
+    },
     if (method == "FEM") "pooled <- coef(stage1)" else c("pooled <- vec2symMat(coef(stage1, select = \"fixed\"), diag = FALSE)", "dimnames(pooled) <- list(colnames(R[[1]]), colnames(R[[1]]))"),
     "# Stage 2: the model on the canvas, its RAM matrices from its lavaan syntax, fitted to the pooled matrix (WLS)",
     "model <- '",
@@ -144,7 +161,7 @@ ps_metasem <- function(req_json, export = FALSE) {
     "'",
     sprintf("RAM <- lavaan2RAM(model, obs.variables = %s)", ps_q(iv)),
     "stage2 <- tssem2(stage1, RAM = RAM)",
-    "s2 <- summary(stage2)"
+    if (wishart) c("stage2_n <- stage2", "stage2_n$n <- sum(n)", "s2 <- summary(stage2_n)") else "s2 <- summary(stage2)"
   )
   if (export) {
     return(ps_script(sprintf("Meta-analytic SEM (TSSEM, %s)", if (method == "FEM") "fixed effects" else "random effects"), "metaSEM", inputs, body, c("s1", "s2")))
@@ -182,6 +199,7 @@ ps_metasem <- function(req_json, export = FALSE) {
     method = method,
     reType = if (method == "REM") re_type else NULL,
     acov = if (method == "REM") acov else NULL,
+    wishart = wishart,
     studies = length(studies$n),
     totalN = sum(studies$n),
     pooled = pooled,

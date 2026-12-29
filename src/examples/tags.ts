@@ -17,6 +17,8 @@ const PANEL_TAGS: Record<string, string[]> = {
   regression: ['Regression'],
   rsa: ['Regression', 'Response surface'],
   nca: ['Necessary conditions'],
+  ncadiff: ['Necessary conditions', 'Permutation test'],
+  ncapower: ['Necessary conditions', 'Power analysis'],
   qca: ['Set-theoretic methods', 'fsQCA'],
   efa: ['Measurement', 'Factor analysis'],
   screen: ['Data screening'],

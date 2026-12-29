@@ -1374,13 +1374,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'network:estimator:pcor': {
     title: 'Unregularised partial correlations',
-    features: ['rengine/network::partial correlations'],
-    note: 'bootnet::estimateNetwork(default = "pcor") (scripts/validation/network_modes.R).',
+    features: [
+      'rengine/network::partial correlations',
+      'rengine/edwards2000::partial-correlation network',
+    ],
+    note: 'bootnet::estimateNetwork(default = "pcor") (scripts/validation/network_modes.R); Edwards (2000), section 3.1.6, MIM’s partial correlations of the mathematics marks.',
   },
   'network:estimator:cor': {
     title: 'Correlation network',
-    features: ['rengine/network::correlation network'],
-    note: 'bootnet::estimateNetwork(default = "cor") (scripts/validation/network_modes.R).',
+    features: ['rengine/network::correlation network', 'rengine/edwards2000::correlation network'],
+    note: 'bootnet::estimateNetwork(default = "cor") (scripts/validation/network_modes.R); Edwards (2000), section 3.1.6, MIM’s correlations of the mathematics marks.',
   },
   'network:cor:cor_auto': {
     title: 'cor_auto correlations (polychoric where ordinal)',
@@ -1466,7 +1469,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Bollen–Stine bootstrap of the χ² difference',
     examples: ['bollen-democracy-panel'],
   },
-  epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
+  epcequiv: {
+    features: [
+      'rengine/cbDiag::epcEquivFit',
+      'rengine/cbDiag::other SESOIs',
+      'rengine/saris2009::Table 4',
+    ],
+    note: 'Saris, Satorra & van der Veld (2009), Table 4: MI, EPC, σ, ncp and power. The card’s SESOI for a covariance is a residual correlation (semTools); the paper’s δ is on the covariance scale, so the test sets the SESOI to that δ.',
+  },
   specsearch: ft('rengine/search::every combination', 'rengine/kline2011::specification search'),
   equivalent: ft(
     'rengine/search::six hand-written',
@@ -1630,7 +1640,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'metasem:FEM': {
     title: 'Fixed-effects TSSEM',
     features: ['rengine/metasem::fixed effects', 'rengine/cheung::Cheung (2015): Digman97'],
-    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is not between metaSEM versions (0.9.6, 1.2.0 and 1.5.0 all give 1505.44). The printed χ² is the Wishart likelihood’s (N − 1 per study): computed by hand, and by lavaan with likelihood = "wishart", it is 1499.735; metaSEM with each N reduced by 1 gives the printed pooled correlations to 4 decimals and stage 2 χ² 65.0601 (printed 65.06), but stage 1 χ² 1499.50.',
+    note: 'Cheung (2015), section 7.5, weighted each study by N − 1, the Wishart likelihood’s count (metaSEM on the OpenMx of its time; current metaSEM weights by N and gives χ² 1505.44 for the printed 1499.73). The card’s “Sample sizes: N − 1 per study (Wishart)” option reproduces the book; RMSEA, its interval and BIC keep the studies’ own N, as the book’s do.',
   },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
   bsem: {},
@@ -1819,7 +1829,70 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
-  nca: { examples: ['nca-example'], features: ['rengine/nca', 'rengine/vanDerValk2016'] },
+  nca: {
+    examples: ['nca-example'],
+    features: ['rengine/nca', 'rengine/vanDerValk2016', 'rengine/dul2027'],
+  },
+  'nca:ceiling:clp': {
+    title: 'C-LP ceiling line',
+    features: [
+      'rengine/dul2027::the final model',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+    note: 'The straight line on or above the CE-FDH corner points with the smallest sum of heights over them (NCA solves it with lpSolve, which does not run in the browser; the card takes the upper-hull edge above the corner points’ mean X, the same optimum). Where that mean falls exactly on a hull corner every line through it is optimal and lpSolve’s pick can differ (1 in 1500 random datasets); at Y’s maximum a line through the top-right corner point needs X max, where lpSolve’s line can land a rounding error beyond and NCA prints NA.',
+  },
+  'nca:scope:theoretical': {
+    title: 'Theoretical scope',
+    features: [
+      'rengine/dul2027::the robustness checks',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+  },
+  'nca:bottleneck:units': {
+    title:
+      'Bottleneck table in percentages of range or maximum, actual values or percentiles, with chosen steps',
+    features: [
+      'rengine/dul2027::its bottleneck table',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+  },
+  'nca:exclude': {
+    title: 'Leaving out chosen cases',
+    features: ['rengine/dul2027::the final model'],
+  },
+  'nca:outliers:pairs': {
+    title: 'Potential outliers in pairs of cases (k = 2), condensed or not',
+    features: [
+      'rengine/dul2027::potential outliers in pairs',
+      'rengine/nca::potential outliers in pairs',
+    ],
+    note: 'As NCA 5’s nca_outliers: the candidate cases, pairs, naming and condensed rule follow its code. Entries with exactly equal effects (tied X or Y) are ordered by arithmetic noise in NCA and by size, then candidate order, in the card. NCA stops with an error for C-LP outliers under a theoretical scope (it compares the scope flag as NA); the card lists them.',
+  },
+  ncadiff: {
+    features: ['rengine/ncaDifference::the NCA difference test card equals'],
+    note: 'As NCA 5’s nca_difference: the same permutations after set.seed() (seeds as NCA 5.1, or as NCA 5.0, the version of Dul 2027’s output). With discrete data many permuted differences equal the observed one; NCA’s floating-point sums count some of these ties as smaller (seen for C-LP: p .111 instead of .132 in the book’s paired example), the card counts them all.',
+  },
+  'ncadiff:contrast': {
+    title: 'Two conditions in one sample (contrast test)',
+    examples: ['nca-difference-contrast'],
+    features: ['rengine/ncaDifference::the book’s contrast test'],
+  },
+  'ncadiff:independent': {
+    title: 'Two independent groups',
+    features: ['rengine/ncaDifference::the book’s independent test'],
+  },
+  'ncadiff:paired': {
+    title: 'Two measurements of the same cases (paired test)',
+    features: ['rengine/ncaDifference::the book’s paired test'],
+  },
+  ncapower: {
+    examples: ['nca-power-book'],
+    features: [
+      'rengine/ncaPower::the book’s power analysis',
+      'rengine/ncaPower::sample sizes 20 and 40',
+    ],
+    note: 'As NCA 5’s nca_power: the same simulated samples and permutations after set.seed() (identical in NCA 5.0.2 and 5.1.0). Power is the share of replications with p below the threshold; the card’s permutation test counts permuted effect sizes tied with the observed one, which NCA’s floating-point comparison sometimes misses (seen for C-LP at n 20, effect 0.1: power .300 instead of .333).',
+  },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },
@@ -2148,6 +2221,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'MIIV-2SLS (MIIVsem)',
     examples: ['bollen-union', 'bollen-reisenzein'],
     features: ['rengine/analyses::reproduces the reference'],
+  },
+  'model:cbsem:nonrecursive': {
+    title: 'Nonrecursive (reciprocal) structural models',
+    features: ['rengine/bowenGuo2012::reciprocal'],
+    note: 'Paths both ways between two constructs (a feedback loop), with single indicators of known reliability.',
   },
   'model:cbsem:estimator:ML': {
     title: 'CB-SEM, ML (lavaan)',

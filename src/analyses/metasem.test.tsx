@@ -50,7 +50,13 @@ const ctx = (over: Partial<AnalysisCtx> = {}): AnalysisCtx => ({
   model,
   ...over,
 });
-const opts = { n: 'N', method: 'REM' as const, reType: 'Diag' as const, acov: 'weighted' as const };
+const opts = {
+  n: 'N',
+  method: 'REM' as const,
+  reType: 'Diag' as const,
+  acov: 'weighted' as const,
+  wishart: false,
+};
 
 describe('meta-analytic SEM data', () => {
   it('finds each pair’s column in either order, and says which are missing or ambiguous', () => {
@@ -105,6 +111,7 @@ describe('meta-analytic SEM data', () => {
       method: 'REM',
       reType: 'Diag',
       acov: 'weighted',
+      wishart: false,
       studies: [
         { n: 100, r: [0.3, 0.2, 0.5] },
         { n: 200, r: [0.4, 0.1, null] },
@@ -152,7 +159,20 @@ describe('meta-analytic SEM card', () => {
       method: 'REM',
       reType: 'Symm',
       acov: 'weighted',
+      wishart: false,
     });
+    // The N − 1 (Wishart) sample sizes: only an explicit true turns them on (saved cards without it keep N).
+    expect(t.parseOptions({ n: 'N', method: 'FEM', reType: 'Diag', wishart: true })).toMatchObject({
+      wishart: true,
+    });
+    expect(t.parseOptions({ n: 'N', method: 'FEM', reType: 'Diag', wishart: 'yes' })).toMatchObject(
+      {
+        wishart: false,
+      },
+    );
+    expect(metaSemRequest(data, toSpec(model), { ...opts, wishart: true }).meta.wishart).toBe(true);
+    expect(t.summary!({ ...opts, wishart: true })).toMatch(/N − 1 \(Wishart\)/);
+    expect(t.summary!(opts)).not.toMatch(/Wishart/);
     // The sampling covariances: metaSEM's three choices; anything else falls back to its current default.
     expect(
       t.parseOptions({ n: 'N', method: 'REM', reType: 'Diag', acov: 'individual' }),

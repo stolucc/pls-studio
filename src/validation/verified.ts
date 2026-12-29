@@ -2245,6 +2245,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:nonrecursive': {
+    verified: [
+      {
+        citation:
+          'Bowen & Guo (2012), Structural Equation Modeling, companion-website handout “Running a Non-Recursive Model with the General SEM” (AMOS): Bagozzi’s (1980) salespeople (N = 122), single indicators of reliability .85; the measurement model’s R² (.335, .398) and n1–n2 correlation (.553), and the p-values of steps 2–4 and the reciprocal model of step 6 (.026, .017, .016, .564, .108 exact; .975 and .668 within .006) (added 2026-12-29)',
+        test: 'src/rengine/bowenGuo2012.webr.test.ts',
+      },
+    ],
+  },
+  epcequiv: {
+    verified: [
+      {
+        citation:
+          'Saris, Satorra & van der Veld (2009), Structural Equation Modeling 16(4), Table 4: the omitted disturbance correlation of the population model (N = 400, γ22 = .1 to .9): MI on LISREL’s (N − 1)/N scale, EPC .2, σ = EPC/√MI, ncp for δ = .1 and the MI test’s power; the γ22 = .5 row is a slip (MI 4.20 printed, 4.28 computed) (added 2026-12-29)',
+        test: 'src/rengine/saris2009.webr.test.ts',
+      },
+    ],
+  },
+  'network:estimator:pcor': {
+    verified: [
+      {
+        citation:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), section 3.1.6, mathematics marks of 88 students (Mardia, Kent & Bibby 1979): from MIM’s printed covariance matrix, the partial-correlation network equals MIM’s printed partial correlations to three decimals (added 2026-12-29)',
+        test: 'src/rengine/edwards2000.webr.test.ts',
+      },
+    ],
+  },
+  'network:estimator:cor': {
+    verified: [
+      {
+        citation:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), section 3.1.6, mathematics marks of 88 students (Mardia, Kent & Bibby 1979): from MIM’s printed covariance matrix, the correlation network equals MIM’s printed correlations to three decimals (added 2026-12-29)',
+        test: 'src/rengine/edwards2000.webr.test.ts',
+      },
+    ],
+  },
   'network:input:matrix': {
     verified: [
       {
@@ -2522,6 +2558,96 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'van der Valk, Sumo, Dul & Schroeder (2016), Journal of Purchasing and Supply Management 22, Table 3 (48 buyer-supplier relations, the NCA package’s nca.example2): CE-FDH effect sizes .24, .31 and .32 and CR-FDH accuracies 96%, 92% and 94% for contractual detail, goodwill trust and competence trust, CR-FDH d .19 and .26 for the first two (competence trust .208 for the printed .22: the package data round the scores to two decimals); Dul, van der Laan & Kuik (2020), Organizational Research Methods 23(2), pp. 388–389: goodwill trust d .31 with the permutation p within Monte Carlo error of the printed .0017 (10,000 permutations) (added 2026-12-29)',
         test: 'src/rengine/vanDerValk2016.webr.test.ts',
+      },
+    ],
+  },
+  'nca:ceiling:clp': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): the final model, C-LP without Japan, n 27, scope 15563.6 (X 18–91, Y 1.2–214.4), ceiling zone 5094.910, d .327, slope 2.907, intercept −10.020, fit 59.4%, p .034 (p-accuracy .004); with Risk taking, d .33 and .33, p .034 and .003; also every C-LP effect size, line and bottleneck table of the NCA package on its two examples (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:scope:theoretical': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example), section 9.12.2: the scope robustness check with the theoretical scope 6–91 × 0–258, C-LP d .49, p .031 (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:bottleneck:units': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example), section 9.11: the C-LP bottleneck table in percentages of the range, in actual values (10 steps and Y = 1.2, 10, …, 210, 214.4), at Y percentiles 0 and 90, with X in percentiles and the cases below it, for one and two conditions, and at Y percentiles 85, 90, 95 with Japan (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:exclude': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): the final model with Japan (row 14) left out, as nca.example[-14, ] (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  ncadiff: {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the contrast, independent and paired tests (effect sizes, difference, p) (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:contrast': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the contrast test of goodwill and competence trust (normalised): 0.31, 0.32, difference 0.01, p .128 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:independent': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the independent test of rows 1–24 and 25–48: 0.27, 0.37, difference 0.10, p .331 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:paired': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the paired test with the simulated second measurement: 0.34, 0.33, difference −0.01, p .887 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  ncapower: {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_power after set.seed(123), n = 50, effect size 0.2, slope 1, CE-FDH, power 0.98 (added 2026-12-29)',
+        test: 'src/rengine/ncaPower.webr.test.ts',
+      },
+    ],
+  },
+  'nca:outliers:pairs': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): nca_outliers with k = 2 and condensed = TRUE for CR-FDH (section 9.9, 24 entries) and C-LP (section 9.12, 16 entries) (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
       },
     ],
   },
@@ -2813,6 +2939,15 @@ export const VERIFIED: Record<string, Tick> = {
       {
         citation:
           'Cheung (2015), section 7.5, Digman97 by random-effects TSSEM with acov = "individual": pooled correlations and τ² to the printed three digits, stage-2 loadings within 2e-4 and SEs within 1e-4, CFI .9911, RMSEA .0158, SRMR .0463 as printed, χ² 8.507 for 8.512, Q 2390 for 2381 (metaSEM 1.5 vs the book’s version) (added 2026-12-22)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
+  'metasem:FEM': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), section 7.5, Digman97 by fixed-effects TSSEM with the card’s N − 1 (Wishart) sample sizes: pooled correlations and their SEs to the printed four digits, stage 2 χ² 65.060 for 65.0609, CFI .9802, RMSEA .0583, SRMR .0284 as printed; stage 1 χ² 1499.50 for the printed exact Wishart 1499.734 (current OpenMx sits 0.23 below the exact χ² with N too) (added 2026-12-29)',
         test: 'src/rengine/cheung.webr.test.ts',
       },
     ],

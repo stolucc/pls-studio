@@ -341,7 +341,9 @@ export type CardPanelKind =
   | 'apim'
   | 'psem'
   | 'meta'
-  | 'roc';
+  | 'roc'
+  | 'ncadiff'
+  | 'ncapower';
 
 /** A message an example is expected to raise (see PackageExample.expectedMessages). */
 export interface ExpectedMessage {
@@ -2487,6 +2489,72 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       x: ['Individualism', 'Risk taking'],
       y: 'Innovation performance',
       permutations: 0,
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'nca-difference-contrast',
+    package: 'NCA',
+    title: 'Is goodwill or competence trust more necessary for innovation?',
+    source: 'NCA, ?nca_difference; Dul (2027), “Advanced functions” (nca.example2)',
+    links: [
+      { label: '?nca_difference', url: 'https://rdrr.io/cran/NCA/man/nca_difference.html' },
+      { label: '?nca.example2', url: 'https://rdrr.io/cran/NCA/man/nca.example2.html' },
+      {
+        label: 'Dul (2027)',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+    description:
+      'Two conditions for the innovation of 48 buyer-supplier relations: is the CE-FDH effect size of competence trust larger than that of goodwill trust? As the contrast test in Dul (2027): the data min-max normalised to 0–1, so both conditions share the unit square as their scope, then 1000 permutations that swap the two conditions within cases at random, after set.seed(123), drawn as NCA 5.0 (the version of the book’s output; choose NCA 5.1 on the card for the current package). Change Compare to test two groups or two measurements. NCA cannot run in the browser: the test is rewritten in R here and checked against NCA 5.0.2 and 5.1.0. NCA’s data, shipped with the app. Opens its card on the Analyses tab.',
+    shows:
+      'Goodwill trust 0.31, competence trust 0.32: a difference of 0.01 with p = .128, the values the book prints. A p this large means a difference of this size often appears by chance when the two conditions are swapped at random, so the data do not show one condition to be more necessary than the other.',
+    data: { package: 'NCA', name: 'nca.example2', file: 'examples/nca/nca_example2.csv' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'ncadiff',
+      type: 'contrast',
+      x1: 'Goodwill trust',
+      x2: 'Competence trust',
+      y1: 'Innovation',
+      ceilings: ['ce_fdh'],
+      scope: 'normalized',
+      permutations: 1000,
+      seed: 123,
+      seeds: 'nca5.0',
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'nca-power-book',
+    package: 'NCA',
+    title: 'How likely is NCA to detect a necessary condition with 50 cases?',
+    source: 'NCA, ?nca_power; Dul (2027), “Advanced functions”',
+    links: [
+      { label: '?nca_power', url: 'https://rdrr.io/cran/NCA/man/nca_power.html' },
+      {
+        label: 'Dul (2027)',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+    description:
+      'The power analysis in Dul (2027): 100 simulated samples of 50 cases, each drawn from a population in which X is necessary for Y with effect size 0.2 (a straight ceiling with slope 1 on the unit square), each tested with 200 permutations (CE-FDH, threshold .05), after set.seed(123). Power is the share of samples in which the test finds the condition. No data are needed: nca.example2 is only loaded as the project’s dataset. NCA cannot run in the browser: nca_power is rewritten in R here and checked against NCA 5.0.2 and 5.1.0. Opens its card on the Analyses tab.',
+    shows:
+      'Power 0.98, the value the book prints: with 50 cases, an effect size of 0.2 is found in 98 of 100 samples. Enter several sample sizes or effect sizes, separated by commas, to see how power changes.',
+    data: { package: 'NCA', name: 'nca.example2', file: 'examples/nca/nca_example2.csv' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'ncapower',
+      n: '50',
+      effect: '0.2',
+      slope: '1',
+      ceilings: ['ce_fdh'],
+      threshold: 0.05,
+      replications: 100,
+      permutations: 200,
+      seed: 123,
     },
     settings: CB('ML'),
   },
@@ -5464,6 +5532,11 @@ const COLUMN_OPTIONS = [
   // (canonical correlation: its two sets of variables)
   'set1',
   'set2',
+  // (the NCA difference test: the conditions and outcomes of its two sides)
+  'x1',
+  'x2',
+  'y1',
+  'y2',
 ];
 
 /**

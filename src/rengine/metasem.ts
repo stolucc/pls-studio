@@ -12,6 +12,11 @@ export interface MetaSemOptions {
   reType: 'Diag' | 'Symm' | 'Zero';
   /** The random-effects stage 1's sampling covariances of the correlations (metaSEM::tssem1 acov). */
   acov: MetaSemAcov;
+  /**
+   * Weight each study by N − 1 (the Wishart likelihood's count) instead of metaSEM's N: as metaSEM on the OpenMx of
+   * its time gave in Cheung (2015, section 7.5). Optional: saved cards without it use N.
+   */
+  wishart?: boolean;
 }
 /** "weighted": metaSEM's default since 1.2; "individual": its earlier default (Cheung 2015); "unweighted". */
 export type MetaSemAcov = 'weighted' | 'individual' | 'unweighted';
@@ -43,6 +48,7 @@ export interface MetaSemResult {
     method: 'FEM' | 'REM';
     reType?: string;
     acov?: string;
+    wishart?: boolean;
     studies: number;
     totalN: number;
     pooled: MetaPooled[];
@@ -147,7 +153,16 @@ export function metaSemRequest(data: Dataset, spec: ModelSpec, o: MetaSemOptions
     if (!Number.isFinite(n)) throw new Error(`Row ${row + 1} has no N.`);
     return { n, r: cols.map((c) => (Number.isFinite(c[row]) ? c[row] : null)) };
   });
-  return { model: spec, meta: { method: o.method, reType: o.reType, acov: o.acov, studies } };
+  return {
+    model: spec,
+    meta: {
+      method: o.method,
+      reType: o.reType,
+      acov: o.acov,
+      wishart: o.wishart === true,
+      studies,
+    },
+  };
 }
 
 /** The reply as the card reads it (R's single values and empty lists normalised). */

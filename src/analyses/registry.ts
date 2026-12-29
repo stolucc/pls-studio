@@ -4,6 +4,8 @@ import { matchAnalysis } from './match';
 import { didAnalysis } from './did';
 import { regressionAnalysis } from './regression';
 import { ncaAnalysis } from './nca';
+import { ncaDifferenceAnalysis } from './ncaDifference';
+import { ncaPowerAnalysis } from './ncaPower';
 import { qcaAnalysis } from './qca';
 import { rsaAnalysis } from './rsa';
 import { endoAnalysis } from './endo';
@@ -176,6 +178,8 @@ export const ANALYSIS_TYPES: AnalysisType[] = [
   psemAnalysis,
   matchAnalysis,
   ncaAnalysis,
+  ncaDifferenceAnalysis,
+  ncaPowerAnalysis,
   qcaAnalysis,
   endoAnalysis,
   lmmAnalysis,

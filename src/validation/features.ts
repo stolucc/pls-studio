@@ -1047,6 +1047,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/bowenGuo2012': {
+    title:
+      'Bowen & Guo (2012), companion handout: Bagozzi’s (1980) nonrecursive model of performance and job satisfaction (AMOS)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Bowen & Guo (2012), Structural Equation Modeling, Oxford University Press; companion website, General_SEM2.doc',
+        url: 'https://global.oup.com/us/companion.websites/9780195367621/',
+      },
+    ],
+  },
+  'rengine/saris2009': {
+    title:
+      'Saris, Satorra & van der Veld (2009), Table 4: MI, EPC, its standard error, ncp and power for an omitted disturbance correlation',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Saris, Satorra & van der Veld (2009), Testing structural equation models or detection of misspecifications?, Structural Equation Modeling 16(4), 561–582',
+        url: 'https://dx.doi.org/10.1080/10705510903203433',
+      },
+    ],
+  },
+  'rengine/edwards2000': {
+    title:
+      'Edwards (2000): the mathematics marks’ correlation and partial-correlation networks from MIM’s printed covariances',
+    method: 'Network',
+    level: 'published',
+    packages: ['qgraph'],
+    sources: [
+      {
+        label:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), Springer, section 3.1.6, pp. 45–47',
+        url: 'https://dx.doi.org/10.1007/978-1-4612-0493-0',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',
@@ -1191,6 +1233,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Dul, J., van der Laan, E., & Kuik, R. (2020). A statistical significance test for necessary condition analysis. Organizational Research Methods, 23(2), 385–395: the example on pp. 388–389',
         url: 'https://dx.doi.org/10.1177/1094428118795272',
+      },
+    ],
+  },
+  'rengine/dul2027': {
+    title:
+      'Dul (2027), chapter 9: the illustrative example of necessary condition analysis (individualism and risk taking for innovation performance, the NCA package’s nca.example): the C-LP final model without Japan, its bottleneck tables in several units, two conditions, and the robustness checks (theoretical scope, Japan included again)',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): chapter 9',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+  },
+  'rengine/ncaDifference': {
+    title:
+      'Dul (2027), “Advanced functions”: NCA’s difference test of two effect sizes on nca.example2 (48 buyer-supplier relations), the contrast (goodwill vs competence trust, normalised), independent (rows 1–24 vs 25–48) and paired (the book’s simulated second measurement) tests after set.seed(123), as printed (NCA 5.0); and all three ceilings against NCA 5.0.2 and 5.1.0’s nca_difference',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): “Advanced functions”, nca_difference',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+  },
+  'rengine/ncaPower': {
+    title:
+      'Dul (2027), “Advanced functions”: NCA’s power analysis (nca_power) after set.seed(123), n = 50, effect size 0.2, slope 1, CE-FDH, power 0.98 as printed; and a grid of sample sizes, effect sizes, slopes and all three ceilings against NCA 5.0.2 and 5.1.0’s nca_power',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): “Advanced functions”, nca_power',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
       },
     ],
   },
