@@ -145,62 +145,126 @@ PS_NCA_FUNCTIONS <- c(
   "}"
 )
 
-# Robustness checks (Dul 2026, ch. 4; SmartPLS 4.1.1.8): potential outliers as
-# NCA 5's nca_outliers() finds them with k = 1, i.e. single cases whose removal
-# changes the effect size of a ceiling by at least 0.01 %.
+# Robustness checks (Dul 2026, ch. 4; Dul 2027, ch. 9.12): potential outliers as NCA 5's
+# nca_outliers() finds them, single cases (k = 1) and optionally pairs of cases (k = 2), whose
+# removal changes the effect size of a ceiling by at least 0.01 %.
 PS_NCA_OUTLIER_FUNCTIONS <- c(
-  "# Candidate cases (positions in x, y): the corner points (peers) in their order,",
-  "# then a case that alone takes the minimum or maximum of X or Y (the scope).",
-  "nca_candidates <- function(x, y, r) {",
-  "  peers <- unlist(lapply(seq_len(nrow(r$peers)), function(j) {",
-  "    which(x == r$peers[j, 1] & y == r$peers[j, 2])",
-  "  }))",
-  "  edges <- list(x == min(x), x == max(x), y == min(y), y == max(y))",
-  "  alone <- unlist(lapply(edges, function(v) if (sum(v) == 1) which(v)))",
-  "  unique(c(peers, alone))",
+  "# Candidate cases (positions) for one ceiling ('ce', 'cr' or 'lp') as nca_outliers() takes",
+  "# them: the corner points (peers) in their order (CR-FDH: none when fewer than two distinct",
+  "# ones, as then it has no line), then the cases at the minimum or maximum of X or Y of the",
+  "# full data (`edges`) when at most k cases take it. `at` maps x, y to positions.",
+  "nca_candidates <- function(x, y, r, ceiling, k = 1, at = seq_along(x), edges = range_xy(x, y)) {",
+  "  line_peers <- ceiling != \"cr\" || nrow(unique(r$peers)) > 1",
+  "  peers <- if (line_peers) {",
+  "    unlist(lapply(seq_len(nrow(r$peers)), function(j) at[which(x == r$peers[j, 1] & y == r$peers[j, 2])]))",
+  "  }",
+  "  sides <- list(x == edges[1], x == edges[2], y == edges[3], y == edges[4])",
+  "  ends <- unlist(lapply(sides, function(v) if (any(v) && sum(v) <= k) at[v]))",
+  "  unique(c(peers, ends))",
   "}",
-  "# Potential outliers of one ceiling ('ce', 'cr' or 'lp'), ordered as nca_outliers().",
-  "nca_outliers_one <- function(x, y, r, ceiling, theo = NULL) {",
+  "range_xy <- function(x, y) c(min(x), max(x), min(y), max(y))",
+  "# The effect of removing the cases `out` (positions) on one ceiling; NULL when it changes",
+  "# the effect size by less than 0.01 %.",
+  "nca_drop <- function(x, y, r, ceiling, out, theo, single = FALSE) {",
   "  d0 <- r[[ceiling]]",
-  "  rows <- lapply(nca_candidates(x, y, r), function(i) {",
-  "    q <- nca_one(x[-i], y[-i], theo)",
-  "    d1 <- q[[ceiling]]",
-  "    change <- if (is.na(d1)) 0 else d1 - d0",
-  "    # (NCA: a change from a zero effect size is 0 % or infinite)",
-  "    if (d0 < 1e-10) {",
-  "      percent <- if (change < 1e-10) 0 else Inf",
-  "    } else {",
-  "      percent <- 100 * change / d0",
-  "    }",
-  "    if (round(abs(percent), 2) < 0.01) return(NULL)",
-  "    data.frame(",
-  "      at = i,",
-  "      d = d1,",
-  "      change = change,",
-  "      percent = percent,",
-  "      ceiling = any(x[i] == r$peers[, 1] & y[i] == r$peers[, 2]),",
-  "      scope = !all(c(q$area, q$scope) == c(r$area, r$scope))",
-  "    )",
-  "  })",
-  "  out <- do.call(rbind, rows)",
-  "  if (is.null(out)) return(NULL)",
-  "  out[order(-abs(out$percent), -abs(out$change)), ]",
+  "  q <- nca_one(x[-out], y[-out], theo)",
+  "  d1 <- q[[ceiling]]",
+  "  change <- if (is.na(d1)) 0 else d1 - d0",
+  "  # (NCA: a change from a zero effect size is 0 % or infinite)",
+  "  if (d0 < 1e-10) {",
+  "    percent <- if (change < 1e-10) 0 else Inf",
+  "  } else {",
+  "    percent <- 100 * change / d0",
+  "  }",
+  "  if (round(abs(percent), 2) < 0.01) return(NULL)",
+  "  scope <- !all(c(q$area, q$scope) == c(r$area, r$scope))",
+  "  # (C-LP has no corner points: NCA counts every case as a ceiling outlier, and keeps a single",
+  "  # case that leaves the scope as it is only when it lies on the line)",
+  "  if (ceiling == \"lp\") {",
+  "    on_line <- isTRUE(all.equal(y[out], r$lp_intercept + x[out] * r$lp_slope))",
+  "    if (single && !scope && !on_line) return(NULL)",
+  "    corner <- TRUE",
+  "  } else {",
+  "    peers <- if (ceiling == \"cr\" && nrow(unique(r$peers)) < 2) r$peers[0, , drop = FALSE] else r$peers",
+  "    corner <- any(sapply(out, function(i) any(x[i] == peers[, 1] & y[i] == peers[, 2])))",
+  "  }",
+  "  list(at = out, d = d1, change = change, percent = percent, ceiling = corner, scope = scope)",
   "}",
-  "# Effect sizes and p-values of the three ceilings with case i removed.",
-  "nca_without <- function(x, y, i, rep, theo = NULL) {",
-  "  q <- nca_one(x[-i], y[-i], theo)",
-  "  out <- c(n = length(x) - 1, ce_fdh = q$ce, cr_fdh = q$cr, c_lp = q$lp, p_ce_fdh = NA, p_cr_fdh = NA, p_c_lp = NA)",
+  "# Potential outliers of one ceiling, ordered as nca_outliers(): largest change (%) first.",
+  "# k = 2 adds pairs of cases; `condensed` (Dul 2027) hides a pair that changes the effect",
+  "# size by no more than 0.01 % beyond the entry above it, and the first `top` entries are kept.",
+  "nca_outliers_one <- function(x, y, r, ceiling, theo = NULL, k = 1, condensed = FALSE, top = 25) {",
+  "  singles <- if (ceiling == \"lp\") sort(nca_candidates(x, y, r, ceiling)) else nca_candidates(x, y, r, ceiling)",
+  "  rows <- Filter(Negate(is.null), lapply(singles, function(i) nca_drop(x, y, r, ceiling, i, theo, single = TRUE)))",
+  "  shown <- NULL",
+  "  if (k == 2) {",
+  "    alone <- setNames(vapply(rows, function(o) abs(o$percent), 0), vapply(rows, function(o) o$at, 0))",
+  "    first <- nca_candidates(x, y, r, ceiling, k = 2)",
+  "    if (ceiling == \"lp\") {",
+  "      # (every pair, as NCA, though only pairs with a corner point or a case at the scope's",
+  "      # edge can change the line or the scope)",
+  "      pairs <- combn(seq_along(x), 2)",
+  "      pairs <- pairs[, pairs[1, ] %in% first | pairs[2, ] %in% first, drop = FALSE]",
+  "    } else {",
+  "      # (the candidates, and the corner points and edge cases once they are taken out)",
+  "      rest <- setdiff(seq_along(x), first)",
+  "      more <- if (length(rest) > 1) {",
+  "        nca_candidates(x[rest], y[rest], nca_one(x[rest], y[rest], theo), ceiling, k = 2, at = rest, edges = range_xy(x, y))",
+  "      }",
+  "      all <- unique(c(first, more))",
+  "      pairs <- if (length(all) > 1) combn(all, 2) else matrix(0L, 2, 0)",
+  "    }",
+  "    for (j in seq_len(ncol(pairs))) {",
+  "      o <- nca_drop(x, y, r, ceiling, pairs[, j], theo)",
+  "      if (is.null(o)) next",
+  "      # (named with the case that matters more on its own first)",
+  "      weight <- vapply(o$at, function(i) { v <- alone[as.character(i)]; if (is.na(v)) 0 else unname(v) }, 0)",
+  "      o$at <- o$at[order(-weight)]",
+  "      rows[[length(rows) + 1]] <- o",
+  "    }",
+  "  }",
+  "  if (!length(rows)) return(NULL)",
+  "  out <- data.frame(",
+  "    at1 = vapply(rows, function(o) o$at[1], 0),",
+  "    at2 = vapply(rows, function(o) if (length(o$at) > 1) o$at[2] else NA_real_, 0),",
+  "    d = vapply(rows, function(o) o$d, 0),",
+  "    change = vapply(rows, function(o) o$change, 0),",
+  "    percent = vapply(rows, function(o) o$percent, 0),",
+  "    ceiling = vapply(rows, function(o) o$ceiling, TRUE),",
+  "    scope = vapply(rows, function(o) o$scope, TRUE)",
+  "  )",
+  "  size <- ifelse(is.na(out$at2), 1, 2)",
+  "  # (ties broken by size, then the order above; rounding keeps arithmetic noise out of it)",
+  "  out <- out[order(-round(abs(out$percent), 9), -round(abs(out$change), 12), size), ]",
+  "  size <- ifelse(is.na(out$at2), 1, 2)",
+  "  if (k == 2) {",
+  "    if (condensed && nrow(out) > 1) {",
+  "      gap <- abs(abs(out$percent[-1]) - abs(out$percent[-nrow(out)]))",
+  "      keep <- c(TRUE, size[-1] == 1 | (!is.nan(gap) & gap > 0.01))",
+  "      out <- out[keep, ]",
+  "    }",
+  "    shown <- nrow(out)",
+  "    out <- out[seq_len(min(nrow(out), top)), ]",
+  "  }",
+  "  attr(out, \"hidden\") <- if (is.null(shown)) 0 else shown - nrow(out)",
+  "  out",
+  "}",
+  "# Effect sizes and p-values of the three ceilings with the cases `out` removed.",
+  "nca_without <- function(x, y, out, rep, theo = NULL) {",
+  "  q <- nca_one(x[-out], y[-out], theo)",
+  "  m <- length(x) - length(out)",
+  "  res <- c(n = m, ce_fdh = q$ce, cr_fdh = q$cr, c_lp = q$lp, p_ce_fdh = NA, p_cr_fdh = NA, p_c_lp = NA)",
   "  if (rep > 0) {",
-  "    sims <- lapply(nca_samples(length(x) - 1, rep), function(sm) {",
-  "      s <- nca_one(x[-i], y[-i][sm], theo)",
+  "    sims <- lapply(nca_samples(m, rep), function(sm) {",
+  "      s <- nca_one(x[-out], y[-out][sm], theo)",
   "      c(s$ce, s$cr, s$lp)",
   "    })",
   "    sims <- do.call(rbind, sims)",
-  "    out[\"p_ce_fdh\"] <- nca_p(q$ce, sims[, 1][!is.na(sims[, 1])])",
-  "    out[\"p_cr_fdh\"] <- nca_p(q$cr, sims[, 2][!is.na(sims[, 2])])",
-  "    out[\"p_c_lp\"] <- nca_p(q$lp, sims[, 3][!is.na(sims[, 3])])",
+  "    res[\"p_ce_fdh\"] <- nca_p(q$ce, sims[, 1][!is.na(sims[, 1])])",
+  "    res[\"p_cr_fdh\"] <- nca_p(q$cr, sims[, 2][!is.na(sims[, 2])])",
+  "    res[\"p_c_lp\"] <- nca_p(q$lp, sims[, 3][!is.na(sims[, 3])])",
   "  }",
-  "  out",
+  "  res",
   "}"
 )
 
@@ -243,6 +307,9 @@ ps_nca <- function(req_json, export = FALSE) {
   rep <- as.integer(req$permutations %||% 1000)
   if (rep < 0 || rep > 20000) stop("Invalid number of permutations.")
   outliers <- isTRUE(req$outliers)
+  # (potential outliers one case at a time, or also in pairs: nca_outliers' k = 1 or 2)
+  pairs <- isTRUE(req$outlierPairs)
+  condensed <- !isFALSE(req$condensed)
   o <- ps_nca_options(req)
   fr <- ps_long_frame(req, c(xs, yn))
   v <- fr$v
@@ -303,7 +370,7 @@ ps_nca <- function(req_json, export = FALSE) {
       o$bx
     ),
     "  r$n <- length(y); r$x <- x; r$y <- y",
-    if (outliers) ps_nca_outlier_lines(rep),
+    if (outliers) ps_nca_outlier_lines(rep, if (pairs) 2 else 1, condensed),
     "  r",
     "})",
     "names(res) <- conditions"
@@ -360,34 +427,40 @@ ps_nca <- function(req_json, export = FALSE) {
   ps_json(list(
     y = yn, permutations = rep, conditions = lapply(names(out), function(k) c(list(x = k), out[[k]])),
     bottleneckX = o$bx, bottleneckY = o$by, theoretical = !is.null(o$scope), excluded = o$exclude,
+    outlierPairs = outliers && pairs, condensed = outliers && pairs && condensed,
     warnings = env$.warnings, engine = list(package = "R (as NCA)", version = as.character(getRversion()))
   ))
 }
 
 #' Script lines (inside the per-condition loop) for the robustness checks: the
-#' potential outliers of the three ceilings, and the effect sizes and p-values
-#' without the most influential outlier of each.
-ps_nca_outlier_lines <- function(rep) {
+#' potential outliers of the three ceilings (single cases, or also pairs: k = 2),
+#' and the effect sizes and p-values without the most influential outlier of each.
+ps_nca_outlier_lines <- function(rep, k = 1, condensed = TRUE) {
+  how <- if (k == 2) sprintf(", k = 2, condensed = %s", if (condensed) "TRUE" else "FALSE") else ""
   c(
     "  # Row numbers of the cases in the data (complete pairs only)",
     "  r$rows <- which(ok)",
-    "  r$outliers <- list(ce_fdh = nca_outliers_one(x, y, r, \"ce\", theo), cr_fdh = nca_outliers_one(x, y, r, \"cr\", theo),",
-    "    c_lp = nca_outliers_one(x, y, r, \"lp\", theo))",
-    "  top <- unique(unlist(lapply(r$outliers, function(o) if (!is.null(o)) o$at[1])))",
-    sprintf("  r$without <- lapply(top, function(i) c(at = i, nca_without(x, y, i, %d, theo)))", rep)
+    sprintf("  r$outliers <- lapply(c(ce_fdh = \"ce\", cr_fdh = \"cr\", c_lp = \"lp\"), function(k) nca_outliers_one(x, y, r, k, theo%s))", how),
+    "  # The most influential potential outlier (a case or a pair) of each ceiling",
+    "  top <- unique(lapply(Filter(Negate(is.null), r$outliers), function(o) { at <- c(o$at1[1], o$at2[1]); at[!is.na(at)] }))",
+    sprintf("  r$without <- lapply(top, function(i) list(at = i, est = nca_without(x, y, i, %d, theo)))", rep)
   )
 }
 
 #' The robustness results of one condition for the app (positions -> row numbers in the data as given, `row`
 #' mapping the rows left after any left out).
 ps_nca_robustness_json <- function(r, row) {
+  at <- function(i) row[r$rows[i]]
   table <- function(o) {
     if (is.null(o)) {
       return(list())
     }
     lapply(seq_len(nrow(o)), function(i) {
+      cases <- c(o$at1[i], o$at2[i])
+      cases <- cases[!is.na(cases)]
       list(
-        case = row[r$rows[o$at[i]]],
+        case = at(cases[1]),
+        cases = if (length(cases) > 1) as.list(at(cases)) else NULL,
         d = if (is.na(o$d[i])) NULL else o$d[i],
         change = o$change[i],
         percent = if (is.finite(o$percent[i])) o$percent[i] else NULL,
@@ -396,19 +469,23 @@ ps_nca_robustness_json <- function(r, row) {
       )
     })
   }
+  hidden <- function(o) if (is.null(o)) 0 else attr(o, "hidden") %||% 0
   num <- function(v) if (is.na(v)) NULL else unname(v)
   without <- lapply(r$without, function(w) {
+    e <- w$est
     list(
-      case = row[r$rows[w[["at"]]]],
-      n = w[["n"]],
-      ceFdh = num(w[["ce_fdh"]]),
-      crFdh = num(w[["cr_fdh"]]),
-      cLp = num(w[["c_lp"]]),
-      p = if (is.na(w[["p_ce_fdh"]])) NULL else list(ce_fdh = w[["p_ce_fdh"]], cr_fdh = w[["p_cr_fdh"]], c_lp = w[["p_c_lp"]])
+      case = at(w$at[1]),
+      cases = if (length(w$at) > 1) as.list(at(w$at)) else NULL,
+      n = e[["n"]],
+      ceFdh = num(e[["ce_fdh"]]),
+      crFdh = num(e[["cr_fdh"]]),
+      cLp = num(e[["c_lp"]]),
+      p = if (is.na(e[["p_ce_fdh"]])) NULL else list(ce_fdh = e[["p_ce_fdh"]], cr_fdh = e[["p_cr_fdh"]], c_lp = e[["p_c_lp"]])
     )
   })
   list(
     outliers = list(ceFdh = table(r$outliers$ce_fdh), crFdh = table(r$outliers$cr_fdh), cLp = table(r$outliers$c_lp)),
+    hidden = list(ceFdh = hidden(r$outliers$ce_fdh), crFdh = hidden(r$outliers$cr_fdh), cLp = hidden(r$outliers$c_lp)),
     without = without
   )
 }

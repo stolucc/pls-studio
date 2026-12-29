@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import { ceilingFit } from '../analyses/nca';
 import { near, same } from '../validation/record';
-import { bottleneckText, ncaR, type NcaCondition, type NcaResult } from './nca';
+import { bottleneckText, ncaR, type NcaCondition, type NcaExtra, type NcaResult } from './nca';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -180,5 +180,147 @@ describe('Dul (2027), chapter 9: the illustrative example by the NCA card', () =
       column(top, top.conditions[0]).join(' | '),
       '3.6 (1) | 21.4 (6) | 32.1 (9)',
     );
+  }, 900_000);
+
+  // Table 9.1 (section 9.12.7), the rows not checked above: ceiling change (CE-FDH, section 9.12.1) and outlier
+  // change 2 (Japan and Finland left out, section 9.12.5), with the bottleneck cases at the 90th percentile of Y.
+  it('the robustness table (Table 9.1): ceiling change and outlier change 2', async () => {
+    // (Y levels 85, 90 and 95: a single number would be a number of steps, as in NCA)
+    const target: NcaExtra = {
+      bottleneckX: 'percentile',
+      bottleneckY: 'percentile',
+      steps: [85, 90, 95],
+    };
+    const ce = await ncaR(data, [X], Y, 10000, false, { ...WITHOUT_JAPAN, ...target });
+    const c = ce.conditions[0];
+    near('ceiling change: CE-FDH d (two decimals)', c.ceFdh, 0.55, 0.005);
+    nearP('ceiling change: CE-FDH p', c.p!.ce_fdh, 0.006, 10000);
+    const cells = c.bottleneck.map(
+      (b) => `${bottleneckText(b.ceFdh, ce.bottleneckX)} (${b.cases?.ce_fdh})`,
+    );
+    same('ceiling change: bottleneck cases at Y percentile 90 (%, n)', cells[1], '37.0 (10)');
+
+    const two = await ncaR(data, [X], Y, 10000, false, { exclude: [7, 14], ...target });
+    const t = two.conditions[0];
+    same('outlier change 2: n', t.n, 26);
+    near('outlier change 2: C-LP d (two decimals)', t.cLp!, 0.35, 0.005);
+    nearP('outlier change 2: C-LP p', t.p!.c_lp!, 0.026, 10000);
+    same(
+      'outlier change 2: bottleneck cases at Y percentile 90 (%, n)',
+      column(two, t)[1],
+      '23.1 (6)',
+    );
+  }, 1_800_000);
+
+  // nca_outliers with k = 2 and condensed = TRUE (section 9.9 for CR-FDH; 9.12, "outlier change 2", for C-LP):
+  // single countries and pairs taken out together, as printed (the countries are nca.example's row names).
+  const COUNTRIES = [
+    'Australia',
+    'Austria',
+    'Belgium',
+    'Canada',
+    'Czech Rep',
+    'Denmark',
+    'Finland',
+    'France',
+    'Germany',
+    'Greece',
+    'Hungary',
+    'Ireland',
+    'Italy',
+    'Japan',
+    'Mexico',
+    'Netherlands',
+    'New Zealand',
+    'Norway',
+    'Poland',
+    'Portugal',
+    'Slovak Rep',
+    'South Korea',
+    'Spain',
+    'Sweden',
+    'Switzerland',
+    'Turkey',
+    'UK',
+    'USA',
+  ];
+  const listed = (o: {
+    case: number;
+    cases?: number[];
+    d: number | null;
+    percent: number | null;
+    ceiling: boolean;
+    scope: boolean;
+  }) =>
+    [
+      (o.cases ?? [o.case]).map((i) => COUNTRIES[i - 1]).join(' - '),
+      o.d === null ? 'NA' : o.d.toFixed(2),
+      o.percent === null ? 'Inf' : o.percent.toFixed(1),
+      o.ceiling ? 'X' : '',
+      o.scope ? 'X' : '',
+    ].join(' ');
+
+  it('potential outliers in pairs (sections 9.9 and 9.12): CR-FDH and C-LP, condensed', async () => {
+    const r = await ncaR(data, [X], Y, 0, true, { outlierPairs: true, condensed: true });
+    expect(r.outlierPairs).toBe(true);
+    const k = r.conditions[0];
+    same(
+      'CR-FDH, k = 2, condensed (section 9.9)',
+      k.robustness!.outliers.crFdh.map(listed).join(' | '),
+      [
+        'Japan - South Korea 0.51 65.6 X X',
+        'Japan - Finland 0.50 63.1 X ',
+        'Japan - Sweden 0.47 52.0 X ',
+        'Japan - Mexico 0.44 44.1 X X',
+        'Japan 0.44 44.0 X ',
+        'USA - Sweden 0.19 -39.4 X X',
+        'USA - Finland 0.22 -28.7 X X',
+        'USA 0.22 -26.8 X X',
+        'USA - Mexico 0.22 -26.7 X X',
+        'South Korea - Finland 0.38 23.6 X X',
+        'Japan - USA 0.37 20.5 X X',
+        'South Korea - Sweden 0.37 19.7 X X',
+        'South Korea - Mexico 0.36 18.3 X X',
+        'South Korea 0.36 18.2 X X',
+        'Japan - Austria 0.36 17.0 X ',
+        'South Korea - Portugal 0.35 15.0 X X',
+        'USA - South Korea 0.28 -9.3 X X',
+        'South Korea - Greece 0.31 2.3 X X',
+        'Finland - Mexico 0.31 1.5 X X',
+        'Finland 0.31 1.4 X ',
+        'Finland - Sweden 0.31 1.1 X ',
+        'Sweden 0.30 -0.6 X ',
+        'Sweden - Mexico 0.31 -0.5 X X',
+        'Mexico 0.31 0.1  X',
+      ].join(' | '),
+    );
+    same(
+      'C-LP, k = 2, condensed (section 9.12)',
+      k.robustness!.outliers.cLp!.map(listed).join(' | '),
+      [
+        'Japan - Finland 0.35 117.2 X ',
+        'Japan - South Korea 0.34 106.7 X X',
+        'Japan - Mexico 0.33 101.2 X X',
+        'Japan 0.33 101.0 X ',
+        'USA - South Korea 0.04 -72.7 X X',
+        'USA 0.06 -65.3 X X',
+        'USA - Mexico 0.06 -65.3 X X',
+        'USA - Australia 0.06 -64.8 X X',
+        'Japan - USA 0.26 62.4 X X',
+        'South Korea - Portugal 0.14 -16.4 X X',
+        'South Korea 0.14 -12.3 X X',
+        'South Korea - Mexico 0.14 -12.2 X X',
+        'USA - Sweden 0.15 -8.1 X X',
+        'USA - Finland 0.17 2.2 X X',
+        'Mexico - Turkey 0.16 1.1 X X',
+        'Mexico 0.16 0.1 X X',
+      ].join(' | '),
+    );
+    // The robustness table takes out the most influential entry of each ceiling: for C-LP Japan and Finland,
+    // the book's final step before its choice to leave out Japan only.
+    const lp = k.robustness!.without.find((w) => w.cases?.join() === '14,7');
+    expect(lp, 'without Japan and Finland').toBeDefined();
+    same('without Japan and Finland: n', lp!.n, 26);
+    near('without Japan and Finland: C-LP d (two decimals)', lp!.cLp!, 0.35, 0.005);
   }, 900_000);
 });

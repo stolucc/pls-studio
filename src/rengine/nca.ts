@@ -51,8 +51,10 @@ export interface NcaCondition {
 
 /** A potential outlier (NCA's nca_outliers, one case at a time). */
 export interface NcaOutlier {
-  /** Row number in the data (1-based). */
+  /** Row number in the data (1-based); of a pair, the case that matters more on its own. */
   case: number;
+  /** A pair of cases removed together (nca_outliers with k = 2): both row numbers. */
+  cases?: number[];
   /** Effect size without this case; null when the ceiling is undefined. */
   d: number | null;
   change: number;
@@ -64,9 +66,11 @@ export interface NcaOutlier {
   scope: boolean;
 }
 
-/** Effect sizes and p-values of both ceilings with one case removed. */
+/** Effect sizes and p-values of the ceilings with one case (or a pair) removed. */
 export interface NcaWithout {
   case: number;
+  /** A pair removed together: both row numbers. */
+  cases?: number[];
   n: number;
   ceFdh: number | null;
   crFdh: number | null;
@@ -77,6 +81,8 @@ export interface NcaWithout {
 /** Potential outliers per ceiling, and the analysis without the most influential one of each. */
 export interface NcaRobustness {
   outliers: { ceFdh: NcaOutlier[]; crFdh: NcaOutlier[]; cLp?: NcaOutlier[] };
+  /** Entries beyond the 25 shown (pairs only, as nca_outliers). */
+  hidden?: { ceFdh: number; crFdh: number; cLp: number };
   without: NcaWithout[];
 }
 export interface NcaResult {
@@ -90,6 +96,9 @@ export interface NcaResult {
   theoretical?: boolean;
   /** Data rows left out. */
   excluded?: number[];
+  /** The potential outliers include pairs of cases (k = 2), condensed as Dul (2027) or not. */
+  outlierPairs?: boolean;
+  condensed?: boolean;
   warnings: string[];
   engine: REngineInfo;
 }
@@ -136,6 +145,9 @@ export interface NcaExtra {
   steps?: number | number[];
   /** Data rows (1-based) to leave out. */
   exclude?: number[];
+  /** Potential outliers also in pairs (nca_outliers with k = 2), and whether to condense that list. */
+  outlierPairs?: boolean;
+  condensed?: boolean;
 }
 
 export function ncaRequest(
@@ -158,6 +170,8 @@ export function ncaRequest(
     bottleneckY: extra.bottleneckY ?? 'percentage.range',
     steps: extra.steps ?? 10,
     exclude: extra.exclude ?? [],
+    outlierPairs: extra.outlierPairs === true,
+    condensed: extra.condensed !== false,
     data: rColumns(data, [...x, y]),
   };
 }
@@ -167,6 +181,7 @@ const cellOf = (v: unknown): NcaCell => (v === 'NN' || v === 'NA' ? v : rNum(v))
 function parseOutliers(raw: unknown): NcaOutlier[] {
   return rList<any>(raw).map((o) => ({
     case: o.case,
+    ...(o.cases ? { cases: rList<number>(o.cases) } : {}),
     d: rNum(o.d),
     change: o.change,
     percent: rNum(o.percent),
@@ -183,8 +198,18 @@ function parseRobustness(raw: any): NcaRobustness | undefined {
       crFdh: parseOutliers(raw.outliers?.crFdh),
       cLp: parseOutliers(raw.outliers?.cLp),
     },
+    ...(raw.hidden
+      ? {
+          hidden: {
+            ceFdh: raw.hidden.ceFdh ?? 0,
+            crFdh: raw.hidden.crFdh ?? 0,
+            cLp: raw.hidden.cLp ?? 0,
+          },
+        }
+      : {}),
     without: rList<any>(raw.without).map((w) => ({
       case: w.case,
+      ...(w.cases ? { cases: rList<number>(w.cases) } : {}),
       n: w.n,
       ceFdh: rNum(w.ceFdh),
       crFdh: rNum(w.crFdh),
@@ -214,6 +239,8 @@ export async function ncaR(
     bottleneckY: raw.bottleneckY,
     theoretical: raw.theoretical === true,
     excluded: rList<number>(raw.excluded),
+    outlierPairs: raw.outlierPairs === true,
+    condensed: raw.condensed === true,
     conditions: rList<any>(raw.conditions).map((c) => ({
       ...c,
       scope: rList<number>(c.scope),

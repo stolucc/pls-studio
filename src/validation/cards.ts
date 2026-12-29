@@ -1860,6 +1860,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Leaving out chosen cases',
     features: ['rengine/dul2027::the final model'],
   },
+  'nca:outliers:pairs': {
+    title: 'Potential outliers in pairs of cases (k = 2), condensed or not',
+    features: [
+      'rengine/dul2027::potential outliers in pairs',
+      'rengine/nca::potential outliers in pairs',
+    ],
+    note: 'As NCA 5’s nca_outliers: the candidate cases, pairs, naming and condensed rule follow its code. Entries with exactly equal effects (tied X or Y) are ordered by arithmetic noise in NCA and by size, then candidate order, in the card. NCA stops with an error for C-LP outliers under a theoretical scope (it compares the scope flag as NA); the card lists them.',
+  },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },

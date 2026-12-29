@@ -2597,6 +2597,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'nca:outliers:pairs': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): nca_outliers with k = 2 and condensed = TRUE for CR-FDH (section 9.9, 24 entries) and C-LP (section 9.12, 16 entries) (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
   influence: {
     verified: [
       {

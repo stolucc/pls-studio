@@ -25,6 +25,8 @@ const NEW = {
   bottleneckY: 'percentage.range' as const,
   steps: '10',
   exclude: '',
+  outlierPairs: false,
+  condensed: true,
 };
 const o = {
   source: 'data' as const,
@@ -119,6 +121,30 @@ describe('NCA card', () => {
     expect(t.summary({ ...o, outliers: true })).toBe(
       'x → y · 100 permutations · robustness checks',
     );
+    expect(t.summary({ ...o, outliers: true, outlierPairs: true })).toBe(
+      'x → y · 100 permutations · robustness checks with pairs (condensed)',
+    );
+    expect(t.summary({ ...o, outliers: true, outlierPairs: true, condensed: false })).toBe(
+      'x → y · 100 permutations · robustness checks with pairs',
+    );
+  });
+
+  it('reads and sends the outlier pairs (k = 2) and condensed list', () => {
+    // (cards saved before pairs: single cases only; condensed unless switched off)
+    expect(t.parseOptions({ ...o, outlierPairs: 'yes', condensed: 0 })).toMatchObject({
+      outlierPairs: false,
+      condensed: true,
+    });
+    expect(t.parseOptions({ ...o, outlierPairs: true, condensed: false })).toMatchObject({
+      outlierPairs: true,
+      condensed: false,
+    });
+    // (pairs only with the robustness checks on)
+    expect(ncaExtra({ ...o, outlierPairs: true }).outlierPairs).toBe(false);
+    expect(ncaExtra({ ...o, outliers: true, outlierPairs: true })).toMatchObject({
+      outlierPairs: true,
+      condensed: true,
+    });
   });
 
   it('fingerprints only the columns it uses', () => {
@@ -191,6 +217,42 @@ describe('NCA card', () => {
     expect(html).toContain('60.0%');
     expect(html).toContain('∞');
     expect(html).toContain('Potential outliers (CR-FDH)');
+    expect(html).not.toContain('k = 2');
+    // Pairs: both cases named, removed together in the robustness table, entries beyond 25 counted.
+    const pairs = {
+      outliers: {
+        ceFdh: [
+          {
+            case: 14,
+            cases: [14, 7],
+            d: 0.5,
+            change: 0.2,
+            percent: 65.6,
+            ceiling: true,
+            scope: true,
+          },
+          { case: 14, d: 0.44, change: 0.13, percent: 44, ceiling: true, scope: false },
+        ],
+        crFdh: [],
+      },
+      hidden: { ceFdh: 3, crFdh: 0, cLp: 0 },
+      without: [{ case: 14, cases: [14, 7], n: 26, ceFdh: 0.5, crFdh: 0.4, p: null }],
+    };
+    const both = renderToStaticMarkup(
+      <NcaView
+        r={{
+          ...r,
+          outlierPairs: true,
+          condensed: true,
+          conditions: [{ ...condition, robustness: pairs }],
+        }}
+      />,
+    );
+    expect(both).toContain('14 – 7');
+    expect(both).toContain('without cases 14 and 7');
+    expect(both).toContain('k = 2');
+    expect(both).toContain('condensed (Dul 2027)');
+    expect(both).toContain('3 more entries not shown.');
   });
 
   it('reads steps and rows typed, and sends them with the scope and units to R', () => {
@@ -216,6 +278,8 @@ describe('NCA card', () => {
       bottleneckY: 'actual',
       steps: [1.2, 10, 214.4],
       exclude: [14],
+      outlierPairs: false,
+      condensed: true,
     });
     expect(t.summary!({ ...o, ceilings: ['c_lp'], scope: [0, 1, 0, 1], exclude: '14' })).toMatch(
       /C-LP · 100 permutations · theoretical scope · without rows 14/,

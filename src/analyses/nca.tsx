@@ -49,6 +49,10 @@ export interface NcaOptions {
   steps: string;
   /** Data rows to leave out, as typed (row numbers separated by commas). */
   exclude: string;
+  /** The robustness checks also take out pairs of cases (nca_outliers with k = 2). */
+  outlierPairs: boolean;
+  /** That list condensed as Dul (2027): pairs that add nothing beyond the entry above are hidden. */
+  condensed: boolean;
 }
 
 /** The card's choices with their own published checks (validation/cards.ts). */
@@ -57,6 +61,7 @@ export const NCA_MODES = [
   'scope:theoretical',
   'bottleneck:units',
   'exclude',
+  'outliers:pairs',
 ] as const;
 
 export const CEILING_NAME: Record<NcaCeiling, string> = {
@@ -105,6 +110,8 @@ export function ncaExtra(o: NcaOptions): NcaExtra {
     bottleneckY: o.bottleneckY,
     steps: parseSteps(o.steps) ?? 10,
     exclude: parseExclude(o.exclude) ?? [],
+    outlierPairs: o.outliers && o.outlierPairs,
+    condensed: o.condensed,
   };
 }
 
@@ -356,7 +363,7 @@ function outlierRows(r: NcaResult, pick: (k: NcaCondition) => NcaOutlier[]): Row
   return r.conditions.flatMap((k) =>
     pick(k).map((o) => [
       c(k.x),
-      c(o.case, undefined, 0),
+      o.cases ? c(o.cases.join(' – ')) : c(o.case, undefined, 0),
       c(o.d),
       c(o.change),
       c(o.percent === null ? '∞' : `${fmt(o.percent, 1)}%`),
@@ -378,7 +385,7 @@ function sensitivityRows(r: NcaResult, ceilings: NcaCeiling[]): Row[] {
     const without = (k.robustness?.without ?? []).map(
       (w): Row => [
         c(k.x),
-        c(`without case ${w.case}`),
+        c(w.cases ? `without cases ${w.cases.join(' and ')}` : `without case ${w.case}`),
         c(w.n, undefined, 0),
         ...ceilings.flatMap((cl) => [c(effectOf(w, cl)), pCell(w.p?.[cl] ?? null)]),
       ],
@@ -391,20 +398,40 @@ function sensitivityRows(r: NcaResult, ceilings: NcaCeiling[]): Row[] {
 function RobustnessTables({ r, ceilings }: { r: NcaResult; ceilings: NcaCeiling[] }) {
   const outlierColumns = [
     'Condition',
-    'Case',
-    'd without it',
+    r.outlierPairs ? 'Cases' : 'Case',
+    'd without',
     'Change',
     'Change (%)',
-    'Corner point',
-    'Moves scope',
+    'Ceiling outlier',
+    'Scope outlier',
   ];
   const listNote =
-    'NCA’s nca_outliers (one case at a time): corner points of the ceiling and cases that ' +
-    'alone define the scope, whose removal changes the effect size; largest change first. ' +
+    (r.outlierPairs
+      ? 'NCA’s nca_outliers with k = 2: single cases and pairs of cases taken out together'
+      : 'NCA’s nca_outliers (one case at a time)') +
+    ': corner points of the ceiling and cases at the edge of the scope, whose removal changes ' +
+    'the effect size by at least 0.01 %; largest change first. ' +
+    (r.outlierPairs
+      ? 'A pair is named with the case that matters more on its own first' +
+        (r.condensed
+          ? '; condensed (Dul 2027): a pair is hidden when it changes the effect size no more ' +
+            'than 0.01 % beyond the entry above it. '
+          : '. ') +
+        'At most 25 entries. '
+      : '') +
+    'C-LP has no corner points: as NCA, every case counts as a ceiling outlier, and one that ' +
+    'leaves the scope unchanged is listed only when it lies on the line. ' +
     'Cases are row numbers in the data.';
+  const hiddenNote = (cl: NcaCeiling) => {
+    const n = r.conditions.reduce(
+      (sum, k) => sum + (k.robustness?.hidden?.[CEILING_KEY[cl]] ?? 0),
+      0,
+    );
+    return n ? `${n} more ${n === 1 ? 'entry' : 'entries'} not shown.` : undefined;
+  };
   const sensitivityNote =
     'How the effect size and its p-value depend on the ceiling technique and on the most ' +
-    'influential potential outlier of each ceiling (Dul 2026, robustness checks). ' +
+    'influential potential outlier (a case or a pair) of each ceiling (Dul 2026, robustness checks). ' +
     (r.permutations
       ? `p from ${r.permutations} permutations of the remaining cases.`
       : 'No permutation test.');
@@ -429,7 +456,9 @@ function RobustnessTables({ r, ceilings }: { r: NcaResult; ceilings: NcaCeiling[
           file={`nca-outliers-${cl === 'ce_fdh' ? 'ce' : cl === 'cr_fdh' ? 'cr' : 'lp'}`}
           columns={outlierColumns}
           rows={outlierRows(r, (k) => k.robustness?.outliers[CEILING_KEY[cl]] ?? [])}
-          note={i === 0 ? listNote : undefined}
+          note={
+            [i === 0 ? listNote : '', hiddenNote(cl) ?? ''].filter(Boolean).join(' ') || undefined
+          }
         />
       ))}
     </>
@@ -660,6 +689,29 @@ function NcaOptionsForm({
             />{' '}
             Robustness checks: potential outliers and their influence on the effect sizes
           </label>
+          {o.outliers && (
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={o.outlierPairs}
+                  onChange={(e) => set({ ...o, outlierPairs: e.target.checked })}
+                />{' '}
+                Also take out pairs of cases (nca_outliers with k = 2)
+              </label>
+              {o.outlierPairs && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={o.condensed}
+                    onChange={(e) => set({ ...o, condensed: e.target.checked })}
+                  />{' '}
+                  Condensed list: hide pairs that change the effect size no more than the entry
+                  above (Dul 2027)
+                </label>
+              )}
+            </>
+          )}
           <div className="field">
             <label>Ceiling lines</label>
             {NCA_CEILINGS.map((cl) => (
@@ -805,6 +857,8 @@ export const ncaAnalysis: AnalysisType<NcaOptions, NcaResult> = {
     bottleneckY: 'percentage.range',
     steps: '10',
     exclude: '',
+    outlierPairs: false,
+    condensed: true,
   }),
   parseOptions: (raw) => {
     if (!raw || typeof raw !== 'object') return null;
@@ -841,6 +895,8 @@ export const ncaAnalysis: AnalysisType<NcaOptions, NcaResult> = {
       bottleneckY: unit(r.bottleneckY),
       steps: str(r.steps) ?? '10',
       exclude: str(r.exclude) ?? '',
+      outlierPairs: r.outlierPairs === true,
+      condensed: r.condensed !== false,
     };
   },
   Options: NcaOptionsForm,
@@ -885,7 +941,8 @@ export const ncaAnalysis: AnalysisType<NcaOptions, NcaResult> = {
     if (!o.y) return 'not set up yet';
     const source = o.source === 'scores' ? ' (construct scores)' : '';
     const test = o.permutations ? `${o.permutations} permutations` : 'no test';
-    const robust = o.outliers ? ' · robustness checks' : '';
+    const pairs = o.outlierPairs ? ` with pairs${o.condensed ? ' (condensed)' : ''}` : '';
+    const robust = o.outliers ? ` · robustness checks${pairs}` : '';
     // (the ceilings named only when they are not the default CE-FDH and CR-FDH)
     const plain = o.ceilings.join() === 'ce_fdh,cr_fdh';
     const lines = plain ? '' : ` · ${o.ceilings.map((cl) => CEILING_NAME[cl]).join(', ')}`;

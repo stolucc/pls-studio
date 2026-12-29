@@ -133,7 +133,9 @@ it('robustness: potential outliers and effects without them equal the NCA packag
     expect(k.p!.cr_fdh, `${k.x}: p CR-FDH (all)`).toBeCloseTo(effects.all.pcr, 10);
   });
   const script = await ncaScriptR(data, ['Individualism'], 'Innovation performance', 100, true);
-  expect(script).toContain('nca_outliers_one <- function(x, y, r, ceiling, theo = NULL)');
+  expect(script).toContain(
+    'nca_outliers_one <- function(x, y, r, ceiling, theo = NULL, k = 1, condensed = FALSE, top = 25)',
+  );
 }, 900_000);
 
 // scripts/validation/nca_outliers_edge.R (NCA 5): ties at the scope's edge, and tied corner points whose removal
@@ -166,6 +168,83 @@ it('robustness with ties at the edges and corner points that change nothing, as 
     });
   }
 }, 900_000);
+
+// scripts/validation/nca-outliers-pairs.R (NCA 5): nca_outliers' lists for single cases (k = 1) and pairs
+// (k = 2), condensed or not, of the three ceilings, on nca.example and on random continuous data. Where
+// nca_outliers stops with an error (all with a theoretical scope: C-LP always, as it compares the scope
+// flag as NA) the list is not compared.
+const pairsRef = JSON.parse(
+  readFileSync(
+    join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'outliersPairs.json'),
+    'utf8',
+  ),
+);
+it('potential outliers in pairs (k = 2), condensed or not, and single cases of all three ceilings equal nca_outliers', async () => {
+  const runs = [
+    ['k1', { outlierPairs: false }],
+    ['k2', { outlierPairs: true, condensed: false }],
+    ['k2c', { outlierPairs: true, condensed: true }],
+  ] as const;
+  const keys = { ce_fdh: 'ceFdh', cr_fdh: 'crFdh', c_lp: 'cLp' } as const;
+  let compared = 0;
+  let pairsSeen = 0;
+  let failedInNca = 0;
+  for (const set of pairsRef.sets) {
+    const ds = { names: ['X', 'Y'], cols: [Float64Array.from(set.x), Float64Array.from(set.y)] };
+    for (const [run, extra] of runs) {
+      const [k] = (await ncaR(ds, ['X'], 'Y', 0, true, { ...extra, scope: set.scope ?? null }))
+        .conditions;
+      for (const cl of ['ce_fdh', 'cr_fdh', 'c_lp'] as const) {
+        const want = set.lists[cl][run];
+        if (!Array.isArray(want)) {
+          expect(
+            set.scope,
+            `${set.label} ${cl} ${run}: nca_outliers failed without a theoretical scope`,
+          ).toBeTruthy();
+          failedInNca += 1;
+          continue;
+        }
+        const got = k.robustness!.outliers[keys[cl]] ?? [];
+        const tag = `${set.label} ${cl} ${run}`;
+        same(`${tag}: entries`, got.length, want.length);
+        const name = (o: any) => (o.cases ? o.cases.join(' - ') : String(o.case));
+        got.forEach((o, i) => {
+          const w = want[i];
+          // (nca_outliers prints d to 2 decimals and the change to 1; a pair tied with another entry in
+          // its effect may be either)
+          if (name(o) !== w.name) {
+            const size = w.name.includes(' - ') ? 2 : 1;
+            const tied = got.filter(
+              (g) =>
+                (g.cases ? 2 : 1) === size &&
+                g.percent !== null &&
+                w.percent !== null &&
+                Math.abs(g.percent - w.percent) <= 0.05 + 1e-9,
+            );
+            expect(tied.map(name), `${tag} entry ${i + 1}: ${w.name}`).toContain(w.name);
+          }
+          if (w.d === null) expect(o.d, `${tag} ${w.name}: d`).toBeNull();
+          else
+            expect(Math.abs(o.d! - w.d), `${tag} ${w.name}: d`).toBeLessThanOrEqual(0.005 + 1e-9);
+          if (w.percent === null) expect(o.percent, `${tag} ${w.name}: change (%)`).toBeNull();
+          else
+            expect(
+              Math.abs(o.percent! - w.percent),
+              `${tag} ${w.name}: change (%)`,
+            ).toBeLessThanOrEqual(0.05 + 1e-9);
+          same(`${tag} ${w.name}: ceiling outlier`, String(o.ceiling), String(w.ceiling));
+          if (w.scope !== null)
+            same(`${tag} ${w.name}: scope outlier`, String(o.scope), String(w.scope));
+          if (o.cases) pairsSeen += 1;
+        });
+        compared += 1;
+      }
+    }
+  }
+  same('lists compared', compared, 27 * 9 - 22);
+  same('lists nca_outliers could not run (theoretical scope)', failedInNca, 22);
+  expect(pairsSeen).toBeGreaterThan(500);
+}, 2_400_000);
 
 it('a condition or outcome with one value: refused with a plain message (no scope, so no effect size)', async () => {
   // (the NCA package fails here with "replacement has 0 rows"; the app's own
