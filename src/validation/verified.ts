@@ -2505,6 +2505,44 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'chart:box': {
+    verified: [
+      {
+        citation:
+          'Kline (2011), Principles and Practice of SEM (3rd ed.), Figure 3.2 (p. 61): the 64 scores of the printed stem-and-leaf plot (M 12.73, SD 2.51) give the printed box plot with the quartiles at (n + 1)p: 25th and 75th percentiles 11 and 13.75, median 12, the lowest and highest scores not extreme 10 and 17, the outlier 27 (type-6 option added 2026-12-28; the default, Tukey’s hinges, gives the upper edge 13.5)',
+        test: 'src/rengine/kline2011.webr.test.ts',
+      },
+    ],
+    alternatives:
+      'Box edges: Tukey’s hinges (the default, R’s boxplot()), type-7 quartiles (ggplot2) or quartiles at (n + 1)p, type 6 (Minitab, SPSS’s percentiles, Kline 2011).',
+  },
+  nca: {
+    verified: [
+      {
+        citation:
+          'van der Valk, Sumo, Dul & Schroeder (2016), Journal of Purchasing and Supply Management 22, Table 3 (48 buyer-supplier relations, the NCA package’s nca.example2): CE-FDH effect sizes .24, .31 and .32 and CR-FDH accuracies 96%, 92% and 94% for contractual detail, goodwill trust and competence trust, CR-FDH d .19 and .26 for the first two (competence trust .208 for the printed .22: the package data round the scores to two decimals); Dul, van der Laan & Kuik (2020), Organizational Research Methods 23(2), pp. 388–389: goodwill trust d .31 with the permutation p within Monte Carlo error of the printed .0017 (10,000 permutations) (added 2026-12-29)',
+        test: 'src/rengine/vanDerValk2016.webr.test.ts',
+      },
+    ],
+  },
+  influence: {
+    verified: [
+      {
+        citation:
+          'Pek & MacCallum (2011), Multivariate Behavioral Research 46(2), the industrialization and democracy example (Bollen’s 75 countries): Models C and D (χ² 40.170 on 38 df within .01, 53.874 on 40 df), Mahalanobis distances of cases 45, 68, 74 and 14 (21.766, 21.229, 10.868, 15.783; the text swaps 45 and 68, its Figure 6 does not), the case influence on χ² by refits: case 74 largest for Model C (−4.282), case 14 −0.384 there and largest for Model D (+4.741), and Model D’s χ² without case 45, 58.549 (added 2026-12-29)',
+        test: 'src/rengine/pekMacCallum2011.webr.test.ts',
+      },
+    ],
+  },
+  'roc:compare:venkatraman': {
+    verified: [
+      {
+        citation:
+          'Venkatraman & Begg (1996), Biometrika 83(4), Example 4.1 and Table 4 (72 skin lesions, clinical against dermoscopic score, paired): statistic E = 64 exactly, and the permutation P within Monte Carlo error of the printed 0.88 from 1000 permutations (the paper counts permuted statistics above E, pROC those at or above it: 0.884 and 0.903 in 20,000 permutations) (added 2026-12-29)',
+        test: 'src/rengine/venkatraman1996.webr.test.ts',
+      },
+    ],
+  },
   localfit: {
     verified: [
       {

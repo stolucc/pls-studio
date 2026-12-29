@@ -60,14 +60,6 @@ export const PACKAGE_CHECKED: Record<string, VerifiedBy[]> = {
       url: 'https://stat.ethz.ch/R-manual/R-devel/library/graphics/html/hist.html',
     },
   ],
-  'chart:box': [
-    {
-      citation:
-        'R’s ?boxplot examples boxplot(count ~ spray, data = InsectSprays) and boxplot(decrease ~ treatment, data = OrchardSprays): Tukey’s hinges, whiskers and outliers of boxplot.stats exactly, in all 14 groups',
-      test: 'src/analyses/charts.test.tsx',
-      url: 'https://stat.ethz.ch/R-manual/R-devel/library/graphics/html/boxplot.html',
-    },
-  ],
   'chart:bar': [
     {
       citation:

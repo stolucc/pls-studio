@@ -221,8 +221,9 @@ function ChartOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Chart
           options={[
             ['hinges', 'Tukey’s hinges (R’s boxplot())'],
             ['type7', 'Quartiles, type 7 (ggplot2)'],
+            ['type6', 'Quartiles at (n + 1)p, type 6 (Minitab, SPSS percentiles)'],
           ]}
-          hint="Tukey (1977) draws the box from hinge to hinge: the medians of the lower and upper halves of the data, as R’s boxplot() and fivenum(). ggplot2 uses quantile(type = 7). They differ for some sample sizes; the whiskers and outliers follow the box."
+          hint="Tukey (1977) draws the box from hinge to hinge: the medians of the lower and upper halves of the data, as R’s boxplot() and fivenum(). ggplot2 uses quantile(type = 7); Minitab, SPSS’s percentiles and textbooks such as Kline (2011) the quartiles at position (n + 1)p, quantile(type = 6). They differ for some sample sizes; the whiskers and outliers follow the box."
         />
       )}
       {o.kind === 'scatter' && (
@@ -814,7 +815,7 @@ export const chartAnalysis: AnalysisType<ChartOptions, ChartResult> = {
           group: name(raw.group),
           bins: clampNum(raw.bins, 0, 200, 0, true),
           binRule: oneOf(raw.binRule, ['round', 'r'] as const, 'round'),
-          boxQuartiles: oneOf(raw.boxQuartiles, ['hinges', 'type7'] as const, 'hinges'),
+          boxQuartiles: oneOf(raw.boxQuartiles, ['hinges', 'type7', 'type6'] as const, 'hinges'),
           fit: flag(raw.fit),
         }
       : null,

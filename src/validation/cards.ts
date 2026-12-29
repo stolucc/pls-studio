@@ -109,8 +109,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'chart:box': {
     title: 'Box plot (hinges or quartiles, whiskers, outliers)',
-    features: ['analyses/charts::box'],
-    note: 'No published worked example with printed box-plot numbers for data we have (searched 2026-12-28; Tukey 1977 defines the hinges). Checked against R’s documented example instead (?boxplot: InsectSprays and OrchardSprays): Tukey’s hinges, the whiskers and the outliers of boxplot.stats exactly; the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R). Until 2026-12-28 the box ran from type-7 quartile to quartile; it now runs from hinge to hinge by default, as Tukey and R’s boxplot().',
+    features: ['analyses/charts::box', 'rengine/kline2011::Figure 3.2'],
+    note: 'Kline (2011), Figure 3.2: the 64 scores of the stem-and-leaf plot give the printed box with quartiles at (n + 1)p (option added 2026-12-28, R’s type 6). Tukey’s hinges (the default), the whiskers and outliers also against R’s documented example (?boxplot: InsectSprays and OrchardSprays), the type-7 option against quantile(type = 7) on airquality (scripts/validation/charts.R).',
   },
   'chart:bar': {
     title: 'Bar chart (counts per category)',
@@ -118,8 +118,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'Counting needs no published source (searched 2026-12-28: none prints counts for data we have beyond trivial tables). Checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
   },
   influence: {
-    features: ['rengine/screen::case influence'],
-    note: 'Exact (refits) and approximate (influence_stat) case influence against semfindr.',
+    features: ['rengine/screen::case influence', 'rengine/pekMacCallum2011'],
+    note:
+      'Exact (refits) and approximate (influence_stat) case influence against semfindr; the exact approach against Pek & ' +
+      'MacCallum (2011). The approximate approach has no published example.',
   },
   ttest: { features: ['rengine/nistHandbook::two-sample t-test'] },
   'ttest:independent': {
@@ -1237,11 +1239,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:compare:venkatraman': {
     title: 'Comparison by Venkatraman’s permutation test of the whole curves',
-    features: ['rengine/roc::bootstrap test of two partial AUCs'],
+    features: ['rengine/roc::bootstrap test of two partial AUCs', 'rengine/venkatraman1996'],
     note:
-      'Not yet independently verified: equals pROC’s roc.test(method = "venkatraman") with the same seed, paired and unpaired. ' +
-      'Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives 0.012 with 500 permutations and 0.018 ' +
-      'with 2,000.',
+      'Paired: Venkatraman & Begg (1996), Example 4.1, E exact and P within Monte Carlo error. The paper’s P (0.88) counts ' +
+      'only permuted statistics above E; pROC also counts ties with E (0.903), the usual convention. Example 4.2 permutes ' +
+      'raw scores at eleven chosen ranks, which pROC does not offer. Unpaired: equals pROC with the same seed; Venkatraman ' +
+      '(2000) prints no data (a private prostate-therapy set), so no published check yet. Robin et al. (2011) print p = 0.004 for WFNS against S100β; pROC 1.19.1 gives ' +
+      '0.012 with 500 permutations and 0.018 with 2,000.',
   },
   'roc:pauc': {
     title: 'Partial AUC',
@@ -1815,7 +1819,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
-  nca: { examples: ['nca-example'], features: ['rengine/nca'] },
+  nca: { examples: ['nca-example'], features: ['rengine/nca', 'rengine/vanDerValk2016'] },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },
