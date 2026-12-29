@@ -124,6 +124,20 @@ function MetaForm({ options: o, set, ctx, disabled }: OptionsProps<MetaSemOption
           }
         />
       )}
+      <Choice
+        label="Sample sizes"
+        value={o.wishart ? 'wishart' : 'n'}
+        options={[
+          ['n', 'N per study'],
+          ['wishart', 'N − 1 per study (Wishart)'],
+        ]}
+        onChange={(v) => set({ ...o, wishart: v === 'wishart' })}
+        hint={
+          o.wishart
+            ? 'Each study weighted by N − 1, the count of the Wishart likelihood (the unbiased covariance matrix): as metaSEM on the OpenMx of its time gave in Cheung (2015). The total N shown stays the studies’ own.'
+            : 'Each study weighted by its N, as metaSEM does (tssem1 with the N column).'
+        }
+      />
     </fieldset>
   );
 }
@@ -169,7 +183,7 @@ function MetaView({ r }: { r: MetaSemResult }) {
         {rem
           ? `random effects (heterogeneity: ${heterogeneityName(s1.reType)}${s1.acov && s1.acov !== 'weighted' ? `; sampling covariances: ${s1.acov}` : ''})`
           : 'fixed effects'}
-        ; metaSEM {r.engine.version}
+        {s1.wishart ? '; each study weighted by N − 1 (Wishart)' : ''}; metaSEM {r.engine.version}
         {r.engine.openmx ? `, OpenMx ${r.engine.openmx}` : ''}
         {r.engine.desktop ? ` in desktop ${r.engine.desktop}` : ''}.
         {status > 1 ? ` OpenMx status ${status}: the optimisation may not have converged.` : ''}
@@ -221,6 +235,7 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
     method: 'REM',
     reType: 'Diag',
     acov: 'weighted',
+    wishart: false,
   }),
   parseOptions: (raw) =>
     isObj(raw)
@@ -229,6 +244,7 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
           method: oneOf(raw.method, METASEM_METHODS, 'REM'),
           reType: oneOf(raw.reType, ['Diag', 'Symm', 'Zero'] as const, 'Diag'),
           acov: oneOf(raw.acov, METASEM_ACOV, 'weighted'),
+          wishart: raw.wishart === true,
         }
       : null,
   Options: MetaForm,
@@ -265,5 +281,5 @@ export const metaSemAnalysis: AnalysisType<MetaSemOptions, MetaSemResult> = {
   run: async (o, ctx) => (await engine()).metaSemR(ctx.data!, toSpec(ctx.model!), o),
   script: async (o, ctx) => (await engine()).metaSemScriptR(ctx.data!, toSpec(ctx.model!), o),
   summary: (o) =>
-    `${o.method === 'REM' ? `random effects (${o.reType}${o.acov === 'weighted' ? '' : `, acov ${o.acov}`})` : 'fixed effects'} · N in ${o.n || '?'}`,
+    `${o.method === 'REM' ? `random effects (${o.reType}${o.acov === 'weighted' ? '' : `, acov ${o.acov}`})` : 'fixed effects'}${o.wishart ? ' · N − 1 (Wishart)' : ''} · N in ${o.n || '?'}`,
 };

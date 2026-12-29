@@ -2853,6 +2853,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'metasem:FEM': {
+    verified: [
+      {
+        citation:
+          'Cheung (2015), section 7.5, Digman97 by fixed-effects TSSEM with the card’s N − 1 (Wishart) sample sizes: pooled correlations and their SEs to the printed four digits, stage 2 χ² 65.060 for 65.0609, CFI .9802, RMSEA .0583, SRMR .0284 as printed; stage 1 χ² 1499.50 for the printed exact Wishart 1499.734 (current OpenMx sits 0.23 below the exact χ² with N too) (added 2026-12-29)',
+        test: 'src/rengine/cheung.webr.test.ts',
+      },
+    ],
+  },
   'meta:threelevel:fullse': {
     verified: [
       {

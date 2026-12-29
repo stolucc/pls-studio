@@ -1640,7 +1640,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'metasem:FEM': {
     title: 'Fixed-effects TSSEM',
     features: ['rengine/metasem::fixed effects', 'rengine/cheung::Cheung (2015): Digman97'],
-    note: 'Not ticked against Cheung (2015), section 7.5: metaSEM 1.5 itself, called directly, gives pooled correlations up to 2.1e-4 from the printed ones and χ² 0.4–0.6% higher (1505.44 for 1499.73; 65.45 for 65.06), CFI and SRMR as printed. The card equals metaSEM called directly (scripts/validation/metasem.R); the difference is not between metaSEM versions (0.9.6, 1.2.0 and 1.5.0 all give 1505.44). The printed χ² is the Wishart likelihood’s (N − 1 per study): computed by hand, and by lavaan with likelihood = "wishart", it is 1499.735; metaSEM with each N reduced by 1 gives the printed pooled correlations to 4 decimals and stage 2 χ² 65.0601 (printed 65.06), but stage 1 χ² 1499.50.',
+    note: 'Cheung (2015), section 7.5, weighted each study by N − 1, the Wishart likelihood’s count (metaSEM on the OpenMx of its time; current metaSEM weights by N and gives χ² 1505.44 for the printed 1499.73). The card’s “Sample sizes: N − 1 per study (Wishart)” option reproduces the book; RMSEA, its interval and BIC keep the studies’ own N, as the book’s do.',
   },
   semtree: ft('rengine/semtree::grows', 'rengine/semtree::forest'),
   bsem: {},
