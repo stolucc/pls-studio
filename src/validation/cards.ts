@@ -1374,13 +1374,16 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'network:estimator:pcor': {
     title: 'Unregularised partial correlations',
-    features: ['rengine/network::partial correlations'],
-    note: 'bootnet::estimateNetwork(default = "pcor") (scripts/validation/network_modes.R).',
+    features: [
+      'rengine/network::partial correlations',
+      'rengine/edwards2000::partial-correlation network',
+    ],
+    note: 'bootnet::estimateNetwork(default = "pcor") (scripts/validation/network_modes.R); Edwards (2000), section 3.1.6, MIM’s partial correlations of the mathematics marks.',
   },
   'network:estimator:cor': {
     title: 'Correlation network',
-    features: ['rengine/network::correlation network'],
-    note: 'bootnet::estimateNetwork(default = "cor") (scripts/validation/network_modes.R).',
+    features: ['rengine/network::correlation network', 'rengine/edwards2000::correlation network'],
+    note: 'bootnet::estimateNetwork(default = "cor") (scripts/validation/network_modes.R); Edwards (2000), section 3.1.6, MIM’s correlations of the mathematics marks.',
   },
   'network:cor:cor_auto': {
     title: 'cor_auto correlations (polychoric where ordinal)',
@@ -1466,7 +1469,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Bollen–Stine bootstrap of the χ² difference',
     examples: ['bollen-democracy-panel'],
   },
-  epcequiv: ft('rengine/cbDiag::epcEquivFit', 'rengine/cbDiag::other SESOIs'),
+  epcequiv: {
+    features: [
+      'rengine/cbDiag::epcEquivFit',
+      'rengine/cbDiag::other SESOIs',
+      'rengine/saris2009::Table 4',
+    ],
+    note: 'Saris, Satorra & van der Veld (2009), Table 4: MI, EPC, σ, ncp and power. The card’s SESOI for a covariance is a residual correlation (semTools); the paper’s δ is on the covariance scale, so the test sets the SESOI to that δ.',
+  },
   specsearch: ft('rengine/search::every combination', 'rengine/kline2011::specification search'),
   equivalent: ft(
     'rengine/search::six hand-written',

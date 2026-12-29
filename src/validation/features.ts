@@ -1047,6 +1047,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/saris2009': {
+    title:
+      'Saris, Satorra & van der Veld (2009), Table 4: MI, EPC, its standard error, ncp and power for an omitted disturbance correlation',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan', 'semTools'],
+    sources: [
+      {
+        label:
+          'Saris, Satorra & van der Veld (2009), Testing structural equation models or detection of misspecifications?, Structural Equation Modeling 16(4), 561–582',
+        url: 'https://dx.doi.org/10.1080/10705510903203433',
+      },
+    ],
+  },
+  'rengine/edwards2000': {
+    title:
+      'Edwards (2000): the mathematics marks’ correlation and partial-correlation networks from MIM’s printed covariances',
+    method: 'Network',
+    level: 'published',
+    packages: ['qgraph'],
+    sources: [
+      {
+        label:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), Springer, section 3.1.6, pp. 45–47',
+        url: 'https://dx.doi.org/10.1007/978-1-4612-0493-0',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',

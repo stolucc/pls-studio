@@ -2245,6 +2245,33 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  epcequiv: {
+    verified: [
+      {
+        citation:
+          'Saris, Satorra & van der Veld (2009), Structural Equation Modeling 16(4), Table 4: the omitted disturbance correlation of the population model (N = 400, γ22 = .1 to .9): MI on LISREL’s (N − 1)/N scale, EPC .2, σ = EPC/√MI, ncp for δ = .1 and the MI test’s power; the γ22 = .5 row is a slip (MI 4.20 printed, 4.28 computed) (added 2026-12-29)',
+        test: 'src/rengine/saris2009.webr.test.ts',
+      },
+    ],
+  },
+  'network:estimator:pcor': {
+    verified: [
+      {
+        citation:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), section 3.1.6, mathematics marks of 88 students (Mardia, Kent & Bibby 1979): from MIM’s printed covariance matrix, the partial-correlation network equals MIM’s printed partial correlations to three decimals (added 2026-12-29)',
+        test: 'src/rengine/edwards2000.webr.test.ts',
+      },
+    ],
+  },
+  'network:estimator:cor': {
+    verified: [
+      {
+        citation:
+          'Edwards (2000), Introduction to Graphical Modelling (2nd ed.), section 3.1.6, mathematics marks of 88 students (Mardia, Kent & Bibby 1979): from MIM’s printed covariance matrix, the correlation network equals MIM’s printed correlations to three decimals (added 2026-12-29)',
+        test: 'src/rengine/edwards2000.webr.test.ts',
+      },
+    ],
+  },
   'network:input:matrix': {
     verified: [
       {
