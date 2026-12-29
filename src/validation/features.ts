@@ -1264,6 +1264,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/ncaPower': {
+    title:
+      'Dul (2027), “Advanced functions”: NCA’s power analysis (nca_power) after set.seed(123), n = 50, effect size 0.2, slope 1, CE-FDH, power 0.98 as printed; and a grid of sample sizes, effect sizes, slopes and all three ceilings against NCA 5.0.2 and 5.1.0’s nca_power',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): “Advanced functions”, nca_power',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+  },
   'rengine/laiDmacs': {
     title:
       'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',

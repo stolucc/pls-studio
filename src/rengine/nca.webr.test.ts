@@ -416,3 +416,30 @@ it('C-LP, theoretical scope and bottleneck units and steps equal the NCA package
   expect(atCorner).toBeLessThan(compared / 4);
   console.log(`NCA C-LP fixture: ${compared} condition tables, ${atCorner} top-right corner cells`);
 }, 900_000);
+
+// Seven-point data (12 cases) where 19 of the 200 permutations give a CR-FDH
+// effect size equal to the observed 1/12 but computed a few ulps below it. A
+// strict >= drops those ties and reports p = 30/201 = .149; counting them, as
+// a permutation test must, gives 49/201 = .244.
+it('counts permuted effect sizes tied with the observed one', async () => {
+  const csv = [
+    'X,Y',
+    '4,3',
+    '7,3',
+    '2,6',
+    '7,6',
+    '4,4',
+    '7,3',
+    '2,4',
+    '7,6',
+    '6,1',
+    '1,1',
+    '5,4',
+    '2,6',
+  ].join('\n');
+  const ties = parseCsv(csv).dataset;
+  const r = await ncaR(ties, ['X'], 'Y', 200);
+  const c = r.conditions[0];
+  expect(c.crFdh).toBeCloseTo(1 / 12, 12);
+  expect(c.p!.cr_fdh).toBeCloseTo(49 / 201, 12);
+}, 600_000);

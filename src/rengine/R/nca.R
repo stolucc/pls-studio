@@ -97,7 +97,10 @@ PS_NCA_FUNCTIONS <- c(
   "}",
   "# p = (b + 1) / (R + 1), b the permuted effect sizes at least as large as the observed one (Phipson & Smyth 2010,",
   "# as NCA 5 counts it): the observed data are one of the arrangements, so p is never 0 and the test keeps its level.",
-  "nca_p <- function(obs, sims) (sum(!(sims < obs)) + 1) / (length(sims) + 1)",
+  "# A permuted effect equal to the observed one counts. Effect sizes are ratios of areas, so an exact tie can be",
+  "# computed a few ulps below the observed value; NCA's strict >= then drops it and p comes out too small. The",
+  "# 1e-9 tolerance counts those ties (effect sizes lie in [0, 1], far coarser than 1e-9).",
+  "nca_p <- function(obs, sims) (sum(sims >= obs - 1e-9) + 1) / (length(sims) + 1)",
   "# The Y levels of the bottleneck table, as NCA's p_mp_mpy: 'percentage.range', 'percentage.max', 'actual' or",
   "# 'percentile' of Y (all its observed values; the theoretical scope's Y range when one is given); steps: a number",
   "# of equal steps, or two or more levels (in Y's units for 'actual', else percentages), those outside the scope",
@@ -656,6 +659,126 @@ ps_nca_difference <- function(req_json, export = FALSE) {
       r <- env$res[[cl]]
       list(ceiling = cl, d1 = num(r[["d1"]]), d2 = num(r[["d2"]]), difference = num(r[["difference"]]), p = num(r[["p"]]))
     }),
+    warnings = env$.warnings,
+    engine = list(package = "R (as NCA)", version = as.character(getRversion()))
+  ))
+}
+
+# NCA's power analysis (nca_power, Dul 2027): the share of random samples, drawn from a population with a given
+# necessity effect, in which NCA's permutation test rejects the null (p ≤ threshold). The population: X and Y
+# uniform on the unit square under a straight ceiling line Y = a + b X (upper-left empty corner), its intercept
+# set so that the empty zone is the effect size (NCA's p_intercept_1_4). As NCA 5: after set.seed(seed) one offset
+# from 1 … 2²⁴; sample r of batch k (k = 0, 1, …) after set.seed(k · rep + r + offset), each case drawn as NCA's
+# nca_random (Y, then X, again until Y lies below the line); then nca_analysis's permutation test on the unit
+# square: its own offset, permutation i after set.seed(offset + i) (repeats redrawn when there are at most 720),
+# p = (b + 1) / (R + 1), at least 1 / R.
+PS_NCA_POWER_FUNCTIONS <- c(
+  "# The intercept of the ceiling line with slope b whose empty zone in the unit square is the effect size d.",
+  "nca_power_intercept <- function(b, d) {",
+  "  a <- 1 - d - b / 2",
+  "  if (a >= 0 && a + b <= 1) return(a)",
+  "  a <- 1 - sqrt(2 * d * b)",
+  "  if (a >= 0 && a + b >= 1) return(a)",
+  "  a <- 0.5 - d * b",
+  "  if (a < 0 && a + b >= 1) return(a)",
+  "  sqrt(2 * (1 - d) * b) - b",
+  "}",
+  "# A random sample of n cases under the ceiling line (as nca_random with uniform X and Y).",
+  "nca_power_sample <- function(n, a, b) {",
+  "  x <- numeric(n); y <- numeric(n)",
+  "  for (i in seq_len(n)) {",
+  "    repeat {",
+  "      y[i] <- runif(1, 0, 1)",
+  "      x[i] <- runif(1, 0, 1)",
+  "      if (y[i] < min(1, a + b * x[i])) break",
+  "    }",
+  "  }",
+  "  list(x = x, y = y)",
+  "}",
+  "# NCA's permutation p of one ceiling ('ce', 'cr' or 'lp') on the unit square. Permuted effect sizes equal to the",
+  "# observed one count, whatever their last digits.",
+  "nca_power_p <- function(x, y, ceiling, rep) {",
+  "  unit <- c(0, 1, 0, 1)",
+  "  h <- length(x)",
+  "  offset <- sample.int(2^24, 1)",
+  "  samples <- lapply(seq_len(rep), function(i) { set.seed(offset + i); sample(1:h, h, replace = FALSE) })",
+  "  if (rep <= 720) {",
+  "    while (length(unique(samples)) < rep) {",
+  "      set.seed(offset + length(samples))",
+  "      samples[[length(samples) + 1]] <- sample(1:h, h, replace = FALSE)",
+  "    }",
+  "    samples <- unique(samples)",
+  "  }",
+  "  observed <- nca_one(x, y, unit)[[ceiling]]",
+  "  sims <- vapply(samples, function(s) nca_one(x, y[s], unit)[[ceiling]], 0)",
+  "  sims <- sims[!is.na(sims)]",
+  "  max((sum(sims >= observed - 1e-9) + 1) / (length(sims) + 1), 1 / rep)",
+  "}"
+)
+
+#' NCA's power analysis (nca_power): see PS_NCA_POWER_FUNCTIONS.
+ps_nca_power <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  num_list <- function(v, what, ok) {
+    v <- unique(as.numeric(unlist(v)))
+    if (!length(v) || anyNA(v) || !all(ok(v))) stop(what)
+    v
+  }
+  n <- num_list(req$n, "Sample sizes: whole numbers from 3 to 5000.", function(v) v == round(v) & v >= 3 & v <= 5000)
+  effect <- num_list(req$effect, "Effect sizes: larger than 0 and smaller than 1.", function(v) v > 0 & v < 1)
+  slope <- num_list(req$slope %||% 1, "Slopes of the ceiling line: larger than 0 (at most 100).", function(v) v > 0 & v <= 100)
+  ceilings <- intersect(unlist(req$ceilings) %||% "ce_fdh", c("ce_fdh", "cr_fdh", "c_lp"))
+  if (!length(ceilings)) stop("Choose at least one ceiling line.")
+  threshold <- as.numeric(req$threshold %||% 0.05)
+  if (length(threshold) != 1 || is.na(threshold) || threshold <= 0 || threshold >= 1) stop("Invalid threshold p-value.")
+  rep <- as.integer(req$replications %||% 100)
+  if (length(rep) != 1 || is.na(rep) || rep < 1 || rep > 10000) stop("Replications: 1 to 10000.")
+  test_rep <- as.integer(req$permutations %||% 200)
+  if (length(test_rep) != 1 || is.na(test_rep) || test_rep < 1 || test_rep > 10000) stop("Permutations: 1 to 10000.")
+  batches <- length(ceilings) * length(n) * length(effect) * length(slope)
+  if (as.numeric(batches) * rep * test_rep * max(n) > 5e9) {
+    stop("Too much work for one run: fewer sample sizes, effect sizes, replications or permutations.")
+  }
+  seed <- req$seed
+  if (!is.null(seed)) {
+    seed <- as.integer(seed)
+    if (is.na(seed)) stop("Invalid seed.")
+  }
+  vec <- function(v) sprintf("c(%s)", paste(format(v, digits = 15), collapse = ", "))
+  body <- c(
+    PS_NCA_FUNCTIONS,
+    PS_NCA_POWER_FUNCTIONS,
+    if (!is.null(seed)) sprintf("set.seed(%d)", seed),
+    "offset <- sample.int(2^24, 1)",
+    sprintf("rep <- %d; test_rep <- %d; threshold <- %s", rep, test_rep, format(threshold, digits = 15)),
+    "rows <- list(); batch <- 0",
+    sprintf("for (ceiling in c(%s)) for (n in %s) for (d in %s) for (b in %s) {",
+      paste(sprintf("\"%s\"", ceilings), collapse = ", "), vec(n), vec(effect), vec(slope)),
+    "  a <- nca_power_intercept(b, d)",
+    "  cl <- c(ce_fdh = \"ce\", cr_fdh = \"cr\", c_lp = \"lp\")[[ceiling]]",
+    "  significant <- vapply(seq_len(rep), function(r) {",
+    "    set.seed(batch * rep + r + offset)",
+    "    s <- nca_power_sample(n, a, b)",
+    "    nca_power_p(s$x, s$y, cl, test_rep) <= threshold",
+    "  }, TRUE)",
+    "  rows[[length(rows) + 1]] <- data.frame(n = n, effect = d, slope = b, intercept = a, ceiling = ceiling, power = mean(significant))",
+    "  batch <- batch + 1",
+    "}",
+    "power <- do.call(rbind, rows)"
+  )
+  inputs <- list()
+  if (export) {
+    title <- "NCA power analysis (as NCA's nca_power)"
+    return(ps_script(title, "stats", inputs, body, "power"))
+  }
+  env <- ps_run(body, inputs)
+  pw <- env$power
+  ps_json(list(
+    replications = rep,
+    permutations = test_rep,
+    threshold = threshold,
+    seed = seed,
+    rows = lapply(seq_len(nrow(pw)), function(i) as.list(pw[i, ])),
     warnings = env$.warnings,
     engine = list(package = "R (as NCA)", version = as.character(getRversion()))
   ))

@@ -2633,6 +2633,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  ncapower: {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_power after set.seed(123), n = 50, effect size 0.2, slope 1, CE-FDH, power 0.98 (added 2026-12-29)',
+        test: 'src/rengine/ncaPower.webr.test.ts',
+      },
+    ],
+  },
   'nca:outliers:pairs': {
     verified: [
       {

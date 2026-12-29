@@ -1885,6 +1885,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Two measurements of the same cases (paired test)',
     features: ['rengine/ncaDifference::the book’s paired test'],
   },
+  ncapower: {
+    examples: ['nca-power-book'],
+    features: [
+      'rengine/ncaPower::the book’s power analysis',
+      'rengine/ncaPower::sample sizes 20 and 40',
+    ],
+    note: 'As NCA 5’s nca_power: the same simulated samples and permutations after set.seed() (identical in NCA 5.0.2 and 5.1.0). Power is the share of replications with p below the threshold; the card’s permutation test counts permuted effect sizes tied with the observed one, which NCA’s floating-point comparison sometimes misses (seen for C-LP at n 20, effect 0.1: power .300 instead of .333).',
+  },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },

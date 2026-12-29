@@ -342,7 +342,8 @@ export type CardPanelKind =
   | 'psem'
   | 'meta'
   | 'roc'
-  | 'ncadiff';
+  | 'ncadiff'
+  | 'ncapower';
 
 /** A message an example is expected to raise (see PackageExample.expectedMessages). */
 export interface ExpectedMessage {
@@ -2522,6 +2523,38 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       permutations: 1000,
       seed: 123,
       seeds: 'nca5.0',
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'nca-power-book',
+    package: 'NCA',
+    title: 'How likely is NCA to detect a necessary condition with 50 cases?',
+    source: 'NCA, ?nca_power; Dul (2027), “Advanced functions”',
+    links: [
+      { label: '?nca_power', url: 'https://rdrr.io/cran/NCA/man/nca_power.html' },
+      {
+        label: 'Dul (2027)',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+    description:
+      'The power analysis in Dul (2027): 100 simulated samples of 50 cases, each drawn from a population in which X is necessary for Y with effect size 0.2 (a straight ceiling with slope 1 on the unit square), each tested with 200 permutations (CE-FDH, threshold .05), after set.seed(123). Power is the share of samples in which the test finds the condition. No data are needed: nca.example2 is only loaded as the project’s dataset. NCA cannot run in the browser: nca_power is rewritten in R here and checked against NCA 5.0.2 and 5.1.0. Opens its card on the Analyses tab.',
+    shows:
+      'Power 0.98, the value the book prints: with 50 cases, an effect size of 0.2 is found in 98 of 100 samples. Enter several sample sizes or effect sizes, separated by commas, to see how power changes.',
+    data: { package: 'NCA', name: 'nca.example2', file: 'examples/nca/nca_example2.csv' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'ncapower',
+      n: '50',
+      effect: '0.2',
+      slope: '1',
+      ceilings: ['ce_fdh'],
+      threshold: 0.05,
+      replications: 100,
+      permutations: 200,
+      seed: 123,
     },
     settings: CB('ML'),
   },
