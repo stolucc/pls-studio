@@ -2272,6 +2272,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'network:cor:cor': {
+    verified: [
+      {
+        citation:
+          'Epskamp (2017), Network Psychometrics (dissertation, University of Amsterdam), section 2.5, p. 25: the unregularised partial-correlation network of psych’s bfi items (2,800 people) from Pearson correlations with pairwise deletion has 125 of 300 edges with absolute weight at or above 0.05, as printed (listwise deletion would give 118) (added 2026-12-29)',
+        test: 'src/rengine/epskamp2017.webr.test.ts',
+      },
+    ],
+  },
   'network:estimator:cor': {
     verified: [
       {

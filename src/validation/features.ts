@@ -1089,6 +1089,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/epskamp2017': {
+    title:
+      'Epskamp (2017): the BFI partial-correlation network on Pearson correlations, 125 of 300 edges at or above 0.05',
+    method: 'Network',
+    level: 'published',
+    packages: ['bootnet', 'psych'],
+    sources: [
+      {
+        label:
+          'Epskamp (2017), Network Psychometrics, doctoral dissertation, University of Amsterdam, section 2.5, p. 25 (Fig. 2.6)',
+        url: 'https://hdl.handle.net/11245.1/a76273c6-6abc-4cc7-a2e9-3b5f1ae3c29e',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',

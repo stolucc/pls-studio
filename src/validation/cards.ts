@@ -1389,7 +1389,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'cor_auto correlations (polychoric where ordinal)',
     features: ['rengine/network::EBICglasso'],
   },
-  'network:cor:cor': { title: 'Pearson correlations', features: ['rengine/network::EBICglasso'] },
+  'network:cor:cor': {
+    title: 'Pearson correlations',
+    features: ['rengine/network::EBICglasso', 'rengine/epskamp2017'],
+  },
   'network:cor:spearman': {
     title: 'Spearman correlations',
     features: ['rengine/network::Spearman'],
