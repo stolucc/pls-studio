@@ -2561,6 +2561,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'nca:ceiling:clp': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): the final model, C-LP without Japan, n 27, scope 15563.6 (X 18–91, Y 1.2–214.4), ceiling zone 5094.910, d .327, slope 2.907, intercept −10.020, fit 59.4%, p .034 (p-accuracy .004); with Risk taking, d .33 and .33, p .034 and .003; also every C-LP effect size, line and bottleneck table of the NCA package on its two examples (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:scope:theoretical': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example), section 9.12.2: the scope robustness check with the theoretical scope 6–91 × 0–258, C-LP d .49, p .031 (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:bottleneck:units': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example), section 9.11: the C-LP bottleneck table in percentages of the range, in actual values (10 steps and Y = 1.2, 10, …, 210, 214.4), at Y percentiles 0 and 90, with X in percentiles and the cases below it, for one and two conditions, and at Y percentiles 85, 90, 95 with Japan (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
+  'nca:exclude': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), chapter 9, the illustrative example (nca.example): the final model with Japan (row 14) left out, as nca.example[-14, ] (added 2026-12-29)',
+        test: 'src/rengine/dul2027.webr.test.ts',
+      },
+    ],
+  },
   influence: {
     verified: [
       {

@@ -1829,7 +1829,37 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/cattaneo2010::reproduces the ATE and the ATET'],
     note: 'Checked with the probit propensity score Stata uses; the logit default shares the same code path (WeightIt’s link argument).',
   },
-  nca: { examples: ['nca-example'], features: ['rengine/nca', 'rengine/vanDerValk2016'] },
+  nca: {
+    examples: ['nca-example'],
+    features: ['rengine/nca', 'rengine/vanDerValk2016', 'rengine/dul2027'],
+  },
+  'nca:ceiling:clp': {
+    title: 'C-LP ceiling line',
+    features: [
+      'rengine/dul2027::the final model',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+    note: 'The straight line on or above the CE-FDH corner points with the smallest sum of heights over them (NCA solves it with lpSolve, which does not run in the browser; the card takes the upper-hull edge above the corner points’ mean X, the same optimum). Where that mean falls exactly on a hull corner every line through it is optimal and lpSolve’s pick can differ (1 in 1500 random datasets); at Y’s maximum a line through the top-right corner point needs X max, where lpSolve’s line can land a rounding error beyond and NCA prints NA.',
+  },
+  'nca:scope:theoretical': {
+    title: 'Theoretical scope',
+    features: [
+      'rengine/dul2027::the robustness checks',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+  },
+  'nca:bottleneck:units': {
+    title:
+      'Bottleneck table in percentages of range or maximum, actual values or percentiles, with chosen steps',
+    features: [
+      'rengine/dul2027::its bottleneck table',
+      'rengine/nca::C-LP, theoretical scope and bottleneck units',
+    ],
+  },
+  'nca:exclude': {
+    title: 'Leaving out chosen cases',
+    features: ['rengine/dul2027::the final model'],
+  },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },

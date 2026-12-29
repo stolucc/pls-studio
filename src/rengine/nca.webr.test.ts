@@ -133,7 +133,7 @@ it('robustness: potential outliers and effects without them equal the NCA packag
     expect(k.p!.cr_fdh, `${k.x}: p CR-FDH (all)`).toBeCloseTo(effects.all.pcr, 10);
   });
   const script = await ncaScriptR(data, ['Individualism'], 'Innovation performance', 100, true);
-  expect(script).toContain('nca_outliers_one <- function(x, y, r, ceiling)');
+  expect(script).toContain('nca_outliers_one <- function(x, y, r, ceiling, theo = NULL)');
 }, 900_000);
 
 // scripts/validation/nca_outliers_edge.R (NCA 5): ties at the scope's edge, and tied corner points whose removal
@@ -247,4 +247,93 @@ it('runs as an analysis card: same result, saved with the project, stale when th
     s().dataInfo!,
   );
   expect(cardStatus(card, currentCtx(), false, true).state).toBe('stale');
+}, 900_000);
+
+// The C-LP ceiling, the theoretical scope and the bottleneck table's units and steps against the NCA package
+// (scripts/validation/nca-clp.R, NCA 5.0.2): its two examples, with and without a theoretical scope, every pair of
+// X and Y units with 10 steps and with chosen levels; nca.example also without Japan (row 14, left out by the card).
+it('C-LP, theoretical scope and bottleneck units and steps equal the NCA package', async () => {
+  const clp = JSON.parse(
+    readFileSync(join(__dirname, '..', 'engine', '__fixtures__', 'nca', 'clp.json'), 'utf8'),
+  );
+  const sets: Record<string, typeof data> = {
+    'nca.example': data,
+    'nca.example2': parseCsv(
+      readFileSync(
+        join(__dirname, '..', '..', 'public', 'examples', 'nca', 'nca_example2.csv'),
+        'utf8',
+      ),
+    ).dataset,
+  };
+  const close = (a: number | null | undefined, b: number | null) =>
+    b === null
+      ? a === null || a === undefined || Number.isNaN(a)
+      : Math.abs((a ?? NaN) - b) <= 1e-9;
+  let compared = 0;
+  let atCorner = 0;
+  for (const run of clp.runs) {
+    const d = sets[run.data.replace(' without Japan', '')];
+    const xs = run.conditions.map((k: any) => k.x);
+    const y = run.outcome;
+    const r = await ncaR(d, xs, y, 0, false, {
+      scope: run.scope ?? null,
+      bottleneckX: run.bottleneckX,
+      bottleneckY: run.bottleneckY,
+      steps: run.steps,
+      exclude: [run.exclude].flat(),
+    });
+    const tag = `${run.data}, scope ${run.scope ?? 'empirical'}, X ${run.bottleneckX}, Y ${run.bottleneckY}, steps ${run.steps}`;
+    expect(
+      r.conditions[0].bottleneck.map((b) => b.y),
+      `${tag}: Y levels`,
+    ).toHaveLength(run.y.length);
+    r.conditions[0].bottleneck.forEach((b, i) =>
+      expect(Math.abs(b.y - run.y[i]), `${tag}: Y level ${i + 1}`).toBeLessThan(0.006),
+    );
+    run.conditions.forEach((k: any, j: number) => {
+      const o = r.conditions[j];
+      expect(close(o.ceFdh, k.ce), `${tag}: ${k.x} CE-FDH d`).toBe(true);
+      expect(close(o.crFdh, k.cr), `${tag}: ${k.x} CR-FDH d`).toBe(true);
+      expect(close(o.cLp, k.lp), `${tag}: ${k.x} C-LP d`).toBe(true);
+      expect(close(o.lpSlope, k.lpSlope), `${tag}: ${k.x} C-LP slope`).toBe(true);
+      expect(close(o.lpIntercept, k.lpIntercept), `${tag}: ${k.x} C-LP intercept`).toBe(true);
+      for (const [cl, key] of [
+        ['ce_fdh', 'ceFdh'],
+        ['cr_fdh', 'crFdh'],
+        ['c_lp', 'cLp'],
+      ] as const) {
+        const got = o.bottleneck.map((b) => bottleneckText(b[key], r.bottleneckX));
+        const want = [...k.bottleneck[cl]];
+        // A straight ceiling through the top-right corner point needs X at its maximum for Y at its maximum:
+        // NCA's lpSolve line lands a rounding error beyond the scope there and prints NA (not reachable), the
+        // card's exact line lands on it (reachable at X max). Only that cell may differ, only that way.
+        want.forEach((w, i) => {
+          if (w === got[i] || w !== 'NA' || cl === 'ce_fdh' || i !== want.length - 1) return;
+          const cell = o.bottleneck[i][key];
+          const [x0, x1] = o.scope;
+          const xs2 = o.points.x;
+          const atMax: Record<string, number> = {
+            'percentage.range': 100,
+            'percentage.max': (100 * x1) / x1,
+            actual: x1,
+            percentile: (100 * xs2.filter((v) => v < x1 - 1e-10).length) / xs2.length,
+          };
+          if (
+            typeof cell === 'number' &&
+            Math.abs(cell - atMax[r.bottleneckX!]) < 1e-6 &&
+            x1 > x0
+          ) {
+            want[i] = got[i];
+            atCorner += 1;
+          }
+        });
+        same(`${tag}: ${k.x} ${cl} bottleneck`, got.join(' '), want.join(' '));
+      }
+      compared += 1;
+    });
+  }
+  expect(compared).toBeGreaterThan(400);
+  // (the corner cells: few, and only where a ceiling meets the top-right corner)
+  expect(atCorner).toBeLessThan(compared / 4);
+  console.log(`NCA C-LP fixture: ${compared} condition tables, ${atCorner} top-right corner cells`);
 }, 900_000);

@@ -1236,6 +1236,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/dul2027': {
+    title:
+      'Dul (2027), chapter 9: the illustrative example of necessary condition analysis (individualism and risk taking for innovation performance, the NCA package’s nca.example): the C-LP final model without Japan, its bottleneck tables in several units, two conditions, and the robustness checks (theoretical scope, Japan included again)',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): chapter 9',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+  },
   'rengine/laiDmacs': {
     title:
       'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',

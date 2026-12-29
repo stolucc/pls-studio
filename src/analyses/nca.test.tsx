@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../model/project';
 import type { NcaResult } from '../rengine/nca';
-import { ncaAnalysis as t, NcaView } from './nca';
+import { ncaAnalysis as t, ncaExtra, NcaView, numberList, parseExclude, parseSteps } from './nca';
 import type { AnalysisCtx } from './types';
 
 const data = {
@@ -17,13 +17,29 @@ const ctx = (over: Partial<AnalysisCtx> = {}): AnalysisCtx => ({
   projectName: 'p',
   ...over,
 });
-const o = { source: 'data' as const, x: ['x'], y: 'y', permutations: 100, outliers: false };
+// (the card's settings beyond the variables: as new cards get them)
+const NEW = {
+  ceilings: ['ce_fdh', 'cr_fdh'] as ('ce_fdh' | 'cr_fdh' | 'c_lp')[],
+  scope: null,
+  bottleneckX: 'percentage.range' as const,
+  bottleneckY: 'percentage.range' as const,
+  steps: '10',
+  exclude: '',
+};
+const o = {
+  source: 'data' as const,
+  x: ['x'],
+  y: 'y',
+  permutations: 100,
+  outliers: false,
+  ...NEW,
+};
 
 describe('NCA card', () => {
   it('validates options from files', () => {
     expect(t.parseOptions(null)).toBeNull();
     expect(t.parseOptions({ source: 'evil', x: ['a', 'a', 3], y: 'b', permutations: 1e9 })).toEqual(
-      { source: 'data', x: ['a'], y: 'b', permutations: 20000, outliers: false },
+      { source: 'data', x: ['a'], y: 'b', permutations: 20000, outliers: false, ...NEW },
     );
     expect(t.parseOptions({ source: 'scores', x: 'no', y: 4, outliers: 'yes' })).toEqual({
       source: 'scores',
@@ -31,8 +47,35 @@ describe('NCA card', () => {
       y: '',
       permutations: 1000,
       outliers: false,
+      ...NEW,
     });
     expect(t.parseOptions({ ...o, outliers: true })?.outliers).toBe(true);
+    // The ceilings, scope, bottleneck units and steps and rows left out: bounded; anything else their defaults.
+    expect(
+      t.parseOptions({
+        ...o,
+        ceilings: ['c_lp', 'evil', 'ce_fdh'],
+        scope: [6, 91, 0, 258],
+        bottleneckX: 'actual',
+        bottleneckY: 'percentile',
+        steps: '0, 90',
+        exclude: '14',
+      }),
+    ).toMatchObject({
+      ceilings: ['ce_fdh', 'c_lp'],
+      scope: [6, 91, 0, 258],
+      bottleneckX: 'actual',
+      bottleneckY: 'percentile',
+      steps: '0, 90',
+      exclude: '14',
+    });
+    expect(
+      t.parseOptions({ ...o, ceilings: [], scope: [1, 2, 'x', 4], bottleneckX: 'evil' }),
+    ).toMatchObject({
+      ceilings: ['ce_fdh', 'cr_fdh'],
+      scope: null,
+      bottleneckX: 'percentage.range',
+    });
     expect(t.defaults(ctx()).outliers).toBe(true);
   });
 
@@ -42,6 +85,12 @@ describe('NCA card', () => {
     expect(t.blocked({ ...o, x: [] }, ctx())).toBe('Choose at least one condition (X).');
     expect(t.blocked({ ...o, x: ['q'] }, ctx())).toBe('Not in the data: q.');
     expect(t.blocked(o, ctx({ data: null }))).toContain('needs raw data');
+    expect(t.blocked({ ...o, ceilings: [] }, ctx())).toBe('Choose at least one ceiling line.');
+    expect(t.blocked({ ...o, scope: [5, 1, 0, 1] }, ctx())).toMatch(/X min < X max/);
+    expect(t.blocked({ ...o, steps: '2.5' }, ctx())).toMatch(/Bottleneck steps/);
+    expect(t.blocked({ ...o, steps: '0, x' }, ctx())).toMatch(/Bottleneck steps/);
+    expect(t.blocked({ ...o, exclude: '0' }, ctx())).toMatch(/Rows to leave out/);
+    expect(t.blocked({ ...o, steps: '0, 90', exclude: '3, 1' }, ctx())).toBeNull();
     expect(
       t.blocked(
         o,
@@ -142,5 +191,97 @@ describe('NCA card', () => {
     expect(html).toContain('60.0%');
     expect(html).toContain('∞');
     expect(html).toContain('Potential outliers (CR-FDH)');
+  });
+
+  it('reads steps and rows typed, and sends them with the scope and units to R', () => {
+    expect(numberList('0, 90;  100')).toEqual([0, 90, 100]);
+    expect(numberList('1, x')).toBeNull();
+    expect(parseSteps('10')).toBe(10);
+    expect(parseSteps('0 90')).toEqual([0, 90]);
+    expect(parseSteps('0')).toBeNull();
+    expect(parseExclude('14, 9, 14')).toEqual([14, 9]);
+    expect(parseExclude('')).toEqual([]);
+    expect(
+      ncaExtra({
+        ...o,
+        scope: [6, 91, 0, 258],
+        bottleneckX: 'percentile',
+        bottleneckY: 'actual',
+        steps: '1.2, 10, 214.4',
+        exclude: '14',
+      }),
+    ).toEqual({
+      scope: [6, 91, 0, 258],
+      bottleneckX: 'percentile',
+      bottleneckY: 'actual',
+      steps: [1.2, 10, 214.4],
+      exclude: [14],
+    });
+    expect(t.summary!({ ...o, ceilings: ['c_lp'], scope: [0, 1, 0, 1], exclude: '14' })).toMatch(
+      /C-LP · 100 permutations · theoretical scope · without rows 14/,
+    );
+  });
+
+  it('shows the C-LP ceiling, its line, and bottlenecks in the units chosen', () => {
+    const k = {
+      x: 'x',
+      n: 27,
+      scope: [18, 91, 1.2, 214.4] as [number, number, number, number],
+      ceFdh: 0.42,
+      crFdh: 0.31,
+      cLp: 0.327,
+      intercept: 1,
+      slope: 2,
+      lpIntercept: -10.02,
+      lpSlope: 2.907,
+      accuracy: 96,
+      p: { ce_fdh: 0.01, cr_fdh: 0.02, c_lp: 0.034 },
+      peers: { x: [18, 40, 91], y: [10, 100, 214.4] },
+      points: { x: [18, 40, 91], y: [10, 100, 214.4] },
+      bottleneck: [
+        {
+          y: 1.2,
+          ceFdh: 'NN' as const,
+          crFdh: 'NN' as const,
+          cLp: 'NN' as const,
+          cases: { c_lp: 0 },
+        },
+        { y: 43.84, ceFdh: 7.4, crFdh: 3, cLp: 3.7, cases: { c_lp: 1 } },
+        { y: 214.4, ceFdh: 'NA' as const, crFdh: 'NA' as const, cLp: 74.1, cases: { c_lp: 20 } },
+      ],
+    };
+    const r: NcaResult = {
+      y: 'y',
+      permutations: 10000,
+      warnings: [],
+      engine: { package: 'R', version: '4' },
+      bottleneckX: 'percentile',
+      bottleneckY: 'actual',
+      theoretical: true,
+      excluded: [14],
+      conditions: [k],
+    };
+    const html = renderToStaticMarkup(<NcaView r={r} ceilings={['c_lp']} />);
+    expect(html).toContain('d (C-LP)');
+    expect(html).not.toContain('d (CE-FDH)');
+    expect(html).toContain('Bottleneck table (C-LP)');
+    expect(html).not.toContain('Bottleneck table (CR-FDH)');
+    expect(html).toContain('y (actual values)');
+    expect(html).toContain('x needed (percentiles)');
+    expect(html).toContain('>43.84<');
+    expect(html).toContain('>3.7 (1)<');
+    expect(html).toContain('>NN (0)<');
+    expect(html).toContain('Slope (C-LP)');
+    expect(html).toContain('>C-LP ceiling</text>');
+    expect(html).toContain('Rows left out: 14.');
+    expect(html).toContain('Theoretical scope');
+    // A result from before C-LP shows CE-FDH and CR-FDH even if C-LP is chosen now.
+    const old = renderToStaticMarkup(
+      <NcaView
+        r={{ ...r, conditions: [{ ...k, cLp: undefined }] }}
+        ceilings={['c_lp', 'ce_fdh']}
+      />,
+    );
+    expect(old).not.toContain('C-LP)');
   });
 });
