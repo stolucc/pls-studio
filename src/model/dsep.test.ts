@@ -100,3 +100,53 @@ describe('the basis set of a path model', () => {
     expect(dsepProblem(exo)).toBeNull();
   });
 });
+
+// Shipley (2009), Ecology 90(2), 363-368, https://dx.doi.org/10.1890/08-1034.1: the basis sets printed in Tables 2
+// and 3 for his Fig. 3 (X1 latitude -> X2 degree days -> X3 date of bud burst -> X4 growth -> X5 survival) and the
+// incorrect Fig. 4 (degree days, not bud burst, causes growth). Each claim is "X, Y independent given the parents of
+// both", the set this file builds.
+describe('the basis sets of Shipley (2009), Tables 2 and 3', () => {
+  const names = ['lat', 'DD', 'Date', 'Growth', 'Live'];
+
+  it('Table 2 (Fig. 3, the correct model): all six claims and their conditioning sets', () => {
+    const fig3 = model(names, [
+      ['lat', 'DD'],
+      ['DD', 'Date'],
+      ['Date', 'Growth'],
+      ['Growth', 'Live'],
+    ]);
+    expect(dsepProblem(fig3)).toBeNull();
+    expect(basisSet(fig3)).toEqual([
+      { x: 'lat', y: 'Date', given: ['DD'] }, // (X1, X3) | {X2}
+      { x: 'lat', y: 'Growth', given: ['Date'] }, // (X1, X4) | {X3}
+      { x: 'lat', y: 'Live', given: ['Growth'] }, // (X1, X5) | {X4}
+      { x: 'DD', y: 'Growth', given: ['lat', 'Date'] }, // (X2, X4) | {X1, X3}
+      { x: 'DD', y: 'Live', given: ['lat', 'Growth'] }, // (X2, X5) | {X1, X4}
+      { x: 'Date', y: 'Live', given: ['DD', 'Growth'] }, // (X3, X5) | {X2, X4}
+    ]);
+  });
+
+  it('Table 3 (Fig. 4, the incorrect model): its five claims, and the sixth the table leaves out', () => {
+    const fig4 = model(names, [
+      ['lat', 'DD'],
+      ['DD', 'Date'],
+      ['DD', 'Growth'],
+      ['Growth', 'Live'],
+    ]);
+    const claims = basisSet(fig4);
+    // the five claims Table 3 prints
+    expect(claims).toEqual(
+      expect.arrayContaining([
+        { x: 'lat', y: 'Date', given: ['DD'] }, // (X1, X3) | {X2}
+        { x: 'lat', y: 'Growth', given: ['DD'] }, // (X1, X4) | {X2}
+        { x: 'lat', y: 'Live', given: ['Growth'] }, // (X1, X5) | {X4}
+        { x: 'Date', y: 'Growth', given: ['DD'] }, // (X3, X4) | {X2}
+        { x: 'DD', y: 'Live', given: ['lat', 'Growth'] }, // (X2, X5) | {X1, X4}
+      ]),
+    );
+    // Fig. 4 has no arrow between bud burst and survival either, so (X3, X5) | {X2, X4} is a sixth claim: the
+    // text's 12 degrees of freedom for C (2k) count six claims, though the table prints five
+    expect(claims).toHaveLength(6);
+    expect(claims).toContainEqual({ x: 'Date', y: 'Live', given: ['DD', 'Growth'] });
+  });
+});

@@ -1450,7 +1450,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   ),
   dsep: {
     examples: ['bollen-union-dsep'],
-    note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',
+    note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R). The basis set alone also equals the ones Shipley (2009) prints in Tables 2 and 3 (model/dsep.test.ts; his Table 3 leaves out a sixth claim). Not ticked: no published example prints the single-level tests with data or a covariance matrix to rerun them on (Shipley 2016, Tables 3.3–3.5, prints the p values but not the data).',
   },
   cbdiscriminant: {
     features: ['rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'],
