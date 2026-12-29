@@ -2597,6 +2597,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  ncadiff: {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the contrast, independent and paired tests (effect sizes, difference, p) (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:contrast': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the contrast test of goodwill and competence trust (normalised): 0.31, 0.32, difference 0.01, p .128 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:independent': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the independent test of rows 1–24 and 25–48: 0.27, 0.37, difference 0.10, p .331 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
+  'ncadiff:paired': {
+    verified: [
+      {
+        citation:
+          'Dul (2027), Necessary Condition Analysis (NCA): Principles and Application (Chapman & Hall/CRC; online version 2.0.1), “Advanced functions”: nca_difference on nca.example2 after set.seed(123), the paired test with the simulated second measurement: 0.34, 0.33, difference −0.01, p .887 (added 2026-12-29)',
+        test: 'src/rengine/ncaDifference.webr.test.ts',
+      },
+    ],
+  },
   'nca:outliers:pairs': {
     verified: [
       {

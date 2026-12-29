@@ -1250,6 +1250,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/ncaDifference': {
+    title:
+      'Dul (2027), “Advanced functions”: NCA’s difference test of two effect sizes on nca.example2 (48 buyer-supplier relations), the contrast (goodwill vs competence trust, normalised), independent (rows 1–24 vs 25–48) and paired (the book’s simulated second measurement) tests after set.seed(123), as printed (NCA 5.0); and all three ceilings against NCA 5.0.2 and 5.1.0’s nca_difference',
+    method: 'Set-theoretic methods',
+    level: 'published',
+    packages: ['NCA'],
+    sources: [
+      {
+        label:
+          'Dul, J. (2027). Necessary Condition Analysis (NCA): Principles and Application. Chapman & Hall/CRC (online version 2.0.1): “Advanced functions”, nca_difference',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+  },
   'rengine/laiDmacs': {
     title:
       'Lai’s pinsearch vignette on dMACS: the partial strict-invariance model of Holzinger & Swineford by school (x3 and x7 intercepts free), its chi-square and both items’ dMACS, converted from pinsearch’s pooled SD (divisor N) to Nye & Drasgow’s (N − 2)',

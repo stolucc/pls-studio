@@ -18,6 +18,7 @@ import { IRT_MODELS, LCA_AUX_METHODS, LCA_KINDS } from '../analyses/items';
 import { PSEM_MODES } from '../analyses/psem';
 import { META_MODES } from '../analyses/meta';
 import { NCA_MODES } from '../analyses/nca';
+import { NCA_DIFFERENCE_TYPES } from '../rengine/ncaDifference';
 import { ROC_MODES } from '../analyses/roc';
 import { TEST_IDS as PWR_TEST_IDS } from '../analyses/stdPower';
 import { PCOR_METHODS } from '../rengine/pcor';
@@ -127,6 +128,7 @@ const CARD_MODES: Record<string, readonly string[]> = {
   meta: META_MODES,
   roc: ROC_MODES,
   nca: NCA_MODES,
+  ncadiff: NCA_DIFFERENCE_TYPES,
   qca: QCA_MODES,
   bsem: BSEM_ENGINES,
   endo: [...ENDO_METHODS, 'copula:ml', 'copula:legacy'],

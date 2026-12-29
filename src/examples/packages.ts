@@ -341,7 +341,8 @@ export type CardPanelKind =
   | 'apim'
   | 'psem'
   | 'meta'
-  | 'roc';
+  | 'roc'
+  | 'ncadiff';
 
 /** A message an example is expected to raise (see PackageExample.expectedMessages). */
 export interface ExpectedMessage {
@@ -2487,6 +2488,40 @@ export const PACKAGE_EXAMPLES: PackageExample[] = [
       x: ['Individualism', 'Risk taking'],
       y: 'Innovation performance',
       permutations: 0,
+    },
+    settings: CB('ML'),
+  },
+  {
+    id: 'nca-difference-contrast',
+    package: 'NCA',
+    title: 'Is goodwill or competence trust more necessary for innovation?',
+    source: 'NCA, ?nca_difference; Dul (2027), “Advanced functions” (nca.example2)',
+    links: [
+      { label: '?nca_difference', url: 'https://rdrr.io/cran/NCA/man/nca_difference.html' },
+      { label: '?nca.example2', url: 'https://rdrr.io/cran/NCA/man/nca.example2.html' },
+      {
+        label: 'Dul (2027)',
+        url: 'https://www.routledge.com/Necessary-Condition-Analysis-NCA-Principles-and-Application/Dul/p/book/9781032554471',
+      },
+    ],
+    description:
+      'Two conditions for the innovation of 48 buyer-supplier relations: is the CE-FDH effect size of competence trust larger than that of goodwill trust? As the contrast test in Dul (2027): the data min-max normalised to 0–1, so both conditions share the unit square as their scope, then 1000 permutations that swap the two conditions within cases at random, after set.seed(123), drawn as NCA 5.0 (the version of the book’s output; choose NCA 5.1 on the card for the current package). Change Compare to test two groups or two measurements. NCA cannot run in the browser: the test is rewritten in R here and checked against NCA 5.0.2 and 5.1.0. NCA’s data, shipped with the app. Opens its card on the Analyses tab.',
+    shows:
+      'Goodwill trust 0.31, competence trust 0.32: a difference of 0.01 with p = .128, the values the book prints. A p this large means a difference of this size often appears by chance when the two conditions are swapped at random, so the data do not show one condition to be more necessary than the other.',
+    data: { package: 'NCA', name: 'nca.example2', file: 'examples/nca/nca_example2.csv' },
+    constructs: [],
+    paths: [],
+    panel: {
+      kind: 'ncadiff',
+      type: 'contrast',
+      x1: 'Goodwill trust',
+      x2: 'Competence trust',
+      y1: 'Innovation',
+      ceilings: ['ce_fdh'],
+      scope: 'normalized',
+      permutations: 1000,
+      seed: 123,
+      seeds: 'nca5.0',
     },
     settings: CB('ML'),
   },
@@ -5464,6 +5499,11 @@ const COLUMN_OPTIONS = [
   // (canonical correlation: its two sets of variables)
   'set1',
   'set2',
+  // (the NCA difference test: the conditions and outcomes of its two sides)
+  'x1',
+  'x2',
+  'y1',
+  'y2',
 ];
 
 /**

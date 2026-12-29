@@ -56,7 +56,8 @@ PS_NCA_FUNCTIONS <- c(
   "# lpSolve, whose compiled code does not run in the browser's R). That sum is the number of peers times the line's",
   "# height at the peers' mean X, so the optimum is the edge of the peers' upper convex hull above that mean. When the",
   "# mean falls exactly on a hull corner every line through it is optimal: this takes the edge to its left (the",
-  "# steeper), as lpSolve mostly does; NCA's choice there can be the other edge.",
+  "# steeper), as lpSolve mostly does; its choice follows its simplex path, not a rule (in 40 such ties among 4000",
+  "# random discrete datasets: the left edge 26 times, the right 12, a line between them twice).",
   "nca_clp <- function(p) {",
   "  u <- unique(p); u <- u[order(u[, 1], u[, 2]), , drop = FALSE]",
   "  h <- integer(0)",
@@ -488,4 +489,174 @@ ps_nca_robustness_json <- function(r, row) {
     hidden = list(ceFdh = hidden(r$outliers$ce_fdh), crFdh = hidden(r$outliers$cr_fdh), cLp = hidden(r$outliers$c_lp)),
     without = without
   )
+}
+
+# NCA's difference test (nca_difference, NCA 5.1): is the effect size different between two conditions in one
+# sample ("contrast"), between two independent groups ("independent"), or between two measurements of the same
+# cases ("paired")? The observed difference d2 − d1 is compared with its permutation distribution: conditions
+# swapped within cases, group labels permuted, or the two measurements swapped within cases. With the seed,
+# the permutations are NCA 5.1's after set.seed(seed): one seed per permutation drawn from 1 … 10⁹, each
+# permutation drawn after set.seed() of its own seed, the ceilings in turn (the generator back where the seeds
+# were drawn after each). NCA 5.0 (the version of Dul 2027's printed output) drew the seeds from 1 … 2¹⁵, its
+# permutations on a parallel cluster, so the generator stayed there as well; with seeds = "nca5.0" the card draws
+# them as that, and reproduces those numbers.
+PS_NCA_DIFFERENCE_FUNCTIONS <- c(
+  "# The effect sizes of both sides and their difference (2 minus 1) for one ceiling ('ce', 'cr' or 'lp').",
+  "nca_two <- function(s, scope, ceiling) {",
+  "  d1 <- nca_one(s$x1, s$y1, scope)[[ceiling]]",
+  "  d2 <- nca_one(s$x2, s$y2, scope)[[ceiling]]",
+  "  c(d1 = d1, d2 = d2, difference = d2 - d1)",
+  "}",
+  "# One permuted arrangement of the two sides.",
+  "nca_shuffle <- function(s, type) {",
+  "  if (type == \"contrast\") {",
+  "    swap <- sample(c(TRUE, FALSE), length(s$y1), replace = TRUE)",
+  "    a <- ifelse(swap, s$x2, s$x1)",
+  "    b <- ifelse(swap, s$x1, s$x2)",
+  "    return(list(x1 = a, y1 = s$y1, x2 = b, y2 = s$y2))",
+  "  }",
+  "  if (type == \"independent\") {",
+  "    x <- c(s$x1, s$x2); y <- c(s$y1, s$y2)",
+  "    group <- sample(c(rep(1, length(s$x1)), rep(2, length(s$x2))))",
+  "    return(list(x1 = x[group == 1], y1 = y[group == 1], x2 = x[group == 2], y2 = y[group == 2]))",
+  "  }",
+  "  flip <- sample(c(TRUE, FALSE), length(s$x1), replace = TRUE)",
+  "  list(x1 = ifelse(flip, s$x2, s$x1), y1 = ifelse(flip, s$y2, s$y1),",
+  "    x2 = ifelse(flip, s$x1, s$x2), y2 = ifelse(flip, s$y1, s$y2))",
+  "}",
+  "# The test of one ceiling: p = (b + 1) / (R + 1), b the permuted differences at least as large in absolute",
+  "# value as the observed one, and at least 1 / R (as NCA). With discrete data many permutations give exactly the",
+  "# observed difference; they count (at least as large), whatever the last digits of the floating-point sums.",
+  "nca_difference_test <- function(s, type, scope, ceiling, rep, nca50 = FALSE) {",
+  "  obs <- nca_two(s, scope, ceiling)",
+  "  p <- NA",
+  "  if (rep > 0) {",
+  "    seeds <- if (nca50) sample(1:2^15, rep) else sample(1:max(1e9, 2 * rep), rep)",
+  "    state <- get(\".Random.seed\", envir = globalenv())",
+  "    perm <- vapply(seq_len(rep), function(i) {",
+  "      set.seed(seeds[i])",
+  "      nca_two(nca_shuffle(s, type), scope, ceiling)[[\"difference\"]]",
+  "    }, 0)",
+  "    assign(\".Random.seed\", state, envir = globalenv())",
+  "    hits <- abs(perm) >= abs(obs[[\"difference\"]]) - 1e-9",
+  "    p <- max((sum(hits) + 1) / (length(hits) + 1), 1 / rep)",
+  "  }",
+  "  c(obs, p = p)",
+  "}"
+)
+
+#' NCA's difference test of two effect sizes (nca_difference): see PS_NCA_DIFFERENCE_FUNCTIONS.
+ps_nca_difference <- function(req_json, export = FALSE) {
+  req <- ps_parse(req_json)
+  type <- req$type %||% "contrast"
+  if (!type %in% c("contrast", "independent", "paired")) stop("Invalid test type.")
+  ceilings <- intersect(unlist(req$ceilings) %||% "ce_fdh", c("ce_fdh", "cr_fdh", "c_lp"))
+  if (!length(ceilings)) stop("Choose at least one ceiling line.")
+  rep <- as.integer(req$permutations %||% 1000)
+  if (is.na(rep) || rep < 0 || rep > 20000) stop("Invalid number of permutations.")
+  nca50 <- identical(req$seeds, "nca5.0")
+  seed <- req$seed
+  if (!is.null(seed)) {
+    seed <- as.integer(seed)
+    if (is.na(seed)) stop("Invalid seed.")
+  }
+  x1 <- req$x1; x2 <- req$x2; y1 <- req$y1; y2 <- req$y2
+  if (type == "contrast") {
+    if (is.null(x1) || is.null(x2) || is.null(y1) || x1 == x2 || y1 %in% c(x1, x2)) {
+      stop("Choose two different conditions and an outcome.")
+    }
+    cols <- c(x1, x2, y1)
+  } else if (type == "independent") {
+    group <- req$group
+    levels <- as.numeric(unlist(req$levels))
+    if (is.null(x1) || is.null(y1) || is.null(group) || x1 == y1 || group %in% c(x1, y1)) {
+      stop("Choose the condition, the outcome and a grouping variable (three different columns).")
+    }
+    if (length(levels) != 2 || anyNA(levels) || levels[1] == levels[2]) stop("Choose the two groups to compare.")
+    cols <- c(x1, y1, group)
+  } else {
+    if (is.null(x1) || is.null(x2) || is.null(y1) || is.null(y2) || anyDuplicated(c(x1, x2, y1, y2))) {
+      stop("Choose the condition and the outcome at both measurements (four different columns).")
+    }
+    cols <- c(x1, y1, x2, y2)
+  }
+  fr <- ps_long_frame(req, cols)
+  v <- fr$v
+  lines <- switch(type,
+    contrast = c(
+      sprintf("ok <- complete.cases(data[, c(\"%s\", \"%s\", \"%s\")])", v[[x1]], v[[x2]], v[[y1]]),
+      sprintf("s <- list(x1 = data[[\"%s\"]][ok], y1 = data[[\"%s\"]][ok], x2 = data[[\"%s\"]][ok], y2 = data[[\"%s\"]][ok])",
+        v[[x1]], v[[y1]], v[[x2]], v[[y1]])
+    ),
+    independent = c(
+      sprintf("ok <- complete.cases(data[, c(\"%s\", \"%s\")])", v[[x1]], v[[y1]]),
+      sprintf("g <- data[[\"%s\"]]", v[[group]]),
+      sprintf("one <- ok & !is.na(g) & g == %s; two <- ok & !is.na(g) & g == %s", format(levels[1], digits = 15), format(levels[2], digits = 15)),
+      sprintf("s <- list(x1 = data[[\"%s\"]][one], y1 = data[[\"%s\"]][one], x2 = data[[\"%s\"]][two], y2 = data[[\"%s\"]][two])",
+        v[[x1]], v[[y1]], v[[x1]], v[[y1]])
+    ),
+    paired = c(
+      sprintf("ok <- complete.cases(data[, c(\"%s\", \"%s\", \"%s\", \"%s\")])", v[[x1]], v[[y1]], v[[x2]], v[[y2]]),
+      sprintf("s <- list(x1 = data[[\"%s\"]][ok], y1 = data[[\"%s\"]][ok], x2 = data[[\"%s\"]][ok], y2 = data[[\"%s\"]][ok])",
+        v[[x1]], v[[y1]], v[[x2]], v[[y2]])
+    )
+  )
+  scope <- req$scope %||% "pooled"
+  if (is.character(scope)) {
+    if (!scope %in% c("pooled", "normalized")) stop("Invalid common scope.")
+    scope_lines <- if (scope == "pooled") {
+      c("# The common scope: the pooled empirical scope of both sides",
+        "scope <- c(min(s$x1, s$x2), max(s$x1, s$x2), min(s$y1, s$y2), max(s$y1, s$y2))")
+    } else {
+      c("# Each variable min-max normalised to [0, 1] (as nca_util_normalize), the common scope the unit square",
+        "unit <- function(v, all) (v - min(all)) / (max(all) - min(all))",
+        if (type == "contrast") {
+          "s <- list(x1 = unit(s$x1, s$x1), y1 = unit(s$y1, s$y1), x2 = unit(s$x2, s$x2), y2 = unit(s$y2, s$y2))"
+        } else {
+          "s <- list(x1 = unit(s$x1, c(s$x1, s$x2)), y1 = unit(s$y1, c(s$y1, s$y2)), x2 = unit(s$x2, c(s$x1, s$x2)), y2 = unit(s$y2, c(s$y1, s$y2)))"
+        },
+        "scope <- c(0, 1, 0, 1)")
+    }
+  } else {
+    th <- as.numeric(unlist(scope))
+    if (length(th) != 4 || anyNA(th) || !all(is.finite(th)) || th[1] >= th[2] || th[3] >= th[4]) {
+      stop("The common scope needs X min < X max and Y min < Y max.")
+    }
+    scope_lines <- c("# The common scope: theoretical", sprintf("scope <- c(%s)", paste(format(th, digits = 15), collapse = ", ")))
+  }
+  body <- c(
+    PS_NCA_FUNCTIONS,
+    PS_NCA_DIFFERENCE_FUNCTIONS,
+    lines,
+    "if (length(s$x1) < 2 || length(s$x2) < 2) stop(\"Each side needs at least two complete cases.\", call. = FALSE)",
+    "for (v in s) if (length(unique(v)) < 2) stop(\"A variable takes a single value on one side, so the scope has no area: choose others.\", call. = FALSE)",
+    scope_lines,
+    "if (scope[1] > min(s$x1, s$x2) || scope[2] < max(s$x1, s$x2) || scope[3] > min(s$y1, s$y2) || scope[4] < max(s$y1, s$y2))",
+    "  stop(\"The common scope must contain the data of both sides.\", call. = FALSE)",
+    if (!is.null(seed)) sprintf("set.seed(%d)", seed),
+    sprintf("res <- lapply(c(%s), function(cl) nca_difference_test(s, \"%s\", scope, c(ce_fdh = \"ce\", cr_fdh = \"cr\", c_lp = \"lp\")[[cl]], %d, nca50 = %s))",
+      paste(sprintf("\"%s\"", ceilings), collapse = ", "), type, rep, if (nca50) "TRUE" else "FALSE"),
+    sprintf("names(res) <- c(%s)", paste(sprintf("\"%s\"", ceilings), collapse = ", "))
+  )
+  inputs <- list(data = fr$data)
+  if (export) {
+    title <- "NCA difference test of two effect sizes (as NCA's nca_difference)"
+    return(ps_script(title, "stats", inputs, body, "do.call(rbind, res)"))
+  }
+  env <- ps_run(body, inputs)
+  num <- function(v) if (is.na(v)) NULL else unname(v)
+  ps_json(list(
+    type = type,
+    n1 = length(env$s$x1), n2 = length(env$s$x2),
+    scope = env$scope,
+    permutations = rep,
+    seed = seed,
+    seeds = if (nca50) "nca5.0" else "nca5.1",
+    ceilings = lapply(ceilings, function(cl) {
+      r <- env$res[[cl]]
+      list(ceiling = cl, d1 = num(r[["d1"]]), d2 = num(r[["d2"]]), difference = num(r[["difference"]]), p = num(r[["p"]]))
+    }),
+    warnings = env$.warnings,
+    engine = list(package = "R (as NCA)", version = as.character(getRversion()))
+  ))
 }

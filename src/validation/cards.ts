@@ -1868,6 +1868,23 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'As NCA 5’s nca_outliers: the candidate cases, pairs, naming and condensed rule follow its code. Entries with exactly equal effects (tied X or Y) are ordered by arithmetic noise in NCA and by size, then candidate order, in the card. NCA stops with an error for C-LP outliers under a theoretical scope (it compares the scope flag as NA); the card lists them.',
   },
+  ncadiff: {
+    features: ['rengine/ncaDifference::the NCA difference test card equals'],
+    note: 'As NCA 5’s nca_difference: the same permutations after set.seed() (seeds as NCA 5.1, or as NCA 5.0, the version of Dul 2027’s output). With discrete data many permuted differences equal the observed one; NCA’s floating-point sums count some of these ties as smaller (seen for C-LP: p .111 instead of .132 in the book’s paired example), the card counts them all.',
+  },
+  'ncadiff:contrast': {
+    title: 'Two conditions in one sample (contrast test)',
+    examples: ['nca-difference-contrast'],
+    features: ['rengine/ncaDifference::the book’s contrast test'],
+  },
+  'ncadiff:independent': {
+    title: 'Two independent groups',
+    features: ['rengine/ncaDifference::the book’s independent test'],
+  },
+  'ncadiff:paired': {
+    title: 'Two measurements of the same cases (paired test)',
+    features: ['rengine/ncaDifference::the book’s paired test'],
+  },
   qca: {
     features: ['rengine/ragin2008::Chapter 7'],
   },
