@@ -2272,6 +2272,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:gaussian': {
+    verified: [
+      {
+        citation:
+          'Grace, SEM 05: The test of mediation (USGS structural equation modeling tutorials), on Grace & Keeley’s (2006) post-fire data (N = 90): the partial mediation model’s estimates (−0.067, −0.005, 0.060), standardised estimates (−0.350, −0.191, 0.454) and R² (.220, .206) as Grace’s lavaan prints them (slide 16), and the complete mediation model’s d-separation claim gives slide 11’s likelihood-ratio χ² 3.2974 as n·ln(1 + t²/df) (added 2026-12-30)',
+        test: 'src/rengine/grace2006.webr.test.ts',
+      },
+    ],
+  },
   'hypmeans:gorica': {
     verified: [
       {

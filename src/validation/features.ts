@@ -1103,6 +1103,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/grace2006': {
+    title:
+      'Grace (USGS SEM 05): mediation of stand age by fire severity on Grace & Keeley’s (2006) post-fire data',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Grace, SEM 05: The test of mediation, structural equation modeling tutorial series, U.S. Geological Survey, slides 11 and 16',
+        url: 'https://www.usgs.gov/centers/wetland-and-aquatic-research-center/science/quantitative-analysis-using-structural-equation',
+      },
+    ],
+  },
   'rengine/kuiper2011': {
     title:
       'Kuiper, Hoijtink & Silvapulle (2011): GORIC of four hypotheses on the walking-exercise group means (Table 1)',

@@ -1275,7 +1275,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'Venkatraman’s test (p = 0.004) are not among the card’s comparisons (DeLong only).',
   },
   psem: {},
-  'psem:gaussian': { title: 'Normal outcomes (lm)', features: ['rengine/psem::keeley model'] },
+  'psem:gaussian': {
+    title: 'Normal outcomes (lm)',
+    features: [
+      'rengine/psem::keeley model',
+      'rengine/grace2006::Grace (USGS SEM 05), slides 11 and 16',
+    ],
+  },
   'psem:binomial': {
     title: 'Binary outcomes (glm, logit)',
     features: ['rengine/psem::binomial glm'],
