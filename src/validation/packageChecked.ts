@@ -10,14 +10,6 @@ import type { VerifiedBy } from './cards';
 
 export const PACKAGE_CHECKED: Record<string, VerifiedBy[]> = {
   // ---- 2026-12-28: cards whose published sources were searched and are not usable (cards.ts notes)
-  medsens: [
-    {
-      citation:
-        'mediation’s ?medsens Example 1 (jobs): the ρ at which the ACME is 0 and the sensitivity curve, as medsens() gives them',
-      test: 'src/examples/cards/sensitivity.webr.test.ts',
-      url: 'https://rdrr.io/cran/mediation/man/medsens.html',
-    },
-  ],
   scoreweights: [
     {
       citation:

@@ -137,7 +137,17 @@ export interface MedsensInput {
   eps: number;
   confidence: number;
   seed: number;
+  /** Covariates entered as categorical (dummy-coded factors, the lowest code the reference). */
+  factors: string[];
+  /** Linear, or probit for a 0/1 mediator or outcome (medsens: probit link only, not both). */
+  mediatorModel: MedsensModel;
+  outcomeModel: MedsensModel;
+  /** Heteroskedasticity-consistent standard errors in mediate (robustSE). */
+  robustSE: boolean;
+  /** Simulations of mediate and medsens (with a probit model the curves are simulated). */
+  sims: number;
 }
+export type MedsensModel = 'linear' | 'probit';
 export interface MedsensCurve {
   est: number[];
   lo: number[];
@@ -170,9 +180,23 @@ export interface MedsensResult {
   r2tildeProd: number[];
   acmeZero: MedsensZero;
   adeZero: MedsensZero;
+  factors: string[];
+  mediatorModel: MedsensModel;
+  outcomeModel: MedsensModel;
+  robustSE: boolean;
+  sims: number;
+  /** With a probit model: the effects in the treated arm (acme, ade and their zeros above are the control arm's). */
+  treated: MedsensArm | null;
   printed: string[];
   warnings: string[];
   engine: REngineInfo;
+}
+
+export interface MedsensArm {
+  acme: MedsensCurve;
+  ade: MedsensCurve;
+  acmeZero: MedsensZero;
+  adeZero: MedsensZero;
 }
 
 export function medsensRequest(data: Dataset, i: MedsensInput) {
@@ -189,6 +213,11 @@ export function medsensRequest(data: Dataset, i: MedsensInput) {
     eps: i.eps,
     confidence: i.confidence,
     seed: i.seed,
+    factors: i.factors,
+    mediatorModel: i.mediatorModel,
+    outcomeModel: i.outcomeModel,
+    robustSE: i.robustSE,
+    sims: i.sims,
     data: rColumns(data, used),
   };
 }
@@ -219,6 +248,20 @@ export function parseMedsensOutput(r: Record<string, any>): MedsensResult {
     r2tildeProd: nums(r.r2tildeProd),
     acmeZero: zero(r.acmeZero),
     adeZero: zero(r.adeZero),
+    factors: rStrings(r.factors),
+    mediatorModel: r.mediatorModel === 'probit' ? 'probit' : 'linear',
+    outcomeModel: r.outcomeModel === 'probit' ? 'probit' : 'linear',
+    robustSE: r.robustSE === true,
+    sims: num(r.sims),
+    treated:
+      r.treated && typeof r.treated === 'object' && r.treated.acme
+        ? {
+            acme: curve(r.treated.acme),
+            ade: curve(r.treated.ade),
+            acmeZero: zero(r.treated.acmeZero),
+            adeZero: zero(r.treated.adeZero),
+          }
+        : null,
     printed: rStrings(r.printed),
     warnings: rStrings(r.warnings),
     engine: r.engine,

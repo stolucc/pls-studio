@@ -13,6 +13,7 @@ import { processInput } from '../process/input';
 import type {
   MedsensCurve,
   MedsensInput,
+  MedsensModel,
   MedsensResult,
   MedsensZero,
 } from '../rengine/sensitivity';
@@ -24,8 +25,33 @@ import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 export interface MedsensOptions {
   rhoBy: number;
   eps: number;
+  /** Heteroskedasticity-consistent standard errors (mediate's robustSE). */
+  robustSE: boolean;
+  /** Simulations of mediate and medsens; with a probit model the curves are simulated. */
+  sims: number;
+  /** Covariates entered as categorical: dummy-coded, the lowest code the reference. */
+  factors: string[];
 }
 export const RHO_STEPS = [0.1, 0.05, 0.02, 0.01] as const;
+
+/**
+ * The model of a mediator or outcome: probit regression for a 0/1 variable (medsens is valid for the probit link
+ * only), linear otherwise; or why a two-valued variable cannot be used.
+ */
+function modelOf(name: string, ctx: AnalysisCtx, role: string): MedsensModel | string {
+  const k = ctx.model?.constructs.find(
+    (c) => c.name === name && c.indicators.length === 1 && !c.latent,
+  );
+  const data = ctx.data;
+  if (!k || !data || data.moments) return 'linear';
+  const col = data.cols[data.names.indexOf(k.indicators[0])];
+  if (!col) return 'linear';
+  const values = new Set([...col].filter((v) => !Number.isNaN(v)));
+  if (values.size !== 2) return 'linear';
+  if (![...values].every((v) => v === 0 || v === 1))
+    return `${name} has two values: code it 0/1 for the probit ${role} model mediation::medsens needs.`;
+  return 'probit';
+}
 
 /** The simple mediation of the model on the canvas, or why there is none. */
 export function medsensInput(o: MedsensOptions, ctx: AnalysisCtx): MedsensInput | string {
@@ -42,24 +68,35 @@ export function medsensInput(o: MedsensOptions, ctx: AnalysisCtx): MedsensInput 
     return 'Mediation sensitivity (medsens) is for a simple mediation, X → M → Y with covariates (PROCESS model 4): one mediator, no moderation.';
   if (p.categorical)
     return 'Mediation sensitivity needs a numeric X (a binary 0/1 treatment or a continuous X), not a multicategorical one.';
-  if (p.binaryY)
-    return 'Mediation sensitivity here is for a continuous outcome (two linear models); this Y has two values.';
   if (p.variables.some((v) => v.latent))
     return 'Mediation sensitivity uses scale means; model the variables as mean scores, not latent variables.';
+  const mediatorModel = modelOf(g.mediators[0], ctx, 'mediator');
+  if (mediatorModel !== 'linear' && mediatorModel !== 'probit') return mediatorModel;
+  const outcomeModel = modelOf(g.y, ctx, 'outcome');
+  if (outcomeModel !== 'linear' && outcomeModel !== 'probit') return outcomeModel;
+  if (mediatorModel === 'probit' && outcomeModel === 'probit')
+    return 'mediation::medsens cannot analyse a binary mediator together with a binary outcome: one of them must be continuous.';
   return {
     variables: p.variables,
     x: g.x,
     m: g.mediators[0],
     y: g.y,
     covariates: p.covariates,
+    factors: o.factors.filter((f) => p.covariates.includes(f)),
     rhoBy: o.rhoBy,
     eps: o.eps,
     confidence: ctx.settings.confidence,
     seed: ctx.settings.seed,
+    mediatorModel,
+    outcomeModel,
+    robustSE: o.robustSE,
+    sims: o.sims,
   };
 }
 
-function MedsensForm({ options: o, set, disabled }: OptionsProps<MedsensOptions>) {
+function MedsensForm({ options: o, set, disabled, ctx }: OptionsProps<MedsensOptions>) {
+  const input = medsensInput(o, ctx);
+  const covariates = typeof input === 'string' ? [] : input.covariates;
   return (
     <fieldset className="card-options" disabled={disabled}>
       <p className="hint" style={{ marginTop: 0 }}>
@@ -67,7 +104,8 @@ function MedsensForm({ options: o, set, disabled }: OptionsProps<MedsensOptions>
         This asks how large a confounder would have to be: the indirect effect (ACME) and the direct
         effect (ADE) of the simple mediation on the canvas as functions of ρ, the correlation of the
         mediator’s and the outcome’s residuals such a confounder would induce (mediation::medsens;
-        Imai, Keele &amp; Yamamoto 2010). X is compared at 0 and 1.
+        Imai, Keele &amp; Yamamoto 2010). X is compared at 0 and 1. A 0/1 mediator or outcome is
+        modelled by probit regression (medsens supports the probit link only, and not both binary).
       </p>
       <div className="field">
         <label htmlFor="ms-rho">Step of ρ</label>
@@ -99,6 +137,53 @@ function MedsensForm({ options: o, set, disabled }: OptionsProps<MedsensOptions>
           }}
         />
       </div>
+      <div className="field">
+        <label htmlFor="ms-sims">Simulations</label>
+        <input
+          id="ms-sims"
+          className="input num"
+          type="number"
+          min={10}
+          max={10000}
+          step={1}
+          value={o.sims}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (Number.isInteger(v) && v >= 10 && v <= 10000) set({ ...o, sims: v });
+          }}
+        />
+        <span className="hint">used with a probit model; two linear models are exact</span>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={o.robustSE}
+          onChange={(e) => set({ ...o, robustSE: e.target.checked })}
+        />{' '}
+        Robust (heteroskedasticity-consistent) standard errors
+      </label>
+      {covariates.length > 0 && (
+        <div className="field">
+          <span className="label">Categorical covariates (dummy-coded)</span>
+          {covariates.map((cv) => (
+            <label key={cv} className="check">
+              <input
+                type="checkbox"
+                checked={o.factors.includes(cv)}
+                onChange={(e) =>
+                  set({
+                    ...o,
+                    factors: e.target.checked
+                      ? [...o.factors, cv]
+                      : o.factors.filter((f) => f !== cv),
+                  })
+                }
+              />{' '}
+              {cv}
+            </label>
+          ))}
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -224,19 +309,63 @@ const zeroCells = (z: MedsensZero) => [
 export function medsensText(r: MedsensResult): string {
   const at0 = r.acme.est[r.rho.findIndex((x) => Math.abs(x) < 1e-9)];
   const z = r.acmeZero;
+  const what = r.treated ? 'The indirect effect in the control arm' : 'The indirect effect';
   return z.rho === null
-    ? `The indirect effect keeps its sign for every ρ in (−1, 1) on this grid.`
-    : `The indirect effect (${fmt(at0, 3)} at ρ = 0) is zero at ρ = ${fmt(z.rho, 2)}: a confounder would have to explain ${fmt(100 * (z.r2star ?? NaN), 1)}% of the product of the residual variances of ${r.m} and ${r.y} (R²*_M R²*_Y = ${fmt(z.r2star, 3)}), or ${fmt(100 * (z.r2tilde ?? NaN), 1)}% of the product of their total variances (R²~_M R²~_Y = ${fmt(z.r2tilde, 3)}), with the signs of its effects such that ρ has this sign.`;
+    ? `${what} keeps its sign for every ρ in (−1, 1) on this grid.`
+    : `${what} (${fmt(at0, 3)} at ρ = 0) is zero at ρ = ${fmt(z.rho, 2)}: a confounder would have to explain ${fmt(100 * (z.r2star ?? NaN), 1)}% of the product of the residual variances of ${r.m} and ${r.y} (R²*_M R²*_Y = ${fmt(z.r2star, 3)}), or ${fmt(100 * (z.r2tilde ?? NaN), 1)}% of the product of their total variances (R²~_M R²~_Y = ${fmt(z.r2tilde, 3)}), with the signs of its effects such that ρ has this sign.`;
+}
+
+const MODEL_NAME = { linear: 'linear regression', probit: 'probit regression' } as const;
+
+/** The table of an arm's effects by rho. */
+function CurveTable({
+  r,
+  acme,
+  ade,
+  title,
+  file,
+}: {
+  r: MedsensResult;
+  acme: MedsensCurve;
+  ade: MedsensCurve;
+  title: string;
+  file: string;
+}) {
+  const pct = `${Math.round(r.confidence * 100)}% CI`;
+  return (
+    <Table
+      title={title}
+      file={file}
+      columns={['ρ', 'ACME', pct, 'ADE', pct, 'R²*_M R²*_Y', 'R²~_M R²~_Y']}
+      rows={r.rho.map((x, i) => [
+        c(fmt(x, 2)),
+        c(acme.est[i]),
+        c(`[${fmt(acme.lo[i])}, ${fmt(acme.hi[i])}]`),
+        c(ade.est[i]),
+        c(`[${fmt(ade.lo[i])}, ${fmt(ade.hi[i])}]`),
+        c(r.r2starProd[i]),
+        c(r.r2tildeProd[i]),
+      ])}
+    />
+  );
 }
 
 export function MedsensView({ r }: { r: MedsensResult }) {
+  const t = r.treated;
+  const arm = (label: string, which: string) => (t ? `${label}, ${which}` : label);
   return (
     <div className="tables">
       <p className="hint" style={{ marginTop: 0 }}>
         {r.x} → {r.m} → {r.y}
-        {r.covariates.length ? `, covariates ${r.covariates.join(', ')}` : ''}; N = {r.n}{' '}
-        (listwise). a = {fmt(r.a, 3)}, b = {fmt(r.b, 3)}; R² of {r.m} {fmt(r.r2m, 3)}, of {r.y}{' '}
-        {fmt(r.r2y, 3)}. {medsensText(r)} mediation {r.engine.version}, rho step {r.rhoBy}.
+        {r.covariates.length ? `, covariates ${r.covariates.join(', ')}` : ''}
+        {r.factors.length ? ` (${r.factors.join(', ')} categorical)` : ''}; N = {r.n} (listwise). a
+        = {fmt(r.a, 3)}, b = {fmt(r.b, 3)}; R² of {r.m} {fmt(r.r2m, 3)}, of {r.y} {fmt(r.r2y, 3)}.
+        Models: {r.m} by {MODEL_NAME[r.mediatorModel]}, {r.y} by {MODEL_NAME[r.outcomeModel]}
+        {r.robustSE ? '; robust standard errors' : ''}
+        {t
+          ? `; with a probit model the effects differ by arm and are simulated (${r.sims} draws)`
+          : ''}
+        . {medsensText(r)} mediation {r.engine.version}, rho step {r.rhoBy}.
       </p>
       <div className="charts">
         <CurveChart
@@ -244,50 +373,66 @@ export function MedsensView({ r }: { r: MedsensResult }) {
           rho={r.rho}
           curve={r.acme}
           zero={r.acmeZero}
-          label="Indirect effect (ACME)"
+          label={arm('Indirect effect (ACME)', 'control')}
           level={r.confidence}
         />
+        {t && (
+          <CurveChart
+            id="medsens:acme1"
+            rho={r.rho}
+            curve={t.acme}
+            zero={t.acmeZero}
+            label="Indirect effect (ACME), treated"
+            level={r.confidence}
+          />
+        )}
         <CurveChart
           id="medsens:ade"
           rho={r.rho}
           curve={r.ade}
           zero={r.adeZero}
-          label="Direct effect (ADE)"
+          label={arm('Direct effect (ADE)', 'control')}
           level={r.confidence}
         />
+        {t && (
+          <CurveChart
+            id="medsens:ade1"
+            rho={r.rho}
+            curve={t.ade}
+            zero={t.adeZero}
+            label="Direct effect (ADE), treated"
+            level={r.confidence}
+          />
+        )}
       </div>
       <Table
         title="Where the effects are zero"
         file="medsens-breakpoints"
         columns={['Effect', 'ρ', 'R²*_M R²*_Y', 'R²~_M R²~_Y']}
         rows={[
-          [c('Indirect effect (ACME)'), ...zeroCells(r.acmeZero)],
-          [c('Direct effect (ADE)'), ...zeroCells(r.adeZero)],
+          [c(arm('Indirect effect (ACME)', 'control')), ...zeroCells(r.acmeZero)],
+          ...(t ? [[c('Indirect effect (ACME), treated'), ...zeroCells(t.acmeZero)]] : []),
+          [c(arm('Direct effect (ADE)', 'control')), ...zeroCells(r.adeZero)],
+          ...(t ? [[c('Direct effect (ADE), treated'), ...zeroCells(t.adeZero)]] : []),
         ]}
         note="ρ: the grid value where the effect changes sign (to the grid’s step). R²*: the shares of the residual variances of the mediator and the outcome an unmeasured confounder would explain; R²~: of their total variances. The larger these products, the more robust the effect."
       />
-      <Table
-        title="The effects by ρ"
+      <CurveTable
+        r={r}
+        acme={r.acme}
+        ade={r.ade}
+        title={t ? 'The effects by ρ, control arm' : 'The effects by ρ'}
         file="medsens-curve"
-        columns={[
-          'ρ',
-          'ACME',
-          `${Math.round(r.confidence * 100)}% CI`,
-          'ADE',
-          `${Math.round(r.confidence * 100)}% CI`,
-          'R²*_M R²*_Y',
-          'R²~_M R²~_Y',
-        ]}
-        rows={r.rho.map((x, i) => [
-          c(fmt(x, 2)),
-          c(r.acme.est[i]),
-          c(`[${fmt(r.acme.lo[i])}, ${fmt(r.acme.hi[i])}]`),
-          c(r.ade.est[i]),
-          c(`[${fmt(r.ade.lo[i])}, ${fmt(r.ade.hi[i])}]`),
-          c(r.r2starProd[i]),
-          c(r.r2tildeProd[i]),
-        ])}
       />
+      {t && (
+        <CurveTable
+          r={r}
+          acme={t.acme}
+          ade={t.ade}
+          title="The effects by ρ, treated arm"
+          file="medsens-curve-treated"
+        />
+      )}
       {r.printed.length > 0 && (
         <details>
           <summary>As printed by mediation (summary)</summary>
@@ -305,7 +450,7 @@ export const medsensAnalysis: AnalysisType<MedsensOptions, MedsensResult> = {
   title: 'Mediation sensitivity to a confounder (ρ)',
   sub: 'how strong an unmeasured confounder must be to remove the indirect effect (mediation::medsens)',
   group: 'Regression and causal inference',
-  defaults: () => ({ rhoBy: 0.01, eps: 1e-8 }),
+  defaults: () => ({ rhoBy: 0.01, eps: 1e-8, robustSE: false, sims: 1000, factors: [] }),
   parseOptions: (raw) =>
     isObj(raw)
       ? {
@@ -313,6 +458,16 @@ export const medsensAnalysis: AnalysisType<MedsensOptions, MedsensResult> = {
             ? (raw.rhoBy as number)
             : 0.01,
           eps: clampStrict(raw.eps, 1e-10, 0.1, 1e-8),
+          robustSE: raw.robustSE === true,
+          factors: Array.isArray(raw.factors)
+            ? [...new Set(raw.factors.filter((f): f is string => typeof f === 'string'))]
+            : [],
+          sims:
+            Number.isInteger(raw.sims) &&
+            (raw.sims as number) >= 10 &&
+            (raw.sims as number) <= 10000
+              ? (raw.sims as number)
+              : 1000,
         }
       : null,
   Options: MedsensForm,
@@ -327,7 +482,18 @@ export const medsensAnalysis: AnalysisType<MedsensOptions, MedsensResult> = {
     return columnsFingerprint(
       ctx,
       [...new Set(i.variables.flatMap((v) => v.indicators))],
-      [JSON.stringify([i.x, i.m, i.y, i.covariates, i.variables]), i.rhoBy, i.eps, i.confidence],
+      [
+        JSON.stringify([i.x, i.m, i.y, i.covariates, i.variables]),
+        i.rhoBy,
+        i.eps,
+        i.confidence,
+        i.mediatorModel,
+        i.outcomeModel,
+        i.robustSE ? 1 : 0,
+        i.sims,
+        i.seed,
+        JSON.stringify(i.factors),
+      ],
     );
   },
   run: async (o, ctx) =>
@@ -340,5 +506,5 @@ export const medsensAnalysis: AnalysisType<MedsensOptions, MedsensResult> = {
       ctx.data!,
       medsensInput(o, ctx) as MedsensInput,
     ),
-  summary: (o) => `ρ step ${o.rhoBy}`,
+  summary: (o) => `ρ step ${o.rhoBy}${o.robustSE ? ', robust SEs' : ''}`,
 };

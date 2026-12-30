@@ -2272,6 +2272,33 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:gaussian': {
+    verified: [
+      {
+        citation:
+          'Grace, SEM 05: The test of mediation (USGS structural equation modeling tutorials), on Grace & Keeley’s (2006) post-fire data (N = 90): the partial mediation model’s estimates (−0.067, −0.005, 0.060), standardised estimates (−0.350, −0.191, 0.454) and R² (.220, .206) as Grace’s lavaan prints them (slide 16), and the complete mediation model’s d-separation claim gives slide 11’s likelihood-ratio χ² 3.2974 as n·ln(1 + t²/df) (added 2026-12-30)',
+        test: 'src/rengine/grace2006.webr.test.ts',
+      },
+    ],
+  },
+  'hypmeans:gorica': {
+    verified: [
+      {
+        citation:
+          'Kuiper, Hoijtink & Silvapulle (2011), Biometrika 98(2), Table 1: the four hypotheses on the mean walking age of Zelazo, Zelazo & Kolb’s (1972) groups give the printed log-likelihoods (−43.36, −40.01), penalties (2.00, 3.10, 3.61, 5.00) and GORICs (90.73, 86.23, 87.25, 90.03), the simulated penalties within Monte Carlo error. H2 needs restriktor 0.7: 0.6-50 dropped its linearly dependent fourth inequality (penalty 3.82) (added 2026-12-30)',
+        test: 'src/rengine/kuiper2011.webr.test.ts',
+      },
+    ],
+  },
+  'network:cor:cor': {
+    verified: [
+      {
+        citation:
+          'Epskamp (2017), Network Psychometrics (dissertation, University of Amsterdam), section 2.5, p. 25: the unregularised partial-correlation network of psych’s bfi items (2,800 people) from Pearson correlations with pairwise deletion has 125 of 300 edges with absolute weight at or above 0.05, as printed (listwise deletion would give 118) (added 2026-12-29)',
+        test: 'src/rengine/epskamp2017.webr.test.ts',
+      },
+    ],
+  },
   'network:estimator:cor': {
     verified: [
       {
@@ -2633,6 +2660,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  medsens: {
+    verified: [
+      {
+        citation:
+          'Tingley, Yamamoto, Hirose, Keele & Imai (2014), mediation: R package for causal mediation analysis, J Stat Softw 59(5), section 3.4: medsens on the framing data with a probit outcome and robust SEs, ρ = 0.3 where the ACME is zero in both arms, R²*_M R²*_Y .09 and R²~_M R²~_Y .0493 there, and the ρ = 0.4 row (added 2026-12-29)',
+        test: 'src/examples/cards/sensitivity.webr.test.ts',
+      },
+    ],
+  },
   ncapower: {
     verified: [
       {
@@ -2716,6 +2752,15 @@ export const VERIFIED: Record<string, Tick> = {
     ],
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
+  },
+  'dynamicfit:catOne': {
+    verified: [
+      {
+        citation:
+          'McNeish (2023), American Psychologist 78(9), Table 1 (one factor fitted by WLSMV to 8 ordinal items from two factors; the skewed cells 5 categories / loading .90 / N 1000, 3 / .90 / 400 and 3 / .60 / 400). The paper has no worked example, so the design was rerun: on one replication of each cell the card (McNeish & Wolf rule) gives Level 1 cutoffs inside the range of the paper’s own 200 per-replication cutoffs (OSF), and none at all in the third cell, as Table 1 prints (0). Over 200 replications per cell with the card’s steps the mean cutoffs equal the OSF means (SRMR / RMSEA / CFI .0361 / .0641 / .9961 against .0361 / .0640 / .9960; .0367 / .0338 / .9985 against .0369 / .0336 / .9984), the availability pattern is the paper’s (98.5 / 65 / 56.5% against 99 / 73.5 / 62; 0% in the third cell), and dynamic 1.1’s own rule would give far fewer (45.5 / 7 / 3%), so Table 1 used the McNeish & Wolf rule. Classification rates are 1–4 points below Table 1 because the generated data misfit slightly less. The OSF files give Table 1 with the Hu–Bentler CFI criterion at .96, not the .95 the text names, and with the SRMR and CFI cutoff columns swapped (added 2026-12-30)',
+        test: 'src/rengine/mcneish2023.webr.test.ts',
+      },
+    ],
   },
   'builtin:bootstrap': {
     verified: [

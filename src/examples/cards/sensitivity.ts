@@ -99,4 +99,56 @@ export const CARD_SENSITIVITY: PackageExample[] = [
     panel: { kind: 'medsens', rhoBy: 0.1, eps: 0.01 },
     settings: CPA,
   },
+  {
+    id: 'mediation-framing-medsens',
+    package: 'mediation',
+    title: 'A binary outcome: how robust is the anxiety pathway of an immigration news story?',
+    source:
+      'Tingley, Yamamoto, Hirose, Keele & Imai (2014), J Stat Softw 59(5), section 3.4 (framing)',
+    links: [
+      { label: '?medsens', url: 'https://rdrr.io/cran/mediation/man/medsens.html' },
+      { label: '?framing', url: 'https://rdrr.io/cran/mediation/man/framing.html' },
+      {
+        label: 'Tingley et al. (2014), J Stat Softw 59(5)',
+        url: 'https://doi.org/10.18637/jss.v059.i05',
+      },
+    ],
+    description:
+      'Brader, Valentino & Suhay’s (2008) framing experiment (265 adults): a news story about immigration with a Latino or a European immigrant (treat), anxiety (emo) as the mediator, and whether the participant asked for a letter to Congress about immigration (cong_mesg, 0/1) as the outcome, controlling for age, education, gender and income. As in Tingley et al. (2014): a linear model for anxiety, a probit model for the binary outcome (medsens supports the probit link), robust standard errors, education and gender as categorical covariates, 100 simulations and ρ in steps of 0.1. With a probit outcome the effects differ between the control and treated arms and the curves are simulated. Press Calculate for the mediation model, then Run on the card.',
+    shows:
+      'The indirect effect is zero at ρ = 0.3 in both arms: a confounder explaining 9% of the product of the residual variances (R²*_M R²*_Y = .09), or 4.93% of the total variances (R²~_M R²~_Y = .0493), would remove it, as the paper prints. The ACME at each ρ is simulated, so it differs slightly from the printed values (0.0058 at ρ = 0.3 in the control arm).',
+    data: { package: 'mediation', name: 'framing' },
+    constructs: [
+      v('treat'),
+      v('emo'),
+      v('cong_mesg'),
+      v('age', true),
+      v('educ', true),
+      v('gender', true),
+      v('income', true),
+    ],
+    paths: [
+      ['treat', 'emo'],
+      ['emo', 'cong_mesg'],
+      ['treat', 'cong_mesg'],
+    ],
+    processModel: 4,
+    panel: {
+      kind: 'medsens',
+      rhoBy: 0.1,
+      // (medsens's default tolerance, sqrt(.Machine$double.eps), as the paper leaves it)
+      eps: Math.sqrt(Number.EPSILON),
+      robustSE: true,
+      sims: 100,
+      factors: ['educ', 'gender'],
+    },
+    expectedMessages: [
+      {
+        pattern: 'Recycling array of length 1 in vector-array arithmetic is deprecated',
+        level: 'warning',
+        why: 'mediation’s medsens multiplies a 1 × 1 matrix (the outcome model’s R²) by a vector, which current R flags as deprecated; the products it computes are unaffected.',
+      },
+    ],
+    settings: { ...CPA, seed: 2014 },
+  },
 ];

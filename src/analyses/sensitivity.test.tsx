@@ -183,13 +183,29 @@ describe('SEMsens card', () => {
 
 describe('Mediation sensitivity card', () => {
   it('parses its options strictly', () => {
-    expect(medsensAnalysis.parseOptions({ rhoBy: 0.3, eps: 'x' })).toEqual({
+    expect(
+      medsensAnalysis.parseOptions({ rhoBy: 0.3, eps: 'x', robustSE: 'yes', sims: 3 }),
+    ).toEqual({
       rhoBy: 0.01,
       eps: 1e-8,
+      robustSE: false,
+      sims: 1000,
+      factors: [],
     });
-    expect(medsensAnalysis.parseOptions({ rhoBy: 0.1, eps: 0.01 })).toEqual({
+    expect(
+      medsensAnalysis.parseOptions({
+        rhoBy: 0.1,
+        eps: 0.01,
+        robustSE: true,
+        sims: 250,
+        factors: ['c1', 'c1', 3],
+      }),
+    ).toEqual({
       rhoBy: 0.1,
       eps: 0.01,
+      robustSE: true,
+      sims: 250,
+      factors: ['c1'],
     });
   });
   it('takes the simple mediation of a conditional process model, with its covariates', () => {
@@ -239,6 +255,12 @@ describe('Mediation sensitivity card', () => {
       r2tildeProd: [0.22, 0, 0.22],
       acmeZero: { rho: -0.3, r2star: 0.09, r2tilde: 0.078 },
       adeZero: { rho: null, r2star: null, r2tilde: null },
+      factors: [],
+      mediatorModel: 'linear',
+      outcomeModel: 'linear',
+      robustSE: false,
+      sims: 1000,
+      treated: null,
       printed: [],
       warnings: [],
       engine: ENGINE,
@@ -251,5 +273,73 @@ describe('Mediation sensitivity card', () => {
     // (one colour each: plot panels, no key)
     expect((html.match(/class="plot-panel"/g) ?? []).length).toBe(2);
     expect(html).not.toContain('aria-label="Legend"');
+    // With a probit model the treated arm gets its own curves, breakpoints and table.
+    const t = {
+      ...r,
+      outcomeModel: 'probit' as const,
+      treated: {
+        acme: r.acme,
+        ade: r.ade,
+        acmeZero: { rho: -0.2, r2star: 0.04, r2tilde: 0.03 },
+        adeZero: r.adeZero,
+      },
+    };
+    const both = renderToStaticMarkup(<MedsensView r={t} />);
+    expect((both.match(/aria-label="[^"]* by rho"/g) ?? []).length).toBe(4);
+    expect(both).toContain('Indirect effect (ACME), treated');
+    expect(both).toContain('The effects by ρ, treated arm');
+    expect(both).toContain('depress2 by probit regression');
+    expect(medsensText(t)).toMatch(/^The indirect effect in the control arm/);
+  });
+  it('models a 0/1 mediator or outcome by probit regression, as medsens requires', () => {
+    const o = medsensAnalysis.defaults(medCtx);
+    expect(medsensInput(o, medCtx)).toMatchObject({
+      mediatorModel: 'linear',
+      outcomeModel: 'linear',
+      robustSE: false,
+      sims: 1000,
+    });
+    const recode = (name: string, f: (i: number) => number) => ({
+      ...data,
+      cols: data.cols.map((c, j) => (cols[j] === name ? Float64Array.from(c, (_, i) => f(i)) : c)),
+    });
+    const ctxWith = (d: typeof data) => ({ ...medCtx, data: d }) as unknown as AnalysisCtx;
+    const binY = ctxWith(recode('y1', (i) => i % 2));
+    expect(medsensInput(o, binY)).toMatchObject({
+      mediatorModel: 'linear',
+      outcomeModel: 'probit',
+    });
+    expect(medsensAnalysis.blocked(o, binY)).toBeNull();
+    const binM = ctxWith(recode('m', (i) => i % 2));
+    expect(medsensInput(o, binM)).toMatchObject({
+      mediatorModel: 'probit',
+      outcomeModel: 'linear',
+    });
+    expect(medsensAnalysis.blocked(o, ctxWith(recode('y1', (i) => 1 + (i % 2))))).toMatch(
+      /code it 0\/1/,
+    );
+    const both = recode('m', (i) => i % 2);
+    expect(
+      medsensAnalysis.blocked(
+        o,
+        ctxWith({
+          ...both,
+          cols: recode('y1', (i) => (i + 1) % 2).cols.map((c, j) =>
+            cols[j] === 'm' ? both.cols[j] : c,
+          ),
+        }),
+      ),
+    ).toMatch(/cannot analyse a binary mediator together with a binary outcome/);
+    expect(medsensAnalysis.fingerprint(o, medCtx)).not.toBe(
+      medsensAnalysis.fingerprint({ ...o, robustSE: true }, medCtx),
+    );
+    expect(medsensAnalysis.fingerprint(o, medCtx)).not.toBe(
+      medsensAnalysis.fingerprint({ ...o, sims: 500 }, medCtx),
+    );
+    // Only covariates can be categorical; the choice changes the fingerprint.
+    expect(medsensInput({ ...o, factors: ['c1', 'm'] }, medCtx)).toMatchObject({ factors: ['c1'] });
+    expect(medsensAnalysis.fingerprint(o, medCtx)).not.toBe(
+      medsensAnalysis.fingerprint({ ...o, factors: ['c1'] }, medCtx),
+    );
   });
 });

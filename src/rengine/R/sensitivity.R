@@ -216,33 +216,74 @@ ps_medsens <- function(req_json, export = FALSE) {
   if (!is.finite(eps) || eps <= 0 || eps > 0.1) stop("The tolerance must be in (0, 0.1].")
   if (!is.finite(level) || level <= 0.5 || level >= 1) stop("Invalid confidence level.")
   if (is.na(seed)) stop("Invalid seed.")
+  # The mediator and outcome models: linear, or probit for a 0/1 variable (medsens is valid for the probit link
+  # only, and not with both models probit).
+  med_model <- as.character(req$mediatorModel %||% "linear")
+  out_model <- as.character(req$outcomeModel %||% "linear")
+  if (!(med_model %in% c("linear", "probit")) || !(out_model %in% c("linear", "probit"))) {
+    stop("Each model must be linear or probit.")
+  }
+  if (med_model == "probit" && out_model == "probit") {
+    stop("medsens cannot analyse a binary mediator together with a binary outcome.")
+  }
+  robust <- isTRUE(req$robustSE)
+  # Covariates entered as categorical: dummy-coded factors (the lowest code the reference), as lm() codes a factor.
+  factor_names <- as.character(unlist(req$factors))
+  factors <- id(factor_names)
+  if (length(factors) && !all(factors %in% covs)) stop("Only covariates can be entered as categorical.")
+  sims <- as.integer(ps_number(req$sims %||% 1000, "number of simulations"))
+  if (is.na(sims) || sims < 10 || sims > 10000) stop("The number of simulations must be from 10 to 10000.")
   scoring <- unlist(lapply(seq_along(vars), function(j) {
     it <- unname(n$iv[n$inds[[j]]])
     if (length(it) == 1 && it == rn[[j]]) NULL else if (length(it) == 1) sprintf("data$%s <- data$%s", rn[[j]], it) else sprintf("data$%s <- rowMeans(data[, %s])", rn[[j]], ps_q(it))
   }))
   rhs <- function(...) paste(c(...), collapse = " + ")
+  fit_line <- function(name, lhs, rhs_terms, model) {
+    if (model == "probit") {
+      sprintf("%s <- glm(%s ~ %s, data = data, family = binomial(\"probit\"))", name, lhs, rhs_terms)
+    } else {
+      sprintf("%s <- lm(%s ~ %s, data = data)", name, lhs, rhs_terms)
+    }
+  }
+  coded01 <- function(v, model) {
+    if (model == "linear") return(NULL)
+    sprintf("stopifnot(\"%s must be coded 0/1 for a probit model\" = all(data$%s %%in%% c(0, 1)))", v, v)
+  }
   body <- c(
     "suppressPackageStartupMessages(library(mediation))",
     ps_missing_code("casewise"),
     if (length(scoring)) c("# Scale scores: the mean of each scale's items", scoring),
-    "# The mediator and outcome equations of simple mediation (PROCESS model 4), by least squares",
-    sprintf("fit_m <- lm(%s ~ %s, data = data)", m, rhs(x, covs)),
-    sprintf("fit_y <- lm(%s ~ %s, data = data)", y, rhs(x, m, covs)),
+    if (length(factors)) {
+      c(
+        "# Categorical covariates: dummy-coded, the lowest code the reference category",
+        sprintf("data$%s <- factor(data$%s)", factors, factors)
+      )
+    },
+    "# The mediator and outcome equations of simple mediation (PROCESS model 4): least squares, or probit",
+    "# regression for a 0/1 mediator or outcome",
+    coded01(m, med_model),
+    coded01(y, out_model),
+    fit_line("fit_m", m, rhs(x, covs), med_model),
+    fit_line("fit_y", y, rhs(x, m, covs), out_model),
     "# mediate(): the causal mediation object medsens() reads, for X from 0 to 1 (with two linear models",
-    "# medsens() computes its curves and their confidence intervals analytically, not from these simulations)",
+    "# medsens() computes its curves and their confidence intervals analytically; with a probit model it",
+    "# simulates them, so they depend on the seed and the number of simulations)",
     sprintf("set.seed(%d)", seed),
     sprintf(
-      "med <- mediation::mediate(fit_m, fit_y, treat = %s, mediator = %s, sims = 100, conf.level = %s)",
+      "med <- mediation::mediate(fit_m, fit_y, treat = %s, mediator = %s, robustSE = %s, sims = %d, conf.level = %s)",
       encodeString(x, quote = '"'),
       encodeString(m, quote = '"'),
+      if (robust) "TRUE" else "FALSE",
+      sims,
       format(level)
     ),
     "# Sensitivity to an unmeasured pre-treatment confounder (Imai, Keele & Yamamoto 2010): the ACME and ADE as functions",
     "# of rho, the correlation of the two equations' residuals",
     sprintf(
-      "sens <- medsens(med, rho.by = %s, eps = %s, effect.type = \"both\")",
+      "sens <- medsens(med, rho.by = %s, eps = %s, effect.type = \"both\", sims = %d)",
       format(rho_by),
-      format(eps, digits = 15)
+      format(eps, digits = 15),
+      sims
     )
   )
   inputs <- list(data = ps_frame(req, n))
@@ -252,6 +293,17 @@ ps_medsens <- function(req_json, export = FALSE) {
   env <- ps_run(body, inputs)
   s <- env$sens
   v <- function(z) I(unname(as.numeric(z)))
+  # With a probit model the effects differ by treatment arm: medsens gives control (d0, z0) and treated (d1, z1)
+  # curves and a breakpoint for each; with two linear models they are one.
+  arm <- function(est, lo, hi) if (is.null(s[[est]])) NULL else list(est = v(s[[est]]), lo = v(s[[lo]]), hi = v(s[[hi]]))
+  at <- function(z, k) if (length(z) >= k) unname(as.numeric(z[[k]])) else NULL
+  zero_of <- function(k) {
+    list(
+      acme = list(rho = at(s$err.cr.d, k), r2star = at(s$R2star.d.thresh, k), r2tilde = at(s$R2tilde.d.thresh, k)),
+      ade = list(rho = at(s$err.cr.z, k), r2star = at(s$R2star.z.thresh, k), r2tilde = at(s$R2tilde.z.thresh, k))
+    )
+  }
+  two_arms <- !is.null(s$d1) && length(s$err.cr.d) == 2
   ps_json(list(
     n = stats::nobs(env$fit_y),
     rhoBy = rho_by,
@@ -261,17 +313,30 @@ ps_medsens <- function(req_json, export = FALSE) {
     m = req$m,
     y = req$y,
     covariates = I(as.character(unlist(req$covariates))),
+    factors = I(factor_names),
+    mediatorModel = med_model,
+    outcomeModel = out_model,
+    robustSE = robust,
+    sims = sims,
     a = unname(stats::coef(env$fit_m)[[x]]),
     b = unname(stats::coef(env$fit_y)[[m]]),
-    r2m = s$r.square.m,
-    r2y = s$r.square.y,
+    r2m = unname(as.numeric(s$r.square.m)),
+    r2y = unname(as.numeric(s$r.square.y)),
     rho = v(s$rho),
     acme = list(est = v(s$d0), lo = v(s$lower.d0), hi = v(s$upper.d0)),
     ade = list(est = v(s$z0), lo = v(s$lower.z0), hi = v(s$upper.z0)),
     r2starProd = v(s$R2star.prod),
     r2tildeProd = v(s$R2tilde.prod),
-    acmeZero = list(rho = s$err.cr.d, r2star = s$R2star.d.thresh, r2tilde = s$R2tilde.d.thresh),
-    adeZero = list(rho = s$err.cr.z, r2star = s$R2star.z.thresh, r2tilde = s$R2tilde.z.thresh),
+    acmeZero = zero_of(1)$acme,
+    adeZero = zero_of(1)$ade,
+    treated = if (two_arms) {
+      list(
+        acme = arm("d1", "lower.d1", "upper.d1"),
+        ade = arm("z1", "lower.z1", "upper.z1"),
+        acmeZero = zero_of(2)$acme,
+        adeZero = zero_of(2)$ade
+      )
+    },
     printed = I(ps_flat_lines(utils::capture.output(summary(s)))),
     warnings = env$.warnings,
     engine = ps_engine("mediation")

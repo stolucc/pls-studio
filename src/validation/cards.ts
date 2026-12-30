@@ -739,8 +739,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note: 'did’s anticipation: each group’s base period moves back that many periods. Every row of Table SB.3(a) but the calendar-time one (printed 2006 −0.056, 2007 −0.079, overall −0.050; did 2.5 gives −0.037, −0.069, −0.043; the group and event-time rows built from the same ATT(g, t) agree, and did’s anticipation handling has changed since: its NEWS).',
   },
   medsens: {
-    examples: ['mediation-jobs-medsens'],
-    note: 'No usable published example (searched 2026-12-28): Imai, Keele & Tingley (2010) on the JOBS II data print ρ .165/.245 where ACME = 0, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates); Tingley et al. (2014, JSS) use a probit outcome, which the card (linear–linear) does not fit. Checked against mediation’s documented example.',
+    examples: ['mediation-jobs-medsens', 'mediation-framing-medsens'],
+    note: 'Tingley et al. (2014, JSS) section 3.4 on the framing data: a probit outcome (the card fits a probit model for a 0/1 outcome or mediator, as medsens requires), robust SEs, education and gender categorical; the breakpoints (ρ 0.3 and the R² products .09 and .0493 in both arms) as printed, the simulated ACMEs within simulation error, and the whole curves exactly against desktop mediation with the card’s calls. Imai, Keele & Tingley (2010) on JOBS II print ρ .165/.245, but mediation’s jobs data (N = 899) give −.18/−.28 (different coding and covariates), so that paper is not used.',
   },
   efa: {},
   'efa:minres': {
@@ -1157,7 +1157,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'meta:bias:trimfill:Q0': {
     title: 'Trim-and-fill with the Q0 estimator',
     features: ['rengine/textbook::Duval & Tweedie (2000)'],
-    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0.',
+    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0. Duval (2005, in Rothstein, Sutton & Borenstein, Publication Bias in Meta-Analysis, ch. 8) restricts the worked examples to L0 and R0 and advises against Q0 (checked 2026-12-30).',
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',
@@ -1275,7 +1275,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'Venkatraman’s test (p = 0.004) are not among the card’s comparisons (DeLong only).',
   },
   psem: {},
-  'psem:gaussian': { title: 'Normal outcomes (lm)', features: ['rengine/psem::keeley model'] },
+  'psem:gaussian': {
+    title: 'Normal outcomes (lm)',
+    features: [
+      'rengine/psem::keeley model',
+      'rengine/grace2006::Grace (USGS SEM 05): mediation of stand age by fire severity',
+    ],
+  },
   'psem:binomial': {
     title: 'Binary outcomes (glm, logit)',
     features: ['rengine/psem::binomial glm'],
@@ -1389,7 +1395,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'cor_auto correlations (polychoric where ordinal)',
     features: ['rengine/network::EBICglasso'],
   },
-  'network:cor:cor': { title: 'Pearson correlations', features: ['rengine/network::EBICglasso'] },
+  'network:cor:cor': {
+    title: 'Pearson correlations',
+    features: ['rengine/network::EBICglasso', 'rengine/epskamp2017'],
+  },
   'network:cor:spearman': {
     title: 'Spearman correlations',
     features: ['rengine/network::Spearman'],
@@ -1450,7 +1459,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   ),
   dsep: {
     examples: ['bollen-union-dsep'],
-    note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R).',
+    note: 'The basis set and each claim’s t test against piecewiseSEM::dSep on the same model in desktop R (scripts/validation/dsep.R). The basis set alone also equals the ones Shipley (2009) prints in Tables 2 and 3 (model/dsep.test.ts; his Table 3 leaves out a sixth claim). Not ticked: no published example prints the single-level tests with data or a covariance matrix to rerun them on (Shipley 2016, Tables 3.3–3.5, prints the p values but not the data).',
   },
   cbdiscriminant: {
     features: ['rengine/cbDiag::the HS factors', 'rengine/cbDiag::Political Democracy'],
@@ -1511,8 +1520,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'hypmeans:gorica': {
     title: 'GORIC (restriktor::goric)',
     examples: [],
-    features: ['rengine/hypotheses::the GORIC on the same means'],
-    note: 'Only a smoke check (weights, type, complement): the tutorial prints no GORIC values. Altinisik et al. (2021), Tables 14–16 (PlantGrowth, a range restriction against its complement), not reproducible with restriktor 0.6-50: log-likelihoods as printed (−27.741 for −27.739, −26.810), but the range restriction’s penalty is 2.5 where the paper, following the software of the time, treats it like an equality (2.0), so the weights are .517 / .483 for .745 / .255.',
+    features: [
+      'rengine/hypotheses::the GORIC on the same means',
+      'rengine/kuiper2011::Kuiper, Hoijtink & Silvapulle (2011): GORIC of the walking-exercise hypotheses',
+    ],
+    note: 'Altinisik et al. (2021), Tables 14–16 (PlantGrowth, a range restriction against its complement), is not reproducible with current restriktor: log-likelihoods as printed (−27.741 for −27.739, −26.810), but the range restriction’s penalty is 2.5 where the paper, following the software of the time, treats it like an equality (2.0), so the weights are .517 / .483 for .745 / .255.',
   },
   apim: {
     examples: ['lavaan-apim-commitment'],
@@ -1569,12 +1581,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:catOne': {
     title: 'catOne',
     examples: ['dynamic-example-catone'],
-    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+    features: [
+      'rengine/mcneish2023::McNeish (2023): the card’s catOne on replications of Table 1’s design',
+    ],
   },
   'dynamicfit:catHB': {
     title: 'catHB',
     examples: ['dynamic-example-cathb'],
-    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), gives no worked example. Its Table 1 checks catOne (dynamicfit:catOne, rerun 2026-12-30); the multi-factor simulation behind catHB is only in its Supplemental Material, which is not on OSF (https://osf.io/2t4zh/). That supplement, or a published example fitted with catHB, is still needed.',
   },
   'dynamicfit:likertOne': {
     title: 'likertOne',

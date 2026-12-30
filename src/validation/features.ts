@@ -1089,6 +1089,48 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/epskamp2017': {
+    title:
+      'Epskamp (2017): the BFI partial-correlation network on Pearson correlations, 125 of 300 edges at or above 0.05',
+    method: 'Network',
+    level: 'published',
+    packages: ['bootnet', 'psych'],
+    sources: [
+      {
+        label:
+          'Epskamp (2017), Network Psychometrics, doctoral dissertation, University of Amsterdam, section 2.5, p. 25 (Fig. 2.6)',
+        url: 'https://hdl.handle.net/11245.1/a76273c6-6abc-4cc7-a2e9-3b5f1ae3c29e',
+      },
+    ],
+  },
+  'rengine/grace2006': {
+    title:
+      'Grace (USGS SEM 05): mediation of stand age by fire severity on Grace & Keeley’s (2006) post-fire data',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Grace, SEM 05: The test of mediation, structural equation modeling tutorial series, U.S. Geological Survey, slides 11 and 16',
+        url: 'https://www.usgs.gov/centers/wetland-and-aquatic-research-center/science/quantitative-analysis-using-structural-equation',
+      },
+    ],
+  },
+  'rengine/kuiper2011': {
+    title:
+      'Kuiper, Hoijtink & Silvapulle (2011): GORIC of four hypotheses on the walking-exercise group means (Table 1)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['restriktor'],
+    sources: [
+      {
+        label:
+          'Kuiper, Hoijtink & Silvapulle (2011), An Akaike-type information criterion for model selection under inequality constraints, Biometrika 98(2), 495-501, Table 1',
+        url: 'https://dx.doi.org/10.1093/biomet/asr002',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',
@@ -2529,6 +2571,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'McNeish & Manapat (2024), Structural Equation Modeling 31(1): the DFI cutoffs of Table 1 for Reynolds & Keith’s hierarchical WISC-V model',
         url: 'https://dx.doi.org/10.1080/10705511.2023.2225132',
+      },
+    ],
+  },
+  'rengine/mcneish2023': {
+    title:
+      'Dynamic fit cutoffs for ordinal items (catOne) against the simulation of McNeish (2023)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish (2023), American Psychologist 78(9): Table 1, 8 items, the skewed cells (the paper has no worked example)',
+        url: 'https://dx.doi.org/10.1037/amp0001213',
+      },
+      {
+        label: 'McNeish (2023): per-replication results of the simulation (OSF)',
+        url: 'https://osf.io/2t4zh/',
       },
     ],
   },
