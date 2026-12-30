@@ -1157,7 +1157,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'meta:bias:trimfill:Q0': {
     title: 'Trim-and-fill with the Q0 estimator',
     features: ['rengine/textbook::Duval & Tweedie (2000)'],
-    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0.',
+    note: 'Duval & Tweedie (2000) print only Q0’s count (6) for Example 1, which the card gives; no estimate after filling with Q0. Duval (2005, in Rothstein, Sutton & Borenstein, Publication Bias in Meta-Analysis, ch. 8) restricts the worked examples to L0 and R0 and advises against Q0 (checked 2026-12-30).',
   },
   'meta:influence': {
     title: 'Influence diagnostics and leave-one-out',
