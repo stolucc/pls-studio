@@ -102,6 +102,8 @@ export interface LcaResult {
   cluster?: string;
   clusterClasses?: number;
   /** the three-step analysis of auxiliary variables */ aux?: LcaAuxResult;
+  /** step 1 at the posterior mode under Latent GOLD's default priors (categorical items) */
+  prior?: 'latentgold';
 }
 
 /** How covariates are related to the classes in step 3: ML with the classification errors (Vermunt 2010; Mplus's R3STEP) or BCH weights. */
@@ -164,6 +166,11 @@ export interface LcaSpec {
   cluster?: string;
   clusterClasses?: number;
   aux?: LcaAux;
+  /**
+   * Categorical items only: step 1 at the posterior mode under Latent GOLD's default priors (Bayes constants 1)
+   * instead of maximum likelihood.
+   */
+  prior?: 'latentgold';
 }
 /** The request's three-step part and its columns (none for multilevel classes, or without auxiliary variables). */
 const auxOf = (spec: LcaSpec) =>
@@ -260,6 +267,7 @@ export const lcaRequest = (
     classes,
     nrep,
     seed,
+    ...(spec.prior ? { prior: spec.prior } : {}),
     ...auxOf(spec),
     data: rColumns(data, [...items, ...auxColumns(spec)]),
   };
@@ -318,6 +326,7 @@ export async function lcaR(
     items: rList<string>(raw.items),
     warnings: rStrings(raw.warnings),
     ...(raw.times != null ? { times: rList<number>(raw.times) } : {}),
+    prior: raw.prior === 'latentgold' ? 'latentgold' : undefined,
     models: rList<any>(raw.models).map((m) => ({
       ...m,
       shares: rList<number>(m.shares),

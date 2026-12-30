@@ -1,8 +1,8 @@
 // Bakk & Kuha (2018), "Two-step estimation of models between latent classes and external variables",
 // Psychometrika 83(4): the latent class card's three-step analysis (R/items.R) checked on the designs of the paper's
 // simulations (Latent GOLD 5.1): Table 1, a covariate of class membership (ML and BCH three-step), and Table 3, a
-// distal outcome (BCH class means). The paper's evidence is a simulation; it has no worked example with public data
-// whose three-step estimates it prints.
+// distal outcome (BCH class means). The paper's real-data example (section 4.1, Tables 6-7) is checked in
+// bakkKuha2018gss.webr.test.ts.
 //
 // Design (section 3): 3 classes, 6 binary items; the more likely response is 1 on all items in class 1, on items
 // 1–3 in class 2 and on none in class 3, with probability .7, .8 or .9 (low, medium, high separation); a covariate Z

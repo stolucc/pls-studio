@@ -1325,6 +1325,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/lcaAux::ML three-step',
       'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s three-step covariate logit on replications of Table 1’s design',
       'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s BCH distal means on Table 3’s design',
+      'rengine/bakkKuha2018gss::Bakk & Kuha (2018), Tables 6-7: three-step covariates of tolerance classes (GSS 1976-77)',
     ],
     note: 'Against StepMix (Python) on poLCA’s election data: D, the BCH class means, the logit; sandwich SEs against numerical derivatives (scripts/validation/lca_aux.py).',
   },
@@ -1333,6 +1334,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/lcaAux::BCH-weighted',
       'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s three-step covariate logit on replications of Table 1’s design',
+      'rengine/bakkKuha2018gss::Bakk & Kuha (2018), Tables 6-7: three-step covariates of tolerance classes (GSS 1976-77)',
+    ],
+  },
+  'lca:prior:latentgold': {
+    title:
+      'Latent classes at the posterior mode under Latent GOLD’s default priors (Bayes constants 1)',
+    features: [
+      'rengine/bakkKuha2018gss::Bakk & Kuha (2018), Tables 6-7: three-step covariates of tolerance classes (GSS 1976-77)',
     ],
   },
   mixture: {

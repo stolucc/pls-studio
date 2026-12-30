@@ -193,6 +193,24 @@ describe('views', () => {
     expect(html).toContain('ML three-step');
     expect(html).toContain('Class 1 vs 2');
     expect(html).toContain(String(Math.exp(-0.4).toFixed(3)));
+    expect(html).not.toContain('Latent GOLD');
+    const withPrior = renderToStaticMarkup(
+      <lcaAnalysis.View
+        result={
+          {
+            n: 10,
+            items: ['u1'],
+            models: [m],
+            warnings: [],
+            engine,
+            prior: 'latentgold',
+          } as never
+        }
+        options={{ items: ['u1'], from: 2, to: 2, prior: 'latentgold' }}
+        current
+      />,
+    );
+    expect(withPrior).toContain('posterior mode under Latent GOLD’s default priors');
   });
 
   it('GLMM: fixed effects, the zero part, random effects with the zero part marked, dispersion', async () => {

@@ -48,6 +48,16 @@ describe('latent profile and latent class growth requests', () => {
     });
     expect(lcaRequest(data, ['q1', 'q2'], [2], 10, 7, {})).not.toHaveProperty('structure');
   });
+  it('send the Latent GOLD prior for categorical items only when chosen', () => {
+    expect(lcaRequest(data, ['q1', 'q2'], [2], 10, 7, { prior: 'latentgold' })).toMatchObject({
+      kind: 'lca',
+      prior: 'latentgold',
+    });
+    expect(lcaRequest(data, ['q1', 'q2'], [2], 10, 7, {})).not.toHaveProperty('prior');
+    expect(
+      lcaRequest(data, ['q1', 'q2'], [2], 10, 7, { model: 'lpa', prior: 'latentgold' }),
+    ).not.toHaveProperty('prior');
+  });
 });
 
 describe('mirt and glca requests', () => {

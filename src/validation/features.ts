@@ -793,8 +793,27 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     sources: [
       {
         label:
-          'Bakk & Kuha (2018), Psychometrika 83(4): Table 1, the covariate simulation (Latent GOLD 5.1; the paper has no worked example)',
+          'Bakk & Kuha (2018), Psychometrika 83(4): Table 1, the covariate simulation, and Table 3, the distal outcome simulation (Latent GOLD 5.1)',
         url: 'https://dx.doi.org/10.1007/s11336-017-9592-7',
+      },
+    ],
+  },
+  'rengine/bakkKuha2018gss': {
+    title:
+      'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',
+    method: 'Items',
+    level: 'published',
+    packages: ['poLCA'],
+    sources: [
+      {
+        label:
+          'Bakk & Kuha (2018), Psychometrika 83(4): section 4.1, Tables 6–7 (GSS 1976–77 tolerance items, Latent GOLD 5.1)',
+        url: 'https://dx.doi.org/10.1007/s11336-017-9592-7',
+      },
+      {
+        label:
+          'Bakk, Oberski & Vermunt (2014), replication data, Harvard Dataverse (GSScombined_1977original.RData)',
+        url: 'https://dx.doi.org/10.7910/DVN/24497',
       },
     ],
   },
