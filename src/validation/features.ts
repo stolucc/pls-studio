@@ -1131,6 +1131,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/grace2018': {
+    title:
+      'Grace et al. (2018): logistic path model of prairie resilience to Chinese tallow, raw and standardized coefficients',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Grace, Johnson, Lefcheck & Byrnes (2018), Ecosphere 9(6), e02283: Example 5, Table 7',
+        url: 'https://dx.doi.org/10.1002/ecs2.2283',
+      },
+      {
+        label: 'Grace (2018), Brazoria NWR prairie resilience data, USGS data release',
+        url: 'https://dx.doi.org/10.5066/P9MOHC0C',
+      },
+    ],
+  },
   'rengine/kuiper2011': {
     title:
       'Kuiper, Hoijtink & Silvapulle (2011): GORIC of four hypotheses on the walking-exercise group means (Table 1)',

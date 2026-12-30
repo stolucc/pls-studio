@@ -1284,7 +1284,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'psem:binomial': {
     title: 'Binary outcomes (glm, logit)',
-    features: ['rengine/psem::binomial glm'],
+    features: [
+      'rengine/psem::binomial glm',
+      'rengine/grace2018::Grace et al. (2018): prairie resilience to Chinese tallow, binary outcomes (Table 7)',
+    ],
   },
   'psem:poisson': {
     title: 'Count outcomes (glm, Poisson)',

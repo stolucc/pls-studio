@@ -2762,6 +2762,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:binomial': {
+    verified: [
+      {
+        citation:
+          'Grace, Johnson, Lefcheck & Byrnes (2018), Ecosphere 9(6), e02283, Example 5, Table 7 (prairie resilience to Chinese tallow; USGS data release doi:10.5066/P9MOHC0C, N 377): two logistic regressions, resilience on tree size, burn completeness and season, and burn completeness on season and herbaceous biomass. The raw coefficients 2.738, 1.493, 1.364, 0.524 and their standard errors .337, .298, .234, .148 as printed, the latent-theoretical standardized coefficients .40 / .54 / .30 / .34 / .22 and the observed-empirical ones .36 / .48 / .27 / .30 / .20 as printed. Two slips: b1 is printed .570 for 0.5692, and its standard error .349 is the intercept’s (b1’s is 0.0855) (added 2026-12-30)',
+        test: 'src/rengine/grace2018.webr.test.ts',
+      },
+    ],
+  },
   'lca:aux:ml': {
     verified: [
       {
