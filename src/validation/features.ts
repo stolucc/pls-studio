@@ -798,6 +798,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/lefcheckBook': {
+    title:
+      'Piecewise SEM with Poisson outcomes and a correlated error against Lefcheck’s online book (section 3.7)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Lefcheck, Structural Equation Modeling in R for Ecology and Evolution (online book), chapter 3, section 3.7 (data simulated in R with set.seed(87))',
+        url: 'https://jslefche.github.io/sem_book/local-estimation.html',
+      },
+    ],
+  },
   'rengine/bakkKuha2018gss': {
     title:
       'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',

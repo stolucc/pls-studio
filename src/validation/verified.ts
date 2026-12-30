@@ -2762,6 +2762,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:poisson': {
+    verified: [
+      {
+        citation:
+          'Lefcheck, Structural Equation Modeling in R for Ecology and Evolution (online book), chapter 3, section 3.7: two Poisson regressions (y1, y2 on x1), a linear regression of y3 on both, and a correlated error of the counts, on data the book simulates in R (set.seed(87), n 50). The card reproduces the printed summary(): the claim y3 ⫫ x1 (critical value −0.7187, P .476), Fisher’s C 1.485 on 2 df (P .476), the log-likelihood χ² 0.558 on 1 df (P .455), the AIC 609.236, the four coefficients with their SEs, critical values, P and latent-linear standardised values to four decimals, the correlated error .3155 (P .0136) and the Nagelkerke R² .01 / .00 (y3 .08). The log-likelihood χ² (Shipley & Douma 2020) was added to the card for this check (added 2026-12-30)',
+        test: 'src/rengine/lefcheckBook.webr.test.ts',
+      },
+    ],
+  },
   'psem:binomial': {
     verified: [
       {

@@ -185,6 +185,7 @@ describe('the Piecewise SEM card', () => {
       fisherC: 17.1355,
       df: 6,
       p: 0.0088,
+      chisq: { stat: 9.8765, df: 3, p: 0.0196, reml: false },
       aic: 1103.49,
       aicc: 1104.33,
       k: 9,
@@ -227,6 +228,18 @@ describe('the Piecewise SEM card', () => {
     );
     expect(html).toContain('rich ⫫ age | cover');
     expect(html).toContain('17.136');
+    expect(html).toContain('Log-likelihood χ²');
+    expect(html).toContain('9.877');
+    const none = renderToStaticMarkup(
+      <psem.View
+        result={{ ...r, chisq: { stat: null, df: null, p: null, reml: true } }}
+        options={psem.defaults(ctx())}
+        current
+      />,
+    );
+    expect(none).toContain('Log-likelihood χ²');
+    expect(none).toContain('needs ML fits');
+    expect(none).not.toContain('9.877');
     expect(html).toContain('Correlated errors');
     expect(html).toContain('R²');
     expect(html).not.toContain('Marginal R²');

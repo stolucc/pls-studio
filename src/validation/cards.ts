@@ -1291,7 +1291,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'psem:poisson': {
     title: 'Count outcomes (glm, Poisson)',
-    features: ['rengine/psem::Poisson outcome'],
+    features: [
+      'rengine/psem::Poisson outcome',
+      'rengine/lefcheckBook::Lefcheck (online book), section 3.7: Poisson outcomes with a correlated error',
+    ],
   },
   'psem:mixed': {
     title: 'Random intercepts (lmer, glmer)',

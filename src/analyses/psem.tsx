@@ -242,6 +242,20 @@ function PsemView({ r }: { r: PsemResult }) {
     ['Fisher’s C', fmt(r.fisherC, 3)],
     ['df', String(r.df)],
     ['p', r.p === null ? '—' : fmt(r.p, 3)],
+    ...(r.chisq
+      ? ([
+          [
+            'Log-likelihood χ²',
+            r.chisq.reml
+              ? '— (needs ML fits; the mixed or phylogenetic equations are REML)'
+              : r.chisq.stat === null
+                ? '—'
+                : fmt(r.chisq.stat, 3),
+          ],
+          ['χ² df', r.chisq.df === null ? '—' : String(r.chisq.df)],
+          ['χ² p', r.chisq.p === null ? '—' : fmt(r.chisq.p, 3)],
+        ] as [string, string][])
+      : []),
     ['AIC', fmt(r.aic, 2)],
     ['AICc', fmt(r.aicc, 2)],
     ['Parameters (K)', String(r.k)],

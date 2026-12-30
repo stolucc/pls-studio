@@ -178,6 +178,12 @@ export interface PsemResult {
   fisherC: number;
   df: number;
   p: number | null;
+  /**
+   * Shipley & Douma's (2020) log-likelihood chi-squared (piecewiseSEM's LLchisq, unrounded): absent without claims;
+   * its statistic null when it could not be computed (the warnings say why) or, with `reml`, because equations
+   * fitted by REML (lmer, lme, gls) have likelihoods that cannot be compared across fixed effects.
+   */
+  chisq?: { stat: number | null; df: number | null; p: number | null; reml: boolean };
   aic: number;
   aicc: number;
   k: number;
@@ -268,6 +274,16 @@ export async function psemR(data: Dataset, s: PsemStructure, o: PsemInput): Prom
     fisherC: raw.fisherC,
     df: raw.df,
     p: rNum(raw.p),
+    ...(raw.chisq
+      ? {
+          chisq: {
+            stat: rNum(raw.chisq.stat),
+            df: rNum(raw.chisq.df),
+            p: rNum(raw.chisq.p),
+            reml: raw.chisq.reml === true,
+          },
+        }
+      : {}),
     aic: raw.aic,
     aicc: raw.aicc,
     k: raw.k,
