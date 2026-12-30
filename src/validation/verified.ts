@@ -2753,6 +2753,15 @@ export const VERIFIED: Record<string, Tick> = {
     alternatives:
       'Cutoff rule: dynamic 1.1’s (95% specificity kept, the lower sensitivity reached reported; the default) or McNeish & Wolf’s (2023: 95/5, relaxed to 90/10, otherwise none). They differ only where a level overlaps the correct model: here Level 1 CFI .982 against .99.',
   },
+  'dynamicfit:catOne': {
+    verified: [
+      {
+        citation:
+          'McNeish (2023), American Psychologist 78(9), Table 1 (one factor fitted by WLSMV to 8 ordinal items from two factors; the skewed cells 5 categories / loading .90 / N 1000, 3 / .90 / 400 and 3 / .60 / 400). The paper has no worked example, so the design was rerun: on one replication of each cell the card (McNeish & Wolf rule) gives Level 1 cutoffs inside the range of the paper’s own 200 per-replication cutoffs (OSF), and none at all in the third cell, as Table 1 prints (0). Over 200 replications per cell with the card’s steps the mean cutoffs equal the OSF means (SRMR / RMSEA / CFI .0361 / .0641 / .9961 against .0361 / .0640 / .9960; .0367 / .0338 / .9985 against .0369 / .0336 / .9984), the availability pattern is the paper’s (98.5 / 65 / 56.5% against 99 / 73.5 / 62; 0% in the third cell), and dynamic 1.1’s own rule would give far fewer (45.5 / 7 / 3%), so Table 1 used the McNeish & Wolf rule. Classification rates are 1–4 points below Table 1 because the generated data misfit slightly less. The OSF files give Table 1 with the Hu–Bentler CFI criterion at .96, not the .95 the text names, and with the SRMR and CFI cutoff columns swapped (added 2026-12-30)',
+        test: 'src/rengine/mcneish2023.webr.test.ts',
+      },
+    ],
+  },
   'builtin:bootstrap': {
     verified: [
       {

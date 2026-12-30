@@ -1279,7 +1279,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     title: 'Normal outcomes (lm)',
     features: [
       'rengine/psem::keeley model',
-      'rengine/grace2006::Grace (USGS SEM 05), slides 11 and 16',
+      'rengine/grace2006::Grace (USGS SEM 05): mediation of stand age by fire severity',
     ],
   },
   'psem:binomial': {
@@ -1522,7 +1522,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     examples: [],
     features: [
       'rengine/hypotheses::the GORIC on the same means',
-      'rengine/kuiper2011::Kuiper, Hoijtink & Silvapulle (2011), Table 1',
+      'rengine/kuiper2011::Kuiper, Hoijtink & Silvapulle (2011): GORIC of the walking-exercise hypotheses',
     ],
     note: 'Altinisik et al. (2021), Tables 14–16 (PlantGrowth, a range restriction against its complement), is not reproducible with current restriktor: log-likelihoods as printed (−27.741 for −27.739, −26.810), but the range restriction’s penalty is 2.5 where the paper, following the software of the time, treats it like an equality (2.0), so the weights are .517 / .483 for .745 / .255.',
   },
@@ -1581,12 +1581,14 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:catOne': {
     title: 'catOne',
     examples: ['dynamic-example-catone'],
-    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+    features: [
+      'rengine/mcneish2023::McNeish (2023): the card’s catOne on replications of Table 1’s design',
+    ],
   },
   'dynamicfit:catHB': {
     title: 'catHB',
     examples: ['dynamic-example-cathb'],
-    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), the source of catOne and catHB, gives no worked example: its Tables 1–3 are the classification rates of a simulation (code on OSF, https://osf.io/2t4zh/), which would need the whole design rerun. A published example fitted with catOne or catHB is still needed.',
+    note: 'Not yet independently verified. McNeish (2023), American Psychologist 78(9) (https://dx.doi.org/10.1037/amp0001213), gives no worked example. Its Table 1 checks catOne (dynamicfit:catOne, rerun 2026-12-30); the multi-factor simulation behind catHB is only in its Supplemental Material, which is not on OSF (https://osf.io/2t4zh/). That supplement, or a published example fitted with catHB, is still needed.',
   },
   'dynamicfit:likertOne': {
     title: 'likertOne',

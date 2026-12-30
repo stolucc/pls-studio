@@ -2574,6 +2574,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mcneish2023': {
+    title:
+      'Dynamic fit cutoffs for ordinal items (catOne) against the simulation of McNeish (2023)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish (2023), American Psychologist 78(9): Table 1, 8 items, the skewed cells (the paper has no worked example)',
+        url: 'https://dx.doi.org/10.1037/amp0001213',
+      },
+      {
+        label: 'McNeish (2023): per-replication results of the simulation (OSF)',
+        url: 'https://osf.io/2t4zh/',
+      },
+    ],
+  },
   'rengine/mcneishWolf2023': {
     title: 'Dynamic fit cutoffs of a one-factor model against McNeish & Wolf (2023)',
     method: 'CB-SEM',

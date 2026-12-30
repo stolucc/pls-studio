@@ -1,0 +1,146 @@
+{
+ "source": "Rerun of McNeish (2023) Table 1 cells (skewed response distributions), 200 replications per cell: the card's fit (sem(), ordered items, WLSMV, test scaled.shifted), dynamic::catOne(fit, reps = 500), the McNeish & Wolf rule of src/rengine/R/dfi.R (ps_dfi_mw_lines). Data per replication: two-factor population (six items at the loading on F1, x7 and x8 at .60 on F2, factor correlation .50), simstandard::sim_standardized, set.seed(20231000 + replication), cut at the skewed proportions (3 categories 10/20/70, 5 categories 10/10/10/20/50). dynamic 1.1.0, lavaan 0.7.3, simstandard 0.6.3, R 4.6.2, run 2026-12-30.",
+ "cells": {
+  "A": {
+   "osf": "Skewed5CatL90N1000",
+   "categories": 5,
+   "loading": 0.9,
+   "n": 1000,
+   "replications": 200,
+   "errors": 0,
+   "fitMeans": {
+    "srmr": 0.0451,
+    "rmsea": 0.0836,
+    "cfi": 0.9931
+   },
+   "mw2023": {
+    "available": {
+     "srmr": 100.0,
+     "rmsea": 100.0,
+     "cfi": 100.0
+    },
+    "meanCutoff": {
+     "srmr": 0.0361,
+     "rmsea": 0.0641,
+     "cfi": 0.9961
+    },
+    "correct": {
+     "srmr": 94.5,
+     "rmsea": 92.5,
+     "cfi": 94.0
+    }
+   },
+   "package90": {
+    "available": {
+     "srmr": 100.0,
+     "rmsea": 100.0,
+     "cfi": 100.0
+    },
+    "meanCutoff": {
+     "srmr": 0.0361,
+     "rmsea": 0.0641,
+     "cfi": 0.9961
+    },
+    "correct": {
+     "srmr": 94.5,
+     "rmsea": 92.5,
+     "cfi": 94.0
+    }
+   }
+  },
+  "B": {
+   "osf": "Skewed3CatL90N400",
+   "categories": 3,
+   "loading": 0.9,
+   "n": 400,
+   "replications": 200,
+   "errors": 0,
+   "fitMeans": {
+    "srmr": 0.0502,
+    "rmsea": 0.0588,
+    "cfi": 0.9943
+   },
+   "mw2023": {
+    "available": {
+     "srmr": 98.5,
+     "rmsea": 65.0,
+     "cfi": 56.5
+    },
+    "meanCutoff": {
+     "srmr": 0.0367,
+     "rmsea": 0.0338,
+     "cfi": 0.9985
+    },
+    "correct": {
+     "srmr": 93.9,
+     "rmsea": 94.6,
+     "cfi": 92.9
+    }
+   },
+   "package90": {
+    "available": {
+     "srmr": 45.5,
+     "rmsea": 7.0,
+     "cfi": 3.0
+    },
+    "meanCutoff": {
+     "srmr": 0.0365,
+     "rmsea": 0.036,
+     "cfi": 0.9985
+    },
+    "correct": {
+     "srmr": 94.5,
+     "rmsea": 100.0,
+     "cfi": 100.0
+    }
+   }
+  },
+  "C": {
+   "osf": "Skewed3CatL60N400",
+   "categories": 3,
+   "loading": 0.6,
+   "n": 400,
+   "replications": 200,
+   "errors": 0,
+   "fitMeans": {
+    "srmr": 0.0612,
+    "rmsea": 0.0443,
+    "cfi": 0.9551
+   },
+   "mw2023": {
+    "available": {
+     "srmr": 0.0,
+     "rmsea": 0.0,
+     "cfi": 0.0
+    },
+    "meanCutoff": {
+     "srmr": null,
+     "rmsea": null,
+     "cfi": null
+    },
+    "correct": {
+     "srmr": null,
+     "rmsea": null,
+     "cfi": null
+    }
+   },
+   "package90": {
+    "available": {
+     "srmr": 0.0,
+     "rmsea": 0.0,
+     "cfi": 0.0
+    },
+    "meanCutoff": {
+     "srmr": null,
+     "rmsea": null,
+     "cfi": null
+    },
+    "correct": {
+     "srmr": null,
+     "rmsea": null,
+     "cfi": null
+    }
+   }
+  }
+ }
+}
