@@ -2064,22 +2064,6 @@
         "File": "glue_1.8.1.tgz"
       }
     },
-    "gmm": {
-      "version": "1.9-1",
-      "md5": "973d09bd5d58c9045c606f85b097204e",
-      "license": "GPL (>= 2)",
-      "stanza": {
-        "Package": "gmm",
-        "Version": "1.9-1",
-        "Depends": "R (>= 2.10.0), sandwich",
-        "Imports": "stats, methods, grDevices, graphics",
-        "Suggests": "knitr, mvtnorm, car, stabledist, MASS, timeDate, timeSeries",
-        "License": "GPL (>= 2)",
-        "MD5sum": "973d09bd5d58c9045c606f85b097204e",
-        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-05-13 06:02:51 UTC; unix",
-        "File": "gmm_1.9-1.tgz"
-      }
-    },
     "gmp": {
       "version": "0.7-5.1",
       "md5": "2694741131e3c131755cfc50c49078b7",
@@ -3702,20 +3686,6 @@
         "File": "nonnest2_0.5-9.tgz"
       }
     },
-    "norm": {
-      "version": "1.0-11.1",
-      "md5": "22561c489213990aec1841fbb89c193b",
-      "license": "GPL (>= 2)",
-      "stanza": {
-        "Package": "norm",
-        "Version": "1.0-11.1",
-        "Imports": "stats",
-        "License": "GPL (>= 2)",
-        "MD5sum": "22561c489213990aec1841fbb89c193b",
-        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-05-13 16:57:08 UTC; unix",
-        "File": "norm_1.0-11.1.tgz"
-      }
-    },
     "nortest": {
       "version": "1.0-4",
       "md5": "923cfaf2043feac14199175096bca61b",
@@ -4813,19 +4783,21 @@
       }
     },
     "restriktor": {
-      "version": "0.6-50",
-      "md5": "0dca17d90b1b372b8d149c989bee5d2a",
-      "license": "GPL (>= 2)",
+      "version": "0.7",
+      "md5": "024d90a7c54a14d17578114134e43e77",
+      "vendored": true,
       "stanza": {
         "Package": "restriktor",
-        "Version": "0.6-50",
-        "Depends": "R(>= 4.0.0)",
-        "Imports": "boot, lavaan(>= 0.6-10), MASS, mvtnorm, tmvtnorm, quadprog, norm, ggplot2, future, future.apply, progressr, scales, gridExtra",
-        "Suggests": "knitr, rmarkdown, bain, testthat (>= 3.0.0), metadat",
-        "License": "GPL (>= 2)",
-        "MD5sum": "0dca17d90b1b372b8d149c989bee5d2a",
-        "Built": "R 4.6.0; ; 2026-10-11 04:05:20 UTC; unix",
-        "File": "restriktor_0.6-50.tgz"
+        "Version": "0.7",
+        "NeedsCompilation": "no",
+        "Built": "R 4.6.0; ; 2026-12-19 08:21:29 UTC; unix",
+        "Filesize": "2794647",
+        "SHA256": "b02a29231e8f84f32ccb1d2cf7fb97f875c4f43714cca350c8548e0172a665a4",
+        "Depends": "R (>= 4.0.0)",
+        "Imports": "boot, lavaan (>= 0.6-10), MASS, mvtnorm, quadprog, nnls, grid",
+        "Suggests": "knitr, rmarkdown, bain, sandwich, testthat (>= 3.1.7), metadat, metafor, ggplot2, future, future.apply, parallelly, lme4, progressr, tmvtnorm",
+        "Path": "restriktor_0.7.tgz?sha256=b02a29231e8f84f32ccb1d2cf7fb97f875c4f43714cca350c8548e0172a665a4&file=",
+        "MD5sum": "024d90a7c54a14d17578114134e43e77"
       }
     },
     "RhpcBLASctl": {
@@ -5701,22 +5673,6 @@
         "License": "GPL-2",
         "Path": "TMB_1.9.27.tgz?sha256=42ee74e6bacb930f5c2724102a90e0a5afbe159be46e99f5d523d12d23e3a872&file=",
         "MD5sum": "315db4e4a78b6377ac632e5a5526c158"
-      }
-    },
-    "tmvtnorm": {
-      "version": "1.7",
-      "md5": "9c38157e92c596674762737118a5be7e",
-      "license": "GPL (>= 2)",
-      "stanza": {
-        "Package": "tmvtnorm",
-        "Version": "1.7",
-        "Depends": "R (>= 1.9.0), mvtnorm, utils, Matrix, stats4, gmm",
-        "Imports": "stats, methods",
-        "Suggests": "lattice, rgl",
-        "License": "GPL (>= 2)",
-        "MD5sum": "9c38157e92c596674762737118a5be7e",
-        "Built": "R 4.6.0; wasm32-unknown-emscripten; 2026-05-14 09:20:43 UTC; unix",
-        "File": "tmvtnorm_1.7.tgz"
       }
     },
     "TOSTER": {

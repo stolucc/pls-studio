@@ -189,6 +189,10 @@ const ROOTS = [
  * lme4 2.1-0 (the webR repository has 2.0-6, whose log-likelihood and deviance leave out the normalizing constants
  * with nAGQ > 1, fixed in 2.1-0; desktop R has 2.1-0 from CRAN): r-universe's build (cran.r-universe.dev,
  * 2026-12-22), SHA-256 as published there.
+ * restriktor 0.7 (the webR repository has 0.6-50, whose GORIC penalty, with a constraint matrix that is not of full
+ * row rank, drops inequalities that are linearly dependent but not implied, e.g. theta2 <= theta4 in Kuiper, Hoijtink &
+ * Silvapulle's (2011) H2; desktop R has 0.7 from CRAN): r-universe's build (cran.r-universe.dev, 2026-12-19),
+ * SHA-256 as published there.
  * Their SHA-256s are those of the files in vendor/.
  * The server caches every <name>_<version>.tgz for a year (server/src/staticCache.ts): a binary rebuilt at the same
  * version reaches browsers that cached the old file only under a new file name.

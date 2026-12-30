@@ -97,3 +97,14 @@ LinkingTo: Matrix (>= 1.5-0), Rcpp (>= 1.1.1-1.1), RcppEigen (>= 0.3.3.9.4)
 Imports: MASS, Rdpack, boot, graphics, grid, lattice, minqa (>= 1.1.15), nlme (>= 3.1-123), nloptr (>= 1.0.4), parallel, reformulas (>= 0.4.3.1), splines, utils
 Suggests: DHARMa, HSAUR3, MEMSS, car, dfoptim, future.apply, gamm4, ggplot2, glmmTMB, gridExtra, knitr, merDeriv, mgcv, mlmRev, numDeriv, optimx (>= 2013.8.6), pbkrtest, performance, rmarkdown, rr2, see, semEff, statmod, testthat (>= 0.8.1), tibble
 Path: lme4_2.1-0.tgz?sha256=9807149a53f9464df1e09ab8e63a82388c4662faa8d6d6014e189ac91b2a5c3e&file=
+
+Package: restriktor
+Version: 0.7
+NeedsCompilation: no
+Built: R 4.6.0; ; 2026-12-19 08:21:29 UTC; unix
+Filesize: 2794647
+SHA256: b02a29231e8f84f32ccb1d2cf7fb97f875c4f43714cca350c8548e0172a665a4
+Depends: R (>= 4.0.0)
+Imports: boot, lavaan (>= 0.6-10), MASS, mvtnorm, quadprog, nnls, grid
+Suggests: knitr, rmarkdown, bain, sandwich, testthat (>= 3.1.7), metadat, metafor, ggplot2, future, future.apply, parallelly, lme4, progressr, tmvtnorm
+Path: restriktor_0.7.tgz?sha256=b02a29231e8f84f32ccb1d2cf7fb97f875c4f43714cca350c8548e0172a665a4&file=

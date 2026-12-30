@@ -1103,6 +1103,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/kuiper2011': {
+    title:
+      'Kuiper, Hoijtink & Silvapulle (2011): GORIC of four hypotheses on the walking-exercise group means (Table 1)',
+    method: 'Basic statistics',
+    level: 'published',
+    packages: ['restriktor'],
+    sources: [
+      {
+        label:
+          'Kuiper, Hoijtink & Silvapulle (2011), An Akaike-type information criterion for model selection under inequality constraints, Biometrika 98(2), 495-501, Table 1',
+        url: 'https://dx.doi.org/10.1093/biomet/asr002',
+      },
+    ],
+  },
   'rengine/savalei2018': {
     title:
       'Savalei (2018): MLM and MLMV fit of Holzinger & Swineford’s three-factor CFA (Appendix A)',

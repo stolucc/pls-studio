@@ -2272,6 +2272,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'hypmeans:gorica': {
+    verified: [
+      {
+        citation:
+          'Kuiper, Hoijtink & Silvapulle (2011), Biometrika 98(2), Table 1: the four hypotheses on the mean walking age of Zelazo, Zelazo & Kolb’s (1972) groups give the printed log-likelihoods (−43.36, −40.01), penalties (2.00, 3.10, 3.61, 5.00) and GORICs (90.73, 86.23, 87.25, 90.03), the simulated penalties within Monte Carlo error. H2 needs restriktor 0.7: 0.6-50 dropped its linearly dependent fourth inequality (penalty 3.82) (added 2026-12-30)',
+        test: 'src/rengine/kuiper2011.webr.test.ts',
+      },
+    ],
+  },
   'network:cor:cor': {
     verified: [
       {
