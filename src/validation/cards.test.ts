@@ -14,7 +14,7 @@ import { CHART_KINDS } from '../analyses/charts';
 import { CUSTOMML_TYPES } from '../analyses/customml';
 import { DID_DESIGNS } from '../analyses/did';
 import { ENDO_METHODS } from '../analyses/endo';
-import { IRT_MODELS, LCA_AUX_METHODS, LCA_KINDS } from '../analyses/items';
+import { IRT_MODELS, LCA_AUX_METHODS, LCA_PRIORS, LCA_KINDS } from '../analyses/items';
 import { PSEM_MODES } from '../analyses/psem';
 import { META_MODES } from '../analyses/meta';
 import { NCA_MODES } from '../analyses/nca';
@@ -112,7 +112,11 @@ const CARD_MODES: Record<string, readonly string[]> = {
   methodvariance: MV_TECHNIQUES,
   irt: [...IRT_MODELS, 'rasch:fixed', 'grm:equal'],
   guidedinvariance: GUIDED_MODES,
-  lca: [...LCA_KINDS.map((k) => k.id), ...LCA_AUX_METHODS.map(([m]) => `aux:${m}`)],
+  lca: [
+    ...LCA_KINDS.map((k) => k.id),
+    ...LCA_AUX_METHODS.map(([m]) => `aux:${m}`),
+    ...LCA_PRIORS.map(([p]) => `prior:${p}`),
+  ],
   quadml: QUAD_SOURCES,
   network: [
     ...NETWORK_ESTIMATORS.map((e) => `estimator:${e}`),

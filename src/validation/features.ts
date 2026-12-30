@@ -784,6 +784,39 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script: 'scripts/validation/lca_aux.py',
     },
   ),
+  'rengine/bakkKuha2018': {
+    title:
+      'Latent classes’ covariates by ML and BCH three-step against the simulation of Bakk & Kuha (2018)',
+    method: 'Items',
+    level: 'published',
+    packages: ['poLCA'],
+    sources: [
+      {
+        label:
+          'Bakk & Kuha (2018), Psychometrika 83(4): Table 1, the covariate simulation, and Table 3, the distal outcome simulation (Latent GOLD 5.1)',
+        url: 'https://dx.doi.org/10.1007/s11336-017-9592-7',
+      },
+    ],
+  },
+  'rengine/bakkKuha2018gss': {
+    title:
+      'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',
+    method: 'Items',
+    level: 'published',
+    packages: ['poLCA'],
+    sources: [
+      {
+        label:
+          'Bakk & Kuha (2018), Psychometrika 83(4): section 4.1, Tables 6–7 (GSS 1976–77 tolerance items, Latent GOLD 5.1)',
+        url: 'https://dx.doi.org/10.1007/s11336-017-9592-7',
+      },
+      {
+        label:
+          'Bakk, Oberski & Vermunt (2014), replication data, Harvard Dataverse (GSScombined_1977original.RData)',
+        url: 'https://dx.doi.org/10.7910/DVN/24497',
+      },
+    ],
+  },
   'rengine/invariance': native(
     'Longitudinal invariance, DIF by MIMIC',
     'CB-SEM',
@@ -1114,6 +1147,24 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         label:
           'Grace, SEM 05: The test of mediation, structural equation modeling tutorial series, U.S. Geological Survey, slides 11 and 16',
         url: 'https://www.usgs.gov/centers/wetland-and-aquatic-research-center/science/quantitative-analysis-using-structural-equation',
+      },
+    ],
+  },
+  'rengine/grace2018': {
+    title:
+      'Grace et al. (2018): logistic path model of prairie resilience to Chinese tallow, raw and standardized coefficients',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Grace, Johnson, Lefcheck & Byrnes (2018), Ecosphere 9(6), e02283: Example 5, Table 7',
+        url: 'https://dx.doi.org/10.1002/ecs2.2283',
+      },
+      {
+        label: 'Grace (2018), Brazoria NWR prairie resilience data, USGS data release',
+        url: 'https://dx.doi.org/10.5066/P9MOHC0C',
       },
     ],
   },

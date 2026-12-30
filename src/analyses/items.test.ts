@@ -175,6 +175,35 @@ describe('auxiliary variables of latent classes (three-step)', () => {
   });
 });
 
+describe('Latent GOLD priors for latent classes of categorical items', () => {
+  const o = { items: ['i1', 'i2'], from: 1, to: 3 };
+  it('reads the prior from files only for categorical items', () => {
+    expect(lca.parseOptions({ ...o, prior: 'latentgold' })).toEqual({ ...o, prior: 'latentgold' });
+    expect(lca.parseOptions({ ...o, prior: 'other' })).toEqual(o);
+    expect(lca.parseOptions({ ...o, model: 'lpa', prior: 'latentgold' })).toEqual({
+      ...o,
+      model: 'lpa',
+    });
+  });
+  it('sends the prior to R, with or without auxiliary variables, never for the other models', () => {
+    expect(lcaSpec({ prior: 'latentgold' })).toEqual({ prior: 'latentgold' });
+    const aux = { distal: [], covariates: ['x'], method: 'ml' as const };
+    expect(lcaSpec({ prior: 'latentgold', aux })).toEqual({ prior: 'latentgold', aux });
+    expect(lcaSpec({ model: 'lpa', prior: 'latentgold' })).toEqual({
+      model: 'lpa',
+      structure: 'EEI',
+    });
+  });
+  it('is stale when the prior changes; saved cards without it keep their fingerprint', () => {
+    expect(lca.fingerprint({ ...o, prior: 'latentgold' }, ctx())).not.toBe(
+      lca.fingerprint(o, ctx()),
+    );
+    expect(lca.fingerprint({ ...o, prior: undefined }, ctx())).toBe(lca.fingerprint(o, ctx()));
+    expect(lca.summary!({ ...o, prior: 'latentgold' })).toContain('Latent GOLD priors');
+    expect(lca.summary!(o)).not.toContain('Latent GOLD');
+  });
+});
+
 describe('mirt models and multilevel latent classes', () => {
   it('older saved IRT and LCA options read as before', () => {
     expect(

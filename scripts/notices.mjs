@@ -541,6 +541,14 @@ const data = {
         'Simulated data distributed with plssem (Kjell Solem Slupphaug); shipped with the app because plssem 0.2.0 does not run in the browser.',
       url: 'https://cran.r-project.org/package=plssem',
     },
+    {
+      name: 'Brazoria NWR prairie resilience data (Chinese tallow and fire)',
+      where: 'validation fixtures',
+      license: 'Public domain (U.S. Geological Survey data release, no use constraints)',
+      credit:
+        'Grace, J. B. (2018). Brazoria NWR prairie resilience data. U.S. Geological Survey data release, doi:10.5066/P9MOHC0C (Grace et al. 2005; used in Grace, Johnson, Lefcheck & Byrnes 2018, Ecosphere 9(6), e02283).',
+      url: 'https://doi.org/10.5066/P9MOHC0C',
+    },
   ],
   // Publications whose printed numbers the examples use: their matrices (typed from the publication or its companion
   // files) as data, and their printed estimates and fit as the references the validation compares with. Only numbers

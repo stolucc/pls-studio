@@ -509,6 +509,7 @@ Two of them run in the browser in a build patched by PLS Studio so that they loa
 | Digman97 (correlation matrices of 14 studies of the Big Five) | public/examples/metasem, validation fixtures | GPL (>= 2), from the metaSEM package | Digman, J. M. (1997). Higher-order factors of the Big Five. Journal of Personality and Social Psychology, 73, 1246–1256; distributed with metaSEM (Cheung); shipped with the app because metaSEM cannot run in the browser. |
 | lgcm (simulated latent growth curve data) | public/examples/semtree, validation fixtures | GPL-3, from the semtree package | Simulated data distributed with semtree (Brandmaier, Prindle & Arnold); shipped with the app because semtree cannot run in the browser. |
 | randomSlopes (simulated two-level data with random slopes) | public/examples/plssem, validation fixtures | GPL-3, from the plssem package | Simulated data distributed with plssem (Kjell Solem Slupphaug); shipped with the app because plssem 0.2.0 does not run in the browser. |
+| Brazoria NWR prairie resilience data (Chinese tallow and fire) | validation fixtures | Public domain (U.S. Geological Survey data release, no use constraints) | Grace, J. B. (2018). Brazoria NWR prairie resilience data. U.S. Geological Survey data release, doi:10.5066/P9MOHC0C (Grace et al. 2005; used in Grace, Johnson, Lefcheck & Byrnes 2018, Ecosphere 9(6), e02283). |
 
 ## Published sources
 

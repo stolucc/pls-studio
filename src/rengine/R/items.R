@@ -40,6 +40,10 @@ PS_LCA_AUX_FUNCTIONS <- c(
   "# and the BCH weights of each case for each class, w[i, c] = solve(D)[s_i, c] (rows sum to 1, some negative).",
   "aux_errors <- function(post) {",
   "  K <- ncol(post); s <- max.col(post, ties.method = \"first\"); M <- outer(s, seq_len(K), `==`) * 1",
+  "  empty <- which(colSums(M) == 0)",
+  "  if (length(empty)) stop(sprintf(",
+  "    \"No case is assigned to %s %s, so the classification errors cannot be corrected; choose fewer classes.\",",
+  "    if (length(empty) == 1) \"class\" else \"classes\", paste(empty, collapse = \", \")), call. = FALSE)",
   "  D <- crossprod(post, M) / colSums(post)",
   "  list(s = s, D = D, w = M %*% solve(D))",
   "}",
@@ -77,9 +81,16 @@ PS_LCA_AUX_FUNCTIONS <- c(
   "  }",
   "  o <- stats::optim(numeric(q), function(b) -parts(b)$ll, function(b) -parts(b)$g, method = \"BFGS\", control = list(maxit = 1000, reltol = 1e-14))",
   "  b <- o$par",
-  "  for (it in 1:100) { f <- parts(b); step <- solve(f$H, f$g); if (max(abs(step)) < 1e-12) break",
-  "    t <- 1; repeat { b1 <- b - t * step; if (parts(b1)$ll >= f$ll - 1e-12 || t < 1e-6) break; t <- t / 2 }; b <- b1 }",
-  "  f <- parts(b); Hi <- solve(-f$H); V <- Hi %*% crossprod(f$S) %*% Hi",
+  "  # A singular Hessian means no finite maximum: the likelihood keeps rising as a coefficient grows.",
+  "  no_finite <- function(e) stop(paste(",
+  "    \"The covariates' multinomial logit has no finite estimate: the step-3 likelihood keeps rising as a\",",
+  "    \"coefficient grows (typically a class that is almost never assigned at some covariate values, or poorly\",",
+  "    \"separated classes). Try the other three-step method, fewer classes or fewer covariates.\"), call. = FALSE)",
+  "  # Newton steps with step halving. The halving allows for rounding in the log-likelihood (with BCH weights a sum",
+  "  # of large terms of both signs), so that the last steps near the maximum are not refused because of it.",
+  "  for (it in 1:100) { f <- parts(b); step <- tryCatch(solve(f$H, f$g), error = no_finite); if (max(abs(step)) < 1e-12) break",
+  "    t <- 1; repeat { b1 <- b - t * step; if (parts(b1)$ll >= f$ll - 1e-10 * (1 + abs(f$ll)) || t < 1e-6) break; t <- t / 2 }; b <- b1 }",
+  "  f <- parts(b); Hi <- tryCatch(solve(-f$H), error = no_finite); V <- Hi %*% crossprod(f$S) %*% Hi",
   "  if (max(abs(f$g)) > 1e-6) warning(\"The covariates' multinomial logit did not converge.\")",
   "  list(est = matrix(b, p, K - 1, dimnames = list(colnames(X), free)), V = V, ll = f$ll, n = nrow(X), free = free,",
   "    # Wald tests that a covariate's coefficients are all 0 (K - 1 df)",
@@ -394,6 +405,71 @@ ps_irt <- function(req_json, export = FALSE) {
   ))
 }
 
+# Step 1 with Latent GOLD's default priors (Vermunt & Magidson, Technical Guide for Latent GOLD 5.1, section 7.3):
+# Dirichlet priors with Bayes constants a = 1 add a / K to each class's size and, for each item, a / K cases
+# to each class spread over the categories as in the whole sample. The posterior mode keeps every probability
+# off 0 and 1. Fitted by EM on the response patterns, from the ML solution and from random starts; the start
+# with the highest log-posterior is kept. The log-likelihood, AIC, BIC and G-squared are those of that mode.
+PS_LCA_MAP_FUNCTION <- c(
+  "lca_map <- function(items, k, ml, nrep, a = 1) {",
+  "  Y <- as.matrix(items)",
+  "  N <- nrow(Y)",
+  "  J <- ncol(Y)",
+  "  ncat <- apply(Y, 2, max)",
+  "  key <- apply(Y, 1, paste, collapse = \" \")",
+  "  first <- !duplicated(key)",
+  "  pat <- Y[first, , drop = FALSE]",
+  "  f <- as.vector(table(factor(key, levels = key[first])))",
+  "  marg <- lapply(seq_len(J), function(j) tabulate(Y[, j], ncat[j]) / N)",
+  "  Z <- lapply(seq_len(J), function(j) 1 * outer(pat[, j], seq_len(ncat[j]), `==`))",
+  "  logjoint <- function(probs, w) {",
+  "    lp <- matrix(log(w), nrow(pat), k, byrow = TRUE)",
+  "    for (j in seq_len(J)) lp <- lp + Z[[j]] %*% t(log(probs[[j]]))",
+  "    lp",
+  "  }",
+  "  rowlse <- function(lp) { mx <- apply(lp, 1, max); mx + log(rowSums(exp(lp - mx))) }",
+  "  em <- function(probs, w) {",
+  "    for (it in 1:100000) {",
+  "      lp <- logjoint(probs, w)",
+  "      fp <- exp(lp - rowlse(lp)) * f",
+  "      ns <- colSums(fp)",
+  "      pn <- lapply(seq_len(J), function(j) (crossprod(fp, Z[[j]]) + outer(rep(a / k, k), marg[[j]])) / (ns + a / k))",
+  "      wn <- (ns + a / k) / (N + a)",
+  "      step <- max(abs(wn - w), sapply(seq_len(J), function(j) max(abs(pn[[j]] - probs[[j]]))))",
+  "      probs <- pn",
+  "      w <- wn",
+  "      if (step < 1e-10) break",
+  "    }",
+  "    lp <- logjoint(probs, w)",
+  "    ll <- sum(f * rowlse(lp))",
+  "    lprior <- (a / k) * sum(log(w)) + sum(sapply(seq_len(J), function(j) (a / k) * sum(log(probs[[j]]) %*% marg[[j]])))",
+  "    list(probs = probs, w = w, ll = ll, lpost = ll + lprior, it = it, lp = lp)",
+  "  }",
+  "  starts <- c(",
+  "    list(list(probs = lapply(ml$probs, function(p) pmin(pmax(unname(p), 1e-6), 1 - 1e-6)), w = pmax(ml$P, 1e-6))),",
+  "    lapply(seq_len(nrep), function(r) list(",
+  "      probs = lapply(ncat, function(m) { p <- matrix(runif(k * m), k, m); p / rowSums(p) }),",
+  "      w = rep(1 / k, k)",
+  "    ))",
+  "  )",
+  "  best <- NULL",
+  "  for (s in starts) {",
+  "    m <- em(s$probs, s$w)",
+  "    if (is.null(best) || m$lpost > best$lpost) best <- m",
+  "  }",
+  "  if (best$it >= 100000) warning(sprintf(\"The %d-class model with the Latent GOLD priors did not converge in 100000 iterations.\", k))",
+  "  npar <- k * sum(ncat - 1) + k - 1",
+  "  expected <- N * exp(rowlse(best$lp))",
+  "  list(",
+  "    P = best$w, probs = best$probs, llik = best$ll, logposterior = best$lpost, npar = npar,",
+  "    aic = -2 * best$ll + 2 * npar, bic = -2 * best$ll + log(N) * npar,",
+  "    Gsq = 2 * sum(f * log(f / expected)),",
+  "    posterior = exp(best$lp - rowlse(best$lp))[match(key, key[first]), , drop = FALSE],",
+  "    numiter = best$it",
+  "  )",
+  "}"
+)
+
 ps_lca <- function(req_json, export = FALSE) {
   req <- ps_parse(req_json)
   fr <- ps_items_frame(req)
@@ -402,6 +478,8 @@ ps_lca <- function(req_json, export = FALSE) {
   nrep <- as.integer(req$nrep %||% 10)
   seed <- as.integer(req$seed %||% 1)
   if (nrep < 1 || nrep > 100) stop("Invalid number of starts.")
+  prior <- identical(req$prior, "latentgold")
+  if (!is.null(req$prior) && !prior) stop("Unknown prior.")
   f <- sprintf("cbind(%s) ~ 1", paste(fr$items, collapse = ", "))
   body <- c(
     "suppressPackageStartupMessages(library(poLCA))",
@@ -428,6 +506,15 @@ ps_lca <- function(req_json, export = FALSE) {
     ),
     "  if (m$numiter >= 100000) warning(sprintf(\"The %d-class model did not converge in 100000 iterations.\", k))",
     "  m })",
+    if (prior) {
+      c(
+        PS_LCA_MAP_FUNCTION,
+        "# Each solution at its posterior mode under Latent GOLD's default priors (Bayes constants 1),",
+        sprintf("# from the ML solution and %d random starts.", nrep),
+        sprintf("set.seed(%d)", seed),
+        sprintf("fits <- lapply(seq_along(fits), function(i) lca_map(items, %s[i], fits[[i]], %d))", paste(deparse(ks), collapse = ""), nrep)
+      )
+    },
     "# Entropy-based classification quality (1 = perfectly separated classes).",
     "entropy <- function(m) { p <- m$posterior; k <- ncol(p); if (k == 1) return(NA); 1 - sum(-p * log(pmax(p, 1e-300))) / (nrow(p) * log(k)) }",
     ps_lca_aux_body(
@@ -470,6 +557,7 @@ ps_lca <- function(req_json, export = FALSE) {
     items = ps_back(fr$items, fr$back, FALSE),
     models = models,
     aux = ps_lca_aux_result(req$aux, fr, env),
+    prior = if (prior) "latentgold",
     warnings = env$.warnings,
     engine = ps_engine("poLCA")
   ))

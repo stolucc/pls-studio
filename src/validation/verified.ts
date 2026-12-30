@@ -2762,6 +2762,52 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:binomial': {
+    verified: [
+      {
+        citation:
+          'Grace, Johnson, Lefcheck & Byrnes (2018), Ecosphere 9(6), e02283, Example 5, Table 7 (prairie resilience to Chinese tallow; USGS data release doi:10.5066/P9MOHC0C, N 377): two logistic regressions, resilience on tree size, burn completeness and season, and burn completeness on season and herbaceous biomass. The raw coefficients 2.738, 1.493, 1.364, 0.524 and their standard errors .337, .298, .234, .148 as printed, the latent-theoretical standardized coefficients .40 / .54 / .30 / .34 / .22 and the observed-empirical ones .36 / .48 / .27 / .30 / .20 as printed. Two slips: b1 is printed .570 for 0.5692, and its standard error .349 is the intercept’s (b1’s is 0.0855) (added 2026-12-30)',
+        test: 'src/rengine/grace2018.webr.test.ts',
+      },
+    ],
+  },
+  'lca:aux:ml': {
+    verified: [
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), Tables 1 and 3 (Latent GOLD 5.1: 3 classes, 6 binary items at separation .7 / .8 / .9, n 500 / 1000 / 2000, modal assignment). Its simulations were rerun with the card’s own R, 500 replications per cell. Table 1 (a covariate uniform on 1–5, the class-3 slope with true value 1): the ML three-step mean bias is within simulation error in all nine cells (−.31 / −.17 / −.11 against −.27 / −.20 / −.12 at low separation, −.06 / −.01 / −.02 against −.06 / −.02 / −.01 at medium, .00 / .01 / .00 against .01 / .01 / .00 at high), the RMSE at medium and high separation within 15%. Table 3 (a distal outcome with class means −1, 1, 0): the BCH means’ bias at medium and high separation within simulation error (−.05 / .00 / .00 against −.03 / .01 / .00; −.01 / .00 / .00 against .00 / .01 / .00), the RMSE within 15% from n 1000. At low separation the card’s BCH bias is larger (−.47 / −.31 / −.15 against −.38 / −.22 / −.12): poLCA started at the true values stops at a lower local maximum in 15% of samples, and with the highest class mean taken gives Table 3’s −.38; the card finds the higher likelihood. On three replications the card gives the rerun’s estimates (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018.webr.test.ts',
+      },
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), section 4.1, Tables 6–7 (Latent GOLD 5.1): four tolerance classes of the GSS 1976–77 (N 2689; data of Bakk, Oberski & Vermunt 2014, Harvard Dataverse, doi:10.7910/DVN/24497) and the multinomial logit of class on education and cohort. With step 1 under Latent GOLD’s default priors (the card’s option), the ML three-step estimates of Table 7 within .007 and their SEs within .01 (High school, College, Cohort: “Intolerant” −.72 / −2.22 / .96, “Intolerant of Right” −.08 / −1.29 / −.04, “Intolerant of Left” −.41 / −1.75 / .43 against .42), the cohort Wald test p < .001. With plain ML the “Intolerant of Left” cohort slope is .28 instead of .42 (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018gss.webr.test.ts',
+      },
+    ],
+  },
+  'lca:aux:bch': {
+    verified: [
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), Table 1 (Latent GOLD 5.1: 3 classes, 6 binary items at separation .7 / .8 / .9, a covariate uniform on 1–5, the class-3 slope with true value 1, n 500 / 1000 / 2000, modal assignment). The simulation was rerun with the card’s own R, 500 replications per cell: the BCH three-step mean bias is within simulation error of Table 1 in all nine cells (−.30 / −.17 / −.10 against −.25 / −.16 / −.11 at low separation, −.04 / .02 / .00 against −.03 / .02 / .01 at medium, .01 / .01 / .00 against .02 / .01 / .01 at high), the RMSE at medium and high separation within 15% (.29 / .21 / .14 against .30 / .24 / .15; .15 / .11 / .07 against .16 / .10 / .07), and inadmissible samples only at low separation (26 / 8 / 2 here, 11 / 4 / 0 in the paper). On two replications the card gives the rerun’s estimates (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018.webr.test.ts',
+      },
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), section 4.1, Tables 6–7 (Latent GOLD 5.1): four tolerance classes of the GSS 1976–77 (N 2689; data of Bakk, Oberski & Vermunt 2014, Harvard Dataverse, doi:10.7910/DVN/24497) and the multinomial logit of class on education and cohort. With step 1 under Latent GOLD’s default priors (the card’s option), the BCH three-step estimates of Table 7 within .007 and their SEs within .01 (“Intolerant” −.76 / −2.25 / .96, “Intolerant of Right” −.04 / −1.31 / −.01, “Intolerant of Left” −.53 / −1.80 / .44), the cohort Wald test p < .001 (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018gss.webr.test.ts',
+      },
+    ],
+  },
+  'lca:prior:latentgold': {
+    verified: [
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), section 4.1, Tables 6–7 (Latent GOLD 5.1): four tolerance classes of the GSS 1976–77 (N 2689; data of Bakk, Oberski & Vermunt 2014, Harvard Dataverse, doi:10.7910/DVN/24497) and the multinomial logit of class on education and cohort. Step 1 at the posterior mode under Latent GOLD’s default priors (Bayes constants 1; Technical Guide for Latent GOLD 5.1, section 7.3) gives Table 6’s class sizes (.56 / .23 / .11 / .10) and its twenty item probabilities within .006, and with them Table 7’s three-step estimates; plain ML differs for the weakly identified “Intolerant of Left” class (cohort .28 against .42) (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018gss.webr.test.ts',
+      },
+    ],
+  },
   'builtin:bootstrap': {
     verified: [
       {

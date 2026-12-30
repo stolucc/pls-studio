@@ -73,12 +73,19 @@ export interface LcaOptions {
   cluster?: string;
   clusterClasses?: number;
   aux?: LcaAux;
+  /** Categorical items: estimate at the posterior mode under Latent GOLD's default priors. */
+  prior?: 'latentgold';
 }
 
 /** How step 3 relates covariates to the classes (distal outcomes always use BCH weights). */
 export const LCA_AUX_METHODS: readonly (readonly [LcaAuxMethod, string])[] = [
   ['ml', 'ML (Vermunt)'],
   ['bch', 'BCH weights'],
+];
+
+/** How step 1 of categorical items is estimated besides maximum likelihood (the default). */
+export const LCA_PRIORS: readonly (readonly ['latentgold', string])[] = [
+  ['latentgold', 'Posterior mode, Latent GOLD priors'],
 ];
 
 export const LCA_KINDS: { id: LcaKind; label: string; hint: string }[] = [
@@ -491,7 +498,7 @@ function LcaView({ r }: { r: LcaResult }) {
           c(x.entropy),
           c(x.gsq ?? null, '', 2),
         ])}
-        note="Lower BIC (green) is preferred (Nylund, Asparouhov & Muthén, 2007); entropy near 1 means the classes are well separated. Choose the solution to inspect below."
+        note={`${r.prior === 'latentgold' ? 'Estimated at the posterior mode under Latent GOLD’s default priors (Bayes constants 1); the log-likelihood, AIC, BIC and G² are those at that mode. ' : ''}Lower BIC (green) is preferred (Nylund, Asparouhov & Muthén, 2007); entropy near 1 means the classes are well separated. Choose the solution to inspect below.`}
       />
       <div className="segmented" style={{ width: 'auto' }}>
         {r.models.map((x) => (
@@ -874,6 +881,31 @@ function LcaOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<LcaOpti
           </select>
         </div>
       )}
+      {(o.model ?? 'lca') === 'lca' && (
+        <div className="field">
+          <label htmlFor="lca-prior">Estimation</label>
+          <select
+            id="lca-prior"
+            className="select"
+            value={o.prior ?? ''}
+            onChange={(e) =>
+              set({ ...o, prior: e.target.value === 'latentgold' ? 'latentgold' : undefined })
+            }
+          >
+            <option value="">Maximum likelihood (poLCA)</option>
+            {LCA_PRIORS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <div className="hint">
+            {o.prior === 'latentgold'
+              ? 'Latent GOLD’s default: Dirichlet priors with Bayes constants 1 add 1/K to each class size and 1/K cases to each class, spread over the categories as in the whole sample, so no probability is exactly 0 or 1 (Vermunt & Magidson, Technical Guide for Latent GOLD 5.1, §7.3).'
+              : 'Plain maximum likelihood, as poLCA and Mplus. Probabilities may reach 0 or 1.'}
+          </div>
+        </div>
+      )}
       {o.model === 'mlca' && (
         <>
           <ColumnSelect
@@ -1083,7 +1115,10 @@ export const irtFit = (o: IrtOptions, seed: number): IrtFit => ({
 const LPA_STRUCTURES = ['EEI', 'VVI', 'EEE', 'VVV'] as const;
 /** What the R side needs beyond the items and classes (absent for categorical items). */
 export const lcaSpec = (
-  o: Pick<LcaOptions, 'model' | 'structure' | 'times' | 'cluster' | 'clusterClasses' | 'aux'>,
+  o: Pick<
+    LcaOptions,
+    'model' | 'structure' | 'times' | 'cluster' | 'clusterClasses' | 'aux' | 'prior'
+  >,
 ) => {
   const aux =
     o.model !== 'mlca' && o.aux && (o.aux.distal.length || o.aux.covariates.length)
@@ -1094,7 +1129,7 @@ export const lcaSpec = (
     return { model: 'lcga' as const, times: o.times?.length ? o.times : undefined, ...aux };
   if (o.model === 'mlca')
     return { model: 'mlca' as const, cluster: o.cluster, clusterClasses: o.clusterClasses ?? 2 };
-  return aux;
+  return o.prior === 'latentgold' ? { ...aux, prior: 'latentgold' as const } : aux;
 };
 /** The auxiliary variables in use (none for multilevel classes). */
 const auxCols = (o: LcaOptions) =>
@@ -1243,6 +1278,7 @@ export const lcaAnalysis: AnalysisType<LcaOptions, LcaResult> = {
       o.times = raw.times.slice(0, 500).map(Number).filter(Number.isFinite);
     const aux = parseAux(raw.aux);
     if (aux) o.aux = aux;
+    if (raw.prior === 'latentgold' && !o.model) o.prior = 'latentgold';
     return o;
   },
   Options: LcaOptionsForm,
@@ -1287,6 +1323,7 @@ export const lcaAnalysis: AnalysisType<LcaOptions, LcaResult> = {
           [
             ctx.settings.seed,
             o.model ?? 'lca',
+            ...(!o.model && o.prior ? [o.prior] : []),
             o.structure ?? '',
             (o.times ?? []).join(),
             ...(auxCols(o).length
@@ -1323,6 +1360,7 @@ export const lcaAnalysis: AnalysisType<LcaOptions, LcaResult> = {
     const columns = o.model === 'lcga' ? 'occasions' : 'items';
     const classes = o.from === o.to ? o.from : `${o.from}–${o.to}`;
     const threeStep = auxCols(o).length ? ' · three-step' : '';
+    if (!o.model && o.prior === 'latentgold') model = ' · Latent GOLD priors';
     return `${o.items.length} ${columns}${model} · ${classes} classes${threeStep}`;
   },
 };
