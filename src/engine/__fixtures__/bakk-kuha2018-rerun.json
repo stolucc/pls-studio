@@ -1,0 +1,242 @@
+{
+  "source": "Rerun of Bakk & Kuha (2018), Table 1, with the latent class card's own R (ps_lca: poLCA with 10 random starts, modal assignment, three-step covariate logit by ML and with BCH weights, reference class 1). Generator: 3 classes, 6 binary items (P(1) = g on all items in class 1, on items 1-3 in class 2, on none in class 3), Z uniform on 1..5, logit slopes (0, -1, 1), intercepts (0, 2.34459467, -3.65540533); seed 20180000 + replication. Estimate: the slope of true class 3 against true class 1 (true value 1), fitted classes matched to the true ones by their item profiles. A replication where either method has no finite estimate is inadmissible and left out for both, as in the paper. poLCA 1.6.0.2, R 4.6.2, run 2026-12-30 (scratchpad bakk18/cell.R).",
+  "cells": {
+    "low/500": {
+      "separation": 0.7,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 26,
+      "failedMl": 23,
+      "failedBch": 3,
+      "ml": {
+        "bias": -0.3103,
+        "rmse": 0.4459
+      },
+      "bch": {
+        "bias": -0.3048,
+        "rmse": 0.4874
+      }
+    },
+    "low/1000": {
+      "separation": 0.7,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 8,
+      "failedMl": 7,
+      "failedBch": 1,
+      "ml": {
+        "bias": -0.1671,
+        "rmse": 0.6292
+      },
+      "bch": {
+        "bias": -0.1662,
+        "rmse": 0.5006
+      }
+    },
+    "low/2000": {
+      "separation": 0.7,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 2,
+      "failedMl": 2,
+      "failedBch": 0,
+      "ml": {
+        "bias": -0.1108,
+        "rmse": 0.2331
+      },
+      "bch": {
+        "bias": -0.1045,
+        "rmse": 0.3454
+      }
+    },
+    "medium/500": {
+      "separation": 0.8,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": -0.0557,
+        "rmse": 0.2019
+      },
+      "bch": {
+        "bias": -0.0357,
+        "rmse": 0.2926
+      }
+    },
+    "medium/1000": {
+      "separation": 0.8,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": -0.0093,
+        "rmse": 0.1315
+      },
+      "bch": {
+        "bias": 0.0154,
+        "rmse": 0.2067
+      }
+    },
+    "medium/2000": {
+      "separation": 0.8,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": -0.015,
+        "rmse": 0.0921
+      },
+      "bch": {
+        "bias": 0.0024,
+        "rmse": 0.1405
+      }
+    },
+    "high/500": {
+      "separation": 0.9,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": 0.0042,
+        "rmse": 0.1372
+      },
+      "bch": {
+        "bias": 0.0117,
+        "rmse": 0.1538
+      }
+    },
+    "high/1000": {
+      "separation": 0.9,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": 0.0081,
+        "rmse": 0.1015
+      },
+      "bch": {
+        "bias": 0.0126,
+        "rmse": 0.1094
+      }
+    },
+    "high/2000": {
+      "separation": 0.9,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 0,
+      "failedMl": 0,
+      "failedBch": 0,
+      "ml": {
+        "bias": -0.0034,
+        "rmse": 0.0675
+      },
+      "bch": {
+        "bias": -0.0011,
+        "rmse": 0.0705
+      }
+    }
+  },
+  "distalSource": "Rerun of Bakk & Kuha (2018), Table 3 (BCH column), with the card's own R (ps_lca: poLCA with 10 random starts, modal assignment, BCH class means of a distal outcome). Generator: the same measurement model, classes equally likely, Zo ~ N(mu_c, 1) with mu = (-1, 1, 0); seed 20183000 + replication. Estimate: the mean of true class 2 (true value 1), classes matched by item profiles. At low separation the bias is larger than Table 3's (-.47 / -.31 / -.15 against -.38 / -.22 / -.12): on 100 replications at n 500, poLCA started at the true values stops at a lower local maximum in 15% of them, and with the highest class mean taken (as StepMix's rerun does) gives -.38, Table 3's value; the card finds the higher likelihood. Run 2026-12-30 (scratchpad bakk18/cell_distal.R, exp_low.R).",
+  "distal": {
+    "low/500": {
+      "separation": 0.7,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.4708,
+        "rmse": 0.5987
+      }
+    },
+    "low/1000": {
+      "separation": 0.7,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.3082,
+        "rmse": 0.4707
+      }
+    },
+    "low/2000": {
+      "separation": 0.7,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.149,
+        "rmse": 0.3035
+      }
+    },
+    "medium/500": {
+      "separation": 0.8,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.0501,
+        "rmse": 0.196
+      }
+    },
+    "medium/1000": {
+      "separation": 0.8,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.0026,
+        "rmse": 0.1227
+      }
+    },
+    "medium/2000": {
+      "separation": 0.8,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.0044,
+        "rmse": 0.0856
+      }
+    },
+    "high/500": {
+      "separation": 0.9,
+      "n": 500,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.0068,
+        "rmse": 0.0926
+      }
+    },
+    "high/1000": {
+      "separation": 0.9,
+      "n": 1000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.0019,
+        "rmse": 0.0657
+      }
+    },
+    "high/2000": {
+      "separation": 0.9,
+      "n": 2000,
+      "replications": 500,
+      "inadmissible": 0,
+      "bch": {
+        "bias": -0.001,
+        "rmse": 0.0459
+      }
+    }
+  }
+}

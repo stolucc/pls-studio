@@ -1318,12 +1318,19 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'lca:aux:ml': {
     title:
       'Three-step auxiliary variables: BCH distal means, ML three-step covariates (Vermunt 2010)',
-    features: ['rengine/lcaAux::ML three-step'],
+    features: [
+      'rengine/lcaAux::ML three-step',
+      'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s three-step covariate logit on replications of Table 1’s design',
+      'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s BCH distal means on Table 3’s design',
+    ],
     note: 'Against StepMix (Python) on poLCA’s election data: D, the BCH class means, the logit; sandwich SEs against numerical derivatives (scripts/validation/lca_aux.py).',
   },
   'lca:aux:bch': {
     title: 'Three-step auxiliary variables: BCH-weighted covariates',
-    features: ['rengine/lcaAux::BCH-weighted'],
+    features: [
+      'rengine/lcaAux::BCH-weighted',
+      'rengine/bakkKuha2018::Bakk & Kuha (2018): the card’s three-step covariate logit on replications of Table 1’s design',
+    ],
   },
   mixture: {
     examples: [

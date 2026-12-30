@@ -2762,6 +2762,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'lca:aux:ml': {
+    verified: [
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), Tables 1 and 3 (Latent GOLD 5.1: 3 classes, 6 binary items at separation .7 / .8 / .9, n 500 / 1000 / 2000, modal assignment). The paper has no worked example, so both designs were rerun with the card’s own R, 500 replications per cell. Table 1 (a covariate uniform on 1–5, the class-3 slope with true value 1): the ML three-step mean bias is within simulation error in all nine cells (−.31 / −.17 / −.11 against −.27 / −.20 / −.12 at low separation, −.06 / −.01 / −.02 against −.06 / −.02 / −.01 at medium, .00 / .01 / .00 against .01 / .01 / .00 at high), the RMSE at medium and high separation within 15%. Table 3 (a distal outcome with class means −1, 1, 0): the BCH means’ bias at medium and high separation within simulation error (−.05 / .00 / .00 against −.03 / .01 / .00; −.01 / .00 / .00 against .00 / .01 / .00), the RMSE within 15% from n 1000. At low separation the card’s BCH bias is larger (−.47 / −.31 / −.15 against −.38 / −.22 / −.12): poLCA started at the true values stops at a lower local maximum in 15% of samples, and with the highest class mean taken gives Table 3’s −.38; the card finds the higher likelihood. On three replications the card gives the rerun’s estimates (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018.webr.test.ts',
+      },
+    ],
+  },
+  'lca:aux:bch': {
+    verified: [
+      {
+        citation:
+          'Bakk & Kuha (2018), Psychometrika 83(4), Table 1 (Latent GOLD 5.1: 3 classes, 6 binary items at separation .7 / .8 / .9, a covariate uniform on 1–5, the class-3 slope with true value 1, n 500 / 1000 / 2000, modal assignment). The paper has no worked example, so the design was rerun with the card’s own R, 500 replications per cell: the BCH three-step mean bias is within simulation error of Table 1 in all nine cells (−.30 / −.17 / −.10 against −.25 / −.16 / −.11 at low separation, −.04 / .02 / .00 against −.03 / .02 / .01 at medium, .01 / .01 / .00 against .02 / .01 / .01 at high), the RMSE at medium and high separation within 15% (.29 / .21 / .14 against .30 / .24 / .15; .15 / .11 / .07 against .16 / .10 / .07), and inadmissible samples only at low separation (26 / 8 / 2 here, 11 / 4 / 0 in the paper). On two replications the card gives the rerun’s estimates (added 2026-12-30)',
+        test: 'src/rengine/bakkKuha2018.webr.test.ts',
+      },
+    ],
+  },
   'builtin:bootstrap': {
     verified: [
       {

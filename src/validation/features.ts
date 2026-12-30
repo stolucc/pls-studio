@@ -784,6 +784,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script: 'scripts/validation/lca_aux.py',
     },
   ),
+  'rengine/bakkKuha2018': {
+    title:
+      'Latent classes’ covariates by ML and BCH three-step against the simulation of Bakk & Kuha (2018)',
+    method: 'Items',
+    level: 'published',
+    packages: ['poLCA'],
+    sources: [
+      {
+        label:
+          'Bakk & Kuha (2018), Psychometrika 83(4): Table 1, the covariate simulation (Latent GOLD 5.1; the paper has no worked example)',
+        url: 'https://dx.doi.org/10.1007/s11336-017-9592-7',
+      },
+    ],
+  },
   'rengine/invariance': native(
     'Longitudinal invariance, DIF by MIMIC',
     'CB-SEM',
