@@ -2567,8 +2567,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'rengine/inequality',
       'rengine/rindskopf1983::Rindskopf (1983), Table 2: lower bounds on the error variances, all binding',
       'rengine/rindskopf1983::Rindskopf (1983), Table 3: ordered error variances, binding',
+      'rengine/rindskopf1983::Dillon, Kumar & Mulani (1987), Table 2',
     ],
-    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277); Rindskopf (1983) supplies binding ones.',
+    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277); Rindskopf (1983) supplies binding ones, and Dillon, Kumar & Mulani (1987) a real Heywood case held at zero.',
   },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',

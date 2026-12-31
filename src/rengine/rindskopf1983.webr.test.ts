@@ -15,6 +15,16 @@
 // χ² = .422 on 0 df. Rindskopf's squares keep the variances non-negative as well; without that (the card's
 // "non-negative variances"), lavaan's constrained optimiser lets the last error variance run off to −1018, which the
 // card reports.
+//
+// Dillon, Kumar & Mulani (1987), "Offending estimates in covariance structure analysis", Psychological Bulletin
+// 101(1), 126-135, apply Rindskopf's method to a real Heywood case: Fishbein & Ajzen's five attitude-towards-religion
+// measures (Table 1, N = 62), two factors with their correlation fixed at .50. Unconstrained, the semantic
+// differential's error variance is -.248; held non-negative it sits at 0, with chi-squared(5) = 17.58, GFI .912 and
+// AGFI .737 (Table 2); fixed at 0 instead, chi-squared(6) = 17.58 and AGFI .781 (text). The GFI is Joreskog and
+// Sorbom's, which the card computes itself (lavaan 0.7's own "gfi" is a different index). Table 2 prints the
+// semantic differential's loading as .902; at the optimum it is .908 (with .902 the self-rating's loading would be
+// .722, not the printed .726): LISREL stopped short on a likelihood that is flat in that direction (the paper's
+// standard error for its unique coefficient is 32,822), and chi-squared barely moves (17.577 against 17.584).
 // Run with npm run test:webr.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -157,5 +167,90 @@ describe('Rindskopf (1983), Table 3: ordered error variances, binding', () => {
     const r = await estimateCbLavaan(data, toSpec(model(false)), 'casewise', 'ML');
     expect(variance(r, 'x3')).toBeLessThan(0);
     expect(r.warnings.join(' ')).toMatch(/negative|run away/);
+  }, 600_000);
+});
+
+describe('Dillon, Kumar & Mulani (1987), Table 2: Rindskopf’s method on a real Heywood case', () => {
+  beforeEach(() =>
+    cite({
+      label:
+        'Dillon, W. R., Kumar, A., & Mulani, N. (1987). Offending estimates in covariance structure analysis: Comments on the causes of and solutions to Heywood cases. Psychological Bulletin, 101(1), 126–135: Tables 1 and 2 (Fishbein & Ajzen attitude data, N = 62)',
+      url: 'https://dx.doi.org/10.1037/0033-2909.101.1.126',
+    }),
+  );
+  const v = ['SR', 'SD', 'G', 'L', 'T'];
+  const data: Dataset = {
+    names: v,
+    cols: [],
+    moments: {
+      S: [
+        [1, 0.8, 0.519, 0.652, 0.584],
+        [0.8, 1, 0.644, 0.762, 0.685],
+        [0.519, 0.644, 1, 0.79, 0.744],
+        [0.652, 0.762, 0.79, 1, 0.785],
+        [0.584, 0.685, 0.744, 0.785, 1],
+      ],
+      n: 62,
+    },
+  };
+  const model = (extra: Partial<ModelState>): ModelState => ({
+    constructs: [factor('A', ['SR', 'SD']), factor('C', ['G', 'L', 'T'])],
+    paths: [],
+    moderations: [],
+    correlations: [{ id: 'k', kind: 'construct', a: 'A', b: 'C', fixed: 0.5 }],
+    parameters: [],
+    likelihood: 'wishart',
+    ...extra,
+  });
+
+  it('unconstrained: the semantic differential’s error variance is −.248', async () => {
+    const r = await estimateCbLavaan(data, toSpec(model({})), 'casewise', 'ML');
+    near('θ SD', variance(r, 'SD'), -0.248, D3);
+  }, 600_000);
+
+  it('held non-negative (SD’s error variance > 0): at the bound, χ²(5) = 17.58, GFI .912, AGFI .737', async () => {
+    const r = await estimateCbLavaan(
+      data,
+      toSpec(model({ parameters: [errorLabel('SD', 'e2')], inequalities: 'e2 > 0' })),
+      'casewise',
+      'ML',
+    );
+    expect(r.fit.df).toBe(5);
+    near('χ²', r.fit.chisq, 17.58, 0.006);
+    near('GFI', r.fit.gfi ?? NaN, 0.912, D3);
+    near('AGFI', r.fit.agfi ?? NaN, 0.737, D3);
+    near('θ SD at its bound', variance(r, 'SD'), 0, 1e-4);
+    near('λ SR', loading(r, 'A', 'SR'), 0.726, D3);
+    // Printed .902: LISREL stopped short on the flat likelihood (see the header).
+    near('λ SD', loading(r, 'A', 'SD'), 0.908, D3);
+    near('λ G', loading(r, 'C', 'G'), 0.777, D3);
+    near('λ L', loading(r, 'C', 'L'), 0.842, D3);
+    near('λ T', loading(r, 'C', 'T'), 0.777, D3);
+    [
+      ['SR', 0.6],
+      ['G', 0.517],
+      ['L', 0.373],
+      ['T', 0.517],
+    ].forEach(([x, want]) =>
+      near(
+        `γ ${x}, the unique coefficient (√θ)`,
+        Math.sqrt(variance(r, x as string)),
+        want as number,
+        D3,
+      ),
+    );
+  }, 600_000);
+
+  it('the error variance fixed at 0 instead: χ²(6) = 17.58, AGFI .781', async () => {
+    const r = await estimateCbLavaan(
+      data,
+      toSpec(model({ parameters: [{ ...errorLabel('SD', 'e2'), label: undefined, fixed: 0 }] })),
+      'casewise',
+      'ML',
+    );
+    expect(r.fit.df).toBe(6);
+    near('χ²', r.fit.chisq, 17.58, 0.006);
+    near('GFI', r.fit.gfi ?? NaN, 0.912, D3);
+    near('AGFI', r.fit.agfi ?? NaN, 0.781, D3);
   }, 600_000);
 });
