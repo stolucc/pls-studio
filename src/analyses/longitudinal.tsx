@@ -34,6 +34,8 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { growthPicture } from './growthPicture';
+import { PathDiagram } from './PathDiagram';
 import { seriesColor } from '../figure/palette';
 import { ClassFailures } from './classFailures';
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
@@ -776,6 +778,27 @@ export const lavaanOf = (ctx: Pick<AnalysisCtx, 'settings' | 'model'>) => {
     ...(estimator === 'ML' && information ? { information } : {}),
   };
 };
+/** The growth card's Model tab: the growth model drawn and described. */
+export function GrowthPictureView({ o }: { o: GrowthOptions }) {
+  const pic = growthPicture(o);
+  if (!pic) return <div className="hint">Choose the repeated measures (at least two).</div>;
+  return (
+    <div className="mix-picture">
+      <div className="mix-section-title">The model</div>
+      <PathDiagram panels={pic.panels} idPrefix="growth" />
+      <div className="hint">
+        Ellipses: growth factors (and factors); boxes: observed variables. The numbers on the arrows
+        are the fixed loadings: the time scores.
+      </div>
+      <ul className="mix-explain">
+        {pic.sentences.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Time scores 0, 1, 2, … unless given. */
 const timeScores = (measures: string[], times: number[]) =>
   times.length ? times : measures.map((_, i) => i);
@@ -1371,6 +1394,7 @@ export const growthAnalysis: AnalysisType<GrowthOptions, WithInput<GrowthResult,
         }
       : null,
   Options: GrowthOptionsForm,
+  ModelView: ({ options }) => <GrowthPictureView o={options} />,
   View: ({ result }) =>
     result.input?.syntax ? <SyntaxGrowthView r={result} /> : <GrowthView r={result} />,
   blocked: (o, ctx) => {

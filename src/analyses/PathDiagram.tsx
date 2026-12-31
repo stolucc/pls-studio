@@ -159,6 +159,10 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
               (e) => e.kind === 'arrow' && bracket.some((n) => n.id === e.from),
             );
             const side = left ? -1 : 1;
+            // (arrows on both sides: the words under the column, not beside it, where arrows run)
+            const crowded =
+              left &&
+              panel.edges.some((e) => e.kind === 'arrow' && bracket.some((n) => n.id === e.to));
             const x = left
               ? Math.min(...bracket.map((n) => n.x - n.w / 2)) - 14
               : Math.max(...bracket.map((n) => n.x + n.w / 2)) + 14;
@@ -185,11 +189,11 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
                   />
                 ))}
                 <text
-                  x={x + 13 * side}
-                  y={(top + bottom) / 2 + 4}
+                  x={crowded ? bracket[0].x : x + 13 * side}
+                  y={crowded ? bottom + bracket[0].h / 2 + 16 : (top + bottom) / 2 + 4}
                   fontSize={11}
                   fill="var(--text-2)"
-                  textAnchor={left ? 'end' : 'start'}
+                  textAnchor={crowded ? 'middle' : left ? 'end' : 'start'}
                 >
                   all covary
                 </text>
