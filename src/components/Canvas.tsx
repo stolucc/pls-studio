@@ -1,4 +1,7 @@
 import type React from 'react';
+import { CardModel, cardWithModel } from './CardModel';
+import { useAnalyses } from '../analyses/store';
+import type { AnalysisCard } from '../analyses/types';
 import {
   Background,
   BackgroundVariant,
@@ -154,6 +157,14 @@ export function Canvas({ onImport }: EmptyProps) {
     : null;
 
   const empty = model.constructs.length === 0;
+  // (a model defined in an analysis card, e.g. a mixture model: drawn here when the canvas has none)
+  const cardModel = useAnalyses(
+    (st) =>
+      cardWithModel(
+        st.cards.filter((c): c is AnalysisCard => c.kind === 'analysis'),
+        st.selected,
+      ) !== null,
+  );
   const parcelConstruct = parcelFor ? model.constructs.find((k) => k.id === parcelFor) : undefined;
   // The wrapper's classes carry the figure notation, which the canvas CSS styles by.
   const notation = settings.figure.notation;
@@ -334,7 +345,8 @@ export function Canvas({ onImport }: EmptyProps) {
       <ExampleBanner where="model" />
 
       {/* (hidden once the Construct tool is chosen, so that the first click on the canvas places a construct) */}
-      {empty && tool !== 'construct' && (
+      {empty && tool !== 'construct' && cardModel && <CardModel />}
+      {empty && tool !== 'construct' && !cardModel && (
         <CanvasEmpty
           method={method}
           data={data}

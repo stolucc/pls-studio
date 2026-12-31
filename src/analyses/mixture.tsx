@@ -194,7 +194,12 @@ function MixtureForm({ options: o, set, ctx, disabled }: OptionsProps<MixtureOpt
           </details>
         </div>
       )}
-      <ModelPicture o={o} ctx={ctx} />
+      {o.syntax.trim() && (
+        <div className="hint">
+          The diagram of the model and its description are on the <b>Model</b> tab.
+          <ModelError o={o} ctx={ctx} />
+        </div>
+      )}
       <div className="row2">
         <div className="field">
           <label htmlFor="mix-starts">Random starts</label>
@@ -240,8 +245,19 @@ function MixtureForm({ options: o, set, ctx, disabled }: OptionsProps<MixtureOpt
   );
 }
 
-/** The model as a diagram and in words, read from the syntax (the form's or the user's). */
-function ModelPicture({ o, ctx }: { o: MixtureOptions; ctx: AnalysisCtx }) {
+/** The syntax's error, shown in the card (the Model tab draws the model only when it parses). */
+function ModelError({ o, ctx }: { o: MixtureOptions; ctx: AnalysisCtx }) {
+  try {
+    mixtureSpec(o, ctx);
+    return null;
+  } catch (e) {
+    if (e instanceof MixtureSyntaxError) return <div className="hint warn">{e.message}</div>;
+    throw e;
+  }
+}
+
+/** The model as a diagram and in words, read from the syntax (the form's or the user's): on the Model tab. */
+export function ModelPicture({ o, ctx }: { o: MixtureOptions; ctx: AnalysisCtx }) {
   if (!o.syntax.trim()) return null;
   let parsed;
   try {
@@ -417,6 +433,7 @@ export const mixtureAnalysis: AnalysisType<MixtureOptions, MixtureResult> = {
     return o;
   },
   Options: MixtureForm,
+  ModelView: ({ options, ctx }) => <ModelPicture o={options} ctx={ctx} />,
   View: ({ result }) => <MixtureView r={result} />,
   blocked: (o, ctx) => {
     if (!rawData(ctx)) return 'Import raw data first.';

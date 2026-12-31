@@ -304,31 +304,45 @@ describe('mixture model card: the guided form, the diagram and the description',
   const render = (o: MixtureOptions) =>
     renderToStaticMarkup(<mix.Options options={o} set={() => {}} ctx={ctx()} disabled={false} />);
 
-  it('opens a model the form can show in the form, with its diagram and description', () => {
-    const h = render({
+  const picture = (o: MixtureOptions) =>
+    renderToStaticMarkup(<>{mix.ModelView && <mix.ModelView options={o} ctx={ctx()} />}</>);
+
+  it('opens a model the form can show in the form; its diagram and description are for the Model tab', () => {
+    const o = {
       syntax:
         'CLASSES = c (2);\nUSEVARIABLES = u1 u2 u3 x1;\nCATEGORICAL = u1-u3;\nMODEL:\n%OVERALL%\nc ON x1;',
-    });
+    };
+    const h = render(o);
     expect(h).toMatch(/aria-selected="true"[^>]*>Guided/);
     for (const t of [
       'Latent class variables',
       'Indicators',
       'Class membership predicted by',
       'Regressions within classes',
-      'The model',
     ])
       expect(h).toContain(t);
-    expect(h).toContain('<svg');
-    expect(h).toContain('Class membership of c predicted by x1');
+    expect(h).toContain('are on the <b>Model</b> tab');
+    expect(h).not.toContain('mixture-diagram');
+    const p = picture(o);
+    expect(p).toContain('class="mixture-diagram"');
+    expect(p).toContain('Class membership of c predicted by x1');
   });
 
   it('keeps a model the form cannot show as syntax, saying why, and still draws and describes it', () => {
-    const h = render({ syntax: 'CLASSES = c (2);\nMODEL:\n%OVERALL%\nf BY y x1 x2;\n%c#1%\n[f];' });
+    const o = { syntax: 'CLASSES = c (2);\nMODEL:\n%OVERALL%\nf BY y x1 x2;\n%c#1%\n[f];' };
+    const h = render(o);
     expect(h).toMatch(/aria-selected="true"[^>]*>Mplus syntax/);
     expect(h).toContain('the guided form cannot show');
     expect(h).toContain('<textarea');
-    expect(h).toContain('Factor f, measured by y, x1 and x2');
-    expect(h).toContain('<ellipse');
+    const p = picture(o);
+    expect(p).toContain('Factor f, measured by y, x1 and x2');
+    expect(p).toContain('<ellipse');
+  });
+
+  it('shows a syntax error in the card', () => {
+    expect(render({ syntax: 'CLASSES = c (2); MODEL: %OVERALL% y ON zz;' })).toContain(
+      'zz is not a column',
+    );
   });
 
   it('reads the guided model from files', () => {

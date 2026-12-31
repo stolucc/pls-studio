@@ -1291,3 +1291,11 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .mix-picture svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 .mix-explain { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
 .mix-guided + .generated-syntax pre.code, .generated-syntax pre.code { font-family: var(--mono, monospace); font-size: 12px; white-space: pre-wrap; margin: 6px 0 0; }
+
+/* The Model tab drawing a model defined in an analysis card */
+.card-model { position: absolute; inset: 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; z-index: 2; }
+.card-model-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.card-model-title { font-weight: 600; font-size: 14px; color: var(--text); }
+.card-model .mix-picture { border-top: none; margin-top: 0; padding-top: 0; }
+.card-model .mix-picture svg { width: min(100%, 760px); height: auto; }
+.card-model .mix-explain { font-size: 13px; max-width: 760px; }
