@@ -2056,8 +2056,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'glmm:nbinom1': {
     title: 'Negative binomial with linear variance (nbinom1, glmmTMB)',
-    features: ['rengine/glmm::the other families equal glmmTMB'],
-    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data.',
+    features: ['rengine/glmm::the other families equal glmmTMB', 'rengine/glmmNb1'],
+    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data, and against an implementation independent of glmmTMB (the exact likelihood by adaptive quadrature, on the epilepsy counts: within the Laplace approximation’s error). No published random-intercept NB1 fit with its output was found (Hilbe 2011, Rabe-Hesketh & Skrondal 2022, Stata’s menbreg manual, Brooks et al. 2017); gamlss.mx’s NBII stops short of the maximum.',
   },
   'glmm:compois': {
     title: 'Conway–Maxwell–Poisson (glmmTMB)',

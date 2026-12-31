@@ -2402,6 +2402,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/zeroCovariance': native('Covariances fixed at zero', 'CB-SEM', ['lavaan'], {
     label: 'lavaan 0.6-16 in desktop R (the values in the test)',
   }),
+  'rengine/glmmNb1': native(
+    'GLMM nbinom1 against the exact random-intercept NB1 likelihood, independent of glmmTMB (epilepsy counts)',
+    'Longitudinal',
+    ['glmmTMB'],
+    script(
+      'glmmNb1Exact.R',
+      'Maximum likelihood by adaptive Gauss–Hermite quadrature (60 points), independent of glmmTMB',
+    ),
+  ),
   'rengine/glmm': native(
     'Generalised linear mixed models: negative binomial and zero-inflated negative binomial (GLMMadaptive, lme4); every family and a dispersion model by glmmTMB (Brooks et al. 2017)',
     'Longitudinal',
