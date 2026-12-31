@@ -1,0 +1,241 @@
+// The mixture card's guided form against the syntax it stands for. Every Mplus mixture example the form can show is
+// read into the form and written back: the syntax written must be the same model (the same free parameters and the
+// same reported rows, fixed or free, in the same classes) as the example's own syntax. The examples' data are read
+// from .cache/mplus (fetched at use; skipped without it); a synthetic dataset covers the form's own cases.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { MPLUS_EXAMPLES } from '../examples/mplus';
+import { buildMixture } from './mixtureSyntax';
+import {
+  emptyGuided,
+  explainMixture,
+  guidedToSyntax,
+  mixtureDiagram,
+  NotGuided,
+  syntaxToGuided,
+  type GuidedMixture,
+} from './mixtureGuided';
+
+const CACHE = new URL('../../.cache/mplus/', import.meta.url);
+
+function readCsv(path: URL) {
+  const lines = readFileSync(path, 'utf8').trim().split('\n');
+  const names = lines[0].split(',').map((s) => s.trim());
+  const cols = names.map(() => [] as number[]);
+  for (const line of lines.slice(1))
+    line
+      .split(',')
+      .forEach((v, j) => cols[j].push(v.trim() === '' || v.trim() === '*' ? NaN : Number(v)));
+  return { names, cols: cols.map((c) => Float64Array.from(c)) };
+}
+
+/** The model a syntax specifies, as the rows it reports and the number of free parameters. */
+function modelOf(syntax: string, data: ReturnType<typeof readCsv>) {
+  const p = buildMixture(syntax, data, { seed: 1 });
+  const rows = p.spec.report
+    .map((r) => `${r.lhs} ${r.op} ${r.rhs} @${r.at.join('.')} ${r.fixed ? 'fixed' : 'free'}`)
+    .sort();
+  return { free: p.spec.theta.length, rows, weight: p.spec.weight ?? null };
+}
+
+const mixtures = MPLUS_EXAMPLES.filter((e) => e.panel?.kind === 'mixture');
+
+describe('guided mixture form: the Mplus examples read and written back', () => {
+  const shown: string[] = [];
+  for (const ex of mixtures) {
+    const id = (ex.data as { remote?: { example?: string } }).remote?.example;
+    const file = new URL(`ex${id}.csv`, CACHE);
+    it.skipIf(!id || !existsSync(file))(`${ex.id}`, () => {
+      const data = readCsv(file);
+      const syntax = (ex.panel as { syntax: string }).syntax;
+      let g: GuidedMixture;
+      try {
+        g = syntaxToGuided(syntax, data.names).guided;
+      } catch (e) {
+        // Outside the form (factors, growth, known classes, constraints, …): the reason is a sentence.
+        expect(e).toBeInstanceOf(NotGuided);
+        expect((e as Error).message.length).toBeGreaterThan(3);
+        return;
+      }
+      shown.push(ex.id);
+      const levels = (c: string) =>
+        new Set(data.cols[data.names.indexOf(c)].filter(Number.isFinite)).size;
+      const written = guidedToSyntax(g, levels);
+      expect(modelOf(written, data), written).toEqual(modelOf(syntax, data));
+    });
+  }
+  it.skipIf(!existsSync(new URL('ex7.15.csv', CACHE)))(
+    'shows the common mixtures in the form',
+    () => {
+      // (the loglinear table, LCA with a covariate and a direct effect, mixture regression, two class variables, a known class)
+      for (const id of [
+        'mplus-ex7.15',
+        'mplus-ex7.12',
+        'mplus-ex7.1',
+        'mplus-ex7.14',
+        'mplus-ex7.21',
+      ])
+        expect(shown, id).toContain(id);
+    },
+  );
+});
+
+const n = 60;
+const seq = (f: (i: number) => number) => Float64Array.from({ length: n }, (_, i) => f(i));
+const data = {
+  names: ['u1', 'u2', 'u3', 'y1', 'y2', 'x', 'w'],
+  cols: [
+    seq((i) => i % 2),
+    seq((i) => (i >> 1) % 2),
+    seq((i) => (i % 3 === 0 ? 1 : 0)),
+    seq((i) => (i % 7) * 0.9 + (i % 3)),
+    seq((i) => (i % 5) * 1.1 - (i % 2)),
+    seq((i) => (i % 4) / 2),
+    seq((i) => 1 + (i % 3)),
+  ],
+};
+
+describe('guided mixture form: written syntax', () => {
+  it('a latent class analysis with a covariate, a direct effect and class-specific variances', () => {
+    const g: GuidedMixture = {
+      ...emptyGuided(),
+      classes: [{ name: 'c', k: 3 }],
+      indicators: [
+        { column: 'u1', scale: 'categorical', by: 'c' },
+        { column: 'u2', scale: 'categorical', by: 'c' },
+        { column: 'y1', scale: 'continuous', by: 'c', varianceBy: 'c' },
+      ],
+      covariates: [{ classVar: 'c', columns: ['x'] }],
+      regressions: [{ outcome: 'u2', predictors: ['x'], by: 'c', varying: [] }],
+    };
+    const s = guidedToSyntax(g);
+    expect(s).toContain('CLASSES = c (3);');
+    expect(s).toContain('USEVARIABLES = u1 u2 y1 x;');
+    expect(s).toContain('CATEGORICAL = u1 u2;');
+    expect(s).toContain('c ON x;');
+    expect(s).toContain('u2 ON x;');
+    expect(s).toMatch(/%c#3%\ny1;/);
+    // read back: the same form
+    expect(syntaxToGuided(s, data.names).guided).toEqual(g);
+    // and the card fits it: thresholds per class, the variance of y1 per class, x's slope shared
+    const p = buildMixture(s, data, { seed: 1 });
+    const free = p.spec.report.filter((r) => !r.fixed);
+    expect(free.filter((r) => r.lhs === 'y1' && r.op === '~~')).toHaveLength(3);
+    expect(free.filter((r) => r.lhs === 'u2' && r.op === '~' && r.rhs === 'x')).toHaveLength(1);
+  });
+
+  it('values fixed per class, two class variables and their loglinear association', () => {
+    const g: GuidedMixture = {
+      ...emptyGuided(),
+      classes: [
+        { name: 'c1', k: 2 },
+        { name: 'c2', k: 2 },
+      ],
+      indicators: [
+        { column: 'u1', scale: 'categorical', by: 'c1', fixed: [15, -15] },
+        { column: 'u2', scale: 'categorical', by: 'c2', fixed: [15, -15] },
+      ],
+      associations: [{ from: 'c1', to: 'c2' }],
+      parameterization: 'loglinear',
+      weight: 'w',
+    };
+    const s = guidedToSyntax(g);
+    expect(s).toContain('PARAMETERIZATION = LOGLINEAR;');
+    expect(s).toContain('FREQWEIGHT = w;');
+    expect(s).toContain('c1 WITH c2;');
+    expect(s).toMatch(/MODEL c1:\n%c1#1%\n\[u1\$1@15\];\n%c1#2%\n\[u1\$1@-15\];/);
+    expect(syntaxToGuided(s, data.names).guided).toEqual(g);
+    const p = buildMixture(s, data, { seed: 1 });
+    // the class means of c1 and c2 and their association: 3 free parameters
+    expect(p.spec.theta).toHaveLength(3);
+  });
+
+  it('a mixture regression whose slopes differ between classes', () => {
+    const g: GuidedMixture = {
+      ...emptyGuided(),
+      indicators: [{ column: 'y1', scale: 'continuous', by: 'c' }],
+      regressions: [{ outcome: 'y1', predictors: ['x'], by: 'c', varying: ['x'] }],
+    };
+    const s = guidedToSyntax(g);
+    expect(s).toMatch(/%c#1%\ny1 ON x;\n%c#2%\ny1 ON x;/);
+    expect(syntaxToGuided(s, data.names).guided).toEqual(g);
+  });
+
+  it('says what the form cannot show', () => {
+    const not = (s: string) => () => syntaxToGuided(s, data.names);
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2;')).toThrow(NotGuided);
+    expect(not('CLASSES = c (2); ALGORITHM = INTEGRATION;')).toThrow(/ALGORITHM/);
+    expect(not('CLASSES = c (2); KNOWNCLASS = c (x = 0 x = 1 x = 2);')).toThrow(/KNOWNCLASS/);
+    expect(not('CLASSES = c (2); MODEL: MODEL CONSTRAINT: new(a);')).toThrow(/CONSTRAINT/);
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% y1 ON zz;')).toThrow(/zz/);
+  });
+});
+
+describe('guided mixture form: the model in words and as a diagram', () => {
+  const ex715 = [
+    'FREQWEIGHT = w;',
+    'USEVARIABLES = u1 u2 u3;',
+    'CATEGORICAL = u1-u3;',
+    'CLASSES = c1 (2) c2 (2) c3 (2);',
+    'PARAMETERIZATION = LOGLINEAR;',
+    'MODEL:',
+    '%OVERALL%',
+    'c1 WITH c3;',
+    'c2 WITH c3;',
+    'MODEL c1:',
+    '%c1#1%',
+    '[u1$1@15];',
+    '%c1#2%',
+    '[u1$1@-15];',
+    'MODEL c2:',
+    '%c2#1%',
+    '[u2$1@15];',
+    '%c2#2%',
+    '[u2$1@-15];',
+    'MODEL c3:',
+    '%c3#1%',
+    '[u3$1@15];',
+    '%c3#2%',
+    '[u3$1@-15];',
+  ].join('\n');
+
+  it('explains the loglinear three-way table in words', () => {
+    const text = explainMixture(buildMixture(ex715, data, { seed: 1 })).join('\n');
+    expect(text).toContain(
+      'c1 with 2 classes, c2 with 2 classes and c3 with 2 classes; 8 joint classes',
+    );
+    expect(text).toContain('u1, u2 and u3 (binary / ordinal)');
+    expect(text).toContain('c1 with c3 and c2 with c3 (loglinear)');
+    expect(text).toContain('u1$1 fixed at 15 in c1#1 and -15 in c1#2');
+    expect(text).toContain('the class is the observed category itself');
+    expect(text).toContain('5 free parameters');
+    expect(text).toContain('frequency weight w');
+  });
+
+  it('draws class variables pointing at their items and the associations between them', () => {
+    const d = mixtureDiagram(buildMixture(ex715, data, { seed: 1 }));
+    expect(d.nodes.filter((x) => x.kind === 'class').map((x) => x.id)).toEqual(['c1', 'c2', 'c3']);
+    expect(d.edges).toContainEqual({ from: 'c1', to: 'u1', kind: 'arrow' });
+    expect(d.edges).toContainEqual({ from: 'c3', to: 'u3', kind: 'arrow' });
+    expect(d.edges.filter((e) => e.kind === 'with')).toHaveLength(2);
+  });
+
+  it('in a factor mixture, points the class at the factor, not at the items', () => {
+    const s =
+      'CLASSES = c (2); USEVARIABLES = y1 y2 u1;\nMODEL:\n%OVERALL%\nf BY y1 y2 u1;\n%c#1%\n[f];';
+    const d = mixtureDiagram(buildMixture(s, data, { seed: 1 }));
+    expect(d.edges).toContainEqual({ from: 'c', to: 'f', kind: 'arrow' });
+    expect(d.edges).toContainEqual({ from: 'f', to: 'y1', kind: 'arrow' });
+    expect(d.edges.filter((e) => e.from === 'c' && e.to !== 'f')).toEqual([]);
+  });
+
+  it('draws covariates, direct effects and class-specific slopes', () => {
+    const s =
+      'CLASSES = c (2); CATEGORICAL = u1-u3; USEVARIABLES = u1 u2 u3 x;\nMODEL:\n%OVERALL%\nc ON x;\nu3 ON x;';
+    const d = mixtureDiagram(buildMixture(s, data, { seed: 1 }));
+    expect(d.edges).toContainEqual({ from: 'x', to: 'c', kind: 'arrow' });
+    expect(d.edges).toContainEqual({ from: 'x', to: 'u3', kind: 'arrow' });
+    expect(d.nodes.find((x) => x.id === 'x')?.role).toBe('covariate');
+  });
+});

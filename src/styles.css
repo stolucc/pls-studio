@@ -1271,3 +1271,23 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 /* The weaker status (package's documented example): set apart from the independently verified entries. */
 .checked-package { border-left: 3px solid var(--warn); padding-left: 8px; }
 .checked-kind { color: var(--warn); font-size: 11px; margin: 2px 0; }
+
+/* Mixture model card: the guided form and the model picture */
+.mix-guided { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.mix-section { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mix-section-title { font-weight: 600; font-size: 12.5px; color: var(--text); }
+.mix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mix-row .select, .mix-row .input { width: auto; }
+.mix-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
+.mix-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.mix-table th { text-align: left; font-weight: 500; color: var(--text-2); padding: 2px 4px; }
+.mix-table td { padding: 2px 4px; vertical-align: middle; }
+.mix-table .select { width: auto; max-width: 130px; }
+.mix-table th, .mix-table td { white-space: nowrap; }
+.mix-table .mix-fixed .input { padding-left: 4px; padding-right: 4px; }
+.mix-fixed { display: flex; gap: 3px; }
+.mix-reg { border: 1px solid var(--border); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.mix-picture { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mix-picture svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.mix-explain { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+.mix-guided + .generated-syntax pre.code, .generated-syntax pre.code { font-family: var(--mono, monospace); font-size: 12px; white-space: pre-wrap; margin: 6px 0 0; }

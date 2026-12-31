@@ -1,0 +1,789 @@
+// The mixture model card's guided form: the model as a mixture modeller describes it (latent class variables and
+// their number of classes, indicators by measurement scale, which parameters differ between classes, covariates of
+// class membership, regressions within classes, associations between latent class variables, values fixed per
+// class), written out as the Mplus syntax the card fits (analyses/mixtureSyntax.ts), and read back from syntax
+// when the syntax uses only what the form can show.
+
+import type { MixtureParse } from './mixtureSyntax';
+
+/** An indicator's measurement scale: the distribution its class-specific parameters belong to. */
+export type IndicatorScale =
+  | 'continuous'
+  | 'categorical'
+  | 'nominal'
+  | 'count'
+  | 'count-zi'
+  | 'count-nb'
+  | 'censored-below'
+  | 'censored-above';
+
+export const SCALES: { id: IndicatorScale; label: string; hint: string }[] = [
+  { id: 'continuous', label: 'Continuous', hint: 'normal within each class (latent profile)' },
+  { id: 'categorical', label: 'Binary / ordinal', hint: 'thresholds, logit link' },
+  { id: 'nominal', label: 'Nominal', hint: 'multinomial logit' },
+  { id: 'count', label: 'Count (Poisson)', hint: 'log link' },
+  { id: 'count-zi', label: 'Count, zero-inflated', hint: 'Poisson with an inflation part' },
+  { id: 'count-nb', label: 'Count, negative binomial', hint: 'overdispersed counts' },
+  { id: 'censored-below', label: 'Censored from below', hint: 'floor effect (tobit)' },
+  { id: 'censored-above', label: 'Censored from above', hint: 'ceiling effect (tobit)' },
+];
+
+/**
+ * by: the latent class variable whose classes the indicator's means or thresholds differ between.
+ * varianceBy: the latent class variable whose classes a continuous indicator's residual variance differs between
+ * (absent: equal in all classes, Mplus's default).
+ * fixed: per class of `by`, the mean (continuous) or the threshold (binary) fixed at a value; null: estimated.
+ */
+export interface GuidedIndicator {
+  column: string;
+  scale: IndicatorScale;
+  by: string;
+  varianceBy?: string;
+  fixed?: (number | null)[];
+}
+/** An outcome regressed on predictors within the classes; varying: the predictors whose slopes differ between the classes of `by`. */
+export interface GuidedRegression {
+  outcome: string;
+  predictors: string[];
+  by: string;
+  varying: string[];
+}
+export interface GuidedMixture {
+  /** known: the class is an observed grouping, a column whose values (one per class) say each case's class. */
+  classes: { name: string; k: number; known?: { column: string; values: number[] } }[];
+  /** Missing-value codes as Mplus writes them, e.g. ALL (999) or y1 y2 (-9); absent: none. */
+  missing?: string;
+  indicators: GuidedIndicator[];
+  /** Covariates predicting membership of each latent class variable (multinomial logit against the last class). */
+  covariates: { classVar: string; columns: string[] }[];
+  /** Regressions within classes: of a distal outcome, or of an indicator on a covariate (a direct effect). */
+  regressions: GuidedRegression[];
+  /** Associations between latent class variables: `to` regressed on `from` (logit), or their loglinear association. */
+  associations: { from: string; to: string }[];
+  /** Residual covariances of continuous indicators within classes (local dependence), equal across classes. */
+  within: [string, string][];
+  parameterization: 'logit' | 'loglinear' | 'probability';
+  weight?: string;
+}
+
+export const emptyGuided = (): GuidedMixture => ({
+  classes: [{ name: 'c', k: 2 }],
+  indicators: [],
+  covariates: [],
+  regressions: [],
+  associations: [],
+  within: [],
+  parameterization: 'logit',
+});
+
+const scaleOption = (
+  inds: GuidedIndicator[],
+  keep: (s: IndicatorScale) => boolean,
+  mark = (_s: IndicatorScale) => '',
+) =>
+  inds
+    .filter((i) => keep(i.scale))
+    .map((i) => i.column + mark(i.scale))
+    .join(' ');
+
+/** The variables the model uses, in order: indicators, then the regressions' and covariates' variables. */
+export function guidedColumns(g: GuidedMixture): string[] {
+  const out: string[] = [];
+  const add = (c: string) => {
+    if (!out.includes(c)) out.push(c);
+  };
+  g.indicators.forEach((i) => add(i.column));
+  g.regressions.forEach((r) => {
+    add(r.outcome);
+    r.predictors.forEach(add);
+  });
+  g.covariates.forEach((c) => c.columns.forEach(add));
+  return out;
+}
+
+/** The first threshold or the mean, as Mplus names it inside brackets. */
+const meanName = (i: GuidedIndicator) => (i.scale === 'categorical' ? `${i.column}$1` : i.column);
+const fmtNum = (v: number) => String(Math.round(v * 1e6) / 1e6);
+
+/**
+ * The Mplus syntax of a guided model. levels: the number of categories of a column (an ordinal indicator measured by
+ * one of several latent class variables needs each of its thresholds named).
+ */
+export function guidedToSyntax(
+  g: GuidedMixture,
+  levels: (column: string) => number = () => 2,
+): string {
+  const L: string[] = [];
+  const single = g.classes.length === 1;
+  L.push(`CLASSES = ${g.classes.map((c) => `${c.name} (${c.k})`).join(' ')};`);
+  const use = guidedColumns(g);
+  if (use.length) L.push(`USEVARIABLES = ${use.join(' ')};`);
+  const cat = scaleOption(g.indicators, (s) => s === 'categorical');
+  if (cat) L.push(`CATEGORICAL = ${cat};`);
+  const nom = scaleOption(g.indicators, (s) => s === 'nominal');
+  if (nom) L.push(`NOMINAL = ${nom};`);
+  const cnt = scaleOption(
+    g.indicators,
+    (s) => s.startsWith('count'),
+    (s) => (s === 'count-zi' ? ' (i)' : s === 'count-nb' ? ' (nb)' : ''),
+  );
+  if (cnt) L.push(`COUNT = ${cnt};`);
+  const cens = scaleOption(
+    g.indicators,
+    (s) => s.startsWith('censored'),
+    (s) => (s === 'censored-below' ? ' (b)' : ' (a)'),
+  );
+  if (cens) L.push(`CENSORED = ${cens};`);
+  for (const c of g.classes)
+    if (c.known)
+      L.push(
+        `KNOWNCLASS = ${c.name} (${c.known.values.map((v) => `${c.known!.column} = ${fmtNum(v)}`).join(' ')});`,
+      );
+  if (g.weight) L.push(`FREQWEIGHT = ${g.weight};`);
+  if (g.missing) L.push(`MISSING = ${g.missing};`);
+  if (g.parameterization !== 'logit')
+    L.push(`PARAMETERIZATION = ${g.parameterization.toUpperCase()};`);
+  L.push('MODEL:', '%OVERALL%');
+  for (const cv of g.covariates)
+    if (cv.columns.length) L.push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
+  for (const a of g.associations)
+    L.push(
+      g.parameterization === 'loglinear' ? `${a.from} WITH ${a.to};` : `${a.to} ON ${a.from};`,
+    );
+  for (const r of g.regressions)
+    if (r.predictors.length) L.push(`${r.outcome} ON ${r.predictors.join(' ')};`);
+  for (const [a, b] of g.within) L.push(`${a} WITH ${b};`);
+  // The class-specific parts: per latent class variable, per class, what differs from the other classes.
+  for (const cl of g.classes) {
+    const parts: string[][] = Array.from({ length: cl.k }, () => []);
+    for (const i of g.indicators.filter((x) => x.by === cl.name)) {
+      const fixed = i.fixed?.some((v) => v !== null && v !== undefined);
+      for (let j = 0; j < cl.k; j++) {
+        const v = i.fixed?.[j];
+        if (v !== null && v !== undefined && Number.isFinite(v))
+          parts[j].push(`[${meanName(i)}@${fmtNum(v)}];`);
+        else if (!single || fixed) {
+          // (several latent class variables: name the means or thresholds so they differ by this one)
+          if (i.scale === 'categorical') {
+            const k = Math.max(2, levels(i.column));
+            parts[j].push(
+              `[${Array.from({ length: k - 1 }, (_, t) => `${i.column}$${t + 1}`).join(' ')}];`,
+            );
+          } else if (
+            i.scale === 'continuous' ||
+            i.scale.startsWith('censored') ||
+            i.scale.startsWith('count')
+          )
+            parts[j].push(`[${i.column}];`);
+        }
+      }
+    }
+    const hasVariance = (i: GuidedIndicator) =>
+      i.varianceBy === cl.name && (i.scale === 'continuous' || i.scale.startsWith('censored'));
+    for (const i of g.indicators.filter(hasVariance))
+      for (let j = 0; j < cl.k; j++) parts[j].push(`${i.column};`);
+    for (const r of g.regressions.filter((x) => x.by === cl.name)) {
+      const xs = r.varying.filter((x) => r.predictors.includes(x));
+      if (!xs.length) continue;
+      for (let j = 0; j < cl.k; j++) parts[j].push(`${r.outcome} ON ${xs.join(' ')};`);
+    }
+    if (!parts.some((p) => p.length)) continue;
+    if (!single) L.push(`MODEL ${cl.name}:`);
+    parts.forEach((p, j) => {
+      if (p.length) L.push(`%${cl.name}#${j + 1}%`, ...p);
+    });
+  }
+  return L.join('\n');
+}
+
+/** Why a syntax cannot be shown in the guided form: the first construct it uses that the form has no control for. */
+export class NotGuided extends Error {}
+const nope = (m: string): never => {
+  throw new NotGuided(m);
+};
+
+/** A variable list as Mplus writes it: names and ranges (y1-y4 in column order). */
+function expandList(text: string, names: string[]): string[] {
+  const out: string[] = [];
+  const lower = names.map((n) => n.toLowerCase());
+  for (const tok of text.trim().split(/\s+/).filter(Boolean)) {
+    const m = /^([A-Za-z_][\w.]*)-([A-Za-z_][\w.]*)$/.exec(tok);
+    if (m) {
+      const a = lower.indexOf(m[1].toLowerCase());
+      const b = lower.indexOf(m[2].toLowerCase());
+      if (a < 0 || b < a) nope(`the range ${tok}`);
+      out.push(...names.slice(a, b + 1));
+    } else {
+      const k = lower.indexOf(tok.toLowerCase());
+      if (k < 0) nope(`${tok}, which is not a column`);
+      out.push(names[k]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The guided form of a syntax, or NotGuided with the construct the form cannot show (factors, growth, constraints,
+ * known classes, two-level models, …). names: the data's columns.
+ */
+export function syntaxToGuided(
+  syntax: string,
+  names: string[],
+): { guided: GuidedMixture; starts?: number } {
+  const g = emptyGuided();
+  g.classes = [];
+  const text = syntax.replace(/!.*$/gm, '');
+  const mi = /\bMODEL\s*:/i.exec(text);
+  const head = mi ? text.slice(0, mi.index) : text;
+  const body = mi ? text.slice(mi.index + mi[0].length) : '';
+  let starts: number | undefined;
+  const scale = new Map<string, IndicatorScale>();
+  let use: string[] | null = null;
+  const known = new Map<string, { column: string; values: number[] }>();
+  for (const raw of head.split(';')) {
+    const st = raw.trim();
+    if (!st) continue;
+    const m = /^([A-Za-z]+)\s*(?:=|ARE|IS)\s*([\s\S]*)$/i.exec(st);
+    if (!m) nope(`“${st.slice(0, 40)}”`);
+    const key = m![1].toUpperCase();
+    const val = m![2].trim();
+    if (key === 'CLASSES') {
+      for (const c of val.matchAll(/([A-Za-z_]\w*)\s*\(\s*(\d+)\s*\)/g))
+        g.classes.push({ name: c[1].toLowerCase(), k: Number(c[2]) });
+    } else if (key === 'CATEGORICAL')
+      expandList(val, names).forEach((c) => scale.set(c, 'categorical'));
+    else if (key === 'NOMINAL') expandList(val, names).forEach((c) => scale.set(c, 'nominal'));
+    else if (key === 'COUNT') {
+      for (const p of val.matchAll(/([^()]+?)(?:\(\s*(i|p|nb)\s*\)|$)/gi)) {
+        if (!p[1].trim()) continue;
+        const kind = (p[2] ?? '').toLowerCase();
+        expandList(p[1], names).forEach((c) =>
+          scale.set(c, kind === 'i' ? 'count-zi' : kind === 'nb' ? 'count-nb' : 'count'),
+        );
+      }
+    } else if (key === 'CENSORED') {
+      for (const p of val.matchAll(/([^()]+?)\(\s*([ab])\s*\)/gi))
+        expandList(p[1], names).forEach((c) =>
+          scale.set(c, p[2].toLowerCase() === 'a' ? 'censored-above' : 'censored-below'),
+        );
+    } else if (key === 'FREQWEIGHT') g.weight = expandList(val, names)[0];
+    else if (key.startsWith('USEV')) use = expandList(val, names);
+    else if (key === 'PARAMETERIZATION') {
+      const v = val.toLowerCase();
+      if (v !== 'logit' && v !== 'loglinear' && v !== 'probability')
+        nope(`PARAMETERIZATION = ${val}`);
+      g.parameterization = v as GuidedMixture['parameterization'];
+    } else if (key === 'STARTS') {
+      const n = Number(val.split(/\s+/)[0]);
+      if (!Number.isFinite(n)) nope(`STARTS = ${val}`);
+      starts = n;
+    } else if (key === 'TYPE' && /^mixture$/i.test(val)) continue;
+    else if (key === 'KNOWNCLASS') {
+      const q = /^([A-Za-z_]\w*)\s*\(([^)]*)\)$/.exec(val);
+      if (!q) nope(`KNOWNCLASS = ${val}`);
+      const pairs = [...q![2].matchAll(/([A-Za-z_]\w*)\s*=\s*(-?[\d.]+)/g)];
+      if (!pairs.length || new Set(pairs.map((x) => x[1].toLowerCase())).size !== 1)
+        nope(`KNOWNCLASS = ${val}`);
+      known.set(q![1].toLowerCase(), {
+        column: expandList(pairs[0][1], names)[0],
+        values: pairs.map((x) => Number(x[2])),
+      });
+    } else if (key === 'MISSING') g.missing = val;
+    else nope(`the option ${key}`);
+  }
+  if (!g.classes.length) nope('a model without CLASSES');
+  for (const [name, kn] of known) {
+    const cl = g.classes.find((c) => c.name === name);
+    if (!cl || cl.k !== kn.values.length) nope(`KNOWNCLASS = ${name} (…)`);
+    cl!.known = kn;
+  }
+  const classNames = g.classes.map((c) => c.name);
+  const isClass = (w: string) => classNames.includes(w.toLowerCase());
+  // MODEL: %OVERALL% and class-specific parts.
+  const overall: string[] = [];
+  const specific: { cv: string; j: number; st: string }[] = [];
+  let part: { cv: string; j: number } | null = null;
+  let modelOf: string | null = null;
+  let sawOverall = false;
+  for (const tok of body.split(/(%[^%]+%|MODEL\s+[A-Za-z_]\w*\s*:|;)/i)) {
+    const t = tok.trim();
+    if (!t || t === ';') continue;
+    const h = /^MODEL\s+([A-Za-z_]\w*)\s*:$/i.exec(t);
+    if (h) {
+      if (/^constraint$/i.test(h[1])) nope('MODEL CONSTRAINT');
+      if (!isClass(h[1])) nope(`MODEL ${h[1]}:`);
+      modelOf = h[1].toLowerCase();
+      part = null;
+      continue;
+    }
+    const p = /^%\s*([^%]+?)\s*%$/.exec(t);
+    if (p) {
+      if (/^overall$/i.test(p[1])) {
+        sawOverall = true;
+        part = null;
+        modelOf = null;
+        continue;
+      }
+      const q = /^([A-Za-z_]\w*)#(\d+)$/.exec(p[1]);
+      if (!q || !isClass(q[1])) nope(`the class-specific part %${p[1]}%`);
+      const cv = q![1].toLowerCase();
+      if (!modelOf && g.classes.length > 1) nope(`%${p[1]}% outside a MODEL ${cv}: section`);
+      part = { cv, j: Number(q![2]) - 1 };
+      continue;
+    }
+    if (part) specific.push({ ...part, st: t });
+    else if (sawOverall || !modelOf) overall.push(t);
+    else nope(`“${t.slice(0, 40)}” before a class-specific part`);
+  }
+  const indicators = new Map<string, GuidedIndicator>();
+  const regs: GuidedRegression[] = [];
+  const varBy = new Map<string, string>();
+  const outcomes = new Set<string>();
+  const ensureIndicator = (col: string, by: string) => {
+    let i = indicators.get(col);
+    if (!i) {
+      i = { column: col, scale: scale.get(col) ?? 'continuous', by };
+      indicators.set(col, i);
+    } else if (i.by !== by) nope(`${col}, measured by two latent class variables`);
+    return i;
+  };
+  for (const st of overall) {
+    let m = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
+    if (m && isClass(m[1])) {
+      const rhs = m[2].trim().split(/\s+/);
+      if (rhs.every(isClass)) {
+        rhs.forEach((f) => g.associations.push({ from: f.toLowerCase(), to: m![1].toLowerCase() }));
+        continue;
+      }
+      if (rhs.some(isClass)) nope(`“${st}”: class variables and covariates in one statement`);
+      g.covariates.push({ classVar: m[1].toLowerCase(), columns: expandList(m[2], names) });
+      continue;
+    }
+    if (m) {
+      const ys = expandList(m[1], names);
+      const xs = expandList(m[2], names);
+      for (const y of ys) {
+        regs.push({ outcome: y, predictors: xs, by: classNames[0], varying: [] });
+        outcomes.add(y);
+      }
+      continue;
+    }
+    m = /^([A-Za-z_]\w*)\s+WITH\s+([A-Za-z_]\w*)$/i.exec(st);
+    if (m && isClass(m[1]) && isClass(m[2])) {
+      if (g.parameterization !== 'loglinear')
+        nope('WITH between latent class variables outside LOGLINEAR');
+      g.associations.push({ from: m[1].toLowerCase(), to: m[2].toLowerCase() });
+      continue;
+    }
+    if (m) {
+      const [a] = expandList(m[1], names);
+      const [b] = expandList(m[2], names);
+      g.within.push([a, b]);
+      continue;
+    }
+    nope(`“${st.slice(0, 50)}”`);
+  }
+  for (const { cv, j, st } of specific) {
+    const k = g.classes.find((c) => c.name === cv)!.k;
+    if (j < 0 || j >= k) nope(`class ${cv}#${j + 1}`);
+    let m = /^\[([^\]]+)\]$/.exec(st);
+    if (m) {
+      const toks = m[1]
+        .trim()
+        .split(/\s+/)
+        .flatMap((tok) => {
+          // (a range of means or thresholds: y1-y4, u1$1-u4$1)
+          const rg = /^([A-Za-z_][\w.]*?)(\$\d+)?-([A-Za-z_][\w.]*?)(\$\d+)?$/.exec(tok);
+          if (!rg) return [tok];
+          if ((rg[2] ?? '') !== (rg[4] ?? '')) nope(`the range ${tok}`);
+          return expandList(`${rg[1]}-${rg[3]}`, names).map((c) => c + (rg[2] ?? ''));
+        });
+      for (const tok of toks) {
+        const q = /^([A-Za-z_][\w.]*)(?:\$(\d+))?(?:@(-?[\d.]+))?$/.exec(tok);
+        if (!q || /[*]/.test(tok)) nope(`the mean or threshold “${tok}”`);
+        const [col] = expandList(q![1], names);
+        const ind = ensureIndicator(col, cv);
+        if (q![3] !== undefined) {
+          if (q![2] !== undefined && q![2] !== '1')
+            nope(`a fixed threshold other than the first (${tok})`);
+          ind.fixed = ind.fixed ?? Array<number | null>(k).fill(null);
+          ind.fixed[j] = Number(q![3]);
+        }
+      }
+      continue;
+    }
+    // (variances: y1; or a list y1-y4;)
+    if (/^[A-Za-z_][\w.\s-]*$/.test(st) && !/\s(ON|WITH|BY)\s/i.test(` ${st} `)) {
+      for (const col of expandList(st, names)) {
+        if (varBy.has(col) && varBy.get(col) !== cv)
+          nope(`${col}’s variance differing by two latent class variables`);
+        varBy.set(col, cv);
+      }
+      continue;
+    }
+    m = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
+    if (m && !isClass(m[1])) {
+      const [y] = expandList(m[1], names);
+      const xs = expandList(m[2], names);
+      const r = regs.find((x) => x.outcome === y);
+      if (!r) nope(`${y} ON … only in a class-specific part`);
+      if (!xs.every((x) => r!.predictors.includes(x)))
+        nope(`${y} ON … with other predictors in a class`);
+      if (r!.varying.length && r!.by !== cv)
+        nope(`${y}’s slopes differing by two latent class variables`);
+      r!.by = cv;
+      for (const x of xs) if (!r!.varying.includes(x)) r!.varying.push(x);
+      r!.varying.sort((a, b) => r!.predictors.indexOf(a) - r!.predictors.indexOf(b));
+      continue;
+    }
+    nope(`“${st.slice(0, 50)}” in a class-specific part`);
+  }
+  // Indicators: the declared and used outcomes that are not only predictors.
+  const predictors = new Set([
+    ...regs.flatMap((r) => r.predictors),
+    ...g.covariates.flatMap((c) => c.columns),
+  ]);
+  // (not the weight, the known classes' columns, or columns named as a latent class variable)
+  const knownCols = g.classes.flatMap((c) => (c.known ? [c.known.column] : []));
+  const declared =
+    use ??
+    names.filter(
+      (n) => n !== g.weight && !knownCols.includes(n) && !classNames.includes(n.toLowerCase()),
+    );
+  for (const col of declared) {
+    if (indicators.has(col)) continue;
+    if (predictors.has(col) && !scale.has(col)) continue;
+    if (g.classes.length > 1 && !outcomes.has(col))
+      nope(`${col}, not assigned to a latent class variable (MODEL c: …)`);
+    if (g.classes.length > 1) continue;
+    ensureIndicator(col, classNames[0]);
+  }
+  for (const [col, cv] of varBy) {
+    const i = indicators.get(col);
+    if (!i) nope(`the variance of ${col}, which is not an outcome`);
+    i!.varianceBy = cv;
+  }
+  for (const i of indicators.values()) {
+    if (i.fixed && i.scale !== 'continuous' && i.scale !== 'categorical')
+      nope(`a fixed value for ${i.column}`);
+    if (g.classes.length > 1 && i.scale !== 'continuous' && i.scale !== 'categorical')
+      nope(`${i.column} (${i.scale}) with several latent class variables`);
+  }
+  // Order the indicators as the data's columns.
+  g.indicators = names.filter((n) => indicators.has(n)).map((n) => indicators.get(n)!);
+  g.regressions = regs;
+  return { guided: g, starts };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What a fitted specification says, in words and as a diagram: read from the parsed model (any syntax the card fits),
+// so the guided form and the syntax are described alike.
+
+const BLOCK_WORD: Record<string, string> = {
+  cat: 'binary / ordinal',
+  nominal: 'nominal',
+  normal: 'continuous',
+  mvn: 'continuous',
+  censored: 'censored',
+  count: 'count (Poisson)',
+  zip: 'count, zero-inflated',
+  nb: 'count, negative binomial',
+};
+const listWords = (xs: string[]) =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+const classOf = (name: string) => name.split('#')[0];
+
+/** The model in sentences, one per aspect (classes, outcomes, covariates, regressions, what differs, fixed values). */
+export function explainMixture(p: MixtureParse): string[] {
+  const { spec } = p;
+  const names = p.classes.map((c) => c.name);
+  const isClass = (s: string) => names.includes(classOf(s));
+  const out: string[] = [];
+  const joint = p.classes.reduce((a, c) => a * c.k, 1);
+  const classWords = p.classes.map(
+    (c) => `${c.name} with ${c.k} classes${c.known ? ' (known: an observed grouping)' : ''}`,
+  );
+  out.push(
+    `${p.classes.length === 1 ? 'Latent class variable' : 'Latent class variables'}: ${listWords(classWords)}${
+      p.classes.length > 1 ? `; ${joint} joint classes` : ''
+    }.`,
+  );
+  const byType = new Map<string, string[]>();
+  for (const b of spec.blocks) {
+    const w = BLOCK_WORD[b.type] ?? b.type;
+    const have = byType.get(w) ?? [];
+    byType.set(w, [...have, ...b.y.filter((y) => !have.includes(y))]);
+  }
+  if (byType.size) {
+    const parts = [...byType].map(([w, ys]) => `${listWords(ys)} (${w})`);
+    out.push(`Observed outcomes: ${parts.join('; ')}.`);
+  }
+  const rows = spec.report;
+  const factors = new Map<string, string[]>();
+  for (const r of rows.filter((x) => x.op === '=~')) {
+    const have = factors.get(r.lhs) ?? [];
+    if (!have.includes(r.rhs)) factors.set(r.lhs, [...have, r.rhs]);
+  }
+  for (const [f, ys] of factors) out.push(`Factor ${f}, measured by ${listWords(ys)}.`);
+  const cov = new Map<string, string[]>();
+  const assoc: string[] = [];
+  const regs = new Map<string, { xs: string[]; vary: string[] }>();
+  for (const r of rows) {
+    if (r.op !== '~' && r.op !== '~~') continue;
+    if (isClass(r.lhs)) {
+      const c = classOf(r.lhs);
+      if (isClass(r.rhs)) {
+        const t = r.op === '~~' ? `${c} with ${classOf(r.rhs)}` : `${c} on ${classOf(r.rhs)}`;
+        if (!assoc.includes(t)) assoc.push(t);
+      } else if (r.op === '~') {
+        const have = cov.get(c) ?? [];
+        if (!have.includes(r.rhs)) cov.set(c, [...have, r.rhs]);
+      }
+      continue;
+    }
+    if (r.op === '~') {
+      const e = regs.get(r.lhs) ?? { xs: [], vary: [] };
+      if (!e.xs.includes(r.rhs)) e.xs.push(r.rhs);
+      if (r.at.some((a) => a > 0) && !e.vary.includes(r.rhs)) e.vary.push(r.rhs);
+      regs.set(r.lhs, e);
+    }
+  }
+  for (const [c, xs] of cov)
+    out.push(
+      `Class membership of ${c} predicted by ${listWords(xs)} (multinomial logit against the last class).`,
+    );
+  if (assoc.length) {
+    const how = p.parameterization === 'loglinear' ? ' (loglinear)' : '';
+    out.push(`Associations between latent class variables: ${listWords(assoc)}${how}.`);
+  }
+  for (const [y, e] of regs) {
+    let slopes = 'the slopes are equal in all classes';
+    if (e.vary.length === e.xs.length) slopes = 'the slopes differ between classes';
+    else if (e.vary.length)
+      slopes = `the slope of ${listWords(e.vary)} differs between classes, the others are equal`;
+    out.push(`${y} regressed on ${listWords(e.xs)}; ${slopes}.`);
+  }
+  // What differs between classes, and what is fixed.
+  const differs = new Map<string, Set<string>>();
+  const fixed = new Map<string, string[]>();
+  const word = (op: string) => {
+    if (op === '|') return 'thresholds';
+    if (op === '~1') return 'means';
+    if (op === '~~') return 'variances';
+    if (op === '=~') return 'loadings';
+    return '';
+  };
+  for (const r of rows) {
+    if (isClass(r.lhs) || !r.at.some((a) => a > 0) || r.op === '~') continue;
+    const at = r.at
+      .map((a, i) => (a ? `${names[i]}#${a}` : ''))
+      .filter(Boolean)
+      .join(' ');
+    if (r.fixed && r.slot !== undefined) {
+      const v = spec.slots[r.slot]?.c;
+      const key = r.op === '|' ? `${r.lhs}$${r.rhs.slice(1)}` : r.lhs;
+      if (v !== null && v !== undefined)
+        fixed.set(key, [...(fixed.get(key) ?? []), `${Math.round(v * 1000) / 1000} in ${at}`]);
+      continue;
+    }
+    const w = word(r.op);
+    if (!w || (r.op === '~~' && r.lhs !== r.rhs)) continue;
+    const by = r.at
+      .map((a, i) => (a ? names[i] : ''))
+      .filter(Boolean)
+      .join(' × ');
+    // (grouped by kind and by the class variables: "means of y1, y2 and y3 (by c)")
+    const key = names.length > 1 ? `${w}\u0000${by}` : w;
+    const set = differs.get(key) ?? new Set<string>();
+    set.add(r.lhs);
+    differs.set(key, set);
+  }
+  if (differs.size) {
+    const parts = [...differs].map(([k, vars]) => {
+      const [w, by] = k.split('\u0000');
+      return `${w} of ${listWords([...vars])}${by ? ` (by ${by})` : ''}`;
+    });
+    out.push(
+      `Differ between classes: ${parts.join('; ')}. Everything else is equal across classes.`,
+    );
+  }
+  for (const [k, vs] of fixed) out.push(`${k} fixed at ${listWords(vs)}.`);
+  const trick = [...fixed].some(([k, vs]) => k.includes('$') && vs.some((v) => /^-?15 /.test(v)));
+  if (trick)
+    out.push(
+      'A threshold fixed at ±15 gives the item probability 0 or 1 in that class: the class is the observed category itself (Mplus’s way of putting observed variables into a loglinear model).',
+    );
+  const how =
+    p.parameterization === 'logit'
+      ? 'class probabilities as multinomial logits'
+      : p.parameterization === 'loglinear'
+        ? 'class probabilities as a loglinear model'
+        : 'class probabilities as probabilities';
+  const weight = spec.weight
+    ? `; each row counts as many cases as its frequency weight ${spec.weight}`
+    : '';
+  out.push(`${spec.theta.length} free parameters; ${how}${weight}.`);
+  return out;
+}
+
+/** A node of the model diagram: an observed variable (box), a latent class variable (circle) or a factor (ellipse). */
+export interface DiagramNode {
+  id: string;
+  kind: 'observed' | 'class' | 'factor';
+  role: 'covariate' | 'latent' | 'outcome';
+}
+/** An arrow (from → to) or a two-headed association (with). */
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  kind: 'arrow' | 'with';
+}
+
+/** The diagram of a parsed model, drawn as Mplus draws mixtures: a class variable points at what it changes. */
+export function mixtureDiagram(p: MixtureParse): { nodes: DiagramNode[]; edges: DiagramEdge[] } {
+  const { spec } = p;
+  const names = p.classes.map((c) => c.name);
+  const isClass = (s: string) => names.includes(classOf(s));
+  const nodes = new Map<string, DiagramNode>();
+  const edges: DiagramEdge[] = [];
+  const addEdge = (e: DiagramEdge) => {
+    if (!edges.some((x) => x.from === e.from && x.to === e.to && x.kind === e.kind)) edges.push(e);
+  };
+  const obs = (x: string) => {
+    if (!nodes.has(x)) nodes.set(x, { id: x, kind: 'observed', role: 'covariate' });
+  };
+  for (const c of names) nodes.set(c, { id: c, kind: 'class', role: 'latent' });
+  const factorNames = new Set(spec.report.filter((r) => r.op === '=~').map((r) => r.lhs));
+  for (const f of factorNames) nodes.set(f, { id: f, kind: 'factor', role: 'latent' });
+  for (const y of new Set(spec.blocks.flatMap((b) => b.y)))
+    nodes.set(y, { id: y, kind: 'observed', role: 'outcome' });
+  // A class variable points at the outcomes whose parameters it changes; a factor at its indicators.
+  // (from the reported parameters, not the blocks: a factor mixture's items depend on the class only through the
+  //  factor mean, and get no arrow of their own)
+  const outcomes = new Set(spec.blocks.flatMap((b) => b.y));
+  for (const r of spec.report)
+    if (
+      outcomes.has(r.lhs) &&
+      (r.op === '~1' || r.op === '|' || (r.op === '~~' && r.lhs === r.rhs))
+    )
+      r.at.forEach((a, i) => {
+        if (a) addEdge({ from: names[i], to: r.lhs, kind: 'arrow' });
+      });
+  for (const r of spec.report) {
+    if (r.op === '=~') {
+      addEdge({ from: r.lhs, to: r.rhs, kind: 'arrow' });
+    } else if (r.op === '~') {
+      const lhs = classOf(r.lhs);
+      const rhs = isClass(r.rhs) ? classOf(r.rhs) : r.rhs;
+      if (lhs === rhs) continue;
+      obs(rhs);
+      obs(lhs);
+      addEdge({ from: rhs, to: lhs, kind: 'arrow' });
+      // (a class-specific slope: the class variable also points at the outcome)
+      if (!isClass(r.lhs))
+        r.at.forEach((a, i) => {
+          if (a) addEdge({ from: names[i], to: lhs, kind: 'arrow' });
+        });
+    } else if (r.op === '~~' && r.lhs !== r.rhs) {
+      const a = isClass(r.lhs) ? classOf(r.lhs) : r.lhs;
+      const b = isClass(r.rhs) ? classOf(r.rhs) : r.rhs;
+      if (a !== b && nodes.has(a) && nodes.has(b)) addEdge({ from: a, to: b, kind: 'with' });
+    } else if (r.op === '~1' && factorNames.has(r.lhs)) {
+      r.at.forEach((a, i) => {
+        if (a) addEdge({ from: names[i], to: r.lhs, kind: 'arrow' });
+      });
+    }
+  }
+  spec.classes.forEach((c, i) => {
+    for (const x of c.covariates) {
+      obs(x);
+      addEdge({ from: x, to: names[i], kind: 'arrow' });
+    }
+  });
+  return { nodes: [...nodes.values()], edges };
+}
+
+/** A guided model read from a project file, or null when it is not one (anything else is dropped). */
+export function readGuided(raw: unknown): GuidedMixture | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const strs = (v: unknown) =>
+    Array.isArray(v)
+      ? v
+          .filter((x) => typeof x === 'string')
+          .slice(0, 200)
+          .map((x) => str(x))
+      : [];
+  const arr = (v: unknown) => (Array.isArray(v) ? v.slice(0, 200) : []);
+  const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+  const classes = arr(r.classes)
+    .map(obj)
+    .filter((c) => typeof c.name === 'string' && Number.isInteger(c.k))
+    .slice(0, 4)
+    .map((c) => {
+      const out: GuidedMixture['classes'][number] = {
+        name: str(c.name, 8),
+        k: Math.max(2, Math.min(12, c.k as number)),
+      };
+      const kn = obj(c.known);
+      if (typeof kn.column === 'string' && Array.isArray(kn.values))
+        out.known = {
+          column: str(kn.column),
+          values: kn.values
+            .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+            .slice(0, 12),
+        };
+      return out;
+    });
+  if (!classes.length) return null;
+  const scales = new Set(SCALES.map((s) => s.id));
+  const g: GuidedMixture = {
+    classes,
+    indicators: arr(r.indicators)
+      .map(obj)
+      .filter((i) => typeof i.column === 'string' && scales.has(i.scale as IndicatorScale))
+      .map((i) => {
+        const out: GuidedIndicator = {
+          column: str(i.column),
+          scale: i.scale as IndicatorScale,
+          by: str(i.by, 8) || classes[0].name,
+        };
+        if (typeof i.varianceBy === 'string') out.varianceBy = str(i.varianceBy, 8);
+        if (Array.isArray(i.fixed))
+          out.fixed = i.fixed
+            .slice(0, 12)
+            .map((x) => (typeof x === 'number' && Number.isFinite(x) ? x : null));
+        return out;
+      }),
+    covariates: arr(r.covariates)
+      .map(obj)
+      .map((c) => ({ classVar: str(c.classVar, 8), columns: strs(c.columns) })),
+    regressions: arr(r.regressions)
+      .map(obj)
+      .filter((x) => typeof x.outcome === 'string')
+      .map((x) => ({
+        outcome: str(x.outcome),
+        predictors: strs(x.predictors),
+        by: str(x.by, 8) || classes[0].name,
+        varying: strs(x.varying),
+      })),
+    associations: arr(r.associations)
+      .map(obj)
+      .map((a) => ({ from: str(a.from, 8), to: str(a.to, 8) })),
+    within: arr(r.within)
+      .filter(
+        (p): p is [string, string] =>
+          Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string'),
+      )
+      .map(([a, b]) => [str(a), str(b)] as [string, string]),
+    parameterization: (['logit', 'loglinear', 'probability'] as const).includes(
+      r.parameterization as 'logit',
+    )
+      ? (r.parameterization as GuidedMixture['parameterization'])
+      : 'logit',
+  };
+  if (typeof r.weight === 'string' && r.weight) g.weight = str(r.weight);
+  if (typeof r.missing === 'string' && r.missing) g.missing = str(r.missing, 200);
+  return g;
+}
