@@ -2762,6 +2762,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:inequality': {
+    verified: [
+      {
+        citation:
+          'Rindskopf (1983), Psychometrika 48(1), 73–83, hypothetical correlation matrices with N = 101, maximum likelihood with N − 1. Table 2 (two factors, error variances at least .49, .64, .49 and .25): unconstrained the exact fit (loadings .8 / .6 / .7 / .9, error variances .36 / .64 / .51 / .19); constrained every bound binds, the loadings .730 / .621 / .720 / .868, the factor correlation .535 and χ² = .755 on 1 df as printed. The table prints the third fixed part as .714 (√.51) where the text and the printed estimates need .49 (√.49 = .700), a slip. Table 3 (one factor, e1 ≥ e2 ≥ e3, unconstrained in the opposite order): with non-negative variances, as Rindskopf’s squared coefficients imply, the three error variances equal (.760²), the loadings .665 / .651 / .632 and χ² = .422 on 0 df as printed; without them the ordering lets lavaan’s constrained optimiser run off (a negative error variance), which the card reports (added 2026-12-31)',
+        test: 'src/rengine/rindskopf1983.webr.test.ts',
+      },
+    ],
+  },
   'psem:poisson': {
     verified: [
       {

@@ -798,6 +798,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/rindskopf1983': {
+    title:
+      'Binding inequality constraints on error variances against Rindskopf (1983), Tables 2 and 3',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Rindskopf (1983), Psychometrika 48(1), 73–83: Tables 2 and 3 (hypothetical correlation matrices, N = 101)',
+        url: 'https://dx.doi.org/10.1007/BF02314677',
+      },
+    ],
+  },
   'rengine/lefcheckBook': {
     title:
       'Piecewise SEM with Poisson outcomes and a correlated error against Lefcheck’s online book (section 3.7)',

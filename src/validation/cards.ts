@@ -2563,8 +2563,12 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:inequality': {
     title: 'Inequality constraints',
-    features: ['rengine/inequality'],
-    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277), so it does not test them; no published example with a binding inequality found yet (searched 2026-12-28).',
+    features: [
+      'rengine/inequality',
+      'rengine/rindskopf1983::Rindskopf (1983), Table 2: lower bounds on the error variances, all binding',
+      'rengine/rindskopf1983::Rindskopf (1983), Table 3: ordered error variances, binding',
+    ],
+    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277); Rindskopf (1983) supplies binding ones.',
   },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
