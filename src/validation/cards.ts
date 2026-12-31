@@ -2597,7 +2597,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Yu, Schuberth & Henseler (2023), Table 2 (service quality, a composite of five factors) is the published example, with its data and code (Data S1). Its χ² 1035.049 is not the minimum for those data: the one-step approach here and the paper’s own refined H–O code both reach 963.359 (216 df, CFI .907, SRMR .059, SQ → SAT .911) on the 6-point scale or the items divided by 2 to 100; on the 0–100 file lavaan stops early (967.635 and 965.029, reported as converged). So the entry is checked against the direct lavaan call and the minimum, not ticked against the printed table.',
   },
-  'model:cbsem:tech4': { title: 'Implied latent moments (TECH4)', features: ['rengine/tech4'] },
+  'model:cbsem:tech4': {
+    title: 'Implied latent moments (TECH4)',
+    features: ['rengine/tech4', 'rengine/geiser2013'],
+    note: 'Published TECH4 output reproduced for exogenous factors (Geiser 2013), where the implied moments are the estimated ones; for endogenous factors (total variances, implied means) the check is against lavaan’s defined parameters only. Wang & Wang (2012) Table 3.1 (MIMIC) would cover them: the book’s data file BSI_18.dat is still missing.',
+  },
   'model:cbsem:reliability': {
     title: 'Reliability (omega, alpha)',
     features: [

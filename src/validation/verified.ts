@@ -2762,6 +2762,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:tech4': {
+    verified: [
+      {
+        citation:
+          'Geiser (2013), Data analysis with Mplus, companion materials, chapter 3, 2_cfa_3_factors.out (Mplus 6.1): the three-factor CFA of the six KFT subtests (KFT.dat, listwise N = 455), ML: χ² 7.093 on 6 df and the TECH4 latent covariances (10.424; 5.247, 4.659; 11.088, 7.123, 14.953), correlations (.753, .888, .853) and means (0). Two covariances are .001 from lavaan’s optimum (5.2463, 7.1221), Mplus’s looser convergence. The factors are exogenous, so this checks the TECH4 table, not the implied moments of endogenous factors.',
+        test: 'src/rengine/geiser2013.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:inequality': {
     verified: [
       {

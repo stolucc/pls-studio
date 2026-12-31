@@ -798,6 +798,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/geiser2013': {
+    title: 'Geiser (2013), Data analysis with Mplus: three-factor CFA with TECH4 (KFT data)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Geiser, C. (2013). Data analysis with Mplus. Guilford Press: companion materials, chapter 3',
+        url: 'https://www.guilford.com/geiser-materials',
+      },
+    ],
+  },
   'rengine/rindskopf1983': {
     title:
       'Binding inequality constraints on error variances against Rindskopf (1983), Tables 2 and 3',
