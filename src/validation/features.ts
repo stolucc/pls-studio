@@ -858,6 +858,33 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/cantaluppi2012': {
+    title: 'Ordinal PLS (OrdPLS) against Cantaluppi (2012), Table 1 (mobile phone ECSI model)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Cantaluppi (2012), A partial least squares algorithm handling ordinal variables also in presence of a small number of categories, arXiv:1212.5049, Table 1',
+        url: 'https://arxiv.org/abs/1212.5049',
+      },
+    ],
+  },
+  'rengine/gonzalezVoyer2014': {
+    title:
+      'Phylogenetic path analysis with Pagel’s λ against Gonzalez-Voyer & von Hardenberg (2014), Table 8.1 (Rhinogradentia)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM', 'nlme', 'ape'],
+    sources: [
+      {
+        label:
+          'Gonzalez-Voyer & von Hardenberg (2014), in Garamszegi (ed.), Modern Phylogenetic Comparative Methods (Springer), chapter 8: Table 8.1 and the online practical material (rhino.csv, rhino.tree)',
+        url: 'https://dx.doi.org/10.1007/978-3-662-43550-2_8',
+      },
+    ],
+  },
   'rengine/bakkKuha2018gss': {
     title:
       'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',
@@ -2779,6 +2806,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'cSEM::calculateHTMT and seminr’s HTMT on the same recorded resamples; the 95th percentile (type 7)',
     ),
   ),
+  'measurement/hair2021Htmt': {
+    title:
+      'HTMT and its bootstrap upper bound against Hair et al. (2021), PLS-SEM Using R, Fig. 4.10 (corporate reputation)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R (Springer, open access), section 4.6, Fig. 4.10',
+        url: 'https://dx.doi.org/10.1007/978-3-030-80519-7',
+      },
+    ],
+  },
   'measurement/loadings': native(
     'Loading triage: the built-in engine without each indicator',
     'PLS-SEM',

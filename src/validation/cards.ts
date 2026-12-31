@@ -1317,6 +1317,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Against gls with corBrownian on ape’s primates example and against piecewiseSEM called directly on Lefcheck’s Synalpheus data (local Supporting Information). Not ticked: Lefcheck’s printed Fig. 2b (P = 0.751, 0.80, −0.32) is not reproduced from the posted data and tree (P = 0.739, 0.819, −0.330); his appendix’s call without form = ~Species mismatches the species with today’s ape.',
   },
+  'psem:phylo:lambda': {
+    title:
+      'Phylogenetic correlation with Pagel’s λ (gls, ape::corPagel, maximum likelihood); chosen claim responses',
+    features: ['rengine/gonzalezVoyer2014'],
+  },
   'psem:standardize:Menard.OE': {
     title: 'Observation-empirical standardisation',
     features: ['rengine/psem::observation-empirical'],
@@ -2193,7 +2198,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Against cSEM’s assess() and calculateVIFModeB() and seminr’s summary() on stage 2 of the two-stage approach; with repeated indicators against cSEM on the dimension scores and the by-hand ρC/AVE of Sarstedt et al. (2019) from the native score correlations.',
   },
-  'model:pls:ordinal': { title: 'Ordinal PLS (OrdPLS, OrdPLSc)', features: ['rengine/ordinalPls'] },
+  'model:pls:ordinal': {
+    title: 'Ordinal PLS (OrdPLS, OrdPLSc)',
+    features: ['rengine/ordinalPls', 'rengine/cantaluppi2012'],
+  },
   'model:pls:categorical': {
     title: 'Categorical exogenous variables (dummy composites)',
     features: ['rengine/pls::Mode B composite of dummies'],
@@ -2210,7 +2218,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:pls:htmtInference': {
     title: 'HTMT inference (bootstrap upper bound) and the failed-HTMT helper',
-    features: ['measurement/htmtBootstrap'],
+    features: ['measurement/htmtBootstrap', 'measurement/hair2021Htmt'],
     note: 'Every resample’s HTMT and the 95th percentile against cSEM (signed correlations) and seminr (absolute) on the same recorded resamples (scripts/validation/htmt_bootstrap.R).',
   },
   'model:pls:loadingTriage': {

@@ -2794,6 +2794,33 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:ordinal': {
+    verified: [
+      {
+        citation:
+          'Cantaluppi, G. (2012). A partial least squares algorithm handling ordinal variables also in presence of a small number of categories. arXiv:1212.5049, section 7.1, Table 1: ordinal PLS (OPLS, PLS on the polychoric correlations) of the ECSI model on the mobile phone data (mobi, N = 250). With every item ordered and centroid inner weighting, the card’s OrdPLS (cSEM) reproduces all twelve OPLS path coefficients to three decimals (.584, .612, .037, .596, .199, .035, .517, .198, .563, .261, .493, .043). OrdPLSc adds the disattenuation of the same weights, checked against cSEM run natively (rengine/ordinalPls). The paper’s PLS column was computed on another version of the data (Expectation ← Image .491 against today’s .505)',
+        test: 'src/rengine/cantaluppi2012.webr.test.ts',
+      },
+    ],
+  },
+  'model:pls:htmtInference': {
+    verified: [
+      {
+        citation:
+          'Hair, J. F., Hult, G. T. M., Ringle, C. M., Sarstedt, M., Danks, N. P., & Ray, S. (2021). Partial least squares structural equation modeling (PLS-SEM) using R. Springer, section 4.6, Fig. 4.10: the HTMT of the simple corporate reputation model (COMP, LIKE, CUSA, CUSL; corp_rep_data) and its 90% percentile bootstrap interval from seminr’s 1,000 resamples. The helper’s HTMT of all six pairs reproduces the printed values (.780, .465, .532, .577, .737, .755); its upper bound (the 95th percentile, 10,000 resamples) is within the Monte Carlo error of both bootstraps of every printed 95% CI end (.843, .554, .627, .647, .801, .803; largest difference .004). The resamples are the app’s own, so the bounds agree in distribution, not draw for draw',
+        test: 'src/measurement/hair2021Htmt.test.ts',
+      },
+    ],
+  },
+  'psem:phylo:lambda': {
+    verified: [
+      {
+        citation:
+          'Gonzalez-Voyer, A., & von Hardenberg, A. (2014). An introduction to phylogenetic path analysis. In L. Z. Garamszegi (Ed.), Modern phylogenetic comparative methods and their application in evolutionary biology (pp. 201–229). Springer, Table 8.1: nine path models of five traits of 100 simulated Rhinogradentia, each claim by PGLS with Pagel’s λ by maximum likelihood (caper). With the Pagel’s-λ option and the claim responses of the chapter’s tutorial (litter size against nose length and dispersal distance, range size against litter size and dispersal distance), the card reproduces models 1–6: C 63.809, 62.769, 28.973, 6.582, 5.258, 6.439 with their k and p. Models 7–9 are not reproducible from a correct basis set: the tutorial tests them with model 1’s conditioning sets, which miss nose length’s new parent (range size); its own claims give the printed 6.018, 7.699 and 7.362. The Pagel’s-λ option and the choice of each claim’s response were added to the card for this check (added 2026-12-31)',
+        test: 'src/rengine/gonzalezVoyer2014.webr.test.ts',
+      },
+    ],
+  },
   'psem:binomial': {
     verified: [
       {

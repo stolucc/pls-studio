@@ -1321,3 +1321,8 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .custom-ml-equations td.lhs { text-align: right; color: var(--text-2); white-space: nowrap; }
 .mix-explain li.warn { color: var(--warn); }
 .chip-x { border: 0; background: none; cursor: pointer; padding: 0 0 0 4px; color: inherit; font: inherit; }
+.psem-responses > summary { cursor: pointer; font-weight: 500; }
+.psem-responses-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.psem-responses-table th { text-align: left; font-weight: 500; color: var(--text-3); padding: 2px 8px 2px 0; }
+.psem-responses-table td { padding: 2px 8px 2px 0; }
+.psem-responses-table .select { min-width: 0; }

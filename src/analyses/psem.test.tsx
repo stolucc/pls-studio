@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type ModelState } from '../model/project';
-import { psemStructure, type PsemResult } from '../rengine/psem';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { psemClaimPairs, psemStructure, type PsemResult } from '../rengine/psem';
 import { psemAnalysis as psem } from './psem';
 import type { AnalysisCtx } from './types';
 
@@ -175,6 +176,59 @@ describe('the Piecewise SEM card', () => {
       psem.fingerprint(psem.defaults(ctx()), ctx()),
     );
     expect(psem.summary(o)).toBe('normal outcomes · phylogenetic correlation (site)');
+  });
+
+  it('Pagel’s λ and the response of chosen independence claims', async () => {
+    const m = model({
+      paths: [path('age', 'firesev'), path('age', 'cover'), path('cover', 'rich')],
+    });
+    const s = psemStructure(m);
+    if (typeof s === 'string') throw new Error(s);
+    // (two outcomes the diagram leaves unconnected; age is exogenous, so its claims have no choice)
+    expect(psemClaimPairs(s)).toEqual([
+      ['firesev', 'cover'],
+      ['firesev', 'rich'],
+    ]);
+    expect(
+      psemClaimPairs({ ...s, correlations: [['firesev', 'rich']] }),
+      'correlated errors are no claim',
+    ).toEqual([['firesev', 'cover']]);
+    const tree = '((age:1,firesev:1):1,cover:2);';
+    const raw = {
+      families: {},
+      species: 'site',
+      tree,
+      phyloModel: 'lambda',
+      responses: { 'firesev|rich': 'firesev', 'a|b': 'c', 'firesev|cover': 5 },
+    };
+    const o = psem.parseOptions(raw)!;
+    expect(o.phyloModel).toBe('lambda');
+    expect(o.responses).toEqual({ 'firesev|rich': 'firesev' });
+    expect(psem.parseOptions({ families: {}, phyloModel: 'ou' })!.phyloModel).toBeUndefined();
+    const base = { ...psem.defaults(ctx(m)), species: 'site', tree };
+    const fp = psem.fingerprint(base, ctx(m));
+    expect(psem.fingerprint({ ...base, phyloModel: 'lambda' }, ctx(m))).not.toBe(fp);
+    expect(psem.fingerprint({ ...base, responses: { 'firesev|rich': 'rich' } }, ctx(m))).not.toBe(
+      fp,
+    );
+    // (a response for a pair that is no longer a claim does not count)
+    expect(psem.fingerprint({ ...base, responses: { 'age|cover': 'age' } }, ctx(m))).toBe(fp);
+    expect(psem.summary({ ...base, phyloModel: 'lambda' })).toBe(
+      'normal outcomes · phylogenetic correlation (site, Pagel’s λ)',
+    );
+    const Form = psem.Options;
+    const html = renderToStaticMarkup(
+      <Form
+        options={{ ...base, phyloModel: 'lambda', responses: { 'firesev|rich': 'rich' } }}
+        set={() => {}}
+        ctx={ctx(m)}
+        disabled={false}
+      />,
+    );
+    expect(html).toContain('Evolutionary model');
+    expect(html).toContain('Pagel’s λ (estimated)');
+    expect(html).toContain('Response of the independence claims (1 chosen)');
+    expect(html).toContain('aria-label="Response of the claim between firesev and rich"');
   });
 
   it('shows the d-separation tests, Fisher’s C, coefficients, correlated errors and R²', async () => {
