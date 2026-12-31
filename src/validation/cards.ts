@@ -2215,7 +2215,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:pls:htmtInference': {
     title: 'HTMT inference (bootstrap upper bound) and the failed-HTMT helper',
-    features: ['measurement/htmtBootstrap'],
+    features: ['measurement/htmtBootstrap', 'measurement/hair2021Htmt'],
     note: 'Every resample’s HTMT and the 95th percentile against cSEM (signed correlations) and seminr (absolute) on the same recorded resamples (scripts/validation/htmt_bootstrap.R).',
   },
   'model:pls:loadingTriage': {

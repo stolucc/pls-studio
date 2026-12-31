@@ -32,6 +32,7 @@
     "src/examples/mplus/bsem.test.ts",
     "src/examples/mplus/dsem.test.ts",
     "src/measurement/htmtBootstrap.test.ts",
+    "src/measurement/hair2021Htmt.test.ts",
     "src/measurement/loadings.test.ts",
     "src/model/hershberger2013.test.ts"
   ],

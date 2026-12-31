@@ -2793,6 +2793,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       'cSEM::calculateHTMT and seminr’s HTMT on the same recorded resamples; the 95th percentile (type 7)',
     ),
   ),
+  'measurement/hair2021Htmt': {
+    title:
+      'HTMT and its bootstrap upper bound against Hair et al. (2021), PLS-SEM Using R, Fig. 4.10 (corporate reputation)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hair, Hult, Ringle, Sarstedt, Danks & Ray (2021), PLS-SEM Using R (Springer, open access), section 4.6, Fig. 4.10',
+        url: 'https://dx.doi.org/10.1007/978-3-030-80519-7',
+      },
+    ],
+  },
   'measurement/loadings': native(
     'Loading triage: the built-in engine without each indicator',
     'PLS-SEM',

@@ -2794,6 +2794,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:htmtInference': {
+    verified: [
+      {
+        citation:
+          'Hair, J. F., Hult, G. T. M., Ringle, C. M., Sarstedt, M., Danks, N. P., & Ray, S. (2021). Partial least squares structural equation modeling (PLS-SEM) using R. Springer, section 4.6, Fig. 4.10: the HTMT of the simple corporate reputation model (COMP, LIKE, CUSA, CUSL; corp_rep_data) and its 90% percentile bootstrap interval from seminr’s 1,000 resamples. The helper’s HTMT of all six pairs reproduces the printed values (.780, .465, .532, .577, .737, .755); its upper bound (the 95th percentile, 10,000 resamples) is within the Monte Carlo error of both bootstraps of every printed 95% CI end (.843, .554, .627, .647, .801, .803; largest difference .004). The resamples are the app’s own, so the bounds agree in distribution, not draw for draw',
+        test: 'src/measurement/hair2021Htmt.test.ts',
+      },
+    ],
+  },
   'psem:phylo:lambda': {
     verified: [
       {
