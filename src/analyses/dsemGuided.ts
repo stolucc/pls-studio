@@ -246,7 +246,7 @@ export function syntaxToGuidedDsem(syntax: string, names: string[]): GuidedDsem 
     return { predictor: col(m![1]), lag: m![2] ? Number(m![2]) : 0 };
   };
   const plainList = (s: string) => {
-    if (/[@*(\[]/.test(s)) nope(`“${s.slice(0, 40)}” (fixed values, starts or labels)`);
+    if (/[@*([]/.test(s)) nope(`“${s.slice(0, 40)}” (fixed values, starts or labels)`);
     return s.trim().split(/\s+/).filter(Boolean);
   };
   for (const { level: lv, st } of parts.filter((x) => x.level === 'w')) {
