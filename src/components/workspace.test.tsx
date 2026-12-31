@@ -98,7 +98,7 @@ describe('Data tab', () => {
     expect(html).toContain('demo.csv · 3 rows · 2 variables');
     expect(html).toContain('<th title="x1">x1</th>');
     expect(html).toContain('<span class="na">NA</span>');
-    expect(html).toContain('rows 1–3 of 3');
+    expect(html).toContain('Rows 1–3 of 3');
   });
 });
 
