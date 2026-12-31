@@ -1042,6 +1042,7 @@ code.block { display: block; margin: 4px 0; padding: 4px 8px; background: var(--
 /* Data inspector */
 .data-view { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; min-height: 0; flex: 1; overflow: auto; }
 .data-view .pager { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.data-view .pager .select { width: auto; }
 .data-grid-wrap { overflow: auto; flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: 8px; }
 .data-grid { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .data-grid th, .data-grid td { padding: 3px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }

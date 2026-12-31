@@ -7,7 +7,8 @@ import { FilterBadge } from './FilterBadge';
 import { VariablesView } from './VariablesView';
 import { labelOf } from '../data/columns';
 
-const PAGE = 100;
+/** Rows per page the Data tab offers (the first is the default). */
+export const PAGE_SIZES = [100, 500, 1000, 2000];
 const num = (v: number, d?: number) => c(Number.isFinite(v) ? v : null, undefined, d);
 function cell(v: number) {
   if (Number.isNaN(v)) return <span className="na">NA</span>;
@@ -22,6 +23,7 @@ export function DataWorkspace() {
   const owner = useStore((s) => s.model.constructs);
   const [tab, setTab] = useState<'rows' | 'summary' | 'variables'>('rows');
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
   const [query, setQuery] = useState('');
   // The data operations of the header: a computed column, reverse-coding.
   useEffect(() => {
@@ -40,7 +42,7 @@ export function DataWorkspace() {
   const shownN = chosen?.n;
   const shownMeans = chosen?.means;
   const rows = data && !matrix ? (data.cols[0]?.length ?? 0) : 0;
-  const pages = Math.max(1, Math.ceil(rows / PAGE));
+  const pages = Math.max(1, Math.ceil(rows / pageSize));
   const q = query.trim().toLowerCase();
   const shown = data
     ? data.names.map((n, i) => [n, i] as const).filter(([n]) => n.toLowerCase().includes(q))
@@ -122,27 +124,17 @@ export function DataWorkspace() {
             />
             <div className="spacer" />
             {!matrix && tab === 'rows' && (
-              <div className="pager">
-                <button
-                  className="btn sm ghost"
-                  disabled={page === 0}
-                  onClick={() => setPage(page - 1)}
-                  aria-label="Previous rows"
-                >
-                  ‹
-                </button>
-                <span className="muted">
-                  rows {page * PAGE + 1}–{Math.min(rows, (page + 1) * PAGE)} of {rows}
-                </span>
-                <button
-                  className="btn sm ghost"
-                  disabled={page >= pages - 1}
-                  onClick={() => setPage(page + 1)}
-                  aria-label="Next rows"
-                >
-                  ›
-                </button>
-              </div>
+              <RowPager
+                page={page}
+                pages={pages}
+                size={pageSize}
+                rows={rows}
+                setPage={setPage}
+                setSize={(n) => {
+                  setPageSize(n);
+                  setPage(0);
+                }}
+              />
             )}
           </div>
           {info && info.excluded.length > 0 && (
@@ -190,8 +182,8 @@ export function DataWorkspace() {
                 </thead>
                 <tbody>
                   {Array.from(
-                    { length: Math.min(PAGE, rows - page * PAGE) },
-                    (_, k) => page * PAGE + k,
+                    { length: Math.min(pageSize, rows - page * pageSize) },
+                    (_, k) => page * pageSize + k,
                   ).map((r) => (
                     <tr key={r}>
                       <td className="rownum">{r + 1}</td>
@@ -217,6 +209,22 @@ export function DataWorkspace() {
                   ))}
                 </tbody>
               </table>
+              {pages > 1 && (
+                <div className="table-tools">
+                  <div className="spacer" />
+                  <RowPager
+                    page={page}
+                    pages={pages}
+                    size={pageSize}
+                    rows={rows}
+                    setPage={setPage}
+                    setSize={(n) => {
+                      setPageSize(n);
+                      setPage(0);
+                    }}
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <Table
@@ -275,5 +283,59 @@ export function DataWorkspace() {
         </div>
       )}
     </section>
+  );
+}
+
+/** The rows shown and the way through them: which rows of how many, previous and next page, rows per page. */
+export function RowPager({
+  page,
+  pages,
+  size,
+  rows,
+  setPage,
+  setSize,
+}: {
+  page: number;
+  pages: number;
+  size: number;
+  rows: number;
+  setPage: (p: number) => void;
+  setSize: (n: number) => void;
+}) {
+  return (
+    <div className="pager">
+      <span>
+        Rows {rows ? page * size + 1 : 0}–{Math.min(rows, (page + 1) * size)} of {rows}
+      </span>
+      <button
+        className="btn sm"
+        disabled={page === 0}
+        onClick={() => setPage(page - 1)}
+        aria-label="Previous rows"
+      >
+        ‹ Previous
+      </button>
+      <button
+        className="btn sm"
+        disabled={page >= pages - 1}
+        onClick={() => setPage(page + 1)}
+        aria-label="Next rows"
+      >
+        Next ›
+      </button>
+      <select
+        className="select"
+        value={size}
+        onChange={(e) => setSize(Number(e.target.value))}
+        aria-label="Rows per page"
+        title="Rows per page"
+      >
+        {PAGE_SIZES.map((n) => (
+          <option key={n} value={n}>
+            {n} per page
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
