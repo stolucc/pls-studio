@@ -190,8 +190,38 @@ describe('piecewise SEM (piecewiseSEM)', () => {
     const script = await psemScriptR(await dataset('keeley'), KEELEY, normal);
     expect(script).toContain('lm(rich ~ cover, data = data)');
     expect(script).toContain(
-      'dsep <- quiet(dSep(model, conditioning = TRUE, .progressBar = FALSE))',
+      'dsep <- quiet(dSep(model, basis.set = bset, conditioning = TRUE, .progressBar = FALSE))',
     );
+    expect(script).not.toContain('respond <- function');
+  }, 600_000);
+
+  it('a claim’s chosen response is the one regressed; a pair that is no claim is reported, not dropped silently', async () => {
+    const auto = await psemR(await dataset('keeley'), KEELEY, normal);
+    const firesevRich = (r: PsemResult) =>
+      r.claims.find((c) => [c.y, c.x].sort().join('|') === 'firesev|rich')!;
+    const other = firesevRich(auto).y === 'rich' ? 'firesev' : 'rich';
+    const r = await psemR(await dataset('keeley'), KEELEY, {
+      ...normal,
+      responses: [
+        ['firesev', 'rich', other],
+        ['rich', 'cover', 'cover'],
+      ],
+    });
+    expect(firesevRich(r).y).toBe(other);
+    // (with lm the claim's t is that of the partial correlation, the same either way round)
+    expect(firesevRich(r).p).toBeCloseTo(firesevRich(auto).p!, 10);
+    expect(r.claims).toHaveLength(auto.claims.length);
+    expect(r.warnings.join(' ')).toMatch(
+      /The claim of rich and cover is not one claim of the basis set: its response is piecewiseSEM's choice/,
+    );
+    const script = await psemScriptR(await dataset('keeley'), KEELEY, {
+      ...normal,
+      responses: [['firesev', 'rich', other]],
+    });
+    expect(script).toContain(`bset <- respond(bset, "firesev", "rich", "${other}"`);
+    await expect(
+      psemR(await dataset('keeley'), KEELEY, { ...normal, responses: [['age', 'rich', 'age']] }),
+    ).rejects.toThrow(/Invalid claim response/);
   }, 600_000);
 
   it('a Poisson outcome, a variable in no path and a correlated error equal piecewiseSEM', async () => {
@@ -372,7 +402,13 @@ describe('piecewise SEM with a phylogenetic correlation (gls, ape::corBrownian)'
     near('intercept-free slope', r.coefs[0].est!, t.coef[1], 1e-8);
     near('slope SE', r.coefs[0].se!, t.se[1], 1e-8);
     near('AIC', r.aic, t.aic, 1e-7);
-    expect(r.phylo).toEqual({ species: 'species', tips: 5, dropped: [] });
+    expect(r.phylo).toEqual({
+      species: 'species',
+      model: 'brownian',
+      tips: 5,
+      dropped: [],
+      lambda: [],
+    });
     expect(r.claims).toEqual([]);
     expect(r.engine.ape).toMatch(/^5\./);
     const script = await psemScriptR(primates(), ONE, phylo());
@@ -387,7 +423,7 @@ describe('piecewise SEM with a phylogenetic correlation (gls, ape::corBrownian)'
     const extra = '(' + PRIMATES_TREE.slice(0, -1) + ':0.5,Lemur:1.2);';
     const c = await psemR(primates(), ONE, phylo(extra));
     near('slope with an extra tip', c.coefs[0].est!, a.coefs[0].est!, 1e-10);
-    expect(c.phylo).toEqual({ species: 'species', tips: 5, dropped: ['Lemur'] });
+    expect(c.phylo).toMatchObject({ species: 'species', tips: 5, dropped: ['Lemur'] });
   }, 600_000);
 
   it('refuses what a Brownian-motion correlation cannot use, with the reason', async () => {

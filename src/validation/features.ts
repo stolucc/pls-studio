@@ -858,6 +858,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/gonzalezVoyer2014': {
+    title:
+      'Phylogenetic path analysis with Pagel’s λ against Gonzalez-Voyer & von Hardenberg (2014), Table 8.1 (Rhinogradentia)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM', 'nlme', 'ape'],
+    sources: [
+      {
+        label:
+          'Gonzalez-Voyer & von Hardenberg (2014), in Garamszegi (ed.), Modern Phylogenetic Comparative Methods (Springer), chapter 8: Table 8.1 and the online practical material (rhino.csv, rhino.tree)',
+        url: 'https://dx.doi.org/10.1007/978-3-662-43550-2_8',
+      },
+    ],
+  },
   'rengine/bakkKuha2018gss': {
     title:
       'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',

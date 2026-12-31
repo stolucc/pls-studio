@@ -2794,6 +2794,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:phylo:lambda': {
+    verified: [
+      {
+        citation:
+          'Gonzalez-Voyer, A., & von Hardenberg, A. (2014). An introduction to phylogenetic path analysis. In L. Z. Garamszegi (Ed.), Modern phylogenetic comparative methods and their application in evolutionary biology (pp. 201–229). Springer, Table 8.1: nine path models of five traits of 100 simulated Rhinogradentia, each claim by PGLS with Pagel’s λ by maximum likelihood (caper). With the Pagel’s-λ option and the claim responses of the chapter’s tutorial (litter size against nose length and dispersal distance, range size against litter size and dispersal distance), the card reproduces models 1–6: C 63.809, 62.769, 28.973, 6.582, 5.258, 6.439 with their k and p. Models 7–9 are not reproducible from a correct basis set: the tutorial tests them with model 1’s conditioning sets, which miss nose length’s new parent (range size); its own claims give the printed 6.018, 7.699 and 7.362. The Pagel’s-λ option and the choice of each claim’s response were added to the card for this check (added 2026-12-31)',
+        test: 'src/rengine/gonzalezVoyer2014.webr.test.ts',
+      },
+    ],
+  },
   'psem:binomial': {
     verified: [
       {

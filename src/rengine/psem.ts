@@ -131,9 +131,42 @@ export interface PsemInput {
   standardize: PsemStandardize;
   /**
    * A phylogenetic correlation instead of independent cases (Lefcheck 2016): every equation by gls with a
-   * Brownian-motion correlation from the tree (ape::corBrownian), the species column matched to its tips by name.
+   * correlation from the tree, the species column matched to its tips by name. model: Brownian motion
+   * (ape::corBrownian, REML; the default) or Pagel's lambda estimated by maximum likelihood with each equation
+   * (ape::corPagel; Gonzalez-Voyer & von Hardenberg 2014).
    */
-  phylo?: { species: string; tree: string };
+  phylo?: { species: string; tree: string; model?: PsemPhyloModel };
+  /**
+   * Independence claims whose response is chosen: [one outcome, another outcome, the response (one of the two)].
+   * Without an entry, piecewiseSEM's own choice.
+   */
+  responses?: [string, string, string][];
+}
+
+export type PsemPhyloModel = 'brownian' | 'lambda';
+
+export const PSEM_PHYLO_MODELS: readonly (readonly [PsemPhyloModel, string])[] = [
+  ['brownian', 'Brownian motion'],
+  ['lambda', 'Pagel’s λ (estimated)'],
+];
+
+/**
+ * The pairs of outcomes whose independence claim may have either as its response: two endogenous variables the
+ * diagram leaves unconnected (no path either way, no correlated errors). A claim with an exogenous variable has
+ * the other as its response (piecewiseSEM), so it has no choice.
+ */
+export function psemClaimPairs(s: PsemStructure): [string, string][] {
+  const ys = s.equations.map((e) => e.y);
+  const linked = (a: string, b: string) =>
+    s.equations.some((e) => (e.y === a && e.x.includes(b)) || (e.y === b && e.x.includes(a))) ||
+    s.correlations.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
+  const out: [string, string][] = [];
+  for (let i = 0; i < ys.length; i++) {
+    for (let j = i + 1; j < ys.length; j++) {
+      if (!linked(ys[i], ys[j])) out.push([ys[i], ys[j]]);
+    }
+  }
+  return out;
 }
 
 /** The most text a Newick tree may have (as R's check). */
@@ -194,8 +227,17 @@ export interface PsemResult {
   group2?: string;
   /** With a group: the package of the mixed models. */
   mixed?: PsemMixed;
-  /** With a tree: the species column, the tips used, and the tips left out (species without data). */
-  phylo?: { species: string; tips: number; dropped: string[] };
+  /**
+   * With a tree: the species column, the evolutionary model, the tips used, the tips left out (species without data)
+   * and, for Pagel's lambda, each equation's estimate.
+   */
+  phylo?: {
+    species: string;
+    model: PsemPhyloModel;
+    tips: number;
+    dropped: string[];
+    lambda: { response: string; lambda: number | null }[];
+  };
   warnings: string[];
   engine: REngineInfo & { lme4?: string; nlme?: string; ape?: string };
 }
@@ -211,12 +253,17 @@ export function psemRequest(data: Dataset, s: PsemStructure, o: PsemInput) {
     equations,
     isolated: s.isolated,
     correlations: s.correlations,
+    ...(o.responses?.length ? { responses: o.responses } : {}),
     standardizeType: o.standardize,
     ...(o.group ? { group: o.group, mixed: o.mixed ?? 'lme4' } : {}),
     ...(o.group && o.group2 ? { group2: o.group2 } : {}),
     ...(o.phylo
       ? {
-          phylo: { species: o.phylo.species, tree: o.phylo.tree },
+          phylo: {
+            species: o.phylo.species,
+            tree: o.phylo.tree,
+            model: o.phylo.model ?? 'brownian',
+          },
           // (the species' names: the column's category labels, matched to the tree's tips)
           categories: data.categories?.[o.phylo.species]
             ? { [o.phylo.species]: data.categories[o.phylo.species] }
@@ -297,8 +344,13 @@ export async function psemR(data: Dataset, s: PsemStructure, o: PsemInput): Prom
       ? {
           phylo: {
             species: String(raw.phylo.species),
+            model: raw.phylo.model === 'lambda' ? 'lambda' : 'brownian',
             tips: Number(raw.phylo.tips),
             dropped: rStrings(raw.phylo.dropped),
+            lambda: rList<any>(raw.phylo.lambda).map((x) => ({
+              response: String(x.response),
+              lambda: rNum(x.lambda),
+            })),
           },
         }
       : {}),

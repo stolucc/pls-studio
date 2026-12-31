@@ -6,13 +6,17 @@ import { fmt } from '../format';
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import {
   PSEM_FAMILIES,
+  PSEM_PHYLO_MODELS,
   PSEM_TREE_MAX,
+  psemClaimPairs,
   psemColumns,
   psemStructure,
   type PsemFamily,
   type PsemMixed,
+  type PsemPhyloModel,
   type PsemResult,
   type PsemStandardize,
+  type PsemStructure,
 } from '../rengine/psem';
 import {
   Choice,
@@ -39,9 +43,99 @@ export interface PsemOptions {
   group2?: string;
   mixed: PsemMixed;
   standardize: PsemStandardize;
-  /** A species column and a Newick tree: gls with a Brownian-motion phylogenetic correlation. */
+  /** A species column and a Newick tree: gls with a phylogenetic correlation. */
   species?: string;
   tree?: string;
+  /** The evolutionary model of the phylogenetic correlation (absent: Brownian motion). */
+  phyloModel?: PsemPhyloModel;
+  /**
+   * The response of chosen independence claims: key "a|b" (the two outcomes, as psemClaimPairs gives them), value
+   * the response. Without an entry, piecewiseSEM's own choice.
+   */
+  responses?: Record<string, string>;
+}
+
+const pairKey = (a: string, b: string) => `${a}|${b}`;
+
+/** The chosen responses of the structure's claims (stale entries left out), as the engine's triples. */
+function responsesFor(o: PsemOptions, s: PsemStructure): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  for (const [a, b] of psemClaimPairs(s)) {
+    const r = o.responses?.[pairKey(a, b)];
+    if (r === a || r === b) out.push([a, b, r]);
+  }
+  return out;
+}
+
+/**
+ * Which variable of each unconnected pair of outcomes is the response of its independence claim. Neither is
+ * implied by the diagram when neither causes the other, and the test (by a regression) depends on the choice.
+ */
+function ClaimResponses({
+  o,
+  s,
+  set,
+}: {
+  o: PsemOptions;
+  s: PsemStructure;
+  set: (o: PsemOptions) => void;
+}) {
+  const pairs = psemClaimPairs(s);
+  if (!pairs.length) return null;
+  const chosen = responsesFor(o, s).length;
+  const setResponse = (key: string, r: string) => {
+    const responses = { ...o.responses };
+    if (r) responses[key] = r;
+    else delete responses[key];
+    set({ ...o, responses: Object.keys(responses).length ? responses : undefined });
+  };
+  return (
+    <details className="field psem-responses">
+      <summary>
+        Response of the independence claims ({chosen ? `${chosen} chosen` : 'automatic'})
+      </summary>
+      <table className="psem-responses-table">
+        <thead>
+          <tr>
+            <th>Claim between</th>
+            <th>Response</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pairs.map(([a, b]) => {
+            const key = pairKey(a, b);
+            const r = o.responses?.[key];
+            return (
+              <tr key={key}>
+                <td>
+                  {a} and {b}
+                </td>
+                <td>
+                  <select
+                    className="select"
+                    aria-label={`Response of the claim between ${a} and ${b}`}
+                    value={r === a || r === b ? r : ''}
+                    onChange={(ev) => setResponse(key, ev.target.value)}
+                  >
+                    <option value="">Automatic (piecewiseSEM)</option>
+                    <option value={a}>{a}</option>
+                    <option value={b}>{b}</option>
+                  </select>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="hint">
+        A claim between two outcomes the diagram leaves unconnected is tested by regressing one on
+        the other and the conditioning variables. With ordinary (lm) regressions either way gives
+        the same p; with a phylogenetic correlation, mixed models or other families it differs.
+        Choose the response as the study does (Gonzalez-Voyer &amp; von Hardenberg 2014: by the
+        direction of causality, and when neither causes the other, the researcher decides).
+      </div>
+    </details>
+  );
 }
 
 export const PSEM_STANDARDIZE: readonly (readonly [PsemStandardize, string])[] = [
@@ -62,6 +156,7 @@ export const PSEM_MODES = [
   'mixed:nlme',
   'standardize:Menard.OE',
   'phylo',
+  'phylo:lambda',
 ] as const;
 
 /** The structure of the canvas, or why there is none. */
@@ -193,13 +288,26 @@ function PsemOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<PsemOp
             }}
           />
           <div className="hint">
-            Every equation by gls with a Brownian-motion correlation from the tree
-            (ape::corBrownian; Lefcheck 2016): the species in the column are matched to the
-            tree&rsquo;s tips by name, tips without data are left out. Normal outcomes, no grouping
-            column.
+            Every equation by gls with a correlation from the tree: the species in the column are
+            matched to the tree&rsquo;s tips by name, tips without data are left out. Normal
+            outcomes, no grouping column.
           </div>
         </div>
       )}
+      {o.species && (
+        <Choice
+          label="Evolutionary model"
+          value={o.phyloModel ?? 'brownian'}
+          options={PSEM_PHYLO_MODELS}
+          onChange={(m) => set({ ...o, phyloModel: m === 'brownian' ? undefined : m })}
+          hint={
+            o.phyloModel === 'lambda'
+              ? 'Pagel’s λ: the Brownian-motion correlations multiplied by λ (0: no phylogenetic signal, 1: Brownian motion), λ estimated with each equation and each claim’s regression by maximum likelihood (ape::corPagel; as caper’s pgls(lambda = "ML"); Gonzalez-Voyer & von Hardenberg 2014).'
+              : 'Brownian motion: two species correlate by their shared branch length over the root-to-tip length (ape::corBrownian, REML; Lefcheck 2016).'
+          }
+        />
+      )}
+      <ClaimResponses o={o} s={s} set={set} />
       {o.group && (
         <Choice
           label="Mixed models"
@@ -318,8 +426,17 @@ function PsemView({ r }: { r: PsemResult }) {
           'Standardised',
         ]}
         rows={pathRows}
-        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group}${r.group2 ? ` and for ${r.group2} within it` : ''} (${r.mixed === 'nlme' ? 'nlme’s lme' : 'lme4'})` : ''}${r.phylo ? ` by gls with a Brownian-motion phylogenetic correlation (ape ${r.engine.ape ?? ''}): ${r.phylo.tips} species of the tree, matched by ${r.phylo.species}${r.phylo.dropped.length ? `; ${r.phylo.dropped.length} tips without data left out` : ''}` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
+        note={`Each equation fitted on its own${r.group ? `, with a random intercept for ${r.group}${r.group2 ? ` and for ${r.group2} within it` : ''} (${r.mixed === 'nlme' ? 'nlme’s lme' : 'lme4'})` : ''}${r.phylo ? ` by gls with a ${r.phylo.model === 'lambda' ? 'Pagel’s λ (maximum likelihood)' : 'Brownian-motion'} phylogenetic correlation (ape ${r.engine.ape ?? ''}): ${r.phylo.tips} species of the tree, matched by ${r.phylo.species}${r.phylo.dropped.length ? `; ${r.phylo.dropped.length} tips without data left out` : ''}` : ''}. Standardised: the estimate × SD(x) / SD(y), where for a non-normal outcome SD(y) is that of the ${r.standardizeType === 'latent.linear' ? 'latent-theoretic' : 'observation-empirical'} scale (piecewiseSEM ${r.engine.version}). AIC and AICc are the sums over the equations.`}
       />
+      {r.phylo?.model === 'lambda' && r.phylo.lambda.length > 0 && (
+        <Table
+          title="Pagel’s λ"
+          file="psem-lambda"
+          columns={['Response', 'λ']}
+          rows={r.phylo.lambda.map((x) => [c(x.response), c(x.lambda)])}
+          note="Each equation’s phylogenetic signal, estimated with it by maximum likelihood: 0 no signal, 1 Brownian motion. Each claim’s regression estimates its own λ."
+        />
+      )}
       {errors.length > 0 && (
         <Table
           title="Correlated errors"
@@ -367,13 +484,17 @@ function parseFamilies(raw: unknown): Record<string, PsemFamily> {
 }
 
 function inputOf(o: PsemOptions, ctx: AnalysisCtx) {
+  const s = structureOf(ctx);
   return {
     families: familiesFor(o, ctx),
     group: o.group,
     ...(o.group && o.group2 ? { group2: o.group2 } : {}),
     mixed: o.mixed,
     standardize: o.standardize,
-    ...(o.species && o.tree ? { phylo: { species: o.species, tree: o.tree } } : {}),
+    ...(o.species && o.tree
+      ? { phylo: { species: o.species, tree: o.tree, model: o.phyloModel ?? 'brownian' } }
+      : {}),
+    ...(typeof s === 'string' ? {} : { responses: responsesFor(o, s) }),
   };
 }
 
@@ -415,6 +536,16 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
     const species = name(raw.species);
     if (species) o.species = species;
     if (typeof raw.tree === 'string' && raw.tree.trim()) o.tree = raw.tree.slice(0, PSEM_TREE_MAX);
+    if (raw.phyloModel === 'lambda') o.phyloModel = 'lambda';
+    if (isObj(raw.responses)) {
+      const responses: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw.responses).slice(0, 2000)) {
+        const parts = k.split('|');
+        const r = name(v);
+        if (parts.length === 2 && r && parts.includes(r)) responses[k] = r;
+      }
+      if (Object.keys(responses).length) o.responses = responses;
+    }
     return o;
   },
   Options: PsemOptionsForm,
@@ -450,6 +581,8 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
       o.standardize,
       o.species ?? '',
       o.species ? (o.tree ?? '') : '',
+      o.species ? (o.phyloModel ?? 'brownian') : '',
+      JSON.stringify(responsesFor(o, s)),
     ];
     return columnsFingerprint(ctx, runColumns(o, cols), extra);
   },
@@ -466,6 +599,6 @@ export const psemAnalysis: AnalysisType<PsemOptions, PsemResult> = {
   summary: (o) => {
     const fams = Object.values(o.families);
     const kinds = [...new Set(fams)].join(', ');
-    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}${o.group2 ? `/${o.group2}` : ''}${o.mixed === 'nlme' ? ' (nlme)' : ''}` : ''}${o.species ? ` · phylogenetic correlation (${o.species})` : ''}`;
+    return `${kinds ? `normal and ${kinds}` : 'normal outcomes'}${o.group ? ` · random intercept for ${o.group}${o.group2 ? `/${o.group2}` : ''}${o.mixed === 'nlme' ? ' (nlme)' : ''}` : ''}${o.species ? ` · phylogenetic correlation (${o.species}${o.phyloModel === 'lambda' ? ', Pagel’s λ' : ''})` : ''}`;
   },
 };

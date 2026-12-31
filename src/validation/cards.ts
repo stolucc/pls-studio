@@ -1317,6 +1317,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Against gls with corBrownian on ape’s primates example and against piecewiseSEM called directly on Lefcheck’s Synalpheus data (local Supporting Information). Not ticked: Lefcheck’s printed Fig. 2b (P = 0.751, 0.80, −0.32) is not reproduced from the posted data and tree (P = 0.739, 0.819, −0.330); his appendix’s call without form = ~Species mismatches the species with today’s ape.',
   },
+  'psem:phylo:lambda': {
+    title:
+      'Phylogenetic correlation with Pagel’s λ (gls, ape::corPagel, maximum likelihood); chosen claim responses',
+    features: ['rengine/gonzalezVoyer2014'],
+  },
   'psem:standardize:Menard.OE': {
     title: 'Observation-empirical standardisation',
     features: ['rengine/psem::observation-empirical'],
