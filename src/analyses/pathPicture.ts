@@ -68,8 +68,15 @@ const size = (n: PictureNode) => {
   const text = n.label ?? n.id;
   if (n.kind === 'random') return { w: Math.max(2 * RAND_R, textWidth(text) - 8), h: 2 * RAND_R };
   if (n.kind === 'factor') return { w: textWidth(text) + 12, h: 34 };
-  return { w: textWidth(text), h: 26 };
+  // (a box holds its notes under its name: arrows end at the box, not across the notes)
+  const notes = n.marks ?? [];
+  return {
+    w: Math.max(textWidth(text), ...notes.map((m) => m.length * 5.8 + 14)),
+    h: 26 + 12 * notes.length,
+  };
 };
+/** Notes drawn inside the node (boxes), not under it. */
+export const notesInside = (n: PictureNode) => n.kind === 'observed' || n.kind === 'lag';
 
 /** Where each node goes: columns by depth, nodes spread evenly down each column. */
 export function layoutPanel(panel: PicturePanel) {
@@ -81,8 +88,8 @@ export function layoutPanel(panel: PicturePanel) {
   }
   const filled = cols.filter((c) => c && c.length);
   // (each column's rows as tall as its tallest node, plus a gap and room for notes under nodes)
-  const marks = panel.nodes.some((n) => n.marks?.length) ? 14 : 0;
-  const rowOf = (col: PictureNode[]) => Math.max(ROW, ...col.map((n) => size(n).h + 14)) + marks;
+  const marks = panel.nodes.some((n) => n.marks?.length && !notesInside(n)) ? 14 : 0;
+  const rowOf = (col: PictureNode[]) => Math.max(ROW, ...col.map((n) => size(n).h + 26)) + marks;
   const height = Math.max(ROW, ...filled.map((c) => c.length * rowOf(c))) + 2 * PAD;
   const gap = 96;
   const placed: Placed[] = [];

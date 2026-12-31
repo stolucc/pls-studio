@@ -13,16 +13,97 @@ import { countIndicators, countModelSyntax, type CountSyntax } from '../model/co
 import { buildQuad, QuadSyntaxError } from './quadmlSyntax';
 import { columnsFingerprint, isObj, rawData } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { PathDiagram } from './PathDiagram';
+import { quadPicture } from './quadPicture';
+import {
+  emptyQuad,
+  NotGuidedQuad,
+  quadToSyntax,
+  readGuidedQuad,
+  syntaxToGuidedQuad,
+  type GuidedQuad,
+} from './quadGuided';
+import { QuadGuidedForm } from './QuadGuidedForm';
 
 /** syntax: Mplus-style input (VARIABLE and ANALYSIS options; MODEL: …); source 'model': the CB-SEM diagram instead (count indicators). */
 export interface QuadOptions {
   syntax: string;
   source?: 'model';
+  /** How the model is written (absent: the form when it can show the syntax). */
+  mode?: 'guided' | 'syntax';
+  guided?: GuidedQuad;
 }
 /** A result of the diagram: the constructs' names (the syntax's factor names mapped back). */
 type Result = QuadResult & { fromModel?: boolean; notes?: string[] };
 
 const EXAMPLE = 'CATEGORICAL = u1-u4;\nMODEL:\nf BY u1-u4;\nf ON x;';
+
+/** What a model specifies, to compare the syntax with what the form would write. */
+function modelKey(syntax: string, data: Dataset): string {
+  const p = buildQuad(syntax, data);
+  return JSON.stringify({
+    rows: p.spec.report.map((r) => `${r.lhs}|${r.op}|${r.rhs}|${r.fixed}`).sort(),
+    n: p.spec.theta.length,
+    out: p.spec.outcomes.map((o) => `${o.name}:${o.type}:${o.side ?? ''}:${o.link ?? ''}`).sort(),
+    it: p.spec.integration,
+    se: p.spec.se,
+  });
+}
+
+/** The guided model of the options, or why the form cannot show the syntax. */
+export function quadGuidedView(
+  o: QuadOptions,
+  data: Dataset,
+): { g: GuidedQuad | null; why: string | null } {
+  if (o.mode === 'guided' && o.guided) return { g: o.guided, why: null };
+  if (!o.syntax.trim()) return { g: o.mode === 'syntax' ? null : emptyQuad(), why: null };
+  let g: GuidedQuad;
+  try {
+    g = syntaxToGuidedQuad(o.syntax, data.names);
+  } catch (e) {
+    if (e instanceof NotGuidedQuad) return { g: null, why: e.message };
+    throw e;
+  }
+  // (the form shows the syntax only if it writes the same model back)
+  try {
+    if (modelKey(o.syntax, data) !== modelKey(quadToSyntax(g, data.names), data))
+      return { g: null, why: 'settings the form would change' };
+  } catch (e) {
+    if (e instanceof QuadSyntaxError) return { g: null, why: 'syntax with an error (see below)' };
+    throw e;
+  }
+  return { g, why: null };
+}
+
+/** The Model tab: the model's path diagram and what it specifies. */
+export function QuadPictureView({ o, ctx }: { o: QuadOptions; ctx: AnalysisCtx }) {
+  const data = rawData(ctx);
+  if (o.source === 'model' || !o.syntax.trim() || !data) return null;
+  let parsed;
+  try {
+    parsed = buildQuad(o.syntax, data);
+  } catch (e) {
+    if (e instanceof QuadSyntaxError) return <div className="hint warn">{e.message}</div>;
+    throw e;
+  }
+  const pic = quadPicture(parsed, o.syntax);
+  return (
+    <div className="mix-picture">
+      <div className="mix-section-title">The model</div>
+      <PathDiagram panels={pic.panels} idPrefix="quad" />
+      <div className="hint">
+        Boxes: observed variables, with their type underneath (counts, censored, binary or ordinal,
+        survival times; none: normal); ellipses: factors and growth factors; circles: latent
+        interactions (XWITH). A number on an arrow is a fixed loading (a growth model’s time score).
+      </div>
+      <ul className="mix-explain">
+        {pic.sentences.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** The diagram in the card's syntax, or why it cannot be estimated by integration. */
 export function diagramSyntax(ctx: AnalysisCtx): CountSyntax {
@@ -144,43 +225,88 @@ function QuadForm({ options: o, set, ctx, disabled }: OptionsProps<QuadOptions>)
   const columns = rawData(ctx)?.names ?? [];
   if (!columns.length) return <div className="empty-results">Import raw data first.</div>;
   if (o.source === 'model') return <DiagramForm set={set} ctx={ctx} disabled={disabled} />;
+  const { g, why } = quadGuidedView(o, rawData(ctx)!);
+  const mode = o.mode ?? (g ? 'guided' : 'syntax');
+  const setGuided = (next: GuidedQuad) =>
+    set({ ...o, mode: 'guided', guided: next, syntax: quadToSyntax(next, columns) });
   return (
     <fieldset className="card-options" disabled={disabled}>
-      <div className="field">
-        <label htmlFor="quad-syntax">Model (Mplus syntax)</label>
-        <textarea
-          id="quad-syntax"
-          className="input"
-          rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
-          spellCheck={false}
-          maxLength={40000}
-          value={o.syntax}
-          placeholder={EXAMPLE}
-          onChange={(e) => set({ ...o, syntax: e.target.value })}
-          style={{
-            fontFamily: 'var(--mono, monospace)',
-            fontSize: 12,
-            width: '100%',
-            resize: 'vertical',
-          }}
-        />
-        <div className="hint">
-          Mplus’s VARIABLE and ANALYSIS options: CATEGORICAL (ordered, logit or LINK = PROBIT),
-          COUNT (Poisson; (i) zero-inflated; (nb) negative binomial; (nbi) zero-inflated negative
-          binomial), CENSORED with (a) or (b) and inflated (ai) or (bi), SURVIVAL = t (intervals,
-          e.g. 20*1) with TIMECENSORED (continuous-time survival, the baseline hazard of each
-          interval), ESTIMATOR = ML or MLR, INTEGRATION = n, STANDARD (n), GAUSSHERMITE (n) or
-          MONTECARLO (n), ADAPTIVE = OFF. MODEL: BY, growth (i s | y1@0 y2@1 …; the inflation of
-          zero-inflated counts or censored-inflated outcomes: ii si | y1#1@0 …), XWITH (f2 | f XWITH
-          f), ON, WITH, [means, thresholds u$1, inflations u#1, base hazards t#1-t#21], u#1 ON x
-          (the inflation’s regressions), variances, @ fixed values, * starting values, (labels) for
-          equality. Mplus’s defaults: the first loading of a factor fixed at 1, factor means 0
-          (growth factor means free), independent factors and growth factors correlated, thresholds
-          of a growth model equal over time. Continuous variables that predict another outcome and
-          are missing are integrated over. Variables are the data’s columns; a range y1-y4 runs in
-          column order.
-        </div>
+      <div className="segmented" role="tablist" aria-label="How the model is written">
+        <button
+          role="tab"
+          aria-selected={mode === 'guided'}
+          className={mode === 'guided' ? 'on' : ''}
+          disabled={!g}
+          title={
+            g ? 'Build the model with the form' : `The form cannot show this model: it uses ${why}.`
+          }
+          onClick={() => g && setGuided(g)}
+        >
+          Guided
+        </button>
+        <button
+          role="tab"
+          aria-selected={mode === 'syntax'}
+          className={mode === 'syntax' ? 'on' : ''}
+          onClick={() => set({ ...o, mode: 'syntax' })}
+        >
+          Mplus syntax
+        </button>
       </div>
+      {mode === 'syntax' && why && (
+        <div className="hint">
+          Written as syntax: the guided form cannot show {why}. The Model tab draws and describes
+          what the syntax specifies.
+        </div>
+      )}
+      <div className="hint">
+        The diagram of the model and its description are on the <b>Model</b> tab.
+      </div>
+      {mode === 'guided' && g ? (
+        <>
+          <QuadGuidedForm g={g} columns={columns} set={setGuided} />
+          <details className="generated-syntax">
+            <summary>The Mplus syntax the form writes</summary>
+            <pre className="code">{o.syntax || quadToSyntax(g, columns)}</pre>
+          </details>
+        </>
+      ) : (
+        <div className="field">
+          <label htmlFor="quad-syntax">Model (Mplus syntax)</label>
+          <textarea
+            id="quad-syntax"
+            className="input"
+            rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
+            spellCheck={false}
+            maxLength={40000}
+            value={o.syntax}
+            placeholder={EXAMPLE}
+            onChange={(e) => set({ ...o, mode: 'syntax', syntax: e.target.value })}
+            style={{
+              fontFamily: 'var(--mono, monospace)',
+              fontSize: 12,
+              width: '100%',
+              resize: 'vertical',
+            }}
+          />
+          <div className="hint">
+            Mplus’s VARIABLE and ANALYSIS options: CATEGORICAL (ordered, logit or LINK = PROBIT),
+            COUNT (Poisson; (i) zero-inflated; (nb) negative binomial; (nbi) zero-inflated negative
+            binomial), CENSORED with (a) or (b) and inflated (ai) or (bi), SURVIVAL = t (intervals,
+            e.g. 20*1) with TIMECENSORED (continuous-time survival, the baseline hazard of each
+            interval), ESTIMATOR = ML or MLR, INTEGRATION = n, STANDARD (n), GAUSSHERMITE (n) or
+            MONTECARLO (n), ADAPTIVE = OFF. MODEL: BY, growth (i s | y1@0 y2@1 …; the inflation of
+            zero-inflated counts or censored-inflated outcomes: ii si | y1#1@0 …), XWITH (f2 | f
+            XWITH f), ON, WITH, [means, thresholds u$1, inflations u#1, base hazards t#1-t#21], u#1
+            ON x (the inflation’s regressions), variances, @ fixed values, * starting values,
+            (labels) for equality. Mplus’s defaults: the first loading of a factor fixed at 1,
+            factor means 0 (growth factor means free), independent factors and growth factors
+            correlated, thresholds of a growth model equal over time. Continuous variables that
+            predict another outcome and are missing are integrated over. Variables are the data’s
+            columns; a range y1-y4 runs in column order.
+          </div>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -306,13 +432,19 @@ export const quadAnalysis: AnalysisType<QuadOptions, Result> = {
       ? {
           syntax: typeof raw.syntax === 'string' ? raw.syntax.slice(0, 40000) : '',
           ...(raw.source === 'model' ? { source: 'model' as const } : {}),
+          ...(raw.mode === 'guided' || raw.mode === 'syntax' ? { mode: raw.mode } : {}),
+          ...(readGuidedQuad(raw.guided) ? { guided: readGuidedQuad(raw.guided)! } : {}),
         }
       : null,
+  ModelView: ({ options, ctx }) => <QuadPictureView o={options} ctx={ctx} />,
   Options: QuadForm,
   View: ({ result }) => <QuadView r={result} />,
   blocked: (o, ctx) => {
     if (!rawData(ctx)) return 'Import raw data first.';
-    if (o.source !== 'model' && !o.syntax.trim()) return 'Write the model (Mplus syntax).';
+    if (o.source !== 'model' && !o.syntax.trim())
+      return o.mode === 'syntax'
+        ? 'Write the model (Mplus syntax).'
+        : 'Build the model: add a factor, a growth model or a regression (or write it as Mplus syntax).';
     try {
       quadSpec(o, ctx);
       return null;

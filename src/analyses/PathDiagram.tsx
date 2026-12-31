@@ -4,6 +4,7 @@
 // bracket ("all covary") rather than a tangle of curves.
 
 import {
+  notesInside,
   exitPoint,
   layoutPanel,
   type Placed,
@@ -37,6 +38,11 @@ function bracketOf(edges: PictureEdge[], at: Map<string, Placed>) {
   const complete = ids.length >= 3 && withs.length === (ids.length * (ids.length - 1)) / 2;
   if (!complete || nodes.length !== ids.length || new Set(nodes.map((n) => n.x)).size !== 1)
     return null;
+  // (only a run of the column: a node between them that is not in the set would look as if it covaried too)
+  const top = Math.min(...nodes.map((n) => n.y));
+  const bottom = Math.max(...nodes.map((n) => n.y));
+  const between = [...at.values()].filter((n) => n.x === nodes[0].x && n.y > top && n.y < bottom);
+  if (between.some((n) => !ids.includes(n.id))) return null;
   return nodes;
 }
 
@@ -45,7 +51,7 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
   const at = new Map(placed.map((n) => [n.id, n]));
   const bracket = bracketOf(panel.edges, at);
   const into = new Set(panel.edges.filter((e) => e.kind === 'arrow').map((e) => e.to));
-  const extra = bracket ? 110 : 40;
+  const extra = bracket ? 170 : 40;
   const marker = `${id}-arrow`;
   return (
     <svg
@@ -90,7 +96,8 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
         const [x2, y2] = exitPoint(b, a.x, a.y);
         // (the dot nearer the predictor on arrows that go down, nearer the outcome on arrows that go up: arrows
         // that cross keep their dots and labels apart)
-        const t = Math.abs(y2 - y1) < 4 ? 0.4 : y2 > y1 ? 0.28 : 0.64;
+        // (a fixed value near the arrowhead: arrows that fan out from one variable keep their values apart)
+        const t = e.value && !e.random ? 0.82 : Math.abs(y2 - y1) < 4 ? 0.4 : y2 > y1 ? 0.28 : 0.64;
         const mx = x1 + (x2 - x1) * t;
         const my = y1 + (y2 - y1) * t;
         return (
@@ -118,24 +125,49 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
                 </text>
               </>
             )}
-            {e.value && !e.random && (
-              <text x={mx + 4} y={my - 5} fontSize={11} fill="var(--text-2)">
-                {e.value}
-              </text>
-            )}
+            {e.value &&
+              !e.random &&
+              (() => {
+                // (beside the line, on its upper side)
+                const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+                let nx = -(y2 - y1) / len;
+                let ny = (x2 - x1) / len;
+                if (ny > 0) {
+                  nx = -nx;
+                  ny = -ny;
+                }
+                return (
+                  <text
+                    x={mx + nx * 8}
+                    y={my + ny * 8 + 4}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fill="var(--text-2)"
+                  >
+                    {e.value}
+                  </text>
+                );
+              })()}
           </g>
         );
       })}
       {bracket && (
         <g>
           {(() => {
-            const x = Math.max(...bracket.map((n) => n.x + n.w / 2)) + 14;
+            // (on the side no arrow leaves from: left of variables that point at others, as factors do)
+            const left = panel.edges.some(
+              (e) => e.kind === 'arrow' && bracket.some((n) => n.id === e.from),
+            );
+            const side = left ? -1 : 1;
+            const x = left
+              ? Math.min(...bracket.map((n) => n.x - n.w / 2)) - 14
+              : Math.max(...bracket.map((n) => n.x + n.w / 2)) + 14;
             const top = Math.min(...bracket.map((n) => n.y));
             const bottom = Math.max(...bracket.map((n) => n.y));
             return (
               <>
                 <path
-                  d={`M${x},${top} h8 V${bottom} h-8`}
+                  d={`M${x},${top} h${8 * side} V${bottom} h${-8 * side}`}
                   fill="none"
                   stroke={STROKE}
                   strokeWidth={1.2}
@@ -143,7 +175,7 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
                 {bracket.map((n) => (
                   <line
                     key={n.id}
-                    x1={n.x + n.w / 2}
+                    x1={n.x + (side * n.w) / 2}
                     y1={n.y}
                     x2={x}
                     y2={n.y}
@@ -152,7 +184,13 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
                     strokeDasharray="2 2"
                   />
                 ))}
-                <text x={x + 13} y={(top + bottom) / 2 + 4} fontSize={11} fill="var(--text-2)">
+                <text
+                  x={x + 13 * side}
+                  y={(top + bottom) / 2 + 4}
+                  fontSize={11}
+                  fill="var(--text-2)"
+                  textAnchor={left ? 'end' : 'start'}
+                >
                   all covary
                 </text>
               </>
@@ -162,6 +200,8 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
       )}
       {placed.map((n) => {
         const label = n.label ?? n.id;
+        const notes = n.marks ?? [];
+        const inside = notesInside(n);
         const shape =
           n.kind === 'factor' || n.kind === 'random' ? (
             <ellipse
@@ -191,7 +231,7 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
             {shape}
             <text
               x={n.x}
-              y={n.y + 4}
+              y={n.y + 4 - (inside ? 6 * notes.length : 0)}
               textAnchor="middle"
               fontSize={12}
               fill="var(--text)"
@@ -199,11 +239,11 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
             >
               {label}
             </text>
-            {n.marks?.map((m, i) => (
+            {notes.map((m, i) => (
               <text
                 key={m}
                 x={n.x}
-                y={n.y + n.h / 2 + 12 + i * 12}
+                y={inside ? n.y + 4 - 6 * notes.length + 13 * (i + 1) : n.y + n.h / 2 + 12 + i * 12}
                 textAnchor="middle"
                 fontSize={10}
                 fill="var(--accent)"
