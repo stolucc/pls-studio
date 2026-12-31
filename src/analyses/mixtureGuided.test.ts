@@ -81,6 +81,9 @@ describe('guided mixture form: the Mplus examples read and written back', () => 
         'mplus-ex7.20',
         'mplus-ex7.26',
         'mplus-ex8.6',
+        'mplus-ex8.13part1',
+        'mplus-ex8.13part2',
+        'mplus-ex8.14',
       ])
         expect(shown, id).toContain(id);
     },
@@ -280,6 +283,65 @@ describe('guided mixture form: written syntax', () => {
     expect(s2).toContain('f2 ON f1;');
     expect(s2).not.toMatch(/USEVARIABLES = [^;]*f1/);
     expect(syntaxToGuided(s2, data.names).guided).toEqual(twoFactors);
+  });
+
+  it('latent transitions: the same measurement at each occasion, transitions and covariate effects that differ', () => {
+    const g: GuidedMixture = {
+      ...emptyGuided(),
+      classes: [
+        { name: 'cg', k: 2, known: { column: 'u3', values: [0, 1] } },
+        { name: 'c1', k: 2 },
+        { name: 'c2', k: 2, sameAs: 'c1' },
+      ],
+      indicators: [
+        { column: 'u1', scale: 'categorical', by: 'c1' },
+        { column: 'u2', scale: 'categorical', by: 'c2' },
+        { column: 'y1', scale: 'continuous', by: 'c1' },
+        { column: 'y2', scale: 'continuous', by: 'c2' },
+      ],
+      covariates: [
+        { classVar: 'c1', columns: ['x'] },
+        { classVar: 'c2', columns: ['x'], by: 'c1' },
+      ],
+      associations: [
+        { from: 'cg', to: 'c1' },
+        { from: 'c1', to: 'c2', by: 'cg' },
+      ],
+    };
+    const s = guidedToSyntax(g);
+    expect(s).toContain('%OVERALL%\nc1 ON x;\nc1 ON cg;\nMODEL cg:');
+    expect(s).toContain('MODEL cg:\n%cg#1%\nc2 ON c1;\n%cg#2%\nc2 ON c1;');
+    expect(s).toContain(
+      'MODEL c1:\n%c1#1%\n[u1$1] (1);\n[y1] (2);\nc2 ON x;\n%c1#2%\n[u1$1] (3);\n[y1] (4);',
+    );
+    expect(s).toContain(
+      'MODEL c2:\n%c2#1%\n[u2$1] (1);\n[y2] (2);\n%c2#2%\n[u2$1] (3);\n[y2] (4);',
+    );
+    expect(syntaxToGuided(s, data.names).guided).toEqual(g);
+    expect(readGuided(JSON.parse(JSON.stringify(g)))).toEqual(g);
+    // the same measurement: c2's two thresholds and two means are c1's
+    const free = (m: GuidedMixture) =>
+      buildMixture(guidedToSyntax(m), data, { seed: 1 }).spec.theta.length;
+    const freely = {
+      ...g,
+      classes: g.classes.map((c) => ({
+        name: c.name,
+        k: c.k,
+        ...(c.known ? { known: c.known } : {}),
+      })),
+    };
+    expect(free(freely) - free(g)).toBe(4);
+    const text = explainMixture(buildMixture(s, data, { seed: 1 })).join(' ');
+    expect(text).toContain(
+      'c2 is measured like c1: u2 and y2 have the same means or thresholds as u1 and y1, class by class',
+    );
+    expect(text).toContain('c2 on c1 (differing by cg)');
+    expect(text).toContain(
+      'Class membership of c2 predicted by x (multinomial logit against the last class); the effects differ between the classes of c1.',
+    );
+    // labels that are not the same measurement at each occasion stay syntax
+    const odd = s.replace('[y2] (4);', '[y2] (2);');
+    expect(() => syntaxToGuided(odd, data.names)).toThrow(/equality labels/);
   });
 
   it('says what the form cannot show', () => {

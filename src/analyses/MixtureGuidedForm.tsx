@@ -68,19 +68,37 @@ export function MixtureGuidedForm({
     const sw = (s: string) => (s === from ? to : s);
     set({
       ...g,
-      classes: g.classes.map((c) => (c.name === from ? { ...c, name: to } : c)),
+      classes: g.classes.map((c) => {
+        const out = c.name === from ? { ...c, name: to } : c;
+        return out.sameAs ? { ...out, sameAs: sw(out.sameAs) } : out;
+      }),
       indicators: g.indicators.map((i) => ({
         ...i,
         by: sw(i.by),
         varianceBy: i.varianceBy && sw(i.varianceBy),
       })),
-      covariates: g.covariates.map((c) => ({ ...c, classVar: sw(c.classVar) })),
+      covariates: g.covariates.map((c) => ({
+        ...c,
+        classVar: sw(c.classVar),
+        ...(c.by ? { by: sw(c.by) } : {}),
+      })),
       regressions: g.regressions.map((r) => ({ ...r, by: sw(r.by) })),
-      associations: g.associations.map((a) => ({ from: sw(a.from), to: sw(a.to) })),
+      associations: g.associations.map((a) => ({
+        from: sw(a.from),
+        to: sw(a.to),
+        ...(a.by ? { by: sw(a.by) } : {}),
+      })),
     });
   };
   const removeClass = (name: string) => {
-    const rest = g.classes.filter((c) => c.name !== name);
+    // (a class variable measured like the removed one is measured freely)
+    const rest = g.classes
+      .filter((c) => c.name !== name)
+      .map((c) => {
+        if (c.sameAs !== name) return c;
+        const { sameAs: _gone, ...free } = c;
+        return free;
+      });
     const first = rest[0].name;
     set({
       ...g,
@@ -91,9 +109,13 @@ export function MixtureGuidedForm({
         varianceBy: i.varianceBy === name ? undefined : i.varianceBy,
         fixed: i.by === name ? undefined : i.fixed,
       })),
-      covariates: g.covariates.filter((c) => c.classVar !== name),
+      covariates: g.covariates
+        .filter((c) => c.classVar !== name)
+        .map((c) => (c.by === name ? { classVar: c.classVar, columns: c.columns } : c)),
       regressions: g.regressions.map((r) => (r.by === name ? { ...r, by: first, varying: [] } : r)),
-      associations: g.associations.filter((a) => a.from !== name && a.to !== name),
+      associations: g.associations
+        .filter((a) => a.from !== name && a.to !== name)
+        .map((a) => (a.by === name ? { from: a.from, to: a.to } : a)),
     });
   };
   // Factors: their indicators join the indicator table (continuous unless chosen otherwise there).
@@ -484,16 +506,53 @@ export function MixtureGuidedForm({
                 label={`Covariates of ${c.name}`}
                 columns={free.filter((n) => !indicatorCols.includes(n))}
                 value={g.covariates.find((x) => x.classVar === c.name)?.columns ?? []}
-                onChange={(cols) =>
+                onChange={(cols) => {
+                  const by = g.covariates.find((x) => x.classVar === c.name)?.by;
                   set({
                     ...g,
                     covariates: [
                       ...g.covariates.filter((x) => x.classVar !== c.name),
-                      ...(cols.length ? [{ classVar: c.name, columns: cols }] : []),
+                      ...(cols.length
+                        ? [{ classVar: c.name, columns: cols, ...(by ? { by } : {}) }]
+                        : []),
                     ],
-                  })
-                }
+                  });
+                }}
               />
+            ))}
+        {g.classes.length > 1 &&
+          g.covariates
+            .filter((cv) => cv.columns.length)
+            .map((cv) => (
+              <div className="mix-row" key={`by-${cv.classVar}`}>
+                <span className="muted">Effects on {cv.classVar}:</span>
+                <select
+                  className="select"
+                  aria-label={`Effects of the covariates of ${cv.classVar} differ between the classes of`}
+                  value={cv.by ?? ''}
+                  onChange={(e) =>
+                    set({
+                      ...g,
+                      covariates: g.covariates.map((x) =>
+                        x.classVar !== cv.classVar
+                          ? x
+                          : e.target.value
+                            ? { ...x, by: e.target.value }
+                            : { classVar: x.classVar, columns: x.columns },
+                      ),
+                    })
+                  }
+                >
+                  <option value="">equal in all classes</option>
+                  {classNames
+                    .filter((n) => n !== cv.classVar)
+                    .map((n) => (
+                      <option key={n} value={n}>
+                        differ by {n}
+                      </option>
+                    ))}
+                </select>
+              </div>
             ))}
       </Section>
 
@@ -631,6 +690,34 @@ export function MixtureGuidedForm({
                   ))}
                 </select>
               ))}
+              {classNames.length > 2 && g.parameterization !== 'loglinear' && (
+                <select
+                  className="select"
+                  aria-label="The association differs between the classes of"
+                  value={a.by ?? ''}
+                  onChange={(e) =>
+                    set({
+                      ...g,
+                      associations: g.associations.map((x, i) =>
+                        i !== k
+                          ? x
+                          : e.target.value
+                            ? { ...x, by: e.target.value }
+                            : { from: x.from, to: x.to },
+                      ),
+                    })
+                  }
+                >
+                  <option value="">same in all classes</option>
+                  {classNames
+                    .filter((n) => n !== a.from && n !== a.to)
+                    .map((n) => (
+                      <option key={n} value={n}>
+                        differs by {n}
+                      </option>
+                    ))}
+                </select>
+              )}
               <button
                 className="btn sm ghost"
                 onClick={() =>
@@ -652,6 +739,7 @@ export function MixtureGuidedForm({
           >
             + Association
           </button>
+          <SameMeasurement g={g} set={set} />
         </Section>
       )}
 
@@ -895,6 +983,69 @@ function LatentRow({
           </label>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Latent transitions: a latent class variable measured like another (the same items at each occasion, with the same
+ * means or thresholds class by class), so its classes mean the same as the other's.
+ */
+function SameMeasurement({ g, set }: { g: GuidedMixture; set: (g: GuidedMixture) => void }) {
+  const latent = g.classes.filter((c) => !c.known);
+  if (latent.length < 2) return null;
+  const count = (cv: string) => g.indicators.filter((i) => i.by === cv).length;
+  return (
+    <div className="mix-sub">
+      <div className="mix-section-title">Same measurement at each occasion</div>
+      <div className="hint">
+        Measurement invariance across occasions: a latent class variable measured like an earlier
+        one has its indicators (in order) with the same means or thresholds, class by class, so
+        class 1 means the same at each occasion (Mplus: equality labels).
+      </div>
+      {latent.slice(1).map((c) => {
+        const can = latent.filter(
+          (o) =>
+            o.name !== c.name && !o.sameAs && o.k === c.k && latent.indexOf(o) < latent.indexOf(c),
+        );
+        if (!can.length && !c.sameAs) return null;
+        const bad = c.sameAs && count(c.sameAs) !== count(c.name);
+        return (
+          <div className="mix-row" key={c.name}>
+            <span>{c.name}</span>
+            <select
+              className="select"
+              aria-label={`${c.name} measured like`}
+              value={c.sameAs ?? ''}
+              onChange={(e) =>
+                set({
+                  ...g,
+                  classes: g.classes.map((x) =>
+                    x.name !== c.name
+                      ? x
+                      : e.target.value
+                        ? { ...x, sameAs: e.target.value }
+                        : { name: x.name, k: x.k, ...(x.known ? { known: x.known } : {}) },
+                  ),
+                })
+              }
+            >
+              <option value="">measured freely</option>
+              {can.map((o) => (
+                <option key={o.name} value={o.name}>
+                  measured like {o.name}
+                </option>
+              ))}
+            </select>
+            {bad && (
+              <span className="hint">
+                {c.name} has {count(c.name)} indicators, {c.sameAs} {count(c.sameAs!)}: the extra
+                ones are measured freely.
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

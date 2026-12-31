@@ -77,19 +77,35 @@ export interface GuidedLatent {
 }
 
 export interface GuidedMixture {
-  /** known: the class is an observed grouping, a column whose values (one per class) say each case's class. */
-  classes: { name: string; k: number; known?: { column: string; values: number[] } }[];
+  /**
+   * known: the class is an observed grouping, a column whose values (one per class) say each case's class.
+   * sameAs: measured like that latent class variable (measurement invariance across occasions): its indicators, in
+   * order, have the same means or thresholds class by class as the other's indicators (Mplus: equality labels).
+   */
+  classes: {
+    name: string;
+    k: number;
+    known?: { column: string; values: number[] };
+    sameAs?: string;
+  }[];
   /** Missing-value codes as Mplus writes them, e.g. ALL (999) or y1 y2 (-9); absent: none. */
   missing?: string;
   indicators: GuidedIndicator[];
   /** Factors and growth factors within the classes (factor and growth mixtures). */
   latents?: GuidedLatent[];
-  /** Covariates predicting membership of each latent class variable (multinomial logit against the last class). */
-  covariates: { classVar: string; columns: string[] }[];
+  /**
+   * Covariates predicting membership of each latent class variable (multinomial logit against the last class). by:
+   * their effects differ between the classes of another latent class variable (e.g. of the earlier occasion).
+   */
+  covariates: { classVar: string; columns: string[]; by?: string }[];
   /** Regressions within classes: of a distal outcome, or of an indicator on a covariate (a direct effect). */
   regressions: GuidedRegression[];
-  /** Associations between latent class variables: `to` regressed on `from` (logit), or their loglinear association. */
-  associations: { from: string; to: string }[];
+  /**
+   * Associations between latent class variables: `to` regressed on `from` (logit), or their loglinear association.
+   * by: the association (e.g. the transition from one occasion to the next) differs between the classes of a third
+   * latent class variable (e.g. a known group, or movers and stayers).
+   */
+  associations: { from: string; to: string; by?: string }[];
   /** Residual covariances of continuous indicators within classes (local dependence), equal across classes. */
   within: [string, string][];
   parameterization: 'logit' | 'loglinear' | 'probability';
@@ -133,6 +149,39 @@ export function guidedColumns(g: GuidedMixture): string[] {
     r.predictors.filter((x) => !lat.has(x)).forEach(add);
   });
   g.covariates.forEach((c) => c.columns.forEach(add));
+  return out;
+}
+
+/**
+ * The equality labels of measurement invariance across occasions: per latent class variable measured like another
+ * (sameAs), the label of each of its indicators' means or thresholds in each class, shared with the other's indicator
+ * in the same position. tokens: an indicator's means or thresholds as Mplus names them (u1$1 u1$2, or y1).
+ * Keys: `${class variable}|${class index}|${token}`.
+ */
+export function invarianceLabels(
+  g: GuidedMixture,
+  tokens: (i: GuidedIndicator) => string[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  let n = 0;
+  for (const root of g.classes) {
+    const members = g.classes.filter((c) => c.sameAs === root.name && c.k === root.k);
+    if (root.sameAs || !members.length) continue;
+    const of = (cv: string) => g.indicators.filter((i) => i.by === cv);
+    const rootInds = of(root.name);
+    for (let j = 0; j < root.k; j++)
+      rootInds.forEach((ri, p) => {
+        tokens(ri).forEach((tok, t) => {
+          n++;
+          out.set(`${root.name}|${j}|${tok}`, n);
+          for (const m of members) {
+            const mi = of(m.name)[p];
+            const mt = mi && tokens(mi)[t];
+            if (mt) out.set(`${m.name}|${j}|${mt}`, n);
+          }
+        });
+      });
+  }
   return out;
 }
 
@@ -196,11 +245,16 @@ export function guidedToSyntax(
     }
   }
   for (const cv of g.covariates)
-    if (cv.columns.length) L.push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
-  for (const a of g.associations)
+    if (cv.columns.length && !cv.by) L.push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
+  for (const a of g.associations.filter((x) => !x.by))
     L.push(
       g.parameterization === 'loglinear' ? `${a.from} WITH ${a.to};` : `${a.to} ON ${a.from};`,
     );
+  const tokensOf = (i: GuidedIndicator) =>
+    i.scale === 'categorical'
+      ? Array.from({ length: Math.max(2, levels(i.column)) - 1 }, (_, t) => `${i.column}$${t + 1}`)
+      : [i.column];
+  const labels = invarianceLabels(g, tokensOf);
   for (const r of g.regressions)
     if (r.predictors.length) L.push(`${r.outcome} ON ${r.predictors.join(' ')};`);
   for (const [a, b] of g.within) L.push(`${a} WITH ${b};`);
@@ -209,6 +263,15 @@ export function guidedToSyntax(
     const parts: string[][] = Array.from({ length: cl.k }, () => []);
     for (const i of g.indicators.filter((x) => x.by === cl.name)) {
       const fixed = i.fixed?.some((v) => v !== null && v !== undefined);
+      // (measured like another occasion: each mean or threshold with its equality label)
+      if (labels.has(`${cl.name}|0|${tokensOf(i)[0]}`)) {
+        for (let j = 0; j < cl.k; j++)
+          for (const tok of tokensOf(i)) {
+            const n = labels.get(`${cl.name}|${j}|${tok}`);
+            parts[j].push(n === undefined ? `[${tok}];` : `[${tok}] (${n});`);
+          }
+        continue;
+      }
       for (let j = 0; j < cl.k; j++) {
         const v = i.fixed?.[j];
         if (v !== null && v !== undefined && Number.isFinite(v))
@@ -249,6 +312,11 @@ export function guidedToSyntax(
       if (!xs.length) continue;
       for (let j = 0; j < cl.k; j++) parts[j].push(`${r.outcome} ON ${xs.join(' ')};`);
     }
+    // (transitions and covariate effects that differ between this variable's classes)
+    for (const a of g.associations.filter((x) => x.by === cl.name))
+      for (let j = 0; j < cl.k; j++) parts[j].push(`${a.to} ON ${a.from};`);
+    for (const cv of g.covariates.filter((x) => x.by === cl.name && x.columns.length))
+      for (let j = 0; j < cl.k; j++) parts[j].push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
     if (!parts.some((p) => p.length)) continue;
     if (!single) L.push(`MODEL ${cl.name}:`);
     parts.forEach((p, j) => {
@@ -449,6 +517,18 @@ export function syntaxToGuided(
       });
       continue;
     }
+    const ml = /^([A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)+)\s+ON\s+([\s\S]+)$/i.exec(st);
+    if (ml && ml[1].trim().split(/\s+/).every(isClass)) {
+      const rhs = ml[2].trim().split(/\s+/);
+      for (const to of ml[1].trim().toLowerCase().split(/\s+/)) {
+        if (rhs.every(isClass))
+          rhs.forEach((f) => g.associations.push({ from: f.toLowerCase(), to }));
+        else if (rhs.some(isClass))
+          nope(`“${st}”: class variables and covariates in one statement`);
+        else g.covariates.push({ classVar: to, columns: expandList(ml[2], names) });
+      }
+      continue;
+    }
     let m = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
     if (m && isClass(m[1])) {
       const rhs = m[2].trim().split(/\s+/);
@@ -495,9 +575,41 @@ export function syntaxToGuided(
     }
     nope(`“${st.slice(0, 50)}”`);
   }
-  for (const { cv, j, st } of specific) {
+  // (equality labels in class parts: measurement invariance across occasions; and class-variable regressions that
+  // differ between the classes of another: transitions or covariate effects)
+  const parsedLabels = new Map<string, string[]>();
+  const byPart = new Map<string, { cv: string; js: Set<number> }>();
+  for (const sp of specific) {
+    const { cv, j } = sp;
+    let st = sp.st;
     const k = g.classes.find((c) => c.name === cv)!.k;
     if (j < 0 || j >= k) nope(`class ${cv}#${j + 1}`);
+    const lab = /^(\[[^\]]+\])\s*\((\w+)\)$/.exec(st);
+    if (lab) {
+      const toks = lab[1].slice(1, -1).trim().split(/\s+/);
+      const q = toks.length !== 1 ? null : /^([A-Za-z_][\w.]*)(\$\d+)?$/.exec(toks[0]);
+      if (!q) nope(`the labelled “${st.slice(0, 40)}” (one mean or threshold per label)`);
+      const tok = expandList(q![1], names)[0] + (q![2] ?? '');
+      parsedLabels.set(lab[2], [...(parsedLabels.get(lab[2]) ?? []), `${cv}|${j}|${tok}`]);
+      st = lab[1];
+    }
+    const cm = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
+    if (cm && isClass(cm[1])) {
+      const to = cm[1].toLowerCase();
+      const rhs = cm[2].trim().split(/\s+/);
+      const keys = rhs.every(isClass)
+        ? rhs.map((f) => `a|${f.toLowerCase()}|${to}`)
+        : rhs.some(isClass)
+          ? nope(`“${st}”: class variables and covariates in one statement`)
+          : [`c|${to}|${expandList(cm[2], names).join(' ')}`];
+      for (const key of keys) {
+        const e = byPart.get(key) ?? { cv, js: new Set<number>() };
+        if (e.cv !== cv) nope(`“${st}” differing by two latent class variables`);
+        e.js.add(j);
+        byPart.set(key, e);
+      }
+      continue;
+    }
     // (a factor's or growth factors' mean, start values aside: Mplus's default, its class variable named)
     const lm = /^\[([^\]]+)\]$/.exec(st);
     if (
@@ -604,6 +716,25 @@ export function syntaxToGuided(
     if (l.varianceVaries) nope(`a variance fixed at 0 and differing between classes`);
     l.varianceZero = true;
   }
+  for (const [key, e] of byPart) {
+    const k = g.classes.find((c) => c.name === e.cv)!.k;
+    const [kind, a, b] = key.split('|');
+    if (e.js.size !== k)
+      nope(`“${kind === 'a' ? `${b} ON ${a}` : `${a} ON ${b}`}” in only some classes of ${e.cv}`);
+    if (kind === 'a') {
+      if (a === e.cv || b === e.cv) nope(`${b} ON ${a} in the classes of ${e.cv}`);
+      const have = g.associations.find((x) => x.from === a && x.to === b);
+      if (have) have.by = e.cv;
+      else g.associations.push({ from: a, to: b, by: e.cv });
+    } else {
+      const cols = b.split(' ');
+      const have = g.covariates.find((x) => x.classVar === a);
+      if (have && have.columns.join(' ') !== b)
+        nope(`covariates of ${a} differing between the classes of ${e.cv} for some only`);
+      if (have) have.by = e.cv;
+      else g.covariates.push({ classVar: a, columns: cols, by: e.cv });
+    }
+  }
   // Indicators: the declared and used outcomes that are not only predictors.
   const predictors = new Set([
     ...regs.flatMap((r) => r.predictors),
@@ -644,6 +775,38 @@ export function syntaxToGuided(
   }
   // Order the indicators as the data's columns.
   g.indicators = names.filter((n) => indicators.has(n)).map((n) => indicators.get(n)!);
+  if (parsedLabels.size) {
+    // which latent class variable is measured like which: the earliest one sharing a label
+    const order = (cv: string) => classNames.indexOf(cv);
+    for (const keys of parsedLabels.values()) {
+      const cvs = [...new Set(keys.map((k) => k.split('|')[0]))].sort(
+        (a, b) => order(a) - order(b),
+      );
+      for (const other of cvs.slice(1)) {
+        const c = g.classes.find((x) => x.name === other)!;
+        if (c.sameAs && c.sameAs !== cvs[0])
+          nope(`${other} measured like two latent class variables`);
+        c.sameAs = cvs[0];
+      }
+    }
+    // the labels must be exactly those of the same measurement at each occasion
+    const seen = new Map<string, Set<string>>();
+    for (const keys of parsedLabels.values())
+      for (const key of keys) {
+        const [, , tok] = key.split('|');
+        const col = tok.split('$')[0];
+        seen.set(col, (seen.get(col) ?? new Set()).add(tok));
+      }
+    const tokens = (i: GuidedIndicator) => [...(seen.get(i.column) ?? [i.column])].sort();
+    const want = invarianceLabels(g, tokens);
+    const groups = (m: Map<string, string[]>) =>
+      [...m.values()].map((ks) => [...ks].sort().join(',')).sort();
+    const wantGroups = new Map<string, string[]>();
+    for (const [key, n] of want)
+      wantGroups.set(String(n), [...(wantGroups.get(String(n)) ?? []), key]);
+    if (groups(parsedLabels).join(';') !== groups(wantGroups).join(';'))
+      nope('equality labels other than the same measurement at each occasion');
+  }
   g.regressions = regs;
   if (latents.length) g.latents = latents;
   return { guided: g, starts };
@@ -742,18 +905,26 @@ export function explainMixture(p: MixtureParse): string[] {
   }
   const cov = new Map<string, string[]>();
   const assoc: string[] = [];
+  // (a regression of a latent class variable specific to the classes of a third: "differs by")
+  const differBy = new Map<string, Set<string>>();
+  const third = (r: MixtureReportRow, own: string[]) =>
+    r.at.flatMap((a, i) => (a > 0 && !own.includes(names[i]) ? [names[i]] : []));
   const regs = new Map<string, { xs: string[]; vary: string[] }>();
   for (const r of rows) {
     if (r.op !== '~' && r.op !== '~~') continue;
     if (isClass(r.lhs)) {
       const c = classOf(r.lhs);
+      let key: string;
       if (isClass(r.rhs)) {
-        const t = r.op === '~~' ? `${c} with ${classOf(r.rhs)}` : `${c} on ${classOf(r.rhs)}`;
-        if (!assoc.includes(t)) assoc.push(t);
+        key = r.op === '~~' ? `${c} with ${classOf(r.rhs)}` : `${c} on ${classOf(r.rhs)}`;
+        if (!assoc.includes(key)) assoc.push(key);
       } else if (r.op === '~') {
+        key = `cov ${c}`;
         const have = cov.get(c) ?? [];
         if (!have.includes(r.rhs)) cov.set(c, [...have, r.rhs]);
-      }
+      } else continue;
+      const by = third(r, [c, isClass(r.rhs) ? classOf(r.rhs) : '']);
+      if (by.length) differBy.set(key, new Set([...(differBy.get(key) ?? []), ...by]));
       continue;
     }
     if (r.op === '~') {
@@ -763,13 +934,57 @@ export function explainMixture(p: MixtureParse): string[] {
       regs.set(r.lhs, e);
     }
   }
-  for (const [c, xs] of cov)
+  const byWords = (key: string) => {
+    const by = differBy.get(key);
+    return by ? listWords([...by]) : '';
+  };
+  for (const [c, xs] of cov) {
+    const by = byWords(`cov ${c}`);
+    const vary = by ? `; the effects differ between the classes of ${by}` : '';
     out.push(
-      `Class membership of ${c} predicted by ${listWords(xs)} (multinomial logit against the last class).`,
+      `Class membership of ${c} predicted by ${listWords(xs)} (multinomial logit against the last class)${vary}.`,
     );
+  }
   if (assoc.length) {
     const how = p.parameterization === 'loglinear' ? ' (loglinear)' : '';
-    out.push(`Associations between latent class variables: ${listWords(assoc)}${how}.`);
+    const words = assoc.map((a) => (byWords(a) ? `${a} (differing by ${byWords(a)})` : a));
+    out.push(`Associations between latent class variables: ${listWords(words)}${how}.`);
+  }
+  // (means or thresholds shared by indicators of different latent class variables, class by class: the same
+  // measurement at each occasion)
+  const shared = new Map<string, MixtureReportRow[]>();
+  for (const r of rows) {
+    if ((r.op !== '|' && r.op !== '~1') || r.fixed || r.slot === undefined) continue;
+    if (!r.at.some((a) => a > 0) || isClass(r.lhs)) continue;
+    const t = spec.slots[r.slot]?.t ?? [];
+    const key = t.length ? `t${t.join(',')}` : `s${r.slot}`;
+    shared.set(key, [...(shared.get(key) ?? []), r]);
+  }
+  const alike = new Map<string, { a: string[]; b: string[]; ops: Set<string> }>();
+  const cvOf = (r: MixtureReportRow) => names[r.at.findIndex((a) => a > 0)];
+  for (const group of shared.values()) {
+    const cvs = [...new Set(group.map(cvOf))].sort((x, y) => names.indexOf(x) - names.indexOf(y));
+    if (cvs.length < 2) continue;
+    for (const other of cvs.slice(1)) {
+      const key = `${other}|${cvs[0]}`;
+      const e = alike.get(key) ?? { a: [], b: [], ops: new Set<string>() };
+      for (const r of group) {
+        const side = cvOf(r) === cvs[0] ? e.a : cvOf(r) === other ? e.b : null;
+        if (side && !side.includes(r.lhs)) side.push(r.lhs);
+        e.ops.add(r.op);
+      }
+      alike.set(key, e);
+    }
+  }
+  for (const [key, e] of alike) {
+    const [other, first] = key.split('|');
+    const pos = (y: string) => spec.columns.indexOf(y);
+    e.a.sort((x, y) => pos(x) - pos(y));
+    e.b.sort((x, y) => pos(x) - pos(y));
+    const what = e.ops.size > 1 ? 'means or thresholds' : e.ops.has('|') ? 'thresholds' : 'means';
+    out.push(
+      `${other} is measured like ${first}: ${listWords(e.b)} have the same ${what} as ${listWords(e.a)}, class by class (measurement invariance across occasions).`,
+    );
   }
   for (const [y, e] of regs) {
     let slopes = 'the slopes are equal in all classes';
@@ -957,6 +1172,7 @@ export function readGuided(raw: unknown): GuidedMixture | null {
             .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
             .slice(0, 12),
         };
+      if (typeof c.sameAs === 'string') out.sameAs = str(c.sameAs, 8);
       return out;
     });
   if (!classes.length) return null;
@@ -982,7 +1198,14 @@ export function readGuided(raw: unknown): GuidedMixture | null {
       }),
     covariates: arr(r.covariates)
       .map(obj)
-      .map((c) => ({ classVar: str(c.classVar, 8), columns: strs(c.columns) })),
+      .map((c) => {
+        const out: GuidedMixture['covariates'][number] = {
+          classVar: str(c.classVar, 8),
+          columns: strs(c.columns),
+        };
+        if (typeof c.by === 'string') out.by = str(c.by, 8);
+        return out;
+      }),
     latents: arr(r.latents)
       .map(obj)
       .filter((l) => (l.kind === 'factor' || l.kind === 'growth') && Array.isArray(l.names))
@@ -1016,7 +1239,14 @@ export function readGuided(raw: unknown): GuidedMixture | null {
       })),
     associations: arr(r.associations)
       .map(obj)
-      .map((a) => ({ from: str(a.from, 8), to: str(a.to, 8) })),
+      .map((a) => {
+        const out: GuidedMixture['associations'][number] = {
+          from: str(a.from, 8),
+          to: str(a.to, 8),
+        };
+        if (typeof a.by === 'string') out.by = str(a.by, 8);
+        return out;
+      }),
     within: arr(r.within)
       .filter(
         (p): p is [string, string] =>
