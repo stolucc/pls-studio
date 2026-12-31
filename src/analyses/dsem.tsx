@@ -9,7 +9,9 @@ import { fmt } from '../format';
 import { useCompute } from '../rengine/compute';
 import type { DsemParameter, DsemResult } from '../rengine/dsem';
 import { clampNum, columnsFingerprint, isObj, rawData, rhatClass } from './common';
+import { dsemPicture } from './dsemPicture';
 import { dsemData, DsemSyntaxError, parseDsem } from './dsemSyntax';
+import { PathDiagram } from './PathDiagram';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
 /**
@@ -55,6 +57,29 @@ function modelColumns(o: DsemOptions, ctx: AnalysisCtx): string[] | null {
   } catch {
     return null;
   }
+}
+
+/** The model as a path diagram per level, and in sentences (the Model tab). */
+export function DsemPictureView({ syntax }: { syntax: string }) {
+  if (!syntax.trim()) return null;
+  const pic = dsemPicture(syntax);
+  return (
+    <div className="mix-picture">
+      <div className="mix-section-title">The model</div>
+      <PathDiagram panels={pic.panels} idPrefix="dsem" />
+      <div className="hint">
+        Boxes: observed variables (dashed: a lagged value, y at t − 1); ellipses: factors; circles
+        on a between level: random effects (an outcome’s cluster-level part, its random intercept;
+        random slopes; random log residual variances). A dot on an arrow: a random slope or loading,
+        named as the random effect it is.
+      </div>
+      <ul className="mix-explain">
+        {pic.sentences.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function DsemForm({ options: o, set, ctx, disabled }: OptionsProps<DsemOptions>) {
@@ -106,6 +131,12 @@ function DsemForm({ options: o, set, ctx, disabled }: OptionsProps<DsemOptions>)
           values before a series’ first occasion and missing outcomes are sampled as missing data;
           TINTERVAL inserts the occasions a series skips.
         </div>
+        {o.syntax.trim() && (
+          <div className="hint">
+            The diagram of the model, level by level, and its description are on the <b>Model</b>{' '}
+            tab.
+          </div>
+        )}
       </div>
       <div className="row2">
         <div className="field">
@@ -315,6 +346,7 @@ export const dsemAnalysis: AnalysisType<DsemOptions, DsemResult> = {
         }
       : null,
   Options: DsemForm,
+  ModelView: ({ options }) => <DsemPictureView syntax={options.syntax} />,
   View: ({ result }) => <DsemView r={result} />,
   blocked: (o, ctx) => {
     if (!rawData(ctx)) return 'Import raw data first.';

@@ -1299,3 +1299,8 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .card-model .mix-picture { border-top: none; margin-top: 0; padding-top: 0; }
 .card-model .mix-picture svg { width: min(100%, 760px); height: auto; }
 .card-model .mix-explain { font-size: 13px; max-width: 760px; }
+.path-diagrams { display: flex; flex-direction: column; gap: 8px; }
+.path-panel { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.path-panel figcaption { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.path-panel svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.card-model .mix-picture .path-panel svg { width: auto; max-width: 100%; }

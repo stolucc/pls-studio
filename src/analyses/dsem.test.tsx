@@ -244,3 +244,20 @@ describe('the view', () => {
     );
   });
 });
+
+describe('the model on the Model tab', () => {
+  it('draws the model level by level and describes it; the card points there', () => {
+    const o = { syntax: twoLevel, chains: 2, warmup: 500, draws: 500 };
+    const View = dsemAnalysis.ModelView!;
+    const h = renderToStaticMarkup(<View options={o} ctx={ctx} />);
+    expect(h).toContain('aria-label="Within level diagram"');
+    expect(h).toContain('aria-label="Between level diagram"');
+    expect(h).toContain('y (t−1)');
+    expect(h).toContain('Within level: y on y (t−1) (random slope s) and x (random slope sx)');
+    const card = renderToStaticMarkup(
+      <dsemAnalysis.Options options={o} set={() => {}} ctx={ctx} disabled={false} />,
+    );
+    expect(card).toContain('<b>Model</b> tab');
+    expect(card).not.toContain('path-diagram');
+  });
+});
