@@ -3,7 +3,6 @@
 // tests of the k-way effects and every partial association, the saturated model's parameters, and the fit,
 // parameters and cells of a chosen model.
 
-import { useState } from 'react';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { c, pCell, Table, type Row } from '../components/results/Table';
 import { withLabelledCategories } from '../data/columns';
@@ -27,6 +26,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { LoglinearModelView, TermsEditor } from './LoglinearModel';
 
 export type LoglinearOptions = LoglinearInput;
 
@@ -57,41 +57,6 @@ export function parseTerms(text: string, factors: string[]): string[][] {
   return terms;
 }
 
-function TermsBox(props: {
-  value: string[][];
-  factors: string[];
-  onChange: (v: string[][]) => void;
-}) {
-  const [text, setText] = useState(printTerms(props.value));
-  const [err, setErr] = useState<string | null>(null);
-  const commit = (t: string) => {
-    try {
-      props.onChange(parseTerms(t, props.factors));
-      setErr(null);
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-  };
-  return (
-    <div className="field">
-      <label htmlFor="ll-model">Model to fit (its highest-order terms)</label>
-      <textarea
-        id="ll-model"
-        className="input"
-        rows={2}
-        value={text}
-        placeholder="aware*benefit, harm*discomf"
-        onChange={(e) => setText(e.target.value)}
-        onBlur={(e) => commit(e.target.value)}
-      />
-      <div className="hint">
-        {err ??
-          'The generating class of a hierarchical model: each term with every lower-order term inside it. Empty: screening only. A factor in no term is left out of the model (uniform over its categories).'}
-      </div>
-    </div>
-  );
-}
-
 function LoglinearForm({ options: o, set, ctx, disabled }: OptionsProps<LoglinearOptions>) {
   const d = rawData(ctx);
   if (!d) return <div className="empty-results">Import raw data first.</div>;
@@ -113,12 +78,7 @@ function LoglinearForm({ options: o, set, ctx, disabled }: OptionsProps<Loglinea
         optional="None: one row per case"
         onChange={(count) => set({ ...o, count })}
       />
-      <TermsBox
-        key={o.factors.join('|')}
-        value={o.model}
-        factors={o.factors}
-        onChange={(model) => set({ ...o, model })}
-      />
+      <TermsEditor value={o.model} factors={o.factors} onChange={(model) => set({ ...o, model })} />
       <div className="row2">
         <Choice
           label="Parameter coding"
@@ -283,6 +243,9 @@ export const loglinearAnalysis: AnalysisType<LoglinearOptions, LoglinearResult> 
         }
       : null,
   Options: LoglinearForm,
+  ModelView: ({ options }) => (
+    <LoglinearModelView factors={options.factors} terms={options.model} />
+  ),
   View: ({ result }) => <LoglinearView r={result} />,
   blocked: (o, ctx) => {
     if (o.factors.length < 2 || o.factors.length > 8) return 'Choose two to eight factors.';
