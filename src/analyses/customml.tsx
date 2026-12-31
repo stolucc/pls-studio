@@ -29,6 +29,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { CustomMlModelView, DefinedRows, ParameterRows } from './CustomMlParts';
 
 export type CustomMlOptions = CustomMlInput;
 
@@ -55,66 +56,7 @@ const pairsOf = (p: number) =>
   Array.from({ length: p }, (_, i) =>
     Array.from({ length: p - i - 1 }, (_, k) => [i, i + k + 1] as const),
   ).flat();
-const lines = (s: string) => s.split('\n');
 const fit = (list: string[], n: number) => Array.from({ length: n }, (_, i) => list[i] ?? '');
-
-/** Parameters as text: one "name = start" per line. */
-const parsText = (ps: CustomMlOptions['parameters']) =>
-  ps.map((p) => `${p.name} = ${p.start}`).join('\n');
-function readPars(s: string): CustomMlOptions['parameters'] {
-  return lines(s)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const [n, v] = l.split('=');
-      return { name: (n ?? '').trim(), start: Number((v ?? '0').trim()) || 0 };
-    });
-}
-const defsText = (ds: CustomMlOptions['defined']) =>
-  ds.map((d) => `${d.name} := ${d.expr}`).join('\n');
-function readDefs(s: string): CustomMlOptions['defined'] {
-  return lines(s)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const at = l.indexOf(':=');
-      return at < 0
-        ? { name: l, expr: '' }
-        : { name: l.slice(0, at).trim(), expr: l.slice(at + 2).trim() };
-    });
-}
-
-function Area({
-  id,
-  label,
-  value,
-  rows,
-  onChange,
-  hint,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  rows: number;
-  onChange: (v: string) => void;
-  hint?: string;
-}) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <textarea
-        id={id}
-        className="input"
-        spellCheck={false}
-        rows={rows}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        style={{ fontFamily: 'var(--mono, monospace)', width: '100%' }}
-      />
-      {hint && <div className="hint">{hint}</div>}
-    </div>
-  );
-}
 
 /** How many outcomes a model takes: one for nominal, two for the bivariate probit, else up to 10. */
 function maxOutcomes(type: CustomMlOptions['type']) {
@@ -181,21 +123,38 @@ function CustomMlForm({ options: o, set, ctx, disabled }: OptionsProps<CustomMlO
           ))}
         </div>
       </div>
-      <Area
-        id="cml-pars"
-        label="Parameters (one per line: name = start value)"
-        rows={Math.max(2, o.parameters.length)}
-        value={parsText(o.parameters)}
-        onChange={(s) => set({ ...o, parameters: readPars(s) })}
-      />
+      <ParameterRows value={o.parameters} onChange={(parameters) => set({ ...o, parameters })} />
       {o.type === 'nominal' ? (
-        <Area
-          id="cml-logits"
-          label="Logits of the categories against the last (one per line, in the categories’ order)"
-          rows={Math.max(2, o.logits.length)}
-          value={o.logits.join('\n')}
-          onChange={(s) => set({ ...o, logits: lines(s) })}
-        />
+        <div className="field">
+          <label>Logits of the categories against the last, in the categories’ order</label>
+          {o.logits.map((e, k) => (
+            <div className="mix-row" key={k}>
+              <span style={{ minWidth: 92 }}>category {k + 1}</span>
+              <input
+                className="input"
+                aria-label={`Logit of category ${k + 1}`}
+                style={{ flex: 1, minWidth: 120, fontFamily: 'var(--mono, monospace)' }}
+                value={e}
+                onChange={(ev) =>
+                  set({ ...o, logits: o.logits.map((x, j) => (j === k ? ev.target.value : x)) })
+                }
+              />
+              <button
+                className="btn sm ghost"
+                aria-label={`Remove the logit of category ${k + 1}`}
+                onClick={() => set({ ...o, logits: o.logits.filter((_, j) => j !== k) })}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button className="btn sm" onClick={() => set({ ...o, logits: [...o.logits, ''] })}>
+            + Category
+          </button>
+          <div className="hint">
+            One logit per category but the last (its logit is 0): with K categories, K − 1 logits.
+          </div>
+        </div>
       ) : (
         <>
           {o.outcomes.map((y, j) => (
@@ -248,14 +207,10 @@ function CustomMlForm({ options: o, set, ctx, disabled }: OptionsProps<CustomMlO
           ))}
         </>
       )}
-      <Area
-        id="cml-defs"
-        label="Defined parameters (optional; one per line: name := expression)"
-        rows={Math.max(1, o.defined.length)}
-        value={defsText(o.defined)}
-        onChange={(s) => set({ ...o, defined: readDefs(s) })}
-        hint="Functions of the parameters, with delta-method standard errors (Mplus MODEL CONSTRAINT: NEW)."
-      />
+      <DefinedRows value={o.defined} onChange={(defined) => set({ ...o, defined })} />
+      <div className="hint">
+        The model written out as equations is on the <b>Model</b> tab.
+      </div>
       <Choice
         label="Standard errors"
         value={o.se}
@@ -384,6 +339,9 @@ export const customMlAnalysis: AnalysisType<CustomMlOptions, CustomMlResult> = {
     };
   },
   Options: CustomMlForm,
+  ModelView: ({ options, ctx }) => (
+    <CustomMlModelView o={options} columns={rawData(ctx)?.names ?? []} />
+  ),
   View: ({ result }) => <CustomMlView result={result} />,
   blocked: (o, ctx) => {
     if (!o.outcomes.length) return 'Choose the outcome(s).';

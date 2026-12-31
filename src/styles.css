@@ -1316,3 +1316,7 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .class-profile { margin: 6px 0 0; }
 .class-profile-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-2); }
 .class-profile-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+/* the custom likelihood card's model as equations */
+.custom-ml-equations td { font-family: var(--mono, monospace); font-size: 12px; white-space: normal; }
+.custom-ml-equations td.lhs { text-align: right; color: var(--text-2); white-space: nowrap; }
+.mix-explain li.warn { color: var(--warn); }
