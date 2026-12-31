@@ -1291,7 +1291,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'psem:poisson': {
     title: 'Count outcomes (glm, Poisson)',
-    features: ['rengine/psem::Poisson outcome'],
+    features: [
+      'rengine/psem::Poisson outcome',
+      'rengine/lefcheckBook::Lefcheck (online book), section 3.7: Poisson outcomes with a correlated error',
+    ],
   },
   'psem:mixed': {
     title: 'Random intercepts (lmer, glmer)',
@@ -1856,6 +1859,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/match::matching'],
     note: 'Nearest-neighbour and full matching compared; the other MatchIt methods share the same code path.',
   },
+  'match:nnmatch': {
+    title: 'Nearest-neighbour matching with replacement (Abadie–Imbens)',
+    features: ['rengine/nnmatch'],
+  },
   'match:weighting': {
     title: 'Weighting (WeightIt)',
     examples: ['weightit-lalonde'],
@@ -2049,8 +2056,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'glmm:nbinom1': {
     title: 'Negative binomial with linear variance (nbinom1, glmmTMB)',
-    features: ['rengine/glmm::the other families equal glmmTMB'],
-    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data.',
+    features: ['rengine/glmm::the other families equal glmmTMB', 'rengine/glmmNb1'],
+    note: 'Against glmmTMB(family = nbinom1()) called directly on its Salamanders data, and against an implementation independent of glmmTMB (the exact likelihood by adaptive quadrature, on the epilepsy counts: within the Laplace approximation’s error). No published random-intercept NB1 fit with its output was found (Hilbe 2011, Rabe-Hesketh & Skrondal 2022, Stata’s menbreg manual, Brooks et al. 2017); gamlss.mx’s NBII stops short of the maximum.',
   },
   'glmm:compois': {
     title: 'Conway–Maxwell–Poisson (glmmTMB)',
@@ -2560,8 +2567,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:inequality': {
     title: 'Inequality constraints',
-    features: ['rengine/inequality'],
-    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277), so it does not test them; no published example with a binding inequality found yet (searched 2026-12-28).',
+    features: [
+      'rengine/inequality',
+      'rengine/rindskopf1983::Rindskopf (1983), Table 2: lower bounds on the error variances, all binding',
+      'rengine/rindskopf1983::Rindskopf (1983), Table 3: ordered error variances, binding',
+      'rengine/rindskopf1983::Dillon, Kumar & Mulani (1987), Table 2',
+    ],
+    note: 'Mplus ex. 5.20 (ve2 > ve5, ve4 > 0) reproduces its printed output, but neither inequality binds there (ve2 .408, ve5 .277); Rindskopf (1983) supplies binding ones, and Dillon, Kumar & Mulani (1987) a real Heywood case held at zero.',
   },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
@@ -2589,7 +2601,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Yu, Schuberth & Henseler (2023), Table 2 (service quality, a composite of five factors) is the published example, with its data and code (Data S1). Its χ² 1035.049 is not the minimum for those data: the one-step approach here and the paper’s own refined H–O code both reach 963.359 (216 df, CFI .907, SRMR .059, SQ → SAT .911) on the 6-point scale or the items divided by 2 to 100; on the 0–100 file lavaan stops early (967.635 and 965.029, reported as converged). So the entry is checked against the direct lavaan call and the minimum, not ticked against the printed table.',
   },
-  'model:cbsem:tech4': { title: 'Implied latent moments (TECH4)', features: ['rengine/tech4'] },
+  'model:cbsem:tech4': {
+    title: 'Implied latent moments (TECH4)',
+    features: ['rengine/tech4', 'rengine/geiser2013'],
+    note: 'Published TECH4 output reproduced for exogenous factors (Geiser 2013), where the implied moments are the estimated ones; for endogenous factors (total variances, implied means) the check is against lavaan’s defined parameters only. Wang & Wang (2012) Table 3.1 (MIMIC) would cover them: the book’s data file BSI_18.dat is still missing.',
+  },
   'model:cbsem:reliability': {
     title: 'Reliability (omega, alpha)',
     features: [

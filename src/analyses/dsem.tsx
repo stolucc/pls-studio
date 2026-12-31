@@ -9,7 +9,18 @@ import { fmt } from '../format';
 import { useCompute } from '../rengine/compute';
 import type { DsemParameter, DsemResult } from '../rengine/dsem';
 import { clampNum, columnsFingerprint, isObj, rawData, rhatClass } from './common';
+import {
+  dsemToSyntax,
+  emptyDsem,
+  NotGuidedDsem,
+  readGuidedDsem,
+  syntaxToGuidedDsem,
+  type GuidedDsem,
+} from './dsemGuided';
+import { DsemGuidedForm } from './DsemGuidedForm';
+import { dsemPicture } from './dsemPicture';
 import { dsemData, DsemSyntaxError, parseDsem } from './dsemSyntax';
+import { PathDiagram } from './PathDiagram';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
 /**
@@ -24,6 +35,24 @@ export interface DsemOptions {
   warmup: number;
   draws: number;
   parametrization?: 'noncentred';
+  /** How the model is written: with the guided form (its model in `guided`, the syntax written from it) or as syntax. */
+  mode?: 'guided' | 'syntax';
+  guided?: GuidedDsem;
+}
+
+/** The guided form of the card's model, or why the form cannot show it. */
+export function dsemGuidedView(
+  o: DsemOptions,
+  names: string[],
+): { g: GuidedDsem | null; why: string | null } {
+  if (o.mode === 'guided' && o.guided) return { g: o.guided, why: null };
+  if (!o.syntax.trim()) return { g: o.mode === 'syntax' ? null : emptyDsem(), why: null };
+  try {
+    return { g: syntaxToGuidedDsem(o.syntax, names), why: null };
+  } catch (e) {
+    if (e instanceof NotGuidedDsem) return { g: null, why: e.message };
+    throw e;
+  }
 }
 
 const EXAMPLE =
@@ -57,8 +86,35 @@ function modelColumns(o: DsemOptions, ctx: AnalysisCtx): string[] | null {
   }
 }
 
+/** The model as a path diagram per level, and in sentences (the Model tab). */
+export function DsemPictureView({ syntax }: { syntax: string }) {
+  if (!syntax.trim()) return null;
+  const pic = dsemPicture(syntax);
+  return (
+    <div className="mix-picture">
+      <div className="mix-section-title">The model</div>
+      <PathDiagram panels={pic.panels} idPrefix="dsem" />
+      <div className="hint">
+        Boxes: observed variables (dashed: a lagged value, y at t − 1); ellipses: factors; circles
+        on a between level: random effects (an outcome’s cluster-level part, its random intercept;
+        random slopes; random log residual variances). A dot on an arrow: a random slope or loading,
+        named as the random effect it is.
+      </div>
+      <ul className="mix-explain">
+        {pic.sentences.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DsemForm({ options: o, set, ctx, disabled }: OptionsProps<DsemOptions>) {
   if (!rawData(ctx)) return <div className="empty-results">Import raw data first.</div>;
+  const { g, why } = dsemGuidedView(o, rawData(ctx)!.names);
+  const mode = o.mode ?? (g ? 'guided' : 'syntax');
+  const setGuided = (next: GuidedDsem) =>
+    set({ ...o, mode: 'guided', guided: next, syntax: dsemToSyntax(next) });
   const n =
     (k: 'chains' | 'warmup' | 'draws', lo: number, hi: number) =>
     (e: { target: { value: string } }) => {
@@ -72,40 +128,87 @@ function DsemForm({ options: o, set, ctx, disabled }: OptionsProps<DsemOptions>)
         needed: Xcode Command Line Tools on macOS, Rtools on Windows) and sampled by rstan in
         desktop R through the PLS Studio Helper; Stan does not run in the browser.
       </p>
-      <div className="field">
-        <label htmlFor="dsem-syntax">Model (Mplus syntax)</label>
-        <textarea
-          id="dsem-syntax"
-          className="input"
-          rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
-          spellCheck={false}
-          maxLength={40000}
-          value={o.syntax}
-          placeholder={EXAMPLE}
-          onChange={(e) => set({ ...o, syntax: e.target.value })}
-          style={{
-            fontFamily: 'var(--mono, monospace)',
-            fontSize: 12,
-            width: '100%',
-            resize: 'vertical',
-          }}
-        />
+      <div className="segmented" role="tablist" aria-label="How the model is written">
+        <button
+          role="tab"
+          aria-selected={mode === 'guided'}
+          className={mode === 'guided' ? 'on' : ''}
+          disabled={!g}
+          title={
+            g ? 'Build the model with the form' : `The form cannot show this model: it uses ${why}.`
+          }
+          onClick={() => g && setGuided(g)}
+        >
+          Guided
+        </button>
+        <button
+          role="tab"
+          aria-selected={mode === 'syntax'}
+          className={mode === 'syntax' ? 'on' : ''}
+          onClick={() => set({ ...o, mode: 'syntax' })}
+        >
+          Mplus syntax
+        </button>
+      </div>
+      {mode === 'syntax' && why && (
         <div className="hint">
-          Mplus’s VARIABLE options CATEGORICAL (binary, probit), WITHIN, BETWEEN (with (cluster) for
-          two cluster variables), CLUSTER, LAGGED = y(1), TINTERVAL = time (step); DEFINE: CENTER x
-          (GROUPMEAN) and new variables (timescor = (time − 1)/100); TYPE = TWOLEVEL, THREELEVEL or
-          CROSSCLASSIFIED (RANDOM), or no TYPE for an N = 1 time series. MODEL: %WITHIN% and
-          %BETWEEN% (%BETWEEN cluster% for two cluster variables) with BY, ON, WITH, random slopes
-          and loadings (s | y ON x; s1-s4 | f BY y1-y4), random residual variances (logv | y), lags
-          (y&1; a factor’s with (&1) after its BY list), [means and thresholds], variances, @ fixed
-          values, (labels) for equal parameters across statements and levels. MODEL PRIORS: label ~
-          N(mean, variance) for a labelled parameter (a range of labels: lam2-lam4). Mplus’s
-          defaults: the first loading fixed at 1, every outcome’s intercept random over the clusters
-          (unless WITHIN), random effects uncorrelated unless WITH, residual covariances among final
-          outcomes; flat priors (N(0, 5) for the loadings and thresholds of binary outcomes). Lagged
-          values before a series’ first occasion and missing outcomes are sampled as missing data;
-          TINTERVAL inserts the occasions a series skips.
+          Written as syntax: the guided form cannot show {why}. The Model tab draws and describes
+          what the syntax specifies.
         </div>
+      )}
+      {mode === 'guided' && g ? (
+        <>
+          <DsemGuidedForm g={g} columns={rawData(ctx)!.names} set={setGuided} />
+          <details className="generated-syntax">
+            <summary>The Mplus syntax the form writes</summary>
+            <pre className="code">{o.syntax || dsemToSyntax(g)}</pre>
+          </details>
+        </>
+      ) : (
+        <div className="field">
+          <label htmlFor="dsem-syntax">Model (Mplus syntax)</label>
+          <textarea
+            id="dsem-syntax"
+            className="input"
+            rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
+            spellCheck={false}
+            maxLength={40000}
+            value={o.syntax}
+            placeholder={EXAMPLE}
+            onChange={(e) => set({ ...o, mode: 'syntax', syntax: e.target.value })}
+            style={{
+              fontFamily: 'var(--mono, monospace)',
+              fontSize: 12,
+              width: '100%',
+              resize: 'vertical',
+            }}
+          />
+          <div className="hint">
+            Mplus’s VARIABLE options CATEGORICAL (binary, probit), WITHIN, BETWEEN (with (cluster)
+            for two cluster variables), CLUSTER, LAGGED = y(1), TINTERVAL = time (step); DEFINE:
+            CENTER x (GROUPMEAN) and new variables (timescor = (time − 1)/100); TYPE = TWOLEVEL,
+            THREELEVEL or CROSSCLASSIFIED (RANDOM), or no TYPE for an N = 1 time series. MODEL:
+            %WITHIN% and %BETWEEN% (%BETWEEN cluster% for two cluster variables) with BY, ON, WITH,
+            random slopes and loadings (s | y ON x; s1-s4 | f BY y1-y4), random residual variances
+            (logv | y), lags (y&1; a factor’s with (&1) after its BY list), [means and thresholds],
+            variances, @ fixed values, (labels) for equal parameters across statements and levels.
+            MODEL PRIORS: label ~ N(mean, variance) for a labelled parameter (a range of labels:
+            lam2-lam4). Mplus’s defaults: the first loading fixed at 1, every outcome’s intercept
+            random over the clusters (unless WITHIN), random effects uncorrelated unless WITH,
+            residual covariances among final outcomes; flat priors (N(0, 5) for the loadings and
+            thresholds of binary outcomes). Lagged values before a series’ first occasion and
+            missing outcomes are sampled as missing data; TINTERVAL inserts the occasions a series
+            skips.
+          </div>
+        </div>
+      )}
+      <div className="field">
+        {o.syntax.trim() && (
+          <div className="hint">
+            The diagram of the model, level by level, and its description are on the <b>Model</b>{' '}
+            tab.
+          </div>
+        )}
       </div>
       <div className="row2">
         <div className="field">
@@ -312,13 +415,19 @@ export const dsemAnalysis: AnalysisType<DsemOptions, DsemResult> = {
           ...(raw.parametrization === 'noncentred'
             ? { parametrization: 'noncentred' as const }
             : {}),
+          ...(raw.mode === 'guided' || raw.mode === 'syntax' ? { mode: raw.mode } : {}),
+          ...(readGuidedDsem(raw.guided) ? { guided: readGuidedDsem(raw.guided) } : {}),
         }
       : null,
   Options: DsemForm,
+  ModelView: ({ options }) => <DsemPictureView syntax={options.syntax} />,
   View: ({ result }) => <DsemView r={result} />,
   blocked: (o, ctx) => {
     if (!rawData(ctx)) return 'Import raw data first.';
-    if (!o.syntax.trim()) return 'Write the model (Mplus syntax).';
+    if (!o.syntax.trim())
+      return 'Build the model: choose its outcomes (or write it as Mplus syntax).';
+    if (o.mode === 'guided' && o.guided && !o.guided.outcomes.length)
+      return 'Choose the outcomes measured at each occasion.';
     try {
       dsemModel(o, ctx);
     } catch (e) {

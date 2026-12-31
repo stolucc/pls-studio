@@ -798,6 +798,66 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/nnmatch': {
+    title:
+      'Nearest-neighbour matching with replacement (Abadie–Imbens) against Stata’s teffects nnmatch examples and Imbens (2015)',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['cobalt'],
+    sources: [
+      {
+        label:
+          'StataCorp (2015). Stata Treatment-Effects Reference Manual, Release 14: teffects nnmatch, examples 1–4',
+        url: 'https://www.stata.com/manuals14/teteffectsnnmatch.pdf',
+      },
+      {
+        label:
+          'Imbens, G. W. (2015). Matching methods in practice: Three examples. Journal of Human Resources, 50(2), 373–419',
+        url: 'https://dx.doi.org/10.3368/jhr.50.2.373',
+      },
+    ],
+  },
+  'rengine/geiser2013': {
+    title: 'Geiser (2013), Data analysis with Mplus: three-factor CFA with TECH4 (KFT data)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Geiser, C. (2013). Data analysis with Mplus. Guilford Press: companion materials, chapter 3',
+        url: 'https://www.guilford.com/geiser-materials',
+      },
+    ],
+  },
+  'rengine/rindskopf1983': {
+    title:
+      'Binding inequality constraints on error variances against Rindskopf (1983), Tables 2 and 3',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Rindskopf (1983), Psychometrika 48(1), 73–83: Tables 2 and 3 (hypothetical correlation matrices, N = 101)',
+        url: 'https://dx.doi.org/10.1007/BF02314677',
+      },
+    ],
+  },
+  'rengine/lefcheckBook': {
+    title:
+      'Piecewise SEM with Poisson outcomes and a correlated error against Lefcheck’s online book (section 3.7)',
+    method: 'Regression',
+    level: 'published',
+    packages: ['piecewiseSEM'],
+    sources: [
+      {
+        label:
+          'Lefcheck, Structural Equation Modeling in R for Ecology and Evolution (online book), chapter 3, section 3.7 (data simulated in R with set.seed(87))',
+        url: 'https://jslefche.github.io/sem_book/local-estimation.html',
+      },
+    ],
+  },
   'rengine/bakkKuha2018gss': {
     title:
       'Latent classes’ covariates by ML and BCH three-step, with Latent GOLD’s priors, against the GSS example of Bakk & Kuha (2018)',
@@ -2342,6 +2402,15 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
   'rengine/zeroCovariance': native('Covariances fixed at zero', 'CB-SEM', ['lavaan'], {
     label: 'lavaan 0.6-16 in desktop R (the values in the test)',
   }),
+  'rengine/glmmNb1': native(
+    'GLMM nbinom1 against the exact random-intercept NB1 likelihood, independent of glmmTMB (epilepsy counts)',
+    'Longitudinal',
+    ['glmmTMB'],
+    script(
+      'glmmNb1Exact.R',
+      'Maximum likelihood by adaptive Gauss–Hermite quadrature (60 points), independent of glmmTMB',
+    ),
+  ),
   'rengine/glmm': native(
     'Generalised linear mixed models: negative binomial and zero-inflated negative binomial (GLMMadaptive, lme4); every family and a dispersion model by glmmTMB (Brooks et al. 2017)',
     'Longitudinal',

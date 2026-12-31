@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { fmt } from '../format';
-import type { MatchInput, MatchMethod, MatchResult } from '../rengine/match';
+import type { MatchInput, MatchMethod, MatchResult, NnMetric } from '../rengine/match';
 import { ChartFrame } from '../components/ChartFrame';
 import { OrderedPicker } from '../components/OrderedPicker';
 import { c, pCell, Table } from '../components/results/Table';
@@ -26,12 +26,25 @@ import { PlotPanel } from '../figure/panel';
 export type MatchPreset = Partial<MatchInput>;
 export type MatchOptions = Omit<
   MatchInput,
-  'seed' | 'confidence' | 'effectModel' | 'weightMethod' | 'link' | 'matchEffect'
+  | 'seed'
+  | 'confidence'
+  | 'effectModel'
+  | 'weightMethod'
+  | 'link'
+  | 'matchEffect'
+  | 'metric'
+  | 'exact'
+  | 'biasAdjust'
+  | 'varianceMatches'
 > & {
   effectModel: 'ipw' | 'dr';
   weightMethod: 'glm' | 'ebal';
   link: 'logit' | 'probit';
   matchEffect: 'difference' | 'dr';
+  metric: NnMetric;
+  exact: string[];
+  biasAdjust: string[];
+  varianceMatches: number;
 };
 type MatchCardResult = MatchResult & { input: MatchInput };
 
@@ -65,6 +78,11 @@ const METHODS: { id: MatchMethod; label: string; hint: string }[] = [
     id: 'exact',
     label: 'Exact',
     hint: 'Only cases with identical covariate values are matched: for few, categorical covariates.',
+  },
+  {
+    id: 'nnmatch',
+    label: 'Abadie–Imbens (nearest neighbour)',
+    hint: 'Every case of the target group is matched to its nearest case(s) of the other group on the covariates themselves, with replacement and all ties kept; optional exact matching and bias adjustment, and Abadie and Imbens’s robust standard error (as Stata’s teffects nnmatch). ATE, ATT or ATC; needs the outcome.',
   },
   {
     id: 'weighting',
@@ -186,6 +204,18 @@ export function matchErrorsText(
 
 /** How the treatment effect was estimated, for the note under its table. */
 function effectNote(r: MatchResult, input: MatchInput): string {
+  if (r.method === 'nnmatch') {
+    const metric = NN_METRICS.find((m) => m.id === (r.metric ?? 'mahalanobis'))!.label;
+    const exact = input.exact?.length ? `, exactly on ${input.exact.join(', ')}` : '';
+    const bias = r.biasAdjusted
+      ? ` Bias-adjusted by a linear regression on ${input.biasAdjust!.join(', ')} in each group (Abadie & Imbens 2011).`
+      : '';
+    const m = r.matches;
+    const ties = m
+      ? ` ${m.requested} match${m.requested === 1 ? '' : 'es'} requested; with ties a case got ${m.min} to ${m.max}.`
+      : '';
+    return `Nearest-neighbour matching with replacement (Abadie & Imbens 2006) on the ${metric.toLowerCase()} distance${exact}: the mean over the ${estimandGroup(r.estimand, 'whole sample')} of the outcome minus the mean outcome of its matches.${bias}${ties} Abadie and Imbens’s robust standard error from ${input.varianceMatches ?? 2} matches within each group; z and p from the normal distribution.`;
+  }
   if (r.method === 'weighting') {
     if (r.effectModel === 'ipw')
       return 'IPW: the weighted difference in the outcome between treated and controls (lm_weightit), with standard errors that account for estimating the weights (M-estimation; WeightIt).';
@@ -200,6 +230,14 @@ function effectNote(r: MatchResult, input: MatchInput): string {
 function MatchView({ r, input }: { r: MatchResult; input: MatchInput }) {
   const level = Math.round(100 * input.confidence);
   const weighting = r.method === 'weighting';
+  const nn = r.method === 'nnmatch';
+  let countsNote =
+    'Matched (ESS): the effective sample size after weighting. Unmatched cases are not used.';
+  if (weighting)
+    countsNote = `Effective sample size: how many unweighted cases the weighted group is worth (Kish). Weights from ${fmt(r.weights!.controlRange[0], 3)} to ${fmt(r.weights!.controlRange[1], 3)} among controls; the largest ${fmt(r.weights!.max, 2)}. Very large weights make the estimate unstable.`;
+  if (nn)
+    countsNote =
+      'Used as a match: cases that stand in for at least one case of the other group (with replacement, a case can be used many times). Balance below weights each case by how often it appears in the matched sample.';
   return (
     <div className="tables">
       {weighting && r.weightMethod === 'ebal' && (
@@ -217,11 +255,7 @@ function MatchView({ r, input }: { r: MatchResult; input: MatchInput }) {
           c(x.control, undefined, Number.isInteger(x.control) ? 0 : 2),
           c(x.treated, undefined, Number.isInteger(x.treated) ? 0 : 2),
         ])}
-        note={
-          weighting
-            ? `Effective sample size: how many unweighted cases the weighted group is worth (Kish). Weights from ${fmt(r.weights!.controlRange[0], 3)} to ${fmt(r.weights!.controlRange[1], 3)} among controls; the largest ${fmt(r.weights!.max, 2)}. Very large weights make the estimate unstable.`
-            : 'Matched (ESS): the effective sample size after weighting. Unmatched cases are not used.'
-        }
+        note={countsNote}
       />
       <LovePlot b={r.balance} stage={weighting ? 'weighting' : 'matching'} />
       <div className="hint">Differences under 0.1 (dashed) are usually considered balanced.</div>
@@ -253,11 +287,11 @@ function MatchView({ r, input }: { r: MatchResult; input: MatchInput }) {
           columns={[
             'Estimate',
             'Std. error',
-            weighting ? 'z' : 't',
+            weighting || nn ? 'z' : 't',
             'p',
             `${level}% CI low`,
             `${level}% CI high`,
-            weighting ? 'n' : 'n (matched)',
+            weighting || nn ? 'n' : 'n (matched)',
           ]}
           rows={[
             [
@@ -288,9 +322,43 @@ function MatchView({ r, input }: { r: MatchResult; input: MatchInput }) {
 
 const pairsOf = (m: MatchMethod) => m === 'nearest' || m === 'optimal';
 
+export const NN_METRICS: { id: NnMetric; label: string; title: string }[] = [
+  {
+    id: 'mahalanobis',
+    label: 'Mahalanobis',
+    title: 'The inverse covariance matrix of the covariates (Stata’s default)',
+  },
+  {
+    id: 'ivariance',
+    label: 'Inverse variance',
+    title: 'Each covariate scaled by its variance, ignoring their correlations (Abadie & Imbens)',
+  },
+  { id: 'euclidean', label: 'Euclidean', title: 'The covariates as they are' },
+];
+
 /** What R gets: settings that do not apply to the method are left at their neutral values. */
 export function toInput(o: MatchOptions, seed: number, confidence: number): MatchInput {
   const pairs = pairsOf(o.method);
+  if (o.method === 'nnmatch') {
+    const exact = o.exact.filter((x) => o.covariates.includes(x));
+    return {
+      treatment: o.treatment,
+      covariates: o.covariates,
+      outcome: o.outcome,
+      method: 'nnmatch',
+      distance: 'glm',
+      estimand: o.estimand,
+      ratio: o.ratio,
+      caliper: null,
+      replace: true,
+      seed,
+      confidence,
+      metric: o.metric,
+      exact,
+      biasAdjust: o.biasAdjust.filter((x) => o.covariates.includes(x)),
+      varianceMatches: o.varianceMatches,
+    };
+  }
   return {
     treatment: o.treatment,
     covariates: o.covariates,
@@ -317,6 +385,73 @@ export function toInput(o: MatchOptions, seed: number, confidence: number): Matc
       : {}),
     ...(o.method !== 'weighting' && o.matchEffect === 'dr' ? { matchEffect: 'dr' as const } : {}),
   };
+}
+
+/** Abadie-Imbens matching: distance, matches, exact matching, bias adjustment and the variance's matches. */
+function NnMatchFields({ o, set }: { o: MatchOptions; set: (o: MatchOptions) => void }) {
+  const whole = (v: string) => Math.max(1, Math.min(10, Math.round(Number(v)) || 1));
+  return (
+    <>
+      <div className="field">
+        <label>Distance</label>
+        <div className="segmented">
+          {NN_METRICS.map((m) => (
+            <button
+              key={m.id}
+              className={o.metric === m.id ? 'on' : ''}
+              title={m.title}
+              onClick={() => set({ ...o, metric: m.id })}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <OrderedPicker
+        label="Match exactly on (optional)"
+        columns={o.covariates}
+        value={o.exact.filter((x) => o.covariates.includes(x))}
+        onChange={(exact) => set({ ...o, exact })}
+      />
+      <OrderedPicker
+        label="Bias adjustment on (optional; continuous covariates)"
+        columns={o.covariates}
+        value={o.biasAdjust.filter((x) => o.covariates.includes(x))}
+        onChange={(biasAdjust) => set({ ...o, biasAdjust })}
+      />
+      <div className="hint">
+        Matching on more than one continuous covariate leaves a bias that does not vanish in large
+        samples; the bias adjustment removes it by a regression on the covariates chosen here
+        (Abadie &amp; Imbens 2011).
+      </div>
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="match-nn-m">Matches per case</label>
+          <input
+            id="match-nn-m"
+            className="input num"
+            type="number"
+            min={1}
+            max={10}
+            value={o.ratio}
+            onChange={(e) => set({ ...o, ratio: whole(e.target.value) })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="match-nn-h">Matches for the standard error</label>
+          <input
+            id="match-nn-h"
+            className="input num"
+            type="number"
+            min={1}
+            max={10}
+            value={o.varianceMatches}
+            onChange={(e) => set({ ...o, varianceMatches: whole(e.target.value) })}
+          />
+        </div>
+      </div>
+    </>
+  );
 }
 
 function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<MatchOptions>) {
@@ -410,7 +545,8 @@ function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Match
           </div>
         </div>
       )}
-      {o.method !== 'weighting' && o.outcome && (
+      {o.method === 'nnmatch' && <NnMatchFields o={o} set={set} />}
+      {o.method !== 'weighting' && o.method !== 'nnmatch' && o.outcome && (
         <div className="field">
           <label>Effect</label>
           <div className="segmented">
@@ -452,32 +588,35 @@ function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Match
           </div>
         </div>
       )}
-      {o.method !== 'exact' && o.method !== 'cem' && o.method !== 'weighting' && (
-        <div className="field">
-          <label>Distance</label>
-          <div className="segmented">
-            <button
-              className={o.distance === 'glm' && o.link === 'logit' ? 'on' : ''}
-              onClick={() => set({ ...o, distance: 'glm', link: 'logit' })}
-            >
-              Propensity score (logit)
-            </button>
-            <button
-              className={o.distance === 'glm' && o.link === 'probit' ? 'on' : ''}
-              onClick={() => set({ ...o, distance: 'glm', link: 'probit' })}
-            >
-              Propensity score (probit)
-            </button>
-            <button
-              className={o.distance === 'mahalanobis' ? 'on' : ''}
-              disabled={o.method === 'subclass'}
-              onClick={() => set({ ...o, distance: 'mahalanobis' })}
-            >
-              Mahalanobis
-            </button>
+      {o.method !== 'exact' &&
+        o.method !== 'cem' &&
+        o.method !== 'weighting' &&
+        o.method !== 'nnmatch' && (
+          <div className="field">
+            <label>Distance</label>
+            <div className="segmented">
+              <button
+                className={o.distance === 'glm' && o.link === 'logit' ? 'on' : ''}
+                onClick={() => set({ ...o, distance: 'glm', link: 'logit' })}
+              >
+                Propensity score (logit)
+              </button>
+              <button
+                className={o.distance === 'glm' && o.link === 'probit' ? 'on' : ''}
+                onClick={() => set({ ...o, distance: 'glm', link: 'probit' })}
+              >
+                Propensity score (probit)
+              </button>
+              <button
+                className={o.distance === 'mahalanobis' ? 'on' : ''}
+                disabled={o.method === 'subclass'}
+                onClick={() => set({ ...o, distance: 'mahalanobis' })}
+              >
+                Mahalanobis
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
       <div className="field">
         <label>Estimand</label>
         <div className="segmented">
@@ -496,7 +635,7 @@ function MatchOptionsForm({ options: o, set, ctx, disabled }: OptionsProps<Match
           ATT: the effect for the treated; ATE: for everyone; ATC: for the controls.
         </div>
       </div>
-      {pairs && (
+      {pairs && o.method !== 'nnmatch' && (
         <div className="row2">
           <div className="field">
             <label htmlFor="match-ratio">Controls per treated</label>
@@ -559,6 +698,7 @@ export const MATCH_METHODS = [
   'cem',
   'subclass',
   'weighting',
+  'nnmatch',
 ] as const;
 
 export const matchAnalysis: AnalysisType<MatchOptions, MatchCardResult> = {
@@ -580,6 +720,10 @@ export const matchAnalysis: AnalysisType<MatchOptions, MatchCardResult> = {
     weightMethod: 'glm',
     link: 'logit',
     matchEffect: 'difference',
+    metric: 'mahalanobis',
+    exact: [],
+    biasAdjust: [],
+    varianceMatches: 2,
   }),
   parseOptions: (raw) =>
     isObj(raw)
@@ -601,6 +745,14 @@ export const matchAnalysis: AnalysisType<MatchOptions, MatchCardResult> = {
           weightMethod: oneOf(raw.weightMethod, ['glm', 'ebal'] as const, 'glm'),
           link: oneOf(raw.link, ['logit', 'probit'] as const, 'logit'),
           matchEffect: oneOf(raw.matchEffect, ['difference', 'dr'] as const, 'difference'),
+          metric: oneOf(
+            raw.metric,
+            ['mahalanobis', 'ivariance', 'euclidean'] as const,
+            'mahalanobis',
+          ),
+          exact: names(raw.exact),
+          biasAdjust: names(raw.biasAdjust),
+          varianceMatches: clampNum(raw.varianceMatches, 1, 10, 2, true),
         }
       : null,
   Options: MatchOptionsForm,
@@ -608,6 +760,8 @@ export const matchAnalysis: AnalysisType<MatchOptions, MatchCardResult> = {
   blocked: (o, ctx) => {
     if (!o.treatment) return 'Choose the treatment.';
     if (!o.covariates.length) return 'Choose at least one covariate.';
+    if (o.method === 'nnmatch' && !o.outcome)
+      return 'Nearest-neighbour matching (Abadie–Imbens) estimates an effect: choose the outcome.';
     if (o.method === 'nearest' && o.caliper !== null && !(o.caliper > 0))
       return 'The caliper must be a positive number (or empty for none).';
     if (o.method === 'nearest' && o.caliper !== null && o.distance === 'mahalanobis')

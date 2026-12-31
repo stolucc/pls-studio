@@ -27,6 +27,7 @@ interface RefCase {
   claims: { claim: string; df: number; stat: number; p: number }[];
   fisherC: number;
   fisherRounded: { 'Fisher.C': number; df: number; 'P.Value': number };
+  chisqRounded: { Chisq: number | null; df: number; 'P.Value': number | null };
   aic: number;
   aicc: number;
   aicRounded: { AIC: number; AICc: number; K: number; n: number };
@@ -98,6 +99,27 @@ function compare(label: string, r: PsemResult, t: RefCase, tol: number, looser?:
   printed(`${label}: Fisher's C as fisherC() prints it`, r.fisherC, t.fisherRounded['Fisher.C'], 3);
   same(`${label}: df`, r.df, t.fisherRounded.df);
   printed(`${label}: p as fisherC() prints it`, r.p!, t.fisherRounded['P.Value'], 3);
+  // The log-likelihood chi-squared as summary() prints it; piecewiseSEM finds it negative for REML fits (and reports
+  // NA), which the card does not compute.
+  if (t.chisqRounded.Chisq === null) {
+    expect(r.chisq?.stat ?? null, `${label}: no log-likelihood chi-squared`).toBeNull();
+    expect(r.chisq?.reml, `${label}: REML fits`).toBe(true);
+  } else {
+    expect(r.chisq?.reml, `${label}: ML fits`).toBe(false);
+    printed(
+      `${label}: log-likelihood chi-squared as summary() prints it`,
+      r.chisq!.stat!,
+      t.chisqRounded.Chisq,
+      3,
+    );
+    same(`${label}: chi-squared df`, r.chisq!.df ?? NaN, t.chisqRounded.df);
+    printed(
+      `${label}: chi-squared p as summary() prints it`,
+      r.chisq!.p!,
+      t.chisqRounded['P.Value']!,
+      3,
+    );
+  }
   rel()(`${label}: AIC`, r.aic, t.aic);
   rel()(`${label}: AICc`, r.aicc, t.aicc);
   printed(`${label}: AIC as summary() prints it`, r.aic, t.aicRounded.AIC, 3);

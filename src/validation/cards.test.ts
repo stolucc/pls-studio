@@ -144,7 +144,9 @@ const CARD_MODES: Record<string, readonly string[]> = {
   rmanova: ['emmeans', 'emmeans:univariate', 'emmeans:contrastsBy', 'emmeans:interaction'],
   lmm: ['emmeans', 'waldVariances'],
   // MatchIt's methods (nearest, optimal, full, …) share one code path; weighting is WeightIt's.
-  match: [...new Set(MATCH_METHODS.map((m) => (m === 'weighting' ? 'weighting' : 'matchit')))],
+  match: [
+    ...new Set(MATCH_METHODS.map((m) => (m === 'weighting' || m === 'nnmatch' ? m : 'matchit'))),
+  ],
 };
 /** The Model tab's estimation choices (model/project.ts). */
 const MODEL_MODES = [

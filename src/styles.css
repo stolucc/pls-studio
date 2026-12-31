@@ -1042,6 +1042,7 @@ code.block { display: block; margin: 4px 0; padding: 4px 8px; background: var(--
 /* Data inspector */
 .data-view { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; min-height: 0; flex: 1; overflow: auto; }
 .data-view .pager { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.data-view .pager .select { width: auto; }
 .data-grid-wrap { overflow: auto; flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: 8px; }
 .data-grid { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .data-grid th, .data-grid td { padding: 3px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
@@ -1270,3 +1271,53 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 /* The weaker status (package's documented example): set apart from the independently verified entries. */
 .checked-package { border-left: 3px solid var(--warn); padding-left: 8px; }
 .checked-kind { color: var(--warn); font-size: 11px; margin: 2px 0; }
+
+/* Mixture model card: the guided form and the model picture */
+.mix-guided { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.mix-section { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mix-section-title { font-weight: 600; font-size: 12.5px; color: var(--text); }
+.mix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mix-row .select, .mix-row .input { width: auto; }
+.mix-inline { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); }
+.mix-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.mix-table th { text-align: left; font-weight: 500; color: var(--text-2); padding: 2px 4px; }
+.mix-table td { padding: 2px 4px; vertical-align: middle; }
+.mix-table .select { width: auto; max-width: 130px; }
+.mix-table th, .mix-table td { white-space: nowrap; }
+.mix-table .mix-fixed .input { padding-left: 4px; padding-right: 4px; }
+.mix-fixed { display: flex; gap: 3px; }
+.mix-reg { border: 1px solid var(--border); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.mix-guided .row2 > .field { align-content: start; }
+.dg-effect { display: grid; grid-template-columns: minmax(70px, auto) 1fr auto; gap: 6px; align-items: start; font-size: 12px; }
+.dg-effect-options { display: flex; flex-direction: column; gap: 2px; }
+.mix-picture { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.mix-picture svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.mix-explain { margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+.mix-guided + .generated-syntax pre.code, .generated-syntax pre.code { font-family: var(--mono, monospace); font-size: 12px; white-space: pre-wrap; margin: 6px 0 0; }
+
+/* The Model tab drawing a model defined in an analysis card */
+.card-model { position: absolute; inset: 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; z-index: 2; }
+.card-model-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.card-model-title { font-weight: 600; font-size: 14px; color: var(--text); }
+.card-model .mix-picture { border-top: none; margin-top: 0; padding-top: 0; }
+.card-model .mix-picture svg { width: min(100%, 760px); height: auto; }
+.card-model .mix-explain { font-size: 13px; max-width: 760px; }
+.path-diagrams { display: flex; flex-direction: column; gap: 8px; }
+.path-panel { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.path-panel figcaption { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.path-panel svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.card-model .mix-picture .path-panel svg { width: auto; max-width: 100%; }
+/* the class enumeration card's population: a grid of classes by items, and the classes' profiles */
+.class-grid-wrap { overflow-x: auto; }
+.class-grid td, .class-grid th { padding: 2px 3px; }
+.class-grid th { white-space: nowrap; }
+.class-grid .input.num { padding: 2px 4px; font-size: 12px; }
+.class-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.class-profile { margin: 6px 0 0; }
+.class-profile-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-2); }
+.class-profile-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+/* the custom likelihood card's model as equations */
+.custom-ml-equations td { font-family: var(--mono, monospace); font-size: 12px; white-space: normal; }
+.custom-ml-equations td.lhs { text-align: right; color: var(--text-2); white-space: nowrap; }
+.mix-explain li.warn { color: var(--warn); }
+.chip-x { border: 0; background: none; cursor: pointer; padding: 0 0 0 4px; color: inherit; font: inherit; }

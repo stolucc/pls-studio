@@ -1,5 +1,6 @@
 # Reference results for the Piecewise SEM card (R/psem.R): piecewiseSEM called directly on its own data (keeley,
 # shipley; lmer / glmer and nlme's lme for the random intercepts). For each model: the tests of directed separation (dSep(), unrounded), Fisher's C, df and p (fisherC()),
+# the log-likelihood chi-squared (summary()$ChiSq, as LLchisq(), rounded to 3 decimals),
 # the AIC and AICc (summary()$AIC: the sum of the equations' AIC and MuMIn::AICc), the coefficients with their
 # standardised values (coefs(); unrounded from the same standardisation, piecewiseSEM:::stdCoefs) and the R² (rsquared()).
 # fisherC(), summary() and coefs() round (3 and 4 decimals): their rounded values are recorded as well, and the test
@@ -43,6 +44,7 @@ record <- function(eqs, extras = list(), data, std = "latent.linear") {
     ),
     fisherC = if (NROW(d)) -2 * sum(log(d$P.Value)) else 0,
     fisherRounded = as.list(fisherC(model)),
+    chisqRounded = as.list(s$ChiSq),
     aic = sum(sapply(eqs, AIC)),
     aicc = sum(sapply(eqs, MuMIn::AICc)),
     aicRounded = as.list(s$AIC), coefs = lapply(seq_len(nrow(cf)), function(i) {

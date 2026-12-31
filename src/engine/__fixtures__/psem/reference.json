@@ -28,6 +28,11 @@
       "df": 6,
       "P.Value": 0.009
     },
+    "chisqRounded": {
+      "Chisq": 11.313,
+      "df": 3,
+      "P.Value": 0.01
+    },
     "aic": 1103.4921786914,
     "aicc": 1104.32938799373,
     "aicRounded": {
@@ -144,6 +149,11 @@
     "fisherRounded": {
       "Fisher.C": 83.381,
       "df": 14,
+      "P.Value": 0
+    },
+    "chisqRounded": {
+      "Chisq": 66.802,
+      "df": 7,
       "P.Value": 0
     },
     "aic": 1151.42313237519,
@@ -280,6 +290,11 @@
       "df": 12,
       "P.Value": 0.192
     },
+    "chisqRounded": {
+      "Chisq": null,
+      "df": 6,
+      "P.Value": null
+    },
     "aic": 26605.6934867774,
     "aicc": 26605.7944567504,
     "aicRounded": {
@@ -396,6 +411,11 @@
       "df": 6,
       "P.Value": 0.275
     },
+    "chisqRounded": {
+      "Chisq": null,
+      "df": 3,
+      "P.Value": null
+    },
     "aic": 26346.3942609606,
     "aicc": 26346.4784124333,
     "aicRounded": {
@@ -509,6 +529,11 @@
     "fisherRounded": {
       "Fisher.C": 48.087,
       "df": 12,
+      "P.Value": 0
+    },
+    "chisqRounded": {
+      "Chisq": 36.953,
+      "df": 6,
       "P.Value": 0
     },
     "aic": 28580.380724885,
@@ -641,6 +666,11 @@
       "df": 12,
       "P.Value": 0
     },
+    "chisqRounded": {
+      "Chisq": 36.953,
+      "df": 6,
+      "P.Value": 0
+    },
     "aic": 28580.380724885,
     "aicc": 28580.4395837474,
     "aicRounded": {
@@ -738,6 +768,11 @@
         "df": 0,
         "P.Value": null
       },
+      "chisqRounded": {
+        "Chisq": 0,
+        "df": 0,
+        "P.Value": 1
+      },
       "aic": 17.4807206944819,
       "aicc": 41.4807206944819,
       "aicRounded": {
@@ -784,6 +819,11 @@
       "Fisher.C": 0.605,
       "df": 2,
       "P.Value": 0.739
+    },
+    "chisqRounded": {
+      "Chisq": null,
+      "df": 1,
+      "P.Value": null
     },
     "aic": 200.267169057883,
     "aicc": 205.981454772168,

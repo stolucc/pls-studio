@@ -67,7 +67,10 @@ describe('integration card: options', () => {
   });
 
   it('says why it cannot run', () => {
-    expect(quad.blocked({ syntax: '' }, ctx())).toBe('Write the model (Mplus syntax).');
+    expect(quad.blocked({ syntax: '' }, ctx())).toMatch(/^Build the model: add a factor/);
+    expect(quad.blocked({ syntax: '', mode: 'syntax' }, ctx())).toBe(
+      'Write the model (Mplus syntax).',
+    );
     expect(
       quad.blocked({ syntax: 'CATEGORICAL = u1-u4; MODEL: f BY u1-u4;' }, ctx({ data: null })),
     ).toBe('Import raw data first.');

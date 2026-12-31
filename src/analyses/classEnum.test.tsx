@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { summariseClassEnum, type ClassEnumRep } from '../engine/classEnum';
 import { DEFAULT_SETTINGS } from '../model/project';
 import { CLASS_ENUM_DEFAULTS, classEnumAnalysis as ce } from './classEnum';
+import { addClass, normalised, removeClass, withGrowthClasses } from './ClassPopulation';
 import { ANALYSIS_TYPES } from './registry';
 import type { AnalysisCtx } from './types';
 
@@ -43,10 +44,10 @@ describe('class enumeration Monte Carlo card', () => {
           disabled={false}
         />,
       );
-    expect(form('binary')).toContain('Item probabilities');
-    expect(form('binary')).not.toContain('Item variances');
-    expect(form('continuous')).toContain('Item means');
-    expect(form('continuous')).toContain('Item variances');
+    expect(form('binary')).toContain('each item’s probability of a 1 in each class');
+    expect(form('binary')).not.toContain('>Variance<');
+    expect(form('continuous')).toContain('each item’s mean in each class');
+    expect(form('continuous')).toContain('>Variance<');
     const growth = renderToStaticMarkup(
       <ce.Options
         options={{ ...CLASS_ENUM_DEFAULTS, model: 'growth', nonnegative: true }}
@@ -67,6 +68,43 @@ describe('class enumeration Monte Carlo card', () => {
         />,
       ),
     ).toContain('add up to 1');
+  });
+
+  it('edits the population as a grid of classes by items, and draws the classes’ profiles', () => {
+    const o = CLASS_ENUM_DEFAULTS;
+    const h = renderToStaticMarkup(
+      <ce.Options options={o} set={() => {}} ctx={bare} disabled={false} />,
+    );
+    // (Nylund et al.'s first population: 4 classes, 8 items; the share row and one input per item and class)
+    expect(h.match(/aria-label="Share of class \d"/g)).toHaveLength(4);
+    expect(h.match(/aria-label="Item \d, class \d"/g)).toHaveLength(32);
+    expect(h).toContain('aria-label="P(item = 1) of each class"');
+    expect(h.match(/<polyline/g)).toHaveLength(4);
+    const g = renderToStaticMarkup(
+      <ce.Options
+        options={withGrowthClasses({ ...o, model: 'growth' })}
+        set={() => {}}
+        ctx={bare}
+        disabled={false}
+      />,
+    );
+    expect(g).toContain('aria-label="mean trajectory of each class"');
+    expect(g).toContain('residual var., t = ');
+    expect(ce.blocked(withGrowthClasses({ ...o, model: 'growth' }), bare)).toBeNull();
+  });
+
+  it('adds and removes classes keeping the shares at 1', () => {
+    const o = CLASS_ENUM_DEFAULTS;
+    const more = addClass(o);
+    expect(more.shares).toHaveLength(o.shares.length + 1);
+    expect(more.shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    expect(more.items.every((row) => row.length === o.shares.length + 1)).toBe(true);
+    expect(ce.blocked(more, bare)).toBeNull();
+    const less = removeClass(o, 0);
+    expect(less.shares).toHaveLength(o.shares.length - 1);
+    expect(less.shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 2);
+    expect(less.items.every((row) => row.length === o.shares.length - 1)).toBe(true);
+    expect(normalised([1, 1, 2])).toEqual([0.25, 0.25, 0.5]);
   });
 
   it('shows Nylund et al.’s four tables, the true number of classes highlighted', () => {

@@ -7,6 +7,19 @@ import { c, Table } from '../components/results/Table';
 import { fmt } from '../format';
 import type { MixtureParam, MixtureResult } from '../rengine/mixture';
 import { buildMixture, MixtureSyntaxError } from './mixtureSyntax';
+import { MixtureDiagram } from './MixtureDiagram';
+import { MixtureGuidedForm } from './MixtureGuidedForm';
+import {
+  emptyGuided,
+  explainMixture,
+  guidedToSyntax,
+  mixtureDiagram,
+  NotGuided,
+  readGuided,
+  syntaxToGuided,
+  type GuidedMixture,
+} from './mixtureGuided';
+import type { Dataset } from '../engine/types';
 import { clampNum, columnsFingerprint, isObj, rawData } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
 
@@ -16,6 +29,10 @@ import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
  */
 export interface MixtureOptions {
   syntax: string;
+  /** guided: the form writes the syntax (analyses/mixtureGuided.ts); syntax: edited as Mplus syntax. Absent: the
+   *  form when it can show the syntax (an example's), else the syntax. */
+  mode?: 'guided' | 'syntax';
+  guided?: GuidedMixture;
   starts?: number;
   order?: Record<string, number[]>;
 }
@@ -68,47 +85,121 @@ function readOrder(s: string): Record<string, number[]> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** The number of categories of each column (an ordinal indicator's thresholds). */
+const levelsOf = (d: Dataset) => (col: string) => {
+  const k = d.names.indexOf(col);
+  return k < 0 ? 2 : new Set(Array.from(d.cols[k]).filter(Number.isFinite)).size;
+};
+
+/** What the form shows: the guided model (stored, or read from the syntax), or why the syntax cannot be guided. */
+export function guidedView(
+  o: MixtureOptions,
+  names: string[],
+): { g: GuidedMixture | null; why: string | null } {
+  if (o.mode === 'guided' && o.guided) return { g: o.guided, why: null };
+  if (!o.syntax.trim()) return { g: o.mode === 'syntax' ? null : emptyGuided(), why: null };
+  try {
+    return { g: syntaxToGuided(o.syntax, names).guided, why: null };
+  } catch (e) {
+    if (e instanceof NotGuided) return { g: null, why: e.message };
+    throw e;
+  }
+}
+
 function MixtureForm({ options: o, set, ctx, disabled }: OptionsProps<MixtureOptions>) {
-  const columns = rawData(ctx)?.names ?? [];
-  if (!columns.length) return <div className="empty-results">Import raw data first.</div>;
+  const data = rawData(ctx);
+  const columns = data?.names ?? [];
+  if (!data || !columns.length) return <div className="empty-results">Import raw data first.</div>;
+  const { g, why } = guidedView(o, columns);
+  const mode = o.mode ?? (g ? 'guided' : 'syntax');
+  const setGuided = (next: GuidedMixture) =>
+    set({ ...o, mode: 'guided', guided: next, syntax: guidedToSyntax(next, levelsOf(data)) });
   return (
     <fieldset className="card-options" disabled={disabled}>
-      <div className="field">
-        <label htmlFor="mix-syntax">Model (Mplus syntax)</label>
-        <textarea
-          id="mix-syntax"
-          className="input"
-          rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
-          spellCheck={false}
-          maxLength={40000}
-          value={o.syntax}
-          placeholder={EXAMPLE}
-          onChange={(e) => set({ ...o, syntax: e.target.value })}
-          style={{
-            fontFamily: 'var(--mono, monospace)',
-            fontSize: 12,
-            width: '100%',
-            resize: 'vertical',
-          }}
-        />
-        <div className="hint">
-          Mplus’s VARIABLE and ANALYSIS options (CLASSES, CATEGORICAL, NOMINAL, COUNT with (i) for
-          zero inflation, CENSORED with (a) or (b), KNOWNCLASS, FREQWEIGHT, MISSING,
-          PARAMETERIZATION = LOGIT, LOGLINEAR or PROBABILITY, STARTS) and its MODEL: %OVERALL% and
-          class-specific parts (%c#1%, %cg#1.c#2%, MODEL c1:), BY, ON, WITH, growth (i s | y1@0 y2@1
-          …), [means and thresholds], variances, @ fixed values, * starting values, (labels) for
-          equality, MODEL CONSTRAINT with linear expressions. Mplus’s defaults: intercepts, means
-          and thresholds differ between classes, variances, slopes and loadings do not, unless a
-          class-specific part mentions them. Variables are the data’s columns; a range y1-y4 runs in
-          column order. ALGORITHM = INTEGRATION (INTEGRATION = n, GAUSSHERMITE (n) or MONTECARLO
-          (n); Mplus’s default 15 rectangular points per dimension, adaptive): factors of
-          categorical, count or censored outcomes, c ON f, growth factors with variance; COUNT (nb)
-          for negative binomial counts; MODEL CONSTRAINT with NEW parameters and non-linear
-          expressions. TYPE = TWOLEVEL MIXTURE with CLUSTER, WITHIN, BETWEEN and %WITHIN% /
-          %BETWEEN% parts: cluster-level random intercepts (y, c#1), between-level factors and
-          latent class variables, random slopes with no variance (s | y ON x; s@0).
-        </div>
+      <div className="segmented" role="tablist" aria-label="How the model is written">
+        <button
+          role="tab"
+          aria-selected={mode === 'guided'}
+          className={mode === 'guided' ? 'on' : ''}
+          disabled={!g}
+          title={
+            g ? 'Build the model with the form' : `The form cannot show this model: it uses ${why}.`
+          }
+          onClick={() => g && setGuided(g)}
+        >
+          Guided
+        </button>
+        <button
+          role="tab"
+          aria-selected={mode === 'syntax'}
+          className={mode === 'syntax' ? 'on' : ''}
+          onClick={() => set({ ...o, mode: 'syntax' })}
+        >
+          Mplus syntax
+        </button>
       </div>
+      {mode === 'syntax' && why && (
+        <div className="hint">
+          Written as syntax: the guided form cannot show {why}. The diagram and the description
+          below say what the syntax specifies.
+        </div>
+      )}
+      {mode === 'guided' && g ? (
+        <>
+          <MixtureGuidedForm g={g} columns={columns} set={setGuided} />
+          <details className="generated-syntax">
+            <summary>The Mplus syntax the form writes</summary>
+            <pre className="code">{o.syntax || guidedToSyntax(g, levelsOf(data))}</pre>
+          </details>
+        </>
+      ) : (
+        <div className="field">
+          <label htmlFor="mix-syntax">Model (Mplus syntax)</label>
+          <textarea
+            id="mix-syntax"
+            className="input"
+            rows={Math.min(30, Math.max(8, o.syntax.split('\n').length + 1))}
+            spellCheck={false}
+            maxLength={40000}
+            value={o.syntax}
+            placeholder={EXAMPLE}
+            onChange={(e) => set({ ...o, mode: 'syntax', syntax: e.target.value })}
+            style={{
+              fontFamily: 'var(--mono, monospace)',
+              fontSize: 12,
+              width: '100%',
+              resize: 'vertical',
+            }}
+          />
+          <details>
+            <summary className="hint">What the syntax can contain</summary>
+            <div className="hint">
+              Mplus’s VARIABLE and ANALYSIS options (CLASSES, CATEGORICAL, NOMINAL, COUNT with (i)
+              for zero inflation, CENSORED with (a) or (b), KNOWNCLASS, FREQWEIGHT, MISSING,
+              PARAMETERIZATION = LOGIT, LOGLINEAR or PROBABILITY, STARTS) and its MODEL: %OVERALL%
+              and class-specific parts (%c#1%, %cg#1.c#2%, MODEL c1:), BY, ON, WITH, growth (i s |
+              y1@0 y2@1 …), [means and thresholds], variances, @ fixed values, * starting values,
+              (labels) for equality, MODEL CONSTRAINT with linear expressions. Mplus’s defaults:
+              intercepts, means and thresholds differ between classes, variances, slopes and
+              loadings do not, unless a class-specific part mentions them. Variables are the data’s
+              columns; a range y1-y4 runs in column order. ALGORITHM = INTEGRATION (INTEGRATION = n,
+              GAUSSHERMITE (n) or MONTECARLO (n); Mplus’s default 15 rectangular points per
+              dimension, adaptive): factors of categorical, count or censored outcomes, c ON f,
+              growth factors with variance; COUNT (nb) for negative binomial counts; MODEL
+              CONSTRAINT with NEW parameters and non-linear expressions. TYPE = TWOLEVEL MIXTURE
+              with CLUSTER, WITHIN, BETWEEN and %WITHIN% / %BETWEEN% parts: cluster-level random
+              intercepts (y, c#1), between-level factors and latent class variables, random slopes
+              with no variance (s | y ON x; s@0).
+            </div>
+          </details>
+        </div>
+      )}
+      {o.syntax.trim() && (
+        <div className="hint">
+          The diagram of the model and its description are on the <b>Model</b> tab.
+          <ModelError o={o} ctx={ctx} />
+        </div>
+      )}
       <div className="row2">
         <div className="field">
           <label htmlFor="mix-starts">Random starts</label>
@@ -151,6 +242,45 @@ function MixtureForm({ options: o, set, ctx, disabled }: OptionsProps<MixtureOpt
         with a published solution).
       </div>
     </fieldset>
+  );
+}
+
+/** The syntax's error, shown in the card (the Model tab draws the model only when it parses). */
+function ModelError({ o, ctx }: { o: MixtureOptions; ctx: AnalysisCtx }) {
+  try {
+    mixtureSpec(o, ctx);
+    return null;
+  } catch (e) {
+    if (e instanceof MixtureSyntaxError) return <div className="hint warn">{e.message}</div>;
+    throw e;
+  }
+}
+
+/** The model as a diagram and in words, read from the syntax (the form's or the user's): on the Model tab. */
+export function ModelPicture({ o, ctx }: { o: MixtureOptions; ctx: AnalysisCtx }) {
+  if (!o.syntax.trim()) return null;
+  let parsed;
+  try {
+    parsed = mixtureSpec(o, ctx);
+  } catch (e) {
+    if (e instanceof MixtureSyntaxError) return <div className="hint warn">{e.message}</div>;
+    throw e;
+  }
+  const d = mixtureDiagram(parsed);
+  return (
+    <div className="mix-picture">
+      <div className="mix-section-title">The model</div>
+      <MixtureDiagram nodes={d.nodes} edges={d.edges} />
+      <div className="hint">
+        Boxes: observed variables; circles: latent class variables; ellipses: factors. A dashed
+        arrow from a class variable points at what differs between its classes.
+      </div>
+      <ul className="mix-explain">
+        {explainMixture(parsed).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -281,7 +411,7 @@ function MixtureView({ r }: { r: MixtureResult }) {
 export const mixtureAnalysis: AnalysisType<MixtureOptions, MixtureResult> = {
   id: 'mixture',
   title: 'Mixture model',
-  sub: 'mixture regression, latent classes and transitions, factor and growth mixtures (Mplus syntax)',
+  sub: 'latent class and profile analysis, mixture regression, latent transitions, factor and growth mixtures',
   group: 'Measurement',
   defaults: () => ({ syntax: '' }),
   parseOptions: (raw) => {
@@ -289,6 +419,9 @@ export const mixtureAnalysis: AnalysisType<MixtureOptions, MixtureResult> = {
     const o: MixtureOptions = {
       syntax: typeof raw.syntax === 'string' ? raw.syntax.slice(0, 40000) : '',
     };
+    if (raw.mode === 'guided' || raw.mode === 'syntax') o.mode = raw.mode;
+    const g = readGuided(raw.guided);
+    if (g) o.guided = g;
     if (raw.starts !== undefined) o.starts = clampNum(raw.starts, 0, 500, 20, true);
     if (isObj(raw.order)) {
       const ord: Record<string, number[]> = {};
@@ -300,10 +433,19 @@ export const mixtureAnalysis: AnalysisType<MixtureOptions, MixtureResult> = {
     return o;
   },
   Options: MixtureForm,
+  ModelView: ({ options, ctx }) => <ModelPicture o={options} ctx={ctx} />,
   View: ({ result }) => <MixtureView r={result} />,
   blocked: (o, ctx) => {
     if (!rawData(ctx)) return 'Import raw data first.';
-    if (!o.syntax.trim()) return 'Write the model (Mplus syntax).';
+    if (!o.syntax.trim())
+      return 'Build the model: choose its indicators (or write it as Mplus syntax).';
+    if (
+      o.mode === 'guided' &&
+      o.guided &&
+      !o.guided.indicators.length &&
+      !o.guided.regressions.length
+    )
+      return 'Choose the indicators the latent classes are defined by.';
     try {
       mixtureSpec(o, ctx);
       return null;

@@ -14,7 +14,6 @@ import {
   TEST_LABEL,
   trueClasses,
   type ClassEnumDesign,
-  type GrowthClass,
   CLASS_ENUM_DEFAULTS,
   type ClassEnumSummary,
 } from '../engine/classEnum';
@@ -22,6 +21,7 @@ import { classEnumScriptR, runClassEnum } from '../rengine/classEnum';
 import { fingerprint } from './codec';
 import { Choice, Hint, NumField } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { GrowthPopulation, ItemPopulation, withGrowthClasses } from './ClassPopulation';
 
 export type ClassEnumOptions = ClassEnumDesign;
 export { CLASS_ENUM_DEFAULTS, NYLUND_8_ITEMS } from '../engine/classEnum';
@@ -31,29 +31,11 @@ export interface ClassEnumResult {
   summaries: ClassEnumSummary[];
 }
 
-/** The item rows as text: one line per item, its value in each class. */
-const itemsText = (items: number[][]) => items.map((r) => r.join(' ')).join('\n');
-const parseRows = (text: string) =>
-  text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => l.split(/[\s,;]+/).map(Number));
 const parseList = (text: string) =>
   text
     .split(/[\s,;]+/)
     .filter(Boolean)
     .map(Number);
-
-/** Growth classes as text: one line per class, intercept and slope means, Var(i) Cov(i, s) Var(s), residual variances. */
-const growthText = (g: GrowthClass[]) =>
-  g.map((c) => [...c.alpha, ...c.psi, ...c.theta].join(' ')).join('\n');
-const parseGrowth = (text: string): GrowthClass[] =>
-  parseRows(text).map((r) => ({
-    alpha: [r[0], r[1]],
-    psi: [r[2], r[3], r[4]],
-    theta: r.slice(5),
-  }));
 
 const ACROSS = [
   ['invariant', 'Equal across classes'],
@@ -71,7 +53,9 @@ function ClassEnumForm({ options: o, set, disabled }: OptionsProps<ClassEnumOpti
       <Choice
         label="Model"
         value={o.model}
-        onChange={(model) => set({ ...o, model })}
+        onChange={(model) =>
+          set(model === 'growth' ? withGrowthClasses({ ...o, model }) : { ...o, model })
+        }
         options={[
           ['lca', 'Latent classes'],
           ['growth', 'Growth mixture'],
@@ -89,63 +73,9 @@ function ClassEnumForm({ options: o, set, disabled }: OptionsProps<ClassEnumOpti
           ]}
         />
       )}
-      <div className="field">
-        <label htmlFor="ce-shares">Class shares</label>
-        <input
-          id="ce-shares"
-          className="input"
-          defaultValue={o.shares.join(' ')}
-          onBlur={(e) => set({ ...o, shares: parseList(e.target.value) })}
-        />
-      </div>
-      {o.model !== 'growth' && (
-        <div className="field">
-          <label htmlFor="ce-items">
-            {o.model === 'factor'
-              ? 'Item probabilities at a factor score of 0 (one line per item, one value per class)'
-              : o.scale === 'binary'
-                ? 'Item probabilities (one line per item, one value per class)'
-                : 'Item means (one line per item, one value per class)'}
-          </label>
-          <textarea
-            id="ce-items"
-            className="input"
-            rows={Math.min(12, o.items.length + 1)}
-            defaultValue={itemsText(o.items)}
-            onBlur={(e) => {
-              const items = parseRows(e.target.value);
-              set({
-                ...o,
-                items,
-                variances: items.map((_, j) => o.variances[j] ?? 1),
-                loadings: items.map((_, j) => o.loadings[j] ?? 1),
-              });
-            }}
-          />
-        </div>
-      )}
-      {o.model === 'lca' && o.scale === 'continuous' && (
-        <div className="field">
-          <label htmlFor="ce-var">Item variances (the same in every class)</label>
-          <input
-            id="ce-var"
-            className="input"
-            defaultValue={o.variances.join(' ')}
-            onBlur={(e) => set({ ...o, variances: parseList(e.target.value) })}
-          />
-        </div>
-      )}
+      {o.model !== 'growth' && <ItemPopulation o={o} set={set} />}
       {o.model === 'factor' && (
         <div className="row2">
-          <div className="field">
-            <label htmlFor="ce-load">Loadings (logit metric, the same in every class)</label>
-            <input
-              id="ce-load"
-              className="input"
-              defaultValue={o.loadings.join(' ')}
-              onBlur={(e) => set({ ...o, loadings: parseList(e.target.value) })}
-            />
-          </div>
           <NumField
             id="ce-fv"
             label="Factor variance"
@@ -164,22 +94,18 @@ function ClassEnumForm({ options: o, set, disabled }: OptionsProps<ClassEnumOpti
               id="ce-times"
               className="input"
               defaultValue={o.times.join(' ')}
-              onBlur={(e) => set({ ...o, times: parseList(e.target.value) })}
+              onBlur={(e) => {
+                const times = parseList(e.target.value);
+                // (each class keeps a residual variance per time: the last one repeated for new times)
+                const growth = o.growth.map((g) => ({
+                  ...g,
+                  theta: times.map((_, i) => g.theta[i] ?? g.theta[g.theta.length - 1] ?? 1),
+                }));
+                set({ ...o, times, growth });
+              }}
             />
           </div>
-          <div className="field">
-            <label htmlFor="ce-growth">
-              Classes (one line each: intercept and slope means, Var(i), Cov(i, s), Var(s), residual
-              variance at each time)
-            </label>
-            <textarea
-              id="ce-growth"
-              className="input"
-              rows={Math.min(8, o.growth.length + 1)}
-              defaultValue={growthText(o.growth)}
-              onBlur={(e) => set({ ...o, growth: parseGrowth(e.target.value) })}
-            />
-          </div>
+          <GrowthPopulation o={o} set={set} />
           <div className="row2">
             <NumField
               id="ce-skew"

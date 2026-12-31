@@ -61,7 +61,7 @@ describe('the card’s options', () => {
     expect(DESKTOP_ONLY.has('rstan')).toBe(true);
     useCompute.setState({ backend: 'browser' } as never);
     expect(dsemAnalysis.blocked({ syntax: '', chains: 2, warmup: 1000, draws: 1000 }, ctx)).toMatch(
-      /Write the model/,
+      /Build the model: choose its outcomes/,
     );
     expect(
       dsemAnalysis.blocked({ syntax: twoLevel, chains: 2, warmup: 1000, draws: 1000 }, ctx),
@@ -242,5 +242,22 @@ describe('the view', () => {
     expect(html({ ...r, notes: ['CHAINS = 4 is not used: x.'] })).toContain(
       'CHAINS = 4 is not used: x.',
     );
+  });
+});
+
+describe('the model on the Model tab', () => {
+  it('draws the model level by level and describes it; the card points there', () => {
+    const o = { syntax: twoLevel, chains: 2, warmup: 500, draws: 500 };
+    const View = dsemAnalysis.ModelView!;
+    const h = renderToStaticMarkup(<View options={o} ctx={ctx} />);
+    expect(h).toContain('aria-label="Within level diagram"');
+    expect(h).toContain('aria-label="Between level diagram"');
+    expect(h).toContain('y (t−1)');
+    expect(h).toContain('Within level: y on y (t−1) (random slope s) and x (random slope sx)');
+    const card = renderToStaticMarkup(
+      <dsemAnalysis.Options options={o} set={() => {}} ctx={ctx} disabled={false} />,
+    );
+    expect(card).toContain('<b>Model</b> tab');
+    expect(card).not.toContain('path-diagram');
   });
 });

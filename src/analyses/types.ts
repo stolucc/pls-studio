@@ -103,6 +103,11 @@ export interface AnalysisType<O = any, R = any> {
    * (a function: only with these options, e.g. when the source is the construct scores).
    */
   fitsModel?: boolean | ((o: O) => boolean);
+  /**
+   * The card's own model (a model it defines itself, not the canvas's), drawn on the Model tab when the canvas has no
+   * model: a diagram and a description; null when the options do not define one yet.
+   */
+  ModelView?: ComponentType<{ options: O; ctx: AnalysisCtx }>;
   /** Why the analysis cannot run with these options and inputs; null when it can. */
   blocked: (o: O, ctx: AnalysisCtx) => string | null;
   /** Fingerprint of the inputs it reads (null when they are not available). */

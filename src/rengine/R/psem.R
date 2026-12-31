@@ -176,6 +176,29 @@ ps_psem <- function(req_json, export = FALSE) {
     "# (a saturated diagram implies no claims: dSep returns an empty table, and C is 0 on 0 df with no p)",
     "ps <- if (NROW(dsep)) dsep$P.Value else numeric(0); if (any(ps == 0)) ps <- ps + 1e-20",
     "fisher <- c(C = if (length(ps)) -2 * sum(log(ps)) else 0, df = 2 * length(ps)); fisher[\"p\"] <- if (length(ps)) 1 - pchisq(fisher[[\"C\"]], fisher[[\"df\"]]) else NA",
+    "# Shipley & Douma's (2020) log-likelihood chi-squared: -2 x (the equations' log-likelihoods minus those of the",
+    "# equations with each claim's missing path added), on the difference in parameters (as LLchisq(model), unrounded;",
+    "# negative, as when an equation did not converge, it is not reported, as by piecewiseSEM). It compares models with",
+    "# different fixed effects, so it needs maximum-likelihood fits: with REML fits (lmer, lme and gls by default)",
+    "# the likelihoods are not comparable and it is not reported (piecewiseSEM computes it and finds it negative).",
+    "reml <- any(sapply(piecewiseSEM:::removeData(model, formulas = 1), function(m)",
+    "  (inherits(m, \"merMod\") && lme4::isREML(m)) || (inherits(m, c(\"lme\", \"gls\")) && identical(m$method, \"REML\"))))",
+    "llchisq <- if (reml) c(Chisq = NA, df = NA, p = NA) else tryCatch(quiet(local({",
+    "  b <- basisSet(model)",
+    "  if (!length(b)) return(c(Chisq = 0, df = 0, p = NA))",
+    "  fits <- piecewiseSEM:::removeData(model, formulas = 1)",
+    "  sat <- piecewiseSEM:::getSatModels(b, fits, model$data)",
+    "  x <- -2 * sum(sapply(fits, logLik) - sapply(sat, logLik))",
+    "  df <- sum(sapply(sat, function(m) attr(logLik(m), \"df\"))) - sum(sapply(fits, function(m) attr(logLik(m), \"df\")))",
+    "  if (x < 0) {",
+    "    warning(\"The log-likelihood chi-squared is negative (check that every equation converged): not reported.\")",
+    "    return(c(Chisq = NA, df = df, p = NA))",
+    "  }",
+    "  c(Chisq = x, df = df, p = 1 - pchisq(x, df))",
+    "})), error = function(e) {",
+    "  warning(paste(\"The log-likelihood chi-squared could not be computed:\", conditionMessage(e)))",
+    "  c(Chisq = NA, df = NA, p = NA)",
+    "})",
     "# AIC and AICc of the model: the sum over its equations (as summary(model)$AIC, unrounded); K parameters, n cases",
     "ic <- c(AIC = sum(sapply(eqs, AIC)), AICc = sum(sapply(eqs, MuMIn::AICc)), K = sum(sapply(eqs, function(m) attr(logLik(m), \"df\"))), n = min(sapply(eqs, nobs)))",
     sprintf(
@@ -196,7 +219,7 @@ ps_psem <- function(req_json, export = FALSE) {
       c("piecewiseSEM", if (!is.null(sp)) c("nlme", "ape") else if (!is.null(g)) (if (mixed == "nlme") c("nlme", if (glmer_too) "lme4") else "lme4")),
       inputs,
       body,
-      c("dsep", "fisher", "ic", "coefficients", "r2")
+      c("dsep", "fisher", "llchisq", "ic", "coefficients", "r2")
     ))
   }
   env <- ps_run(body, inputs)
@@ -253,6 +276,7 @@ ps_psem <- function(req_json, export = FALSE) {
     fisherC = unname(env$fisher[["C"]]),
     df = unname(env$fisher[["df"]]),
     p = if (length(claims)) unname(env$fisher[["p"]]) else NULL,
+    chisq = if (length(claims)) list(stat = unname(env$llchisq[["Chisq"]]), df = unname(env$llchisq[["df"]]), p = unname(env$llchisq[["p"]]), reml = env$reml) else NULL,
     aic = unname(env$ic[["AIC"]]),
     aicc = unname(env$ic[["AICc"]]),
     k = unname(env$ic[["K"]]),

@@ -2762,6 +2762,38 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:cbsem:tech4': {
+    verified: [
+      {
+        citation:
+          'Geiser (2013), Data analysis with Mplus, companion materials, chapter 3, 2_cfa_3_factors.out (Mplus 6.1): the three-factor CFA of the six KFT subtests (KFT.dat, listwise N = 455), ML: χ² 7.093 on 6 df and the TECH4 latent covariances (10.424; 5.247, 4.659; 11.088, 7.123, 14.953), correlations (.753, .888, .853) and means (0). Two covariances are .001 from lavaan’s optimum (5.2463, 7.1221), Mplus’s looser convergence. The factors are exogenous, so this checks the TECH4 table, not the implied moments of endogenous factors.',
+        test: 'src/rengine/geiser2013.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:inequality': {
+    verified: [
+      {
+        citation:
+          'Rindskopf (1983), Psychometrika 48(1), 73–83, hypothetical correlation matrices with N = 101, maximum likelihood with N − 1. Table 2 (two factors, error variances at least .49, .64, .49 and .25): unconstrained the exact fit (loadings .8 / .6 / .7 / .9, error variances .36 / .64 / .51 / .19); constrained every bound binds, the loadings .730 / .621 / .720 / .868, the factor correlation .535 and χ² = .755 on 1 df as printed. The table prints the third fixed part as .714 (√.51) where the text and the printed estimates need .49 (√.49 = .700), a slip. Table 3 (one factor, e1 ≥ e2 ≥ e3, unconstrained in the opposite order): with non-negative variances, as Rindskopf’s squared coefficients imply, the three error variances equal (.760²), the loadings .665 / .651 / .632 and χ² = .422 on 0 df as printed; without them the ordering lets lavaan’s constrained optimiser run off (a negative error variance), which the card reports (added 2026-12-31)',
+        test: 'src/rengine/rindskopf1983.webr.test.ts',
+      },
+      {
+        citation:
+          'Dillon, Kumar & Mulani (1987), Psychological Bulletin 101(1), 126–135, Tables 1–2: Fishbein & Ajzen’s five attitude measures (N = 62), two factors with their correlation fixed at .50. Unconstrained the semantic differential’s error variance is −.248; held non-negative it binds at 0 with χ²(5) = 17.58, GFI .912, AGFI .737, loadings .726, .908, .777, .842, .777 and unique coefficients .600, .517, .373, .517 as printed; fixed at 0, χ²(6) = 17.58 and AGFI .781. Table 2 prints the second loading as .902, where the optimum is .908 (LISREL stopped short on a flat likelihood; χ² 17.577 against 17.584).',
+        test: 'src/rengine/rindskopf1983.webr.test.ts',
+      },
+    ],
+  },
+  'psem:poisson': {
+    verified: [
+      {
+        citation:
+          'Lefcheck, Structural Equation Modeling in R for Ecology and Evolution (online book), chapter 3, section 3.7: two Poisson regressions (y1, y2 on x1), a linear regression of y3 on both, and a correlated error of the counts, on data the book simulates in R (set.seed(87), n 50). The card reproduces the printed summary(): the claim y3 ⫫ x1 (critical value −0.7187, P .476), Fisher’s C 1.485 on 2 df (P .476), the log-likelihood χ² 0.558 on 1 df (P .455), the AIC 609.236, the four coefficients with their SEs, critical values, P and latent-linear standardised values to four decimals, the correlated error .3155 (P .0136) and the Nagelkerke R² .01 / .00 (y3 .08). The log-likelihood χ² (Shipley & Douma 2020) was added to the card for this check (added 2026-12-30)',
+        test: 'src/rengine/lefcheckBook.webr.test.ts',
+      },
+    ],
+  },
   'psem:binomial': {
     verified: [
       {
@@ -3058,6 +3090,15 @@ export const VERIFIED: Record<string, Tick> = {
         citation:
           'Anscombe (1973), all four datasets: the scatterplot’s least-squares line y = 3 + 0.5x and r = 0.816, to 3 significant digits (added 2026-12-28)',
         test: 'src/rengine/anscombe.webr.test.ts',
+      },
+    ],
+  },
+  'match:nnmatch': {
+    verified: [
+      {
+        citation:
+          'Stata Treatment-Effects Reference Manual (Release 14), teffects nnmatch, examples 1–4 on cattaneo3 (N = 4,642): ATE −240.3306 (28.43006) with 1 to 139 matches (Mahalanobis on mage, prenatal1, mmarried, fbaby; the same with exact matching on the binaries and Euclidean on mage), −223.8389 (26.19973) with at most 25 matches (exact cells, Mahalanobis on mage and fage, bias-adjusted on both) and −241.5264 (24.39661) with 11 to 1,310 matches (exact matching only), all to the printed digits, also from the exported script; ATT and ATC equal the Matching package’s. Imbens (2015), Table 15: full-sample matching on the experimental Lalonde data, ATE 2.21 (his conditional SE .82; the card’s population SE .83).',
+        test: 'src/rengine/nnmatch.webr.test.ts',
       },
     ],
   },

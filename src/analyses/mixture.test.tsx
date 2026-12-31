@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../model/project';
 import type { MixtureResult } from '../rengine/mixture';
-import { blockOf, mixtureAnalysis as mix, mixtureSpec } from './mixture';
+import { blockOf, mixtureAnalysis as mix, mixtureSpec, type MixtureOptions } from './mixture';
 import { buildMixture } from './mixtureSyntax';
+import { emptyGuided } from './mixtureGuided';
 import type { AnalysisCtx } from './types';
 
 const n = 40;
@@ -44,7 +45,12 @@ describe('mixture model card: options', () => {
   });
 
   it('says why it cannot run', () => {
-    expect(mix.blocked({ syntax: '' }, ctx())).toBe('Write the model (Mplus syntax).');
+    expect(mix.blocked({ syntax: '' }, ctx())).toBe(
+      'Build the model: choose its indicators (or write it as Mplus syntax).',
+    );
+    expect(
+      mix.blocked({ syntax: 'CLASSES = c (2);', mode: 'guided', guided: emptyGuided() }, ctx()),
+    ).toBe('Choose the indicators the latent classes are defined by.');
     expect(mix.blocked({ syntax: 'MODEL: %OVERALL% y ON x1;' }, ctx())).toContain('CLASSES');
     expect(mix.blocked({ syntax: 'CLASSES = c (2); MODEL: %OVERALL% y ON zz;' }, ctx())).toContain(
       'zz is not a column',
@@ -291,5 +297,63 @@ describe('mixture model card: numerical integration and two-level models', () =>
       [0, 0, 0],
       [1, 0, 0],
     ]);
+  });
+});
+
+describe('mixture model card: the guided form, the diagram and the description', () => {
+  const render = (o: MixtureOptions) =>
+    renderToStaticMarkup(<mix.Options options={o} set={() => {}} ctx={ctx()} disabled={false} />);
+
+  const picture = (o: MixtureOptions) =>
+    renderToStaticMarkup(<>{mix.ModelView && <mix.ModelView options={o} ctx={ctx()} />}</>);
+
+  it('opens a model the form can show in the form; its diagram and description are for the Model tab', () => {
+    const o = {
+      syntax:
+        'CLASSES = c (2);\nUSEVARIABLES = u1 u2 u3 x1;\nCATEGORICAL = u1-u3;\nMODEL:\n%OVERALL%\nc ON x1;',
+    };
+    const h = render(o);
+    expect(h).toMatch(/aria-selected="true"[^>]*>Guided/);
+    for (const t of [
+      'Latent class variables',
+      'Indicators',
+      'Class membership predicted by',
+      'Regressions within classes',
+    ])
+      expect(h).toContain(t);
+    expect(h).toContain('are on the <b>Model</b> tab');
+    expect(h).not.toContain('mixture-diagram');
+    const p = picture(o);
+    expect(p).toContain('class="mixture-diagram"');
+    expect(p).toContain('Class membership of c predicted by x1');
+  });
+
+  it('keeps a model the form cannot show as syntax, saying why, and still draws and describes it', () => {
+    // a factor whose variance is fixed: beyond the form's knobs
+    const o = { syntax: 'CLASSES = c (2);\nMODEL:\n%OVERALL%\nf BY y x1 x2;\nf@1;\n%c#1%\n[f];' };
+    const h = render(o);
+    expect(h).toMatch(/aria-selected="true"[^>]*>Mplus syntax/);
+    expect(h).toContain('the guided form cannot show');
+    expect(h).toContain('<textarea');
+    const p = picture(o);
+    expect(p).toContain('Factor f, measured by y, x1 and x2');
+    expect(p).toContain('<ellipse');
+  });
+
+  it('shows a syntax error in the card', () => {
+    expect(render({ syntax: 'CLASSES = c (2); MODEL: %OVERALL% y ON zz;' })).toContain(
+      'zz is not a column',
+    );
+  });
+
+  it('reads the guided model from files', () => {
+    const g = {
+      ...emptyGuided(),
+      indicators: [{ column: 'u1', scale: 'categorical' as const, by: 'c' }],
+    };
+    const o = mix.parseOptions({ syntax: 'x', mode: 'guided', guided: g, junk: 1 });
+    expect(o?.mode).toBe('guided');
+    expect(o?.guided?.indicators).toEqual(g.indicators);
+    expect(mix.parseOptions({ syntax: 'x', guided: { classes: 'no' } })?.guided).toBeUndefined();
   });
 });
