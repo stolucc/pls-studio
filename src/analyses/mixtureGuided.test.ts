@@ -13,6 +13,7 @@ import {
   guidedToSyntax,
   mixtureDiagram,
   NotGuided,
+  readGuided,
   syntaxToGuided,
   type GuidedMixture,
 } from './mixtureGuided';
@@ -75,6 +76,8 @@ describe('guided mixture form: the Mplus examples read and written back', () => 
         'mplus-ex7.1',
         'mplus-ex7.14',
         'mplus-ex7.21',
+        'mplus-ex7.17',
+        'mplus-ex8.7',
       ])
         expect(shown, id).toContain(id);
     },
@@ -162,9 +165,65 @@ describe('guided mixture form: written syntax', () => {
     expect(syntaxToGuided(s, data.names).guided).toEqual(g);
   });
 
+  it('a growth mixture and a factor mixture, with what differs between classes', () => {
+    const growth: GuidedMixture = {
+      ...emptyGuided(),
+      // the form lists indicators in the data's column order
+      indicators: ['u1', 'y1', 'y2'].map((column) => ({
+        column,
+        scale: 'continuous' as const,
+        by: 'c',
+      })),
+      latents: [
+        {
+          kind: 'growth',
+          names: ['i', 's'],
+          indicators: ['y1', 'y2', 'u1'],
+          times: [0, 1, 3],
+          by: 'c',
+          varianceVaries: true,
+        },
+      ],
+    };
+    const s1 = guidedToSyntax(growth);
+    expect(s1).toContain('i s | y1@0 y2@1 u1@3;');
+    expect(s1).toMatch(/%c#1%\ni s;/);
+    expect(syntaxToGuided(s1, data.names).guided).toEqual(growth);
+    const p1 = buildMixture(s1, data, { seed: 1 });
+    expect(
+      p1.spec.report.filter((r) => r.lhs === 'i' && r.op === '~~' && r.rhs === 'i' && !r.fixed),
+    ).toHaveLength(2);
+    const factor: GuidedMixture = {
+      ...emptyGuided(),
+      indicators: [
+        { column: 'u1', scale: 'categorical', by: 'c' },
+        { column: 'y1', scale: 'continuous', by: 'c' },
+        { column: 'y2', scale: 'continuous', by: 'c', interceptVaries: true },
+      ],
+      latents: [
+        {
+          kind: 'factor',
+          names: ['f'],
+          indicators: ['y1', 'y2', 'u1'],
+          by: 'c',
+          loadingsVary: true,
+        },
+      ],
+    };
+    const s2 = guidedToSyntax(factor);
+    expect(s2).toContain('f BY y1 y2 u1;');
+    expect(s2).toMatch(/%c#1%\n\[y2\];\nf BY y1 y2 u1;/);
+    expect(syntaxToGuided(s2, data.names).guided).toEqual(factor);
+    // read from a project file, and back
+    expect(readGuided(JSON.parse(JSON.stringify(factor)))).toEqual(factor);
+  });
+
   it('says what the form cannot show', () => {
     const not = (s: string) => () => syntaxToGuided(s, data.names);
-    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2;')).toThrow(NotGuided);
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2; f@0;')).toThrow(NotGuided);
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% f1 BY y1 y2; f2 BY u1 u2; f2 ON f1;')).toThrow(
+      NotGuided,
+    );
     expect(not('CLASSES = c (2); ALGORITHM = INTEGRATION;')).toThrow(/ALGORITHM/);
     expect(not('CLASSES = c (2); KNOWNCLASS = c (x = 0 x = 1 x = 2);')).toThrow(/KNOWNCLASS/);
     expect(not('CLASSES = c (2); MODEL: MODEL CONSTRAINT: new(a);')).toThrow(/CONSTRAINT/);

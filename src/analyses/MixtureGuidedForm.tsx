@@ -8,6 +8,7 @@ import { OrderedPicker } from '../components/OrderedPicker';
 import {
   SCALES,
   type GuidedIndicator,
+  type GuidedLatent,
   type GuidedMixture,
   type IndicatorScale,
 } from './mixtureGuided';
@@ -91,6 +92,36 @@ export function MixtureGuidedForm({
       regressions: g.regressions.map((r) => (r.by === name ? { ...r, by: first, varying: [] } : r)),
       associations: g.associations.filter((a) => a.from !== name && a.to !== name),
     });
+  };
+  // Factors: their indicators join the indicator table (continuous unless chosen otherwise there).
+  const setLatents = (latents: GuidedLatent[]) => {
+    const want = latents.flatMap((l) => l.indicators.map((c) => [c, l.by] as const));
+    const indicators = [...g.indicators];
+    for (const [c, by] of want)
+      if (!indicators.some((i) => i.column === c))
+        indicators.push({ column: c, scale: 'continuous', by });
+    set({ ...g, latents: latents.length ? latents : undefined, indicators });
+  };
+  const addLatent = (kind: GuidedLatent['kind']) => {
+    const taken = new Set([
+      ...(g.latents ?? []).flatMap((l) => l.names),
+      ...classNames,
+      ...columns.map((c) => c.toLowerCase()),
+    ]);
+    const fresh = (base: string) => {
+      for (let i = 0; ; i++) if (!taken.has(`${base}${i || ''}`)) return `${base}${i || ''}`;
+    };
+    const names = kind === 'factor' ? [fresh('f')] : [fresh('i'), fresh('s')];
+    setLatents([
+      ...(g.latents ?? []),
+      {
+        kind,
+        names,
+        indicators: [],
+        by: classNames[0],
+        ...(kind === 'growth' ? { times: [] } : {}),
+      },
+    ]);
   };
   const nextName = () => {
     for (let i = 1; ; i++) if (!classNames.includes(`c${i}`)) return `c${i}`;
@@ -225,6 +256,30 @@ export function MixtureGuidedForm({
       </Section>
 
       <Section
+        title="Factors and growth within classes"
+        hint="Continuous latent variables: a factor measured by indicators (factor mixture), or growth factors of repeated measures with their time scores (growth mixture). Their means differ between classes (fixed at 0 in the last class for a factor); their indicators’ intercepts are equal unless chosen in the indicator table."
+      >
+        {(g.latents ?? []).map((l, k) => (
+          <LatentRow
+            key={k}
+            l={l}
+            classNames={classNames}
+            columns={free}
+            set={(next) => setLatents((g.latents ?? []).map((x, i) => (i === k ? next : x)))}
+            remove={() => setLatents((g.latents ?? []).filter((_, i) => i !== k))}
+          />
+        ))}
+        <div className="mix-row">
+          <button className="btn sm" onClick={() => addLatent('factor')}>
+            + Factor
+          </button>
+          <button className="btn sm" onClick={() => addLatent('growth')}>
+            + Growth factors
+          </button>
+        </div>
+      </Section>
+
+      <Section
         title="Indicators"
         hint="The observed variables the classes are defined by, with their scale. Means and thresholds differ between classes; a continuous indicator’s variance is equal in all classes unless chosen here (Mplus’s defaults)."
       >
@@ -268,7 +323,24 @@ export function MixtureGuidedForm({
                 const canFix = ind.scale === 'continuous' || ind.scale === 'categorical';
                 return (
                   <tr key={ind.column}>
-                    <td>{ind.column}</td>
+                    <td>
+                      {ind.column}
+                      {(g.latents ?? []).some((l) => l.indicators.includes(ind.column)) && (
+                        <label
+                          className="check"
+                          title="The intercept of this indicator of a factor differs between classes"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={!!ind.interceptVaries}
+                            onChange={(e) =>
+                              setIndicator(k, { interceptVaries: e.target.checked || undefined })
+                            }
+                          />
+                          <span>intercept differs</span>
+                        </label>
+                      )}
+                    </td>
                     <td>
                       <select
                         className="select"
@@ -686,5 +758,119 @@ function WithinAdder({
         </option>
       ))}
     </select>
+  );
+}
+
+/** One factor or set of growth factors: its names, indicators (with time scores for growth), what differs by class. */
+function LatentRow({
+  l,
+  classNames,
+  columns,
+  set,
+  remove,
+}: {
+  l: GuidedLatent;
+  classNames: string[];
+  columns: string[];
+  set: (l: GuidedLatent) => void;
+  remove: () => void;
+}) {
+  const growth = l.kind === 'growth';
+  return (
+    <div className="mix-reg">
+      <div className="mix-row">
+        <span className="mix-section-title">{growth ? 'Growth factors' : 'Factor'}</span>
+        <input
+          className="input"
+          aria-label={growth ? 'Names of the growth factors' : 'Name of the factor'}
+          style={{ width: growth ? 90 : 60 }}
+          defaultValue={l.names.join(' ')}
+          onBlur={(e) => {
+            const ns = e.target.value
+              .trim()
+              .toLowerCase()
+              .split(/\s+/)
+              .filter((x) => /^[a-z_]\w{0,7}$/.test(x));
+            const ok = growth ? ns.length === 2 || ns.length === 3 : ns.length === 1;
+            if (ok) set({ ...l, names: ns });
+            else e.target.value = l.names.join(' ');
+          }}
+          title={growth ? 'Intercept and slope (i s), or with a quadratic term (i s q)' : undefined}
+        />
+        {classNames.length > 1 && (
+          <select
+            className="select"
+            aria-label="Latent class variable its parameters differ by"
+            value={l.by}
+            onChange={(e) => set({ ...l, by: e.target.value })}
+          >
+            {classNames.map((n) => (
+              <option key={n} value={n}>
+                differs by {n}
+              </option>
+            ))}
+          </select>
+        )}
+        <button className="btn sm ghost" onClick={remove}>
+          Remove
+        </button>
+      </div>
+      <OrderedPicker
+        label={growth ? 'Repeated measures, in time order' : 'Indicators'}
+        columns={columns}
+        value={l.indicators}
+        onChange={(indicators) =>
+          set({
+            ...l,
+            indicators,
+            ...(growth ? { times: indicators.map((_, t) => l.times?.[t] ?? t) } : {}),
+          })
+        }
+      />
+      {growth && l.indicators.length > 0 && (
+        <div className="field">
+          <label>Time scores</label>
+          <input
+            className="input"
+            aria-label="Time scores of the repeated measures"
+            defaultValue={(l.times ?? []).join(' ')}
+            key={l.indicators.join(' ')}
+            onBlur={(e) => {
+              const t = e.target.value
+                .split(/[\s,]+/)
+                .filter(Boolean)
+                .map(Number);
+              if (t.length === l.indicators.length && t.every(Number.isFinite))
+                set({ ...l, times: t });
+              else e.target.value = (l.times ?? []).join(' ');
+            }}
+          />
+          <div className="hint">
+            One per measure (Mplus: y1@0 y2@1 …); the slope’s unit is one time unit.
+          </div>
+        </div>
+      )}
+      <div className="mix-row">
+        <span className="muted">Differ between classes, besides the means:</span>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!l.varianceVaries}
+            onChange={(e) => set({ ...l, varianceVaries: e.target.checked || undefined })}
+          />
+          <span>{growth ? 'variances' : 'variance'}</span>
+        </label>
+        {!growth && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!l.loadingsVary}
+              onChange={(e) => set({ ...l, loadingsVary: e.target.checked || undefined })}
+            />
+            <span>loadings</span>
+          </label>
+        )}
+      </div>
+    </div>
   );
 }

@@ -33,6 +33,8 @@ export const SCALES: { id: IndicatorScale; label: string; hint: string }[] = [
  * varianceBy: the latent class variable whose classes a continuous indicator's residual variance differs between
  * (absent: equal in all classes, Mplus's default).
  * fixed: per class of `by`, the mean (continuous) or the threshold (binary) fixed at a value; null: estimated.
+ * interceptVaries: an indicator of a factor or growth factors, whose intercept is equal in all classes unless chosen
+ * (the factor's mean carries the class difference, Mplus's default).
  */
 export interface GuidedIndicator {
   column: string;
@@ -40,6 +42,7 @@ export interface GuidedIndicator {
   by: string;
   varianceBy?: string;
   fixed?: (number | null)[];
+  interceptVaries?: boolean;
 }
 /** An outcome regressed on predictors within the classes; varying: the predictors whose slopes differ between the classes of `by`. */
 export interface GuidedRegression {
@@ -48,12 +51,31 @@ export interface GuidedRegression {
   by: string;
   varying: string[];
 }
+/**
+ * A continuous latent variable within the classes: a factor measured by indicators, or growth factors (intercept,
+ * slope, quadratic) of repeated measures with their time scores. by: the latent class variable whose classes its
+ * means differ between (Mplus's default; fixed at 0 in the last class for a factor). varianceVaries: its variance
+ * (growth: the growth factors' variances) differs between classes; loadingsVary: a factor's loadings differ.
+ */
+export interface GuidedLatent {
+  kind: 'factor' | 'growth';
+  /** factor: one name; growth: the growth factors' names (i s, or i s q). */
+  names: string[];
+  indicators: string[];
+  times?: number[];
+  by: string;
+  varianceVaries?: boolean;
+  loadingsVary?: boolean;
+}
+
 export interface GuidedMixture {
   /** known: the class is an observed grouping, a column whose values (one per class) say each case's class. */
   classes: { name: string; k: number; known?: { column: string; values: number[] } }[];
   /** Missing-value codes as Mplus writes them, e.g. ALL (999) or y1 y2 (-9); absent: none. */
   missing?: string;
   indicators: GuidedIndicator[];
+  /** Factors and growth factors within the classes (factor and growth mixtures). */
+  latents?: GuidedLatent[];
   /** Covariates predicting membership of each latent class variable (multinomial logit against the last class). */
   covariates: { classVar: string; columns: string[] }[];
   /** Regressions within classes: of a distal outcome, or of an indicator on a covariate (a direct effect). */
@@ -144,6 +166,16 @@ export function guidedToSyntax(
   if (g.parameterization !== 'logit')
     L.push(`PARAMETERIZATION = ${g.parameterization.toUpperCase()};`);
   L.push('MODEL:', '%OVERALL%');
+  const latents = g.latents ?? [];
+  const ofLatent = new Set(latents.flatMap((l) => l.indicators));
+  for (const l of latents) {
+    if (!l.indicators.length) continue;
+    if (l.kind === 'factor') L.push(`${l.names[0]} BY ${l.indicators.join(' ')};`);
+    else
+      L.push(
+        `${l.names.join(' ')} | ${l.indicators.map((y, t) => `${y}@${fmtNum(l.times?.[t] ?? t)}`).join(' ')};`,
+      );
+  }
   for (const cv of g.covariates)
     if (cv.columns.length) L.push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
   for (const a of g.associations)
@@ -162,7 +194,10 @@ export function guidedToSyntax(
         const v = i.fixed?.[j];
         if (v !== null && v !== undefined && Number.isFinite(v))
           parts[j].push(`[${meanName(i)}@${fmtNum(v)}];`);
-        else if (!single || fixed) {
+        else if (ofLatent.has(i.column)) {
+          // (an indicator of a factor: its intercept differs only when chosen)
+          if (i.interceptVaries) parts[j].push(`[${i.column}];`);
+        } else if (!single || fixed) {
           // (several latent class variables: name the means or thresholds so they differ by this one)
           if (i.scale === 'categorical') {
             const k = Math.max(2, levels(i.column));
@@ -178,6 +213,14 @@ export function guidedToSyntax(
         }
       }
     }
+    for (const l of latents.filter((x) => x.by === cl.name && x.indicators.length))
+      for (let j = 0; j < cl.k; j++) {
+        // (several latent class variables: name the means so they differ by this one)
+        if (!single) parts[j].push(`[${l.names.join(' ')}];`);
+        if (l.varianceVaries) parts[j].push(`${l.names.join(' ')};`);
+        if (l.loadingsVary && l.kind === 'factor')
+          parts[j].push(`${l.names[0]} BY ${l.indicators.join(' ')};`);
+      }
     const hasVariance = (i: GuidedIndicator) =>
       i.varianceBy === cl.name && (i.scale === 'continuous' || i.scale.startsWith('censored'));
     for (const i of g.indicators.filter(hasVariance))
@@ -347,7 +390,39 @@ export function syntaxToGuided(
     } else if (i.by !== by) nope(`${col}, measured by two latent class variables`);
     return i;
   };
+  const latents: GuidedLatent[] = [];
+  const latentOf = (w: string) => latents.find((l) => l.names.includes(w.toLowerCase()));
   for (const st of overall) {
+    const fb = /^([A-Za-z_]\w*)\s+BY\s+([\s\S]+)$/i.exec(st);
+    if (fb && !names.some((n) => n.toLowerCase() === fb[1].toLowerCase()) && !isClass(fb[1])) {
+      if (/[@*(]/.test(fb[2])) nope(`“${st.slice(0, 50)}” (fixed or labelled loadings)`);
+      latents.push({
+        kind: 'factor',
+        names: [fb[1].toLowerCase()],
+        indicators: expandList(fb[2], names),
+        by: classNames[0],
+      });
+      continue;
+    }
+    const gr = /^([A-Za-z_]\w*(?:\s+[A-Za-z_]\w*){1,2})\s*\|\s*([\s\S]+)$/.exec(st);
+    if (gr) {
+      const inds: string[] = [];
+      const times: number[] = [];
+      for (const tok of gr[2].trim().split(/\s+/)) {
+        const q = /^([A-Za-z_][\w.]*)@(-?[\d.]+)$/.exec(tok);
+        if (!q) nope(`the growth term “${tok}” (write each measure with its time score, y1@0)`);
+        inds.push(expandList(q![1], names)[0]);
+        times.push(Number(q![2]));
+      }
+      latents.push({
+        kind: 'growth',
+        names: gr[1].trim().toLowerCase().split(/\s+/),
+        indicators: inds,
+        times,
+        by: classNames[0],
+      });
+      continue;
+    }
     let m = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
     if (m && isClass(m[1])) {
       const rhs = m[2].trim().split(/\s+/);
@@ -386,6 +461,46 @@ export function syntaxToGuided(
   for (const { cv, j, st } of specific) {
     const k = g.classes.find((c) => c.name === cv)!.k;
     if (j < 0 || j >= k) nope(`class ${cv}#${j + 1}`);
+    // (a factor's or growth factors' mean, start values aside: Mplus's default, its class variable named)
+    const lm = /^\[([^\]]+)\]$/.exec(st);
+    if (
+      lm &&
+      lm[1]
+        .trim()
+        .split(/\s+/)
+        .every((t) => latentOf(t.replace(/\*-?[\d.]+$/, '')))
+    ) {
+      for (const t of lm[1].trim().split(/\s+/)) {
+        const l = latentOf(t.replace(/\*-?[\d.]+$/, ''))!;
+        if (l.by !== cv && (l.varianceVaries || l.loadingsVary || l.by !== classNames[0]))
+          nope(`${t}’s parameters differing by two latent class variables`);
+        l.by = cv;
+      }
+      continue;
+    }
+    const lv = st.trim().split(/\s+/);
+    if (/^[A-Za-z_][\w\s]*$/.test(st) && lv.every((t) => latentOf(t))) {
+      for (const t of lv) {
+        const l = latentOf(t)!;
+        if (l.kind === 'growth' && !l.names.every((n) => lv.includes(n)))
+          nope(
+            `the variance of ${t} alone (the form frees all growth factors' variances together)`,
+          );
+        l.by = cv;
+        l.varianceVaries = true;
+      }
+      continue;
+    }
+    const lb = /^([A-Za-z_]\w*)\s+BY\s+([\s\S]+)$/i.exec(st);
+    if (lb && latentOf(lb[1])) {
+      const l = latentOf(lb[1])!;
+      const inds = expandList(lb[2], names);
+      if (l.kind !== 'factor' || inds.join(' ') !== l.indicators.join(' '))
+        nope(`loadings of ${lb[1]} differing for some indicators only`);
+      l.by = cv;
+      l.loadingsVary = true;
+      continue;
+    }
     let m = /^\[([^\]]+)\]$/.exec(st);
     if (m) {
       const toks = m[1]
@@ -403,6 +518,10 @@ export function syntaxToGuided(
         if (!q || /[*]/.test(tok)) nope(`the mean or threshold “${tok}”`);
         const [col] = expandList(q![1], names);
         const ind = ensureIndicator(col, cv);
+        if (latents.some((l) => l.indicators.includes(col)) && q![3] === undefined) {
+          ind.interceptVaries = true;
+          continue;
+        }
         if (q![3] !== undefined) {
           if (q![2] !== undefined && q![2] !== '1')
             nope(`a fixed threshold other than the first (${tok})`);
@@ -450,6 +569,13 @@ export function syntaxToGuided(
     names.filter(
       (n) => n !== g.weight && !knownCols.includes(n) && !classNames.includes(n.toLowerCase()),
     );
+  for (const l of latents)
+    for (const col of l.indicators) {
+      const i = indicators.get(col);
+      if (i && i.by !== l.by)
+        nope(`${col}’s intercept differing by another class variable than its factor`);
+      if (!i) ensureIndicator(col, l.by);
+    }
   for (const col of declared) {
     if (indicators.has(col)) continue;
     if (predictors.has(col) && !scale.has(col)) continue;
@@ -472,6 +598,7 @@ export function syntaxToGuided(
   // Order the indicators as the data's columns.
   g.indicators = names.filter((n) => indicators.has(n)).map((n) => indicators.get(n)!);
   g.regressions = regs;
+  if (latents.length) g.latents = latents;
   return { guided: g, starts };
 }
 
@@ -750,6 +877,7 @@ export function readGuided(raw: unknown): GuidedMixture | null {
           by: str(i.by, 8) || classes[0].name,
         };
         if (typeof i.varianceBy === 'string') out.varianceBy = str(i.varianceBy, 8);
+        if (i.interceptVaries === true) out.interceptVaries = true;
         if (Array.isArray(i.fixed))
           out.fixed = i.fixed
             .slice(0, 12)
@@ -759,6 +887,27 @@ export function readGuided(raw: unknown): GuidedMixture | null {
     covariates: arr(r.covariates)
       .map(obj)
       .map((c) => ({ classVar: str(c.classVar, 8), columns: strs(c.columns) })),
+    latents: arr(r.latents)
+      .map(obj)
+      .filter((l) => (l.kind === 'factor' || l.kind === 'growth') && Array.isArray(l.names))
+      .slice(0, 10)
+      .map((l) => {
+        const out: GuidedLatent = {
+          kind: l.kind as GuidedLatent['kind'],
+          names: strs(l.names)
+            .slice(0, 3)
+            .map((x) => x.slice(0, 8)),
+          indicators: strs(l.indicators),
+          by: str(l.by, 8) || classes[0].name,
+        };
+        if (Array.isArray(l.times))
+          out.times = l.times
+            .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+            .slice(0, 200);
+        if (l.varianceVaries === true) out.varianceVaries = true;
+        if (l.loadingsVary === true) out.loadingsVary = true;
+        return out;
+      }),
     regressions: arr(r.regressions)
       .map(obj)
       .filter((x) => typeof x.outcome === 'string')
@@ -783,6 +932,7 @@ export function readGuided(raw: unknown): GuidedMixture | null {
       ? (r.parameterization as GuidedMixture['parameterization'])
       : 'logit',
   };
+  if (!g.latents?.length) delete g.latents;
   if (typeof r.weight === 'string' && r.weight) g.weight = str(r.weight);
   if (typeof r.missing === 'string' && r.missing) g.missing = str(r.missing, 200);
   return g;

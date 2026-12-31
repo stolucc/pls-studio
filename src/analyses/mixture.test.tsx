@@ -329,7 +329,8 @@ describe('mixture model card: the guided form, the diagram and the description',
   });
 
   it('keeps a model the form cannot show as syntax, saying why, and still draws and describes it', () => {
-    const o = { syntax: 'CLASSES = c (2);\nMODEL:\n%OVERALL%\nf BY y x1 x2;\n%c#1%\n[f];' };
+    // a factor whose variance is fixed: beyond the form's knobs
+    const o = { syntax: 'CLASSES = c (2);\nMODEL:\n%OVERALL%\nf BY y x1 x2;\nf@0;\n%c#1%\n[f];' };
     const h = render(o);
     expect(h).toMatch(/aria-selected="true"[^>]*>Mplus syntax/);
     expect(h).toContain('the guided form cannot show');
