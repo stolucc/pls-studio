@@ -1307,3 +1307,12 @@ table.grid.evidence-table th:last-child, table.grid.evidence-table td.hint { tex
 .path-panel figcaption { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .path-panel svg { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 .card-model .mix-picture .path-panel svg { width: auto; max-width: 100%; }
+/* the class enumeration card's population: a grid of classes by items, and the classes' profiles */
+.class-grid-wrap { overflow-x: auto; }
+.class-grid td, .class-grid th { padding: 2px 3px; }
+.class-grid th { white-space: nowrap; }
+.class-grid .input.num { padding: 2px 4px; font-size: 12px; }
+.class-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.class-profile { margin: 6px 0 0; }
+.class-profile-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-2); }
+.class-profile-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
