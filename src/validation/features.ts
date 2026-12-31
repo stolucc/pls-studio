@@ -798,6 +798,25 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/nnmatch': {
+    title:
+      'Nearest-neighbour matching with replacement (Abadie–Imbens) against Stata’s teffects nnmatch examples and Imbens (2015)',
+    method: 'Causal inference',
+    level: 'published',
+    packages: ['cobalt'],
+    sources: [
+      {
+        label:
+          'StataCorp (2015). Stata Treatment-Effects Reference Manual, Release 14: teffects nnmatch, examples 1–4',
+        url: 'https://www.stata.com/manuals14/teteffectsnnmatch.pdf',
+      },
+      {
+        label:
+          'Imbens, G. W. (2015). Matching methods in practice: Three examples. Journal of Human Resources, 50(2), 373–419',
+        url: 'https://dx.doi.org/10.3368/jhr.50.2.373',
+      },
+    ],
+  },
   'rengine/geiser2013': {
     title: 'Geiser (2013), Data analysis with Mplus: three-factor CFA with TECH4 (KFT data)',
     method: 'CB-SEM',

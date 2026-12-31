@@ -30,6 +30,42 @@ const o = {
 };
 
 describe('matching card', () => {
+  it('Abadie–Imbens matching sends its own settings, any estimand, and only covariates for exact matching and bias adjustment', () => {
+    const nn = {
+      ...o,
+      method: 'nnmatch' as const,
+      estimand: 'ATE' as const,
+      ratio: 3,
+      metric: 'euclidean' as const,
+      exact: ['educ', 'gone'],
+      biasAdjust: ['age'],
+      varianceMatches: 4,
+      caliper: 0.2,
+    };
+    expect(toInput(nn, 1, 0.95)).toEqual({
+      treatment: 'treat',
+      covariates: ['age', 'educ'],
+      outcome: 're78',
+      method: 'nnmatch',
+      distance: 'glm',
+      estimand: 'ATE',
+      ratio: 3,
+      caliper: null,
+      replace: true,
+      seed: 1,
+      confidence: 0.95,
+      metric: 'euclidean',
+      exact: ['educ'],
+      biasAdjust: ['age'],
+      varianceMatches: 4,
+    });
+    // (pair matching would turn the ATE into the ATT; Abadie-Imbens matching keeps it)
+    expect(toInput({ ...nn, estimand: 'ATC' }, 1, 0.95).estimand).toBe('ATC');
+    expect(t.blocked({ ...nn, outcome: '' }, ctx())).toMatch(/choose the outcome/);
+    expect(t.blocked(nn, ctx())).toBeNull();
+    expect(t.summary(nn)).toContain('Abadie–Imbens');
+  });
+
   it('validates options from files', () => {
     expect(t.parseOptions([])).toBeNull();
     expect(
@@ -56,6 +92,29 @@ describe('matching card', () => {
       weightMethod: 'glm',
       link: 'logit',
       matchEffect: 'difference',
+      metric: 'mahalanobis',
+      exact: [],
+      biasAdjust: [],
+      varianceMatches: 2,
+    });
+    expect(
+      t.parseOptions({
+        treatment: 'treat',
+        method: 'nnmatch',
+        metric: 'ivariance',
+        exact: ['age'],
+        biasAdjust: ['educ'],
+        varianceMatches: 30,
+      }),
+    ).toMatchObject({
+      method: 'nnmatch',
+      metric: 'ivariance',
+      exact: ['age'],
+      biasAdjust: ['educ'],
+      varianceMatches: 10,
+    });
+    expect(t.parseOptions({ treatment: 'treat', metric: 'cosine' })).toMatchObject({
+      metric: 'mahalanobis',
     });
     expect(
       t.parseOptions({

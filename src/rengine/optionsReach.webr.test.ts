@@ -60,6 +60,7 @@ import {
 } from './tests';
 import { RESAMPLING_DEFAULTS } from './resampling';
 import { medsensR, type MedsensInput } from './sensitivity';
+import { matchR, type MatchInput } from './match';
 import { rCall } from './bridge';
 import { lmmR, type LmmInput } from './mixed';
 import { glmmR, type GlmmInput } from './glmm';
@@ -2541,5 +2542,69 @@ describe('every card option reaches R', () => {
     await expect(
       medsensR(d, { ...base, mediatorModel: 'probit', outcomeModel: 'linear' }),
     ).rejects.toThrow(/coded 0\/1/);
+  }, 900_000);
+
+  it('Abadie–Imbens matching: distance, matches, exact matching, bias adjustment, variance matches and estimand', async () => {
+    // A 0/1 treatment that depends on two continuous covariates and a binary one; the outcome on all three.
+    const z = normal(uniform(31));
+    const n = 300;
+    const cols: number[][] = [[], [], [], [], []];
+    for (let i = 0; i < n; i++) {
+      const b = i % 2;
+      const x1 = z();
+      const x2 = 2 * z() + 0.5 * x1;
+      const t = 0.6 * x1 - 0.3 * x2 + 0.5 * b + z() > 0 ? 1 : 0;
+      const y = 1 + 0.8 * t + x1 + 0.4 * x2 * x2 + b + z();
+      [t, x1, x2, b, y].forEach((v, j) => cols[j].push(v));
+    }
+    const d: Dataset = {
+      names: ['t', 'x1', 'x2', 'b', 'y'],
+      cols: cols.map((c) => Float64Array.from(c)),
+    };
+    const base: MatchInput = {
+      treatment: 't',
+      covariates: ['x1', 'x2', 'b'],
+      outcome: 'y',
+      method: 'nnmatch',
+      distance: 'glm',
+      estimand: 'ATE',
+      ratio: 1,
+      caliper: null,
+      replace: true,
+      seed: 1,
+      confidence: 0.95,
+      metric: 'mahalanobis',
+      exact: [],
+      biasAdjust: [],
+      varianceMatches: 2,
+    };
+    const effect = async (over: Partial<MatchInput>) => {
+      const r = await labelled(over, matchR(d, { ...base, ...over }));
+      return r.effect!;
+    };
+    const b0 = await effect({});
+    const flips: Partial<MatchInput>[] = [
+      { metric: 'ivariance' },
+      { metric: 'euclidean' },
+      { ratio: 3 },
+      { biasAdjust: ['x1', 'x2'] },
+      { estimand: 'ATT' },
+      { estimand: 'ATC' },
+    ];
+    for (const f of flips) {
+      const e = await effect(f);
+      expect(e.est, JSON.stringify(f)).not.toBeCloseTo(b0.est, 8);
+    }
+    // Exact matching on b: under the Mahalanobis distance b's unit difference already keeps the matches within b, so
+    // the flip is made under the Euclidean distance, where b counts for little beside x2 (SD about 2).
+    const euclid = await effect({ metric: 'euclidean' });
+    const exact = await effect({ metric: 'euclidean', exact: ['b'] });
+    expect(exact.est).not.toBeCloseTo(euclid.est, 8);
+    // The variance's matches change only the standard error.
+    const h = await effect({ varianceMatches: 4 });
+    expect(h.est).toBeCloseTo(b0.est, 12);
+    expect(h.se).not.toBeCloseTo(b0.se, 8);
+    const lvl = await effect({ confidence: 0.9 });
+    expect(lvl.ciHigh - lvl.ciLow).toBeLessThan(b0.ciHigh - b0.ciLow);
   }, 900_000);
 });

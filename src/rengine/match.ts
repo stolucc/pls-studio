@@ -6,7 +6,10 @@ import { rCall, rScript, rStrings } from './bridge';
 import { rColumns, rList, rNum } from './rjson';
 import type { REngineInfo } from './lavaan';
 
-/** 'weighting': inverse probability weighting (WeightIt) instead of matching. */
+/**
+ * 'weighting': inverse probability weighting (WeightIt) instead of matching; 'nnmatch': nearest-neighbour matching
+ * with replacement on the covariates (Abadie & Imbens 2006, 2011; Stata's teffects nnmatch), the app's own code.
+ */
 export type MatchMethod =
   | 'nearest'
   | 'optimal'
@@ -14,7 +17,10 @@ export type MatchMethod =
   | 'exact'
   | 'cem'
   | 'subclass'
-  | 'weighting';
+  | 'weighting'
+  | 'nnmatch';
+/** Abadie-Imbens matching: the quadratic distance on the covariates. */
+export type NnMetric = 'mahalanobis' | 'ivariance' | 'euclidean';
 export interface MatchInput {
   treatment: string;
   covariates: string[];
@@ -35,6 +41,14 @@ export interface MatchInput {
   link?: 'logit' | 'probit';
   /** Matching: the effect as the difference in the matched data, or (dr) the outcome model with the covariates by g-computation. */
   matchEffect?: 'difference' | 'dr';
+  /** Abadie-Imbens matching (`ratio` is the number of matches M): the distance on the covariates not matched exactly. */
+  metric?: NnMetric;
+  /** Abadie-Imbens matching: covariates matched exactly (matches only within their cells). */
+  exact?: string[];
+  /** Abadie-Imbens matching: covariates of the linear bias adjustment (Abadie & Imbens 2011). */
+  biasAdjust?: string[];
+  /** Abadie-Imbens matching: within-group matches for the robust standard error (Stata's vce(robust, nn(#)); 2). */
+  varianceMatches?: number;
 }
 export interface MatchResult {
   method: MatchMethod;
@@ -63,8 +77,16 @@ export interface MatchResult {
   weightMethod?: 'glm' | 'ebal';
   matchEffect?: 'difference' | 'dr';
   link?: 'logit' | 'probit';
-  /** Matching: the effect's standard errors clustered by matched set, or HC3 (with replacement; exact, CEM, subclasses). */
-  standardErrors?: 'cluster' | 'HC3';
+  /**
+   * Matching: the effect's standard errors clustered by matched set, HC3 (with replacement; exact, CEM, subclasses),
+   * or Abadie and Imbens's robust standard error (nnmatch).
+   */
+  standardErrors?: 'cluster' | 'HC3' | 'abadieImbens';
+  /** Abadie-Imbens matching: matches requested and the fewest and most a case got (ties are all kept). */
+  matches?: { requested: number; min: number; max: number };
+  /** Abadie-Imbens matching: the distance and whether the effect was bias-adjusted. */
+  metric?: NnMetric;
+  biasAdjusted?: boolean;
   warnings: string[];
   engine: REngineInfo;
 }
@@ -108,9 +130,22 @@ export async function matchR(data: Dataset, input: MatchInput): Promise<MatchRes
     ...(raw.weightMethod === 'ebal' ? { weightMethod: 'ebal' as const } : {}),
     ...(raw.matchEffect === 'dr' ? { matchEffect: 'dr' as const } : {}),
     ...(raw.link === 'probit' ? { link: 'probit' as const } : {}),
-    ...(raw.standardErrors === 'cluster' || raw.standardErrors === 'HC3'
+    ...(raw.standardErrors === 'cluster' ||
+    raw.standardErrors === 'HC3' ||
+    raw.standardErrors === 'abadieImbens'
       ? { standardErrors: raw.standardErrors }
       : {}),
+    ...(raw.matches
+      ? {
+          matches: {
+            requested: Number(raw.matches.requested),
+            min: Number(raw.matches.min),
+            max: Number(raw.matches.max),
+          },
+        }
+      : {}),
+    ...(raw.metric ? { metric: raw.metric as NnMetric } : {}),
+    ...(raw.biasAdjusted !== undefined ? { biasAdjusted: raw.biasAdjusted === true } : {}),
     balance: rList<any>(raw.balance).map((b) => ({
       ...b,
       ratioBefore: rNum(b.ratioBefore),

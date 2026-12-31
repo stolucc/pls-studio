@@ -1859,6 +1859,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['rengine/match::matching'],
     note: 'Nearest-neighbour and full matching compared; the other MatchIt methods share the same code path.',
   },
+  'match:nnmatch': {
+    title: 'Nearest-neighbour matching with replacement (Abadie–Imbens)',
+    features: ['rengine/nnmatch'],
+  },
   'match:weighting': {
     title: 'Weighting (WeightIt)',
     examples: ['weightit-lalonde'],

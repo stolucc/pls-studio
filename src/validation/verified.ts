@@ -3093,6 +3093,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'match:nnmatch': {
+    verified: [
+      {
+        citation:
+          'Stata Treatment-Effects Reference Manual (Release 14), teffects nnmatch, examples 1–4 on cattaneo3 (N = 4,642): ATE −240.3306 (28.43006) with 1 to 139 matches (Mahalanobis on mage, prenatal1, mmarried, fbaby; the same with exact matching on the binaries and Euclidean on mage), −223.8389 (26.19973) with at most 25 matches (exact cells, Mahalanobis on mage and fage, bias-adjusted on both) and −241.5264 (24.39661) with 11 to 1,310 matches (exact matching only), all to the printed digits, also from the exported script; ATT and ATC equal the Matching package’s. Imbens (2015), Table 15: full-sample matching on the experimental Lalonde data, ATE 2.21 (his conditional SE .82; the card’s population SE .83).',
+        test: 'src/rengine/nnmatch.webr.test.ts',
+      },
+    ],
+  },
   'match:weighting': {
     verified: [
       {
