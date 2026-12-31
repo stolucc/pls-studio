@@ -61,7 +61,7 @@ describe('the card’s options', () => {
     expect(DESKTOP_ONLY.has('rstan')).toBe(true);
     useCompute.setState({ backend: 'browser' } as never);
     expect(dsemAnalysis.blocked({ syntax: '', chains: 2, warmup: 1000, draws: 1000 }, ctx)).toMatch(
-      /Write the model/,
+      /Build the model: choose its outcomes/,
     );
     expect(
       dsemAnalysis.blocked({ syntax: twoLevel, chains: 2, warmup: 1000, draws: 1000 }, ctx),
