@@ -78,6 +78,9 @@ describe('guided mixture form: the Mplus examples read and written back', () => 
         'mplus-ex7.21',
         'mplus-ex7.17',
         'mplus-ex8.7',
+        'mplus-ex7.20',
+        'mplus-ex7.26',
+        'mplus-ex8.6',
       ])
         expect(shown, id).toContain(id);
     },
@@ -218,12 +221,71 @@ describe('guided mixture form: written syntax', () => {
     expect(readGuided(JSON.parse(JSON.stringify(factor)))).toEqual(factor);
   });
 
+  it('growth factors on a covariate, a factor on a factor, and no variation within classes', () => {
+    const growth: GuidedMixture = {
+      ...emptyGuided(),
+      indicators: ['u1', 'u2', 'u3'].map((column) => ({
+        column,
+        scale: 'continuous' as const,
+        by: 'c',
+      })),
+      latents: [
+        {
+          kind: 'growth',
+          names: ['i', 's'],
+          indicators: ['u1', 'u2', 'u3'],
+          times: [0, 1, 2],
+          by: 'c',
+          varianceZero: true,
+        },
+      ],
+      covariates: [{ classVar: 'c', columns: ['x'] }],
+      regressions: [
+        { outcome: 'i', predictors: ['x'], by: 'c', varying: [] },
+        { outcome: 's', predictors: ['x'], by: 'c', varying: ['x'] },
+      ],
+    };
+    const s1 = guidedToSyntax(growth);
+    expect(s1).toContain('i@0 s@0;\ni WITH s@0;');
+    expect(s1).toContain('i ON x;\ns ON x;');
+    expect(s1).toMatch(/%c#1%\ns ON x;/);
+    // x is a covariate, not an indicator
+    expect(s1).toContain('USEVARIABLES = u1 u2 u3 x;');
+    expect(syntaxToGuided(s1, data.names).guided).toEqual(growth);
+    const p1 = buildMixture(s1, data, { seed: 1 });
+    const free = (lhs: string, op: string, rhs: string) =>
+      p1.spec.report.filter((r) => r.lhs === lhs && r.op === op && r.rhs === rhs && !r.fixed);
+    expect(free('i', '~~', 'i')).toHaveLength(0);
+    expect(free('s', '~', 'x')).toHaveLength(2);
+    expect(free('i', '~', 'x')).toHaveLength(1);
+    // Mplus's own way of writing it reads the same
+    const mplus = s1.replace('i ON x;\ns ON x;', 'i s ON x;');
+    expect(syntaxToGuided(mplus, data.names).guided).toEqual(growth);
+    expect(readGuided(JSON.parse(JSON.stringify(growth)))).toEqual(growth);
+
+    const twoFactors: GuidedMixture = {
+      ...emptyGuided(),
+      indicators: ['u1', 'u2', 'y1', 'y2'].map((column) => ({
+        column,
+        scale: 'continuous' as const,
+        by: 'c',
+      })),
+      latents: [
+        { kind: 'factor', names: ['f1'], indicators: ['u1', 'u2'], by: 'c' },
+        { kind: 'factor', names: ['f2'], indicators: ['y1', 'y2'], by: 'c' },
+      ],
+      regressions: [{ outcome: 'f2', predictors: ['f1'], by: 'c', varying: ['f1'] }],
+    };
+    const s2 = guidedToSyntax(twoFactors);
+    expect(s2).toContain('f2 ON f1;');
+    expect(s2).not.toMatch(/USEVARIABLES = [^;]*f1/);
+    expect(syntaxToGuided(s2, data.names).guided).toEqual(twoFactors);
+  });
+
   it('says what the form cannot show', () => {
     const not = (s: string) => () => syntaxToGuided(s, data.names);
-    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2; f@0;')).toThrow(NotGuided);
-    expect(not('CLASSES = c (2); MODEL: %OVERALL% f1 BY y1 y2; f2 BY u1 u2; f2 ON f1;')).toThrow(
-      NotGuided,
-    );
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2; f@1;')).toThrow(NotGuided);
+    expect(not('CLASSES = c (2); MODEL: %OVERALL% f BY y1 y2; f WITH x;')).toThrow(NotGuided);
     expect(not('CLASSES = c (2); ALGORITHM = INTEGRATION;')).toThrow(/ALGORITHM/);
     expect(not('CLASSES = c (2); KNOWNCLASS = c (x = 0 x = 1 x = 2);')).toThrow(/KNOWNCLASS/);
     expect(not('CLASSES = c (2); MODEL: MODEL CONSTRAINT: new(a);')).toThrow(/CONSTRAINT/);
@@ -232,6 +294,40 @@ describe('guided mixture form: written syntax', () => {
 });
 
 describe('guided mixture form: the model in words and as a diagram', () => {
+  it('names growth factors with their time scores, and a variance fixed at 0', () => {
+    const lcga = [
+      'CLASSES = c (2);',
+      'USEVARIABLES = u1 u2 u3 x;',
+      'MODEL:',
+      '%OVERALL%',
+      'i s | u1@0 u2@1 u3@3;',
+      'i@0 s@0;',
+      'i WITH s@0;',
+      'i s ON x;',
+    ].join('\n');
+    const p = buildMixture(lcga, data, { seed: 1 });
+    const text = explainMixture(p).join(' ');
+    expect(text).toContain(
+      'Growth factors i and s of the repeated measures u1, u2 and u3 at times 0, 1 and 3.',
+    );
+    expect(text).toContain(
+      'The variances of i and s are fixed at 0: no variation within a class, the classes differ only in their means (latent class growth analysis).',
+    );
+    expect(text).not.toContain('Factor i');
+    // (a covariance fixed at 0 is no two-headed arrow)
+    const d = mixtureDiagram(p);
+    expect(d.edges.some((e) => e.kind === 'with')).toBe(false);
+    expect(d.edges).toContainEqual({ from: 'x', to: 's', kind: 'arrow' });
+    const f0 = buildMixture(
+      'CLASSES = c (2);\nUSEVARIABLES = y1 y2 u1;\nMODEL:\n%OVERALL%\nf BY y1 y2 u1;\nf@0;',
+      data,
+      { seed: 1 },
+    );
+    const t0 = explainMixture(f0).join(' ');
+    expect(t0).toContain('The variance of f is fixed at 0: no variation within a class');
+    expect(t0).toContain('The mean of f is fixed at 0 in c#2.');
+  });
+
   const ex715 = [
     'FREQWEIGHT = w;',
     'USEVARIABLES = u1 u2 u3;',

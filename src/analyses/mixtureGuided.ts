@@ -4,7 +4,7 @@
 // class), written out as the Mplus syntax the card fits (analyses/mixtureSyntax.ts), and read back from syntax
 // when the syntax uses only what the form can show.
 
-import type { MixtureParse } from './mixtureSyntax';
+import type { MixtureParse, MixtureReportRow } from './mixtureSyntax';
 
 /** An indicator's measurement scale: the distribution its class-specific parameters belong to. */
 export type IndicatorScale =
@@ -44,7 +44,10 @@ export interface GuidedIndicator {
   fixed?: (number | null)[];
   interceptVaries?: boolean;
 }
-/** An outcome regressed on predictors within the classes; varying: the predictors whose slopes differ between the classes of `by`. */
+/**
+ * An outcome regressed on predictors within the classes; varying: the predictors whose slopes differ between the
+ * classes of `by`. Outcome and predictors are columns, or factors and growth factors of the model.
+ */
 export interface GuidedRegression {
   outcome: string;
   predictors: string[];
@@ -66,6 +69,11 @@ export interface GuidedLatent {
   by: string;
   varianceVaries?: boolean;
   loadingsVary?: boolean;
+  /**
+   * The variance (growth: the growth factors' variances and covariances) fixed at 0 within the classes: the classes
+   * differ only in the factor's or the growth curve's mean (latent class growth analysis; a located class model).
+   */
+  varianceZero?: boolean;
 }
 
 export interface GuidedMixture {
@@ -108,16 +116,21 @@ const scaleOption = (
     .map((i) => i.column + mark(i.scale))
     .join(' ');
 
-/** The variables the model uses, in order: indicators, then the regressions' and covariates' variables. */
+/** The names of the model's factors and growth factors. */
+export const latentNames = (g: GuidedMixture): string[] =>
+  (g.latents ?? []).filter((l) => l.indicators.length).flatMap((l) => l.names);
+
+/** The columns the model uses, in order: indicators, then the regressions' and covariates' columns. */
 export function guidedColumns(g: GuidedMixture): string[] {
   const out: string[] = [];
   const add = (c: string) => {
     if (!out.includes(c)) out.push(c);
   };
+  const lat = new Set(latentNames(g));
   g.indicators.forEach((i) => add(i.column));
   g.regressions.forEach((r) => {
-    add(r.outcome);
-    r.predictors.forEach(add);
+    if (!lat.has(r.outcome)) add(r.outcome);
+    r.predictors.filter((x) => !lat.has(x)).forEach(add);
   });
   g.covariates.forEach((c) => c.columns.forEach(add));
   return out;
@@ -175,6 +188,12 @@ export function guidedToSyntax(
       L.push(
         `${l.names.join(' ')} | ${l.indicators.map((y, t) => `${y}@${fmtNum(l.times?.[t] ?? t)}`).join(' ')};`,
       );
+    if (l.varianceZero) {
+      L.push(`${l.names.map((n) => `${n}@0`).join(' ')};`);
+      // (growth factors: their covariances too)
+      for (let a = 0; a < l.names.length; a++)
+        for (let b = a + 1; b < l.names.length; b++) L.push(`${l.names[a]} WITH ${l.names[b]}@0;`);
+    }
   }
   for (const cv of g.covariates)
     if (cv.columns.length) L.push(`${cv.classVar} ON ${cv.columns.join(' ')};`);
@@ -217,7 +236,7 @@ export function guidedToSyntax(
       for (let j = 0; j < cl.k; j++) {
         // (several latent class variables: name the means so they differ by this one)
         if (!single) parts[j].push(`[${l.names.join(' ')}];`);
-        if (l.varianceVaries) parts[j].push(`${l.names.join(' ')};`);
+        if (l.varianceVaries && !l.varianceZero) parts[j].push(`${l.names.join(' ')};`);
         if (l.loadingsVary && l.kind === 'factor')
           parts[j].push(`${l.names[0]} BY ${l.indicators.join(' ')};`);
       }
@@ -392,6 +411,13 @@ export function syntaxToGuided(
   };
   const latents: GuidedLatent[] = [];
   const latentOf = (w: string) => latents.find((l) => l.names.includes(w.toLowerCase()));
+  // (a list of columns, or of the model's factors and growth factors)
+  const vars = (text: string) =>
+    text
+      .trim()
+      .split(/\s+/)
+      .flatMap((t) => (latentOf(t) ? [t.toLowerCase()] : expandList(t, names)));
+  const zeroed = new Set<string>();
   for (const st of overall) {
     const fb = /^([A-Za-z_]\w*)\s+BY\s+([\s\S]+)$/i.exec(st);
     if (fb && !names.some((n) => n.toLowerCase() === fb[1].toLowerCase()) && !isClass(fb[1])) {
@@ -434,15 +460,26 @@ export function syntaxToGuided(
       g.covariates.push({ classVar: m[1].toLowerCase(), columns: expandList(m[2], names) });
       continue;
     }
-    if (m) {
-      const ys = expandList(m[1], names);
-      const xs = expandList(m[2], names);
+    // (several outcomes on the same predictors: i s ON x)
+    const mm = m ?? /^([A-Za-z_]\w*(?:\s+[A-Za-z_]\w*)+)\s+ON\s+([\s\S]+)$/i.exec(st);
+    if (mm && !mm[1].trim().split(/\s+/).some(isClass)) {
+      const ys = vars(mm[1]);
+      const xs = vars(mm[2]);
       for (const y of ys) {
+        if (regs.some((r) => r.outcome === y)) nope(`two regressions of ${y}`);
         regs.push({ outcome: y, predictors: xs, by: classNames[0], varying: [] });
-        outcomes.add(y);
+        if (!latentOf(y)) outcomes.add(y);
       }
       continue;
     }
+    // (a variance fixed at 0: f@0; or i@0 s@0; or the growth factors' covariance i WITH s@0)
+    const zs = st.trim().split(/\s+/);
+    if (zs.every((t) => /@0$/.test(t) && latentOf(t.slice(0, -2)))) {
+      zs.forEach((t) => zeroed.add(t.slice(0, -2).toLowerCase()));
+      continue;
+    }
+    const zw = /^([A-Za-z_]\w*)\s+WITH\s+([A-Za-z_]\w*)@0$/i.exec(st);
+    if (zw && latentOf(zw[1]) && latentOf(zw[1]) === latentOf(zw[2])) continue;
     m = /^([A-Za-z_]\w*)\s+WITH\s+([A-Za-z_]\w*)$/i.exec(st);
     if (m && isClass(m[1]) && isClass(m[2])) {
       if (g.parameterization !== 'loglinear')
@@ -542,8 +579,8 @@ export function syntaxToGuided(
     }
     m = /^([A-Za-z_]\w*)\s+ON\s+([\s\S]+)$/i.exec(st);
     if (m && !isClass(m[1])) {
-      const [y] = expandList(m[1], names);
-      const xs = expandList(m[2], names);
+      const [y] = vars(m[1]);
+      const xs = vars(m[2]);
       const r = regs.find((x) => x.outcome === y);
       if (!r) nope(`${y} ON … only in a class-specific part`);
       if (!xs.every((x) => r!.predictors.includes(x)))
@@ -556,6 +593,16 @@ export function syntaxToGuided(
       continue;
     }
     nope(`“${st.slice(0, 50)}” in a class-specific part`);
+  }
+  for (const l of latents) {
+    const z = l.names.filter((n) => zeroed.has(n));
+    if (!z.length) continue;
+    if (z.length < l.names.length)
+      nope(
+        `the variance of ${z.join(' ')} alone fixed at 0 (the form fixes all growth factors' together)`,
+      );
+    if (l.varianceVaries) nope(`a variance fixed at 0 and differing between classes`);
+    l.varianceZero = true;
   }
   // Indicators: the declared and used outcomes that are not only predictors.
   const predictors = new Set([
@@ -651,7 +698,48 @@ export function explainMixture(p: MixtureParse): string[] {
     const have = factors.get(r.lhs) ?? [];
     if (!have.includes(r.rhs)) factors.set(r.lhs, [...have, r.rhs]);
   }
-  for (const [f, ys] of factors) out.push(`Factor ${f}, measured by ${listWords(ys)}.`);
+  // (growth factors: factors whose loadings are all fixed, at the time scores, sharing their measures)
+  const loadingsFixed = (f: string) =>
+    rows.filter((x) => x.op === '=~' && x.lhs === f).every((x) => x.fixed);
+  const valueOf = (r: MixtureReportRow) =>
+    r.slot === undefined ? undefined : (spec.slots[r.slot]?.c ?? undefined);
+  const growth = new Map<string, string[]>();
+  for (const [f, ys] of factors) {
+    if (!loadingsFixed(f)) continue;
+    const key = ys.join(' ');
+    growth.set(key, [...(growth.get(key) ?? []), f]);
+  }
+  const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
+  for (const [f, ys] of factors) {
+    const g = growth.get(ys.join(' '));
+    if (g && g.length > 1) {
+      if (g[0] !== f) continue;
+      const slope = rows.filter((x) => x.op === '=~' && x.lhs === g[1] && x.at.every((a) => !a));
+      const times = slope.map(valueOf).filter((v): v is number => v !== undefined);
+      const when = times.length === ys.length ? ` at times ${listWords(times.map(fmt))}` : '';
+      out.push(`Growth factors ${listWords(g)} of the repeated measures ${listWords(ys)}${when}.`);
+    } else out.push(`Factor ${f}, measured by ${listWords(ys)}.`);
+  }
+  // (a factor's variance fixed for all classes: f@0, no variation within a class)
+  const zero: string[] = [];
+  for (const f of factors.keys()) {
+    const r = rows.find(
+      (x) => x.op === '~~' && x.lhs === f && x.rhs === f && x.at.every((a) => !a),
+    );
+    if (!r?.fixed) continue;
+    const v = valueOf(r);
+    if (v === 0) zero.push(f);
+    else if (v !== undefined) out.push(`The variance of ${f} is fixed at ${fmt(v)}.`);
+  }
+  if (zero.length) {
+    const many = zero.length > 1;
+    const lcga = many && zero.every((f) => [...growth.values()].some((g) => g.includes(f)));
+    out.push(
+      `${many ? 'The variances' : 'The variance'} of ${listWords(zero)} ${many ? 'are' : 'is'} fixed at 0: ` +
+        `no variation within a class, the classes differ only in ${many ? 'their means' : 'its mean'}` +
+        `${lcga ? ' (latent class growth analysis)' : ''}.`,
+    );
+  }
   const cov = new Map<string, string[]>();
   const assoc: string[] = [];
   const regs = new Map<string, { xs: string[]; vary: string[] }>();
@@ -708,7 +796,14 @@ export function explainMixture(p: MixtureParse): string[] {
       .join(' ');
     if (r.fixed && r.slot !== undefined) {
       const v = spec.slots[r.slot]?.c;
-      const key = r.op === '|' ? `${r.lhs}$${r.rhs.slice(1)}` : r.lhs;
+      const key =
+        r.op === '|'
+          ? `${r.lhs}$${r.rhs.slice(1)}`
+          : r.op === '~1'
+            ? `The mean of ${r.lhs}`
+            : r.op === '~~'
+              ? `The variance of ${r.lhs}`
+              : r.lhs;
       if (v !== null && v !== undefined)
         fixed.set(key, [...(fixed.get(key) ?? []), `${Math.round(v * 1000) / 1000} in ${at}`]);
       continue;
@@ -734,7 +829,8 @@ export function explainMixture(p: MixtureParse): string[] {
       `Differ between classes: ${parts.join('; ')}. Everything else is equal across classes.`,
     );
   }
-  for (const [k, vs] of fixed) out.push(`${k} fixed at ${listWords(vs)}.`);
+  for (const [k, vs] of fixed)
+    out.push(`${k}${k.startsWith('The ') ? ' is' : ''} fixed at ${listWords(vs)}.`);
   const trick = [...fixed].some(([k, vs]) => k.includes('$') && vs.some((v) => /^-?15 /.test(v)));
   if (trick)
     out.push(
@@ -811,7 +907,7 @@ export function mixtureDiagram(p: MixtureParse): { nodes: DiagramNode[]; edges: 
         r.at.forEach((a, i) => {
           if (a) addEdge({ from: names[i], to: lhs, kind: 'arrow' });
         });
-    } else if (r.op === '~~' && r.lhs !== r.rhs) {
+    } else if (r.op === '~~' && r.lhs !== r.rhs && !r.fixed) {
       const a = isClass(r.lhs) ? classOf(r.lhs) : r.lhs;
       const b = isClass(r.rhs) ? classOf(r.rhs) : r.rhs;
       if (a !== b && nodes.has(a) && nodes.has(b)) addEdge({ from: a, to: b, kind: 'with' });
@@ -906,6 +1002,7 @@ export function readGuided(raw: unknown): GuidedMixture | null {
             .slice(0, 200);
         if (l.varianceVaries === true) out.varianceVaries = true;
         if (l.loadingsVary === true) out.loadingsVary = true;
+        if (l.varianceZero === true) out.varianceZero = true;
         return out;
       }),
     regressions: arr(r.regressions)

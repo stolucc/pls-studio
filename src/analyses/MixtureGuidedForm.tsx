@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { OrderedPicker } from '../components/OrderedPicker';
 import {
   SCALES,
+  latentNames,
   type GuidedIndicator,
   type GuidedLatent,
   type GuidedMixture,
@@ -53,6 +54,8 @@ export function MixtureGuidedForm({
   const knownCols = g.classes.flatMap((c) => (c.known ? [c.known.column] : []));
   const free = columns.filter((n) => n !== g.weight && !knownCols.includes(n));
   const indicatorCols = g.indicators.map((i) => i.column);
+  // (regressions: columns, and the model's factors and growth factors)
+  const regVars = [...latentNames(g), ...free];
   // (values fixed per class are rare: their column is shown on request, or when the model has some)
   const [fixOpen, setFixOpen] = useState(false);
   const showFixed = fixOpen || g.indicators.some((i) => i.fixed);
@@ -496,7 +499,7 @@ export function MixtureGuidedForm({
 
       <Section
         title="Regressions within classes"
-        hint="A distal outcome or an indicator regressed on observed variables (an indicator on a covariate is a direct effect). Slopes are equal in all classes unless ticked."
+        hint="A distal outcome, an indicator or a factor regressed on observed variables or factors (an indicator on a covariate is a direct effect; growth factors on a covariate explain differences in the curves within classes). Slopes are equal in all classes unless ticked."
       >
         {g.regressions.map((r, k) => {
           const setR = (patch: Partial<typeof r>) =>
@@ -513,7 +516,7 @@ export function MixtureGuidedForm({
                   value={r.outcome}
                   onChange={(e) => setR({ outcome: e.target.value })}
                 >
-                  {free.map((n) => (
+                  {regVars.map((n) => (
                     <option key={n}>{n}</option>
                   ))}
                 </select>
@@ -543,7 +546,7 @@ export function MixtureGuidedForm({
               </div>
               <OrderedPicker
                 label="Predictors"
-                columns={free.filter((n) => n !== r.outcome)}
+                columns={regVars.filter((n) => n !== r.outcome)}
                 value={r.predictors}
                 onChange={(predictors) =>
                   setR({ predictors, varying: r.varying.filter((x) => predictors.includes(x)) })
@@ -575,7 +578,7 @@ export function MixtureGuidedForm({
         })}
         <button
           className="btn sm"
-          disabled={!free.length}
+          disabled={!regVars.length}
           onClick={() =>
             set({
               ...g,
@@ -851,10 +854,31 @@ function LatentRow({
         </div>
       )}
       <div className="mix-row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!l.varianceZero}
+            onChange={(e) =>
+              set({
+                ...l,
+                varianceZero: e.target.checked || undefined,
+                varianceVaries: e.target.checked ? undefined : l.varianceVaries,
+              })
+            }
+          />
+          <span>
+            {growth
+              ? 'No variation within a class: growth factors’ variances fixed at 0 (latent class growth analysis)'
+              : 'No variation within a class: variance fixed at 0 (classes differ only in the factor mean)'}
+          </span>
+        </label>
+      </div>
+      <div className="mix-row">
         <span className="muted">Differ between classes, besides the means:</span>
         <label className="check">
           <input
             type="checkbox"
+            disabled={!!l.varianceZero}
             checked={!!l.varianceVaries}
             onChange={(e) => set({ ...l, varianceVaries: e.target.checked || undefined })}
           />
