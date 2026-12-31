@@ -681,6 +681,22 @@ table.grid tbody tr:hover td { background: var(--surface-2); }
 .recent-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .recent-time { font-size: 11.5px; color: var(--text-3); }
 .example-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+/* The examples: a few to start with, then the goals; the cards of a goal (or a search, or a filter) only once chosen. */
+.home-starters h3, .home-goals h3 { font-size: 14px; margin: 0 0 8px; }
+.home-starters { margin-bottom: 18px; }
+.starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.starter-card, .goal-card { display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--text); transition: border-color 0.12s, box-shadow 0.12s; }
+.starter-card b, .goal-card b { font-size: 13.5px; }
+.starter-card span, .goal-card span { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+.starter-card .hint, .goal-card .hint { color: var(--text-3); font-size: 11.5px; }
+.starter-card:hover, .starter-card:focus-visible, .goal-card:hover, .goal-card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); outline: none; }
+.starter-card.selected, .goal-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.home-goals { margin-bottom: 14px; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.home-filters { margin: 4px 0 14px; }
+.home-filters > summary { cursor: pointer; color: var(--text-2); font-size: 13px; padding: 4px 0; }
+.home-filters[open] > summary { margin-bottom: 8px; }
+.example-more { margin-top: 12px; }
 /* Every card the same size, about square: the start of its text; clicking it opens the whole in the panel on the right. */
 .example-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; height: 320px; overflow: hidden; cursor: pointer; }
 .example-card:hover { border-color: var(--border-strong); }
@@ -819,6 +835,41 @@ table.grid tbody tr:hover td { background: var(--surface-2); }
 
 .example-top .chip { flex-shrink: 0; max-width: none; }
 .modal.about { width: min(860px, 94vw); max-height: 88vh; overflow: auto; }
+/* The Add-analysis dialog: goals on the left, the analyses on the right, a question flow instead of them on demand. */
+.modal.add-dialog { width: min(1060px, 96vw); height: min(86vh, 860px); display: flex; flex-direction: column; padding: 16px 18px 12px; gap: 10px; }
+.add-head { display: flex; align-items: center; gap: 10px; }
+.add-head h3 { margin: 0; white-space: nowrap; }
+.add-search { flex: 1; min-width: 0; }
+.add-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.add-chip { font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+.add-chip:hover { background: var(--surface-3); }
+.add-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }
+.add-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; gap: 14px; }
+.add-goals { overflow: auto; display: flex; flex-direction: column; gap: 1px; border-right: 1px solid var(--border); padding-right: 8px; }
+.add-goal { display: flex; justify-content: space-between; gap: 8px; text-align: left; border: none; background: none; border-radius: 6px; padding: 6px 8px; cursor: pointer; color: var(--text); font-size: 13px; }
+.add-goal:hover { background: var(--surface-3); }
+.add-count { color: var(--text-3); font-size: 11.5px; }
+.add-list { overflow: auto; padding-right: 4px; }
+.add-section { margin-bottom: 14px; }
+.add-section h4 { margin: 4px 0 2px; font-size: 13.5px; }
+.add-section .hint { margin: 0 0 6px; }
+.add-section.suggested { background: var(--accent-soft); border-radius: 10px; padding: 8px 10px 10px; }
+.add-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
+.add-item, .add-answer { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 10px; cursor: pointer; color: var(--text); min-width: 0; }
+.add-item:hover, .add-answer:hover, .add-item:focus-visible, .add-answer:focus-visible { border-color: var(--accent); background: var(--surface-2); outline: none; }
+.add-item-title { font-weight: 600; font-size: 13px; }
+.add-item-sub { color: var(--text-2); font-size: 12px; line-height: 1.4; }
+.add-item-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.add-item-tags .chip { max-width: none; }
+.add-empty { color: var(--text-2); padding: 12px 0; }
+.add-chooser { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.add-trail { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.add-trail li + li::before { content: '›'; color: var(--text-3); margin-right: 4px; }
+.add-question { margin: 4px 0 2px; font-size: 15px; }
+.add-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.add-chooser-foot { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+@media (max-width: 720px) { .add-body { grid-template-columns: 1fr; } .add-goals { display: none; } }
+
 .modal.about h4 { margin: 16px 0 6px; font-size: 13px; }
 .about-table { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
 .about-table table { width: 100%; }

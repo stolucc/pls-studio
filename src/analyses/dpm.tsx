@@ -8,6 +8,8 @@ import { dpmColumns, type DpmInput, type DpmPredictor, type DpmResult } from '..
 import { columnsFingerprint, flag, isObj, missingColumns, names, rawData } from './common';
 import { fitCards, IN_TIME_ORDER, lavaanOf, MISSING_NOTE } from './longitudinal';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { dpmPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 export type DpmOptions = Pick<DpmInput, 'y' | 'x' | 'constant' | 'equalErrors'>;
 
@@ -174,6 +176,14 @@ export const dpmAnalysis: AnalysisType<DpmOptions, DpmResult> = {
         }
       : null,
   Options: DpmForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={dpmPicture(options)}
+      idPrefix="dpm"
+      empty="Choose the outcome’s waves (at least three, in time order)."
+      shapes="The ellipse alpha: the fixed effect; boxes: the observed waves. Labelled arrows are equal over waves."
+    />
+  ),
   View: ({ result }) => <DpmView r={result} />,
   blocked: dpmBlocked,
   fingerprint: (o, ctx) =>

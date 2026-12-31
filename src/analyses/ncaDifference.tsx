@@ -16,6 +16,7 @@ import { c, pCell, Table } from '../components/results/Table';
 import { fingerprint } from './codec';
 import { CEILING_NAME } from './nca';
 import type { AnalysisCtx, AnalysisType } from './types';
+import { NcaDifferenceCharts } from './cardCharts';
 
 export interface NcaDifferenceOptions {
   type: NcaDifferenceType;
@@ -484,7 +485,12 @@ export const ncaDifferenceAnalysis: AnalysisType<NcaDifferenceOptions, NcaDiffer
     };
   },
   Options: NcaDifferenceForm,
-  View: ({ result, options }) => <NcaDifferenceView r={result} options={options} />,
+  View: ({ result, options }) => (
+    <>
+      <NcaDifferenceCharts r={result} />
+      <NcaDifferenceView r={result} options={options} />
+    </>
+  ),
   blocked: (o, ctx) => {
     const ds = input(ctx);
     if (!ds)

@@ -35,6 +35,8 @@ import {
   rawData,
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { irtPicture, lcaPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 /** Inputs filled in by an example. */
 /**
@@ -1184,6 +1186,14 @@ export const irtAnalysis: AnalysisType<IrtOptions, IrtResult> = {
     return o;
   },
   Options: IrtOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={irtPicture(options)}
+      idPrefix="irt"
+      empty="Choose at least two items."
+      shapes="The ellipse: the latent trait θ; boxes: the items."
+    />
+  ),
   View: ({ result }) => <IrtView r={result} />,
   blocked: (o, ctx) => {
     if (o.items.length < 2) return 'Choose at least two items.';
@@ -1282,6 +1292,14 @@ export const lcaAnalysis: AnalysisType<LcaOptions, LcaResult> = {
     return o;
   },
   Options: LcaOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={lcaPicture(options)}
+      idPrefix="lca"
+      empty="Choose at least two items."
+      shapes="The circle c: the latent class variable; boxes: the items."
+    />
+  ),
   View: ({ result }) => <LcaView key={result.models.map((m) => m.k).join()} r={result} />,
   blocked: (o, ctx) => {
     if (o.items.length < 2) return 'Choose at least two items.';

@@ -24,6 +24,9 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { maihdaPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
+import { MaihdaCharts } from './cardCharts';
 
 export type MaihdaOptions = MaihdaInput;
 
@@ -282,7 +285,20 @@ export const maihdaAnalysis: AnalysisType<MaihdaOptions, MaihdaView> = {
         }
       : null,
   Options: MaihdaForm,
-  View: ({ result }) => <MaihdaTables r={result} />,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={maihdaPicture(options)}
+      idPrefix="maihda"
+      empty="Choose the outcome and at least two variables to cross into strata."
+      shapes="Boxes: the outcome and the variables crossed into strata; the circle u: the strata’s random intercept."
+    />
+  ),
+  View: ({ result }) => (
+    <>
+      <MaihdaCharts r={result} />
+      <MaihdaTables r={result} />
+    </>
+  ),
   blocked: maihdaBlocked,
   fingerprint: (o, ctx) => columnsFingerprint(ctx, [o.outcome, ...o.strata], [o.family]),
   run: async (o, ctx) => {

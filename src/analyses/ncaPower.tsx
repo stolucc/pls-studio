@@ -7,6 +7,7 @@ import { c, Table } from '../components/results/Table';
 import { fingerprint } from './codec';
 import { CEILING_NAME, numberList } from './nca';
 import type { AnalysisType } from './types';
+import { NcaPowerCharts } from './cardCharts';
 
 export interface NcaPowerOptions {
   /** Sample sizes, typed as a list ("20, 50, 100"). */
@@ -236,7 +237,12 @@ export const ncaPowerAnalysis: AnalysisType<NcaPowerOptions, NcaPowerResult> = {
     };
   },
   Options: NcaPowerForm,
-  View: ({ result }) => <NcaPowerView r={result} />,
+  View: ({ result }) => (
+    <>
+      <NcaPowerCharts r={result} />
+      <NcaPowerView r={result} />
+    </>
+  ),
   blocked: (o) => {
     const q = ncaPowerRequestOf(o);
     return typeof q === 'string' ? q : null;

@@ -51,7 +51,14 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
   const at = new Map(placed.map((n) => [n.id, n]));
   const bracket = bracketOf(panel.edges, at);
   const into = new Set(panel.edges.filter((e) => e.kind === 'arrow').map((e) => e.to));
-  const extra = bracket ? 170 : 40;
+  // (room beside the curves for the fixed values written on them)
+  const curveText = Math.max(
+    0,
+    ...panel.edges
+      .filter((e) => e.kind === 'with' && e.value)
+      .map((e) => e.value!.length * 6.5 + 40),
+  );
+  const extra = bracket ? 170 : Math.max(40, 2 * curveText);
   const marker = `${id}-arrow`;
   return (
     <svg
@@ -81,15 +88,28 @@ function Panel({ panel, id }: { panel: PicturePanel; id: string }) {
             (side > 0 ? Math.max(x1, x2) : Math.min(x1, x2)) +
             side * (24 + Math.abs(y2 - y1) * 0.15);
           return (
-            <path
-              key={key}
-              d={`M${x1},${y1} C${bend},${y1} ${bend},${y2} ${x2},${y2}`}
-              fill="none"
-              stroke={STROKE}
-              strokeWidth={1.2}
-              markerStart={`url(#${marker})`}
-              markerEnd={`url(#${marker})`}
-            />
+            <g key={key}>
+              <path
+                d={`M${x1},${y1} C${bend},${y1} ${bend},${y2} ${x2},${y2}`}
+                fill="none"
+                stroke={STROKE}
+                strokeWidth={1.2}
+                markerStart={`url(#${marker})`}
+                markerEnd={`url(#${marker})`}
+              />
+              {e.value && (
+                // (a fixed value, e.g. a twin model's genetic correlation: beside the curve's outer point)
+                <text
+                  x={x1 + (bend - x1) * 0.75 + side * 4}
+                  y={(y1 + y2) / 2 + 4}
+                  textAnchor={side > 0 ? 'start' : 'end'}
+                  fontSize={11}
+                  fill="var(--text-2)"
+                >
+                  {e.value}
+                </text>
+              )}
+            </g>
           );
         }
         const [x1, y1] = exitPoint(a, b.x, b.y);

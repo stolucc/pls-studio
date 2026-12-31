@@ -19,6 +19,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { ArimaCharts } from './cardCharts';
 
 export type ArimaOptions = ArimaInput;
 
@@ -391,7 +392,12 @@ export const arimaAnalysis: AnalysisType<ArimaOptions, ArimaResult> = {
         }
       : null,
   Options: ArimaForm,
-  View: ({ result }) => <ArimaView r={result} />,
+  View: ({ result }) => (
+    <>
+      <ArimaCharts r={result} />
+      <ArimaView r={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.series) return 'Choose the series.';
     if (o.interventions.includes(o.series)) return 'The series cannot also be an intervention.';

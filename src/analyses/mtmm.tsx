@@ -16,6 +16,9 @@ import type {
 import { Choice, columnsFingerprint, isObj, name, names, oneOf, rawData } from './common';
 import { FactorPicker, factorsBlocked, chosen } from './invariance';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { mtmmPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
+import { MtmmCharts, mtmmShown } from './cardCharts';
 
 const engine = () => import('../rengine/validity');
 
@@ -386,6 +389,7 @@ function MtmmView({ result: r }: { result: MtmmResult }) {
   const skipped = r.models.filter((m) => !shown.includes(m)).map((m) => m.model);
   return (
     <div className="tables">
+      <MtmmCharts m={mtmmShown(r)} />
       <p className="hint" style={{ marginTop: 0 }}>
         lavaan {r.engine.version}.
       </p>
@@ -478,6 +482,14 @@ export const mtmmAnalysis: AnalysisType<MtmmOptions, MtmmResult> = {
         }
       : null,
   Options: MtmmForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={mtmmPicture(options)}
+      idPrefix="mtmm"
+      empty="Choose at least two traits and two methods, with a measure for every trait by every method."
+      shapes="Ellipses: trait factors (T_) and method factors (M_); boxes: the trait-by-method measures."
+    />
+  ),
   View: MtmmView,
   blocked: mtmmBlocked,
   fingerprint: (o, ctx) => {

@@ -18,6 +18,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { DominanceCharts } from './cardCharts';
 
 export type DominanceOptions = DominanceInput;
 
@@ -180,7 +181,12 @@ export const dominanceAnalysis: AnalysisType<DominanceOptions, DominanceResult> 
         }
       : null,
   Options: DominanceForm,
-  View: ({ result }) => <DominanceView r={result} />,
+  View: ({ result }) => (
+    <>
+      <DominanceCharts r={result} />
+      <DominanceView r={result} />
+    </>
+  ),
   blocked: dominanceBlocked,
   fingerprint: (o, ctx) => columnsFingerprint(ctx, [o.outcome, ...o.predictors], [o.loss]),
   run: async (o, ctx) => (await import('../rengine/dominance')).dominanceR(rawData(ctx)!, o),

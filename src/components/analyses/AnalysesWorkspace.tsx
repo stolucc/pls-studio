@@ -1,3 +1,4 @@
+import { AddAnalysisDialog } from './AddAnalysisDialog';
 import {
   Component,
   useEffect,
@@ -13,9 +14,8 @@ import {
 import { CheckedAgainst } from './CheckedAgainst';
 import { PANE_MAX, PANE_MIN, usePaneWidth } from './paneWidth';
 import { FilterBadge } from '../FilterBadge';
-import { analysisType, ANALYSIS_TYPES } from '../../analyses/registry';
+import { analysisType } from '../../analyses/registry';
 import { ranWith } from '../../analyses/ranWith';
-import { matchesSearch } from '../../analyses/search';
 import {
   addAnalysis,
   currentCtx,
@@ -37,7 +37,7 @@ import {
   MAX_TITLE,
   type CardStatus,
 } from '../../analyses/store';
-import type { AnalysisCard, AnalysisCtx, AnalysisGroup, Card } from '../../analyses/types';
+import type { AnalysisCard, AnalysisCtx, Card } from '../../analyses/types';
 import { downloadText, safeFileName } from '../../format';
 import { useFreshResults, useStore } from '../../store';
 import { IconCopy, IconPencil, IconPlay, IconRepeat, IconTrash } from '../icons';
@@ -205,70 +205,8 @@ const PILL: Record<CardStatus['state'], [string, string]> = {
 
 function AddMenu({ disabled }: { disabled: boolean }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('mousedown', away);
-    window.addEventListener('keydown', key);
-    // Typing filters at once.
-    ref.current?.querySelector<HTMLInputElement>('.menu-search')?.focus();
-    return () => {
-      window.removeEventListener('mousedown', away);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  useEffect(() => {
-    if (!open) setQuery('');
-  }, [open]);
-  // (snapshots are taken from the Model tab, not added here)
-  const addable = ANALYSIS_TYPES.filter((t) => !t.frozen);
-  const entries = addable
-    .flatMap((t) =>
-      (t.entries ?? [{ title: t.title, sub: t.sub, options: undefined }]).map((e) => ({ t, e })),
-    )
-    .filter(({ t, e }) => matchesSearch(query, e.title, e.sub, t.group, t.title));
-  const groups = [...new Set(entries.map(({ t }) => t.group))] as AnalysisGroup[];
-  const texts = [
-    { kind: 'heading' as const, title: 'Heading', sub: 'a section title for the cards below it' },
-    { kind: 'note' as const, title: 'Note', sub: 'your own text between results' },
-  ].filter((x) => matchesSearch(query, x.title, x.sub));
-  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const items = ref.current?.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)',
-    );
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      items?.[0]?.click();
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      e.stopPropagation();
-      items?.[0]?.focus();
-    }
-    // Escape first clears the search, then closes the menu.
-    else if (e.key === 'Escape' && query) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.nativeEvent.stopImmediatePropagation();
-      setQuery('');
-    }
-  };
-  const onMenuKey = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const all = [
-      ...(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ??
-        []),
-    ];
-    const i = all.indexOf(document.activeElement as HTMLButtonElement);
-    all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
-  };
+  const cards = useAnalyses((s) => s.cards.length);
+  // (the card just added scrolls into view)
   const pick = (fn: () => string | null) => {
     setOpen(false);
     const id = fn();
@@ -278,79 +216,29 @@ function AddMenu({ disabled }: { disabled: boolean }) {
       );
   };
   return (
-    <div className="menu" ref={ref} data-tour="add-analysis">
+    <div className="menu" data-tour="add-analysis">
       <button
         className="btn primary"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled}
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(true)}
       >
         + Add analysis
       </button>
       {open && (
-        <div
-          className="menu-pop"
-          role="menu"
-          aria-label="Add to the analysis log"
-          onKeyDown={onMenuKey}
-        >
-          <div className="menu-search-box">
-            <input
-              className="input menu-search"
-              type="search"
-              placeholder="Search analyses…"
-              aria-label="Search analyses"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={onSearchKey}
-            />
-          </div>
-          {groups.map((g) => (
-            <div key={g}>
-              <div className="menu-group">{g}</div>
-              {entries
-                .filter(({ t }) => t.group === g)
-                .map(({ t, e }) => (
-                  <button
-                    key={`${t.id}:${e.title}`}
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={() =>
-                      pick(() => {
-                        const ctx = currentCtx();
-                        return addAnalysis(t.id, e.options?.(t.defaults(ctx), ctx));
-                      })
-                    }
-                  >
-                    <span>
-                      {e.title}
-                      <br />
-                      <span className="sub">{e.sub}</span>
-                    </span>
-                  </button>
-                ))}
-            </div>
-          ))}
-          {groups.length === 0 && texts.length === 0 && (
-            <div className="menu-empty">No analysis matches “{query}”.</div>
-          )}
-          {texts.length > 0 && groups.length > 0 && <div className="menu-sep" role="separator" />}
-          {texts.map((x) => (
-            <button
-              key={x.kind}
-              role="menuitem"
-              className="menu-item"
-              onClick={() => pick(() => addText(x.kind))}
-            >
-              <span>
-                {x.title}
-                <br />
-                <span className="sub">{x.sub}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <AddAnalysisDialog
+          ctx={currentCtx()}
+          cards={cards}
+          onClose={() => setOpen(false)}
+          onAdd={(e) =>
+            pick(() => {
+              const ctx = currentCtx();
+              return addAnalysis(e.t.id, e.options?.(e.t.defaults(ctx), ctx));
+            })
+          }
+          onText={(kind) => pick(() => addText(kind))}
+        />
       )}
     </div>
   );

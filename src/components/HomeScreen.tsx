@@ -12,6 +12,8 @@ import {
 } from '../io';
 import { EXAMPLE_PACKAGES, PACKAGE_EXAMPLES, type ExamplePackage } from '../examples/packages';
 import { exampleAuthors, exampleTags, sortTopics } from '../examples/tags';
+import { exampleGoals, STARTERS } from '../examples/goals';
+import { GOALS, type GoalId } from '../analyses/catalog';
 import {
   listRecent,
   recentPersistent,
@@ -1240,6 +1242,60 @@ export function ExampleDetail({
   );
 }
 
+/** A built-in example as a home-screen item. */
+function builtinItem(e: (typeof EXAMPLES)[number]): ExampleItem {
+  return {
+    id: e.id,
+    title: e.title,
+    chip: e.tags[0],
+    tags: e.tags,
+    authors: e.authors,
+    body: e.body,
+    shows: e.shows,
+    links: e.links,
+    open: () => void loadSample(e.id),
+  };
+}
+
+/** How many example cards a list shows before "Show all". */
+export const EXAMPLES_SHOWN = 48;
+
+/** A grid of example cards: the first EXAMPLES_SHOWN, then a button for the rest. */
+function ExampleGrid({
+  items,
+  selected,
+  onSelect,
+  onEvidence,
+}: {
+  items: ExampleItem[];
+  selected: string | null;
+  onSelect: (item: ExampleItem) => void;
+  onEvidence: (id: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, EXAMPLES_SHOWN);
+  return (
+    <>
+      <div className="example-grid">
+        {shown.map((item) => (
+          <ExampleCard
+            key={item.id}
+            item={item}
+            selected={selected === item.id}
+            onSelect={onSelect}
+            onEvidence={onEvidence}
+          />
+        ))}
+      </div>
+      {shown.length < items.length && (
+        <button className="btn example-more" onClick={() => setAll(true)}>
+          Show all {items.length}
+        </button>
+      )}
+    </>
+  );
+}
+
 /** A package example as a home-screen item. */
 function packageItem(e: (typeof PACKAGE_EXAMPLES)[number]): ExampleItem {
   return {
@@ -1268,6 +1324,7 @@ function PackageExamples({
   query,
   topic,
   pkg,
+  goal,
   onEvidence,
   selected,
   onSelect,
@@ -1275,6 +1332,7 @@ function PackageExamples({
   query: string;
   topic: string;
   pkg: ExamplePackage | 'all';
+  goal: GoalId | 'all';
   onEvidence: (id: string) => void;
   selected: string | null;
   onSelect: (item: ExampleItem) => void;
@@ -1282,6 +1340,7 @@ function PackageExamples({
   const shown = PACKAGE_EXAMPLES.filter(
     (e) =>
       (pkg === 'all' || e.package === pkg) &&
+      (goal === 'all' || exampleGoals(exampleTags(e), e.panel?.kind).includes(goal)) &&
       (topic === 'all' || exampleTags(e).includes(topic) || exampleAuthors(e).includes(topic)) &&
       matchesQuery(query, [
         e.title,
@@ -1306,17 +1365,13 @@ function PackageExamples({
           {query.trim() ? ` matches “${query.trim()}”` : ''}.
         </p>
       )}
-      <div className="example-grid">
-        {shown.map((e) => (
-          <ExampleCard
-            key={e.id}
-            item={packageItem(e)}
-            selected={selected === e.id}
-            onSelect={onSelect}
-            onEvidence={onEvidence}
-          />
-        ))}
-      </div>
+      <ExampleGrid
+        key={`${query}|${topic}|${pkg}|${goal}`}
+        items={shown.map(packageItem)}
+        selected={selected}
+        onSelect={onSelect}
+        onEvidence={onEvidence}
+      />
     </section>
   );
 }
@@ -1335,6 +1390,9 @@ export function HomeScreen() {
   const [topic, setTopic] = useState('all');
   // The R package filter sits with the topics and authors; choosing a package shows that package's examples only.
   const [pkg, setPkg] = useState<ExamplePackage | 'all'>('all');
+  // The goal chosen among the tiles ('all': every example); null until one is chosen, when only the starters and
+  // the goals show, not hundreds of cards.
+  const [goal, setGoal] = useState<GoalId | 'all' | null>(null);
   // The example whose details are open in the panel on the right (clicking its card again closes them).
   const [detail, setDetail] = useState<ExampleItem | null>(null);
   const select = (item: ExampleItem) => setDetail((d) => (d?.id === item.id ? null : item));
@@ -1353,11 +1411,31 @@ export function HomeScreen() {
     [],
   );
   const packages = useMemo(() => sortTopics(EXAMPLE_PACKAGES) as ExamplePackage[], []);
+  const goalOrAll = goal ?? 'all';
+  const browsing = goal !== null || query.trim() !== '' || topic !== 'all' || pkg !== 'all';
+  const goalCounts = useMemo(() => {
+    const counts = new Map<GoalId, number>();
+    const add = (gs: GoalId[]) => gs.forEach((g) => counts.set(g, (counts.get(g) ?? 0) + 1));
+    for (const e of EXAMPLES) add(exampleGoals(e.tags));
+    for (const e of PACKAGE_EXAMPLES) add(exampleGoals(exampleTags(e), e.panel?.kind));
+    return counts;
+  }, []);
+  const starters = useMemo(
+    () =>
+      STARTERS.flatMap(({ id, lesson }) => {
+        const b = EXAMPLES.find((e) => e.id === id);
+        const p = PACKAGE_EXAMPLES.find((e) => e.id === id);
+        const item = b ? builtinItem(b) : p ? packageItem(p) : null;
+        return item ? [{ item, lesson }] : [];
+      }),
+    [],
+  );
   const builtins =
     pkg !== 'all'
       ? []
       : EXAMPLES.filter(
           (e) =>
+            (goalOrAll === 'all' || exampleGoals(e.tags).includes(goalOrAll)) &&
             (topic === 'all' || e.tags.includes(topic) || e.authors.includes(topic)) &&
             matchesQuery(query, [e.title, e.body, ...e.tags, ...e.authors]),
         );
@@ -1549,110 +1627,150 @@ export function HomeScreen() {
 
         <section className="home-examples">
           <h2>Examples</h2>
-          <div
-            className="segmented wrap topics"
-            role="radiogroup"
-            aria-label="Topic"
-            data-tour="home-topics"
-          >
-            {['all', ...topics].map((t) => (
-              <button
-                key={t}
-                role="radio"
-                aria-checked={topic === t}
-                className={topic === t ? 'on' : ''}
-                onClick={() => setTopic(t)}
-              >
-                {t === 'all' ? 'All topics' : t}
-              </button>
-            ))}
+          <div className="home-starters" aria-label="Start here">
+            <h3>Start here</h3>
+            <div className="starter-grid">
+              {starters.map(({ item, lesson }) => (
+                <button
+                  key={item.id}
+                  className={`starter-card${detail?.id === item.id ? ' selected' : ''}`}
+                  onClick={() => select(item)}
+                >
+                  <b>{lesson.split(':')[0]}</b>
+                  <span>{lesson.slice(lesson.indexOf(':') + 1).trim()}</span>
+                  <span className="hint">{item.title}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="segmented wrap topics authors" role="radiogroup" aria-label="Author">
-            {/* (authors share the topic filter: "Authors" is on while no author is chosen, and clears one) */}
-            <button
-              role="radio"
-              aria-checked={!authors.includes(topic)}
-              className={!authors.includes(topic) ? 'on' : ''}
-              onClick={() => {
-                if (authors.includes(topic)) setTopic('all');
-              }}
-              title="Examples by any author"
+          <div className="home-goals" role="radiogroup" aria-label="Goal">
+            <h3>Or browse by what you want to find out</h3>
+            <div className="goal-grid">
+              {GOALS.filter((g) => goalCounts.get(g.id)).map((g) => (
+                <button
+                  key={g.id}
+                  role="radio"
+                  aria-checked={goal === g.id}
+                  className={`goal-card${goal === g.id ? ' on' : ''}`}
+                  onClick={() => setGoal(goal === g.id ? null : g.id)}
+                >
+                  <b>{g.title}</b>
+                  <span>{g.question}</span>
+                  <span className="hint">
+                    {goalCounts.get(g.id)} example{goalCounts.get(g.id) === 1 ? '' : 's'}
+                  </span>
+                </button>
+              ))}
+              <button
+                role="radio"
+                aria-checked={goal === 'all'}
+                className={`goal-card${goal === 'all' ? ' on' : ''}`}
+                onClick={() => setGoal(goal === 'all' ? null : 'all')}
+              >
+                <b>All examples</b>
+                <span>Every built-in example and every example from the R packages.</span>
+                <span className="hint">{EXAMPLES.length + PACKAGE_EXAMPLES.length} examples</span>
+              </button>
+            </div>
+          </div>
+          <details className="home-filters" open={topic !== 'all' || pkg !== 'all'}>
+            <summary>More filters: topic, author, R package</summary>
+            <div
+              className="segmented wrap topics"
+              role="radiogroup"
+              aria-label="Topic"
+              data-tour="home-topics"
             >
-              Authors
-            </button>
-            {authors.map((a) => (
+              {['all', ...topics].map((t) => (
+                <button
+                  key={t}
+                  role="radio"
+                  aria-checked={topic === t}
+                  className={topic === t ? 'on' : ''}
+                  onClick={() => setTopic(t)}
+                >
+                  {t === 'all' ? 'All topics' : t}
+                </button>
+              ))}
+            </div>
+            <div className="segmented wrap topics authors" role="radiogroup" aria-label="Author">
+              {/* (authors share the topic filter: "Authors" is on while no author is chosen, and clears one) */}
               <button
-                key={a}
                 role="radio"
-                aria-checked={topic === a}
-                className={topic === a ? 'on' : ''}
-                onClick={() => setTopic(topic === a ? 'all' : a)}
-                title={`Examples from ${a}’s book, manual or paper`}
+                aria-checked={!authors.includes(topic)}
+                className={!authors.includes(topic) ? 'on' : ''}
+                onClick={() => {
+                  if (authors.includes(topic)) setTopic('all');
+                }}
+                title="Examples by any author"
               >
-                {a}
+                Authors
               </button>
-            ))}
-          </div>
-          <div className="segmented wrap topics packages" role="radiogroup" aria-label="Package">
-            <button
-              role="radio"
-              aria-checked={pkg === 'all'}
-              className={pkg === 'all' ? 'on' : ''}
-              onClick={() => setPkg('all')}
-              title="Examples from every R package, and the built-in examples"
-            >
-              Libraries
-            </button>
-            {packages.map((p) => (
+              {authors.map((a) => (
+                <button
+                  key={a}
+                  role="radio"
+                  aria-checked={topic === a}
+                  className={topic === a ? 'on' : ''}
+                  onClick={() => setTopic(topic === a ? 'all' : a)}
+                  title={`Examples from ${a}’s book, manual or paper`}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+            <div className="segmented wrap topics packages" role="radiogroup" aria-label="Package">
               <button
-                key={p}
                 role="radio"
-                aria-checked={pkg === p}
-                className={pkg === p ? 'on' : ''}
-                onClick={() => setPkg(pkg === p ? 'all' : p)}
-                title={`Examples from the documentation of the R package ${p}`}
+                aria-checked={pkg === 'all'}
+                className={pkg === 'all' ? 'on' : ''}
+                onClick={() => setPkg('all')}
+                title="Examples from every R package, and the built-in examples"
               >
-                {p}
+                Libraries
               </button>
-            ))}
-          </div>
-          {pkg === 'all' && builtins.length === 0 && (
+              {packages.map((p) => (
+                <button
+                  key={p}
+                  role="radio"
+                  aria-checked={pkg === p}
+                  className={pkg === p ? 'on' : ''}
+                  onClick={() => setPkg(pkg === p ? 'all' : p)}
+                  title={`Examples from the documentation of the R package ${p}`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </details>
+          {browsing && pkg === 'all' && builtins.length === 0 && (
             <p className="hint">
               No built-in example{topic === 'all' ? '' : ` on ${topic}`}
               {query.trim() ? ` matches “${query.trim()}”` : ''}.
             </p>
           )}
-          <div className="example-grid">
-            {builtins.map((e) => (
-              <ExampleCard
-                key={e.id}
-                item={{
-                  id: e.id,
-                  title: e.title,
-                  chip: e.tags[0],
-                  tags: e.tags,
-                  authors: e.authors,
-                  body: e.body,
-                  shows: e.shows,
-                  links: e.links,
-                  open: () => void loadSample(e.id),
-                }}
-                selected={detail?.id === e.id}
-                onSelect={select}
-                onEvidence={openValidation}
-              />
-            ))}
-          </div>
+          {browsing && (
+            <ExampleGrid
+              key={`${query}|${topic}|${pkg}|${goalOrAll}`}
+              items={builtins.map(builtinItem)}
+              selected={detail?.id ?? null}
+              onSelect={select}
+              onEvidence={openValidation}
+            />
+          )}
         </section>
 
-        <PackageExamples
-          query={query}
-          topic={topic}
-          pkg={pkg}
-          onEvidence={openValidation}
-          selected={detail?.id ?? null}
-          onSelect={select}
-        />
+        {browsing && (
+          <PackageExamples
+            query={query}
+            topic={topic}
+            pkg={pkg}
+            goal={goalOrAll}
+            onEvidence={openValidation}
+            selected={detail?.id ?? null}
+            onSelect={select}
+          />
+        )}
       </main>
       {detail && (
         <ExampleDetail item={detail} onClose={() => setDetail(null)} onEvidence={openValidation} />

@@ -30,6 +30,8 @@ import {
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
 import { CustomMlModelView, DefinedRows, ParameterRows } from './CustomMlParts';
+import { regressionPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 export type CustomMlOptions = CustomMlInput;
 
@@ -521,6 +523,18 @@ export const bmvregAnalysis: AnalysisType<BmvregOptions, BmvregResult> = {
         }
       : null,
   Options: BmvregForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={regressionPicture({
+        outcome: '',
+        outcomes: options.outcomes,
+        predictors: options.predictors,
+      })}
+      idPrefix="bmvreg"
+      empty="Choose the outcomes and at least one predictor."
+      shapes="Boxes: the outcomes and the predictors; two-headed arrows: the outcomes’ residual covariances."
+    />
+  ),
   View: ({ result }) => <BmvregView result={result} />,
   blocked: (o, ctx) => {
     if (!o.outcomes.length) return 'Choose the outcomes.';

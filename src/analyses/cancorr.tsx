@@ -7,6 +7,9 @@ import { c, pCell, Table, type Row } from '../components/results/Table';
 import type { CancorrInput, CancorrResult } from '../rengine/multivariate';
 import { columnsFingerprint, isObj, missingColumns, names, rawData } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { cancorrPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
+import { CancorrCharts } from './cardCharts';
 
 export type CancorrOptions = CancorrInput;
 
@@ -209,7 +212,20 @@ export const cancorrAnalysis: AnalysisType<CancorrOptions, CancorrResult> = {
   defaults: () => ({ set1: [], set2: [] }),
   parseOptions: (raw) => (isObj(raw) ? { set1: names(raw.set1), set2: names(raw.set2) } : null),
   Options: CancorrForm,
-  View: ({ result }) => <CancorrView r={result} />,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={cancorrPicture(options)}
+      idPrefix="cancorr"
+      empty="Choose the variables of both sets."
+      shapes="Circles: the first canonical variates U1 and V1 (weighted sums of each set); boxes: the variables."
+    />
+  ),
+  View: ({ result }) => (
+    <>
+      <CancorrCharts r={result} />
+      <CancorrView r={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.set1.length || !o.set2.length) return 'Choose the variables of both sets.';
     if (o.set1.some((v) => o.set2.includes(v))) return 'A variable cannot be in both sets.';
