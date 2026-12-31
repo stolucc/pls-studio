@@ -858,6 +858,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/cantaluppi2012': {
+    title: 'Ordinal PLS (OrdPLS) against Cantaluppi (2012), Table 1 (mobile phone ECSI model)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: ['cSEM'],
+    sources: [
+      {
+        label:
+          'Cantaluppi (2012), A partial least squares algorithm handling ordinal variables also in presence of a small number of categories, arXiv:1212.5049, Table 1',
+        url: 'https://arxiv.org/abs/1212.5049',
+      },
+    ],
+  },
   'rengine/gonzalezVoyer2014': {
     title:
       'Phylogenetic path analysis with Pagel’s λ against Gonzalez-Voyer & von Hardenberg (2014), Table 8.1 (Rhinogradentia)',

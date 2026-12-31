@@ -2198,7 +2198,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     ],
     note: 'Against cSEM’s assess() and calculateVIFModeB() and seminr’s summary() on stage 2 of the two-stage approach; with repeated indicators against cSEM on the dimension scores and the by-hand ρC/AVE of Sarstedt et al. (2019) from the native score correlations.',
   },
-  'model:pls:ordinal': { title: 'Ordinal PLS (OrdPLS, OrdPLSc)', features: ['rengine/ordinalPls'] },
+  'model:pls:ordinal': {
+    title: 'Ordinal PLS (OrdPLS, OrdPLSc)',
+    features: ['rengine/ordinalPls', 'rengine/cantaluppi2012'],
+  },
   'model:pls:categorical': {
     title: 'Categorical exogenous variables (dummy composites)',
     features: ['rengine/pls::Mode B composite of dummies'],

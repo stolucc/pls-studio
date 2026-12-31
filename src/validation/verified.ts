@@ -2794,6 +2794,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:ordinal': {
+    verified: [
+      {
+        citation:
+          'Cantaluppi, G. (2012). A partial least squares algorithm handling ordinal variables also in presence of a small number of categories. arXiv:1212.5049, section 7.1, Table 1: ordinal PLS (OPLS, PLS on the polychoric correlations) of the ECSI model on the mobile phone data (mobi, N = 250). With every item ordered and centroid inner weighting, the card’s OrdPLS (cSEM) reproduces all twelve OPLS path coefficients to three decimals (.584, .612, .037, .596, .199, .035, .517, .198, .563, .261, .493, .043). OrdPLSc adds the disattenuation of the same weights, checked against cSEM run natively (rengine/ordinalPls). The paper’s PLS column was computed on another version of the data (Expectation ← Image .491 against today’s .505)',
+        test: 'src/rengine/cantaluppi2012.webr.test.ts',
+      },
+    ],
+  },
   'model:pls:htmtInference': {
     verified: [
       {
