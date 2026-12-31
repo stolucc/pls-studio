@@ -12,6 +12,11 @@ export interface PictureNode {
   kind: PictureKind;
   /** Short notes drawn under the node, e.g. "logv" for a random residual variance. */
   marks?: string[];
+  /**
+   * A place on a grid (columns left to right, rows top to bottom; halves allowed): a panel whose nodes all have one
+   * is drawn as placed (waves as columns, as panel models are drawn), not by the arrows' depth.
+   */
+  at?: { col: number; row: number };
 }
 export interface PictureEdge {
   from: string;
@@ -78,8 +83,28 @@ const size = (n: PictureNode) => {
 /** Notes drawn inside the node (boxes), not under it. */
 export const notesInside = (n: PictureNode) => n.kind === 'observed' || n.kind === 'lag';
 
-/** Where each node goes: columns by depth, nodes spread evenly down each column. */
+/** A panel whose nodes all have a grid place: each node at its cell's centre, the cells as big as the biggest node. */
+function layoutGrid(panel: PicturePanel) {
+  const sizes = panel.nodes.map(size);
+  const cellW = Math.max(...sizes.map((s) => s.w)) + 56;
+  const cellH = Math.max(...sizes.map((s) => s.h)) + 30;
+  // (places may be negative or fractional: the grid starts at the smallest)
+  const col0 = Math.min(...panel.nodes.map((n) => n.at!.col));
+  const row0 = Math.min(...panel.nodes.map((n) => n.at!.row));
+  const cols = Math.max(...panel.nodes.map((n) => n.at!.col)) - col0 + 1;
+  const rows = Math.max(...panel.nodes.map((n) => n.at!.row)) - row0 + 1;
+  const placed: Placed[] = panel.nodes.map((n, i) => ({
+    ...n,
+    x: PAD + cellW / 2 + (n.at!.col - col0) * cellW,
+    y: PAD + cellH / 2 + (n.at!.row - row0) * cellH,
+    ...sizes[i],
+  }));
+  return { placed, width: 2 * PAD + cols * cellW, height: 2 * PAD + rows * cellH };
+}
+
+/** Where each node goes: columns by depth, nodes spread evenly down each column (or as placed on a grid). */
 export function layoutPanel(panel: PicturePanel) {
+  if (panel.nodes.length && panel.nodes.every((n) => n.at)) return layoutGrid(panel);
   const d = depths(panel.nodes, panel.edges);
   const cols: PictureNode[][] = [];
   for (const n of panel.nodes) {

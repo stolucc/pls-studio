@@ -40,6 +40,8 @@ import { seriesColor } from '../figure/palette';
 import { ClassFailures } from './classFailures';
 import { legendHeight, SvgLegend, type LegendItem } from '../figure/legend';
 import { PlotPanel } from '../figure/panel';
+import { gmmPicture, riclpmPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 /** `syntax`: the model as lavaan syntax for growth() instead of the shape and covariates; `group`: a grouping column for it. */
 export interface GrowthOptions {
@@ -1493,6 +1495,14 @@ export const riclpmAnalysis: AnalysisType<RiclpmOptions, WithInput<RiclpmResult,
     };
   },
   Options: RiclpmOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={riclpmPicture(options)}
+      idPrefix="riclpm"
+      empty="Choose the waves of both variables (at least two each, in time order)."
+      shapes="Ellipses: the random intercepts (or growth factors) and each wave’s within-person part; boxes: the observed scores. The numbers on the arrows are fixed loadings."
+    />
+  ),
   View: ({ result }) => <RiclpmView r={result} input={result.input} />,
   blocked: (o, ctx) => {
     const k = o.indicators ?? 1;
@@ -1582,6 +1592,14 @@ export const gmmAnalysis: AnalysisType<GmmOptions, GmmResult> = {
         }
       : null,
   Options: GmmOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={gmmPicture(options)}
+      idPrefix="gmm"
+      empty="Choose the repeated measures (wide data) or the outcome (long data)."
+      shapes="Ellipses: growth factors; the circle c: the latent class variable; boxes: the observed scores. The numbers on the arrows are the time scores."
+    />
+  ),
   View: ({ result }) => <GmmView key={result.models.length + result.n} r={result} />,
   blocked: (o, ctx) => {
     if (o.format === 'wide') {

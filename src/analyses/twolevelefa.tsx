@@ -21,6 +21,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { TwoLevelEfaCharts } from './cardCharts';
 
 export type TwoLevelEfaOptions = TwoLevelEfaInput;
 
@@ -207,7 +208,12 @@ export const twoLevelEfaAnalysis: AnalysisType<TwoLevelEfaOptions, TwoLevelEfaRe
         }
       : null,
   Options: Form,
-  View: ({ result }) => <View result={result} />,
+  View: ({ result }) => (
+    <>
+      <TwoLevelEfaCharts r={result} />
+      <View result={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.cluster) return 'Choose the cluster column.';
     if (o.items.length < 3) return 'Choose at least three items.';

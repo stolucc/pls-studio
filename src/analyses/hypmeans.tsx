@@ -23,6 +23,7 @@ import {
 } from './common';
 import { BainTables, GoricaTables } from './hypotheses';
 import type { AnalysisCtx, AnalysisType } from './types';
+import { HypMeansCharts } from './cardCharts';
 
 export interface HypMeansOptions {
   outcome: string;
@@ -221,7 +222,12 @@ export const hypMeansAnalysis: AnalysisType<HypMeansOptions, HypResult> = {
       </fieldset>
     );
   },
-  View: ({ result }) => <HypMeansView r={result} />,
+  View: ({ result }) => (
+    <>
+      <HypMeansCharts r={result} />
+      <HypMeansView r={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.outcome) return 'Choose the outcome.';
     if (!o.factors.length) return 'Choose the groups.';

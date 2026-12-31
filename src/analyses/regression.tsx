@@ -55,6 +55,8 @@ import {
   withResampling,
   type ResamplingOptions,
 } from './resampling';
+import { regressionPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 /** Cox regression's handling of tied event times. */
 export const TIES_NAME = {
@@ -1542,6 +1544,14 @@ export const regressionAnalysis: AnalysisType<RegressionOptions, Result> = {
         }
       : null,
   Options: RegressionOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={regressionPicture(options)}
+      idPrefix="regression"
+      empty="Choose the outcome and at least one predictor."
+      shapes="Boxes: the outcome, the predictors and their product terms."
+    />
+  ),
   View: ({ result, options, current }) => (
     <RegressionView r={result} plot={options.plot} o={options} current={current} />
   ),

@@ -20,6 +20,8 @@ import { PlotPanel } from '../figure/panel';
 import { columnsFingerprint, flag, isObj, missingColumns, names, rawData } from './common';
 import { fitCards, IN_TIME_ORDER, lavaanOf, MISSING_NOTE } from './longitudinal';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { lcsPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 /** `y` empty: univariate. */
 export interface LcsOptions {
@@ -378,6 +380,14 @@ export const lcsAnalysis: AnalysisType<LcsOptions, LcsView> = {
         }
       : null,
   Options: LcsOptionsForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={lcsPicture(options)}
+      idPrefix="lcs"
+      empty="Choose the waves of the first variable (at least two, in time order)."
+      shapes="Ellipses: the latent true scores (l), the latent changes (d) and the constant-change factors; boxes: the observed scores. Arrows with 1 are fixed; labelled arrows are equal over waves."
+    />
+  ),
   View: ({ result }) => <LcsResultView r={result} />,
   blocked: (o, ctx) => {
     if (o.x.length < 3) return 'Choose the variable at three or more occasions.';

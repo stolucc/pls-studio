@@ -55,6 +55,8 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { mnlfaPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
 
 const engine = () => import('../rengine/invariance');
 const LAVAAN_MISSING = ['fiml', 'pairwise', 'twostage', 'robusttwostage'] as const;
@@ -1003,6 +1005,14 @@ export const mnlfaAnalysis: AnalysisType<MnlfaOptions, MnlfaResult> = {
         }
       : null,
   Options: MnlfaForm,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={mnlfaPicture(mnlfaInput(options))}
+      idPrefix="mnlfa"
+      empty="Choose at least two items."
+      shapes="The ellipse eta: the factor; boxes: items and covariates. Arrows from a covariate into eta move the factor mean; into an item, its intercept (uniform DIF)."
+    />
+  ),
   View: ({ result }) => <MnlfaView r={result} />,
   blocked: (o, ctx) => {
     if (o.items.length < 3) return 'Choose at least three binary items.';

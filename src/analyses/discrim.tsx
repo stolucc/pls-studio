@@ -19,6 +19,7 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { DiscrimCharts } from './cardCharts';
 
 export type DiscrimOptions = DiscrimInput;
 
@@ -322,7 +323,12 @@ export const discrimAnalysis: AnalysisType<DiscrimOptions, DiscrimResult> = {
         }
       : null,
   Options: DiscrimForm,
-  View: ({ result }) => <DiscrimView r={result} />,
+  View: ({ result }) => (
+    <>
+      <DiscrimCharts r={result} />
+      <DiscrimView r={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.group) return 'Choose the grouping variable.';
     if (!o.predictors.length) return 'Choose at least one predictor.';

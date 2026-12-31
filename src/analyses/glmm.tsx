@@ -31,6 +31,9 @@ import {
   rawData,
 } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { regressionPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
+import { GlmmCharts } from './cardCharts';
 
 export type GlmmOptions = GlmmInput;
 
@@ -703,7 +706,28 @@ export const glmmAnalysis: AnalysisType<GlmmOptions, GlmmResult> = {
     return o;
   },
   Options: GlmmOptionsForm,
-  View: ({ result }) => <GlmmView r={result} />,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={regressionPicture({
+        outcome: options.outcome || 'outcome',
+        predictors:
+          options.layout === 'wide' ? ['time', ...options.predictors] : options.predictors,
+        interactions: options.interactions,
+        cluster: options.layout === 'wide' ? 'person' : options.cluster,
+        slopes: options.slopes,
+        family: options.family,
+      })}
+      idPrefix="glmm"
+      empty="Choose the outcome and at least one predictor."
+      shapes="Boxes: the outcome and predictors; the circle u: the random intercept of the clusters; a dot on an arrow: a random slope."
+    />
+  ),
+  View: ({ result }) => (
+    <>
+      <GlmmCharts r={result} />
+      <GlmmView r={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (o.layout === 'wide') {
       if (o.occasions.length < 2) return 'Choose at least two occasions.';

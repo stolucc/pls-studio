@@ -27,6 +27,9 @@ import {
   rawData,
 } from './common';
 import type { AnalysisCtx, AnalysisType, OptionsProps } from './types';
+import { twinPicture } from './cardPictures';
+import { CardPictureView } from './CardPictureView';
+import { TwinCharts } from './cardCharts';
 
 export type TwinOptions = TwinInput;
 
@@ -496,7 +499,20 @@ export const twinAnalysis: AnalysisType<TwinOptions, TwinResult> = {
     };
   },
   Options: TwinForm,
-  View: ({ result }) => <TwinTables r={result} />,
+  ModelView: ({ options }) => (
+    <CardPictureView
+      pic={twinPicture(options)}
+      idPrefix="twin"
+      empty="Choose a trait’s two twin columns."
+      shapes="Circles: the latent components A (additive genetic), C (shared environment) or D (dominance) and E (unique environment) of each twin; boxes: the observed scores. Two-headed arrows: the components’ correlations between twins."
+    />
+  ),
+  View: ({ result }) => (
+    <>
+      <TwinCharts r={result} />
+      <TwinTables r={result} />
+    </>
+  ),
   blocked: twinBlocked,
   fingerprint: (o, ctx) =>
     columnsFingerprint(

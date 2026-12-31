@@ -20,6 +20,7 @@ import type {
 } from '../rengine/screen';
 import { columnsFingerprint, flag, isObj, missingColumns, name, names, rawData } from './common';
 import type { AnalysisType, OptionsProps } from './types';
+import { MissingDataCharts } from './cardCharts';
 
 export type MissingDataOptions = Omit<MissingDataInput, 'seed'> & {
   mcar: boolean;
@@ -366,7 +367,12 @@ export const missingDataAnalysis: AnalysisType<MissingDataOptions, MissingDataRe
     };
   },
   Options: MissingDataForm,
-  View: ({ result }) => <MissingDataView result={result} />,
+  View: ({ result }) => (
+    <>
+      <MissingDataCharts r={result} />
+      <MissingDataView result={result} />
+    </>
+  ),
   blocked: (o, ctx) => {
     if (!o.vars.length) return 'Choose the variables.';
     if (o.measures.length === 1) return 'Dropout needs at least two repeated measures.';
