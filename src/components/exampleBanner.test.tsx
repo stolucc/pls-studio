@@ -11,6 +11,7 @@ import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { emptyModel, useStore, type Message } from '../store';
 import { AnalysesWorkspace } from './analyses/AnalysesWorkspace';
 import { EXAMPLES, HomeScreen } from './HomeScreen';
+import { showEveryExample } from './homeTestUtils';
 import {
   ExampleBanner,
   exampleExpectedMessages,
@@ -126,6 +127,7 @@ describe('the example banner', () => {
 
   it('home cards carry the text of every example', () => {
     const host = mount(<HomeScreen />);
+    showEveryExample(host);
     const texts = [...host.querySelectorAll('.example-card .example-shows')].map(
       (p) => p.textContent ?? '',
     );

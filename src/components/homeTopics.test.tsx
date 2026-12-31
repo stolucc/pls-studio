@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { exampleTags } from '../examples/tags';
 import { HomeScreen } from './HomeScreen';
+import { showEveryCard, showEveryExample } from './homeTestUtils';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,6 +16,7 @@ it('shows the topics once, above every example, and filters both lists by the ch
   act(() => {
     createRoot(host).render(<HomeScreen />);
   });
+  showEveryExample(host);
   const groups = host.querySelectorAll('[role="radiogroup"][aria-label="Topic"]');
   expect(groups.length).toBe(1);
   const html = host.innerHTML;
@@ -124,10 +126,12 @@ it('keeps every filter together at the top: topics, authors and R packages, abov
   act(() => {
     createRoot(host).render(<HomeScreen />);
   });
+  showEveryExample(host);
   const rows = [...host.querySelectorAll('[role="radiogroup"]')].map((g) =>
     g.getAttribute('aria-label'),
   );
-  expect(rows).toEqual(['Topic', 'Author', 'Package']);
+  // (the goals come first; the filter rows follow them)
+  expect(rows).toEqual(['Goal', 'Topic', 'Author', 'Package']);
   const html = host.innerHTML;
   expect(html.indexOf('aria-label="Package"')).toBeLessThan(html.indexOf('class="example-card"'));
   const row = host.querySelector('[role="radiogroup"][aria-label="Package"]')!;
@@ -136,6 +140,7 @@ it('keeps every filter together at the top: topics, authors and R packages, abov
   act(() => {
     lavaan.click();
   });
+  showEveryCard(host);
   const shown = [...host.querySelectorAll('.example-card')];
   // Only that package's examples: the built-in examples come from no package.
   expect(shown.length).toBe(PACKAGE_EXAMPLES.filter((e) => e.package === 'lavaan').length);
@@ -143,6 +148,7 @@ it('keeps every filter together at the top: topics, authors and R packages, abov
   act(() => {
     lavaan.click();
   });
+  showEveryCard(host);
   expect(host.querySelectorAll('.example-card').length).toBe(all);
 });
 

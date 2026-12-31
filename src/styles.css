@@ -681,6 +681,22 @@ table.grid tbody tr:hover td { background: var(--surface-2); }
 .recent-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .recent-time { font-size: 11.5px; color: var(--text-3); }
 .example-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+/* The examples: a few to start with, then the goals; the cards of a goal (or a search, or a filter) only once chosen. */
+.home-starters h3, .home-goals h3 { font-size: 14px; margin: 0 0 8px; }
+.home-starters { margin-bottom: 18px; }
+.starter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.starter-card, .goal-card { display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--text); transition: border-color 0.12s, box-shadow 0.12s; }
+.starter-card b, .goal-card b { font-size: 13.5px; }
+.starter-card span, .goal-card span { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+.starter-card .hint, .goal-card .hint { color: var(--text-3); font-size: 11.5px; }
+.starter-card:hover, .starter-card:focus-visible, .goal-card:hover, .goal-card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); outline: none; }
+.starter-card.selected, .goal-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.home-goals { margin-bottom: 14px; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.home-filters { margin: 4px 0 14px; }
+.home-filters > summary { cursor: pointer; color: var(--text-2); font-size: 13px; padding: 4px 0; }
+.home-filters[open] > summary { margin-bottom: 8px; }
+.example-more { margin-top: 12px; }
 /* Every card the same size, about square: the start of its text; clicking it opens the whole in the panel on the right. */
 .example-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; height: 320px; overflow: hidden; cursor: pointer; }
 .example-card:hover { border-color: var(--border-strong); }

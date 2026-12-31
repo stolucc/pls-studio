@@ -818,6 +818,14 @@ export function placeOf(typeId: string, title: string): Place | undefined {
   return PLACES[entryKey(typeId, title)] ?? PLACES[entryKey(typeId, '*')];
 }
 
+/** The goals of an analysis's Add-menu entries (an example that opens the analysis's card belongs to them). */
+export function goalsOfType(typeId: string): GoalId[] {
+  const goals = Object.entries(PLACES)
+    .filter(([key]) => key.startsWith(`${typeId}|`))
+    .map(([, place]) => place.goal);
+  return [...new Set(goals)];
+}
+
 /** The keys of PLACES (for the test that every one of them is used). */
 export const PLACE_KEYS = Object.keys(PLACES);
 

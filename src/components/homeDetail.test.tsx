@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PACKAGE_EXAMPLES } from '../examples/packages';
 import { HomeScreen } from './HomeScreen';
+import { showEveryExample } from './homeTestUtils';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,6 +18,7 @@ const mount = () => {
   act(() => {
     createRoot(host).render(<HomeScreen />);
   });
+  showEveryExample(host);
   return host;
 };
 
