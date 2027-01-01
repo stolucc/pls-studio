@@ -52,12 +52,4 @@ export const PACKAGE_CHECKED: Record<string, VerifiedBy[]> = {
       url: 'https://stat.ethz.ch/R-manual/R-devel/library/graphics/html/hist.html',
     },
   ],
-  'chart:bar': [
-    {
-      citation:
-        'R’s ?table examples: the counts of warpbreaks’ tension and of state.region, as table()',
-      test: 'src/analyses/charts.test.tsx',
-      url: 'https://stat.ethz.ch/R-manual/R-devel/library/base/html/table.html',
-    },
-  ],
 };

@@ -393,6 +393,8 @@ export interface PackageExample {
    * (groups, ordered indicators, levels, ESEM blocks, information, the constant) apply on top, by construct name.
    */
   syntax?: string;
+  /** CB-SEM new parameters (Mplus MODEL CONSTRAINT NEW), each determined by an == constraint in the syntax. */
+  newParameters?: { name: string; start?: number }[];
   correlations?: [string, string, Correlation['kind']][];
   /** [predictor, moderator, outcome, method?]: the method is seminr's interaction_term(method = …); absent = two_stage. */
   moderations?: (
@@ -5701,6 +5703,9 @@ function fromSyntax(ex: PackageExample): ModelState {
         }
       : {}),
     ...(ex.ordered?.length ? { ordered: [...ex.ordered] } : {}),
+    ...(ex.newParameters?.length
+      ? { newParameters: ex.newParameters.map((q) => ({ id: newId('n'), ...q })) }
+      : {}),
     // (two-level syntax brings its between level; the example gives the cluster column)
     ...(ex.multilevel ? { multilevel: { ...m.multilevel, ...ex.multilevel } } : {}),
     ...designFields(ex),

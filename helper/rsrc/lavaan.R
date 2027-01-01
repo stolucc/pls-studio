@@ -3486,18 +3486,33 @@ ps_cb_score <- function(fit, back) {
   }
   pt <- lavaan::parTable(fit)
   groups <- lavaan::lavInspect(fit, "group.label")
-  what <- function(pl) {
-    r <- pt[pt$plabel == pl, ][1, ]
+  # The parameter a side of a constraint names (its plabel, or the user's label), NULL when the side is an
+  # expression (a non-linear constraint, e.g. v == a^2 + c^2 + e^2 setting a parameter from new parameters) or
+  # names none: such constraints are not equalities of two parameters, and their score test is left out.
+  what <- function(side) {
+    hit <- which(pt$plabel == side & pt$op != "==")
+    if (!length(hit)) hit <- which(nzchar(pt$label) & pt$label == side & pt$op != "==" & pt$op != ":=")
+    if (!length(hit)) {
+      return(NULL)
+    }
+    r <- pt[hit[1], ]
+    if (ps_is_new_carrier(r$lhs)) {
+      return(NULL)
+    }
     list(
       param = paste(ps_back(r$lhs, back), r$op, if (r$op == "~1") "" else ps_back(r$rhs, back)),
       group = as.character(groups[r$group])
     )
   }
-  lapply(seq_len(nrow(st)), function(i) {
+  out <- lapply(seq_len(nrow(st)), function(i) {
     a <- what(st$lhs[i])
     z <- what(st$rhs[i])
+    if (is.null(a) || is.null(z)) {
+      return(NULL)
+    }
     list(param = a$param, groups = c(a$group, z$group), x2 = st$X2[i], df = st$df[i], p = st$p.value[i])
   })
+  Filter(Negate(is.null), out)
 }
 
 #' Measurement invariance across groups: the model at each level (configural,

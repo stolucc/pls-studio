@@ -160,7 +160,7 @@ const sameByGroup = (r: Result, key: string, opts: Parameters<typeof samePrinted
 /** NEW parameters (Mplus) against the defined parameters (lavaan :=), which every group's table lists. */
 const sameNew = (r: Result, key: string, seTol = 0.001) => {
   const est = (r.groups ? r.groups.results[0].estimates : r.estimates).filter(
-    (e) => e.kind === 'defined',
+    (e) => e.kind === 'defined' || e.kind === 'new',
   );
   for (const [name, p] of Object.entries(printedExtra(key).new!)) {
     const e = est.find((x) => x.lhs === name);
@@ -208,6 +208,23 @@ it('ex5.20, ex5.21: non-linear constraints and NEW parameters (defined parameter
     // ex5.20: one standard error, of f2's variance, is 0.0880 against Mplus's printed 0.087 (documented on the card).
     sameByGroup(r, key, { skip: isNew, seTol: key === 'ex5.20' ? 0.0011 : 0.001 });
     sameNew(r, key);
+  }
+  // ex5.21 as Mplus writes it: a, c and e are new parameters (free), v, covmz and covdz set from them by ==.
+  const r = await fitOf('ex5.21');
+  const kinds = Object.fromEntries(
+    r
+      .groups!.results[0].estimates.filter((e) => ['a', 'c', 'e', 'h'].includes(e.lhs))
+      .map((e) => [e.lhs, e.kind]),
+  );
+  expect(kinds).toEqual({ a: 'new', c: 'new', e: 'new', h: 'defined' });
+  // Score tests of the equalities across groups: the non-linear constraints that set v, covmz and covdz from the
+  // new parameters are no equality of two parameters and are left out (they once stopped the fit with an R error);
+  // every row left names two parameters.
+  const score = r.groups!.score;
+  expect(score.length).toBeGreaterThan(0);
+  for (const t of score) {
+    expect(t.param).not.toMatch(/ps_new_|\^|==/);
+    expect(t.groups).toHaveLength(2);
   }
 }, 600_000);
 

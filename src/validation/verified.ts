@@ -2771,6 +2771,42 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'chart:bar': {
+    verified: [
+      {
+        citation:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.), Table 1.2: the CHDAGE data (100 subjects, aplore3), the count of each of the eight age groups (10, 15, 12, 15, 13, 8, 17, 10) and of CHD absent and present (57, 43) as printed. aplore3 labels the first group “20-39”; its ages are 20 to 29, as the book prints it (added 2027-01-01)',
+        test: 'src/analyses/hosmer2013.test.ts',
+      },
+    ],
+  },
+  'match:matchit': {
+    verified: [
+      {
+        citation:
+          'Ho, Imai, King & Stuart (2011), Journal of Statistical Software 42(8), section 3, lalonde: exact matching on educ, black and hispan, the weighted difference in means of re78 807 (807.013; intercept 5524.47 against the printed 5524), the same with the covariates in the outcome model; the paper’s covariate-adjusted coefficients (314, −1882, 258, 657) follow from the same fit with white as the reference race (added 2027-01-01). The paper prints no balance tables; those are checked against MatchIt and cobalt in R.',
+        test: 'src/rengine/match.webr.test.ts',
+      },
+    ],
+  },
+  'bsem:inlavaan': {
+    verified: [
+      {
+        citation:
+          'Jamil & Rue (2026), “INLAvaan: fast approximate Bayesian SEM in R”, arXiv:2604.00671, section 2: summary() of Bollen’s Political Democracy model (six residual covariances, INLAvaan 0.3.3 defaults). Every loading, regression and variance (posterior mean, SD, 2.5% and 97.5%) from the skew-normal marginals as printed, with the card’s INLAvaan 0.3.2; the six residual covariances, summarised from 1,000 copula draws with no seed printed, within Monte Carlo error. The marginal log-likelihood changed between versions (0.3.2: −1665.39; printed with 0.3.3: −1649.52) and is not compared (added 2027-01-01)',
+        test: 'src/rengine/inlavaan.webr.test.ts',
+      },
+    ],
+  },
+  'model:cbsem:newParameters': {
+    verified: [
+      {
+        citation:
+          'Mplus User’s Guide, example 5.21 (printed output): the two-group twin ACE model written as Mplus writes it, MODEL CONSTRAINT: NEW(a c e h) with var = a² + c² + e², covmz = a² + c², covdz = 0.5a² + c². With a, c and e as new parameters (free, set by the three == constraints) and h defined, the log-likelihood −5216.004, χ² = 5.161 on 6 df, every estimate and standard error, and a = 0.801 (SE 0.035), c = 0.333 (0.078), e = 0.515 (0.011), h = 0.631 (0.053) as printed (added 2027-01-01). The exp() constraints are checked against OpenMx on the Jenss–Bayley model of Grimm et al. (2017), whose data are not public.',
+        test: 'src/examples/mplus/ch5.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:inequality': {
     verified: [
       {

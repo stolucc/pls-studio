@@ -114,8 +114,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'chart:bar': {
     title: 'Bar chart (counts per category)',
-    features: ['analyses/charts::bar'],
-    note: 'Counting needs no published source (searched 2026-12-28: none prints counts for data we have beyond trivial tables). Checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
+    features: ['analyses/charts::bar', 'analyses/hosmer2013'],
+    note: 'Also checked against R’s documented example (?table: warpbreaks’ tension, state.region) and airquality’s months (scripts/validation/charts.R).',
   },
   influence: {
     features: ['rengine/screen::case influence', 'rengine/pekMacCallum2011'],
@@ -1693,7 +1693,6 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'bsem:inlavaan': {
     title: 'INLA approximation (INLAvaan)',
     features: ['rengine/inlavaan'],
-    note: 'Not yet independently verified. Jamil (2026), Psychometrika (https://dx.doi.org/10.1017/psy.2026.10170), the method’s paper, benchmarks it on Bollen’s Political Democracy model but prints only the mean absolute errors against MCMC by parameter class (Table 2), no posterior summaries per parameter. A published example with them is still needed.',
   },
   plspredict: {
     examples: ['seminr-corprep-predict'],
@@ -2585,6 +2584,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'model:cbsem:newParameters': {
     title: 'New parameters (Mplus NEW) and nonlinear constraints with exp(), log(), sqrt()',
+    examples: ['mplus-ex5.21'],
     features: ['rengine/jenssbayley'],
   },
   'model:cbsem:fixedValues': {

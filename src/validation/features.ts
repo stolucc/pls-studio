@@ -2555,6 +2555,19 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ),
   ),
   'analyses/methodCompare': 'examples',
+  'analyses/hosmer2013': {
+    title: 'Bar chart counts against Hosmer, Lemeshow & Sturdivant (2013), Table 1.2 (CHDAGE)',
+    method: 'Analyses',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Hosmer, Lemeshow & Sturdivant (2013), Applied Logistic Regression (3rd ed.), Wiley: Table 1.2, the age groups and CHD of the CHDAGE data (aplore3)',
+        url: 'https://dx.doi.org/10.1002/9781118548387',
+      },
+    ],
+  },
   'analyses/methodVariance': {
     title: 'Common method variance: correlational and CFA marker against a published simulation',
     method: 'Measurement',

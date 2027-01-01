@@ -532,16 +532,22 @@ export const MPLUS_CH5: PackageExample[] = [
     source: MPLUS_SRC('5.21'),
     links: mplusLinks('5.21'),
     description:
-      'Twin pairs (y1, y2) in two groups, monozygotic and dizygotic (g: 1 = mz, 2 = dz): means and variances equal across twins and groups, the twin covariance covmz and covdz per group (lavaan c(covmz, covdz)). Mplus estimates the additive genetic, common and unique environment parameters a, c and e as new parameters with var = a² + c² + e², covmz = a² + c², covdz = 0.5a² + c²; lavaan cannot estimate parameters outside the model, so the three equations are solved instead: a = √(2(covmz − covdz)), c = √(2covdz − covmz), e = √(var − covmz) and the heritability h = a²/var are defined parameters, with delta-method standard errors. The same model, with the same maximum and standard errors. Reproduces the Mplus output: log-likelihood −5216.004, 4 free parameters, χ² = 5.161 on 6 df, every estimate and standard error, a = 0.801 (SE 0.035), c = 0.333 (0.078), e = 0.515 (0.011), h = 0.631 (0.053).',
+      'Twin pairs (y1, y2) in two groups, monozygotic and dizygotic (g: 1 = mz, 2 = dz): means and variances equal across twins and groups, the twin covariance covmz and covdz per group (lavaan c(covmz, covdz)). As in Mplus, the additive genetic, common and unique environment parameters a, c and e are new parameters (under Constraints), set by the equality constraints v = a² + c² + e², covmz = a² + c² and covdz = 0.5a² + c², and the heritability h = a²/(a² + c² + e²) is a defined parameter with a delta-method standard error. Reproduces the Mplus output: log-likelihood −5216.004, 4 free parameters, χ² = 5.161 on 6 df, every estimate and standard error, a = 0.801 (SE 0.035), c = 0.333 (0.078), e = 0.515 (0.011), h = 0.631 (0.053).',
     shows:
-      'The same decomposition as 5.18 computed from the twin covariances: a = 0.801 (SE 0.035), c = 0.333 (0.078), e = 0.515 (0.011) and the heritability h = 0.631 (0.053) under the defined parameters, as Mplus prints, with log-likelihood −5216.004 and χ² = 5.161 on 6 df. The mz covariance 0.753 against the dz 0.432 is what drives a.',
+      'The same decomposition as 5.18 computed from the twin covariances: a = 0.801 (SE 0.035), c = 0.333 (0.078), e = 0.515 (0.011) and the heritability h = 0.631 (0.053) as new and defined parameters, as Mplus prints, with log-likelihood −5216.004 and χ² = 5.161 on 6 df. The mz covariance 0.753 against the dz 0.432 is what drives a.',
     data: mplusData('5.21'),
     tags: [MPLUS_TAG, 'Twin model'],
     labels: TWIN,
     constructs: [],
     paths: [],
     syntax:
-      'y1 ~ i*1\ny2 ~ i*1\ny1 ~~ v*y1\ny2 ~~ v*y2\ny1 ~~ c(covmz, covdz)*y2\na := (2*(covmz - covdz))^0.5\nc := (2*covdz - covmz)^0.5\ne := (v - covmz)^0.5\nh := 2*(covmz - covdz)/v',
+      'y1 ~ i*1\ny2 ~ i*1\ny1 ~~ v*y1\ny2 ~~ v*y2\ny1 ~~ c(covmz, covdz)*y2\nv == a^2 + c^2 + e^2\ncovmz == a^2 + c^2\ncovdz == 0.5*a^2 + c^2\nh := a^2/(a^2 + c^2 + e^2)',
+    // MODEL CONSTRAINT: NEW(a c e h); var = a**2 + c**2 + e**2; covmz = a**2 + c**2; covdz = 0.5*a**2 + c**2;
+    newParameters: [
+      { name: 'a', start: 0.5 },
+      { name: 'c', start: 0.5 },
+      { name: 'e', start: 0.5 },
+    ],
     multigroup: { column: 'g', invariance: 'configural', free: [] },
     information: 'observed',
     settings: CB('ML'),
