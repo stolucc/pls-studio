@@ -12,7 +12,7 @@ import { rCall } from './bridge';
 import { matchR, matchScriptR, type MatchInput } from './match';
 import { callJson, withR } from './runtime';
 import commonR from './R/common.R?raw';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
 beforeAll(startTestRuntime);
@@ -80,6 +80,11 @@ describe('MatchIt on lalonde', () => {
   // exact matching on educ, black and hispan (lalonde's race), the weighted difference in means of re78 807, the
   // intercept 5524; with the covariates in the model the effect stays 807.
   it('exact matching on educ and race: the effect 807 of Ho, Imai, King & Stuart (2011), with and without the covariates', async () => {
+    cite({
+      label:
+        'Ho, D. E., Imai, K., King, G., & Stuart, E. A. (2011). MatchIt: Nonparametric preprocessing for parametric causal inference. Journal of Statistical Software, 42(8), section 3: exact matching on the lalonde data',
+      url: 'https://dx.doi.org/10.18637/jss.v042.i08',
+    });
     const data = await load();
     for (const matchEffect of ['difference', 'dr'] as const) {
       const r = await matchR(data, {

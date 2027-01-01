@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mergeBootstrap, type RangePart } from './engine/bootstrap';
 import type { PlsResult } from './engine/types';
 import { makeSample } from './sample';
+import { plsOptionsOf } from './runOptions';
 import { useStore } from './store';
 import type { WorkerRequest, WorkerResponse } from './worker';
 
@@ -106,6 +107,28 @@ describe('which engine a job goes to', () => {
     expect(w.terminated).toBe(true);
     expect(s().job).toBeNull();
     expect(s().results?.pls?.iterations).toBe(7);
+  });
+
+  it('the built-in engine gets every estimation setting, as the R engine and the script do', () => {
+    s().setSettings({
+      plsDG: 'log10',
+      plsGfi: 'ML',
+      plscMoments: 'normal',
+      plsFSquare: 'regression',
+      miImputations: 7,
+    });
+    run('estimate');
+    const req = FakeWorker.all[0].posted[0];
+    expect(req.kind).toBe('pls');
+    if (req.kind !== 'pls') return;
+    expect(req.options).toEqual(plsOptionsOf(s().settings));
+    expect(req.options).toMatchObject({
+      dG: 'log10',
+      gfi: 'ML',
+      plscMoments: 'normal',
+      fSquare: 'regression',
+      mi: { m: 7 },
+    });
   });
 
   it('studentized intervals go to the built-in engine’s workers even with the R engine chosen', () => {

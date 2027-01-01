@@ -11,7 +11,7 @@ import type { Dataset } from '../engine/types';
 import { exampleModel, PACKAGE_EXAMPLES } from '../examples/packages';
 import { makeCovariancesExplicit, newId, toSpec, type ModelState } from '../model/project';
 import { parseLavaanSyntax } from '../model/syntax';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 import { rCall } from './bridge';
 import { bsemR, bsemScriptR, type BsemOptions, type BsemResult } from './bsem';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -121,6 +121,11 @@ describe('Bayesian SEM by INLAvaan', () => {
   // marginals' summaries, with no random draw: equal to the printed digits. The residual covariances come from
   // 1,000 copula draws (no seed printed): within Monte Carlo error.
   it('Jamil & Rue (2026): the Political Democracy posterior summaries as printed', async () => {
+    cite({
+      label:
+        'Jamil, H., & Rue, H. (2026). INLAvaan: fast approximate Bayesian structural equation modelling in R. arXiv:2604.00671, section 2: summary() of the Political Democracy model',
+      url: 'https://arxiv.org/abs/2604.00671',
+    });
     const syntax = [
       'ind60 =~ x1 + x2 + x3',
       'dem60 =~ y1 + y2 + y3 + y4',

@@ -11,10 +11,11 @@
 // its own samples, so we compare the printed means and standard deviations
 // with the Monte Carlo error of 10,000 replications in mind (SD/√10,000 ≈
 // .001 for the means).
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 import { estimatePls } from './pls';
 import { normalRng } from './population';
 import { interactionName, type Dataset, type ModelSpec } from './types';
+import { near } from '../validation/record';
 
 const TRUE = { g1: 0.5, g2: -0.3, g12: -0.2, g11: 0.1, g22: -0.15, rho: -0.3 };
 // residual variance making Var(η3) = 1
@@ -100,8 +101,8 @@ describe('Dijkstra & Schermelleh-Engel (2014), Table 1 (PLSc, n = 400)', () => {
     for (const k of keys) {
       const [m, sd] = meanSd(acc[k]);
       const [pm, psd] = PRINTED[k];
-      expect(Math.abs(m - pm), `${k} mean ${m.toFixed(4)} vs ${pm}`).toBeLessThan(0.004);
-      expect(Math.abs(sd - psd), `${k} SD ${sd.toFixed(4)} vs ${psd}`).toBeLessThan(0.004);
+      near(`${k}: mean over the replications`, m, pm, 0.004, { monteCarlo: true });
+      near(`${k}: standard deviation over the replications`, sd, psd, 0.004, { monteCarlo: true });
     }
   }, 120_000);
 });

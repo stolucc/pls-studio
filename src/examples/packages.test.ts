@@ -550,6 +550,10 @@ describe('the messages an example is expected to raise', () => {
       ],
       'mplus-ex11.6': ['warning: some estimated ov variances are negative'],
       'mirt-lsat7-3pl': ['warning: Could not invert information matrix'],
+      'mplus-ex5.21': [
+        'warning: single label per parameter in a multiple group setting',
+        'warning: browne\\.residual\\.nt\\.model',
+      ],
       'mplus-ex6.17': [
         'warning: browne\\.residual\\.nt\\.model',
         'warning: standardized value of the defined parameter',

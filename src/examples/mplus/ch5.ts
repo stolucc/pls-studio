@@ -549,6 +549,19 @@ export const MPLUS_CH5: PackageExample[] = [
       { name: 'e', start: 0.5 },
     ],
     multigroup: { column: 'g', invariance: 'configural', free: [] },
+    // lavaan's own notes on the model as Mplus writes it; the estimates are Mplus's (mplus/ch5 tests).
+    expectedMessages: [
+      {
+        pattern: 'single label per parameter in a multiple group setting',
+        level: 'warning',
+        why: 'Intended, as in Mplus: the new parameters a, c and e are one parameter each for both groups (the app carries each as a loading labelled alike in the mz and dz groups, which lavaan notes implies equality across groups); Mplus counts the same 4 free parameters.',
+      },
+      {
+        pattern: 'browne\\.residual\\.nt\\.model',
+        level: 'warning',
+        why: 'Browne’s residual-based test statistic is not defined under non-linear equality constraints; the standard χ² is reported.',
+      },
+    ],
     information: 'observed',
     settings: CB('ML'),
   },

@@ -398,15 +398,9 @@ export function run(kind: JobKind) {
     if (kind === 'estimate') runProcess(key);
     return;
   }
-  const options: PlsOptions = {
-    scheme: s.settings.scheme,
-    maxIter: s.settings.maxIter,
-    tolerance: 10 ** -s.settings.stopExp,
-    missing: s.settings.missing,
-    consistent: s.settings.consistent,
-    approach: s.settings.plsApproach,
-    hocApproach: s.settings.hocApproach,
-  };
+  // The same options as the R engine and the exported script (runOptions.ts): a setting left out here
+  // would silently not reach the built-in engine (d_G's logarithm, the GFI, PLSc's moments, f², MI).
+  const options: PlsOptions = plsOptionsOf(s.settings);
   const spec = toSpec(s.model);
   const data = s.data;
   terminateAll();

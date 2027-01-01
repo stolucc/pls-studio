@@ -34,7 +34,11 @@
     "src/measurement/htmtBootstrap.test.ts",
     "src/measurement/hair2021Htmt.test.ts",
     "src/measurement/loadings.test.ts",
-    "src/model/hershberger2013.test.ts"
+    "src/model/hershberger2013.test.ts",
+    "src/analyses/hosmer2013.test.ts",
+    "src/examples/schuberth2023.test.ts",
+    "src/engine/becker2016.test.ts",
+    "src/engine/dijkstra2014.test.ts"
   ],
   "desktop": [
     "src/rengine/metasem.webr.test.ts",
