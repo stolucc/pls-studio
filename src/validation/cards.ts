@@ -1318,8 +1318,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: [
       'rengine/psem::ape’s documented example',
       'rengine/psem::Lefcheck (2016): the Synalpheus shrimps',
+      'rengine/psem::Paradis (2012)',
     ],
-    note: 'Against gls with corBrownian on ape’s primates example and against piecewiseSEM called directly on Lefcheck’s Synalpheus data (local Supporting Information). Not ticked: Lefcheck’s printed Fig. 2b (P = 0.751, 0.80, −0.32) is not reproduced from the posted data and tree (P = 0.739, 0.819, −0.330); his appendix’s call without form = ~Species mismatches the species with today’s ape.',
   },
   'psem:phylo:lambda': {
     title:

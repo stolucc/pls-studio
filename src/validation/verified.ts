@@ -2884,6 +2884,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'psem:phylo': {
+    verified: [
+      {
+        citation:
+          'Paradis, E. (2012). Analysis of phylogenetics and evolution with R (2nd ed.). Springer, section 6.1, pp. 221–222: gls of longevity on body mass for five primates with a Brownian-motion correlation (corBrownian), fitted by REML. The card reproduces the printed slope 0.4319328 (SE 0.2864904, t 1.507669, p 0.2288) and AIC 17.48072 (checked 2027-01-01)',
+        test: 'src/rengine/psem.webr.test.ts',
+      },
+    ],
+  },
   'psem:phylo:lambda': {
     verified: [
       {

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Dataset } from '../engine/types';
 import { DATA_CACHE } from '../examples/testData';
-import { near, same } from '../validation/record';
+import { cite, near, same } from '../validation/record';
 import { rCall, rMessage } from './bridge';
 import { psemR, psemScriptR, type PsemInput, type PsemResult, type PsemStructure } from './psem';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -414,6 +414,22 @@ describe('piecewise SEM with a phylogenetic correlation (gls, ape::corBrownian)'
     const script = await psemScriptR(primates(), ONE, phylo());
     expect(script).toContain('phylo_cor <- corBrownian(1, tree, form = ~ species)');
     expect(script).toContain('gls_phylo(Y ~ X)');
+  }, 600_000);
+
+  it('Paradis (2012): the gls of longevity on body mass with a Brownian correlation, as printed on p. 221', async () => {
+    cite({
+      label:
+        'Paradis, E. (2012). Analysis of phylogenetics and evolution with R (2nd ed.). Springer, section 6.1, pp. 221–222: summary(gls(longevity ~ body, correlation = corBrownian(phy = tree.primates)))',
+      url: 'https://dx.doi.org/10.1007/978-1-4614-1743-9',
+    });
+    // The book's five primates (body = X, longevity = Y), the same data and tree as ape's help page.
+    const r = await psemR(primates(), ONE, phylo());
+    const slope = r.coefs[0];
+    near('slope of longevity on body', slope.est!, 0.4319328, 5e-8);
+    near('its standard error', slope.se!, 0.2864904, 5e-8);
+    near('its t value', slope.stat!, 1.507669, 5e-7);
+    near('its p value', slope.p!, 0.2288, 5e-5);
+    near('AIC (REML)', r.aic, 17.48072, 5e-6);
   }, 600_000);
 
   it('the rows’ order does not matter (species matched by name); tips without data are left out and reported', async () => {
