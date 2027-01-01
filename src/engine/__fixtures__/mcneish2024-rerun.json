@@ -1,0 +1,93 @@
+{
+ "source": "Rerun of McNeish (2024) Simulation 1, four N = 400 cells, 60 replications each: three factors (items I1-I12, loadings .6/.7/.8/.9 per factor, factor correlations .50), with (misspecified) or without (correct) four methods factors at .30 (item k of each factor on Mk); simstandard::sim_standardized, set.seed(20240000 + replication), cut at 10/20/40/20/10 (balanced) or 10/10/10/20/50 (skewed); the fitted three-factor model by ML as the card fits it (sem(), test = \"standard\"), dynamic::likertHB(fit, data = data, reps = 250), the Level-1 cutoffs. scripts/validation/mcneish2024_likert.R. dynamic 1.1.0, lavaan 0.7.3, simstandard 0.6.3, run 2027-01-01.",
+ "cells": {
+  "cor_balanced": {
+   "replications": 60,
+   "errors": 0,
+   "srmr": {
+    "mean": 0.043617,
+    "sd": 0.003542,
+    "min": 0.035,
+    "max": 0.051
+   },
+   "rmsea": {
+    "mean": 0.060233,
+    "sd": 0.006946,
+    "min": 0.043,
+    "max": 0.078
+   },
+   "cfi": {
+    "mean": 0.960933,
+    "sd": 0.008155,
+    "min": 0.938,
+    "max": 0.981
+   }
+  },
+  "mis_balanced": {
+   "replications": 60,
+   "errors": 0,
+   "srmr": {
+    "mean": 0.04,
+    "sd": 0.00298,
+    "min": 0.034,
+    "max": 0.049
+   },
+   "rmsea": {
+    "mean": 0.055433,
+    "sd": 0.006382,
+    "min": 0.04,
+    "max": 0.07
+   },
+   "cfi": {
+    "mean": 0.967667,
+    "sd": 0.006969,
+    "min": 0.946,
+    "max": 0.981
+   }
+  },
+  "cor_skewed": {
+   "replications": 60,
+   "errors": 0,
+   "srmr": {
+    "mean": 0.04205,
+    "sd": 0.002273,
+    "min": 0.039,
+    "max": 0.049
+   },
+   "rmsea": {
+    "mean": 0.047783,
+    "sd": 0.006775,
+    "min": 0.038,
+    "max": 0.065
+   },
+   "cfi": {
+    "mean": 0.965317,
+    "sd": 0.007315,
+    "min": 0.94,
+    "max": 0.975
+   }
+  },
+  "mis_skewed": {
+   "replications": 60,
+   "errors": 0,
+   "srmr": {
+    "mean": 0.041017,
+    "sd": 0.001882,
+    "min": 0.038,
+    "max": 0.049
+   },
+   "rmsea": {
+    "mean": 0.045667,
+    "sd": 0.006122,
+    "min": 0.038,
+    "max": 0.064
+   },
+   "cfi": {
+    "mean": 0.96835,
+    "sd": 0.005638,
+    "min": 0.95,
+    "max": 0.976
+   }
+  }
+ }
+}

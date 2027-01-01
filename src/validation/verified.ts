@@ -2762,6 +2762,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'dynamicfit:likertHB': {
+    verified: [
+      {
+        citation:
+          'McNeish (2024), Psychological Methods, Simulation 1 (three factors, four 5-point items each, fitted by ML; correct, or misspecified by four omitted methods factors at .30; balanced or skewed responses; N 400). The paper has no worked example, so the design was rerun: on one replication of the correct balanced cell the card’s likertHB gives Level-1 cutoffs inside the range of the paper’s own 200 per-replication Likert cutoffs (OSF, columns SRMR_NN, RMSEA_NN, CFI_NN); over 60 replications per cell with the card’s steps the mean cutoffs equal the OSF means in all four cells within two standard errors (correct balanced: SRMR / RMSEA / CFI .0436 / .0602 / .9609 against .0435 / .0596 / .9610). The OSF columns SRMR_HB, RMSEA_HB, CFI_HB are the multivariate-normal cutoffs (cfaHB), not likertHB (added 2027-01-01)',
+        test: 'src/rengine/mcneish2024.webr.test.ts',
+      },
+    ],
+  },
   'model:cbsem:tech4': {
     verified: [
       {

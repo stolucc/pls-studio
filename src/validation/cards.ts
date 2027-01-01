@@ -1625,7 +1625,9 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'dynamicfit:likertHB': {
     title: 'likertHB',
     examples: ['dynamic-example-likerthb'],
-    note: 'Not yet independently verified. McNeish (2024), Psychological Methods (https://dx.doi.org/10.1037/met0000683), the source of likertOne and likertHB, gives no worked example: its Tables 1–2 are the sensitivity rates of a simulation (code on OSF, https://osf.io/8bt2m/). A published example fitted with likertOne or likertHB is still needed.',
+    features: [
+      'rengine/mcneish2024::McNeish (2024): the card’s likertHB on a replication of Simulation 1',
+    ],
   },
   'dynamicfit:nnorOne': {
     title: 'nnorOne',

@@ -2800,6 +2800,29 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/mcneish2024': {
+    title:
+      'Dynamic fit cutoffs for Likert items (likertHB) against the simulation of McNeish (2024)',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['dynamic', 'lavaan'],
+    sources: [
+      {
+        label:
+          'McNeish (2024), Psychological Methods: Simulation 1, the four N = 400 cells (the paper has no worked example)',
+        url: 'https://dx.doi.org/10.1037/met0000683',
+      },
+      {
+        label: 'McNeish (2024): per-replication results of the simulation (OSF)',
+        url: 'https://osf.io/8bt2m/',
+      },
+      {
+        label:
+          'The rerun with the card’s steps, 60 replications per cell (scripts/validation/mcneish2024_likert.R)',
+        script: 'scripts/validation/mcneish2024_likert.R',
+      },
+    ],
+  },
   'rengine/mcneishWolf2023': {
     title: 'Dynamic fit cutoffs of a one-factor model against McNeish & Wolf (2023)',
     method: 'CB-SEM',
