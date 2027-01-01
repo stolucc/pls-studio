@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsv } from '../engine/dataset';
 import { DATA_CACHE } from '../examples/testData';
-import { near } from '../validation/record';
+import { cite, near } from '../validation/record';
 import { rocR, rocScriptR, type RocInput } from './roc';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
 
@@ -91,6 +91,33 @@ describe.skipIf(!existsSync(FILE))(
       // Stata: p .001023, |z| 3.284; the bootstrap standard deviation of the difference moves with the seed
       near('|D|', Math.abs(k.statistic), 3.284, 0.3);
       expect(k.p).toBeLessThan(0.005);
+    }, 600_000);
+
+    it('Pepe (2003), Example 5.2: the trapezoid partial AUCs up to FPR .2 and their paired bootstrap test', async () => {
+      cite({
+        label:
+          'Pepe, M. S. (2003). The statistical evaluation of medical tests for classification and prediction. Oxford University Press, Example 5.2 (pp. 109–110) and p. 125: empirical partial AUCs of CA 19-9 and CA 125 for FPF up to 0.2 (0.14 and 0.05), their difference significant on its bootstrap distribution (p < 0.001; 5000 samples)',
+        url: 'https://dx.doi.org/10.1093/oso/9780198509844.001.0001',
+      });
+      const r = await rocR(
+        data(),
+        input({
+          compare: 'paired',
+          predictor2: 'y2',
+          compareMethod: 'bootstrap',
+          bootN: 5000,
+          seed: 1,
+          pauc: { focus: 'specificity', from: 0.8, to: 1, correct: false },
+        }),
+      );
+      const k = r.comparison!;
+      expect(k.partial).toBe(true);
+      // The book prints two decimals; pROC's trapezoid gives .1427 and .0452.
+      near('pAUC(0.2) CA 19-9', k.aucs[0], 0.14, 0.005);
+      near('pAUC(0.2) CA 125', k.aucs[1], 0.05, 0.005);
+      expect(k.p).toBeLessThan(0.001);
+      // Its full AUCs: 0.86 and 0.71.
+      near('AUC CA 19-9', r.auc, 0.86, 0.005);
     }, 600_000);
 
     it('the exported script writes the estimator out', async () => {

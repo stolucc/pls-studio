@@ -2884,6 +2884,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:compare:bootstrap': {
+    verified: [
+      {
+        citation:
+          'Pepe, M. S. (2003). The statistical evaluation of medical tests for classification and prediction. Oxford University Press, Example 5.2 (pp. 109–110) and p. 125: the pancreatic cancer markers of Wieand et al. (1989), partial AUCs for false-positive fractions up to 0.2 of 0.14 (CA 19-9) and 0.05 (CA 125), their paired difference significant on 5000 bootstrap samples (p < 0.001). The card’s paired bootstrap test of the two partial AUCs (specificity 0.8 to 1, 5000 samples) gives 0.1427 and 0.0452 and p < 0.001; the full AUCs 0.86 and 0.71 are as printed (checked 2027-01-01)',
+        test: 'src/rengine/wieand1989.webr.test.ts',
+      },
+    ],
+  },
   'roc:pauc': {
     verified: [
       {

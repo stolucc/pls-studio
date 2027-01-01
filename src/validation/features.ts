@@ -1717,6 +1717,10 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         url: 'https://dx.doi.org/10.1093/biomet/76.3.585',
       },
       { label: 'Stata [R] rocreg manual', url: 'https://www.stata.com/manuals/rrocreg.pdf' },
+      {
+        label: 'Pepe (2003), The statistical evaluation of medical tests, Example 5.2',
+        url: 'https://dx.doi.org/10.1093/oso/9780198509844.001.0001',
+      },
     ],
   },
   'rengine/mccullagh1989': {

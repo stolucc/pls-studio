@@ -1231,12 +1231,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'roc:compare:bootstrap': {
     title: 'Comparison by the bootstrap test (partial AUCs when chosen)',
-    features: ['rengine/roc::bootstrap test of two partial AUCs'],
+    features: [
+      'rengine/roc::bootstrap test of two partial AUCs',
+      'rengine/wieand1989::Pepe (2003), Example 5.2',
+    ],
     note:
-      'Not yet independently verified: equals pROC’s roc.test(method = "bootstrap") with the same seed, paired (partial AUCs, ' +
-      'specificity 90–100%) and unpaired. Robin et al. (2011) print p = 0.8 for the partial AUCs of WFNS and S100β; pROC ' +
-      '1.19.1 gives 0.95, as its partial AUCs differ from the paper’s (see roc:pauc); pROC 1.4.3 (early 2011) also gives ' +
-      '0.95 (checked 2027-01-01).',
+      'Also equals pROC’s roc.test(method = "bootstrap") with the same seed, paired and unpaired. Robin et al. (2011) print p = 0.8 ' +
+      'for the partial AUCs of WFNS and S100β; pROC 1.19.1 and 1.4.3 give 0.95, as their partial AUCs differ from the paper’s (see roc:pauc).',
   },
   'roc:compare:venkatraman': {
     title: 'Comparison by Venkatraman’s permutation test of the whole curves',
