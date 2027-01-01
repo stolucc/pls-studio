@@ -1690,6 +1690,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/caiLee2009': {
+    title:
+      'Cai & Lee (2009): the two-stage approach on the open-book/closed-book data with MAR missingness: naive and residual-based statistics, loadings',
+    method: 'CB-SEM',
+    level: 'published',
+    packages: ['lavaan'],
+    sources: [
+      {
+        label:
+          'Cai & Lee (2009), Multivariate Behavioral Research 44(2), 281–304, pp. 297–299 and Table 6',
+        url: 'https://dx.doi.org/10.1080/00273170902794255',
+      },
+    ],
+  },
   'rengine/zhou2011': {
     title:
       'Zhou, Obuchowski & McClish (2011), Case Study 3: the nonparametric ROC area, its DeLong variance and the trapezoid partial area of MRA ratings',

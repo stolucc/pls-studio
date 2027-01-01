@@ -2884,6 +2884,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:missing:twostage': {
+    verified: [
+      {
+        citation:
+          'Cai, L., & Lee, T. (2009). Covariance structure model fit testing under missing data: An application of the supplemented EM algorithm. Multivariate Behavioral Research, 44(2), 281–304, pp. 297–299 and Table 6: the correlated two-factor model of Mardia, Kent & Bibby’s open-book/closed-book scores (N = 88) with the last three scores missing when the first two sum to less than 80 (28 cases). The card’s two-stage approach gives their naive statistic T_F = 11.92 (with N − 1), the residual-based T_B = 5.82 (p = .21; Savalei & Bentler’s statistic, which the card reports) and the loadings 11.79, 10.67, 10.47, 13.67, 14.44; complete data T_F = 2.07. Their Supplemented EM standard errors, a numerical approximation, differ by 1–4% on the three loadings with missing values and are not compared (checked 2027-01-01)',
+        test: 'src/rengine/caiLee2009.webr.test.ts',
+      },
+    ],
+  },
   'roc:compare:bootstrap': {
     verified: [
       {
