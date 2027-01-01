@@ -2259,7 +2259,13 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   'model:bootInterval:studentized': {
     title: 'Bootstrap, studentized intervals',
     features: ['engine/studentized'],
-    note: 'The bootstrap-t interval by hand on known draws, and its inner bootstrap.',
+    note:
+      'The bootstrap-t interval by hand on known draws, and its inner bootstrap. Not ticked: Efron & Tibshirani (1993, ' +
+      'section 12.5) print a 90% bootstrap-t interval of [-.026, .90] for the law school correlation (r = .776; 1000 ' +
+      'samples, 25 inner). Over 40 seeds the built-in engine (25 inner samples) gives lower limits from -.081 to .165 ' +
+      '(5–95%), around the printed one, but upper limits from .934 to .979, and a plain R implementation of their recipe ' +
+      'gives the same (-.075 to .135; .939 to .976): their upper limit is not reproducible. Davison & Hinkley (1997) ' +
+      'print studentized intervals only for means and ratios (checked 2027-01-01).',
   },
   'model:ipma': {
     title: 'Importance–performance map (cSEM)',
