@@ -1235,7 +1235,8 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     note:
       'Not yet independently verified: equals pROC’s roc.test(method = "bootstrap") with the same seed, paired (partial AUCs, ' +
       'specificity 90–100%) and unpaired. Robin et al. (2011) print p = 0.8 for the partial AUCs of WFNS and S100β; pROC ' +
-      '1.19.1 gives 0.95, as its partial AUCs differ from the paper’s (see roc:pauc).',
+      '1.19.1 gives 0.95, as its partial AUCs differ from the paper’s (see roc:pauc); pROC 1.4.3 (early 2011) also gives ' +
+      '0.95 (checked 2027-01-01).',
   },
   'roc:compare:venkatraman': {
     title: 'Comparison by Venkatraman’s permutation test of the whole curves',
@@ -1254,7 +1255,10 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
       'Not yet independently verified. Robin et al. (2011, BMC Bioinformatics 12:77) print, for aSAH, partial AUCs of WFNS ' +
       'and S100β of 3.1% and 3.0% (specificity 90–100%) and 4.3 and 1.4 (sensitivity 90–100%); pROC 1.19.1, and so the ' +
       'card, gives 3.34%, 3.28%, 4.01 and 1.38 on the same data (2026-12-22): the 2011 pROC computed the partial area ' +
-      'differently, and the change is not in pROC’s NEWS. McClish (1989) is the next source.',
+      'differently, and the change is not in pROC’s NEWS. pROC 1.4.3 (the CRAN version of early 2011) gives the same ' +
+      '3.34%, 3.28%, 4.01 and 1.38, and the aSAH data are unchanged since pROC 1.1, so the printed values come from no ' +
+      'released pROC (checked 2027-01-01). McClish (1989) has the binormal partial area only; Stata’s rocreg prints the ' +
+      'empirical estimator (roc:pauc:empirical), not the trapezoid. Next source: Zhou, Obuchowski & McClish (2011/2026).',
   },
   'roc:pauc:empirical': {
     title:
