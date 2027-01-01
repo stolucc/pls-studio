@@ -401,6 +401,8 @@ export interface PlsOptions {
    * 2021 prints it, and cSEM's calculateDG), a value (ln 10)² ≈ 5.30 times smaller. Every other quantity is the same.
    */
   dG?: PlsDefinitions['dG'];
+  /** The GFI's definition (GfiType): 'ULS' (the default), 'ML' or 'GLS'. */
+  gfi?: GfiType;
   /**
    * PLSc with interaction or quadratic terms: the covariances among a structural equation's explanatory terms
    * 'estimated' from the proxies with their error moments taken out (no distributional assumption on the latent
@@ -458,8 +460,26 @@ export const PLS_DEFINITION_NOTES = {
   },
 } as const;
 
+/**
+ * The GFI's definition (Jöreskog & Sörbom's trace forms, as cSEM's calculateGFI): 'ULS' 1 − tr[(S − Σ̂)²] / tr(S²), as
+ * Schuberth, Rademaker & Henseler (2023) report it for composite models and GSCA's GFI; 'ML' 1 − tr[(Σ̂⁻¹S − I)²] /
+ * tr[(Σ̂⁻¹S)²] (cSEM's default); 'GLS' 1 − tr[(I − Σ̂S⁻¹)²] / p. (Not lavaan 0.7.3's gfi, Steiger's population
+ * index, which needs a χ².)
+ */
+export type GfiType = 'ULS' | 'ML' | 'GLS';
+
+/** Approximate fit indices between the indicator correlations and those the model implies (cSEM's definitions). */
+export interface FitIndices {
+  /** Bentler & Bonett's NFI on the ML discrepancy, the null model uncorrelated indicators (cSEM's calculateNFI). */
+  nfi: number;
+  /** The GFI of ModelFit.indices.gfiType. */
+  gfi: number;
+}
+
 /** Overall model fit after Dijkstra & Henseler (2015). */
 export interface ModelFit {
+  /** NFI and GFI (absent in results from before they were added, and where fit is not defined). */
+  indices?: { gfiType: GfiType; saturated: FitIndices; estimated: FitIndices };
   saturated: Discrepancies;
   estimated: Discrepancies;
 }

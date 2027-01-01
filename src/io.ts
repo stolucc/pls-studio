@@ -615,7 +615,10 @@ export type ExampleId =
   | 'eqs-werts'
   | 'eqs-headstart'
   | 'eqs-headstart-groups'
-  | 'eqs-olsson';
+  | 'eqs-olsson'
+  | 'schuberth-1'
+  | 'schuberth-2'
+  | 'schuberth-3';
 
 /** The built-in examples other than the synthetic survey: each a module loaded on demand, and what the toast says. */
 export const BUILTIN: Record<
@@ -854,6 +857,21 @@ export const BUILTIN: Record<
     make: () => import('./examples/eqs').then((m) => m.makeOlssonExample),
     toast:
       'EQS 6 manual: verbal ability before and after training, controls (N = 105) and experimentals (N = 108), with means (R engine). Press Calculate.',
+  },
+  'schuberth-1': {
+    make: () => import('./examples/schuberth2023').then((m) => m.makeSchuberthExample(1)),
+    toast:
+      'Schuberth, Rademaker & Henseler (2023), Figure 1, scenario 1: the chain of three composites fits its population exactly. Press Calculate, then see Model fit; press Implied to draw the correlations among each composite’s indicators.',
+  },
+  'schuberth-2': {
+    make: () => import('./examples/schuberth2023').then((m) => m.makeSchuberthExample(2)),
+    toast:
+      'Schuberth, Rademaker & Henseler (2023), Figure 1, scenario 2: the population has a direct effect η1 → η3 the chain leaves out. Press Calculate, then see Model fit (SRMR .07, d_G .09, NFI .86, GFI .97).',
+  },
+  'schuberth-3': {
+    make: () => import('./examples/schuberth2023').then((m) => m.makeSchuberthExample(3)),
+    toast:
+      'Schuberth, Rademaker & Henseler (2023), Figure 1, scenario 3: η1 and η2 are in reversed order in the population. Press Calculate, then see Model fit (SRMR .11, d_G .08, NFI .81, GFI .93).',
   },
   kerckhoff: {
     make: () => import('./examples/textbook').then((m) => m.makeKerckhoffExample),

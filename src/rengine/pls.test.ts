@@ -54,6 +54,7 @@ describe('PLS request', () => {
       hocApproach: 'two_stage',
       dG: 'ln',
       plscMoments: 'estimated',
+      gfi: 'ULS',
     });
     expect(
       plsRequest(loadData(c), toSpec(c), { ...opts, plscMoments: 'normal' }, 'cSEM').options

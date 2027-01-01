@@ -7,6 +7,7 @@ import {
   cholesky,
   invert,
   invertPD,
+  logDetPD,
   matMul,
   SingularMatrixError,
   solve,
@@ -21,6 +22,8 @@ import type {
   ConstructType,
   Dataset,
   Discrepancies,
+  FitIndices,
+  GfiType,
   Mode,
   ModelFit,
   ModelSpec,
@@ -715,6 +718,40 @@ export function discrepancies(S: Mat, Sig: Mat): { srmr: number; dULS: number; d
   return { srmr: Math.sqrt(ss / ((p * (p + 1)) / 2)), dULS: 0.5 * uls, dG };
 }
 
+/**
+ * NFI and GFI between two correlation matrices, S observed and Σ̂ implied, as cSEM's calculateNFI and calculateGFI:
+ * NFI = (F₀ − F) / F₀ with F the ML discrepancy tr(SΣ̂⁻¹) − ln|SΣ̂⁻¹| − p and F₀ its value for uncorrelated
+ * indicators (Σ̂ = I); GFI of the definition asked (GfiType). NaN where a matrix is not positive definite.
+ */
+export function fitIndices(S: Mat, Sig: Mat, type: GfiType): FitIndices {
+  const p = S.length;
+  const trace = (A: Mat) => A.reduce((s, row, i) => s + row[i], 0);
+  // tr(AᵀA), the sum of squares of A's elements
+  const ss = (A: Mat) => A.reduce((s, row) => s + row.reduce((t, v) => t + v * v, 0), 0);
+  const minusI = (A: Mat) => A.map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)));
+  const LS = cholesky(S);
+  const LSig = cholesky(Sig);
+  let nfi = NaN;
+  if (LS && LSig) {
+    // F = tr(SΣ̂⁻¹) − ln|S| + ln|Σ̂| − p; F₀ the same with Σ̂ = I
+    const F = trace(matMul(S, invertPD(LSig))) - logDetPD(LS) + logDetPD(LSig) - p;
+    const F0 = trace(S) - logDetPD(LS) - p;
+    nfi = (F0 - F) / F0;
+  }
+  let gfi = NaN;
+  if (type === 'ULS') {
+    const E = S.map((row, i) => row.map((v, j) => v - Sig[i][j]));
+    gfi = 1 - ss(E) / ss(S);
+  } else if (type === 'ML' && LSig) {
+    const A = matMul(invertPD(LSig), S);
+    gfi = 1 - ss(minusI(A)) / ss(A);
+  } else if (type === 'GLS' && LS) {
+    const B = matMul(Sig, invertPD(LS));
+    gfi = 1 - ss(minusI(B)) / p;
+  }
+  return { nfi, gfi };
+}
+
 /** Discrepancies of a model whose fit is not defined. */
 const NO_DISCREPANCIES = { srmr: NaN, dULS: NaN, dG: NaN };
 
@@ -732,6 +769,7 @@ export function modelFit(
   R: Mat,
   st: ReturnType<typeof structural>,
   dG: PlsOptions['dG'] = 'ln',
+  gfi: GfiType = 'ULS',
 ): ModelFit {
   const sat = impliedIndicatorCor(m, R, st.loadings, st.C);
   const est = impliedIndicatorCor(
@@ -743,7 +781,15 @@ export function modelFit(
   // (d_G in log10, as ADANCO and cSEM, is the natural-log value divided by (ln 10)²)
   const base = (d: Discrepancies): Discrepancies =>
     dG === 'log10' ? { ...d, dG: d.dG / Math.LN10 ** 2 } : d;
-  return { saturated: base(discrepancies(R, sat)), estimated: base(discrepancies(R, est)) };
+  return {
+    saturated: base(discrepancies(R, sat)),
+    estimated: base(discrepancies(R, est)),
+    indices: {
+      gfiType: gfi,
+      saturated: fitIndices(R, sat, gfi),
+      estimated: fitIndices(R, est, gfi),
+    },
+  };
 }
 
 function vifDiag(R: number[][]): number[] {
@@ -1434,7 +1480,7 @@ export function estimatePls(
     htmt2: htmtChecks.htmt2,
     fit: hasNonlinearTerms(spec)
       ? { saturated: NO_DISCREPANCIES, estimated: NO_DISCREPANCIES }
-      : modelFit(m, R, st, opts.dG),
+      : modelFit(m, R, st, opts.dG, opts.gfi),
     consistent: opts.consistent,
     types: m.types,
     moderations: prep.moderations,

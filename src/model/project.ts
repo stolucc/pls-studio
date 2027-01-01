@@ -156,6 +156,11 @@ export interface Settings {
    * or base 10 (ADANCO, as Henseler 2021 prints it, and cSEM), a value (ln 10)² ≈ 5.30 times smaller. Both engines.
    */
   plsDG: 'ln' | 'log10';
+  /**
+   * PLS-SEM overall fit, the GFI's definition (GfiType): ULS, as Schuberth, Rademaker & Henseler (2023) report it for
+   * composite models (the default); ML, cSEM's default; or GLS (Jöreskog & Sörbom's trace forms). Both engines.
+   */
+  plsGfi: 'ULS' | 'ML' | 'GLS';
   /** Look of the diagram and exported figures. */
   figure: FigureStyle;
   /** The exploratory factor analysis panel's design, kept with the project. */
@@ -888,6 +893,7 @@ export const DEFAULT_SETTINGS: Settings = {
   plsFSquare: 'reestimate',
   plscMoments: 'estimated',
   plsDG: 'ln',
+  plsGfi: 'ULS',
   figure: DEFAULT_FIGURE_STYLE,
   charts: DEFAULT_CHART_STYLE,
   scheme: 'path',
@@ -2664,6 +2670,7 @@ export function parseSettings(raw: unknown): Settings {
     plsFSquare: s.plsFSquare === 'regression' ? 'regression' : 'reestimate',
     plscMoments: s.plscMoments === 'normal' ? 'normal' : 'estimated',
     plsDG: s.plsDG === 'log10' ? 'log10' : 'ln',
+    plsGfi: s.plsGfi === 'ML' || s.plsGfi === 'GLS' ? s.plsGfi : 'ULS',
     figure: parseFigureStyle(s.figure),
     ...(parseEfaDesign(s.efa) ? { efa: parseEfaDesign(s.efa) } : {}),
     charts: parseChartStyle(s.charts),

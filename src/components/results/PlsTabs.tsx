@@ -536,6 +536,37 @@ function verdict(obs: number, hi95: number | undefined, hi99: number | undefined
 
 const DISCREPANCY_LABEL = { srmr: 'SRMR', dULS: 'd_ULS', dG: 'd_G' } as const;
 
+/** NFI and GFI of the saturated and estimated models (approximate indices: no bootstrap test). */
+function FitIndicesTable({ pls }: { pls: PlsResult }) {
+  const ix = pls.fit.indices;
+  if (!ix) return null;
+  return (
+    <>
+      <Table
+        title="Fit indices"
+        file="fit-indices"
+        columns={['Index', 'Saturated model', 'Estimated model']}
+        rows={[
+          [c('NFI'), c(ix.saturated.nfi, '', 3), c(ix.estimated.nfi, '', 3)],
+          [c(`GFI (${ix.gfiType})`), c(ix.saturated.gfi, '', 3), c(ix.estimated.gfi, '', 3)],
+        ]}
+      />
+      <div className="table-note">
+        Approximate indices, with no test or agreed cutoff for composite models. NFI compares the ML
+        discrepancy with that of uncorrelated indicators (Bentler &amp; Bonett 1980; cSEM’s
+        calculateNFI). GFI: {GFI_NOTE[ix.gfiType]} (Schuberth, Rademaker &amp; Henseler 2023 report
+        NFI and the ULS GFI.)
+      </div>
+    </>
+  );
+}
+
+const GFI_NOTE = {
+  ULS: 'the ULS form, 1 − tr[(S − Σ̂)²] / tr(S²).',
+  ML: 'Jöreskog & Sörbom’s ML form, 1 − tr[(Σ̂⁻¹S − I)²] / tr[(Σ̂⁻¹S)²] (cSEM’s default).',
+  GLS: 'Jöreskog & Sörbom’s GLS form, 1 − tr[(I − Σ̂S⁻¹)²] / p.',
+} as const;
+
 /** Which definitions the result's d_G and f² follow; results without the field come from the built-in engine. */
 export function definitionsOf(pls: PlsResult): PlsDefinitions {
   return pls.definitions ?? BUILTIN_PLS_DEFINITIONS;
@@ -620,6 +651,7 @@ function Fit({ pls, test }: { pls: PlsResult; test: FitTestResult | null }) {
           </>
         )}
       </div>
+      <FitIndicesTable pls={pls} />
       <GscaFitTable pls={pls} />
     </>
   );

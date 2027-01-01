@@ -2225,6 +2225,11 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
     features: ['measurement/loadingTriage', 'measurement/loadings::equals seminr and cSEM'],
     note: 'Re-estimation through seminr, cSEM and the built-in engine against plain seminr and cSEM runs on the model without the indicator (scripts/validation/loading_triage.R).',
   },
+  'model:pls:fitIndices': {
+    title: 'PLS model fit: NFI and GFI (ULS, ML or GLS)',
+    examples: ['schuberth-1', 'schuberth-2', 'schuberth-3'],
+    features: ['examples/schuberth2023', 'rengine/plsFitIndices'],
+  },
   'model:pls:fittest': {
     title: 'PLS model fit test (cSEM testOMF)',
     features: ['rengine/analyses::fit test'],

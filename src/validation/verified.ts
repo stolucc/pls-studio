@@ -2821,6 +2821,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'model:pls:fitIndices': {
+    verified: [
+      {
+        citation:
+          'Schuberth, Rademaker & Henseler (2023), European Journal of Marketing 57(6), 1678–1702, Figure 1: three composites in a chain (weights .6/.4/.2, .4/.5/.5, .3/.5/.6, paths .5 and .6), on data with exactly each scenario’s population correlation matrix (the printed matrices reproduced from the weights and paths). The estimated chain’s SRMR, d_G (base 10), NFI and GFI are the printed 0/0/1/1; .07/.09/.86/.97 with the direct effect left out (ours .0747, .0895, .859, .973); and .11/.08/.81/.93 with the composites in reversed order (.1121, .0762, .814, .926), as cSEM 0.7.1 gives on the same data. The printed GFI is the ULS form: cSEM’s default ML GFI gives .843 and .924 (added 2027-01-01)',
+        test: 'src/examples/schuberth2023.test.ts',
+      },
+    ],
+  },
   'builtin:wpls': {
     verified: [
       {

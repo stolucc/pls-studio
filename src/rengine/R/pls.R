@@ -85,6 +85,8 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   }
   # PLSc with interaction or quadratic terms: the explanatory terms' moments estimated from the data (cSEM's
   # default) or from normal latent variables (Dijkstra & Schermelleh-Engel 2014; cSEM .normality = TRUE).
+  gfi_type <- o$gfi %||% "ULS"
+  if (!gfi_type %in% c("ULS", "ML", "GLS")) stop("Invalid GFI definition in the request.")
   plsc_moments <- o$plscMoments %||% "estimated"
   if (!plsc_moments %in% c("estimated", "normal")) stop("Invalid PLSc moments in the request.")
   normal_moments <- plsc_moments == "normal" && isTRUE(o$consistent) && length(terms) > 0
@@ -388,6 +390,30 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
 }
 
 #' Hwang & Takane's fit measures of generalized structured component analysis (Hwang & Takane 2014, sec. 2.3):
+#' NFI and GFI of an implied indicator correlation matrix, as cSEM's calculateNFI and calculateGFI: NFI = (F0 - F) / F0
+#' with F the ML discrepancy and F0 its value for uncorrelated indicators; GFI of the definition asked (ULS as
+#' Schuberth, Rademaker & Henseler 2023 report it, ML cSEM's default, GLS). The app's engine/pls.ts fitIndices().
+ps_pls_fit_indices <- function(S, Sig, type = "ULS") {
+  p <- nrow(S)
+  ml <- function(Sig) sum(diag(S %*% solve(Sig))) - log(det(S %*% solve(Sig))) - p
+  F0 <- ml(diag(p))
+  nfi <- (F0 - ml(Sig)) / F0
+  tr <- function(A) sum(diag(A))
+  I <- diag(p)
+  gfi <- switch(type,
+    ULS = 1 - tr(t(S - Sig) %*% (S - Sig)) / tr(t(S) %*% S),
+    ML = {
+      A <- solve(Sig) %*% S
+      1 - tr(t(A - I) %*% (A - I)) / tr(t(A) %*% A)
+    },
+    GLS = {
+      B <- I - Sig %*% solve(S)
+      1 - tr(t(B) %*% B) / p
+    }
+  )
+  list(nfi = as.numeric(nfi), gfi = as.numeric(gfi))
+}
+
 #' FIT, AFIT, FITM, FITS (Eqs. 2.20, 2.21, 2.24, 2.25), the unweighted least-squares GFI and the SRMR of the
 #' correlation residuals (Eq. 2.22), from cSEM's GSCA solution. Z: the standardised data (each column's sum of
 #' squares N); W: the weights; C: the loadings of reflective blocks (a composite's indicators have none in the
@@ -717,7 +743,16 @@ ps_pls_out <- function(req, b, env) {
       # (cSEM's calculateDG uses log10, as ADANCO; with the natural logarithm, Dijkstra & Henseler's formula,
       # it is (ln 10)^2 times larger: the app's default)
       dg_scale <- if (identical(b$o$dG, "log10")) 1 else log(10)^2
-      list(srmr = g(cSEM::calculateSRMR), dULS = g(cSEM::calculateDL), dG = g(cSEM::calculateDG) * dg_scale)
+      out <- list(srmr = g(cSEM::calculateSRMR), dULS = g(cSEM::calculateDL), dG = g(cSEM::calculateDG) * dg_scale)
+      # NFI and GFI (cSEM's calculateNFI and calculateGFI, which have no saturated version: the same formulas on the
+      # saturated model's implied matrix)
+      if (is.finite(out$srmr)) {
+        what <- sprintf("NFI and GFI (%s model)", if (sat) "saturated" else "estimated")
+        ix <- safe(ps_pls_fit_indices(fit$Estimates$Indicator_VCV,
+          cSEM::fit(fit, .saturated = sat, .type_vcv = "indicator"), b$o$gfi %||% "ULS"), what)
+        if (!is.null(ix)) out <- c(out, ix)
+      }
+      out
     }
     f2 <- untemp(safe(cSEM::calculatef2(fit2), "Effect sizes f² (cSEM::calculatef2)"))
     fsq <- if (is.matrix(f2)) t(mat(f2, all_l, all_l)) else matrix(NA_real_, K, K)
@@ -961,7 +996,7 @@ ps_pls_out <- function(req, b, env) {
       function(j) list(alpha = q4(alpha)[j], rhoC = q4(rhoC)[j], rhoA = q4(rhoA)[j], ave = q4(ave)[j])
     ),
     htmt = htmt1, htmt2 = htmt2, htmtFlags = htmt_flags,
-    fit = list(estimated = fitm(FALSE), saturated = fitm(TRUE)),
+    fit = list(estimated = fitm(FALSE), saturated = fitm(TRUE), gfiType = b$o$gfi %||% "ULS"),
     # GSCA's own fit measures (Hwang & Takane 2014), for a linear one-stage GSCA model
     gscaFit = if (identical(b$o$approach, "GSCA") && linear && !two) {
       safe(ps_gsca_fit(fit1), "GSCA fit measures (FIT, AFIT, GFI, SRMR)")

@@ -612,6 +612,21 @@ describe('d_G’s logarithm in a run’s identity', () => {
   });
 });
 
+describe('the GFI definition and PLSc’s moments in a run’s identity', () => {
+  const st = (s: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, method: 'pls', ...s });
+  it('count only when they are not the default, for PLS', () => {
+    const plain = estimationSettings(st({}));
+    expect(plain).not.toHaveProperty('plsGfi');
+    expect(plain).not.toHaveProperty('plscMoments');
+    expect(estimationSettings(st({ plsGfi: 'ML' }))).toHaveProperty('plsGfi', 'ML');
+    expect(estimationSettings(st({ plscMoments: 'normal' }))).toHaveProperty(
+      'plscMoments',
+      'normal',
+    );
+    expect(estimationSettings(st({ method: 'cbsem', plsGfi: 'GLS' }))).not.toHaveProperty('plsGfi');
+  });
+});
+
 describe('the f² definition in a run’s identity', () => {
   const st = (s: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, method: 'pls', ...s });
   it('counts only when it is not the default and the built-in engine estimates', () => {

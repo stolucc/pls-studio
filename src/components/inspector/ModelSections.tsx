@@ -998,9 +998,39 @@ export function PlsAlgorithm() {
             : 'As Dijkstra & Henseler (2015) define it; ADANCO and cSEM use base 10, which gives a value (ln 10)² ≈ 5.30 times smaller.'}
         </div>
       </div>
+      <div className="field">
+        <label>Fit: definition of the GFI</label>
+        <div className="segmented" role="radiogroup" aria-label="GFI definition">
+          {(
+            [
+              ['ULS', 'ULS'],
+              ['ML', 'ML'],
+              ['GLS', 'GLS'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={settings.plsGfi === id}
+              className={settings.plsGfi === id ? 'on' : ''}
+              onClick={() => setSettings({ plsGfi: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="hint">{GFI_HINT[settings.plsGfi]}</div>
+      </div>
     </div>
   );
 }
+
+/** What each GFI definition is (Jöreskog & Sörbom's trace forms) and who reports it. */
+const GFI_HINT = {
+  ULS: '1 − tr[(S − Σ̂)²] / tr(S²), as Schuberth, Rademaker & Henseler (2023) report it for composite models and as GSCA’s GFI.',
+  ML: '1 − tr[(Σ̂⁻¹S − I)²] / tr[(Σ̂⁻¹S)²], Jöreskog & Sörbom’s ML GFI and cSEM’s default.',
+  GLS: '1 − tr[(I − Σ̂S⁻¹)²] / p, Jöreskog & Sörbom’s GLS GFI.',
+} as const;
 
 /** Conditional process analysis: probing, counterfactual values of X, HC standard errors. */
 export function ProcessOptions() {

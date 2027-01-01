@@ -4,7 +4,9 @@
 
 import type {
   Dataset,
+  GfiType,
   MissingTreatment,
+  ModelFit,
   ModelSpec,
   PlsDefinitions,
   PlsOptions,
@@ -32,6 +34,8 @@ export interface PlsRequest {
     dG: 'ln' | 'log10';
     /** PLSc with interaction terms: the explanatory terms' moments (PlsOptions.plscMoments) */
     plscMoments: 'estimated' | 'normal';
+    /** The GFI's definition (PlsOptions.gfi) */
+    gfi: GfiType;
   };
   data: { names: string[]; cols: (number | null)[][] };
   model: ModelSpec;
@@ -79,6 +83,7 @@ export function plsRequest(
       hocApproach: options.hocApproach ?? 'two_stage',
       dG: options.dG ?? 'ln',
       plscMoments: options.plscMoments ?? 'estimated',
+      gfi: options.gfi ?? 'ULS',
     },
     data: rColumns(data, used),
     model: spec,
@@ -102,6 +107,16 @@ function plsDefinitions(d: any): { definitions?: PlsDefinitions } {
   if ((dG === 'ln' || dG === 'log10') && (fSquare === 'reestimate' || fSquare === 'regression'))
     return { definitions: { dG, fSquare } };
   return {};
+}
+
+/** NFI and GFI as R reports them (R/pls.R ps_pls_fit_indices), when both models have them. */
+function fitIndicesOf(f: any): Pick<ModelFit, 'indices'> {
+  const type = f?.gfiType;
+  const has = (d: any) => typeof d?.nfi === 'number' && typeof d?.gfi === 'number';
+  if ((type !== 'ULS' && type !== 'ML' && type !== 'GLS') || !has(f.estimated) || !has(f.saturated))
+    return {};
+  const ix = (d: any) => ({ nfi: num(d.nfi), gfi: num(d.gfi) });
+  return { indices: { gfiType: type, saturated: ix(f.saturated), estimated: ix(f.estimated) } };
 }
 
 /** Shape ps_pls()'s JSON into a PlsResult (null → NaN for numbers; null kept where the type allows). */
@@ -133,7 +148,11 @@ export function parsePlsOutput(raw: Record<string, any>): PlsResultR {
       : {}),
     htmt: nmat(raw.htmt),
     htmt2: nmat(raw.htmt2),
-    fit: { estimated: disc(raw.fit?.estimated), saturated: disc(raw.fit?.saturated) },
+    fit: {
+      estimated: disc(raw.fit?.estimated),
+      saturated: disc(raw.fit?.saturated),
+      ...fitIndicesOf(raw.fit),
+    },
     ...(raw.gscaFit
       ? {
           gscaFit: {

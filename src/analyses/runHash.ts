@@ -74,6 +74,7 @@ export const SETTING_ROLES = {
   plsFSquare: 'estimation',
   plscMoments: 'estimation',
   plsDG: 'estimation',
+  plsGfi: 'estimation',
   miMethod: 'imputation',
   miAuxiliary: 'imputation',
   miNominal: 'imputation',
@@ -118,8 +119,15 @@ export function estimationSettings(s: Settings): Partial<Settings> {
     s.plsFSquare !== 'reestimate' && s.engine === 'builtin' && s.method === 'pls';
   // (likewise d_G's logarithm, which both PLS engines report)
   const dGApplies = s.plsDG !== 'ln' && s.method === 'pls';
+  // (and the GFI's definition and PLSc's moments with interaction terms, added later still)
+  const gfiApplies = s.plsGfi !== 'ULS' && s.method === 'pls';
+  const momentsApplies = s.plscMoments !== 'estimated' && s.method === 'pls';
   const unique = [...new Set(keys)].filter(
-    (k) => (k !== 'plsFSquare' || fSquareApplies) && (k !== 'plsDG' || dGApplies),
+    (k) =>
+      (k !== 'plsFSquare' || fSquareApplies) &&
+      (k !== 'plsDG' || dGApplies) &&
+      (k !== 'plsGfi' || gfiApplies) &&
+      (k !== 'plscMoments' || momentsApplies),
   );
   return Object.fromEntries(unique.map((k) => [k, s[k]])) as Partial<Settings>;
 }
@@ -168,6 +176,8 @@ const SETTING_NAMES: Partial<Record<keyof Settings, string>> = {
   hocApproach: 'second-order approach',
   plsFSquare: 'f² definition',
   plsDG: 'd_G logarithm',
+  plsGfi: 'GFI definition',
+  plscMoments: 'PLSc latent moments',
   consistent: 'PLSc',
   scheme: 'weighting scheme',
   maxIter: 'max. iterations',

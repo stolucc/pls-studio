@@ -133,6 +133,51 @@ export const EXAMPLES = [
       'χ² = 38.196 on 24 df, as the sem package prints it. In the standardised loadings, the general factor loads strongly on all three first-order factors (verbal .822, word fluency .782, reasoning .815), so one general ability accounts for much of what the three share.',
   },
   {
+    id: 'schuberth-1' as const,
+    authors: ['Schuberth', 'Rademaker', 'Henseler'] as string[],
+    title: 'Fit of a composite model: no misspecification (Schuberth et al. 2023)',
+    tags: ['PLS-SEM', 'Composites', 'Model fit', 'Population data'],
+    links: [
+      {
+        label: 'Schuberth, Rademaker & Henseler (2023), European Journal of Marketing 57(6)',
+        url: 'https://doi.org/10.1108/EJM-08-2020-0586',
+      },
+    ],
+    body: 'Three composites in a chain, η1 → η2 → η3, each formed from three indicators with fixed weights (Mode B), on 500 rows whose correlation matrix is exactly the population matrix of Figure 1 in Schuberth, Rademaker & Henseler (2023), so every estimate and fit value is the population value. Here the population is the chain itself.',
+    shows:
+      'The estimated model fits exactly: SRMR, d_G and d_ULS are 0, NFI and GFI 1, and the weights are the population weights (.6, .4, .2; .4, .5, .5; .3, .5, .6) with paths .5 and .6. Press Implied on the canvas to see the free correlations among each composite’s indicators.',
+  },
+  {
+    id: 'schuberth-2' as const,
+    authors: ['Schuberth', 'Rademaker', 'Henseler'] as string[],
+    title: 'Fit of a composite model: direct effect left out (Schuberth et al. 2023)',
+    tags: ['PLS-SEM', 'Composites', 'Model fit', 'Population data'],
+    links: [
+      {
+        label: 'Schuberth, Rademaker & Henseler (2023), European Journal of Marketing 57(6)',
+        url: 'https://doi.org/10.1108/EJM-08-2020-0586',
+      },
+    ],
+    body: 'Three composites in a chain, η1 → η2 → η3, each formed from three indicators with fixed weights (Mode B), on 500 rows whose correlation matrix is exactly the population matrix of Figure 1 in Schuberth, Rademaker & Henseler (2023), so every estimate and fit value is the population value. Here the population also has a direct effect η1 → η3 of .4, which the chain leaves out.',
+    shows:
+      'Model fit for the estimated model: SRMR .0747, d_G .0895 (base 10, as the paper), NFI .859 and GFI (ULS) .973, the paper’s .07, .09, .86 and .97. The saturated model fits exactly: only the structural model is wrong.',
+  },
+  {
+    id: 'schuberth-3' as const,
+    authors: ['Schuberth', 'Rademaker', 'Henseler'] as string[],
+    title: 'Fit of a composite model: composites in reversed order (Schuberth et al. 2023)',
+    tags: ['PLS-SEM', 'Composites', 'Model fit', 'Population data'],
+    links: [
+      {
+        label: 'Schuberth, Rademaker & Henseler (2023), European Journal of Marketing 57(6)',
+        url: 'https://doi.org/10.1108/EJM-08-2020-0586',
+      },
+    ],
+    body: 'Three composites in a chain, η1 → η2 → η3, each formed from three indicators with fixed weights (Mode B), on 500 rows whose correlation matrix is exactly the population matrix of Figure 1 in Schuberth, Rademaker & Henseler (2023), so every estimate and fit value is the population value. Here η1 and η2 are in reversed order in the population, η2 → η1 → η3.',
+    shows:
+      'Model fit for the estimated model: SRMR .1121, d_G .0762 (base 10), NFI .814 and GFI (ULS) .926, the paper’s .11, .08, .81 and .93. A wrong causal order misfits more by SRMR than the missing direct effect, but less by d_G.',
+  },
+  {
     id: 'kerckhoff' as const,
     authors: [] as string[],
     title: 'Ambition and attainment (Kerckhoff 1974)',

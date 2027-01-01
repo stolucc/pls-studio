@@ -478,6 +478,12 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
     ['cSEM'],
     script('ordinal_pls.R', 'desktop cSEM on the ?predict help page’s ordinal data'),
   ),
+  'rengine/plsFitIndices': native(
+    'PLS model fit: NFI and GFI with the R engine (cSEM)',
+    'PLS-SEM',
+    ['cSEM'],
+    script('schuberth2023_fit.R', 'desktop cSEM 0.7.1: calculateNFI and calculateGFI'),
+  ),
   'rengine/plsx': native(
     'PLS assessment: MICOM, MGA, PLSpredict, CVPAT, CTA, blindfolding',
     'PLS-SEM',
@@ -2580,6 +2586,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
         url: 'https://doi.org/10.1177/1094428109332834',
       },
       script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
+    ],
+  },
+  'examples/schuberth2023': {
+    title:
+      'Schuberth, Rademaker & Henseler (2023), Figure 1: population SRMR, d_G, NFI and GFI of a chain of three composites in three scenarios',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Schuberth, F., Rademaker, M. E., & Henseler, J. (2023). Assessing the overall fit of composite models estimated by partial least squares path modeling. European Journal of Marketing, 57(6), 1678–1702: Figure 1',
+        url: 'https://dx.doi.org/10.1108/EJM-08-2020-0586',
+      },
     ],
   },
   'engine/becker2016': {
