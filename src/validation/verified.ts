@@ -2884,6 +2884,15 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'roc:pauc': {
+    verified: [
+      {
+        citation:
+          'Zhou, X.-H., Obuchowski, N. A., & McClish, D. K. (2011). Statistical methods in diagnostic medicine (2nd ed.). Wiley, section 4.2.6.1 (Case Study 3, Table 4.6): the nonparametric partial area of radiologist 4’s MRA ratings up to the false-positive rate of the rating 4 cutoff (23/101), by summed trapezoids (equation 4.83). The card, with the specificity range 78/101 to 1, gives 1015/6262 = 0.16209, the printed 0.162; its full area 0.913 and DeLong variance 0.000514 are also as printed. Robin et al. (2011, pROC) print partial AUCs for aSAH that no released pROC gives (3.1% and 3.0% against 3.34% and 3.28% in pROC 1.4.3 and 1.19.1; checked 2027-01-01)',
+        test: 'src/rengine/zhou2011.webr.test.ts',
+      },
+    ],
+  },
   'psem:phylo': {
     verified: [
       {

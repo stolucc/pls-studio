@@ -1690,6 +1690,20 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       },
     ],
   },
+  'rengine/zhou2011': {
+    title:
+      'Zhou, Obuchowski & McClish (2011), Case Study 3: the nonparametric ROC area, its DeLong variance and the trapezoid partial area of MRA ratings',
+    method: 'ROC',
+    level: 'published',
+    packages: ['pROC'],
+    sources: [
+      {
+        label:
+          'Zhou, Obuchowski & McClish (2011), Statistical methods in diagnostic medicine (2nd ed.), Wiley, section 4.2.6.1 and Table 4.6',
+        url: 'https://dx.doi.org/10.1002/9780470906514',
+      },
+    ],
+  },
   'rengine/wieand1989': {
     title:
       'Wieand et al. (1989) pancreatic cancer markers in Stata’s rocreg manual (example 3): the nonparametric partial AUC up to a false-positive rate of .5, its case–control bootstrap intervals and the paired test',
