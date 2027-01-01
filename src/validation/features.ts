@@ -2582,6 +2582,34 @@ export const FEATURES: Record<string, FeatureEntry | 'examples' | 'none'> = {
       script('richardson2009.R', 'their design re-simulated through ps_method_variance'),
     ],
   },
+  'engine/becker2016': {
+    title:
+      'Becker & Ismail (2016), Table 2: WPLS on the ECSI data with weights 1 for the first 100 customers and 0 for the rest',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Becker, J.-M., & Ismail, I. R. (2016). Accounting for sampling weights in PLS path modeling: Simulations and empirical examples. European Management Journal, 34(6), 606–617: Table 2',
+        url: 'https://dx.doi.org/10.1016/j.emj.2016.06.009',
+      },
+    ],
+  },
+  'engine/dijkstra2014': {
+    title:
+      'Dijkstra & Schermelleh-Engel (2014), Table 1: PLSc with an interaction and two quadratic terms, normal latent moments (10,000 replications, n = 400)',
+    method: 'PLS-SEM',
+    level: 'published',
+    packages: [],
+    sources: [
+      {
+        label:
+          'Dijkstra, T. K., & Schermelleh-Engel, K. (2014). Consistent partial least squares for nonlinear structural equation models. Psychometrika, 79(4), 585–604: Table 1 (PLSc column)',
+        url: 'https://dx.doi.org/10.1007/s11336-013-9370-0',
+      },
+    ],
+  },
   'engine/efron1993bca': {
     title:
       'Efron & Tibshirani (1993), section 14.3: the BCa interval’s acceleration and levels (spatial test data)',

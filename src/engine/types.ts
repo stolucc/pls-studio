@@ -401,6 +401,14 @@ export interface PlsOptions {
    * 2021 prints it, and cSEM's calculateDG), a value (ln 10)² ≈ 5.30 times smaller. Every other quantity is the same.
    */
   dG?: PlsDefinitions['dG'];
+  /**
+   * PLSc with interaction or quadratic terms: the covariances among a structural equation's explanatory terms
+   * 'estimated' from the proxies with their error moments taken out (no distributional assumption on the latent
+   * variables; cSEM's default, .normality = FALSE; the default), or 'normal': from the latent correlations by
+   * Isserlis' theorem, the latent variables taken to be jointly normal (Dijkstra & Schermelleh-Engel 2014, as their
+   * simulations; cSEM .normality = TRUE). 'normal' needs every explanatory construct of such an equation exogenous.
+   */
+  plscMoments?: 'estimated' | 'normal';
 }
 
 export const DEFAULT_OPTIONS: PlsOptions = {

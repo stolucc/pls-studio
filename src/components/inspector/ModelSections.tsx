@@ -879,6 +879,7 @@ export function EstimatorOptions() {
 export function PlsAlgorithm() {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
+  const hasTerms = useStore((s) => (s.model.moderations?.length ?? 0) > 0);
   return (
     <div className="section" data-tour="pls-algorithm">
       <div className="section-title">PLS algorithm</div>
@@ -896,6 +897,34 @@ export function PlsAlgorithm() {
           </span>
         </span>
       </label>
+      {settings.consistent && hasTerms && (
+        <div className="field">
+          <label>PLSc with interaction or quadratic terms: moments of the latent variables</label>
+          <div className="segmented" role="radiogroup" aria-label="PLSc latent moments">
+            {(
+              [
+                ['estimated', 'Estimated from the data'],
+                ['normal', 'Normal'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={settings.plscMoments === id}
+                className={settings.plscMoments === id ? 'on' : ''}
+                onClick={() => setSettings({ plscMoments: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="hint">
+            {settings.plscMoments === 'normal'
+              ? 'The covariances of the terms from the latent correlations, the latent variables taken to be jointly normal (Dijkstra & Schermelleh-Engel, 2014; cSEM .normality = TRUE). Needs every explanatory construct of such an equation exogenous; not with seminr.'
+              : 'The covariances of the terms from the construct scores with their measurement error taken out, no assumption on the latent variables’ distribution (cSEM’s default).'}
+          </div>
+        </div>
+      )}
       <div className="field">
         <label>Inner weighting scheme</label>
         <div className="segmented">

@@ -73,17 +73,47 @@ export function latentMoments(scores: Float64Array[], rho: number[]) {
   return moment;
 }
 
+/**
+ * E[η_a η_b …] of jointly normal latent variables with unit variances and correlations `cor(a, b)`, by Isserlis'
+ * theorem: zero for an odd number of factors, else the sum over the pairings of the products of their correlations.
+ */
+export function isserlisMoments(cor: (a: number, b: number) => number) {
+  const memo = new Map<string, number>();
+  const moment = (input: number[]): number => {
+    if (input.length === 0) return 1;
+    if (input.length % 2 === 1) return 0;
+    const vars = [...input].sort((a, b) => a - b);
+    const key = vars.join(',');
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    // (pair the first factor with each other one in turn; the rest is a moment of two factors fewer)
+    const [first, ...rest] = vars;
+    let value = 0;
+    for (let i = 0; i < rest.length; i++) {
+      const left = rest.filter((_, j) => j !== i);
+      value += (first === rest[i] ? 1 : cor(first, rest[i])) * moment(left);
+    }
+    memo.set(key, value);
+    return value;
+  };
+  return moment;
+}
+
 /** A regressor of the structural equation: one latent variable, or the product of two. */
 export type Regressor = number[];
 
-/** The regression of `y` on these regressors, from the latent moments. */
+/**
+ * The regression of `y` on these regressors, from the latent moments. `termMoment`, when given, gives the moments
+ * among the regressors (their covariance matrix; Isserlis' under normality), `moment` those with `y`.
+ */
 export function momentRegression(
   moment: (vars: number[]) => number,
   y: number,
   regressors: Regressor[],
+  termMoment: (vars: number[]) => number = moment,
 ) {
   const A = regressors.map((a) =>
-    regressors.map((b) => moment([...a, ...b]) - moment(a) * moment(b)),
+    regressors.map((b) => termMoment([...a, ...b]) - termMoment(a) * termMoment(b)),
   );
   const c = regressors.map((a) => moment([y, ...a]));
   const beta = regressors.length ? solve(A, c) : [];

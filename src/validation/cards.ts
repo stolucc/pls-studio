@@ -2704,8 +2704,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:wpls': {
     title: 'Weighted PLS',
-    features: ['engine/wpls'],
-    note: 'Integer weights equal the repeated-rows unweighted estimates; a weighted correlation by hand.',
+    features: ['engine/wpls', 'engine/becker2016'],
   },
   'builtin:interaction': {
     title: 'PLS interaction methods',
@@ -2713,7 +2712,7 @@ export const CARD_EVIDENCE: Record<string, CardEvidence> = {
   },
   'builtin:plscNonlinear': {
     title: 'Nonlinear PLSc (interactions, quadratic terms)',
-    features: ['engine/plscNonlinear'],
+    features: ['engine/plscNonlinear', 'engine/dijkstra2014'],
   },
   'builtin:quadratic': {
     title: 'Quadratic effects',

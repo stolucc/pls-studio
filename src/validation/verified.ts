@@ -2821,6 +2821,24 @@ export const VERIFIED: Record<string, Tick> = {
       },
     ],
   },
+  'builtin:wpls': {
+    verified: [
+      {
+        citation:
+          'Becker & Ismail (2016), European Management Journal 34(6), 606–617, Table 2: the ECSI model of Tenenhaus et al. (2005) on its 250 customers (mobi), path weighting, with a weight of 1 for the first 100 customers and 0 for the rest. WPLS gives exactly the estimates on the first 100 customers, as the paper’s columns 2 and 3 agree, and both the original PLS and the WPLS columns match the printed two decimals in 21 of 24 cells; three round the other way within .0053 (.1948 printed .20, .5049 printed .51, .4547 printed .46), where seminr gives our values to four decimals (the paper used SmartPLS 3). The copied text of the PDF loses the minus of the WPLS Expectation → Satisfaction path (−.01; ours −.0145). Also: integer weights equal the unweighted estimates on rows repeated by them (added 2027-01-01)',
+        test: 'src/engine/becker2016.test.ts',
+      },
+    ],
+  },
+  'builtin:plscNonlinear': {
+    verified: [
+      {
+        citation:
+          'Dijkstra & Schermelleh-Engel (2014), Psychometrika 79(4), 585–604, Table 1: two exogenous factors correlated −.3, an outcome with effects .5 and −.3, an interaction −.2 and quadratic terms .1 and −.15, three indicators per factor loading .8, n = 400, 10,000 replications. Our rerun with the new “normal latent moments” option (the paper’s estimator, cSEM’s .normality = TRUE) gives means .499, −.301, −.199, .098, −.148, ρ −.298 and R² .540 with standard deviations .050, .055, .087, .062, .057, .055 and .072, against the printed .500/.050, −.300/.055, −.198/.086, .099/.061, −.148/.058, −.300/.054 and .541/.073. The default, moments estimated from the data (cSEM’s default), is consistent too but has smaller standard deviations for the nonlinear terms (.071, .047, .047), so it does not reproduce the table (added 2027-01-01)',
+        test: 'src/engine/dijkstra2014.test.ts',
+      },
+    ],
+  },
   'psem:poisson': {
     verified: [
       {

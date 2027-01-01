@@ -7,11 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { bootstrapPls } from './bootstrap';
 import { parseCsv } from './dataset';
 import { binaryModeration, estimatePls, originalScaleCoefficients } from './pls';
-import { latentMoments, momentRegression, normalMoment } from './plscMoments';
+import { isserlisMoments, latentMoments, momentRegression, normalMoment } from './plscMoments';
 import { interactionName, type Dataset, type ModelSpec } from './types';
 
 const fx = join(__dirname, '__fixtures__');
 const ref = JSON.parse(readFileSync(join(fx, 'plsc_nonlinear', 'reference.json'), 'utf8'));
+// cSEM with .normality = TRUE (scripts/validation/plsc_normal.R)
+const normalRef = JSON.parse(readFileSync(join(fx, 'plsc_nonlinear', 'normal.json'), 'utf8'));
 const mobi = (): Dataset => parseCsv(readFileSync(join(fx, 'mobi.csv'), 'utf8')).dataset;
 const ITEMS: Record<string, string[]> = {
   EXPE: ['CUEX1', 'CUEX2', 'CUEX3'],
@@ -136,6 +138,71 @@ describe('PLSc with nonlinear terms', () => {
   });
 });
 
+describe('PLSc with nonlinear terms, normal latent moments (cSEM .normality = TRUE)', () => {
+  it.each(['moderation', 'twoMod', 'quadratic'])('reproduces cSEM: %s', (k) => {
+    const r = estimatePls(mobi(), CASES[k], { consistent: true, plscMoments: 'normal' });
+    const paths = normalRef[k].paths as Record<string, Record<string, number>>;
+    for (const [to, row] of Object.entries(paths))
+      for (const [from, v] of Object.entries(row)) {
+        if (!v) continue;
+        expect(
+          r.pathCoef[r.constructs.indexOf(term(from))][r.constructs.indexOf(to)],
+          `${from} → ${to}`,
+        ).toBeCloseTo(v, 3);
+      }
+    for (const [to, v] of Object.entries(normalRef[k].r2 as Record<string, number>))
+      expect(r.rSquared[r.constructs.indexOf(to)], `R² ${to}`).toBeCloseTo(v, 3);
+    // (and differs from the moments estimated from the data, the default)
+    const est = estimatePls(mobi(), CASES[k], { consistent: true });
+    const j = est.constructs.indexOf('SAT');
+    expect(r.rSquared[j]).not.toBeCloseTo(est.rSquared[j] ?? Number.NaN, 4);
+  });
+  it('refuses an equation with a term whose explanatory constructs are not all exogenous', () => {
+    expect(() =>
+      estimatePls(mobi(), CASES.endogenous, { consistent: true, plscMoments: 'normal' }),
+    ).toThrow(/SAT is explained in the model/);
+    // a linear equation after the one with the term is fine
+    expect(() =>
+      estimatePls(mobi(), CASES.chain, { consistent: true, plscMoments: 'normal' }),
+    ).not.toThrow();
+  });
+  it('leaves standard PLS as it was', () => {
+    const a = estimatePls(mobi(), CASES.moderation);
+    const b = estimatePls(mobi(), CASES.moderation, { plscMoments: 'normal' });
+    expect(b.pathCoef).toEqual(a.pathCoef);
+  });
+});
+
+describe('Isserlis moments of normal latent variables', () => {
+  const R = [
+    [1, 0.3, -0.2, 0.5],
+    [0.3, 1, 0.4, 0.1],
+    [-0.2, 0.4, 1, 0.25],
+    [0.5, 0.1, 0.25, 1],
+  ];
+  const m = isserlisMoments((a, b) => R[a][b]);
+  it('give 1, 0 for odd orders, the correlation, and E[a²b²] = 1 + 2ρ², E[a⁴] = 3', () => {
+    expect(m([])).toBe(1);
+    expect(m([0])).toBe(0);
+    expect(m([0, 1, 2])).toBe(0);
+    expect(m([0, 1])).toBeCloseTo(0.3, 14);
+    expect(m([0, 0, 1, 1])).toBeCloseTo(1 + 2 * 0.09, 14);
+    expect(m([2, 2, 2, 2])).toBeCloseTo(3, 14);
+  });
+  it('sum the three pairings of four distinct variables, and the 15 of six', () => {
+    expect(m([0, 1, 2, 3])).toBeCloseTo(
+      R[0][1] * R[2][3] + R[0][2] * R[1][3] + R[0][3] * R[1][2],
+      14,
+    );
+    // E[a² b² c²] = 1 + 2(ρab² + ρac² + ρbc²) + 8 ρab ρac ρbc
+    const [ab, ac, bc] = [R[0][1], R[0][2], R[1][2]];
+    expect(m([0, 0, 1, 1, 2, 2])).toBeCloseTo(
+      1 + 2 * (ab ** 2 + ac ** 2 + bc ** 2) + 8 * ab * ac * bc,
+      14,
+    );
+  });
+});
+
 describe('latent moments', () => {
   const x = Float64Array.from([-1.5, -0.5, 0.5, 1.5].map((v) => v / Math.sqrt(5 / 3)));
   it('take the error variance out of second and fourth moments', () => {
@@ -231,6 +298,20 @@ describe('three-way interactions', () => {
       expect(beta(r, mine), mine).toBeCloseTo(p[theirs], 3);
     }
     expect(r.rSquared[r.constructs.indexOf('SAT')]).toBeCloseTo(ref.threeWay.r2.SAT, 3);
+    // with normal latent moments (up to the sixth order), as cSEM's .normality = TRUE
+    const n = estimatePls(mobi(), three, { consistent: true, plscMoments: 'normal' });
+    const q = normalRef.threeWay.paths.SAT;
+    for (const [mine, theirs] of [
+      ['EXPE', 'EXPE'],
+      ['QUAL', 'QUAL'],
+      ['VAL', 'VAL'],
+      ['EXPE × QUAL', 'EXPE.QUAL'],
+      ['EXPE × VAL', 'EXPE.VAL'],
+      ['QUAL × VAL', 'QUAL.VAL'],
+      [T3, 'EXPE.QUAL.VAL'],
+    ])
+      expect(beta(n, mine), `normal: ${mine}`).toBeCloseTo(q[theirs], 3);
+    expect(n.rSquared[n.constructs.indexOf('SAT')]).toBeCloseTo(normalRef.threeWay.r2.SAT, 3);
   });
   it('bootstrap, and refuse a path that is not in the model', () => {
     const b = bootstrapPls(mobi(), three, {}, { samples: 20, seed: 5, confidence: 0.95 });

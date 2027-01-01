@@ -83,6 +83,19 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
   if (!hoc_approach %in% c("two_stage", "embedded", "repeated")) {
     stop("Invalid second-order approach in the request.")
   }
+  # PLSc with interaction or quadratic terms: the explanatory terms' moments estimated from the data (cSEM's
+  # default) or from normal latent variables (Dijkstra & Schermelleh-Engel 2014; cSEM .normality = TRUE).
+  plsc_moments <- o$plscMoments %||% "estimated"
+  if (!plsc_moments %in% c("estimated", "normal")) stop("Invalid PLSc moments in the request.")
+  normal_moments <- plsc_moments == "normal" && isTRUE(o$consistent) && length(terms) > 0
+  if (normal_moments && pkg != "cSEM") {
+    stop("Normal latent moments for PLSc with interaction terms are offered with cSEM (or the built-in engine), not seminr.")
+  }
+  # cSEM computes them with symmoments, which needs cubature; webR's build of cubature (2.1.4-1) does not load
+  # in the browser ("could not load dynamic lib"), so say so instead of failing inside cSEM
+  if (normal_moments && ps_in_browser()) {
+    stop("Normal latent moments with cSEM need the desktop R helper: in the browser's R the cubature package that cSEM uses for them does not load. Use the built-in engine, which computes them itself, or connect the helper.")
+  }
   repeated <- any(hoc) && hoc_approach == "repeated"
   two <- any(hoc) && !repeated # (a two-stage approach: the package estimates in two stages)
   if (any(hoc)) {
@@ -277,6 +290,7 @@ ps_pls_build <- function(req, allow_hoc = FALSE, allow_mi = FALSE, allow_ord = F
         as.integer(o$maxIter),
         paste0(
           if (two) sprintf(", .approach_2ndorder = \"%s\"", if (hoc_approach == "embedded") "mixed" else "2stage") else "",
+          if (normal_moments) ", .normality = TRUE" else "",
           dom_arg
         )
       )

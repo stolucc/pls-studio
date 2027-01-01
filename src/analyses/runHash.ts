@@ -72,6 +72,7 @@ export const SETTING_ROLES = {
   hc: 'estimation',
   counterfactual: 'estimation',
   plsFSquare: 'estimation',
+  plscMoments: 'estimation',
   plsDG: 'estimation',
   miMethod: 'imputation',
   miAuxiliary: 'imputation',

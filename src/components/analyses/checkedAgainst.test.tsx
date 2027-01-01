@@ -91,7 +91,8 @@ describe('what a card has been checked against', () => {
     const kind = (k: string) => chart.find((e) => e.key === k)?.kind;
     expect(kind('chart:scatter')).toBe('verified');
     expect(kind('chart:histogram')).toBe('package');
-    expect(kind('chart:bar')).toBe('package');
+    // (verified against Hosmer, Lemeshow & Sturdivant 2013, Table 1.2)
+    expect(kind('chart:bar')).toBe('verified');
     // (verified against Kline 2011, Figure 3.2: no longer package-only)
     expect(kind('chart:box')).toBe('verified');
     const firstPackage = chart.findIndex((e) => e.kind === 'package');
@@ -108,7 +109,7 @@ describe('what a card has been checked against', () => {
       details.dispatchEvent(new Event('toggle'));
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(host.querySelectorAll('.checked-package').length).toBe(2);
+    expect(host.querySelectorAll('.checked-package').length).toBe(1);
     expect(host.textContent).toContain('Package example only');
     expect(host.textContent).toContain('Anscombe');
     act(() => root.unmount());

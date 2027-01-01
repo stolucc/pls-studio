@@ -30,6 +30,8 @@ export interface PlsRequest {
     hocApproach: 'two_stage' | 'embedded' | 'repeated';
     /** d_G's logarithm (PlsOptions.dG) */
     dG: 'ln' | 'log10';
+    /** PLSc with interaction terms: the explanatory terms' moments (PlsOptions.plscMoments) */
+    plscMoments: 'estimated' | 'normal';
   };
   data: { names: string[]; cols: (number | null)[][] };
   model: ModelSpec;
@@ -76,6 +78,7 @@ export function plsRequest(
       approach: options.approach ?? 'PLS-PM',
       hocApproach: options.hocApproach ?? 'two_stage',
       dG: options.dG ?? 'ln',
+      plscMoments: options.plscMoments ?? 'estimated',
     },
     data: rColumns(data, used),
     model: spec,

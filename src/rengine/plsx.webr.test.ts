@@ -21,6 +21,7 @@ import {
   predictR,
   predictScriptR,
 } from './plsx';
+import { estimatePls } from '../engine/pls';
 import { estimatePlsR } from './pls';
 import { callJson, withR } from './runtime';
 import { startTestRuntime, stopTestRuntime } from './webrTestRuntime';
@@ -250,6 +251,33 @@ describe('PLS assessment (cSEM)', () => {
     expect(path(pc, 'INV', 'INT')).toBeCloseTo(ref2.plsc.INV, 6);
     expect(path(pc, 'SAT', 'INT')).toBeCloseTo(ref2.plsc.SAT, 6);
     expect(path(pc, 'INV × SAT', 'INT')).toBeCloseTo(ref2.plsc['INV.SAT'], 6);
+    // normal latent moments (Dijkstra & Schermelleh-Engel 2014; cSEM's .normality = TRUE) reach cSEM, change the
+    // interaction's estimate and agree with the built-in engine; seminr has no such option and is refused
+    const normalOptions = {
+      scheme: 'factor' as const,
+      consistent: true,
+      tolerance: 1e-7,
+      maxIter: 300,
+      missing: 'casewise' as const,
+      plscMoments: 'normal' as const,
+    };
+    if (process.env.PS_NATIVE_R) {
+      const pn = await estimatePlsR(sw, swSpec, normalOptions, 'cSEM');
+      expect(path(pn, 'INV × SAT', 'INT')).not.toBeCloseTo(path(pc, 'INV × SAT', 'INT'), 4);
+      const builtIn = estimatePls(sw, swSpec, normalOptions);
+      const bi = (from: string) =>
+        builtIn.pathCoef[builtIn.constructs.indexOf(from)][builtIn.constructs.indexOf('INT')];
+      for (const from of ['INV', 'SAT', 'INV × SAT'])
+        expect(path(pn, from, 'INT'), `normal moments: ${from}`).toBeCloseTo(bi(from), 4);
+    } else {
+      // (webR's cubature, which cSEM needs for them, does not load in the browser: said plainly)
+      await expect(estimatePlsR(sw, swSpec, normalOptions, 'cSEM')).rejects.toThrow(
+        /Normal latent moments with cSEM need the desktop R helper/,
+      );
+    }
+    await expect(estimatePlsR(sw, swSpec, normalOptions, 'seminr')).rejects.toThrow(
+      /Normal latent moments for PLSc with interaction terms are offered with cSEM/,
+    );
   }, 900_000);
 
   it('blindfolding Q² equals semPLS qSquared (mean replacement, D = 7; its ?qSquared example, D = 4)', async () => {

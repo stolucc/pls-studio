@@ -1,0 +1,131 @@
+{
+  "moderation": {
+    "paths": {
+      "EXPE": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0
+      },
+      "QUAL": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0
+      },
+      "SAT": {
+        "EXPE": 0.0984589503767925,
+        "QUAL": 0.870091232963505,
+        "SAT": 0,
+        "EXPE.QUAL": -0.0798111452546866
+      }
+    },
+    "r2": {
+      "SAT": 0.926048698332622
+    }
+  },
+  "twoMod": {
+    "paths": {
+      "EXPE": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0
+      },
+      "QUAL": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0
+      },
+      "VAL": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0
+      },
+      "SAT": {
+        "EXPE": 0.0964231267759246,
+        "QUAL": 0.752981980094234,
+        "VAL": 0.176389534209523,
+        "SAT": 0,
+        "EXPE.QUAL": -0.0831563615627357,
+        "EXPE.VAL": 0.00489766602160664
+      }
+    },
+    "r2": {
+      "SAT": 0.941248476064329
+    }
+  },
+  "quadratic": {
+    "paths": {
+      "QUAL": {
+        "QUAL": 0,
+        "SAT": 0,
+        "QUAL.QUAL": 0
+      },
+      "SAT": {
+        "QUAL": 0.954880652405516,
+        "SAT": 0,
+        "QUAL.QUAL": -0.307308656774418
+      }
+    },
+    "r2": {
+      "SAT": 1.10067428139538
+    }
+  },
+  "threeWay": {
+    "paths": {
+      "EXPE": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0,
+        "QUAL.VAL": 0,
+        "EXPE.QUAL.VAL": 0
+      },
+      "QUAL": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0,
+        "QUAL.VAL": 0,
+        "EXPE.QUAL.VAL": 0
+      },
+      "VAL": {
+        "EXPE": 0,
+        "QUAL": 0,
+        "VAL": 0,
+        "SAT": 0,
+        "EXPE.QUAL": 0,
+        "EXPE.VAL": 0,
+        "QUAL.VAL": 0,
+        "EXPE.QUAL.VAL": 0
+      },
+      "SAT": {
+        "EXPE": 0.0578956109848456,
+        "QUAL": 0.720344184750572,
+        "VAL": 0.126651243354997,
+        "SAT": 0,
+        "EXPE.QUAL": -0.000893066663520455,
+        "EXPE.VAL": 0.975904595883406,
+        "QUAL.VAL": -1.10818129624258,
+        "EXPE.QUAL.VAL": 0.0575387494188669
+      }
+    },
+    "r2": {
+      "SAT": 1.28708179436087
+    }
+  },
+  "cSEM": "0.7.1"
+}

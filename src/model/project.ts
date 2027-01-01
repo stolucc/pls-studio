@@ -146,6 +146,12 @@ export interface Settings {
    */
   plsFSquare: 'reestimate' | 'regression';
   /**
+   * PLSc with interaction or quadratic terms, both engines: the covariances among the explanatory terms estimated
+   * from the data (cSEM's default) or from normal latent variables (Dijkstra & Schermelleh-Engel 2014; cSEM
+   * .normality = TRUE). PlsOptions.plscMoments.
+   */
+  plscMoments: 'estimated' | 'normal';
+  /**
    * PLS-SEM overall fit, the logarithm of the geodesic discrepancy d_G: natural (Dijkstra & Henseler 2015's formula)
    * or base 10 (ADANCO, as Henseler 2021 prints it, and cSEM), a value (ln 10)² ≈ 5.30 times smaller. Both engines.
    */
@@ -880,6 +886,7 @@ export const DEFAULT_SETTINGS: Settings = {
   plsApproach: 'PLS-PM',
   hocApproach: 'two_stage',
   plsFSquare: 'reestimate',
+  plscMoments: 'estimated',
   plsDG: 'ln',
   figure: DEFAULT_FIGURE_STYLE,
   charts: DEFAULT_CHART_STYLE,
@@ -2655,6 +2662,7 @@ export function parseSettings(raw: unknown): Settings {
     plsApproach: PLS_APPROACHES.find((x) => x === s.plsApproach) ?? 'PLS-PM',
     hocApproach: HOC_APPROACHES.find((x) => x === s.hocApproach) ?? 'two_stage',
     plsFSquare: s.plsFSquare === 'regression' ? 'regression' : 'reestimate',
+    plscMoments: s.plscMoments === 'normal' ? 'normal' : 'estimated',
     plsDG: s.plsDG === 'log10' ? 'log10' : 'ln',
     figure: parseFigureStyle(s.figure),
     ...(parseEfaDesign(s.efa) ? { efa: parseEfaDesign(s.efa) } : {}),

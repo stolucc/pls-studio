@@ -35,7 +35,7 @@ import {
   threeWayName,
 } from './types';
 import { expandCategorical } from './categorical';
-import { latentMoments, momentRegression } from './plscMoments';
+import { isserlisMoments, latentMoments, momentRegression } from './plscMoments';
 
 export interface CompiledModel {
   constructs: string[];
@@ -1166,13 +1166,28 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
         core1.scores,
         structural(m1, X1, core1, true, opts.absRhoA).rhoA,
       );
+      // (under normality the explanatory terms' moments from the latent correlations, Isserlis' theorem; only
+      // exogenous constructs are normal by assumption, so every explanatory construct must be exogenous)
+      const normal = opts.plscMoments === 'normal';
+      const termMoment = normal ? isserlisMoments((a, b) => moment([a, b])) : moment;
       const regressors = (j: number): number[][] =>
         m2.preds[j].map((p) =>
           p < m1.constructs.length ? [p] : Array.from(pairs[term[p - m1.constructs.length]]),
         );
+      if (normal)
+        m2.preds.forEach((P, j) => {
+          const nonlinear = P.some((p) => p >= m1.constructs.length);
+          const endogenous = regressors(j)
+            .flat()
+            .filter((a) => m1.preds[a]?.length);
+          if (nonlinear && endogenous.length)
+            throw new Error(
+              `Normal latent moments take every explanatory construct of an equation with interaction or quadratic terms to be exogenous; ${m1.constructs[endogenous[0]]} is explained in the model. Use the moments estimated from the data.`,
+            );
+        });
       m2.preds.forEach((P, j) => {
         if (P.length === 0) return;
-        const { beta, r2 } = momentRegression(moment, j, regressors(j));
+        const { beta, r2 } = momentRegression(moment, j, regressors(j), termMoment);
         P.forEach((p, i) => {
           st.pathCoef[p][j] = beta[i];
         });
@@ -1186,6 +1201,7 @@ export function preparePls(data0: Dataset, spec0: ModelSpec, opts: PlsOptions) {
           left.map((q) =>
             q < m1.constructs.length ? [q] : Array.from(pairs[term[q - m1.constructs.length]]),
           ),
+          termMoment,
         ).r2;
       };
       return {

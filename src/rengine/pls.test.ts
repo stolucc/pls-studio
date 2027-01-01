@@ -53,7 +53,12 @@ describe('PLS request', () => {
       approach: 'PLS-PM',
       hocApproach: 'two_stage',
       dG: 'ln',
+      plscMoments: 'estimated',
     });
+    expect(
+      plsRequest(loadData(c), toSpec(c), { ...opts, plscMoments: 'normal' }, 'cSEM').options
+        .plscMoments,
+    ).toBe('normal');
     expect(plsRequest(loadData(c), toSpec(c), { ...opts, dG: 'log10' }, 'cSEM').options.dG).toBe(
       'log10',
     );
