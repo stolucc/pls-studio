@@ -535,6 +535,8 @@ export interface FreqTestInput {
   binomTest?: BinomTest;
   /** Binomial: Clopper–Pearson's exact interval (default), Wilson's score, Agresti–Coull's or Laplace–Wald's. */
   binomInterval?: BinomInterval;
+  /** Binomial: clip the Agresti–Coull or Laplace–Wald interval to [0, 1] (default: as the formula gives it). */
+  binomClip?: boolean;
 }
 export type BinomTest = 'exact' | 'z';
 export type BinomInterval = 'clopper' | 'wilson' | 'agresti' | 'wald';
@@ -561,6 +563,8 @@ export interface FreqTestResult {
   testValue: number | null;
   binomTest?: BinomTest | null;
   binomInterval?: BinomInterval | null;
+  /** The interval was clipped to [0, 1] (only when asked, for Agresti–Coull or Laplace–Wald). */
+  binomClip?: boolean | null;
   multinomial: (HTest & { expected: number[] }) | null;
   /** Cochran's Q: the measures, the value counted as 1, each measure's share of it, the test and the pairs. */
   vars?: string[];

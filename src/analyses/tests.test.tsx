@@ -312,6 +312,23 @@ describe('basic-statistics cards', () => {
     ).toBeUndefined();
     const fp = (x: typeof o) => freqTestAnalysis.fingerprint(x, ctx);
     expect(fp(o)).not.toBe(fp(base));
+    // clipping: kept only for Agresti–Coull and Laplace–Wald, and only then in the fingerprint
+    const clip = (i: string) =>
+      freqTestAnalysis.parseOptions({
+        type: 'binomial',
+        variable: 'g',
+        binomInterval: i,
+        binomClip: true,
+      })!;
+    expect(clip('wald').binomClip).toBe(true);
+    expect(clip('wilson').binomClip).toBeUndefined();
+    const wald = freqTestAnalysis.parseOptions({
+      type: 'binomial',
+      variable: 'g',
+      binomInterval: 'wald',
+    })!;
+    expect(fp(clip('wald'))).not.toBe(fp(wald));
+    expect(fp({ ...o, binomClip: true })).toBe(fp(o));
     expect(fp({ ...base, binomInterval: 'agresti' })).not.toBe(
       fp({ ...base, binomInterval: 'wald' }),
     );

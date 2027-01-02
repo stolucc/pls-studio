@@ -2792,6 +2792,19 @@ function FreqForm({ options: o, set, ctx, disabled }: OptionsProps<FreqTestOptio
                 ['wald', 'Laplace–Wald'],
               ]}
             />
+            {(o.binomInterval === 'agresti' || o.binomInterval === 'wald') && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!o.binomClip}
+                  onChange={(e) => {
+                    const { binomClip: _c, ...rest } = o;
+                    set(e.target.checked ? { ...rest, binomClip: true } : rest);
+                  }}
+                />
+                Clip the interval to [0, 1]
+              </label>
+            )}
           </div>
           <div className="hint">
             Exact: binomial probabilities (binom.test). Large-sample: z = (B − n p₀) / √(n p₀ (1 −
@@ -2895,7 +2908,7 @@ function FreqView({ r }: { r: FreqTestResult }) {
               c(ci(r.binomial![i].ciLow, r.binomial![i].ciHigh)),
             ],
           )}
-          note={`Each category against the rest (${BINOM_TEST_NAME[r.binomTest ?? 'exact']}; ${BINOM_INTERVAL_NAME[r.binomInterval ?? 'clopper']} interval)${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
+          note={`Each category against the rest (${BINOM_TEST_NAME[r.binomTest ?? 'exact']}; ${BINOM_INTERVAL_NAME[r.binomInterval ?? 'clopper']} interval${r.binomClip ? ', clipped to [0, 1]' : ''})${r.alternative !== 'two.sided' ? `, one-sided (${r.alternative})` : ''}.`}
         />
       ) : r.multinomial ? (
         <>
@@ -2933,6 +2946,7 @@ function parseBinomOptions(raw: Record<string, unknown>): Partial<FreqTestOption
   if (t !== 'exact') out.binomTest = t;
   const i = oneOf(raw.binomInterval, BINOM_INTERVALS, 'clopper');
   if (i !== 'clopper') out.binomInterval = i;
+  if (raw.binomClip === true && (i === 'agresti' || i === 'wald')) out.binomClip = true;
   return out;
 }
 /** The request's binomial options: only for the binomial test. */
@@ -2942,6 +2956,9 @@ const binomPart = (o: FreqTestOptions) =>
         ...(o.binomTest && o.binomTest !== 'exact' ? { binomTest: o.binomTest } : {}),
         ...(o.binomInterval && o.binomInterval !== 'clopper'
           ? { binomInterval: o.binomInterval }
+          : {}),
+        ...(o.binomClip && (o.binomInterval === 'agresti' || o.binomInterval === 'wald')
+          ? { binomClip: true }
           : {}),
       }
     : {};
@@ -2972,7 +2989,7 @@ function parseCochranOptions(raw: Record<string, unknown>): Partial<FreqTestOpti
 }
 
 const freqInput = (o: FreqTestOptions, ctx: Pick<AnalysisCtx, 'settings'>): FreqTestInput => {
-  const { binomTest: _t, binomInterval: _i, ...rest } = o;
+  const { binomTest: _t, binomInterval: _i, binomClip: _c, ...rest } = o;
   return { ...rest, ...binomPart(o), confidence: ctx.settings.confidence };
 };
 export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
@@ -3046,7 +3063,7 @@ export const freqTestAnalysis: AnalysisType<FreqTestOptions, FreqTestResult> = {
       // (Cochran only: earlier fingerprints are unchanged)
       ...(o.type === 'cochran' ? [(o.vars ?? []).join(','), o.adjust ?? 'holm'] : []),
       // (binomial, when not the defaults: earlier fingerprints are unchanged)
-      ...Object.values(binomPart(o)),
+      ...Object.values(binomPart(o)).map((v) => (typeof v === 'boolean' ? 'clip' : v)),
     ]),
   run: async (o, ctx) => (await engine()).freqTestR(freqData(o, ctx), freqInput(o, ctx)),
   script: async (o, ctx) => (await engine()).freqTestScriptR(freqData(o, ctx), freqInput(o, ctx)),

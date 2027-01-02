@@ -198,6 +198,17 @@ it('ch. 2: the other intervals follow their formulas (Comments 19–21), one-sid
   // Laplace–Wald is not truncated: its upper end passes 1 here.
   near('Wald lower', wd.binomial![1].ciLow!, 0.9 - z * Math.sqrt(0.09 / 20), 1e-12);
   near('Wald upper', wd.binomial![1].ciHigh!, 0.9 + z * Math.sqrt(0.09 / 20), 1e-12);
+  // Clipped on request: the upper end becomes 1, the lower end stays; Clopper-Pearson ignores the option.
+  const [wc, cpc] = await Promise.all([
+    freqTestR(d, { ...two, binomInterval: 'wald', binomClip: true }),
+    freqTestR(d, { ...two, binomClip: true }),
+  ]);
+  expect(wc.binomClip).toBe(true);
+  same('Wald clipped upper', wc.binomial![1].ciHigh!, 1);
+  near('Wald clipped lower', wc.binomial![1].ciLow!, 0.9 - z * Math.sqrt(0.09 / 20), 1e-12);
+  near('the other category, clipped lower', wc.binomial![0].ciLow!, 0, 1e-15);
+  expect(cpc.binomClip ?? null).toBeNull();
+  near('Clopper–Pearson, clip ignored', cpc.binomial![1].ciHigh!, 0.9877, 0.00005 + 1e-9);
   // One-sided: Wilson's lower bound at z.05, upper end 1; the other category of the same table gets its own.
   const g = await freqTestR(d, { ...B, binomInterval: 'wilson' });
   const z1 = 1.6448536269514722;

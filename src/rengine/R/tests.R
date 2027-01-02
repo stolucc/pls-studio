@@ -1562,6 +1562,9 @@ ps_freqtest <- function(req_json, export = FALSE) {
     if (!binom_test %in% c("exact", "z")) stop("Invalid binomial test in the request.")
     binom_ci <- req$binomInterval %||% "clopper"
     if (!binom_ci %in% c("clopper", "wilson", "agresti", "wald")) stop("Invalid binomial interval in the request.")
+    # (clipping to [0, 1]: only the Agresti-Coull and Laplace-Wald intervals can leave it; the clipped interval
+    # covers the true proportion exactly when the unclipped one does)
+    binom_clip <- isTRUE(req$binomClip) && binom_ci %in% c("agresti", "wald")
     body <- c(
       body,
       sprintf(
@@ -1571,7 +1574,7 @@ ps_freqtest <- function(req_json, export = FALSE) {
         format(conf)
       ),
       if (binom_test == "z") ps_binom_z_lines(p0, alt),
-      if (binom_ci != "clopper") ps_binom_ci_lines(binom_ci, alt, conf)
+      if (binom_ci != "clopper") ps_binom_ci_lines(binom_ci, alt, conf, binom_clip)
     )
   } else {
     lv <- levels(factor(fr$data[[v[[x]]]]))
@@ -1605,6 +1608,7 @@ ps_freqtest <- function(req_json, export = FALSE) {
     testValue = if (type == "binomial") p0 else NULL,
     binomTest = if (type == "binomial") binom_test else NULL,
     binomInterval = if (type == "binomial") binom_ci else NULL,
+    binomClip = if (type == "binomial" && binom_clip) TRUE else NULL,
     multinomial = if (type == "multinomial") c(ps_htest(env$gof), list(expected = unname(env$gof$expected))) else NULL,
     warnings = env$.warnings,
     engine = list(package = "stats", version = as.character(getRversion()))
@@ -1637,7 +1641,7 @@ ps_binom_z_lines <- function(p0, alt) {
 #' (Wilson 1927), Agresti-Coull's (Agresti & Coull 1998: the Wald interval around (B + z^2/2) / (n + z^2)) or
 #' Laplace-Wald's (p-hat +- z sqrt(p-hat (1 - p-hat) / n), not truncated to [0, 1]); Hollander, Wolfe & Chicken
 #' 2014, sec. 2.3. A one-sided alternative gives a one-sided bound at the confidence level, as binom.test.
-ps_binom_ci_lines <- function(method, alt, conf) {
+ps_binom_ci_lines <- function(method, alt, conf, clip = FALSE) {
   z <- switch(alt,
     two.sided = sprintf("qnorm(1 - (1 - %s) / 2)", format(conf)),
     sprintf("qnorm(%s)", format(conf))
@@ -1672,7 +1676,9 @@ ps_binom_ci_lines <- function(method, alt, conf) {
     "  n <- sum(counts)",
     "  p <- B / n",
     bounds,
-    sprintf("  h$conf.int <- structure(%s, conf.level = attr(h$conf.int, \"conf.level\"))", ci),
+    sprintf("  ci <- %s", ci),
+    if (clip) "  ci <- pmin(pmax(ci, 0), 1)  # clipped to [0, 1], the range of a proportion",
+    "  h$conf.int <- structure(ci, conf.level = attr(h$conf.int, \"conf.level\"))",
     "  h",
     "}), names(tests))"
   )
